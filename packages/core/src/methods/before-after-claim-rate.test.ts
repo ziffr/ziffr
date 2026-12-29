@@ -76,14 +76,19 @@ describe("a Metric with no change is told it changed no more than about 1 time i
   }
 });
 
-describe("where the ups and downs carry over, the rate is higher and the guide says so", () => {
-  // A miss that is half the one before (0.5): the carry-over is seen and the claim withheld in about half of the runs of the longer ones; the
-  // rate that is left is the one below, and the guide says "up to about 1 in 4". The ceiling is the upper end measured, rounded up.
-  for (const [span, before, after] of [["month", 24, 6], ["month", 24, 12], ["month", 36, 6], ["quarter", 16, 2], ["day", 15, 7]] as [Span, number, number][]) {
-    for (const amplitude of [0, 3, 6]) {
-      it(`${span}, ${before} values before and ${after} since the date, season of ${amplitude}`, { timeout: 120_000 }, () => {
-        expect(said(span, before + after, amplitude, after, 0, 0.5)).toBeLessThanOrEqual(0.25);
-      });
+// The bar of the issue: at most 7 % false "changed" for a random walk and for carry-over (0.5 and 0.8) too, with 2, 3 and 4 years of history (and the
+// shorter weekly and daily cells). Seeded, 1,000 runs a cell.
+const DRIFTING_CEILING = 0.07;
+const DRIFTING: [Span, number, number][] = [["month", 24, 6], ["month", 24, 12], ["month", 36, 6], ["month", 36, 12], ["month", 48, 6], ["month", 48, 12], ["quarter", 8, 2], ["quarter", 12, 2], ["quarter", 16, 2], ["week", 60, 2], ["week", 104, 6], ["day", 15, 7]];
+
+describe("a drifting Metric with no change is told it changed no more than about 1 time in 14", () => {
+  for (const [span, before, after] of DRIFTING) {
+    for (const phi of [0.5, 0.8, "walk"] as const) {
+      for (const amplitude of [0, 3, 6]) {
+        it(`${span}, ${before} values before and ${after} since the date, ${phi === "walk" ? "random walk" : `carry-over ${phi}`}, season of ${amplitude}`, { timeout: 120_000 }, () => {
+          expect(said(span, before + after, amplitude, after, 0, phi === "walk" ? 1 : phi)).toBeLessThanOrEqual(DRIFTING_CEILING);
+        });
+      }
     }
   }
 });

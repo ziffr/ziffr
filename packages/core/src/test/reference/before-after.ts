@@ -51,6 +51,19 @@ export function referenceAfter(before: { x: number; y: Exact }[], after: { x: nu
   return { n, m, slope, intercept, sse, s2, expected, actual, gap, variance, quadratic };
 }
 
+/** The lag-1 carry-over of the line's misses (only between neighbouring positions), and whether it keeps a claim back on a short straight-line history (under 36 periods, above 0.1). */
+export function referenceDrifts(before: { x: number; y: Exact }[]): boolean {
+  const { intercept, slope } = referenceLine(before.map((p) => p.x), before.map((p) => p.y));
+  const miss = before.map((p) => nearestDoubleOf(minus(p.y, plus(intercept, times(slope, whole(p.x))))));
+  let along = 0;
+  let all = 0;
+  for (let i = 0; i < miss.length; i++) {
+    all += miss[i] * miss[i];
+    if (i > 0 && before[i].x === before[i - 1].x + 1) along += miss[i] * miss[i - 1];
+  }
+  return before.length < 36 && along > 0.1 * all;
+}
+
 /** What this kind of line missed by before the date, in spreads of the gap: from every origin k (half the values on, and at least four origins
  * where the values allow it) the line on the first k values against the next `m`, |gap| over the root of its exact variance; the smallest size
  * that at least 4 in 5 of one more would stay within (rank r ≥ 0.8 (j + 1), the largest where no rank is that far), from at least 4 sizes; else null. */

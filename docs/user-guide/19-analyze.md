@@ -172,12 +172,13 @@ Ziffr needs at least 6 periods before the day. Without a day, it needs at least 
 - If both ends of the range are on the same side of zero, the Metric did run away from where it was heading. Ziffr does not say why.
 - "No change is claimed" means the gap is not larger than ordinary ups and downs allow. A small real step may be missed.
 - A Metric with no real change is still told it changed about 1 time in 20.
+- Some numbers drift: a good month tends to follow a good month. With a short history Ziffr cannot tell such a drift from a change, so it claims none, however large the gap looks. We are careful on purpose: a real change on a short history is found less often.
 - A claim needs a history: at least 8 periods before the day that can be set against the same period a year earlier (15 days for a daily Metric, 60 weeks for a weekly one, 20 months for a monthly one, 12 quarters, 10 half-years; none for a yearly one).
 - A yearly pattern (a peak every December) is allowed for by comparing with the same period a year before.
 - A second Metric that moved too is a warning that something wider happened.
 - A period that began before the day and runs past it is left out.
 
-The latest 120 periods before the day and the first 120 after it are used. With under 36 periods before the day, a Metric whose values run on from one to the next is never called more than **Not very sure**.
+The latest 120 periods before the day and the first 120 after it are used. With under 36 periods before the day, a Metric whose values run on from one to the next even a little is never called more than **Not very sure**, and where they run on more than that, no change is claimed.
 
 ## Heads-ups
 
