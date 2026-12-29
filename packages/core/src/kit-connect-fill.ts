@@ -71,17 +71,21 @@ export function checkKitFlow(flow: KitFlowFile): void {
   }
 }
 
+/** Properties of a step that change nothing of what it does with a value, or that are dropped or replaced in the copy. */
+const NOT_DOING = new Set(["id", "position", "notes", "notesInFlow", "credentials", "webhookId"]);
+
 /** What two flows must share to do the same: every step's kind, settings and wiring; not ids, places, notes or logins. */
 function shape(flow: KitFlowFile): string {
   // Every way of writing "not filled in yet" is one: a kit writes "<fill in secret>" where the template has its own words.
   const sorted = (v: unknown): unknown => (typeof v === "string" && UNFILLED.test(v) ? "" : Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sorted(x)])) : v);
-  const nodes = flow.nodes.filter((n) => n.type !== NOTE).map((n) => [n.name, n.type, n.typeVersion, n.parameters ?? {}, !!n.disabled, n.onError ?? null, !!n.continueOnFail]);
-  return JSON.stringify(sorted([nodes.sort((a, b) => (String(a[0]) < String(b[0]) ? -1 : 1)), flow.connections ?? {}]));
+  // Every other setting of a step counts too (alwaysOutputData would let an unchecked request on, for one).
+  const nodes = flow.nodes.filter((n) => n.type !== NOTE).map((n) => Object.fromEntries(Object.entries(n).filter(([k, v]) => !NOT_DOING.has(k) && v !== false && v !== undefined)));
+  return JSON.stringify(sorted([nodes.sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)), flow.connections ?? {}]));
 }
 
 const TASK_TEMPLATES = [asanaFrom, asanaTo, exportsFrom, googleTasksFrom, googleTasksTo, microsoftTodoFrom, microsoftTodoTo, plannerFrom, plannerTo, todoistFrom, todoistTo] as unknown as KitFlowFile[];
 /** A whole value that holds nothing: empty, a fill-in mark or a template's "REPLACE-WITH-…". Nothing may stand beside it. */
-const UNFILLED = /^(https:\/\/|[a-z]{0,10}-)?(<fill in [^<>]{0,60}>|REPLACE-WITH[A-Z-]*|)$/;
+const UNFILLED = /^((https:\/\/|[a-z]{0,10}-)?(<fill in [^<>]{0,60}>|REPLACE-WITH[A-Z-]*))?$/;
 /** Only a flow that checks or makes Ziffr's Webhook signature has a use for the signing secret. */
 const SIGNS = /x-ziffr-signature/i;
 
@@ -149,25 +153,27 @@ function rebuild(node: Node, url: string, credential: string): Node {
 
 /** What a person does about one value that is still empty. */
 function what(node: Node, field: string): string {
+  const no = "No Ziffr key or Webhook secret belongs in this step.";
   if (node.type === HTTP && /^(url|address)$/i.test(field)) return "Put your system\u2019s own address in \u201curl\u201d.";
-  if (/authorization|token|key|secret|password/i.test(field)) return `Put your source system\u2019s own key or token in ${shownField(field)} (better: choose a login in this step).`;
+  if (/authorization|token|key|secret|password/i.test(field)) return `Put your source system\u2019s own key or token in ${shownField(field)} (better: choose a login in this step). ${no}`;
   return `Fill in ${shownField(field)} with your own value.`;
 }
 
 /** Walks a node's parameters and names every value still empty; a field's name is the header's or setting's where it has one. */
-function blanks(node: Node, value: unknown, field: string, out: Todo[]) {
+function blanks(node: Node, value: unknown, field: string, out: Todo[], webhook: boolean) {
   const at = String(node.name ?? "");
   if (typeof value === "string") {
-    if (node.type === SET && field === "secret" && UNFILLED.test(value)) out.push({ node: at, text: "Paste the Webhook\u2019s signing secret into \u201csecret\u201d in this step, and nowhere else." });
+    // Only for a flow that matched one of Ziffr's templates (`webhookUse`) is a secret asked for; any other field of that name is the author's.
+    if (node.type === SET && field === "secret" && UNFILLED.test(value)) out.push({ node: at, text: webhook ? "Paste the Webhook\u2019s signing secret into \u201csecret\u201d in this step, and nowhere else." : what(node, field) });
     else if (BLANK.test(value) || value === "<ziffrUrl>") out.push({ node: at, text: what(node, field) });
     return;
   }
-  if (Array.isArray(value)) return void value.forEach((v) => blanks(node, v, field, out));
+  if (Array.isArray(value)) return void value.forEach((v) => blanks(node, v, field, out, webhook));
   if (!value || typeof value !== "object") return;
   const o = value as Record<string, unknown>;
   if (o.__rl === true && !o.value) return void out.push({ node: at, text: `Choose ${shownField(field)} from the list in this step.` });
   const named = typeof o.name === "string" && "value" in o ? o.name : null;
-  for (const [k, v] of Object.entries(o)) if (!(named && k === "name")) blanks(node, v, named && k === "value" ? named : k, out);
+  for (const [k, v] of Object.entries(o)) if (!(named && k === "name")) blanks(node, v, named && k === "value" ? named : k, out, webhook);
 }
 
 /**
@@ -215,7 +221,7 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
       p.path = fill.path();
       todo.push({ node: at, text: fill.webhook ? "Ziffr gave this step the web address its new Webhook sends to. Leave the path as it is." : "Ziffr made a new web address for this step. Copy its Production URL from n8n into the system that calls it." });
     }
-    blanks(n, p, "value", todo);
+    blanks(n, p, "value", todo, !!fill.webhook);
     if (!ours) {
       // n8n puts the only login of a kind into an empty slot by itself. A name that matches nothing keeps the Ziffr key out:
       // on every step that asks for a header login, or decides only while it runs which login it asks for.

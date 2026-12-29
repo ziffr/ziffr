@@ -30,6 +30,22 @@ describe("Connect n8n: what is taken", () => {
     expect(webhookUse(templates.find(([f]) => f === "any-feed.json")![1])).toBeNull();
   });
 
+  it("asks for a signing secret only in Ziffr's own flows, and takes no look-alike", () => {
+    const set = { name: "Settings", type: "n8n-nodes-base.set", typeVersion: 3.4, parameters: { assignments: { assignments: [{ name: "secret", value: "", type: "string" }] } } };
+    const texts = fillKitFlow({ nodes: [set] }, { address: SITE, path: () => "p" }).todo.map((t) => t.text).join(" ");
+    expect(texts).toContain("No Ziffr key or Webhook secret belongs in this step.");
+    expect(texts).not.toContain("signing secret");
+    const own = templates.find(([f]) => f === "todoist-from-ziffr.json")![1];
+    for (const change of [{ alwaysOutputData: true }, { parameters: {} }]) {
+      for (let i = 0; i < own.nodes.length; i++) {
+        if (own.nodes[i]!.type === "n8n-nodes-base.stickyNote" || !Object.keys(own.nodes[i]!.parameters ?? {}).length) continue;
+        const alike = { ...own, nodes: own.nodes.map((n, j) => (j === i ? { ...n, ...change } : n)) };
+        // A changed flow is refused, or no longer signs at all and so is asked for no secret.
+        if (JSON.stringify(alike.nodes).includes("x-ziffr-signature")) expect(() => webhookUse(alike)).toThrow(/only for its own/);
+      }
+    }
+  });
+
   it("refuses steps that run other workflows or commands, unknown ones and repeated names", () => {
     for (const type of ["errorTrigger", "executeWorkflow", "executeWorkflowTrigger", "executeCommand", "n8n", "readWriteFile", "somethingNew"]) expect(() => checkKitFlow({ nodes: [step("A", `n8n-nodes-base.${type}`)] }), type).toThrow(/does not connect/);
     expect(() => checkKitFlow({ nodes: [step("A", "@n8n/n8n-nodes-langchain.toolWorkflow")] })).toThrow(/does not connect/);
