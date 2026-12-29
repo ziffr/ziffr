@@ -69,7 +69,7 @@ All requests go from Ziffr's server, never a browser, to the Marketplace address
 - **The Count Number travels only in `v1/installations`.** The Installation ID is never sent to the Marketplace.
 - **The answer is ignored** beyond success or failure: no body is read, nothing is changed by it. A failure is not retried before the next day and shows nowhere but in the Installation Settings.
 - Never sent: a Workspace's name, id or data, a person, an address or domain of the Installation, how many Workspaces or people it has.
-- The demo, a demo-only Installation (ADR 0016), CI and tests send nothing.
+- The demo, a demo-only Installation (ADR 0016), CI and tests send nothing. On a Showcase-only Installation (spec 0101) the connection is off whatever is configured.
 - The Installation Settings show the state, the last message sent (its exact text) and when the Marketplace last answered.
 
 ### What the Marketplace keeps

@@ -1,6 +1,6 @@
 // The Marketplace connection's rules (spec 0030, #278): on unless switched off, an https address outside the server's
 // network, and the trusted keys by their part (spec 0059; the signatures themselves: packages/pack marketplace.test.ts).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { marketplaceConfig, MARKETPLACE_NOT_UNDERSTOOD, marketplaceKeyProblem, marketplaceUrlProblem, MARKETPLACE_DEFAULT_URL, MARKETPLACE_PUBLIC_KEYS, trustedKeys } from "./marketplace";
 import { testKeys } from "./test/marketplace-keys";
 
@@ -13,6 +13,15 @@ describe("the connection's settings", () => {
     for (const v of ["disabled", '"off"', "'on'", "of", "none"]) expect(marketplaceConfig({ ZIFFR_MARKETPLACE: v })).toEqual({ on: false, url: null, problem: MARKETPLACE_NOT_UNDERSTOOD });
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on" }).url?.href).toBe(`${MARKETPLACE_DEFAULT_URL}/`);
     expect(marketplaceConfig({ ZIFFR_MARKETPLACE: "on", ZIFFR_MARKETPLACE_URL: "https://packs.example.com/market" }).url?.href).toBe("https://packs.example.com/market/");
+  });
+
+  it("is off on a Showcase-only Installation, whatever is configured", () => {
+    vi.stubEnv("ZIFFR_SHOWCASE_ONLY", "1");
+    try {
+      for (const v of [undefined, "on"]) expect(marketplaceConfig({ ZIFFR_MARKETPLACE: v })).toEqual({ on: false, url: null, problem: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it.each([

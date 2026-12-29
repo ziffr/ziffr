@@ -41,6 +41,7 @@ import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
+import { showcaseOnly } from "./showcase-switch";
 import { signalKit } from "./kit-signals";
 import { noteMarketplaceAnswer } from "./marketplace-state";
 import { assertMayHavePack, bundledPacks, INSTALLATION_ADMIN_PACK } from "./included-packs";
@@ -83,8 +84,10 @@ export function marketplaceUrlProblem(raw: string, env: Record<string, string | 
 export const MARKETPLACE_NOT_UNDERSTOOD = "ZIFFR_MARKETPLACE is not understood, so the connection is off. Write on or off.";
 
 /** The connection as configured (spec 0070): on where ZIFFR_MARKETPLACE is unset, empty, on, 1, true or yes, off for
- * anything else (a mistyped off must not connect); to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
+ * anything else (a mistyped off must not connect), and always off on a Showcase-only Installation; to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
 export function marketplaceConfig(settings: Record<string, string | undefined>): MarketplaceConfig {
+  // A Showcase-only Installation calls nobody (spec 0101): off, so no screen offers a connection whose every request is refused.
+  if (showcaseOnly()) return { on: false, url: null, problem: null };
   const value = (settings.ZIFFR_MARKETPLACE ?? "").trim();
   if (value && !/^(on|1|true|yes)$/i.test(value)) return { on: false, url: null, problem: /^(off|0|false|no)$/i.test(value) ? null : MARKETPLACE_NOT_UNDERSTOOD };
   const raw = (settings.ZIFFR_MARKETPLACE_URL ?? "").trim() || MARKETPLACE_DEFAULT_URL;
