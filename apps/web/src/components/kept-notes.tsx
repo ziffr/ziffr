@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
 /** How many notes of a Widget show before "Earlier notes" is opened. */
 const FIRST = 3;
 
+/** Whether any note stands under this Widget, for a layout that must leave room for them. */
+export const hasNotes = (widget: Widget, data: CanvasData) => widget.metric_ids.some((id) => Object.values(data.notes?.[id] ?? {}).some((rows) => rows.length));
+
 /** The kept notes of one Widget's Metrics, newest period first. `all` lists every one, as paper has nothing to open. */
 export function WidgetNotes({ widget, data, all = false, className }: { widget: Widget; data: CanvasData; all?: boolean; className?: string }) {
   if (!data.notes) return null;

@@ -380,7 +380,8 @@ export async function viewForLink(kept: ViewPayload, workspaceId: string, showNa
   // Served through the same cut as made, as for people below: a frozen copy's formulas name only Metrics it shows.
   const metricsShown = withoutUnseenInputs(kept.data.metrics, new Set(kept.data.metrics.map((m) => m.slug)));
   // The id of the note a Goal tile's words come from is for erasing it for good, never for a reader of a link.
-  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, g]) => [id, withoutNoteId(g)])) : undefined;
+  // With "Show notes" off, a Goal tile's note line is a note like any other and is not sent either (specs 0064 and 0122).
+  const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, g]) => [id, showNotes ? withoutNoteId(g) : { ...withoutNoteId(g), note: null }])) : undefined;
   const view = { ...kept, data: { ...kept.data, metrics: metricsShown, ...(goals ? { goals } : {}) } };
   // Notes go out only with "Show notes" ticked for this link (spec 0064): otherwise not one word of them is sent.
   const notes = view.data.notes;

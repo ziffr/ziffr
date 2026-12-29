@@ -102,7 +102,7 @@ The link is on your clipboard. The list below shows each link's name, "Live numb
 | Who can read | Anyone with the link, without signing in, until it ends. |
 | Frozen numbers | Take and show a Snapshot, then pick it under **Shows**. |
 | Names | Off by default. Owners, Submitters, authors and Snapshot people are left out; a name in a title or introduction reads "Someone". **Show names** and **Hide names** change an existing link from the next time it is opened. |
-| Notes | Off by default. |
+| Notes | Off by default, a Goal tile's note line included. |
 | Revoking | **Revoke** ends a link at once. Ended and revoked links are crossed out. |
 | Trial | A link ends no later than the trial's last day, and keeps that date if you subscribe. |
 | Contents of a live link | Only what the dashboard held when you made it. Later Widgets and Metrics stay out. A Widget with a Metric you can no longer see is left out whole. |

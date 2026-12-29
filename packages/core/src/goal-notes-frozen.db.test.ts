@@ -9,7 +9,7 @@ import { deleteSnapshot, openSnapshot, shownForReader, showSnapshot, takeSnapsho
 import { submitValue } from "./submissions";
 import { workspace } from "./test/db-fixtures";
 import { correctValueNote, deleteValueNoteForGood, periodValueNotes, removeValueNote } from "./value-notes";
-import { createViewLink, openViewLink } from "./view-links";
+import { createViewLink, listViewLinks, openViewLink, setViewLinkNotes } from "./view-links";
 import { db } from "./db";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
 import { dashboardEdition } from "./dashboard-edition";
@@ -62,7 +62,7 @@ describe("the Goal tile's note in a Snapshot", () => {
     await t.send(4, "2026-10-01", "Secret words here. More later.");
     const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
     await showSnapshot(t.owner, id);
-    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "Frozen", expires: inDays(10), frozen: true, showNames: true });
+    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "Frozen", expires: inDays(10), frozen: true, showNames: true, showNotes: true });
     const before = await openViewLink(token);
     expect(before?.data.goals?.[t.rating.id]?.note).toBe("Secret words here.");
     const pointsBefore = (await openSnapshot(t.owner, id)).data.series;
@@ -114,6 +114,22 @@ describe("the Goal tile's note in a Snapshot", () => {
     } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; }
   });
 
+  it("sends no note line on a View Link with Show notes off: live, frozen and Snapshot link", async () => {
+    const t = await setup();
+    await t.send(4, "2026-10-01", "Outsiders wait for the tick.");
+    const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+    await showSnapshot(t.owner, id);
+    for (const kind of [{ frozen: false }, { frozen: true }, { frozen: false, snapshotId: id }]) {
+      const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "Off", expires: inDays(10), ...kind });
+      const off = await openViewLink(token);
+      expect(off?.data.goals?.[t.rating.id]).toMatchObject({ note: null, period: "2026-10-01" });
+      expect(JSON.stringify(off)).not.toContain("Outsiders wait");
+      const link = (await listViewLinks(t.owner, "dashboard", t.dash))[0]!;
+      await setViewLinkNotes(t.owner, link.id, true);
+      expect((await openViewLink(token))?.data.goals?.[t.rating.id]?.note).toBe("Outsiders wait for the tick.");
+    }
+  });
+
   it("hides other people's names from a Guest in the stored words, and a frozen link without names", async () => {
     const t = await setup();
     const name = String((await db().from("profiles").select("name").eq("id", t.sara).single()).data?.name);
@@ -122,7 +138,7 @@ describe("the Goal tile's note in a Snapshot", () => {
     await showSnapshot(t.owner, id);
     expect((await goalOf(t.gus, id, t.rating.id))?.note ?? "").not.toContain(name);
     expect((await goalOf(t.owner, id, t.rating.id))?.note).toContain(name);
-    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "No names", expires: inDays(10), frozen: true });
+    const token = await createViewLink(t.owner, "dashboard", t.dash, { label: "No names", expires: inDays(10), frozen: true, showNotes: true });
     expect((await openViewLink(token))?.data.goals?.[t.rating.id]?.note ?? "").not.toContain(name);
   });
 
