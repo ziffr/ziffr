@@ -45,7 +45,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Configure | **Connections** | [Mail](#mail), [replies](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams) |
 | Configure | **Messaging limits** | [Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept) |
 | Configure | [**Announcements**](#announcements) | Lines above every screen |
-| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback) |
+| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback), [Updates](#updates) |
 | Configure | [**License**](#license) | Upload a License |
 | Security | **Administrators** | Add or remove Installation Admins |
 | Security | [**Second factor**](#second-factor) | Authenticator app and sessions |
@@ -263,6 +263,18 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 - The check looks at the account that owns a Workspace, so all of its Workspaces get one answer. When access ends, what exists keeps working; only what adds reach, such as a new Recipient or a new Release, waits.
 
 The small switches below are on the same page.
+
+## Updates
+
+When a newer Ziffr is out, everyone who is signed in sees **Update available** at the bottom of the menu (on a phone, under **More**). It stays until the Installation is updated.
+
+- An Installation Admin sees the version that is out, the version that runs, the command to run on the computer where Ziffr is installed, and **What's new**. The **Overview** page shows the same.
+- Everyone else is asked to ask their administrator.
+- It never shows on View Links, on signed-out pages, in the demo or while presenting.
+
+To find out, the server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. Nothing is sent but the request itself: no address of your Installation, no version and no data. If GitHub cannot be reached, nothing is shown.
+
+It is on unless you set **Updates**, **Look for newer releases** to **Never** (or the server variable `ZIFFR_UPDATE_CHECK=false`). Hosted ziffr.net has neither the notice nor the setting.
 
 ## Marketplace
 

@@ -38,6 +38,8 @@ url=""; out=""
 while [ $# -gt 0 ]; do case "$1" in -o) out=$2; shift ;; http*) url=$1 ;; esac; shift; done
 case "$url" in http://127.0.0.1:*) case " \${BUSY:-} " in *" \${url##*:} "*) exit 0 ;; *) exit 7 ;; esac ;; esac
 echo "curl $url" >> "$LOG"
+case "$url" in */releases/latest) [ -z "\${LATEST:-}" ] || printf 'https://github.com/ziffr/ziffr/releases/tag/v%s' "$LATEST"; exit 0 ;; esac
+case "$url" in */update.sh) echo 'echo "update $1" >> "$LOG"' > "$out"; exit 0 ;; esac
 case "$url" in */compose.yml) echo "    image: docker.n8n.io/n8nio/n8n:3.7.6" > "$out" ;; *) echo 'echo downloaded >> "$LOG"' > "$out" ;; esac
 `;
 
@@ -599,6 +601,29 @@ test("the setup code is not shown when the output goes into a pipe", () => {
     const r = s.type([...questions("no", "no"), ["Open the first page now? " + YESNO, "cancel"]], env, [], true);
     assert.doesNotMatch(r.stdout, /ABCD-EF12/);
     assert.match(r.stdout, /Type your setup code\. To read it:/);
+  } finally {
+    s.done();
+  }
+});
+
+test("an existing stack is backed up before a newer script moves it, never moved back, and told of a newer release", () => {
+  const s = stack({ version: "9.8.7" });
+  try {
+    assert.equal(s.run().status, 0);
+    assert.match(readFileSync(join(s.dir, ".env"), "utf8"), /^ZIFFR_INSTALL_KIND=developer$/m);
+    const compose = (v) => writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:${v}}\n`);
+    compose("9.8.0");
+    const older = s.run({ LATEST: "9.9.0" });
+    assert.equal(older.status, 0, older.stderr);
+    assert.match(s.logged(), /^update 9\.8\.7$/m);
+    assert.match(older.stdout, /Ziffr 9\.9\.0 is available \(you have 9\.8\.7\)/);
+    compose("10.0.0");
+    const before = s.logged();
+    const newer = s.run();
+    assert.equal(newer.status, 0, newer.stderr);
+    assert.match(newer.stdout, /It stays on 10\.0\.0/);
+    assert.doesNotMatch(s.logged().slice(before.length), /install\.sh|compose\.yml|update /);
+    assert.doesNotMatch(newer.stdout, /is available/);
   } finally {
     s.done();
   }

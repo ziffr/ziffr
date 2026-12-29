@@ -363,6 +363,10 @@ To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker 
 
 ## Upgrading
 
+**Update available.** A signed-in person sees this entry in the menu once a newer release is out, and an Installation Admin finds the command there. The server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day and sends nothing but the request; `ZIFFR_UPDATE_CHECK=false` switches it off.
+
+**A developer stack** is updated by running its one command again: `curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh`. It backs up into the `backups` folder first (with `update.sh`), keeps your data, and never moves a stack back to an older release.
+
 **`docker compose pull` alone does not update Ziffr.** `compose.yml` names the version it starts, and it changes between releases. Use `update.sh`, in the folder of `compose.yml`:
 
 ```sh

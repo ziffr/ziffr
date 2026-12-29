@@ -884,6 +884,10 @@ _Avoid_: admin panel, control panel, hosting page
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
 _Avoid_: Admin settings, system settings, global config
 
+**Update Notice**:
+What tells the people of a self-hosted Installation that a newer release of Ziffr is out: an **Update available** entry at the bottom of the menu that stays until the Installation is updated. An Installation Admin reads the command that updates it; everyone else is asked to ask their administrator. Ziffr asks GitHub for the newest release at most once a day and sends nothing but that request. Hosted Ziffr shows none, and the Installation Setting **Look for newer releases** switches it off.
+_Avoid_: Update popup, upgrade banner, update alert, auto-update
+
 **Admin Address**:
 An address of its own that whoever runs the server may give the Installation's panel (`ZIFFR_ADMIN_URL`), such as `https://admin.example.com`, so the network can restrict who reaches it. Where one is set, the panel answers only there, and that address serves only signing in and the panel. A server setting, never on a page. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: Admin domain, admin subdomain, back office

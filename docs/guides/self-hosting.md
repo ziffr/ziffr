@@ -631,6 +631,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_EXPORT_MAX_MB` | Largest file, in MB | `50` | 1 to 500. A larger file is not written. Larger files need more memory and disk. |
 | `ZIFFR_EXPORT_PRIVATE_HOSTS` | Private hosts a destination may name | `minio.internal,sftp.internal` | Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none. |
 
+**Updates**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_UPDATE_CHECK` | Check for updates | `true`, `false` | On unless you switch it off. Only the request to github.com leaves this server: no name, address, version or number. |
+
 **Demo**
 
 | Setting | On the page | Example or choices | What it does |
@@ -881,6 +887,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 | `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
 | `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
 | `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days | On |
+| `ZIFFR_INSTALL_KIND` | the app | Which command the **Update available** notice gives an Installation Admin: `developer`, `partner-starter`, or anything else for a server install. `dev-stack.sh` writes it | Unset: a server install (`sh update.sh`) |
 | `ZIFFR_OWN_POWERPOINT` | the app | Filling your own PowerPoint. `off` hides its screens and refuses uploads; a Workspace also needs a plan that includes it. Read at start. With Docker, set it in the settings file | Unset: on |
 | `ZIFFR_DEMO_RESET` | the scheduler | `0` stops the demo's reset job: the nightly seed (03:30 UTC) and, where visitors may change the demo, the 15-minute reset | On |
 | `ZIFFR_SETTINGS_FILE` | the Docker entrypoint | The file in the `keys` volume that holds one service's settings. Docker sets it for each service; the entrypoint reads that file and keeps any setting the service was given directly | Set by `compose.yml`; leave it alone |
@@ -902,7 +909,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 <!-- current-release -->
 
-**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
+**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr also tells you itself: at most once a day the server asks `https://github.com/ziffr/ziffr/releases/latest`, sends nothing but the request, and shows **Update available** in the menu when a newer release is out ([Updates](../user-guide/29-installation-settings.md#updates)). Switch it off with the Installation Setting **Look for newer releases** or `ZIFFR_UPDATE_CHECK=false`, which also silences the notice of the scripts in a developer stack and at the end of `install.sh`. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
 **Upgrade with Docker:** run `sh update.sh` in the folder of `compose.yml`; it backs up first. `docker compose pull` alone does not update Ziffr, because `compose.yml` names the version and changes between releases. How to get the script and what it does: [docker/README.md](../../docker/README.md#upgrading).
 
