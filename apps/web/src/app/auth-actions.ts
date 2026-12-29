@@ -156,8 +156,8 @@ export async function deleteNewAccount() {
 }
 
 /** Switches to another of the person's workspaces. `promotion` returns to Promotions with that comparison asked for: the
- * path is fixed here and the browser only gives its query. */
-export async function switchWorkspace(id: string, promotion?: { to?: string; kind?: string; part?: string }) {
+ * path is fixed here and the browser only gives its query. `back` returns to Paste values, from an email's link. */
+export async function switchWorkspace(id: string, promotion?: { to?: string; kind?: string; part?: string }, back?: "paste-values") {
   return attempt(async () => {
     const user = await sessionUser();
     if (!user) redirect("/login");
@@ -168,7 +168,7 @@ export async function switchWorkspace(id: string, promotion?: { to?: string; kin
     jar.delete(DEMO_COOKIE);
     const query = new URLSearchParams();
     for (const key of ["to", "kind", "part"] as const) if (promotion?.[key]) query.set(key, String(promotion[key]));
-    redirect(promotion ? `/settings/promotions?${query}` : "/");
+    redirect(promotion ? `/settings/promotions?${query}` : back === "paste-values" ? "/paste-values" : "/");
   });
 }
 

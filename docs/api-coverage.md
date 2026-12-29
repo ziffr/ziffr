@@ -258,6 +258,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `listInstalledPacks` (packs.ts): Packs
 - `packLogo` (brand-logo.ts): Packs
 - `previewValues` (paste-values.ts): the Paste values page's preview, for a signed-in person who pastes spreadsheet text; a program sends a table of values with `POST /api/v1/observations/table`, with the rules of one value for each cell, and has no preview to confirm
+- `sendPaste` (paste-create.ts): the Paste values page for a signed-in person, who ticks which unknown names become Metrics after seeing the preview; a program creates Metrics with `POST /api/v1/metrics` and sends their values with `POST /api/v1/observations/table`
+- `newNumberCells` (paste-values.ts): a step of the Paste values page, reading the cells of names that are not Metrics yet out of pasted text; a program names its Metrics itself
 - `recordPastedValues` (paste-values.ts): the Paste values page for a signed-in person, recording through their own Tokens as the web form; a program sends a table of values with `POST /api/v1/observations/table`, which records through the key's creator's own Token as the API, with the API Source
 - `candidatesOf` (capture.ts): the capture operation's own read of the acting person's Metrics, shared with the Metric offer; a program lists its Metrics with its Access Key
 - `captureValue` (capture.ts): a value a person sends without being asked, by chat, email or the home page (spec 0077), where a Connector or the app proves who wrote; a program submits its own values with its Access Key, and naming a Metric through the API is its own ticket (#1548)
@@ -508,6 +510,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `cancelBillingOffer` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
+- `feedFor` (feed-template-download.ts): the shared step of the template downloads and "Connect n8n"; the callers check the person
+- `planKitConnect` (kit-connect.ts): what "Connect n8n" asks, for an Owner or Admin at the screen
+- `connectKitFlow` (kit-connect.ts): an Owner or Admin makes a Feed and its key at the screen; the key is shown once, to a person, never to a program
 - `mailTemplateSteps` (template-steps-mail.ts): the email of a template's steps goes to the person's own address from the screen (an Owner or Admin; it changes nothing and holds no key)
 - `checkFeedSetup` (feed-check.ts): Check my setup is run by an Owner or Admin at the screen, on a Feed; it reads no value and sends nothing, and a pasted Feed Key must never travel through an API call that could be logged
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)

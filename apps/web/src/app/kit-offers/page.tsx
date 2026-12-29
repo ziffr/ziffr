@@ -23,7 +23,7 @@ export default async function KitOffersPage() {
         <Offers offers={offers.map((o) => ({ id: o.id, name: o.name, version: o.version, from: `your Access Key “${o.key}”`, offered: day(o.offeredAt), flows: flows[o.id] ?? [] }))} viewer={actor.personId} numberStyle={numberStyle} />
       </PageCard>
       {accepted.length > 0 && (
-        <PageCard title="Flows you accepted">
+        <PageCard title="Flows you accepted" id="flows-you-accepted" className="scroll-mt-20">
           <AcceptedFlows kits={accepted.map((k) => ({ ...k, flows: k.flows.map((f) => ({ ...f, installed: f.installed && { ...f.installed, reportedAt: day(f.installed.reportedAt) } })) }))} />
         </PageCard>
       )}

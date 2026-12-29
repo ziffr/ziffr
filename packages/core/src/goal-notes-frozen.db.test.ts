@@ -114,6 +114,26 @@ describe("the Goal tile's note in a Snapshot", () => {
     } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; }
   });
 
+  it("follows the note's current state on a View Link to a copy: kept after an edit, gone after removal", async () => {
+    const t = await setup();
+    await t.send(4, "2026-10-01", "October was fine. More later.");
+    const id = await takeSnapshot(t.owner, t.dash, { kind: "month", start: "2026-10-01" }, today);
+    await showSnapshot(t.owner, id);
+    const tokens = [];
+    for (const kind of [{ frozen: true }, { frozen: false, snapshotId: id }]) {
+      tokens.push(await createViewLink(t.owner, "dashboard", t.dash, { label: "Copy", expires: inDays(10), showNotes: true, ...kind }));
+    }
+    const note = (await periodValueNotes(t.owner, t.rating.id, "2026-10-01"))!.current[0];
+    await correctValueNote(t.owner, note.id, "Corrected words. Second.");
+    for (const token of tokens) expect((await openViewLink(token))?.data.goals?.[t.rating.id]?.note).toBe("October was fine.");
+    await removeValueNote(t.owner, (await periodValueNotes(t.owner, t.rating.id, "2026-10-01"))!.current[0].id);
+    for (const token of tokens) {
+      const after = await openViewLink(token);
+      expect(after?.data.goals?.[t.rating.id]).toMatchObject({ note: null, period: "2026-10-01" });
+      expect(JSON.stringify(after)).not.toContain("October was fine");
+    }
+  });
+
   it("sends no note line on a View Link with Show notes off: live, frozen and Snapshot link", async () => {
     const t = await setup();
     await t.send(4, "2026-10-01", "Outsiders wait for the tick.");

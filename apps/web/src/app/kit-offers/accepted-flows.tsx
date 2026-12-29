@@ -3,7 +3,9 @@
 // job reported of each, and the file to import into n8n by hand. The server checks who asks again.
 import { Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { save } from "@/lib/save-file";
 import { downloadKitFlow } from "./actions";
+import { ConnectN8n } from "./connect-n8n";
 import { FlowList, type Flow } from "./flow-list";
 import { useRun } from "./use-run";
 
@@ -17,15 +19,10 @@ type Accepted = Flow & { offerId: string; installed: { result: keyof typeof RESU
 /** Each accepted kit with its flows. */
 export function AcceptedFlows({ kits }: { kits: { offerId: string; name: string; version: string; flows: Accepted[] }[] }) {
   const { pending, run } = useRun();
-  const download = (flow: Accepted) => run(() => downloadKitFlow(flow.offerId, flow.file), undefined, (found) => {
-    const url = URL.createObjectURL(new Blob([found.text], { type: "application/json" }));
-    const link = Object.assign(document.createElement("a"), { href: url, download: found.file });
-    link.click();
-    URL.revokeObjectURL(url);
-  });
+  const download = (flow: Accepted) => run(() => downloadKitFlow(flow.offerId, flow.file), undefined, (found) => save(found.file, found.text, "application/json"));
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">A release job of your repository installs these into your n8n, switched off. You can also download a file and import it in n8n yourself. You add the credentials in n8n.</p>
+      <p className="text-sm text-muted-foreground">“Connect n8n” gives you the flow with Ziffr’s address filled in, switched off. For a flow that sends values it makes a new Feed and its key, which you put into a login in n8n; for a task or export flow, a Webhook. A release job of your repository can also install these flows, without a key; Download gives the flow as the Starter Kit brought it.</p>
       {kits.map((k) => (
         <div key={k.offerId} className="space-y-2">
           <p className="break-words text-sm font-medium">{k.name} <span className="fig font-normal text-muted-foreground">{k.version}</span></p>
@@ -33,6 +30,7 @@ export function AcceptedFlows({ kits }: { kits: { offerId: string; name: string;
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <p className="min-w-0 text-xs">{f.installed ? `${RESULT[f.installed.result]} (version ${f.installed.version}, ${f.installed.reportedAt})` : "Nothing reported as installed."}</p>
               <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={() => download(f)} aria-label={`Download ${f.name}`}><Download aria-hidden /> Download</Button>
+              <ConnectN8n offerId={f.offerId} file={f.file} name={f.name} />
             </div>
           )} />
         </div>

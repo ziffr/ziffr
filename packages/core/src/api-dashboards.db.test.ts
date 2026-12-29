@@ -10,6 +10,7 @@ import {
 import { db } from "./db";
 import { createDashboard, placeWidget } from "./dashboards";
 import { share } from "./sharing";
+import { saveWorkflow } from "./workflows";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { logCalls, workspace } from "./test/db-fixtures";
 
@@ -164,6 +165,17 @@ describe("writing a dashboard up (spec 0013)", () => {
     await expect(updateFindingWithKey(key, s.id, n.id, { headline: "x" })).rejects.toEqual(unusable);
     await expect(updateWidgetWithKey(key, s.id, f.id, { title: "x" })).rejects.toEqual(unusable);
     await removeWidgetWithKey(key, s.id, f.id);
+  });
+});
+
+describe("words on a dashboard a Workflow sends", () => {
+  it("are not written by an assistant, also before the first send", async () => {
+    const w = await ws(); const ben = await w.person("owner");
+    const { key } = await keyFor(w, ben, "owner");
+    const dash = await createDashboard(w.actor(ben), "Board KPIs");
+    await saveWorkflow(w.actor(ben), null, "Month-end close", { dueWorkingDays: 2, steps: [{ type: "send_snapshot", id: "send-snap-aaaa", dashboardId: dash, people: [ben], groups: [] }, { type: "publish", lock: true }] });
+    await expect(updateDashboardWithKey(key, dash, { name: "Renamed" }, { assistant: true })).rejects.toEqual(unusable);
+    await expect(updateDashboardWithKey(key, dash, { intro: "Words." }, { assistant: true })).rejects.toEqual(unusable);
   });
 });
 

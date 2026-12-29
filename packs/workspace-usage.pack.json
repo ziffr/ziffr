@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/workspace-usage",
   "name": "Workspace usage",
-  "version": "1.6.1",
+  "version": "1.7.0",
   "summary": "Your own Workspace's usage as Metrics, with a dashboard: views of dashboards, decks and Metrics, values by Source, and what goes unused. Counts only, never who looked. For Owners and Admins.",
   "author": {
     "name": "Ziffr"
@@ -29,7 +29,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For Owners and Admins who want to see how their own Workspace is used. A program sends the counts once a day, and a dashboard shows what is looked at, how values arrive and what goes unused. Counts only, never who looked."
+        "text": "For Owners and Admins who want to see how their own Workspace is used. A program sends the counts once a day, and a dashboard shows what is looked at, how values arrive and what goes unused. Counts only, never who looked. Slides for the weekly usage review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -605,6 +605,154 @@
               "h": 4
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-usage-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly usage review",
+          "description": "A cover and five slides: headline figures, what is looked at, how values arrive, what goes unused, what to tidy up.",
+          "slots": [
+            {
+              "label": "Workspace: views dashboards",
+              "suggests": "workspace-views-dashboards"
+            },
+            {
+              "label": "Workspace: views metrics",
+              "suggests": "workspace-views-metrics"
+            },
+            {
+              "label": "Workspace: values",
+              "suggests": "workspace-values"
+            },
+            {
+              "label": "Workspace: metrics",
+              "suggests": "workspace-metrics"
+            },
+            {
+              "label": "Workspace: metrics without values",
+              "suggests": "workspace-metrics-without-values"
+            },
+            {
+              "label": "Workspace: metrics not opened",
+              "suggests": "workspace-metrics-not-opened"
+            },
+            {
+              "label": "Workspace: dashboards not opened",
+              "suggests": "workspace-dashboards-not-opened"
+            },
+            {
+              "label": "Workspace: archive suggestions",
+              "suggests": "workspace-archive-suggestions"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 14
+              },
+              "kicker": "Headline figures",
+              "says": "{value:2} values arrived, {change:2}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "periods": 30,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "What is looked at",
+              "says": "Dashboard views: {value:0}, Metric views: {value:1}",
+              "questions": [
+                "What did people look at, and what did they stop looking at?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                2,
+                3
+              ],
+              "options": {
+                "periods": 30,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Values and Metrics",
+              "says": "{value:0} values for {value:1} Metrics",
+              "questions": [
+                "Is anything arriving less than it should?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                5,
+                6
+              ],
+              "options": {
+                "periods": 14,
+                "side": 2,
+                "ask": "What to tidy up"
+              },
+              "kicker": "What goes unused",
+              "says": "Without values: {value:0}, not opened: {value:1}",
+              "questions": [
+                "Which Metrics or dashboards can be archived?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                7,
+                4
+              ],
+              "options": {
+                "left": "In use",
+                "right": "Unused",
+                "next": "To do"
+              },
+              "kicker": "Next week",
+              "says": "What we keep, archive or chase",
+              "questions": [
+                "What works well?",
+                "Who reads it?",
+                "What has nobody opened?",
+                "Which values are missing?",
+                "What do we archive?",
+                "Who asks for the missing values?",
+                "What do we change next week, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "blue",
+          "topic": "Usage",
+          "subtitle": "For Owners and Admins",
+          "about": false
         }
       }
     ]
