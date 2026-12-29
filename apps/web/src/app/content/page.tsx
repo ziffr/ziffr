@@ -83,7 +83,7 @@ export default async function ContentPage({ searchParams }: { searchParams: Prom
           <details>
             <summary className="flex min-h-11 cursor-pointer items-center text-sm underline underline-offset-2">Everything of one person</summary>
             <ul className="space-y-0.5 text-sm text-muted-foreground">
-              {others.map((o) => <PrivateRow key={o.ownerId} ownerId={o.ownerId} name={name(o.ownerId)} count={o.count} takers={takers} hidden={false} />)}
+              {others.map((o) => <PrivateRow key={o.ownerId} ownerId={o.ownerId} name={name(o.ownerId)} count={o.count} takers={takers} hidden={false} self={o.ownerId === actor.personId} />)}
             </ul>
           </details>
         )}

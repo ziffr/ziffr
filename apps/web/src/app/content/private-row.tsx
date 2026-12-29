@@ -10,7 +10,7 @@ import { archiveEverything, handOverEverything } from "./actions";
 import { HandOverDialog, type Taker } from "./hand-over";
 
 /** The count line for one owner, with its hand-over, archive and bring back. `hidden`: the count is of items the viewer may not see. */
-export function PrivateRow({ ownerId, name, count, takers, hidden = true }: { ownerId: string; name: string; count: number; takers: Taker[]; hidden?: boolean }) {
+export function PrivateRow({ ownerId, name, count, takers, hidden = true, self = false }: { ownerId: string; name: string; count: number; takers: Taker[]; hidden?: boolean; self?: boolean }) {
   const [open, setOpen] = useState(false);
   const [said, setSaid] = useState("");
   const router = useRouter();
@@ -20,7 +20,7 @@ export function PrivateRow({ ownerId, name, count, takers, hidden = true }: { ow
     const ok = await confirm({
       title: archived ? `Archive everything of ${name}?` : `Bring back everything of ${name}?`,
       description: archived
-        ? `Every Dashboard and Deck ${name} owns here leaves the lists, including any you may not see. Their Dashboards take and send no Snapshots until brought back. Nothing is deleted, ${name} is told how many, and you can bring them back.`
+        ? `Every Dashboard and Deck ${name} owns here leaves the lists, including any you may not see. Their Dashboards take and send no Snapshots until brought back. Nothing is deleted, ${self ? "" : `${name} is told how many, `}and you can bring them back.`
         : `Every archived Dashboard and Deck ${name} owns here returns to the lists.`,
       confirmLabel: archived ? "Archive everything" : "Bring back everything",
     });
