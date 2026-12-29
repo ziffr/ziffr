@@ -63,6 +63,22 @@ So that you can make, try and publish Starter Kits, the stack has two things swi
 
 To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted (all data), needs a typed `yes`, and then removes the containers, the volumes, the folder, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
 
+### Developer stack or compose install?
+
+It is the same Ziffr from the same containers. The developer stack is the compose install, already set up for building things. To use Ziffr, take the compose install.
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building flows, Starter Kits or assistant setups | Using Ziffr |
+| Ziffr and its database | The same | The same |
+| Demo | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` |
+| Built-in test inbox (Mailpit) | Yes | Yes |
+| Automation (runs on n8n) | Always on | Optional |
+| Ready-made flows | Loaded for you, switched off | You import them |
+| AI assistant | The script sets it up after your yes | You [set it up](#let-your-assistant-build-automations) |
+| ngrok tunnel | Not offered by the script | [Optional](#a-tunnel-with-ngrok), without a domain |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
+
 ## What runs
 
 | Service | What it does | Reachable |
