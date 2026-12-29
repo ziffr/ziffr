@@ -53,6 +53,8 @@ export type ContentItem = {
   hasViewLink: boolean;
   /** Held by a locked Starter Kit: a dashboard or deck itself, or one of its parts. Named, never opened. */
   locked?: boolean;
+  /** An archived Dashboard or Deck: hidden from the other lists, not from here. */
+  archived?: boolean;
   /** Where it lives: a Snapshot's, a Finding's or a View Link's dashboard or deck. */
   parent?: { type: "dashboard" | "deck"; id: number };
   /** A View Link's end date, whether it was revoked, and whether it is frozen. */
@@ -74,7 +76,7 @@ export type PrivateCount = { ownerId: string; count: number };
  * the server's cap, so the list may be incomplete (fail closed: said, not hidden). */
 export type ContentPage = { items: ContentRow[]; counts: ContentCounts; privateCounts: PrivateCount[]; total: number; page: number; pageSize: number; truncated: boolean };
 
-type Raw = { kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string; createdOnly?: boolean; parent?: ContentItem["parent"]; link?: ContentItem["link"]; seen: boolean };
+type Raw = { kind: ContentKind; id: number; name: string; ownerId: string; changedAt: string; createdOnly?: boolean; archived?: boolean; parent?: ContentItem["parent"]; link?: ContentItem["link"]; seen: boolean };
 
 const STORY_VIEWS = Object.values(TEMPLATES).filter((t) => t.kind === "story").map((t) => t.id as string);
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
@@ -123,12 +125,12 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   };
   const [shares, dashRows, deckRows, kitLocked] = await Promise.all([
     getBoardShares(ws),
-    db().from("dashboards").select("id, name, owner_id, kind, created_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
-    db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").limit(READ_MAX),
+    db().from("dashboards").select("id, name, owner_id, kind, created_at, workspace_id, archived_at").eq("workspace_id", ws).order("id").limit(READ_MAX),
+    db().from("decks").select("id, name, owner_id, updated_at, workspace_id, archived_at").eq("workspace_id", ws).order("id").limit(READ_MAX),
     lockedKitThings(ws),
   ]);
-  const dashboards = rowsOf<{ id: number; name: string; owner_id: string; kind: string; created_at: string; workspace_id: string }>(dashRows as never);
-  const decks = rowsOf<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>(deckRows as never);
+  const dashboards = rowsOf<{ id: number; name: string; owner_id: string; kind: string; created_at: string; workspace_id: string; archived_at: string | null }>(dashRows as never);
+  const decks = rowsOf<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string; archived_at: string | null }>(deckRows as never);
   const dashRoles = objectRoles(ws, me, "dashboard", dashboards, shares);
   const deckRoles = objectRoles(ws, me, "deck", decks, shares);
   const dashById = new Map(dashboards.map((d) => [d.id, d]));
@@ -150,8 +152,8 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
   }
 
   const raw: Raw[] = [];
-  for (const d of dashboards) raw.push({ kind: "dashboard", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: changed.get(d.id) ?? d.created_at, createdOnly: !changed.has(d.id), seen: dashSeen(d.id) });
-  for (const d of decks) raw.push({ kind: "deck", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: d.updated_at, seen: deckSeen(d.id) });
+  for (const d of dashboards) raw.push({ kind: "dashboard", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: changed.get(d.id) ?? d.created_at, createdOnly: !changed.has(d.id), archived: !!d.archived_at, seen: dashSeen(d.id) });
+  for (const d of decks) raw.push({ kind: "deck", id: d.id, name: d.name, ownerId: d.owner_id, changedAt: d.updated_at, archived: !!d.archived_at, seen: deckSeen(d.id) });
 
   // View Links: never the token (it is the secret that opens the link). Seen only when the actor made it or owns its
   // object, as in `listViewLinks`: seeing a dashboard or deck through a Share is not seeing who made links to it.
@@ -237,7 +239,7 @@ export async function listContent(actor: Actor, input: ContentRequest): Promise<
     // A parent the actor may not see is not named, not even by its id (a View Link they made on it stays a row of its own).
     const parent = r.parent && (r.parent.type === "dashboard" ? dashSeen(r.parent.id) : deckSeen(r.parent.id)) ? r.parent : undefined;
     const locked = base ? kitLocked[base.type].has(base.id) : false;
-    visible.push({ match, item: { kind: r.kind, id: r.id, name: r.name, ownerId: r.ownerId, changedAt: r.changedAt, sharedWith: shared, hasViewLink, ...(r.createdOnly ? { createdOnly: true } : {}), ...(parent ? { parent } : {}), ...(r.link ? { link: r.link } : {}), ...(locked ? { locked: true } : {}) } });
+    visible.push({ match, item: { kind: r.kind, id: r.id, name: r.name, ownerId: r.ownerId, changedAt: r.changedAt, sharedWith: shared, hasViewLink, ...(r.createdOnly ? { createdOnly: true } : {}), ...(r.archived ? { archived: true } : {}), ...(parent ? { parent } : {}), ...(r.link ? { link: r.link } : {}), ...(locked ? { locked: true } : {}) } });
   }
 
   // Newest change first; ties by kind then id, so a page is the same every time.

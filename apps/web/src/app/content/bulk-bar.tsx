@@ -1,15 +1,16 @@
 "use client";
 // GLOSSARY: Content, View Link. Ticking View Links, Dashboards and Decks on the Content page (spec 0084 tickets C3 and C4):
-// making View Links for Dashboards and Decks, revoking the links together, or handing the others over. One kind of thing at a time. The checkboxes live in the server
+// making View Links for Dashboards and Decks, archiving them and
+// bringing them back, revoking the links together, or handing the others over. One kind of thing at a time. The checkboxes live in the server
 // page's list and are found by name, as the Metrics list does; only ids are sent and the core decides which of them the
 // person may change. Owners and Admins only: the page shows no box to anyone else.
 import { useEffect, useState, useTransition } from "react";
-import { Link2, Link2Off, Trash2, UserRoundPlus } from "lucide-react";
+import { Archive, ArchiveRestore, Link2, Link2Off, Trash2, UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import type { ContentBulkResult } from "@ziffr/core/content-bulk";
-import { handOverTicked, revokeTickedLinks } from "./actions";
+import { archiveTicked, handOverTicked, revokeTickedLinks } from "./actions";
 import { CreateLinksDialog } from "./create-links";
 import { DeleteContentDialog } from "./delete-content";
 import { HandOverDialog, type Taker } from "./hand-over";
@@ -28,15 +29,15 @@ function tickAll(on: boolean) {
 }
 
 /** One row's checkbox, 44 px to press: a View Link by its id, a Dashboard or Deck by its kind and id. */
-export function ContentTick({ id, name, kind }: { id: number; name: string; kind: "view_link" | "dashboard" | "deck" | "deck_template" }) {
+export function ContentTick({ id, name, kind, archived }: { id: number; name: string; kind: "view_link" | "dashboard" | "deck" | "deck_template"; archived?: boolean }) {
   return (
     <label className="flex size-11 shrink-0 cursor-pointer items-center justify-center">
-      <NativeCheckbox name={kind === "view_link" ? LINK : ITEM} value={kind === "view_link" ? id : `${kind}:${id}`} aria-label={`Select ${name}`} />
+      <NativeCheckbox name={kind === "view_link" ? LINK : ITEM} value={kind === "view_link" ? id : `${kind}:${id}`} aria-label={`Select ${name}`} data-archived={archived ? "true" : undefined} />
     </label>
   );
 }
 
-/** The bar at the foot of the screen while something is ticked: how many, Clear, "Make View Links…", "Revoke View Links…", "Hand over…" and "Delete…", each only when something it applies to is ticked. */
+/** The bar at the foot of the screen while something is ticked: how many, Clear, "Make View Links…", "Archive", "Bring back", "Revoke View Links…", "Hand over…" and "Delete…", each only when something it applies to is ticked. */
 export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[] }) {
   const [ids, setIds] = useState<number[]>([]);
   const [items, setItems] = useState<{ kind: string; id: number }[]>([]);
@@ -44,6 +45,9 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   const [making, setMaking] = useState(false);
   const [handing, setHanding] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  // How many of the ticked Dashboards and Decks are archived, and what the last "Archive" moved, for its "Undo".
+  const [archivedPicked, setArchivedPicked] = useState(0);
+  const [undo, setUndo] = useState<{ kind: string; id: number }[]>([]);
   const [problems, setProblems] = useState<ContentBulkResult[]>([]);
   const [message, setMessage] = useState("");
   const [pending, start] = useTransition();
@@ -52,6 +56,9 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
     const count = () => {
       setIds(boxes(LINK).filter((b) => b.checked).map((b) => Number(b.value)));
       const ticked = boxes(ITEM).filter((b) => b.checked);
+      setArchivedPicked(ticked.filter((b) => b.dataset.archived).length);
+      // A new pick ends the offer to undo the last one.
+      if (ticked.length > 0 || boxes(LINK).some((b) => b.checked)) setUndo([]);
       setItems(ticked.map((b) => { const [kind, id] = b.value.split(":"); return { kind, id: Number(id) }; }));
       // The names are already on the page the person sees ("Select Sales board"); they only label the addresses afterwards.
       setNames(Object.fromEntries(ticked.map((b) => [b.value, (b.getAttribute("aria-label") ?? "").replace(/^Select /, "")])));
@@ -66,6 +73,18 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
   // Only Dashboards and Decks can be handed over; the core says the rest in words, but the button waits for a clean pick.
   const canLink = items.length > 0 && items.every((i) => i.kind === "dashboard" || i.kind === "deck");
   const canHand = items.length > 0 && items.every((i) => i.kind === "dashboard" || i.kind === "deck");
+
+  /** Archives the ticked items, or brings them back; both can be taken back, so neither asks first. */
+  function archive(which: { kind: string; id: number }[], archived: boolean, offerUndo: boolean) {
+    start(async () => {
+      const r = await archiveTicked(which, archived);
+      if ("error" in r) { setMessage(r.error); setProblems([]); return; }
+      setMessage(`${r.done} of ${r.results.length} ${r.results.length === 1 ? "item" : "items"} ${archived ? "archived" : "brought back"}.`);
+      setProblems(r.results.filter((x) => !x.ok).map((x) => ({ id: x.id, ok: false, message: `${x.kind === "deck" ? "Deck" : "Dashboard"} ${x.id}: ${x.message}` })));
+      tickAll(false);
+      setUndo(offerUndo && archived ? r.results.filter((x) => x.ok).map(({ kind, id }) => ({ kind, id })) : []);
+    });
+  }
 
   async function revoke() {
     const n = ids.length;
@@ -112,6 +131,16 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
               <UserRoundPlus aria-hidden /> Hand over…
             </Button>
           )}
+          {canHand && !mixed && archivedPicked < items.length && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => archive(items, true, true)}>
+              <Archive aria-hidden /> Archive
+            </Button>
+          )}
+          {canHand && !mixed && archivedPicked > 0 && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => archive(items, false, false)}>
+              <ArchiveRestore aria-hidden /> Bring back
+            </Button>
+          )}
           {items.length > 0 && !mixed && (
             <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={tooMany || pending} onClick={() => setDeleting(true)}>
               <Trash2 aria-hidden /> Delete…
@@ -123,6 +152,11 @@ export function ContentBulkBar({ list, takers }: { list: string; takers: Taker[]
       {picked === 0 && (message || problems.length > 0) && (
         <div className="space-y-1 text-sm" role="status">
           <p>{message}</p>
+          {undo.length > 0 && (
+            <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" disabled={pending} onClick={() => archive(undo, false, false)}>
+              <ArchiveRestore aria-hidden /> Undo
+            </Button>
+          )}
           {problems.length > 0 && <ul className="list-disc pl-5 text-muted-foreground">{problems.map((p, n) => <li key={n}>{p.message}</li>)}</ul>}
         </div>
       )}

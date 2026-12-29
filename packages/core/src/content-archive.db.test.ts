@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { visibleDashboards, visibleDecks } from "./access";
 import { archiveContent } from "./content-archive";
+import { listContent } from "./content-list";
 import { createDashboard } from "./dashboards";
 import { createDeck } from "./decks";
 import { db } from "./db";
@@ -31,6 +32,7 @@ describe("archiveContent", () => {
     const r = await archiveContent(t.a.sara, { items: [{ kind: "dashboard", id: t.dSara }], archived: true });
     expect(r.done).toBe(1);
     expect((await visibleDashboards(t.w.id, t.sara)).find((d) => d.id === t.dSara)).toMatchObject({ role: "owner", archived_at: expect.any(String) });
+    expect((await listContent(t.a.sara, {})).items.find((i) => i.kind === "dashboard" && i.id === t.dSara)?.archived).toBe(true);
     expect(await homeDashboard(t.a.sara)).toBeNull();
     expect(await pinnedDashboards(t.a.sara)).toEqual([]);
     expect((await auditRowsOf(t.w.id, "content.archived")).length).toBe(1);

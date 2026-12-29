@@ -4,7 +4,7 @@
 // none. Only `listContent` reads: it sends what this viewer may see and nothing more, so nothing is filtered again here. One row
 // per dashboard, deck or Deck Template with its Findings, Snapshots and View Links under it (`row.tsx`), tabs by kind, one
 // control row, the filters in a sheet. Owners and Admins tick View Links to revoke them together (ticket C3) and Dashboards
-// and Decks to hand them over, or hand over everything of one person from the count row (ticket C4); archive and delete come with C5.
+// and Decks to hand them over, or hand over everything of one person from the count row (ticket C4); archive hides them from the lists, ticked or everything of one person, and can be taken back.
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CONTENT_KINDS, listContent } from "@ziffr/core/content-list";
