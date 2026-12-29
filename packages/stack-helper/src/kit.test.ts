@@ -42,6 +42,13 @@ describe("a kit's flow", () => {
     expect(toFill).toEqual([{ node: "Send", field: "ziffrUrl" }]);
   });
 
+  it("replaces only the own host: with any path, not inside a longer name or at another port", () => {
+    const at = (url: string) => kitFlow({ name: "F", connections: {}, nodes: [{ name: "Send", type: "n8n-nodes-base.httpRequest", parameters: { note: url } }] }, ["https://ziffr.acme.example"]).flow.nodes[0]!.parameters!.note;
+    expect(at("https://ziffr.acme.example/webhook/x")).toBe("<ziffrUrl>/webhook/x");
+    expect(at("ziffr.acme.example/workspaces")).toBe("<ziffrUrl>/workspaces");
+    for (const other of ["https://ziffr.acme.example.org/x", "https://ziffr.acme.example-2.test/x", "https://ziffr.acme.example:9000/x", "https://ziffrXacme.example/x", "https://my.ziffr.acme.example/x"]) expect(at(other)).toBe(other);
+  });
+
   it("empties a Settings node of every Set version, and refuses a shape it does not know", () => {
     const set = (parameters: object): Workflow => ({ name: "F", connections: {}, nodes: [{ name: "Settings", type: "n8n-nodes-base.set", parameters: parameters as Record<string, unknown> }] });
     const old = set({ fields: { values: [{ name: "apiKey", stringValue: "hunter2hunter2" }, { name: "who", type: "arrayValue", arrayValue: '["ann"]' }, { name: "map", type: "objectValue", objectValue: '{"a":"Contoso"}' }, { name: "n", type: "numberValue", numberValue: 3 }] } });

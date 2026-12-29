@@ -18,9 +18,9 @@ function approvalMark({ file, text }: Flow, ziffr?: string[]): { report: FlowRep
     const flow = JSON.parse(text) as unknown;
     const report = flowReport(flow, file, { ziffr });
     const payload = flowPayload(flow, file);
-    const steps = report.needsPerson
-      ? { nodes: (payload.nodes as Record<string, unknown>[]).map(({ position: _, id: __, ...node }) => node), connections: payload.connections, settings: payload.settings }
-      : null;
+    // Where a node stands and its id change nothing it does.
+    const bare = (node: Record<string, unknown>) => Object.fromEntries(Object.entries(node).filter(([key]) => key !== "position" && key !== "id"));
+    const steps = report.needsPerson ? { nodes: (payload.nodes as Record<string, unknown>[]).map(bare), connections: payload.connections, settings: payload.settings } : null;
     return { report, mark: canonical({ file, reads: report.reads, sends: report.sends, flags: report.flags.map((f) => canonical(f)).sort(), steps }) };
   } catch {
     return null;

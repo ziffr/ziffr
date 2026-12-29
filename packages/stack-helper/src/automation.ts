@@ -191,13 +191,13 @@ function withoutOwnZiffr(flow: Workflow, ziffrUrls: (string | undefined)[], toFi
   const hosts = ziffrUrls.flatMap((url) => {
     try {
       const { host, hostname } = new URL(url ?? "");
-      return /(?:^|\.)ziffr\.net$/i.test(hostname) ? [] : [host.replace(/[.[\]]/g, "\$&")];
+      return /(?:^|\.)ziffr\.net$/i.test(hostname) ? [] : [host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")];
     } catch {
       return [];
     }
   });
   if (!hosts.length) return flow;
-  const own = new RegExp(`(?:https?://|(?<![\w.@-]))(?:${hosts.join("|")})(?![\w-]|\.\w|:\d)`, "gi");
+  const own = new RegExp(String.raw`(?:https?://|(?<![\w.@-]))(?:` + hosts.join("|") + String.raw`)(?![\w-]|\.\w|:\d)`, "gi");
   let found = false;
   const clean = (value: unknown): unknown => {
     if (typeof value === "string") {

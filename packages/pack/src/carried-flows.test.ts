@@ -41,6 +41,14 @@ describe("flows carried beside a Starter Kit", () => {
     for (const bad of [made("https://me.example.org/api/v1/metrics"), made("=https://me.example.org:8443/ziffr/api/v1/feed/observations"), made("x", "https://me.dyndns.example")]) expect(ok(bad)).toBe(false);
   });
 
+  it("reads a long adversarial text quickly", () => {
+    const text = "https://a.example/".repeat(20000) + "https://" + "a@".repeat(50000) + "/api".repeat(20000);
+    const bad = { file: "weekly.json", text: JSON.stringify({ name: "W", nodes: [{ name: "Call", type: "n8n-nodes-base.httpRequest", parameters: { note: text.slice(0, 200000) } }], connections: {} }) };
+    const start = Date.now();
+    checkCarriedFlows({ ...JSON.parse(file), flows: [flowRef(bad)] }, [bad]);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
   it("travels in the hand-over", () => {
     const origin = "https://ziffr.example";
     const fields = handOverFields(file, origin, newToken(), [flow]);

@@ -50,11 +50,29 @@ const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigge
 const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
-const API_CALL = /https?:\/\/(?:[^/?#\s"'`\\@]*@)?([^/?#\s"'`\\:{}<>]+)(?::\d+)?(?:\/[^\s"'`?#{}]*?)?\/api\/v1(?![\w.-])/gi;
+const URL_RUN = /https?:\/\/[^\s"'`?#{}]*/gi;
 // A Settings value named for Ziffr's address with a host written into it.
 const ZIFFR_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
 const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$/i.test(host);
 const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
+
+/** Whether a text calls Ziffr's API on a written host that is not ziffr.net. Linear in the text, which is untrusted:
+ * one pass cuts out the addresses, and each is then read with string functions. */
+function callsOwnZiffr(text: string): boolean {
+  return [...text.matchAll(URL_RUN)].some(([run]) => {
+    const rest = run.slice(run.indexOf("//") + 2);
+    const slash = rest.indexOf("/");
+    if (slash < 0) return false;
+    const authority = rest.slice(0, slash);
+    const host = authority.slice(authority.lastIndexOf("@") + 1).split(":")[0];
+    if (!host || /[\\<>]/.test(host) || isZiffrNet(host)) return false;
+    const path = rest.slice(slash).toLowerCase();
+    for (let at = path.indexOf("/api/v1"); at >= 0; at = path.indexOf("/api/v1", at + 1)) {
+      if (!/[\w.-]/.test(path.charAt(at + "/api/v1".length))) return true;
+    }
+    return false;
+  });
+}
 
 type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
 
@@ -116,7 +134,7 @@ function checkFlow(file: string, text: string, add: Add) {
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
   walk(flow, "", (path, value, secret) => {
     if (secret && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
-    if ([...value.matchAll(API_CALL)].some((m) => !isZiffrNet(m[1]))) add(file, OWN_ADDRESS, path, line(path));
+    if (callsOwnZiffr(value)) add(file, OWN_ADDRESS, path, line(path));
   });
   // The same address left in a Settings value, which a call then reads it from.
   for (const node of flow.nodes) {
