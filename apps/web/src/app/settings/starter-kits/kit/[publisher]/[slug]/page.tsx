@@ -39,7 +39,7 @@ export default async function StarterKitPage({ params, searchParams }: { params:
   const mine = installed.filter((p) => p.packId === id);
   return (
     <div className="layout-wide">
-      <KitPage listing={listing} read={"solution" in read ? { solution: read.solution } : { preview: read.preview }} partner={read.partner} terms={read.terms}
+      <KitPage listing={listing} read={"solution" in read ? { solution: read.solution } : { preview: read.preview }} partner={read.partner} fromPartner={read.fromPartner} terms={read.terms}
         page={url ? new URL(`packs/${id}`, url).href : undefined}
         installs={mine.map((p) => ({
           // Only the installer's name goes to the browser, never the rest of a profile.

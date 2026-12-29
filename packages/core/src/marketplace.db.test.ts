@@ -436,6 +436,7 @@ describe("a partner's priced Starter Kit", () => {
     const read = await readMarketplaceUpdate(w.actor(ann), id, "1.3.0") as { ok: true; plan: { terms?: { mark: string; trialDays: number } } };
     expect(read.plan.terms?.trialDays).toBe(14);
     expect(read).toHaveProperty("partner", agreed);
+    expect(read).toHaveProperty("fromPartner", true);
     await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, terms: read.plan.terms!.mark })).rejects.toThrow("only when you tick");
     await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
     expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.2.0" });
@@ -525,7 +526,10 @@ describe("a partner's priced Starter Kit", () => {
     // A Marketplace that names a partner the statement does not is not believed.
     for (const change of [{}, { partner: "Another Firm" }]) {
       answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED, change), partner: "Acme Consulting" }) });
-      expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+      const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+      expect(read).not.toHaveProperty("partner");
+      // Only the signed statement marks a partner: the answer's own word does not.
+      expect("fromPartner" in read).toBe("partner" in change);
       await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) })).rejects.toThrow("does not say who publishes");
     }
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(0);
@@ -544,7 +548,10 @@ describe("a partner's priced Starter Kit", () => {
     serve();
     const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
     const ann = await w.person("owner", { id: w.practiceFor! });
-    expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read).not.toHaveProperty("partner");
+    // Nobody is offered a lead, and the signed statement's partner is still marked as one.
+    expect(read).toHaveProperty("fromPartner", true);
     await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) });
     expect(leads()).toEqual([]);
   });

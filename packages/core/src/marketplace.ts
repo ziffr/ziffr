@@ -387,7 +387,7 @@ const REFUSED: Record<StatementRefusal, string> = {
 /** A version's file from the Marketplace, its Signed Statement checked and the file checked to be the Pack and version
  * asked for. A file whose statement does not hold is refused (specs 0030 and 0059), whatever else it holds. `origin`
  * says what the statement proves, and whether a moderator looked. */
-export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string; partner?: string }> {
+export async function signedFile(packId: string, version: string): Promise<{ file: string; origin: PackOrigin; key: string; partner?: string; fromPartner?: true }> {
   const path = marketplaceVersionPath(String(packId), String(version));
   if (!path) throw new Forbidden();
   await assertNotWithdrawn(String(packId));
@@ -409,28 +409,29 @@ export async function signedFile(packId: string, version: string): Promise<{ fil
   // Named only as the signed statement names them, so a Marketplace without the key cannot put another name there; and
   // only where the answer names them too, which says that it passes leads on.
   const partner = held.statement.partner && answer!.partner === held.statement.partner ? held.statement.partner : "";
-  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key, ...(partner ? { partner } : {}) };
+  return { file, origin: { source: "marketplace", signed: true, reviewed: held.statement.reviewed }, key: held.statement.key, ...(partner ? { partner } : {}), ...(held.statement.partner ? { fromPartner: true as const } : {}) };
 }
 
 /** A Marketplace version before it is installed: the Preview of one Workspace's Pack, or of a Starter Kit that sets up
- * several; `partner` names who the installing person may agree to send their name and address to. */
+ * several; `partner` names who the installing person may agree to send their name and address to, and `fromPartner`
+ * says that the signed statement names a partner as its publisher. */
 export type MarketplaceRead = (
   | { ok: true; preview: PackPreview; solution?: undefined }
   | { ok: true; solution: SolutionPreview; preview?: undefined }
   | Extract<PackRead, { ok: false }>
-) & { partner?: string; terms?: ShownTerms };
+) & { partner?: string; fromPartner?: true; terms?: ShownTerms };
 
 /** A Marketplace Pack's Preview, as for a file, shown as from the Marketplace (Owners and Admins), with the address of
  * its report form. Nothing is written. */
 export async function readMarketplacePack(actor: Actor, packId: string, version: string): Promise<MarketplaceRead> {
   assertManages(actor);
   await assertMayHavePack(actor, packId);
-  const { file, origin, partner } = await signedFile(packId, version);
+  const { file, origin, partner, fromPartner } = await signedFile(packId, version);
   // What is shown of price and trial is the signed file's own, never the listing's.
   const checked = checkSolutionOrPack(file);
   const solution = isSolutionFile(file);
   const terms = checked.ok ? await shownTerms(actor.workspaceId, checked.pack, !solution) : undefined;
-  const from = { ...(await offeredPartner(actor, partner)), ...(terms ? { terms } : {}) };
+  const from = { ...(await offeredPartner(actor, partner)), ...(fromPartner ? { fromPartner } : {}), ...(terms ? { terms } : {}) };
   const { url } = await connection();
   if (solution) return { ok: true, solution: { ...(await previewSolution(actor, file, { signed: true })), marketplace: { id: String(packId), reviewed: origin.reviewed === true, report: reportAddress(url, packId, version) } }, ...from };
   const read = await previewPack(actor, file, origin);

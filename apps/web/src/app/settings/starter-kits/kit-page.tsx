@@ -32,7 +32,7 @@ type Props = {
   listing: MarketplaceListing;
   /** A kit's Preview, or a Starter Kit of several Workspaces. */
   read: { preview?: PackPreview; solution?: SolutionPreview };
-  partner?: string; terms?: ShownTerms; page?: string;
+  partner?: string; fromPartner?: boolean; terms?: ShownTerms; page?: string;
   /** The Workspace's installs of this kit. */
   installs: { pack: ShownPack; card: PackCard | null; updates: string[]; withdrawn: string | null; report: string | null }[];
   viewer: string; numberStyle: NumberStyle; practice: boolean;
@@ -40,7 +40,7 @@ type Props = {
   favourite: boolean | null;
 };
 
-export function KitPage({ listing, read, partner, terms, page, installs, viewer, numberStyle, practice, favourite }: Props) {
+export function KitPage({ listing, read, partner, fromPartner, terms, page, installs, viewer, numberStyle, practice, favourite }: Props) {
   const router = useRouter();
   const added = useAfterInstall();
   const [on, setOn] = useState(favourite === true);
@@ -65,7 +65,7 @@ export function KitPage({ listing, read, partner, terms, page, installs, viewer,
   if (preview) return (
     <>
     <TrailName name={listing.name} />
-    <MarketplacePackView preview={preview} listing={listing} installed={installed} viewer={viewer} numberStyle={numberStyle} partner={partner} terms={terms} page={page} heart={heart} have={have}
+    <MarketplacePackView preview={preview} listing={listing} installed={installed} viewer={viewer} numberStyle={numberStyle} partner={partner} fromPartner={fromPartner} terms={terms} page={page} heart={heart} have={have}
       onTag={(tag) => router.push(`/settings/starter-kits?tag=${encodeURIComponent(tag)}`)}
       install={async ({ assistantTexts, shareContact, terms }) => {
         // A kit that sets something up is installed by the guided set-up, at "Set it up", which is where the person

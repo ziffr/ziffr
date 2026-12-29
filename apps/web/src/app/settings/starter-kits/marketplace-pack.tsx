@@ -4,8 +4,8 @@
 // the tabs Overview, What's included, Ratings and comments, Version history; beside them Includes, Works with and
 // Details. In the app only: what to confirm before adding, the words aimed at assistants, the dashboard drawn with Sample
 // Data, and what the Workspace has of it. Nothing that must be read before adding is behind a tab.
-// What the kit adds comes from the signed file; the sentence (where a moderator edited it), the pictures, the counts,
-// the tags and "New creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's
+// What the kit adds, its author and its price come from the signed file, and the Partner mark from the signed statement;
+// the sentence (where a moderator edited it), the pictures, the counts, the tags and "New creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's
 // own renderer. The button only asks: the core checks the file, who installs and every confirmation again. A kit that
 // sets something up is confirmed once, in the guided set-up that installs it, so this page asks it for no tick.
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
@@ -58,6 +58,8 @@ type ViewProps = {
   terms?: ShownTerms;
   /** The partner who published it, when the person may send them their name and address. */
   partner?: string;
+  /** The signed statement names a partner as its publisher. */
+  fromPartner?: boolean;
   /** Shows the Packs with a tag; without it the tags are only named. */
   onTag?: (tag: string) => void;
   /** The Favourite button. */
@@ -69,7 +71,7 @@ type ViewProps = {
 };
 
 /** A Marketplace Starter Kit's page, before and after it is added. */
-export function MarketplacePackView({ preview, listing, installed, viewer, numberStyle, install, partner, terms, onTag, heart, have, page }: ViewProps) {
+export function MarketplacePackView({ preview, listing, installed, viewer, numberStyle, install, partner, fromPartner, terms, onTag, heart, have, page }: ViewProps) {
   const [tab, setTab] = useState("overview");
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
@@ -120,9 +122,9 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             {installed && <InstalledMark />}
           </h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-muted-foreground">
-            <PublisherName listing={listing} kit={about} />
+            <PublisherName listing={{ author: manifest.author.name }} kit={{ author: manifest.id.startsWith("ziffr/") ? "ziffr" : fromPartner ? "partner" : "community" }} />
             {listing.ratingCount ? <RatingWords listing={listing} /> : listing.ratingCount !== undefined && <span>No ratings yet</span>}
-            <span className="font-medium text-foreground">{listing.priceText ?? (about.priced ? "Paid" : "Free")}</span>
+            <span className="font-medium text-foreground">{terms?.price ?? "Free"}</span>
             {listing.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-xs text-foreground">New creator</span>}
           </p>
           <p className="mt-2 max-w-[62ch] text-base">{sentence}</p>

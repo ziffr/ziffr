@@ -99,6 +99,17 @@ describe("a Marketplace Starter Kit's page", () => {
     expect([...aside.querySelectorAll("a")].find((x) => x.textContent === "Download the file on the Marketplace")?.getAttribute("href")).toBe("https://market.example.com/packs/someone/forecast");
   });
 
+  it("takes author, price and the Partner mark from the signed file and statement, never from the listing", () => {
+    const claims = listing({ author: "Another Firm", partner: true, priceText: "Almost free." });
+    const said = (fromPartner: boolean, terms?: { price: string; priceDescription: string; trialDays: number; mark: string }) =>
+      new DOMParser().parseFromString(renderToStaticMarkup(<MarketplacePackView preview={preview} listing={claims} installed={false} viewer="me" numberStyle={"en" as never} install={async () => {}} fromPartner={fromPartner} terms={terms} />), "text/html").body.querySelector("h1")!.nextElementSibling!.textContent!;
+    const free = said(false);
+    for (const word of ["Someone", "Community", "Free"]) expect(free).toContain(word);
+    for (const word of ["Another Firm", "Partner", "Almost free."]) expect(free).not.toContain(word);
+    const priced = said(true, { price: "€5.00 once", priceDescription: "", trialDays: 14, mark: "m" });
+    for (const word of ["Partner", "€5.00 once"]) expect(priced).toContain(word);
+  });
+
   it("shows sentence, what happens, what is needed and the tags", () => {
     const host = page();
     for (const said of ["Call your quarter.", "About", "How it works", "One question a week.", "You need", "Your pipeline.", "Sales"]) expect(host.textContent).toContain(said);
