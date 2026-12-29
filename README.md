@@ -25,7 +25,7 @@ docker compose up -d                       # http://localhost
 
 You need Docker with Compose 2.24 or newer and about 1 GB of free memory. No clone of this repository. The [Docker guide](docker/README.md) explains how to sign in the first time, use your own domain, upgrade and back up.
 
-**Building automations or Starter Kits?** The [builder setup](docker/README.md#a-developer-stack) is the same Ziffr with automation and a test mail inbox ready to use. Ready-made setups are on the [Marketplace](https://marketplace.ziffr.net).
+**Building automations or Starter Kits?** The [builder setup](docker/README.md#a-developer-stack) is the same Ziffr with automation and a test mail inbox ready to use. The automation is n8n, which is not part of Ziffr and has [its own terms](https://docs.n8n.io/sustainable-use-license/), which can change: check them and that your use complies. Ready-made setups are on the [Marketplace](https://marketplace.ziffr.net).
 
 Ziffr is in its `0.x` releases: used and tested, but names and settings may still change between [versions](https://github.com/ziffr/ziffr/releases).
 

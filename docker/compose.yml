@@ -12,6 +12,12 @@
 # COMPOSE_PROFILES=automation adds Automation (it runs on n8n), set up to work with this Ziffr (docker/README.md,
 # "Automation"); `pdf,automation` turns on both. `automation,tunnel` adds an ngrok tunnel to Automation's webhooks and
 # forms alone, off unless asked for and given NGROK_AUTHTOKEN (docker/README.md, "A tunnel with ngrok").
+# Automation is n8n, and n8n is NOT part of Ziffr. Another company makes it; this file only sets it up for your
+# convenience and pulls it from n8n's own registry. Ziffr's license does not cover it and gives you no rights to it.
+# You use it under n8n's terms, the Sustainable Use License, and following them is your responsibility. n8n can change
+# them at any time: check the current ones on n8n's site, and that your use complies, before you switch it on and
+# after upgrades:
+#   https://docs.n8n.io/sustainable-use-license/
 # The database, Auth, PostgREST and the app sit on the project's own network. With a domain, the demo is off unless
 # ZIFFR_DEMO=1, and a mail server should be set before anyone else signs in.
 # Tips by email are off (ZIFFR_TIPS) and, once on, wait for a person's yes. ZIFFR_TIPS_DEFAULT_FOR_TRIALS=true switches
@@ -237,6 +243,9 @@ services:
       timeout: 3s
       start_period: 10s
 
+  # NOT PART OF ZIFFR: this service is n8n, made by another company, under n8n's own Sustainable Use License
+  # (https://docs.n8n.io/sustainable-use-license/). Running it means accepting n8n's terms; that is your responsibility.
+  # The terms can change: check the current ones and that your use complies.
   # The optional Automation (docker/README.md, "Automation"), on with COMPOSE_PROFILES=automation. It runs on n8n,
   # under n8n's own Sustainable Use License, run by you for your own organisation. It is given none of Ziffr's secrets and
   # is on a network of its own, shared with the proxy alone: it reaches Ziffr as anyone outside does (and the internet),
