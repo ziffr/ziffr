@@ -1639,6 +1639,8 @@
                               "share",
                               "pictogram",
                               "story",
+                              "streak",
+                              "variance-table",
                               "story-line"
                             ]
                           }
@@ -1761,6 +1763,8 @@
                               "share",
                               "pictogram",
                               "story",
+                              "streak",
+                              "variance-table",
                               "story-line"
                             ]
                           }
