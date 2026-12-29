@@ -124,7 +124,7 @@ This **Person Move** holds your delivery choices, Alerts, the names of Personal 
 | Allowed ranges | Copied. Values outside them are counted in the report and kept. |
 | Locks | Copied, so a closed period stays closed. |
 | Value Notes | Copied under the name of whoever imports, with the first writer's name quoted. |
-| Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. |
+| Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. An older deck that shows Metrics arrives as a deck Ziffr makes about them, without its typed words and layout. |
 | Themes | Copied, without their logo or background image. |
 | Saved App Looks | All copied, with the applied one applied. What each person chose for themselves stays behind. |
 | Workflows | Copied with their Due Date, reminders and escalations. The person who imports becomes the Approver. The days a Workflow asks on are not carried. |

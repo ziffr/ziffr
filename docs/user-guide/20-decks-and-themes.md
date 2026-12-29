@@ -221,7 +221,7 @@ View Links leave these extra figures out.
 
 ## Presenting
 
-1. Choose **Present**. The deck fills the window with live numbers, without hidden slides.
+1. Choose **Present**. The deck fills the window with live numbers, without hidden slides. Choose **Full screen** to hide the browser around it (an iPhone offers no full screen).
 2. Move through it, then choose **×** (**Leave the presentation**) or press Escape to go back.
 
 | To | Do this |

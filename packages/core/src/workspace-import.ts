@@ -54,6 +54,7 @@ import { dashboardTemplateFromFile, templateSlots } from "./dashboard-template-f
 import { deckTemplateFromFile } from "./deck-template-file";
 import { workflowTemplateFromFile } from "./workflow-template-file";
 import { fromWorkflowTemplate } from "./team-templates";
+import { makeDeckFromTemplate } from "./deck-write";
 import { createDeck, setDeckFontSet, setDeckTheme } from "./decks";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { restoreKits } from "./workspace-export-kits";
@@ -978,8 +979,9 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return bump("dashboards");
       }
       case "deck": {
-        // A deck's slides are laid out by the editor from today's values, as for any Deck Template: the deck is made
-        // empty with the template and its fills beside it, and its first opening lays it out.
+        // A deck that shows Metrics arrives as a deck Ziffr makes, about those Metrics, as "Make the slides again" would:
+        // the file's typed words and layout are not carried over. One with no Slot filled has nothing to make slides of,
+        // so it keeps the old form: empty, with the template beside it, laid out on its first opening.
         const themeId = r.theme === undefined ? null : themes.need(r.theme);
         const fills = r.slots.map((list) => list.map((l) => metrics.need(l).id));
         // As a dashboard's Slots, a deck's take no Rating until the Goal tile exists (rating-widget-guard.ts).
@@ -988,10 +990,17 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const body = { ...deckTemplateFromFile(r.deck, new Map(), themeId), ...(fonts ? { fontSet: fonts } : {}) };
         const { data: tpl, error } = await db().from("team_templates").insert({ name: r.deck.name.slice(0, 80), description: "", kind: "deck", view: "deck", slots: templateSlots(r.deck.slots), body, w: 0, h: 0, owner_id: personId, workspace_id: workspaceId }).select("id").single();
         if (error || !tpl) throw new Error("A deck could not be kept.");
-        const deckId = await createDeck(actor, r.deck.name);
-        if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
-        if (fonts) await setDeckFontSet(actor, deckId, fonts);
-        await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
+        let deckId: number;
+        if (fills.some((list) => list.length)) {
+          // Theme and fonts come from the template's body; the template itself was only the way in.
+          deckId = (await makeDeckFromTemplate(actor, { template: tpl.id, name: r.deck.name, fills })).id;
+          await db().from("team_templates").delete().eq("id", tpl.id).eq("workspace_id", workspaceId);
+        } else {
+          deckId = await createDeck(actor, r.deck.name);
+          if (themeId !== null) await setDeckTheme(actor, deckId, themeId);
+          if (fonts) await setDeckFontSet(actor, deckId, fonts);
+          await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
+        }
         decks.set(r.id, deckId);
         await keepLineage("decks", workspaceId, deckId, salt, r.lineage);
         return bump("decks");

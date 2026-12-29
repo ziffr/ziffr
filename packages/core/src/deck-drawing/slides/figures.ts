@@ -27,9 +27,13 @@ export function periodCount(slide: SlideSource): number {
 /** A figure with its unit, shortened where it is large. */
 const written = (metric: Metric, data: CanvasData, value: number) => compactValue(metric, value, data.numberStyle);
 
+/** A change of a share in percent, in percentage points written out: "+1 point", "−2.5 points". */
+export const pointsChange = (metric: Metric, data: CanvasData, abs: number) =>
+  writeNumber(abs, metric.decimals, data.numberStyle, { unit: Number(Math.abs(abs).toFixed(metric.decimals)) === 1 ? "point" : "points", side: "after", change: true });
+
 /** A change since the period before: in percent, in points for a share in percent, else as a difference. */
 export function changeText(metric: Metric, data: CanvasData, abs: number, pct: number | null | undefined): string {
-  if (metric.unit === "%") return writeNumber(abs, metric.decimals, data.numberStyle, { unit: "pts", side: "after", change: true });
+  if (metric.unit === "%") return pointsChange(metric, data, abs);
   if (typeof pct === "number") return writeNumber(pct, 1, data.numberStyle, { unit: "%", side: "after", change: true });
   return writeNumber(abs, metric.decimals, data.numberStyle, { unit: metric.unit, side: metric.unit_position, change: true });
 }
