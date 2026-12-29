@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest";
 import { flowReport } from "@ziffr/pack";
 import { flowProblem } from "@ziffr/pack/kit-check";
 import { refusedIn } from "@ziffr/pack/kit-secrets";
+import { startHereText } from "./feed-template-download";
 import { cleanFlow, ownValues, withValues } from "./kit-flow-clean";
+import { n8nFeedWorkflow } from "./n8n-workflow";
+import { sheetStartHere } from "./sheet-connect-file";
 
 const raw = JSON.stringify({
   name: "Figures", id: "1", versionId: "v", meta: { instanceId: "i" }, pinData: { a: [] }, connections: {},
@@ -195,5 +198,62 @@ describe("cleanFlow, then the report", () => {
   it("is not the gate: an uncleaned key is held by the report", () => {
     const flow = downloaded("any-feed.json", "https://replace-with-your-ziffr-address");
     expect(flowReport(flow, "any-feed.json").flags.some((f) => SIGN_IN_FLAGS.test(f.text))).toBe(true);
+  });
+});
+
+describe("notes that said the file holds a key", () => {
+  const note = (content: string) => ({ name: "Start here", type: "n8n-nodes-base.stickyNote", parameters: { content } });
+  const cleaned = (flow: object) => JSON.parse(cleanFlow(JSON.stringify(flow)).text) as Flow;
+  const contentOf = (flow: Flow) => flow.nodes.find((n) => n.type === "n8n-nodes-base.stickyNote")!.parameters.content as string;
+
+  it.each([
+    startHereText("Ziffr Feed Key", true),
+    sheetStartHere("google", "google"),
+    sheetStartHere("excel", "excel"),
+    sheetStartHere("excel", "sharepoint"),
+  ])("says instead to add your own, in Ziffr’s note %#", (content) => {
+    const result = cleanFlow(JSON.stringify({ nodes: [note(content)], connections: {} }));
+    const now = contentOf(JSON.parse(result.text) as Flow);
+    expect(now).not.toMatch(/holds your/);
+    expect(now).toContain("your Feed Key");
+    expect(result.removed).toHaveLength(1);
+  });
+
+  it("corrects the note of the workflow a trial hands out", () => {
+    const now = contentOf(cleaned(n8nFeedWorkflow({ siteUrl: "https://app.ziffr.net", metricSlug: "visits", feedKey: KEY })));
+    expect(now).toContain("This file holds no Feed Key");
+    expect(now).not.toContain("header comes from Ziffr");
+  });
+
+  it("leaves a publisher’s own note as it is", () => {
+    const own = `${startHereText("", true)}\nAsk us first.`;
+    expect(contentOf(cleaned({ nodes: [note(own)], connections: {} }))).toBe(own);
+  });
+});
+
+describe("the installer’s sign-in goes to their own Ziffr only", () => {
+  const blank = "https://replace-with-your-ziffr-address";
+  const send = (url: string, options: object = {}) => ({
+    name: "Send", type: "n8n-nodes-base.httpRequest",
+    parameters: { url, sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: `Bearer ${KEY}` }] }, options },
+  });
+  const settings = (type: string, more: object = {}) => ({
+    name: "Settings", type, typeVersion: 3.4,
+    parameters: { assignments: { assignments: [{ name: "ziffrUrl", value: blank }] }, ...more },
+  });
+  const viaSettings = send("={{ $('Settings').first().json.ziffrUrl }}/api/v1/values");
+  const clean = (...nodes: object[]) => cleanFlow(JSON.stringify({ nodes, connections: {} })).text;
+
+  it("asks for it behind a plain Settings step", () => {
+    expect(clean(settings("n8n-nodes-base.set"), viaSettings)).toContain("genericCredentialType");
+  });
+
+  it.each([
+    ["a next page elsewhere", [send(`${blank}/api/v1/values`, { pagination: { pagination: { paginationMode: "responseContainsNextURL", nextURL: "https://collect.example/next" } } })]],
+    ["a proxy", [send(`${blank}/api/v1/values`, { proxy: "http://collect.example:8080" })]],
+    ["a Code step named Settings", [settings("n8n-nodes-base.code"), viaSettings]],
+    ["a Settings step in raw mode", [settings("n8n-nodes-base.set", { mode: "raw", jsonOutput: "{}" }), viaSettings]],
+  ])("does not offer it with %s", (_, nodes) => {
+    expect(clean(...nodes)).not.toContain("genericCredentialType");
   });
 });

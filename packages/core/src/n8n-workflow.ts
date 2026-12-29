@@ -15,6 +15,9 @@ export const N8N_PLACEHOLDERS: N8nFeedWorkflowInput = {
 /** The file name a trial's page for the key offers the workflow under. */
 export const N8N_WORKFLOW_FILE = "ziffr-feed-workflow.json";
 
+/** What the workflow's note says about the key it holds. */
+export const N8N_NOTE_KEY = "The Feed Key in the Authorization header comes from Ziffr (Try it in a trial, or Connections, then Coming in, then Feeds). For real use, put it in an n8n credential (Header Auth, name `Authorization`, value `Bearer <key>`) instead of the header field.";
+
 /** The workflow, as n8n exports it. The key sits in the header so the import works at once; the note says that for
  * real use it belongs in an n8n credential (Header Auth). */
 export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflowInput) {
@@ -25,7 +28,7 @@ export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflo
     "## Send a number to Ziffr",
     `Press **Execute workflow**: **Value** picks a number from 1 to 5 and **Send to Ziffr** records it for \`${metricSlug}\` as today's value.`,
     "",
-    "The Feed Key in the Authorization header comes from Ziffr (Try it in a trial, or Connections, then Coming in, then Feeds). For real use, put it in an n8n credential (Header Auth, name `Authorization`, value `Bearer <key>`) instead of the header field.",
+    N8N_NOTE_KEY,
     "",
     "**Every day at 9** sends a value daily once you turn it on.",
   ].join("\n");
