@@ -301,7 +301,7 @@ Its items with where they sat by month, and its numbers with their settings. Onl
 
 `POST /hierarchies/{hierarchyId}/changes` · scope `workspace:write`
 
-One change to its items (from a month on) or its numbers. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Item Access cannot be given or removed here. `move_item` changes who sees the item and everything below it (access on the items above flows down), so it also needs shares:write, and an assistant cannot do it.
+One change to its items (from a month on) or its numbers. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Item Access cannot be given or removed here. `move_item` and `end_item` change who sees an item (access on the items above flows down), so they also need shares:write, and an assistant cannot do them.
 
 **Parameters**
 
