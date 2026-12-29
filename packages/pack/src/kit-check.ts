@@ -57,6 +57,10 @@ const ADDRESS_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|string
 const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$|^replace-with-your-ziffr-address$/i.test(host);
 const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
 
+// The first path part after /api/v1 that Ziffr's API has. Other services use /api/v1 too (Todoist's tasks).
+const ZIFFR_RESOURCES = new Set(("actions alerts analyses assistant away dashboards deck-mails decks exports feed feed-proposals feed-templates feeds find groups heads-ups hierarchies idempotency installation " +
+  "invitations join-requests kit-offers metric-changes metric-matches metrics observations openapi.json people promotions schedule setups share-proposals shares snapshots tags templates themes totals usage values view-designs view-links workflow-templates workflows workspace workspaces").split(" "));
+
 /** Whether a text calls Ziffr's API on a written host that is not ziffr.net. Linear in the text, which is untrusted:
  * one pass cuts out the addresses, and each is then read with string functions. */
 function callsOwnZiffr(text: string): boolean {
@@ -69,7 +73,10 @@ function callsOwnZiffr(text: string): boolean {
     if (!host || /[\\<>]/.test(host) || isZiffrNet(host)) return false;
     const path = rest.slice(slash).toLowerCase();
     for (let at = path.indexOf("/api/v1"); at >= 0; at = path.indexOf("/api/v1", at + 1)) {
-      if (!/[\w.-]/.test(path.charAt(at + "/api/v1".length))) return true;
+      const after = path.slice(at + "/api/v1".length, at + "/api/v1".length + 40);
+      if (/[\w.-]/.test(after.charAt(0))) continue;
+      const [, resource] = /^\/([a-z.-]*)/.exec(after) ?? [];
+      if (!resource || ZIFFR_RESOURCES.has(resource)) return true;
     }
     return false;
   });
