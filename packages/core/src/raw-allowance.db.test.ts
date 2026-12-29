@@ -68,7 +68,7 @@ describe("the allowance on Raw Records", () => {
     // Only whole numbers in the range, only an Installation Admin.
     await expect(setRawAllowance(admin.actor, s.w.id, 3)).rejects.toThrow(/whole number/);
     await expect(setRawAllowance(admin.actor, s.w.id, 12.5)).rejects.toThrow(/whole number/);
-    await expect(setRawAllowance({ personId: s.owner, signedInAt: admin.actor.signedInAt }, s.w.id, 50)).rejects.toThrow();
+    await expect(setRawAllowance({ personId: s.owner }, s.w.id, 50)).rejects.toThrow();
     const { data: ws } = await db().from("workspaces").select("raw_allowance").eq("id", s.w.id).single();
     expect(ws?.raw_allowance).toBeNull();
   });

@@ -4,13 +4,12 @@
 import { revalidatePath } from "next/cache";
 import { confirmFeedProposal, declineFeedProposal, newFeedProposalCode } from "@ziffr/core/feed-proposals";
 import { attempt } from "@/lib/action-result";
-import { sessionSignedInAt } from "@/lib/sign-in-time";
 import { currentActor } from "@/lib/viewer";
 
 /** Confirms the proposal as the page showed it (`seen`), and answers the one-time code to this browser only. */
 export async function confirmFeed(id: number, seen: string) {
   return attempt(async () => {
-    const code = await confirmFeedProposal(await currentActor(), Number(id), { seen: typeof seen === "string" ? seen : "", signedInAt: await sessionSignedInAt() });
+    const code = await confirmFeedProposal(await currentActor(), Number(id), { seen: typeof seen === "string" ? seen : "" });
     revalidatePath("/", "layout");
     return code;
   });
@@ -18,7 +17,7 @@ export async function confirmFeed(id: number, seen: string) {
 
 /** A new one-time code for a confirmed proposal; the old one stops working. */
 export async function newFeedCode(id: number) {
-  return attempt(async () => newFeedProposalCode(await currentActor(), Number(id), { signedInAt: await sessionSignedInAt() }));
+  return attempt(async () => newFeedProposalCode(await currentActor(), Number(id)));
 }
 
 /** Declines the proposal; nothing was made. */

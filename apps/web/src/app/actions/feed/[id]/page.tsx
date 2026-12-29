@@ -1,12 +1,8 @@
 import type { ReactNode } from "react";
 import { notFound } from "next/navigation";
 import { feedProposalFingerprint, viewFeedProposal } from "@ziffr/core/feed-proposals";
-import { signInIsRecent } from "@ziffr/core/admin-session-rules";
-import { signInAgainForFeedProposal } from "@/app/auth-actions";
 import { FeedProposalButtons } from "@/components/feed-proposal-buttons";
 import { PageHeader } from "@/components/page-header";
-import { PendingButton } from "@/components/pending-button";
-import { sessionSignedInAt } from "@/lib/sign-in-time";
 import { currentActor } from "@/lib/viewer";
 
 // Never cached: it shows what would be made right now, and only to the person who proposed it.
@@ -28,7 +24,6 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
   const live = p.status === "open" || p.status === "confirmed";
   // A claimed one can be handed over again once its key is revoked (a lost answer), until it would have run out.
   const again = p.status === "claimed" && new Date(p.expiresAt) > new Date();
-  const stale = (live || again) && !signInIsRecent({ signedInAt: await sessionSignedInAt() });
   const fact = (term: string, value: ReactNode) => (
     <div className="grid gap-0.5 sm:grid-cols-[11rem_1fr]"><dt className="text-muted-foreground">{term}</dt><dd className="min-w-0 break-words">{value}</dd></div>
   );
@@ -68,13 +63,7 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
           </div>
         )}
         {!live && <p className="text-sm text-muted-foreground">{CLOSED[p.status as keyof typeof CLOSED]}</p>}
-        {(live || again) && (stale ? (
-          <form action={signInAgainForFeedProposal.bind(null, p.id)} className="flex flex-col items-start gap-2 text-sm">
-            <p>Your sign-in is more than 8 hours old. Sign in again, then confirm here.</p>
-            <PendingButton className="min-h-11 md:min-h-9">Sign in again</PendingButton>
-          </form>
-        )
-          : <FeedProposalButtons id={p.id} status={p.status as "open" | "confirmed" | "claimed"} seen={feedProposalFingerprint(p)} problem={p.problem} />)}
+        {(live || again) && <FeedProposalButtons id={p.id} status={p.status as "open" | "confirmed" | "claimed"} seen={feedProposalFingerprint(p)} problem={p.problem} />}
       </div>
     </div>
   );

@@ -12,7 +12,7 @@ import type { MailboxConnector, MailboxMessage, MailboxSession } from "./mailbox
 import { confirmMailServerName, isRelayName, receiveTestEmail, RECEIVE_TEST_ERRORS, serverNameIn, type ReceiveTestDeps } from "./mailbox-test";
 import { confirmedMailServerName } from "./mailbox";
 import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
-import { workspace, SIGNED_IN } from "./test/db-fixtures";
+import { workspace } from "./test/db-fixtures";
 
 const PASSWORD = "pa55word-that-is-secret"; // gitleaks:allow
 const KEYS = ["ZIFFR_SMTP_URL", "ZIFFR_MAIL_FROM", "ZIFFR_SITE_URL", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PASSWORD", "ZIFFR_MAILBOX_AUTHSERV_ID"];
@@ -62,7 +62,7 @@ async function person() {
     await db().from("profiles").delete().eq("id", id);
     await db().auth.admin.deleteUser(data.user!.id).catch(() => {});
   });
-  return { personId: id, email, ...SIGNED_IN };
+  return { personId: id, email };
 }
 
 /** An Installation Admin with the mail server and the mailbox set up. */

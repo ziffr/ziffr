@@ -230,7 +230,7 @@ For the only Owner of a Workspace, the row menu offers **Delete account and its 
 2. Hand ownership over first where you can. **Delete account only** stays refused while they own a Workspace.
 3. To go on, type their address, give a reason (kept in the audit, never mailed), tick that you checked the list and choose **Delete account and its Workspaces**.
 
-It needs a sign-in from the last 8 hours and waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Nordwind or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
+It waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Nordwind or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
 
 **Delete now**, below those buttons, is for when it cannot wait: type the address, give a reason, tick the box and choose it. The person is signed out and erased at once, with the Workspaces only they own. Nobody is told beforehand, nobody can keep it, and it cannot be undone. It works for a blocked person and without email. The same refusals and the limit of 10 an hour apply, and Changes shows it as its own line.
 
@@ -511,9 +511,9 @@ No key is ever shown. Back up `ZIFFR_SECRETS_KEY` apart from the database: witho
 - **Messages**: whether mail, Telegram and Slack work, how replies by email stand, how many messages wait and since when, and how many failed for good in 24 hours and 7 days, by channel (Teams counted too). A message due for over 30 minutes raises a warning: check the server clock and the connection.
 - **Background jobs**: when each last ran, how often it is called, and failed Workflow and Retention runs in 7 days. A job with nothing to do records nothing. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 
-## Recent sign-in and sessions
+## Sessions
 
-These actions need a sign-in from the last 8 hours: deleting, closing and reopening a Workspace, deleting an account, blocking and unblocking, giving trial days, making or revoking a Usage Key, confirming the mail server's name, changing a Workspace Limit, key, Announcement, setting or licence, and adding or removing an Installation Admin. If yours is older, the action says so and nothing is lost: sign out, sign in again and do it again.
+No action asks you to sign in again first: your current session is enough, also for deleting, blocking and changing settings. Sign out when you leave a shared computer.
 
 At an Admin Address, signing in makes an **admin session**: at most 8 hours, ending after 60 minutes without a click (the audit shows **Admin session ended (time limit)**). Signing in at the app's address does not open the Admin Address, and the other way round. **Sign out everywhere**, at the bottom of **Administrators**, ends every session of yours at both.
 
@@ -579,10 +579,10 @@ You never see a Metric's name or value, a note, comment, dashboard or deck conte
 
 ## The Server section
 
-On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. The Workspace for Ziffr operations does not count: an administrator who has only that one chooses **New workspace** in the Workspace switcher first. You need a sign-in from the last 8 hours; after that, the page offers **Sign in again**.
+On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. The Workspace for Ziffr operations does not count: an administrator who has only that one chooses **New workspace** in the Workspace switcher first.
 
 - **Status**: what runs on the server, disk space, the last backup and the Ziffr version. You can restart n8n here. Times in this section are shown in your Workspace's time zone.
-- **Connect**: add or replace the login of each system your automations read. Each system says **connected**, **refused** (a login is saved, but its last test was refused) or **not connected**. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
+- **Connect**: add or replace the login of each system your automations read. Each system says **connected**, **refused** (a login is saved, but its last test was refused) or **not connected**. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there needs nothing more than your signed-in session.
 - **Logs**: what the services wrote, with secrets and addresses blacked out. Each look is recorded.
 - **Backups**: see them, start one, or ask for a restore.
 - **Updates and export**: choose when updates are installed, or ask for an export of your data.

@@ -9,9 +9,8 @@ vi.mock("./license-keys", () => ({ LICENSE_KEYS: TEST_KEYS, REVOKED_KIDS: [] }))
 
 import { db } from "./db";
 import { installationId, installLicense, licenseInputs, licenseStatus, operatorLicenseLive } from "./license";
-import { SIGNED_IN } from "./test/db-fixtures";
 
-const admin = { personId: `t-${randomUUID()}`, ...SIGNED_IN };
+const admin = { personId: `t-${randomUUID()}` };
 const outsider = { personId: `t-${randomUUID()}` };
 let saved: Record<string, unknown> | null = null;
 let id = "";

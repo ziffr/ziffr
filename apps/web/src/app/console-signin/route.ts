@@ -27,6 +27,5 @@ export async function GET(req: Request) {
   const result = await issueConsoleCode(actor, { state: query.get("state"), codeChallenge: query.get("code_challenge") });
   if ("redirect" in result) return new Response(null, { status: 303, headers: { ...headers, Location: result.redirect } });
   if (result.refused === "not_allowed") return page(403, "Only an Owner or Admin of a Workspace on this server can sign in to the server page. The Workspace for Ziffr operations does not count: if you have no other one, create a new Workspace in Ziffr, then open the server page again.");
-  if (result.refused === "sign_in") return page(403, "The server page needs a sign-in from the last 8 hours. In Ziffr, sign out and sign in again, then open the server page again.", { href: "/", text: "Open Ziffr" });
   return page(400, "This sign-in request is not complete. Open the server page and start again.");
 }

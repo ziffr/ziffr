@@ -7,7 +7,6 @@ import { workspace } from "./test/db-fixtures";
 
 const env = { ZIFFR_CONSOLE_URL: "https://server.example.com/signin/ziffr", ZIFFR_CONSOLE_SECRET: "s".repeat(32) };
 const secret = env.ZIFFR_CONSOLE_SECRET;
-const signedIn = (hoursAgo = 0) => ({ signedInAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
 const pair = () => {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, codeChallenge: createHash("sha256").update(verifier).digest("base64url") };
@@ -27,7 +26,7 @@ beforeAll(async () => {
 afterAll(async () => { await w.cleanup(); });
 
 async function code(codeChallenge: string) {
-  const r = await issueConsoleCode({ personId: owner, ...signedIn() }, { state: "x".repeat(20), codeChallenge }, env);
+  const r = await issueConsoleCode({ personId: owner }, { state: "x".repeat(20), codeChallenge }, env);
   if (!("redirect" in r)) throw new Error(`refused: ${r.refused}`);
   return new URL(r.redirect).searchParams.get("code")!;
 }
@@ -40,16 +39,10 @@ describe("console sign-in", () => {
     expect(consoleSignIn(env)?.url).toBe(env.ZIFFR_CONSOLE_URL);
   });
 
-  it("refuses a Member, an old sign-in and a malformed request", async () => {
+  it("refuses a Member and a malformed request", async () => {
     const request = { state: "x".repeat(20), codeChallenge: pair().codeChallenge };
-    expect(await issueConsoleCode({ personId: member, ...signedIn() }, request, env)).toEqual({ refused: "not_allowed" });
-    expect(await issueConsoleCode({ personId: owner, ...signedIn(9) }, request, env)).toEqual({ refused: "sign_in" });
-    expect(await issueConsoleCode({ personId: owner, ...signedIn() }, { ...request, state: "a b" }, env)).toEqual({ refused: "bad_request" });
-  });
-
-  it("refuses a session that does not say when it was signed in", async () => {
-    const request = { state: "x".repeat(20), codeChallenge: pair().codeChallenge };
-    expect(await issueConsoleCode({ personId: owner }, request, env)).toEqual({ refused: "sign_in" });
+    expect(await issueConsoleCode({ personId: member }, request, env)).toEqual({ refused: "not_allowed" });
+    expect(await issueConsoleCode({ personId: owner }, { ...request, state: "a b" }, env)).toEqual({ refused: "bad_request" });
   });
 
   it("trades a code once, for the fixed address", async () => {

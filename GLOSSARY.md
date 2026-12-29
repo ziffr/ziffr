@@ -681,7 +681,7 @@ A named choice of fonts for headlines, text and figures, picked apart from the c
 _Avoid_: Font pairing, typography, typeface, font theme
 
 **Personal Data Download**:
-One JSON file with what the Installation keeps about one person, across every Workspace, that only that person gets, signed in as themself within the last 10 minutes; screens call it **Download my data**. It holds Workspace content only as far as they may see it on that day, and nothing about other people. Not a Workspace Export, which is a whole Workspace and only its Owner's.
+One JSON file with what the Installation keeps about one person, across every Workspace, that only that person gets, signed in as themself; screens call it **Download my data**. It holds Workspace content only as far as they may see it on that day, and nothing about other people. Not a Workspace Export, which is a whole Workspace and only its Owner's.
 _Avoid_: GDPR export, account export, data dump, takeout
 
 **Standard Theme**:
@@ -792,7 +792,7 @@ An id a movable part keeps in every Workspace it is promoted to, so that a renam
 _Avoid_: External id, sync id, global id
 
 **Workspace Export**:
-The file a Workspace's Owner downloads that holds the Workspace as the Owner may see it (its Metrics and their values, dashboards, decks, Workflows, Themes, Groups, Shares and people as invitations, but no secret, key or Connection link), so that another Installation can import it as a new Workspace (a Workspace made by an import is marked importing, and invisible to its Owner, until it is complete: a failed import deletes it with its key). It asks for a sign-in from the last 10 minutes, is made while it downloads and is never stored. What its format cannot carry is left out and said, never cut short. The people in it become invitations on hold, sent only when the new Owner presses Invite everyone. Its header says how the file is protected (`protection`): `none` today, so anyone who holds the file can read it, and the download page says to keep it private and delete it after the import. The importing side chooses too: after the check the page lists everything the file holds by name and the person ticks what comes in, by its place among the records of its kind; a choice only narrows the file, and whatever cannot stand without something left out (a dashboard, deck or Workflow showing it, a Total adding it up, a formula using it) is left out and named with the reason. It is the file of a **Move**, never a backup. Not an Archived Metric, nor a Starter Kit, which holds no values.
+The file a Workspace's Owner downloads that holds the Workspace as the Owner may see it (its Metrics and their values, dashboards, decks, Workflows, Themes, Groups, Shares and people as invitations, but no secret, key or Connection link), so that another Installation can import it as a new Workspace (a Workspace made by an import is marked importing, and invisible to its Owner, until it is complete: a failed import deletes it with its key). It is made while it downloads and is never stored. What its format cannot carry is left out and said, never cut short. The people in it become invitations on hold, sent only when the new Owner presses Invite everyone. Its header says how the file is protected (`protection`): `none` today, so anyone who holds the file can read it, and the download page says to keep it private and delete it after the import. The importing side chooses too: after the check the page lists everything the file holds by name and the person ticks what comes in, by its place among the records of its kind; a choice only narrows the file, and whatever cannot stand without something left out (a dashboard, deck or Workflow showing it, a Total adding it up, a formula using it) is left out and named with the reason. It is the file of a **Move**, never a backup. Not an Archived Metric, nor a Starter Kit, which holds no values.
 _Avoid_: Backup, dump, archive
 
 **Organisation Export**:
@@ -804,7 +804,7 @@ Copying a Workspace, an Organisation or a person's own settings from one Install
 _Avoid_: Backup, restore, migration, sync, transfer, switch
 
 **Person Move**:
-The small file of what one person has that belongs to no Workspace: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Starter Kit Drafts and which Workspaces and Roles they hold in a Move. Only that person downloads it, for themselves, signed in within the last 10 minutes, and only the same person reads it back, after signing in on the other Installation. It has no sign-in method, secret or address of a Personal Webhook. Not a Personal Data Download, which is for the person to keep, and not a Workspace Export.
+The small file of what one person has that belongs to no Workspace: their Delivery Preferences, Alerts, the names of their Personal Webhooks, their Starter Kit Drafts and which Workspaces and Roles they hold in a Move. Only that person downloads it, for themselves, and only the same person reads it back, after signing in on the other Installation. It has no sign-in method, secret or address of a Personal Webhook. Not a Personal Data Download, which is for the person to keep, and not a Workspace Export.
 _Avoid_: Account move, account export, profile export
 
 **Workspace Deletion Request**:
@@ -872,7 +872,7 @@ A person who runs an Installation as a whole: they open its Installation Setting
 _Avoid_: Superadmin, root, system administrator
 
 **Console Sign-in**:
-Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace who signed in within the last 8 hours gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
+Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: a signed-in Owner or Admin of a Workspace gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
 _Avoid_: single sign-on, SSO, impersonation
 
 **Server Section**:
@@ -1312,7 +1312,7 @@ What stays of a person who was erased because they deleted their account, where 
 _Avoid_: Anonymised user, deactivated user, former user
 
 **Delete account only / Delete account and its Workspaces**:
-The two choices of an Installation Admin deleting a person's account (7-day wait, recent sign-in, reason). "Delete account only" is the default and is refused while the person owns a Workspace. "Delete account and its Workspaces" also deletes the Workspaces where the person is the only Owner; a Workspace with another Owner is only left. The plan is stored with the request and recomputed on the day. Everyone else in those Workspaces is told at once and may download what they own there.
+The two choices of an Installation Admin deleting a person's account (7-day wait, reason). "Delete account only" is the default and is refused while the person owns a Workspace. "Delete account and its Workspaces" also deletes the Workspaces where the person is the only Owner; a Workspace with another Owner is only left. The plan is stored with the request and recomputed on the day. Everyone else in those Workspaces is told at once and may download what they own there.
 _Avoid_: Wipe, purge, close account
 
 **Access Key**:

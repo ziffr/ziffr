@@ -3,12 +3,12 @@
 // Preferences, Alerts, the names of their Personal Webhooks and Starter Kit Drafts, and the Role they hold. The format and
 // its checks live in @ziffr/pack (person-move.ts); this module decides who may and what is made.
 // Security: only the person themselves (`Myself`, never a key, an Access Key's creator, an assistant or another person:
-// there is no person to pass besides the one signed in), after a sign-in from the last 10 minutes. No sign-in method,
+// there is no person to pass besides the one signed in). No sign-in method,
 // secret, token, Webhook address, email address or phone number is read into the file, and no value, Metric or
 // Workspace content travels (that is the Workspace Export): only the names of Workspaces and of Metrics the person may
 // see today. The import is a dry run first (it writes nothing); making anything needs the digest of the file (the one in
 // its header, which the report carries), so only an unchanged file is read. That proves the file is the one checked, not
-// that a check happened, and it is not tied to a person or a time: the sign-in of the last 10 minutes does that. Nothing sends: Alerts arrive paused, Webhooks are only listed to be
+// that a check happened, and it is not tied to a person or a time. Nothing sends: Alerts arrive paused, Webhooks are only listed to be
 // made again, chat channels are not connected and a Delivery Preference for one is not set.
 import type { PersonMoveAlert, PersonMoveBody, PersonMoveWorkspace } from "@ziffr/pack/person-move";
 import { checkPersonMove, writePersonMove } from "@ziffr/pack/person-move";
@@ -17,7 +17,7 @@ import { visibleMetricIdsStrict } from "./access";
 import { AlertRefused, createAlert, listMyAlerts, updateAlert } from "./alerts";
 import { AlertNotPausedError } from "./workspace-import-after";
 import type { AlertCondition } from "./alert-rules";
-import { DataDownloadLimit, DataSignInTooOld, assertOwnAccount, type Myself } from "./personal-data";
+import { DataDownloadLimit, assertOwnAccount, type Myself } from "./personal-data";
 import { db } from "./db";
 import { ownWays } from "./own-ways";
 import { recordInstallationEventStrict } from "./installation-admins";
@@ -37,14 +37,6 @@ const FAILED = "Ziffr could not do that. Try again.";
 /** The Ziffr release written into a file; only a label for the person. */
 const ZIFFR_VERSION = process.env.npm_package_version && /^[0-9]+\.[0-9]+\.[0-9]+/.test(process.env.npm_package_version) ? process.env.npm_package_version.split(/[^0-9.]/)[0]! : "0.0.0";
 
-/** The person has not signed in within the last 10 minutes: they sign in again, then do it. */
-export class PersonMoveSignInTooOld extends DataSignInTooOld {
-  constructor() {
-    super();
-    this.message = "Sign in again to use your Person Move: it holds your own settings, so it asks for a sign-in from the last 10 minutes.";
-    this.name = "PersonMoveSignInTooOld";
-  }
-}
 /** The file was refused, or the confirmation does not belong to it. Nothing was made. */
 export class PersonMoveRefused extends Error {
   constructor(message: string) {
@@ -88,8 +80,8 @@ const toCondition = (a: PersonMoveAlert): AlertCondition | null => {
  * and records in the Installation's audit that it happened (never what was in it), then reads only the person's own
  * rows. Built in memory and never stored. `sessionStartedAt` is the start of the very session asking.
  */
-export async function exportPersonMove(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }): Promise<{ filename: string; text: string }> {
-  const { personId, now } = await assertOwnAccount(me, options, () => new PersonMoveSignInTooOld());
+export async function exportPersonMove(me: Myself, options: { now?: Date } = {}): Promise<{ filename: string; text: string }> {
+  const { personId, now } = await assertOwnAccount(me, options);
   // Recorded before it is counted, so requests that arrive together count each other.
   await recordInstallationEventStrict(personId, EXPORT_AUDIT, personId);
   const { count, error: uncounted } = await db().from("installation_audit_events").select("id", { count: "exact", head: true })
@@ -210,13 +202,13 @@ async function plan(personId: string, file: Uint8Array | string): Promise<{ repo
   return { report: { digest: checked.digest, workspaces: reports, favouritesToMark: favourites.length, leftOut: checked.body.leftOut }, steps, favourites };
 }
 
-/** Who may read a file back: the same person after a recent sign-in, never a key. */
-async function ownImporter(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }): Promise<string> {
-  return (await assertOwnAccount(me, options, () => new PersonMoveSignInTooOld())).personId;
+/** Who may read a file back: the signed-in person themselves, never a key. */
+async function ownImporter(me: Myself, options: { now?: Date }): Promise<string> {
+  return (await assertOwnAccount(me, options)).personId;
 }
 
 /** The dry run: checks the file and says what the import would do here. Writes nothing. */
-export async function previewPersonMove(me: Myself, file: Uint8Array | string, options: { sessionStartedAt: Date | null; now?: Date }): Promise<PersonMoveReport> {
+export async function previewPersonMove(me: Myself, file: Uint8Array | string, options: { now?: Date } = {}): Promise<PersonMoveReport> {
   const personId = await ownImporter(me, options);
   return (await plan(personId, file)).report;
 }
@@ -226,7 +218,7 @@ export async function previewPersonMove(me: Myself, file: Uint8Array | string, o
  * so only the unchanged file is read; it does not prove that the person looked at the report. Alerts are made and paused at once (one that cannot be paused is
  * taken back); nothing is sent. Answers what was made.
  */
-export async function importPersonMove(me: Myself, file: Uint8Array | string, options: { confirm: string; sessionStartedAt: Date | null; now?: Date }): Promise<{ report: PersonMoveReport; made: { deliveryPreferences: number; alerts: number; refused: number } }> {
+export async function importPersonMove(me: Myself, file: Uint8Array | string, options: { confirm: string; now?: Date }): Promise<{ report: PersonMoveReport; made: { deliveryPreferences: number; alerts: number; refused: number } }> {
   const personId = await ownImporter(me, options);
   const { report, steps, favourites } = await plan(personId, file);
   if (typeof options.confirm !== "string" || options.confirm !== report.digest) throw new PersonMoveRefused("Check the report first and confirm it: the file changed since.");

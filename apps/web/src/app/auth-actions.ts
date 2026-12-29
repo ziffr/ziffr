@@ -155,43 +155,6 @@ export async function deleteNewAccount() {
   });
 }
 
-/** Signs the person out and back to the sign-in page, which returns them to the Server Section: it asks for a sign-in from
- * the last 8 hours. */
-export async function signInAgainForServer() {
-  const user = await sessionUser();
-  if (user && (await atAdminAddress())) await endAdminSession(await currentSessionClaim(), user.id).catch(() => {});
-  await (await authClient()).auth.signOut();
-  redirect("/login?next=%2Fserver");
-}
-
-/** Signs the person out and back to the sign-in page, which returns them to the Feed Proposal: confirming it asks for a
- * sign-in from the last 8 hours. */
-export async function signInAgainForFeedProposal(id: number) {
-  await (await authClient()).auth.signOut();
-  redirect(`/login?next=${encodeURIComponent(`/actions/feed/${Math.trunc(Number(id)) || 0}`)}`);
-}
-
-/** Signs the Owner out and back to the sign-in page, which returns them to the Workspace Export page: a Workspace
- * Export asks for a sign-in from the last 10 minutes (spec 0040), and signing in is what makes one. */
-export async function signInAgainForExport() {
-  await (await authClient()).auth.signOut();
-  redirect(`/login?next=${encodeURIComponent("/settings/export")}`);
-}
-
-/** Signs the person out and back to the sign-in page, which returns them to Download my data: it asks for a sign-in from
- * the last 10 minutes. */
-export async function signInAgainForMyData() {
-  await (await authClient()).auth.signOut();
-  redirect(`/login?next=${encodeURIComponent("/my-data")}`);
-}
-
-/** Signs an Organisation Admin out and back to the sign-in page, which returns them to the Where used tab of the Metric:
- * the structure view asks for a sign-in from the last 10 minutes. */
-export async function signInAgainForStructure(slug: string) {
-  await (await authClient()).auth.signOut();
-  redirect(`/login?next=${encodeURIComponent(`/metrics/${encodeURIComponent(String(slug))}?tab=where-used`)}`);
-}
-
 /** Switches to another of the person's workspaces. `promotion` returns to Promotions with that comparison asked for: the
  * path is fixed here and the browser only gives its query. */
 export async function switchWorkspace(id: string, promotion?: { to?: string; kind?: string; part?: string }) {

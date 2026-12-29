@@ -1,6 +1,6 @@
 # 0142: Develop with an assistant, then move the work
 
-> **2026-12-29:** the second factor was removed by the owner. Confirming a Feed Proposal needs a sign-in from the last 8 hours.
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
 
 **Status:** in progress. Approved by the owner 2026-12-28. Tracking issue: #3807. Keys and what an assistant may do get a security review.
 

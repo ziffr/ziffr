@@ -38,8 +38,7 @@ export async function endAdminSession(sessionClaim: unknown, authUserId: string)
 /** Ends every session of the acting Installation Admin on both addresses ("Sign out everywhere"), with a line in the audit.
  * The account is the actor's own, read from their person, never passed in. */
 export async function signOutEverywhere(actor: InstallationActor): Promise<void> {
-  // Only a signed-in Installation Admin, without asking for a recent sign-in: it ends the actor's OWN sessions and nothing else, and
-  // someone whose sign-in is old (a stolen session) must still be able to do it.
+  // Only a signed-in Installation Admin: it ends the actor's OWN sessions and nothing else.
   if (!(await isInstallationAdmin(actor))) throw new Forbidden("Only Installation Admins may do this.");
   const { data } = await db().from("profiles").select("auth_user_id").eq("id", actor.personId).maybeSingle();
   const account = (data?.auth_user_id as string | null | undefined) ?? null;

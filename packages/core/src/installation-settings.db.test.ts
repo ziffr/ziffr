@@ -18,7 +18,7 @@ import { inboundOn, mailOn, smtpOptions, smtpTransportWith } from "./mail";
 import { mailHostResolver } from "./mail-hosts";
 import { openSecret } from "./secrets";
 import { forgetStoredSettings, settingContext, settingSources, settingsInEffect } from "./settings-in-effect";
-import { resetTrialLimits, SIGNED_IN, workspace } from "./test/db-fixtures";
+import { resetTrialLimits, workspace } from "./test/db-fixtures";
 import { setCloudTrialLimits } from "./cloud-api";
 import { TRIAL_LIMITS } from "./trial-limits";
 import { whatThisZiffrOffers, whatWorksHere } from "./what-works-here";
@@ -86,7 +86,7 @@ async function person() {
     await db().from("profiles").delete().eq("id", id);
     await db().auth.admin.deleteUser(data.user!.id).catch(() => {});
   });
-  return { personId: id, email, ...SIGNED_IN };
+  return { personId: id, email };
 }
 
 /** The Installation claimed by a new person, who is then its Installation Admin. */

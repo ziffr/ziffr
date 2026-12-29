@@ -249,7 +249,7 @@ describe("a file with saved App Looks (spec 0121)", () => {
     const { data } = await db().from("app_looks").select("name, applied").eq("workspace_id", ws).order("created_at");
     expect(data).toEqual([{ name: "Red", applied: true }, { name: "Blue", applied: false }]);
     expect(await workspaceAppLook({ personId: person, workspaceId: ws, role: "owner" })).toMatchObject(look("#8A1538"));
-    // A download asks for a real, recent sign-in.
+    // A download asks for a real sign-in account.
     const password = `pw-${randomUUID()}`;
     const address = `auth-${randomUUID().slice(0, 8)}@example.test`;
     const { data: user } = await db().auth.admin.createUser({ email: address, password, email_confirm: true });

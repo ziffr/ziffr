@@ -33,7 +33,7 @@ import { readVerifiedWorkspaceExport } from "./workspace-export-file";
 import { readFileCounts, type FileCounts } from "./operator-plan";
 import { beginImport, claimUpload, endStaleImports, importLimits, importOffered, importStatus, ImportProblem, previewWorkspaceImport, STALE_SECONDS, undoWorkspace } from "./workspace-import";
 import { confirmationOf, type ImportReport } from "./workspace-import-report";
-import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { ArchiveProblem, readOrganisationArchive, type ReadArchive } from "./organisation-archive";
 
 /** One Offer to make again: by the labels of its two Workspaces and the name of the Metric. */
@@ -328,7 +328,7 @@ async function makeOffers(personId: string, report: OrganisationImportReport, ma
 export async function previewArchiveForOperator(operator: InstallationActor, customerId: string, archivePath: string, op: OperatorTarget): Promise<OrganisationImportReport> {
   try {
     // First of all and by itself, so no future route reaches the import without the fresh Installation Admin check.
-    await assertFreshInstallationAdmin(operator);
+    await assertInstallationAdmin(operator);
     return await withArchive(archivePath, async (read) => (await checkArchive(customerId, read, op)).report);
   } finally {
     await rm(archivePath, { force: true });
@@ -338,7 +338,7 @@ export async function previewArchiveForOperator(operator: InstallationActor, cus
 /** The operator's confirm step: as `importOrganisation`, with the customer as the importing Owner and the Workspaces in the customer's Organisation. All or none. Only operator-import.ts calls it. */
 export async function importArchiveForOperator(operator: InstallationActor, customerId: string, archivePath: string, confirmation: unknown, op: OperatorTarget): Promise<OrganisationImportResult> {
   try {
-    await assertFreshInstallationAdmin(operator);
+    await assertInstallationAdmin(operator);
     return await withArchive(archivePath, async (read) => {
       const { report, reports } = await checkArchive(customerId, read, op);
       if (typeof confirmation !== "string" || confirmation !== report.confirmation) throw new ImportProblem("Check the report of this file and confirm it before it is imported. Nothing was imported.");

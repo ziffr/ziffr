@@ -82,10 +82,10 @@ describe("admin sessions", () => {
     await endAdminSession(ended.id, admin.user);
     expect(await alive(ended)).toBe(false);
   });
-  it("lets an Installation Admin with an old sign-in sign themselves out, and nobody else", async () => {
+  it("lets an Installation Admin sign themselves out, and nobody else", async () => {
     const admin = await adminWithAccount();
-    await expect(signOutEverywhere({ personId: admin.personId, signedInAt: null })).resolves.toBeUndefined();
-    await expect(signOutEverywhere({ personId: randomUUID(), signedInAt: null })).rejects.toThrow();
+    await expect(signOutEverywhere({ personId: admin.personId })).resolves.toBeUndefined();
+    await expect(signOutEverywhere({ personId: randomUUID() })).rejects.toThrow();
   });
   it("refuses sign out everywhere to someone who is no Installation Admin", async () => {
     await expect(signOutEverywhere({ personId: randomUUID() })).rejects.toThrow();

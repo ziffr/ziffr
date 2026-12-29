@@ -9,7 +9,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
 - `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
-- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin with a recent sign-in; no program acts on the server through Ziffr
+- `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin; no program acts on the server through Ziffr
 - `serverAction` (server-section.ts): the buttons of that section, under the same rule; the server's console records each one
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
 - `undoChange` (metric-bulk.ts): the app's one Undo and Redo of a person's own batch; there is no Undo call over the API, a program sends the opposite change (spec 0138)
@@ -690,7 +690,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API
 - `metricFlow` (metric-flow.ts): Where used (spec 0120) for the person who is signed in; a key asks through `metricFlowWithKey`, which gives the same cut within its scopes
-- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120), which needs a sign-in from the last 10 minutes; no key may ask it
+- `metricFlowStructure` (metric-flow.ts): the structure view of Where used for Organisation Admins (spec 0120); no key may ask it
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API

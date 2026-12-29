@@ -17,7 +17,7 @@ import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
 import { importForecast } from "./forecast-values";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
-import { assertFreshInstallationAdmin, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
 import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
 import { createHash, randomUUID } from "node:crypto";
@@ -206,7 +206,7 @@ function wordsOf(e: unknown): string | null {
  * import begins. Words for the person. The upload route calls this first, then `beginImport` or `dropUpload`. */
 export async function claimUpload(personId: string, operator?: InstallationActor): Promise<string> {
   // The operator branch checks the fresh Installation Admin itself, so no caller can reach it without that check.
-  if (operator) await assertFreshInstallationAdmin(operator);
+  if (operator) await assertInstallationAdmin(operator);
   const forOperator = !!operator;
   refuseNewWorkspaceInDemoOnly();
   refuseNewWorkspaceInShowcaseOnly();

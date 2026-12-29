@@ -4,11 +4,10 @@
 //
 // The browser carries only a one-time code (256 random bits, stored as a SHA-256 hash, one minute, one use, bound to the
 // console's address and to the console's PKCE S256 challenge). The console trades it server to server with the secret.
-// Vouched for: an Owner or Admin of a Workspace whose sign-in is from the last 8 hours. What that lets them do is the
+// Vouched for: a signed-in Owner or Admin of a Workspace. What that lets them do is the
 // console's to decide: it applies its own list of people to the address it is told.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { signInIsRecent, type SignInProof } from "./admin-session-rules";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How long a code can be traded, in seconds. */
@@ -48,22 +47,20 @@ async function signedInAddress(personId: string): Promise<string | null> {
   return data?.auth_user_id && data.email ? String(data.email).toLowerCase() : null;
 }
 
-/** Whom Ziffr may vouch for right now, and the address to name: an Owner or Admin with a sign-in from the last 8 hours.
+/** Whom Ziffr may vouch for right now, and the address to name: a signed-in Owner or Admin.
  * The one rule for Console Sign-in and the Server Section. */
-export async function vouchedFor(actor: { personId: string } & SignInProof): Promise<{ email: string } | { refused: "not_allowed" | "sign_in" }> {
+export async function vouchedFor(actor: { personId: string }): Promise<{ email: string } | { refused: "not_allowed" }> {
   const personId = String(actor?.personId ?? "").slice(0, 64);
   const email = personId && (await runsAWorkspace(personId)) ? await signedInAddress(personId) : null;
   if (!email) return { refused: "not_allowed" };
-  if (!signInIsRecent(actor)) return { refused: "sign_in" };
   return { email };
 }
 
 /** What `issueConsoleCode` answers: where to send the browser, or why not. */
-export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "sign_in" };
+export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" };
 
-/** Makes a one-time code for the signed-in person and says where the browser takes it. The time of the actor's sign-in comes from
- * the authentication service, never from the browser; `state` is handed back untouched for the console to match. */
-export async function issueConsoleCode(actor: { personId: string } & SignInProof, request: { state?: unknown; codeChallenge?: unknown }, env: Record<string, string | undefined> = process.env): Promise<ConsoleCodeResult> {
+/** Makes a one-time code for the signed-in person and says where the browser takes it. `state` is handed back untouched for the console to match. */
+export async function issueConsoleCode(actor: { personId: string }, request: { state?: unknown; codeChallenge?: unknown }, env: Record<string, string | undefined> = process.env): Promise<ConsoleCodeResult> {
   const settings = consoleSignIn(env);
   if (!settings) return { refused: "off" };
   const { state, codeChallenge } = request;

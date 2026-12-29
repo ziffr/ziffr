@@ -1,27 +1,25 @@
 // POST /settings/export/download (spec 0040, ticket 8; GLOSSARY: Workspace Export): the Workspace Export as a file, for
-// the Workspace's Owner after a sign-in from the last 10 minutes. The core checks who asks and when they signed in,
+// the Workspace's Owner. The core checks who asks,
 // records it, and builds the file while it is read; this only streams it, never cached and never stored, and ends the
 // response with an error, not a short file, when the core cannot finish it.
 import { currentActor } from "@/lib/viewer";
 import { Forbidden } from "@ziffr/core/actor";
-import { exportWorkspace, parseExportSelection, SelectionProblem, SignInTooOld, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem } from "@ziffr/core/workspace-export";
+import { exportWorkspace, parseExportSelection, SelectionProblem, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem } from "@ziffr/core/workspace-export";
 import { BodyTooLarge, readCappedBody } from "@/lib/capped-body";
 import { SELECTION_MAX_TEXT } from "@ziffr/core/workspace-export";
-import { SITE_URL } from "@/lib/sign-in";
 import { refuseOtherSites } from "@/lib/own-origins";
-import { sessionStartedAt } from "@/lib/session-start";
 
 /** The most a request body may hold: the selection at its longest, the form field around it and a little room. */
 const BODY_MAX = SELECTION_MAX_TEXT + 1024;
 const NO_STORE = { "cache-control": "no-store, private" };
 
-/** Streams the file. Anyone but the Owner gets 404; an Owner who signed in too long ago is sent back to the page. */
+/** Streams the file. Anyone but the Owner gets 404. */
 export async function POST(req: Request) {
   // Only from this site's own page: a page of another site, or of a sibling subdomain, cannot start a download.
   const refused = refuseOtherSites(req, NO_STORE);
   if (refused) return refused;
   // Who asks is settled before a byte of the body is read, so nobody but the Owner makes the server hold a body. The core checks
-  // the Owner (and the sign-in) again against the database when it builds the file.
+  // the Owner again against the database when it builds the file.
   let actor;
   try {
     actor = await currentActor();
@@ -43,9 +41,8 @@ export async function POST(req: Request) {
   }
   let file: Awaited<ReturnType<typeof exportWorkspace>>;
   try {
-    file = await exportWorkspace(actor, { sessionStartedAt: await sessionStartedAt(), signal: req.signal, selection });
+    file = await exportWorkspace(actor, { signal: req.signal, selection });
   } catch (e) {
-    if (e instanceof SignInTooOld) return Response.redirect(`${SITE_URL}/settings/export`, 303);
     if (e instanceof Forbidden) return new Response("Not found", { status: 404, headers: NO_STORE });
     if (e instanceof WorkspaceExportLimit) return new Response(e.message, { status: 429, headers: { ...NO_STORE, "retry-after": "3600", "content-type": "text/plain; charset=utf-8" } });
     throw e;

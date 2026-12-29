@@ -12,7 +12,7 @@ import { createMetric, metricEffects, type MetricEffects } from "./metrics";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { submitValue } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace, opened, SIGNED_IN } from "./test/db-fixtures";
+import { workspace, opened } from "./test/db-fixtures";
 import { defaultLimitFrom, GRACE_DAYS, LimitReached, limitOf, limitRule, metricCount, syncDefaultLimit } from "./workspace-limits";
 import { setWorkspaceLimit, workspaceLimitRows } from "./workspace-limits-admin";
 
@@ -275,21 +275,21 @@ describe("the Installation's default", () => {
 describe("who sets a limit", () => {
   it("only an Installation Admin, never for the demo; the list shows names and numbers only; the Audit Log keeps it", async () => {
     const { w, sara } = await withMetrics(3);
-    await expect(setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, w.id, { metrics: "50", label: "Small" })).rejects.toThrow(Forbidden);
+    await expect(setWorkspaceLimit({ personId: sara }, w.id, { metrics: "50", label: "Small" })).rejects.toThrow(Forbidden);
     await expect(workspaceLimitRows({ personId: sara })).rejects.toThrow(Forbidden);
     await db().from("installation_admins").insert({ person_id: sara });
-    await expect(setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, DEMO_WORKSPACE_ID, { metrics: "5", label: "" })).rejects.toThrow(Forbidden);
-    await expect(setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, "not-a-workspace", { metrics: "5", label: "" })).rejects.toThrow(Forbidden);
-    await expect(setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, w.id, { metrics: "1.5", label: "" })).rejects.toThrow("whole number");
-    await expect(setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, w.id, { metrics: "5", label: "x".repeat(31) })).rejects.toThrow("30 characters");
+    await expect(setWorkspaceLimit({ personId: sara }, DEMO_WORKSPACE_ID, { metrics: "5", label: "" })).rejects.toThrow(Forbidden);
+    await expect(setWorkspaceLimit({ personId: sara }, "not-a-workspace", { metrics: "5", label: "" })).rejects.toThrow(Forbidden);
+    await expect(setWorkspaceLimit({ personId: sara }, w.id, { metrics: "1.5", label: "" })).rejects.toThrow("whole number");
+    await expect(setWorkspaceLimit({ personId: sara }, w.id, { metrics: "5", label: "x".repeat(31) })).rejects.toThrow("30 characters");
 
-    await setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, w.id, { metrics: "1,000", label: "Business" });
+    await setWorkspaceLimit({ personId: sara }, w.id, { metrics: "1,000", label: "Business" });
     const row = (await workspaceLimitRows({ personId: sara })).find((r) => r.workspaceId === w.id)!;
     expect(Object.keys(row).sort()).toEqual(["label", "limit", "metrics", "name", "overSince", "own", "setAt", "setBy", "setByName", "workspaceId"]);
     expect(row).toMatchObject({ metrics: 3, limit: 1000, label: "Business", own: true, setBy: "installation_admin" });
     expect((await workspaceLimitRows({ personId: sara })).some((r) => r.workspaceId === DEMO_WORKSPACE_ID)).toBe(false);
 
-    await setWorkspaceLimit({ personId: sara, ...SIGNED_IN }, w.id, null);
+    await setWorkspaceLimit({ personId: sara }, w.id, null);
     expect((await db().from("workspace_limits").select("workspace_id").eq("workspace_id", w.id)).data).toEqual([]);
     const events = await opened("audit_events", w.id, (await db().from("audit_events").select("id, kind, details").eq("workspace_id", w.id).eq("kind", "workspace.limit_changed").order("id")).data, { dropId: true });
     expect(events?.map((e) => e.details)).toEqual([

@@ -13,7 +13,6 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { isDemo } from "@/lib/auth";
 import { signedInActor } from "@/lib/installation";
-import { signInAgainForServer } from "@/app/auth-actions";
 import { currentActor } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import { askCall, askExport, askRestore, backUpNow, restartEngine, saveWindow } from "./actions";
@@ -37,16 +36,12 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
   if ("refused" in page) {
     if (page.refused === "off") notFound();
     if (page.refused === "not_allowed") return <Refused words="The Server section is for this server's administrator, as Owner or Admin of a Workspace. The Workspace for Ziffr operations does not count: if you have no other one, choose New workspace in the Workspace switcher, then open this page again. Sign in with the address the server was set up for." />;
-    if (page.refused === "unreachable") return <Refused words="The server's console did not answer. Try again in a minute." />;
-    return (
-      <Refused words="The Server section needs a sign-in from the last 8 hours. Sign in again, then you are back here.">
-        <form action={signInAgainForServer}><PendingButton className={tap}>Sign in again</PendingButton></form>
-      </Refused>
-    );
+    return <Refused words="The server's console did not answer. Try again in a minute." />;
   }
   // Only who got through is certainly in a Workspace, whose time zone the times are written in.
   const { timeZone } = await workspaceClock(await currentActor());
-  const notice = SERVER_NOTICES.find((n) => n === done);
+  // A word this Ziffr does not know (an older server page refusing) still says that nothing worked.
+  const notice = SERVER_NOTICES.find((n) => n === done) ?? (done ? "failed" : undefined);
   return (
     <FormPage title={TITLE} sub="This server: what runs on it, its backups and its connected systems.">
       <nav aria-label="Server" className="flex flex-wrap gap-1">
@@ -127,13 +122,6 @@ function View({ data, page, timeZone }: { data: ServerData; page: ServerPage; ti
                         <Input id={`${system.id}-${f.name}`} name={f.name} type={f.secret ? "password" : "text"} required={!f.optional} autoComplete={f.secret ? "new-password" : "off"} />
                       </div>
                     ))}
-                    {system.connected && (
-                      <div className="flex w-full flex-col gap-1">
-                        <Label htmlFor={`${system.id}-code`}>Code from your authenticator app for the server page</Label>
-                        <Input id={`${system.id}-code`} name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required />
-                        <p className="text-sm text-muted-foreground">Replacing a login asks for the code of your account on the server page, not the one of Ziffr.</p>
-                      </div>
-                    )}
                     <Button type="submit" className={tap}>Save</Button>
                   </form>
                 </details>

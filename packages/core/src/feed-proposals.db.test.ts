@@ -13,7 +13,7 @@ import {
 import { feedTemplates } from "./feed-template-download";
 import { addFeedToMetric, createFeed, createFeedKey, removeFeedFromMetric, revokeFeedKey } from "./feeds";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { auditRowsOf, rowsOf, workspace, SIGNED_IN } from "./test/db-fixtures";
+import { auditRowsOf, rowsOf, workspace } from "./test/db-fixtures";
 
 const SITE = "https://ziffr.example.test";
 
@@ -43,7 +43,7 @@ describe("Feed Proposals", () => {
 
   const propose = (name = "CRM numbers") => proposeFeed(key, { feed: { name }, metrics: [{ metric: slug }], template: template.id, codeChallenge: challenge, returnPort: 8765, schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "Europe/Berlin" }, SITE);
   const seen = async (id: number) => feedProposalFingerprint(await viewFeedProposal(owner, id));
-  const confirm = async (id: number) => confirmFeedProposal(owner, id, { seen: await seen(id), ...SIGNED_IN });
+  const confirm = async (id: number) => confirmFeedProposal(owner, id, { seen: await seen(id) });
   const claim = (id: number, code: string, codeVerifier = verifier) => claimFeedProposal({ proposal: id, code, codeVerifier }, randomBytes(8).toString("hex"), SITE);
   const feedsNow = async () => (await rowsOf("feeds", { workspace_id: w.id })).filter((f) => !f.deleted_at).length;
   const keysNow = async () => (await rowsOf("access_keys", { workspace_id: w.id })).filter((k) => k.feed_id && !k.revoked_at).length;
@@ -61,20 +61,19 @@ describe("Feed Proposals", () => {
     await expect(proposeFeed({ ...key, personId: member.personId, role: "member" }, {} as never, SITE)).rejects.toBeInstanceOf(Forbidden);
     await expect(feedProposalStatus({ ...key, key: { ...key.key, id: key.key.id + 1_000_000 } }, p.id, SITE)).rejects.toBeInstanceOf(Forbidden);
     await declineFeedProposal(owner, p.id);
-    await expect(confirmFeedProposal(owner, p.id, { seen: "x", ...SIGNED_IN })).rejects.toThrow();
+    await expect(confirmFeedProposal(owner, p.id, { seen: "x" })).rejects.toThrow();
   });
 
   it("only the proposer confirms, in their own person", async () => {
     const p = await propose();
     const s = await seen(p.id);
     await expect(viewFeedProposal(other, p.id)).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal(other, p.id, { seen: s, ...SIGNED_IN })).rejects.toBeInstanceOf(Forbidden);
+    await expect(confirmFeedProposal(other, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
     await expect(declineFeedProposal(other, p.id)).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal(key as never, p.id, { seen: s, ...SIGNED_IN })).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal(creatorOf(key) as never, p.id, { seen: s, ...SIGNED_IN })).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal({ ...owner, role: "member" }, p.id, { seen: s, ...SIGNED_IN })).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal(owner, p.id, { seen: s, signedInAt: new Date(Date.now() - 9 * 3_600_000).toISOString() })).rejects.toThrow(/Sign in again/);
-    await expect(confirmFeedProposal(owner, p.id, { seen: "something else", ...SIGNED_IN })).rejects.toThrow(/changed/);
+    await expect(confirmFeedProposal(key as never, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
+    await expect(confirmFeedProposal(creatorOf(key) as never, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
+    await expect(confirmFeedProposal({ ...owner, role: "member" }, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
+    await expect(confirmFeedProposal(owner, p.id, { seen: "something else" })).rejects.toThrow(/changed/);
     await declineFeedProposal(owner, p.id);
   });
 
@@ -82,7 +81,7 @@ describe("Feed Proposals", () => {
     const p = await propose("Once only");
     const before = await feedsNow();
     const s = await seen(p.id);
-    const both = await Promise.allSettled([confirmFeedProposal(owner, p.id, { seen: s, ...SIGNED_IN }), confirmFeedProposal(owner, p.id, { seen: s, ...SIGNED_IN })]);
+    const both = await Promise.allSettled([confirmFeedProposal(owner, p.id, { seen: s }), confirmFeedProposal(owner, p.id, { seen: s })]);
     expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const first = (both.find((r) => r.status === "fulfilled") as PromiseFulfilledResult<Awaited<ReturnType<typeof confirm>>>).value;
     expect(first.redirect).toContain("http://127.0.0.1:8765/");
@@ -91,8 +90,8 @@ describe("Feed Proposals", () => {
     expect((await feedProposalStatus(key, p.id, SITE))).not.toHaveProperty("code");
 
     // A new code cancels the old one.
-    const second = await newFeedProposalCode(owner, p.id, SIGNED_IN);
-    await expect(newFeedProposalCode(creatorOf(key), p.id, SIGNED_IN)).rejects.toBeInstanceOf(Forbidden);
+    const second = await newFeedProposalCode(owner, p.id);
+    await expect(newFeedProposalCode(creatorOf(key), p.id)).rejects.toBeInstanceOf(Forbidden);
     await expect(claim(p.id, first.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     await expect(claim(p.id, second.code, randomBytes(48).toString("base64url"))).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await keysNow()).toBe(0);
@@ -118,7 +117,7 @@ describe("Feed Proposals", () => {
     const c = await confirm(p.id);
     await db().from("feed_proposals").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", p.id).throwOnError();
     await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-    const next = await newFeedProposalCode(owner, p.id, SIGNED_IN);
+    const next = await newFeedProposalCode(owner, p.id);
     // Guessing codes changes nothing; only the right code with a wrong verifier counts.
     for (let i = 0; i < 6; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
     const rowNow = async () => (await db().from("feed_proposals").select("claim_failures, code_hash").eq("id", p.id).single().throwOnError()).data;
@@ -142,7 +141,7 @@ describe("Feed Proposals", () => {
     await db().from("organisation_blocks").insert({ organisation_id: organisation, person_id: owner.personId, blocked_by: other.personId }).throwOnError();
     try {
       await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-      await expect(newFeedProposalCode(owner, p.id, SIGNED_IN)).rejects.toThrow(/right now/);
+      await expect(newFeedProposalCode(owner, p.id)).rejects.toThrow(/right now/);
       expect(await keysNow()).toBe(keys);
     } finally {
       await db().from("organisation_blocks").delete().eq("person_id", owner.personId).throwOnError();
@@ -180,7 +179,7 @@ describe("Feed Proposals", () => {
     await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await keysNow()).toBe(keys);
     await removeFeedFromMetric(owner, Number(third.id), feed.id);
-    const next = await newFeedProposalCode(owner, p.id, SIGNED_IN);
+    const next = await newFeedProposalCode(owner, p.id);
     expect((await claim(p.id, next.code)).key.secret).toBeTruthy();
   });
 
@@ -197,7 +196,7 @@ describe("Feed Proposals", () => {
     // Revoked without the clean-up: the checks at the claim and at a new code hold by themselves.
     await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", gone.key.id).throwOnError();
     await expect(claim(late.id, c2.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-    await expect(newFeedProposalCode(owner, late.id, SIGNED_IN)).rejects.toThrow(/removed/);
+    await expect(newFeedProposalCode(owner, late.id)).rejects.toThrow(/removed/);
     await db().from("access_keys").update({ revoked_at: null }).eq("id", gone.key.id).throwOnError();
     await revokeAccessKey(owner, Number(gone.key.id));
     expect(await confirmedRow(open.id)).toEqual({ status: "declined", code_hash: null });
@@ -211,10 +210,10 @@ describe("Feed Proposals", () => {
     const p = await propose("Lost answer");
     const c = await confirm(p.id);
     const got = await claim(p.id, c.code);
-    await expect(newFeedProposalCode(owner, p.id, SIGNED_IN)).rejects.toThrow(/revoke/);
+    await expect(newFeedProposalCode(owner, p.id)).rejects.toThrow(/revoke/);
     const keys = await keysNow();
     await revokeFeedKey(owner, Number((await rowsOf("feed_proposals", { id: p.id }))[0].feed_key_id));
-    const next = await newFeedProposalCode(owner, p.id, SIGNED_IN);
+    const next = await newFeedProposalCode(owner, p.id);
     expect((await claim(p.id, next.code)).key.secret).not.toBe(got.key.secret);
     expect(await keysNow()).toBe(keys);
   });
@@ -241,7 +240,7 @@ describe("Feed Proposals", () => {
     await confirm(p.id);
     for (let i = 0; i < 6; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await auditsOf("feed_proposal.claim_failed", p.id)).toBe(3);
-    const next = await newFeedProposalCode(owner, p.id, SIGNED_IN);
+    const next = await newFeedProposalCode(owner, p.id);
     await db().from("feed_proposals").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", p.id).throwOnError();
     await expect(claim(p.id, next.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
@@ -303,7 +302,7 @@ describe("Feed Proposals", () => {
     await expect(propose("Eleventh")).rejects.toThrow(/open/);
     await db().from("feed_proposals").update({ expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", made[0].id).throwOnError();
     expect((await feedProposalStatus(key, made[0].id, SITE)).status).toBe("expired");
-    await expect(confirmFeedProposal(owner, made[0].id, { seen: await seen(made[0].id), ...SIGNED_IN })).rejects.toThrow(/no longer/);
+    await expect(confirmFeedProposal(owner, made[0].id, { seen: await seen(made[0].id) })).rejects.toThrow(/no longer/);
     await db().from("feed_proposals").update({ status: "declined" }).eq("workspace_id", w.id).eq("status", "open").throwOnError();
   });
 
@@ -311,8 +310,8 @@ describe("Feed Proposals", () => {
     const demo = { ...owner, workspaceId: DEMO_WORKSPACE_ID };
     await expect(proposeFeed({ ...key, workspaceId: DEMO_WORKSPACE_ID }, {} as never, SITE)).rejects.toThrow();
     await expect(viewFeedProposal(demo, 1)).rejects.toThrow();
-    await expect(confirmFeedProposal(demo, 1, { seen: "", ...SIGNED_IN })).rejects.toThrow();
-    await expect(newFeedProposalCode(demo, 1, SIGNED_IN)).rejects.toThrow();
+    await expect(confirmFeedProposal(demo, 1, { seen: "" })).rejects.toThrow();
+    await expect(newFeedProposalCode(demo, 1)).rejects.toThrow();
     await expect(declineFeedProposal(demo, 1)).rejects.toThrow();
     const feed = await createFeed(owner, "Keys are a person's", "state");
     await expect(createFeedKey(creatorOf(key), feed.id, { name: "x", expiresOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) })).rejects.toBeInstanceOf(Forbidden);

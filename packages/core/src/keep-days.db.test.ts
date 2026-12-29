@@ -15,7 +15,7 @@ import { forgetStoredSettings, settingsInEffect } from "./settings-in-effect";
 import { closeEndedTrials, deleteExpiredTrials, remindEndingTrials } from "./trial-end";
 import { pruneViewCounts } from "./usage";
 import { setWorkspaceLimit } from "./workspace-limits-admin";
-import { changeRows, SIGNED_IN, workspace } from "./test/db-fixtures";
+import { changeRows, workspace } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -56,7 +56,7 @@ async function admin() {
   const { error } = await db().from("profiles").insert({ id, name: `Admin ${id.slice(2, 6)}`, role: "", color: "#000", email, auth_user_id: data.user!.id });
   if (error) throw error;
   cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", id); await db().from("profiles").delete().eq("id", id); await db().auth.admin.deleteUser(data.user!.id).catch(() => {}); });
-  const a = { personId: id, email, ...SIGNED_IN };
+  const a = { personId: id, email };
   await claimInstallation(a, code);
   return a;
 }
@@ -126,13 +126,13 @@ describe("the Audit Log is never kept for fewer days than a Retention or an Appr
     const a = await admin();
     const { m } = await retained();
     vi.useFakeTimers({ toFake: ["Date"], now: later(800) });
-    await expect(saveInstallationSettings({ ...a, signedInAt: new Date().toISOString() }, "keep", { ZIFFR_KEEP_AUDIT_DAYS: "400" })).rejects.toThrow(/Keep it at least 80\d days/);
+    await expect(saveInstallationSettings(a, "keep", { ZIFFR_KEEP_AUDIT_DAYS: "400" })).rejects.toThrow(/Keep it at least 80\d days/);
     expect((await db().from("installation_settings").select("name").eq("name", "ZIFFR_KEEP_AUDIT_DAYS")).data).toEqual([]);
     vi.useRealTimers();
     await changeRows("metrics", { id: m.id }, { retention: null });
     vi.useFakeTimers({ toFake: ["Date"], now: later(800) });
     forgetAuditReference();
-    await saveInstallationSettings({ ...a, signedInAt: new Date().toISOString() }, "keep", { ZIFFR_KEEP_AUDIT_DAYS: "400" });
+    await saveInstallationSettings(a, "keep", { ZIFFR_KEEP_AUDIT_DAYS: "400" });
     expect((await db().from("installation_settings").select("value").eq("name", "ZIFFR_KEEP_AUDIT_DAYS").single()).data!.value).toBe("400");
   });
 

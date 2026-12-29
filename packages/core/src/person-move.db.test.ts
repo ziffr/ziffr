@@ -8,7 +8,7 @@ import { Forbidden } from "./actor";
 import { createAlert } from "./alerts";
 import { db } from "./db";
 import { DataDownloadLimit } from "./personal-data";
-import { PERSON_MOVES_PER_HOUR, PersonMoveRefused, PersonMoveSignInTooOld, exportPersonMove, importPersonMove, previewPersonMove } from "./person-move";
+import { PERSON_MOVES_PER_HOUR, PersonMoveRefused, exportPersonMove, importPersonMove, previewPersonMove } from "./person-move";
 import { setPreference } from "./questions";
 import { workspace } from "./test/db-fixtures";
 
@@ -17,7 +17,7 @@ const undo: (() => Promise<unknown>)[] = [];
 afterEach(async () => { for (const u of undo.splice(0).reverse()) await u(); });
 process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64");
 
-/** Gives a person a sign-in of their own, signed in just now unless `signIn` is false. */
+/** Gives a person a sign-in of their own, signed in unless `signIn` is false. */
 async function account(personId: string, signIn = true) {
   const email = `mv-${randomUUID().slice(0, 8)}@example.test`;
   const password = randomUUID();
@@ -31,7 +31,6 @@ async function account(personId: string, signIn = true) {
     if (failed) throw failed;
   }
 }
-const fresh = () => ({ sessionStartedAt: new Date() });
 const ws = async (name: string) => { const w = await workspace(name); undo.push(w.cleanup); return w; };
 /** The file with its one Workspace named as `name` (and the Role given), as if made elsewhere. */
 function asFor(text: string, name: string, role?: "owner") {
@@ -66,7 +65,7 @@ async function setup() {
 describe("exportPersonMove", () => {
   it("carries the person's own settings and no secret, address or value", async () => {
     const s = await setup();
-    const { text, filename } = await exportPersonMove({ personId: s.me }, fresh());
+    const { text, filename } = await exportPersonMove({ personId: s.me });
     expect(filename).toMatch(/^ziffr-person-move-/);
     const r = checkPersonMove(text);
     const mine = r.ok ? r.body.workspaces.find((x) => x.name === "Move Space") : undefined;
@@ -75,35 +74,33 @@ describe("exportPersonMove", () => {
     for (const never of ["secret-path", "whsec", "example.test", "hooks.example", "Authorization"]) expect(text).not.toContain(never);
   }, 120_000);
 
-  it("is only for the person, signed in recently, and never through a key", async () => {
+  it("is only for the person, and never through a key", async () => {
     const s = await setup();
-    await expect(exportPersonMove({ personId: s.boss }, fresh())).rejects.toBeInstanceOf(Forbidden); // someone with no sign-in of their own
-    await expect(exportPersonMove({ personId: s.me, key: { id: "k", scopes: ["read"] } } as never, fresh())).rejects.toBeInstanceOf(Forbidden);
-    await expect(exportPersonMove({ personId: s.me, viaKey: true } as never, fresh())).rejects.toBeInstanceOf(Forbidden);
-    await expect(exportPersonMove({ personId: "x".repeat(80) }, fresh())).rejects.toBeInstanceOf(Forbidden);
-    await expect(exportPersonMove({ personId: s.me }, { sessionStartedAt: new Date(Date.now() - 3_600_000) })).rejects.toBeInstanceOf(PersonMoveSignInTooOld);
-    await expect(exportPersonMove({ personId: s.me }, { sessionStartedAt: null })).rejects.toBeInstanceOf(PersonMoveSignInTooOld);
+    await expect(exportPersonMove({ personId: s.boss })).rejects.toBeInstanceOf(Forbidden); // someone with no sign-in of their own
+    await expect(exportPersonMove({ personId: s.me, key: { id: "k", scopes: ["read"] } } as never)).rejects.toBeInstanceOf(Forbidden);
+    await expect(exportPersonMove({ personId: s.me, viaKey: true } as never)).rejects.toBeInstanceOf(Forbidden);
+    await expect(exportPersonMove({ personId: "x".repeat(80) })).rejects.toBeInstanceOf(Forbidden);
   }, 120_000);
 
   it("counts against an hourly limit", async () => {
     const s = await setup();
-    for (let i = 0; i < PERSON_MOVES_PER_HOUR; i++) await exportPersonMove({ personId: s.me }, fresh());
-    await expect(exportPersonMove({ personId: s.me }, fresh())).rejects.toBeInstanceOf(DataDownloadLimit);
+    for (let i = 0; i < PERSON_MOVES_PER_HOUR; i++) await exportPersonMove({ personId: s.me });
+    await expect(exportPersonMove({ personId: s.me })).rejects.toBeInstanceOf(DataDownloadLimit);
   }, 120_000);
 });
 
 describe("importPersonMove", () => {
   it("round-trips: a dry run writes nothing, then confirmed Alerts arrive paused and nothing is sent", async () => {
     const s = await setup();
-    const file = asFor((await exportPersonMove({ personId: s.me }, fresh())).text, "Move Target");
-    const report = await previewPersonMove({ personId: s.me }, file, fresh());
+    const file = asFor((await exportPersonMove({ personId: s.me })).text, "Move Target");
+    const report = await previewPersonMove({ personId: s.me }, file);
     expect(report.workspaces[0]).toMatchObject({ here: true, alertsToMake: 2, deliveryPreferencesToSet: 1, personalWebhooksToMakeAgain: ["My hook"] });
     const prefsBefore = (await db().from("delivery_preferences").select("kind", { count: "exact", head: true }).eq("workspace_id", s.dst.id).eq("user_id", s.me)).count;
-    expect(await previewPersonMove({ personId: s.me }, file, fresh())).toEqual(report);
+    expect(await previewPersonMove({ personId: s.me }, file)).toEqual(report);
     expect(await alertCount(s.dst.id, s.me)).toBe(0);
-    await expect(importPersonMove({ personId: s.me }, file, { ...fresh(), confirm: "sha256:" + "0".repeat(64) })).rejects.toBeInstanceOf(PersonMoveRefused);
+    await expect(importPersonMove({ personId: s.me }, file, { confirm: "sha256:" + "0".repeat(64) })).rejects.toBeInstanceOf(PersonMoveRefused);
     expect(await alertCount(s.dst.id, s.me)).toBe(0);
-    const done = await importPersonMove({ personId: s.me }, file, { ...fresh(), confirm: report.digest });
+    const done = await importPersonMove({ personId: s.me }, file, { confirm: report.digest });
     expect(done.made).toEqual({ deliveryPreferences: 1, alerts: 2, refused: 0 });
     const rows = await db().from("alerts").select("paused_by_person").eq("workspace_id", s.dst.id).eq("person_id", s.me);
     expect(rows.data).toEqual([{ paused_by_person: true }, { paused_by_person: true }]);
@@ -113,7 +110,7 @@ describe("importPersonMove", () => {
     expect((await db().from("deliveries").select("id", { count: "exact", head: true }).eq("recipient_id", s.me).eq("workspace_id", s.dst.id)).count).toBe(0);
     expect((await db().from("webhooks").select("id", { count: "exact", head: true }).eq("workspace_id", s.dst.id)).count).toBe(0);
     // Reading it again makes nothing more.
-    const again = await previewPersonMove({ personId: s.me }, file, fresh());
+    const again = await previewPersonMove({ personId: s.me }, file);
     expect(again.workspaces[0]).toMatchObject({ alertsToMake: 0, alertsAlreadyThere: 2, deliveryPreferencesToSet: 0 });
   }, 180_000);
 
@@ -123,18 +120,18 @@ describe("importPersonMove", () => {
     const tBoss = await target.person("owner");
     const hidden = await target.metric(tBoss, { name: "Cash" });
     await db().from("memberships").insert({ workspace_id: target.id, user_id: s.me, role: "member" });
-    const renamed = asFor((await exportPersonMove({ personId: s.me }, fresh())).text, "Elsewhere");
-    const report = await previewPersonMove({ personId: s.me }, renamed, fresh());
+    const renamed = asFor((await exportPersonMove({ personId: s.me })).text, "Elsewhere");
+    const report = await previewPersonMove({ personId: s.me }, renamed);
     expect(report.workspaces[0]).toMatchObject({ here: true, alertsToMake: 0, alertsLeftOut: 2 }); // the Metric is not shared with them
     await target.share(hidden.id, s.me);
-    const seen = await previewPersonMove({ personId: s.me }, renamed, fresh());
+    const seen = await previewPersonMove({ personId: s.me }, renamed);
     expect(seen.workspaces[0]).toMatchObject({ alertsToMake: 2, alertsLeftOut: 0 });
-    const done = await importPersonMove({ personId: s.me }, renamed, { ...fresh(), confirm: seen.digest });
+    const done = await importPersonMove({ personId: s.me }, renamed, { confirm: seen.digest });
     expect(done.made.alerts).toBe(2);
     const rows = await db().from("alerts").select("paused_by_person").eq("workspace_id", target.id).eq("person_id", s.me);
     expect(rows.data).toEqual([{ paused_by_person: true }, { paused_by_person: true }]);
     // Run again: nothing more is made.
-    const second = await importPersonMove({ personId: s.me }, renamed, { ...fresh(), confirm: seen.digest });
+    const second = await importPersonMove({ personId: s.me }, renamed, { confirm: seen.digest });
     expect(second.made.alerts).toBe(0);
     expect(await alertCount(target.id, s.me)).toBe(2);
   }, 180_000);
@@ -143,25 +140,24 @@ describe("importPersonMove", () => {
     const s = await setup();
     const stranger = await ws("Stranger Space");
     const owner = await stranger.person("owner");
-    const renamed = asFor((await exportPersonMove({ personId: s.me }, fresh())).text, "Stranger Space", "owner");
-    const report = await previewPersonMove({ personId: s.me }, renamed, fresh());
+    const renamed = asFor((await exportPersonMove({ personId: s.me })).text, "Stranger Space", "owner");
+    const report = await previewPersonMove({ personId: s.me }, renamed);
     expect(report.workspaces[0]).toMatchObject({ here: false, roleHere: null, alertsToMake: 0 });
-    await importPersonMove({ personId: s.me }, renamed, { ...fresh(), confirm: report.digest });
+    await importPersonMove({ personId: s.me }, renamed, { confirm: report.digest });
     expect((await db().from("memberships").select("role").eq("workspace_id", stranger.id).eq("user_id", s.me)).data).toEqual([]);
     expect(await alertCount(stranger.id, s.me)).toBe(0);
     // Another person's file read by someone else is only ever applied to the reader's own account.
     const other = await stranger.person("member");
     await account(other);
     await db().from("memberships").delete().eq("user_id", other).eq("workspace_id", stranger.id);
-    await expect(importPersonMove({ personId: owner }, renamed, { ...fresh(), confirm: report.digest })).rejects.toBeInstanceOf(Forbidden); // no sign-in of their own
-    await expect(previewPersonMove({ personId: s.me, key: { id: "k", scopes: [] } } as never, renamed, fresh())).rejects.toBeInstanceOf(Forbidden);
-    await expect(importPersonMove({ personId: s.me, viaKey: true } as never, renamed, { ...fresh(), confirm: report.digest })).rejects.toBeInstanceOf(Forbidden);
-    await expect(importPersonMove({ personId: s.me }, renamed, { sessionStartedAt: null, confirm: report.digest })).rejects.toBeInstanceOf(PersonMoveSignInTooOld);
+    await expect(importPersonMove({ personId: owner }, renamed, { confirm: report.digest })).rejects.toBeInstanceOf(Forbidden); // no sign-in of their own
+    await expect(previewPersonMove({ personId: s.me, key: { id: "k", scopes: [] } } as never, renamed)).rejects.toBeInstanceOf(Forbidden);
+    await expect(importPersonMove({ personId: s.me, viaKey: true } as never, renamed, { confirm: report.digest })).rejects.toBeInstanceOf(Forbidden);
   }, 180_000);
 
   it("refuses a hostile file before anything is made", async () => {
     const s = await setup();
-    const good = (await exportPersonMove({ personId: s.me }, fresh())).text;
+    const good = (await exportPersonMove({ personId: s.me })).text;
     const before = await alertCount(s.dst.id, s.me);
     const [head, body] = good.split("\n");
     const hostile = [
@@ -173,8 +169,8 @@ describe("importPersonMove", () => {
       `{"kind":"header","format":"ziffr.workspace-export/4","ziffr":"0.1.0","exportedAt":"2026-12-12T10:00:00.000Z"}\n{}\n`,
     ];
     for (const file of hostile) {
-      await expect(previewPersonMove({ personId: s.me }, file, fresh())).rejects.toBeInstanceOf(PersonMoveRefused);
-      await expect(importPersonMove({ personId: s.me }, file, { ...fresh(), confirm: "sha256:" + "0".repeat(64) })).rejects.toBeInstanceOf(PersonMoveRefused);
+      await expect(previewPersonMove({ personId: s.me }, file)).rejects.toBeInstanceOf(PersonMoveRefused);
+      await expect(importPersonMove({ personId: s.me }, file, { confirm: "sha256:" + "0".repeat(64) })).rejects.toBeInstanceOf(PersonMoveRefused);
     }
     expect(await alertCount(s.dst.id, s.me)).toBe(before);
   }, 180_000);
@@ -185,7 +181,7 @@ describe("two Workspaces of one name", () => {
     const s = await setup();
     const twin = await ws("Move Space");
     await db().from("memberships").insert({ workspace_id: twin.id, user_id: s.me, role: "member" });
-    const { text } = await exportPersonMove({ personId: s.me }, fresh());
+    const { text } = await exportPersonMove({ personId: s.me });
     const r = checkPersonMove(text);
     if (!r.ok) throw new Error("not readable");
     expect(r.body.workspaces.map((w) => w.name)).not.toContain("Move Space");
@@ -193,9 +189,9 @@ describe("two Workspaces of one name", () => {
     expect(r.body.leftOut.find((l) => l.what.startsWith("Workspaces whose name"))?.count).toBe(2);
     // A file made elsewhere that names the shared name reaches neither of them.
     const file = writePersonMove({ ...r.body, workspaces: [{ name: "Move Space", role: "member", deliveryPreferences: [], alerts: [{ metric: "Cash", kind: "below", level: "5", delivery: "email", includeUnapproved: false } as never], personalWebhooks: [], starterKitDrafts: [] }] }, { ziffr: "0.1.0", exportedAt: new Date().toISOString() });
-    const report = await previewPersonMove({ personId: s.me }, file, fresh());
+    const report = await previewPersonMove({ personId: s.me }, file);
     expect(report.workspaces[0]).toMatchObject({ here: false, alertsToMake: 0 });
-    await importPersonMove({ personId: s.me }, file, { ...fresh(), confirm: report.digest });
+    await importPersonMove({ personId: s.me }, file, { confirm: report.digest });
     expect(await alertCount(s.src.id, s.me)).toBe(2);
     expect(await alertCount(twin.id, s.me)).toBe(0);
   }, 180_000);

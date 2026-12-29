@@ -8,14 +8,12 @@ import { notFound, redirect } from "next/navigation";
 import { adminPagesHere, requestSide } from "@ziffr/core/admin-address";
 import { isInstallationAdmin, type InstallationActor } from "@ziffr/core/installation-admins";
 import { signedIn } from "./auth";
-import { sessionSignedInAt } from "./sign-in-time";
 
 /** The signed-in person as an InstallationActor, on any address: for what is the person's own though only an
- * Installation Admin may (their Practice Workspace), and for whether to offer a way to the panel. It carries when the
- * session was signed in, which the core checks for destructive actions. */
+ * Installation Admin may (their Practice Workspace), and for whether to offer a way to the panel. */
 export async function signedInActor(): Promise<InstallationActor | null> {
   const who = await signedIn();
-  return who ? { personId: who.personId, signedInAt: await sessionSignedInAt() } : null;
+  return who ? { personId: who.personId } : null;
 }
 
 /** Whether this request may reach the panel at all: anywhere, or only at the Admin Address where one is set. */

@@ -2,7 +2,7 @@
 // signed-in person, across every Workspace of this Installation. It covers the places `person_references` names for
 // erasing a person (spec 0071); what stays out is said in the file itself.
 // Security: only the person themself, never a key, an assistant, the demo or anyone on their behalf (there is no person to
-// pass besides the actor), and only after a sign-in from the last 10 minutes. Two rules decide what a line may say:
+// pass besides the actor). Two rules decide what a line may say:
 //  1. Workspace content (names, numbers, words in a Workspace) only as far as they may see it TODAY. Otherwise the line
 //     is a date and a fact.
 //  2. Nothing about other people: no names, addresses or words of theirs. Messages Ziffr sent carry text only for the
@@ -19,7 +19,6 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { trialStatus } from "./trial-end";
 import { isSealed } from "./workspace-keys";
 import { getMetrics } from "./workspace-data";
-import { lastSignIn, SIGN_IN_WINDOW_MS } from "./workspace-export";
 
 /** The most downloads one person starts in an hour: a stolen session cannot pull the record again and again. */
 export const DATA_DOWNLOADS_PER_HOUR = 3;
@@ -34,13 +33,6 @@ const FAILED = "Ziffr could not make your file. Try again.";
 /** Who may ask: a signed-in person as themself. They need no Workspace. */
 export type Myself = { personId: string; key?: undefined };
 
-/** The person has not signed in within the last 10 minutes: they sign in again, then download. */
-export class DataSignInTooOld extends Forbidden {
-  constructor() {
-    super("Sign in again to download your data: it asks for a sign-in from the last 10 minutes.");
-    this.name = "DataSignInTooOld";
-  }
-}
 /** Too many downloads in the last hour. */
 export class DataDownloadLimit extends Error {
   constructor() {
@@ -351,10 +343,9 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
 
 /**
  * Who may ask for their own data, or a file of their own settings (Personal Data Download, Person Move): a signed-in
- * person as themself, never a key, a Contact, a Feed, a made-up or Deleted person or the demo's people, and only after
- * a sign-in from the last 10 minutes (the start of this very session too). Answers the person's profile row.
+ * person as themself, never a key, a Contact, a Feed, a made-up or Deleted person or the demo's people. Answers the person's profile row.
  */
-export async function assertOwnAccount(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }, tooOld: () => Error = () => new DataSignInTooOld()): Promise<{ personId: string; who: Row; now: Date }> {
+export async function assertOwnAccount(me: Myself, options: { now?: Date } = {}): Promise<{ personId: string; who: Row; now: Date }> {
   const personId = String(me?.personId ?? "");
   if (!personId || personId.length > 64 || (me as { key?: unknown }).key || (me as { viaKey?: unknown }).viaKey) throw new Forbidden("Only you can download your data.");
   const { data: who, error } = await db().from("profiles").select("name, email, phone, slack_handle, color, appearance, developer_tools, auth_user_id, made_up_in, erased_at").eq("id", personId).maybeSingle();
@@ -364,17 +355,14 @@ export async function assertOwnAccount(me: Myself, options: { sessionStartedAt: 
   // Only someone who signs in: never a Contact, a Feed, a made-up or a Deleted person, and never the demo's people.
   if (!who || !who.auth_user_id || who.made_up_in || who.erased_at || demo) throw new Forbidden("Only you can download your data.");
   const now = options.now ?? new Date();
-  const recent = (at: Date | null) => !!at && now.getTime() - at.getTime() <= SIGN_IN_WINDOW_MS;
-  if (!recent(options.sessionStartedAt) || !recent(await lastSignIn(personId))) throw tooOld();
   return { personId, who: who as Row, now };
 }
 
 /**
- * The person's own data as one JSON text. Checks who asks and when they signed in, records in the Installation's audit
- * that it happened (never what was in it), counts it against the hourly limit and only then reads. `sessionStartedAt` is
- * the start of the very session asking, so signing in on another device does not make an old one fresh.
+ * The person's own data as one JSON text. Checks who asks, records in the Installation's audit
+ * that it happened (never what was in it), counts it against the hourly limit and only then reads.
  */
-export async function downloadMyData(me: Myself, options: { sessionStartedAt: Date | null; now?: Date }): Promise<{ filename: string; json: string }> {
+export async function downloadMyData(me: Myself, options: { now?: Date } = {}): Promise<{ filename: string; json: string }> {
   const { personId, who, now } = await assertOwnAccount(me, options);
   // Recorded before it is counted, so requests that arrive together count each other.
   await recordInstallationEventStrict(personId, AUDIT_KIND, personId);
@@ -435,12 +423,4 @@ export async function downloadMyData(me: Myself, options: { sessionStartedAt: Da
   // Nothing still sealed leaves, whatever a read above missed.
   const json = JSON.stringify(full, (_k, v) => (typeof v === "string" && isSealed(v) ? "[could not be opened]" : v), 2);
   return { filename: `ziffr-my-data-${now.toISOString().slice(0, 10)}.json`, json };
-}
-
-/** Whether this session is recent enough to download now, for the screen that offers the button or asks to sign in again;
- * the download checks again. */
-export async function myDataSignedInRecently(me: Myself, options: { sessionStartedAt: Date | null }): Promise<boolean> {
-  if (!me?.personId || (me as { key?: unknown }).key) return false;
-  const recent = (at: Date | null) => !!at && Date.now() - at.getTime() <= SIGN_IN_WINDOW_MS;
-  return recent(options.sessionStartedAt) && recent(await lastSignIn(me.personId));
 }

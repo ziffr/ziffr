@@ -4,12 +4,12 @@ A **Workspace Export** is one file that holds a whole Workspace, so that another
 
 ## Download a Workspace Export
 
-Only the Workspace's Owner can do this, after a sign-in from the last 10 minutes. The demo cannot be exported.
+Only the Workspace's Owner can do this. The demo cannot be exported.
 
 1. Open [Settings, Workspace Export](https://app.ziffr.net/settings/export).
 2. Under **Choose**, everything is ticked. Untick what should stay out (a dashboard or deck brings the Metrics it uses). Choose **Continue**.
 3. Under **Check**, read what the file will hold and **What cannot travel, and why**. **Add it back** ticks something you left out. Choose **Continue to the download**.
-4. Choose **Download the Workspace Export**. If you signed in longer ago, the button reads **Sign in again to download**, and you come back with your choice kept.
+4. Choose **Download the Workspace Export**.
 
 You get one gzipped file (`.jsonl.gz`). After an import elsewhere, make again the things a file never holds, such as Access Keys, Feed Keys, Webhooks and chat connections. Keep it private: it holds every value in the clear. Ziffr does not keep a copy.
 
@@ -127,7 +127,7 @@ Names, descriptions, Tags, Groups, people and Breakdown labels hold whatever a p
 
 ## What Ziffr's writer carries
 
-`exportWorkspace` in the core writes the file for a Workspace's Owner, after a sign-in from the last 10 minutes, as the Owner reads it: their Metrics, dashboards and decks, as everywhere in Ziffr (a Workspace Role grants no Metric), and the Workspace's Groups, Themes, Workflows and people. The Metrics it does not carry are counted and said. Where the format has less than the app stores, the writer says what stays out and never cuts it short:
+`exportWorkspace` in the core writes the file for a Workspace's Owner, as the Owner reads it: their Metrics, dashboards and decks, as everywhere in Ziffr (a Workspace Role grants no Metric), and the Workspace's Groups, Themes, Workflows and people. The Metrics it does not carry are counted and said. Where the format has less than the app stores, the writer says what stays out and never cuts it short:
 
 - A dashboard or deck is written as a template whose Slots are filled with the Metrics it draws; words that name a Metric become Placeholders, and a note tied to one period or row follows a rule instead or stays out. Free layouts, stories, images, arrows, lines, notes and drawings, a dashboard's introduction and a Theme's logo and background image stay behind.
 - A Workflow keeps its Due Date, reminders, escalations, check and publish steps, and how many Approvers there are; who approves, its Tell steps, its own asking days and its lock summary stay behind. A Workflow no Metric uses has no record.
