@@ -635,6 +635,7 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   if (s.sectionLine) out.sectionLine = s.sectionLine;
   const said = fit.plain(s.sectionWords, 200); if (said) out.sectionWords = said;
   if (s.sectionFolded) out.sectionFolded = true;
+  if (s.varianceColumns) out.varianceColumns = s.varianceColumns;
   if (s.design?.body) out.design = designKey.get(canonical(s.design.body)) ?? s.design.body;
   return Object.keys(out).length ? { settings: out } : {};
 }

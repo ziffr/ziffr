@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillsComplete, fromSlideLayout, fromTemplate, specifics, toDeckTemplate, toSlideLayout, toTemplate } from "./team-templates";
+import { fillsComplete, fromSlideLayout, fromTemplate, specifics, toDashboardTemplate, toDeckTemplate, toSlideLayout, toTemplate } from "./team-templates";
 import { richRuns } from "./slide-text";
 import { metric } from "./test/fixtures";
 
@@ -111,5 +111,15 @@ describe("a template's text boxes", () => {
 
   it("write “…” for a Metric that is gone", () => {
     expect(words(toSlideLayout([box("{latest} of {metric 2}", [99, 1])], [revenue], {}).body.shapes[0])).toBe("… of {metric}");
+  });
+});
+
+describe("Streak and Variance table in a Dashboard Template", () => {
+  it("are held, keep the columns of the Variance table and drop the period it looked back to", () => {
+    const widget = (id: number, template: string, settings: object) => ({ id, template, metric_ids: [1], settings, title: null, x: 0, y: id, w: 6, h: 9 });
+    const t = toDashboardTemplate([widget(1, "streak", {}), widget(2, "variance-table", { varianceColumns: ["target"], varianceBack: 3 }), widget(3, "what-changed", {})] as never, [metric({ id: 1 })]);
+    expect(t.body.widgets.map((w) => w.view)).toEqual(["streak", "variance-table"]);
+    expect(t.body.widgets[1].settings).toMatchObject({ varianceColumns: ["target"] });
+    expect(t.body.widgets[1].settings).not.toHaveProperty("varianceBack");
   });
 });

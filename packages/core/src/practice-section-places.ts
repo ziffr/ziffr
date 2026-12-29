@@ -1,5 +1,5 @@
 // Where the Sections and cards of the demo's dashboards go (GLOSSARY: Section, Practice Workspace): the places of migration
-// 20271228100200_demo_sections.sql, with each card named by its kind and its Metric's name (a copy keeps names, not slugs).
+// 20271244000000_finance_section_places.sql, with each card named by its kind and its Metric's name (a copy keeps names, not slugs).
 // Held here and not read from the demo: a refilled demo lacks the role dashboards until the next Demo Reset, while older copies have
 // them. practice-sections.db.test.ts fails when this and the demo differ.
 
@@ -38,15 +38,18 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
     ],
   },
   "Finance monthly": {
-    sections: [["Result", 0], ["Cash and costs", 11]],
+    sections: [["Result", 0], ["Cash and costs", 29]],
     cards: [
       ["number", "Revenue", 0, 1, 4, 4],
       ["gauge", "Gross margin", 4, 1, 4, 4],
       ["number", "Net result", 8, 1, 4, 4],
       ["line", "Revenue", 0, 5, 12, 6],
-      ["number", "Cash balance", 0, 12, 6, 4],
-      ["number", "Overdue invoices", 6, 12, 6, 4],
-      ["bars", "Operating costs", 0, 16, 12, 6],
+      ["variance-table", "Revenue", 0, 11, 12, 9],
+      ["streak", "Gross margin", 0, 20, 6, 9],
+      ["running-total", "Revenue", 6, 20, 6, 9],
+      ["number", "Cash balance", 0, 30, 6, 4],
+      ["number", "Overdue invoices", 6, 30, 6, 4],
+      ["bars", "Operating costs", 0, 34, 12, 6],
     ],
   },
   "Sales monthly": {
@@ -115,5 +118,18 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["gauge", "Absence rate", 8, 12, 4, 4],
       ["bars", "Leavers", 0, 16, 12, 6],
     ],
+  },
+};
+
+const finance = PRACTICE_SECTION_PLACES["Finance monthly"]!;
+/** How far up the rows below move without the added cards. */
+const up = (y: number) => (y < 11 ? y : y - 18);
+
+/** The places of dashboards that have had cards added since: an older copy still holds only the earlier cards. */
+export const PRACTICE_EARLIER_PLACES: typeof PRACTICE_SECTION_PLACES = {
+  "Finance monthly": {
+    sections: finance.sections.map(([title, y]) => [title, up(y)] as const),
+    cards: finance.cards.filter(([template]) => !["variance-table", "streak", "running-total"].includes(template))
+      .map(([template, metric, x, y, w, h]) => [template, metric, x, up(y), w, h] as const),
   },
 };

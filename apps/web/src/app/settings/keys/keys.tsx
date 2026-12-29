@@ -66,7 +66,7 @@ export function AccessKeys({ keys, logs, people, viewer, isOwner, canCreate, can
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { setSecret(unwrap(await createKey({ name, scopes, expiresOn: expires, exportId: fetches ? exportId : undefined }))); setName(""); }, "Key created"); }}>
       <SettingsSection
         title={title}
-        description={description ?? (canCreate ? "For programs and assistants that read metrics, submit values, create or change metrics or build dashboards for you. A key sees no more than you do, in this workspace only." : "A Guest has no Access Keys. Those listed here no longer work.")}
+        description={description ?? (canCreate ? "An Access Key is a secret that lets a program or an assistant act for you: read metrics, submit values, create or change metrics, or build dashboards. A key sees no more than you do, in this workspace only." : "A Guest has no Access Keys. Those listed here no longer work.")}
         footer={canCreate ? <Button type="submit" disabled={pending || !scopes.length || (fetches && !exportId)}>Create key</Button> : undefined}
       >
         {keys.length === 0 && !canCreate && <p className="text-sm text-muted-foreground">No keys yet.</p>}
