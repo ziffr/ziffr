@@ -88,7 +88,7 @@ function EndTrialForm({ workspace: w, onDone }: { workspace: InstallationWorkspa
         <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={300} autoComplete="off" className="max-w-sm" />
       </label>
       <Button type="submit" size="sm" variant="destructive" disabled={pending || name.trim() !== w.name.trim()}>{pending ? "Ending…" : "End the trial"}</Button>
-      <p className="max-w-[62ch] text-xs text-muted-foreground">The trial ends as it would on its last day, and cannot be given more days afterwards. Where trials are not kept, the Workspace closes, its keys and links stop, its Owner is told, and it is deleted after the grace days.</p>
+      <p className="max-w-[62ch] text-xs text-muted-foreground">The trial ends as it would on its last day, and cannot be given more days afterwards. Its Owner is told first. Where trials are not kept, the Workspace closes, its keys and links stop, and it is deleted after the grace days. Where they are kept and there is no room to open it, it is held.</p>
     </form>
   );
 }

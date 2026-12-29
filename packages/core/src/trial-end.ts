@@ -14,9 +14,9 @@ import { db } from "./db";
 import { track } from "./analytics";
 import { openNames, openRows } from "./sealed-columns";
 import { Forbidden, type Actor, type WorkspaceRoleName } from "./actor";
-import { deliverNotice } from "./deliveries";
+import { deliverEndingNotice, deliverNotice } from "./deliveries";
 import { keepTrial, trialEndsAt, trialThen } from "./trials";
-import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
+import { settingsInEffect, settingsInEffectStrict, type Settings } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { spreadsheetCells } from "./spreadsheet-cells";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
@@ -26,7 +26,7 @@ import { allRows, mustRead } from "./workspace-data";
 import type { Aggregation } from "./types";
 import { numberStyleOf } from "./workspace-settings";
 import { daysSetting, hostedByCloud } from "./installation-days";
-import { remindKeptTrials } from "./trial-kept-reminders";
+import { keptTrialEndNotice, remindKeptTrials } from "./trial-kept-reminders";
 import { endOrganisationSlackAfter, handOverOrganisationSlack } from "./slack-connection";
 import { deleteTrialWorkspace, workspaceStillThere } from "./workspace-keys";
 import { endTeamsConnection } from "./teams-connection";
@@ -408,30 +408,37 @@ export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean 
 }
 
 /** Ends one trial for an Installation Admin (spec 0084 ticket B9), whose right and whose step in the database the caller
- * has settled: its end lies a moment ahead. Where the end deletes, the Owner is told the day first, while a message still
- * leaves the Workspace, and so are the people who would lose their account with it (`membersTold` says they heard
- * already). Then it ends as any trial does. Answers the day it is deleted, or null where trials are kept. */
-export async function endRunningTrialFor(workspaceId: string, membersTold: boolean): Promise<{ deletedAt: string | null }> {
-  const settings = await settingsInEffectStrict();
+ * has settled: its end lies a while ahead. The Owner is told first, while a message still leaves the Workspace, and where
+ * the end deletes so are the people who would lose their account with it (`membersTold` says they heard already). Then it
+ * ends as any trial does. `settings` are the ones the caller decided with. Answers the day it is deleted (null where
+ * trials are kept), whether a kept one is held for want of room, and whether the Owner's notice left. */
+export async function endRunningTrialFor(workspaceId: string, membersTold: boolean, settings: Settings): Promise<{ deletedAt: string | null; held: boolean; ownerTold: boolean }> {
+  const keep = trialThen(settings) === "keep";
+  const now = new Date();
   let deletedAt: string | null = null;
-  if (trialThen(settings) !== "keep") {
-    const now = new Date();
-    const { data } = await db().from("workspaces").select("trial_grace_days").eq("id", workspaceId).single();
-    const days = (data?.trial_grace_days as number | null) ?? daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
-    deletedAt = new Date(now.getTime() + days * DAY).toISOString();
-    try {
-      const owner = await ownerOf(workspaceId);
-      if (owner) await deliverNotice(workspaceId, { recipientId: owner, senderId: null, subject: "Your Ziffr trial ends today", text: trialEndsWords(now.toISOString(), deletedAt), link: "/settings/export" });
-      if (!membersTold) await tellMembersWhoWouldGo(workspaceId, deletedAt);
-    } catch (e) {
-      // The ending is decided; a notice that could not be made never keeps the trial running.
-      console.error(`Notices for the ended trial ${workspaceId} could not be sent: ${(e as Error).message}`);
+  let ownerTold = false;
+  try {
+    // The reminders are claimed just before the notice, so the hourly job sends none beside it. The notice goes even when
+    // the job claimed first.
+    for (const r of REMINDERS) await db().from("workspaces").update({ [r.mark]: now.toISOString() }).eq("id", workspaceId).is(r.mark, null);
+    const { data } = await db().from("workspaces").select("trial_ends_at, trial_grace_days, organisation_id, created_at").eq("id", workspaceId).single();
+    if (!keep) deletedAt = new Date(now.getTime() + ((data?.trial_grace_days as number | null) ?? daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings)) * DAY).toISOString();
+    const owner = await ownerOf(workspaceId);
+    if (owner && data) {
+      const notice = deletedAt
+        ? { subject: "Your Ziffr trial ends today", text: trialEndsWords(now.toISOString(), deletedAt), link: "/settings/export" }
+        : await keptTrialEndNotice({ id: workspaceId, trial_ends_at: now.toISOString(), organisation_id: data.organisation_id as string, created_at: data.created_at as string }, owner, settings);
+      if (notice) ownerTold = await deliverEndingNotice(workspaceId, { recipientId: owner, ...notice });
     }
+    if (deletedAt && !membersTold) await tellMembersWhoWouldGo(workspaceId, deletedAt);
+  } catch (e) {
+    // The ending is decided; a notice that could not be made never keeps the trial running.
+    console.error(`Notices for the ended trial ${workspaceId} could not be sent: ${(e as Error).message}`);
   }
   const { error } = await db().from("workspaces").update({ trial_ends_at: new Date().toISOString() }).eq("id", workspaceId).gt("trial_ends_at", new Date().toISOString());
-  if (error) throw new Error("The trial is ending: it ends within a few minutes.");
+  if (error) throw new Error("The trial is ending: it ends within two hours.");
   await closeEndedTrials();
-  return { deletedAt };
+  return { deletedAt, held: keep && (await closingOf(workspaceId)).held, ownerTold };
 }
 
 /** A trial's Metrics and values as CSV, for its Owner to keep: one row per value, oldest first per Metric. Every

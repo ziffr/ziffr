@@ -155,12 +155,14 @@ const NOT_ENDED: Record<string, string> = {
 
 /** Ends a running trial now: the trial's ordinary end (spec 0040), so where trials are not kept it closes at once and is
  * deleted after the grace days. Asks for a fresh second-factor code and the Workspace's name typed. The Installation's
- * audit and the Workspace's Audit Log record it. Answers the day it is deleted, null where trials are kept. */
-export async function endTrial(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ deletedAt: string | null }> {
+ * audit and the Workspace's Audit Log record it. Answers the day it is deleted (null where trials are kept), whether a kept one is held for want of room, and whether
+ * its Owner's notice left. */
+export async function endTrial(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ deletedAt: string | null; held: boolean; ownerTold: boolean }> {
   const me = await actingAdmin(actor, { fresh: true });
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   // Fail closed: with the settings unreadable nobody knows what the end would do, so nothing is changed.
-  const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", await settingsInEffectStrict());
+  const settings = await settingsInEffectStrict();
+  const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
   const found = (await installationWorkspaces(actor, { workspaceId })).rows[0];
   if (!found) throw new Forbidden();
   if (!(await typedNameMatches(actor, found.name, typedName, "workspace"))) throw new Error("Type the Workspace's name exactly as it is shown.");
@@ -173,5 +175,5 @@ export async function endTrial(actor: InstallationActor, workspaceId: unknown, t
   if (row?.result !== "ok") throw new Error(NOT_ENDED[row?.result ?? ""] ?? "The trial could not be ended. Try again.");
   // Recorded before the end runs, so the Workspace's own log has the line whatever happens next.
   await recordAudit(workspaceId, actor.personId, { kind: "workspace.trial_ended", object: { type: "workspace", id: workspaceId }, details: { by: "installation_admin" } });
-  return endRunningTrialFor(workspaceId, row.members_told);
+  return endRunningTrialFor(workspaceId, row.members_told, settings);
 }

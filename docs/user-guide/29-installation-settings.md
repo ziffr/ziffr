@@ -249,7 +249,7 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 **Give more days** sends the trial reminders again and restores the shortened end dates of the trial's Access Keys and View Links. Open invitations keep their own last day. An ended trial cannot be given days. The Workspace's Audit Log records it.
 
-**End trial now** is the trial's ordinary end, and it cannot be undone. Where trials are kept the Workspace stays. Otherwise it closes, its keys and links stop, its Owner (and anyone who would lose their account with it) is told the day, and it is deleted after the grace days. A Workspace with a Plan of Ziffr Cloud's cannot be ended here.
+**End trial now** is the trial's ordinary end, and it cannot be undone. Its Owner is told first, by their way of getting messages or by email, even when the trial's messages of the day are used up; if nothing leaves, the page says so and you tell them yourself. Where trials are kept the Workspace stays, or is held when there is no room to open it. Otherwise it closes, its keys and links stop, anyone who would lose their account with it is told the day too, and it is deleted after the grace days. A Workspace with a Plan of Ziffr Cloud's, or of a paying Organisation, cannot be ended here.
 
 **Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. A closed Workspace is not deleted for being unused.
 
