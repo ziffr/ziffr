@@ -184,7 +184,7 @@ The workflow reads one tab of your file, named `Ziffr`, and sends what stands th
 2. Paste the link of the file, from Google Sheets, Excel, OneDrive, SharePoint or Teams.
 3. Press **Download my workflow** and follow the steps on the page.
 
-For a file in SharePoint or Teams, n8n needs a **Microsoft OAuth2 API** sign-in with the Scope the page shows. IT provides its Client ID and Client Secret and may have to approve it.
+For a file in SharePoint or Teams, n8n needs a sign-in of the type "Microsoft OAuth2 API" with the Scope the page shows. IT provides its Client ID and Client Secret and may have to approve it.
 
 The file holds your Feed Key, so keep it to yourself. The key can only send these numbers, and you can [revoke it](feeds.md) on the Feed.
 
