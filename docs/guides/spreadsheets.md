@@ -41,7 +41,7 @@ Nothing is calculated. The number is sent as the cell holds it (a cell that show
 1. In your sheet choose "Extensions", "Apps Script".
 2. Replace what is there with this script. Change `ZIFFR_URL` if your Ziffr has another address.
 
-```js
+```js skip="runs inside Google Sheets"
 const ZIFFR_URL = "https://app.ziffr.net";
 
 /** The rows of the Ziffr tab, turned into what Ziffr takes. */
@@ -102,7 +102,7 @@ The workbook must be on OneDrive for work or SharePoint. An Office Script reads 
 
 1. In Excel choose "Automate", "New Script", replace what is there with this script and save it as `Ziffr`.
 
-```ts
+```ts skip="runs inside Excel as an Office Script"
 function main(workbook: ExcelScript.Workbook): string {
   const read = (address: string) => {
     const at = address.lastIndexOf("!");
