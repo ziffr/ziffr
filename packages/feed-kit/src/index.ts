@@ -20,7 +20,14 @@ export type FetchContext = { slug: string; period: string; periodEnd: string; cu
 export type FetchResult = number | { value: number; breakdown?: BreakdownRow[]; /** A Value Note sent with the value, at most 1,000 characters, such as a late figure's "Approximate: filed 3 days late". */ note?: string } | null | undefined;
 
 /** How one Metric's values are fetched from the other system. */
-export type MetricSource = { fetch: (ctx: FetchContext) => FetchResult | Promise<FetchResult> };
+export type MetricSource = {
+  fetch: (ctx: FetchContext) => FetchResult | Promise<FetchResult>;
+  /** For a system whose figures are not final at once: the current period and the `settle - 1` before it are never
+   * fetched or sent. A period is fetched only while it has no value, so set this rather than sending early. */
+  settle?: number;
+  /** With `settle`: how many settled periods are filled where empty even without `backfill` (default 3). */
+  lookBack?: number;
+};
 
 /** A Feed: a name for its reports, and a source per Metric slug. */
 export type FeedDefinition = { name: string; metrics: Record<string, MetricSource> };
@@ -76,7 +83,8 @@ export type RunReport = {
 };
 
 /** Runs a Feed once: for each of its Metrics, the current period and any of the `backfill` periods before it that
- * have no value yet are fetched and recorded. A failing fetch is reported and stops nothing else. Batches carry an
+ * have no value yet are fetched and recorded. A source with `settle` gets no current period, only empty settled ones.
+ * A failing fetch is reported and stops nothing else. Batches carry an
  * idempotency key made from the Feed and the values, so a repeated run with the same values records nothing twice. */
 export async function runFeed(feed: FeedDefinition, options: RunOptions = {}): Promise<RunReport> {
   defineFeed(feed);
@@ -88,12 +96,16 @@ export async function runFeed(feed: FeedDefinition, options: RunOptions = {}): P
   for (const s of unknown) log(`${s}: Ziffr does not list this Metric for the Feed (choose the Feed on the Metric's Description tab, and keep its API Source on).`);
 
   // What to fetch: the current period always (its value may still change), earlier ones only while they are empty.
+  // With `settle`, the newest periods are left out altogether, and a few settled ones are looked at without `backfill`.
   const plan: FetchContext[] = [];
   for (const [slug] of Object.entries(feed.metrics)) {
     const metric = listed.get(slug);
     if (!metric) continue;
     const filled = new Set(metric.filled);
-    for (const period of recentPeriods(metric.current, metric.period as Period, options.backfill ?? 0)) {
+    const settle = feed.metrics[slug].settle ?? 0;
+    const back = Math.max(options.backfill ?? 0, settle ? settle - 1 + (feed.metrics[slug].lookBack ?? 3) : 0);
+    const periods = recentPeriods(metric.current, metric.period as Period, back);
+    for (const period of settle ? periods.slice(0, -settle) : periods) {
       const current = period === metric.current;
       if (!current && filled.has(period)) continue;
       plan.push({ slug, period, periodEnd: periodEnd(period, metric.period as Period), current, metric });

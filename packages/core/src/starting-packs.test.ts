@@ -125,7 +125,8 @@ describe("the starting Packs", () => {
         const note = e.metric.calculationNote ?? "";
         expect(e.metric.format, `${file} ${e.key}`).toBe(SUGGEST_RANGE.includes(file) && e.metric.allowedMax !== undefined ? "ziffr.metric/3" : "ziffr.metric/2");
         expect(note, `${file} ${e.key}`).toMatch(/^\p{Lu}.{20,}\.$/u);
-        expect(note.split(/\.(?= \p{Lu})/u).length, `${file} ${e.key}`).toBeLessThanOrEqual(3);
+        // The GitHub figures say what is counted and every limit of it, which takes more (the owner's decision).
+        if (file !== "github-repository.pack.json") expect(note.split(/\.(?= \p{Lu})/u).length, `${file} ${e.key}`).toBeLessThanOrEqual(3);
       }
     }
   });
