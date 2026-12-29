@@ -1,13 +1,13 @@
-// The actions of "Connect your Google Sheet" and "Connect your Excel workbook" (spec 0145; GLOSSARY: Feed, Feed Key,
-// Automation Template): each only calls the core, which checks who asks and what was typed. Never in the demo.
+// The action of "Connect your Google Sheet" and "Connect your Excel workbook" (spec 0145; GLOSSARY: Feed, Feed Key,
+// Automation Template): it only calls the core, which checks who asks and what was typed. Never in the demo.
 "use server";
 
 import { revalidatePath } from "next/cache";
 import { Forbidden, Refused } from "@ziffr/core/actor";
-import { createSheetKey, excelWorkflow, saveSheetNumbers } from "@ziffr/core/sheet-connect";
+import { connectSheet } from "@ziffr/core/sheet-connect";
 import { attempt } from "@/lib/action-result";
 import { isDemo } from "@/lib/auth";
-import { AUTOMATION_URL, AUTOMATION_WEBHOOK_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
+import { AUTOMATION_WEBHOOK_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
@@ -20,25 +20,13 @@ const drawnFor = async (workspaceId: string) => {
   return current;
 };
 
-/** Step 1: saves the ticked numbers and where they stand. */
-export async function saveNumbers(workspaceId: string, tool: "google" | "excel", install: number | null, numbers: unknown) {
+/** Saves the clicked numbers and answers the filled n8n workflow. The file holds a new Feed Key, so it goes only to the
+ * Owner or Admin who asked and is kept nowhere. */
+export async function downloadWorkflow(workspaceId: string, tool: "google" | "excel", install: number | null, numbers: unknown, link: unknown) {
   return attempt(async () => {
-    await saveSheetNumbers(await drawnFor(workspaceId), tool === "excel" ? "excel" : "google", typeof install === "number" ? install : null, numbers);
+    const file = await connectSheet(await drawnFor(workspaceId), tool === "excel" ? "excel" : "google", typeof install === "number" ? install : null, numbers, link, SITE_URL, N8N_REACHES_ZIFFR, AUTOMATION_WEBHOOK_URL);
     revalidatePath("/connect-google-sheet");
     revalidatePath("/connect-excel");
-  });
-}
-
-/** A new Feed Key for the Google Sheet, answered once to the person who asked and kept nowhere else. */
-export async function newSheetKey(workspaceId: string) {
-  return attempt(async () => ({ secret: await createSheetKey(await drawnFor(workspaceId)) }));
-}
-
-/** The filled n8n workflow for the Excel workbook. Only an Owner or Admin gets this far; the address is the
- * Installation's own setting. */
-export async function downloadExcelWorkflow(workspaceId: string) {
-  return attempt(async () => {
-    const r = await excelWorkflow(await drawnFor(workspaceId), SITE_URL, N8N_REACHES_ZIFFR, AUTOMATION_WEBHOOK_URL);
-    return { ...r, automationUrl: AUTOMATION_URL };
+    return file;
   });
 }

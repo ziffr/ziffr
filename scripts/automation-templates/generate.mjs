@@ -384,7 +384,7 @@ const CELLS = {
   },
   excel: {
     id: "workbookId", cred: ["predefined", "microsoftExcelOAuth2Api", "Microsoft Excel account"], isError: "type === 'Error'",
-    url: "'https://graph.microsoft.com/v1.0/me/drive/items/' + encodeURIComponent(file) + \"/workbook/worksheets('\" + encodeURIComponent(tab) + \"')/range(address='\" + ref.range + \"')\"",
+    url: "'https://graph.microsoft.com/v1.0/' + (file.startsWith('u!') ? 'shares/' + file + '/driveItem' : 'me/drive/items/' + encodeURIComponent(file)) + \"/workbook/worksheets('\" + encodeURIComponent(tab) + \"')/range(address='\" + ref.range + \"')\"",
   },
 };
 const cellFigures = (id, label, figures) => fill(code(figures), { CELLS: fill(code("cell-figures"), { HELPERS: helpers("cells"), LABEL: label, IS_ERROR: CELLS[id].isError }).trimEnd(), LABEL: label });

@@ -5,7 +5,8 @@ import { db } from "./db";
 import { addFeedToMetric } from "./feeds";
 import { installIncludedPack } from "./included-packs";
 import { installedForSetup } from "./pack-setup-install";
-import { createSheetKey, excelWorkflow, saveSheetNumbers, sheetConnectState } from "./sheet-connect";
+import type { Actor } from "./actor";
+import { connectSheet, saveSheetNumbers, sheetConnectState, type SheetTool } from "./sheet-connect";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -14,11 +15,17 @@ async function owner() {
   const w = await workspace(); cleanups.push(w.cleanup);
   return { w, actor: w.actor(await w.person("owner")) };
 }
+const LINKS: Record<SheetTool, string> = {
+  google: "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit",
+  excel: "https://contoso.sharepoint.com/:x:/s/Finance/EaBcDeFg?e=1",
+};
+const download = (actor: Actor, tool: SheetTool, numbers: unknown, install: number | null = null, link: string = LINKS[tool]) =>
+  connectSheet(actor, tool, install, numbers, link, "https://ziffr.example.com");
 const own = (name: string, cells: Record<string, string>) => ({ id: "new", name, period: "month", cells });
 const count = async (workspaceId: string) => (await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)).count;
 
 describe("connecting a spreadsheet", () => {
-  it("makes numbers of one's own and the Feed, puts their places into the script, and hands out a key", async () => {
+  it("makes numbers of one's own and the Feed, keeps their places", async () => {
     const { actor } = await owner();
     expect((await sheetConnectState(actor, "google")).connected).toBeNull();
     await saveSheetNumbers(actor, "google", null, [own("Revenue", { cell: "'P&L 2026'!c4" }), own("New customers", { dates: "Plan!B3:M3", values: "Plan!B7:M7" })]);
@@ -28,9 +35,10 @@ describe("connecting a spreadsheet", () => {
       ["New customers", true, { dates: "Plan!B3:M3", values: "Plan!B7:M7" }],
     ]);
     expect(state.connected).toMatchObject({ arrived: false, refused: false });
-    // Without an https address there is no script, so the key is never sent in the clear.
-    if (state.connected!.script) expect(state.connected!.script).toContain(`'P&L 2026'!C4`);
-    expect(await createSheetKey(actor)).toMatch(/\S{20,}/);
+    const file = await download(actor, "google", state.numbers.map((n) => ({ id: n.id, cells: n.cells })));
+    expect(file.workflow).toContain("'P&L 2026'!C4");
+    expect(file.fileName).toBe("ziffr-google-sheet.json");
+    expect(file.workflow).toContain("1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789");
 
     // Saving again: the same Metrics and Feed; an unticked number is no longer sent.
     await saveSheetNumbers(actor, "google", null, [{ id: state.numbers[0].id, cells: { cell: "Summary!F17" } }]);
@@ -55,7 +63,7 @@ describe("connecting a spreadsheet", () => {
     expect(JSON.stringify(theirs)).not.toContain("Private figure");
     expect(JSON.stringify(theirs)).not.toContain("Hidden kit figure");
     expect(theirs.connected).toBeNull();
-    await expect(createSheetKey(admin)).rejects.toThrow(/may not change/);
+    await expect(download(admin, "google", [own("Mine", { cell: "S!A2" })])).rejects.toThrow(/may not change/);
     await expect(saveSheetNumbers(admin, "google", null, [own("Mine", { cell: "S!A2" })])).rejects.toThrow(/may not change/);
   });
 
@@ -65,7 +73,8 @@ describe("connecting a spreadsheet", () => {
     const feedId = (await sheetConnectState(actor, "google")).connected!.feedId;
     const admin = w.actor(await w.person("admin"), "admin");
     await addFeedToMetric(admin, (await w.metric(admin.personId, { name: "Theirs" })).id, feedId);
-    await expect(createSheetKey(actor)).rejects.toThrow(/may not change/);
+    const revenue = (await sheetConnectState(actor, "google")).numbers[0];
+    await expect(download(actor, "google", [{ id: revenue.id, cells: revenue.cells }])).rejects.toThrow(/may not change/);
   });
 
   it("offers a Starter Kit's numbers, makes the ticked ones and writes the Excel workflow with their cells", async () => {
@@ -75,12 +84,12 @@ describe("connecting a spreadsheet", () => {
     expect(state.kit).toMatchObject({ install });
     const first = state.numbers[0];
     expect(first.id.startsWith("k:")).toBe(true);
-    await saveSheetNumbers(actor, "excel", install, [{ id: first.id, cells: { cell: "Summary!F17" } }]);
+    const file = await download(actor, "excel", [{ id: first.id, cells: { cell: "Summary!F17" } }], install);
     expect(await count(actor.workspaceId)).toBeGreaterThanOrEqual(1);
-    const file = await excelWorkflow(actor, "https://ziffr.example.com");
     expect(file.workflow).toContain("Summary");
     expect(file.workflow).toContain("F17");
-    expect(file.key?.secret).toBeTruthy();
+    expect(file.workflow).toContain("zfr_");
+    expect(file.workflow).toContain("shares/u!");
     // The number is now a Metric, and is not offered a second time.
     const after = await sheetConnectState(actor, "excel");
     expect(after.numbers.filter((n) => n.name === first.name)).toHaveLength(1);
@@ -102,7 +111,10 @@ describe("connecting a spreadsheet", () => {
       "nothing",
     ]) await expect(saveSheetNumbers(actor, "google", null, bad)).rejects.toThrow();
     expect(await count(actor.workspaceId)).toBe(0);
-    await expect(createSheetKey(actor)).rejects.toThrow();
+    // A link that is not the spreadsheet's makes nothing.
+    await expect(download(actor, "google", [own("x", { cell: "S!A1" })], null, "https://evil.example/d/1")).rejects.toThrow();
+    await expect(download(actor, "excel", [own("x", { cell: "S!A1" })], null, "http://contoso.sharepoint.com/x")).rejects.toThrow();
+    expect(await count(actor.workspaceId)).toBe(0);
 
     const member = w.actor(await w.person("member"), "member");
     await expect(sheetConnectState(member, "google")).rejects.toThrow();

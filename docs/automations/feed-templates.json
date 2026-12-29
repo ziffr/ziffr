@@ -10,7 +10,7 @@
       "needs": "A Google account that can read the sheet.",
       "rows": true,
       "usesFeedSchedule": true,
-      "hash": "a1684fe6e084",
+      "hash": "5f0b30898da3",
       "tried": {
         "on": "2026-12-28",
         "against": "a Google Sheets test account, through n8n into a test Ziffr (next.ziffr.net)",
@@ -29,7 +29,7 @@
       "needs": "A Microsoft account that can read the workbook, and an app registration for n8n.",
       "rows": true,
       "usesFeedSchedule": true,
-      "hash": "4434ee4902e7",
+      "hash": "a1b12e8dc116",
       "tried": null
     },
     {

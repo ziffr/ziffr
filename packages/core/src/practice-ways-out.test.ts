@@ -13,7 +13,6 @@ const WAY_OUT = /\b(sendMail|callSlack|callTelegram|sendTeamsActivity|sendTeams|
 const KEPT_BY: Record<string, string> = {
   // The Installation's own services.
   "packages/core/src/db.ts": "restFetch calls only the Installation's own database service (SUPABASE_REST_URL, set by whoever runs the server): nothing leaves",
-  "packages/core/src/sheet-connect-script.ts": "only text: the script the person pastes into their own Google Sheet; its fetch runs at Google and sends to this Installation",
   // Email.
   "packages/core/src/workspace-closing-mail.ts": "tells the Owners of a Workspace an Installation Admin closed or reopened, at their own profile address (sendMail gets null, as a closed Workspace holds its deliveries back); the demo and Practice Workspaces cannot be closed",
   "packages/core/src/mail.ts": "sendMail is refused for a Practice Workspace; sendDelivery asks heldBack with the very address it sends to; the SMTP transport takes no .invalid address",
