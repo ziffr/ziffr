@@ -106,10 +106,12 @@ A number of a [Hierarchy](../user-guide/15-hierarchies.md) (Business) has one **
 
 | Way of updating | What it does |
 |---|---|
-| **State** (every Feed made with **New Feed**) | Each call is the full set for every period it names. The newest set replaces the Feed's earlier one. The same set again answers `unchanged`. A set of one value may carry a `breakdown`, which is kept and replaced with it; a set of several values takes none. |
+| **State** (every Feed made with **New Feed**) | Each call is the full set for every period it names. The newest set replaces the Feed's earlier one. The same set again answers `unchanged`. A set of one value may carry a `breakdown`, which is kept and replaced with it; a set of several values takes none. Under every setting of **How a period's value is made** the Feed replaces its own earlier set; see below. |
 | **Events** (some older Feeds, and some made by a program or a Pack) | Every value it sends stays. |
 
-- **Feed wins over other channels** (on by default, on the Feed's row): a changed set replaces what a person entered by hand. Off: the person's value stays and the set is refused.
+- **Feed wins over other channels** (on by default, on the Feed's row): a changed set replaces what a person entered by hand, on a Metric whose setting is **Last**. Under the other settings a person's value is never replaced. Off: the person's value stays and the set is refused.
+- A Feed only ever replaces values it wrote itself. Under **Sum**, its changed set is replaced in the total and other people's and Feeds' values stay in it. Where the setting keeps one value (**First**, **Keep every value** and similar) a set for a period that holds someone else's value is refused or kept beside it.
+- A State Feed sends all rows of one Metric and period in one call: together they are the set.
 - A Feed's values follow the In-period Aggregation, Locks and Approvals of the Metric. For a number that changes during the period, such as pipeline value, choose **Last** under **How a period's value is made**.
 - A value for a past period with no value is an Import: recorded without the Unusual Value check and marked "imported". Current or replacing values are checked, and a locked period stays locked.
 - Nobody sends a Feed a Prompt. When its value is missing after the Due Date, the Metric's Workflow escalates to the Metric's owner and names the Feed. Add an Escalation step so a broken Feed is noticed.
@@ -260,7 +262,7 @@ There are two kinds of answer, and a program should look at both.
 | `not_found` | The Feed is not one of the Metric's Submitters, the slug is wrong, the Metric is not of this Workspace, or the Metric's API Source is off (a Feed does not see such a Metric). | Choose the Feed under the Metric's **Who submits** and keep its API Source on; check the slug against `GET /api/v1/feed`. |
 | `period` | Not the first day of one of the Metric's periods (a month's `2026-10-15`), or in the future. | Send the first day of the period. |
 | `duplicate` | The Metric's In-period Aggregation rejects a second value for a period. | Use "overwrite" for Metrics a Feed keeps current, or do not resend a period that has a value (`filled` in `GET /feed`). |
-| `not_replaceable` | A Feed that updates as state sent a changed set for a period that has a value, and the Metric's **How a period's value is made** is not **Last: the newer value replaces the older**. Nothing changed. | Set the Metric to that on its page, or stop sending this Metric from this Feed. |
+| `not_replaceable` | A Feed that updates as state sent a changed set for a period that holds values it may not replace: someone else wrote a value and **How a period's value is made** keeps one value, or the figure holds values that are no longer kept one by one, or both sides carry a breakdown. Nothing changed. | Read the message of the item. Usually: set the Metric to **Last** or **Sum** on its page, or stop sending this Metric from this Feed. |
 | `archived` | The Metric is archived. | Restore it, or stop sending. |
 | `derived` | A Derived Metric is computed, never sent. | Send its inputs. |
 | `period_condensed` | The period was condensed by a Retention. | It takes no more values. |

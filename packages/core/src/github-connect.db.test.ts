@@ -59,6 +59,9 @@ describe("setting up a repository", () => {
     expect(state.groups.flatMap((g) => g.numbers).filter((n) => n.made)).toHaveLength(10);
     expect(state.connected).toMatchObject({ visitors: false, arrived: false, notice: null });
     expect((await db().from("dashboards").select("id").eq("workspace_id", actor.workspaceId)).data!.length).toBeGreaterThan(0);
+    // Every weekly number made here follows the Kit's Workflow, and no other does.
+    const followed = (await db().from("metrics").select("period, workflow_id").eq("workspace_id", actor.workspaceId)).data!;
+    expect(followed.filter((x) => (x.period === "week") !== (x.workflow_id !== null))).toEqual([]);
     expect((await createGithubKey(actor)).length).toBeGreaterThan(20);
     await setUpGithubNumbers(actor, ["views"]);
     expect((await githubConnectState(actor)).connected?.visitors).toBe(true);

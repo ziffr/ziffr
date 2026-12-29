@@ -30,6 +30,8 @@ export type ObjectToolbarProps = {
   phone?: React.ReactNode;
   share?: { name: string; ownerId: string; shares: Share[]; groups?: Group[]; reveals?: Record<string, string[]>; canInvite?: boolean; warning?: string } | null;
   viewLinks?: boolean;
+  /** Leaves "Who can see this" out, for someone who may not read the list (a Metric: all but its Metric Owner and the Workspace Owners). */
+  hideWho?: boolean;
   theme?: { themes: Theme[]; value: number | null; onChange: (id: number | null) => Promise<unknown>; canAdd: boolean } | null;
   /** The Fonts field under the Theme picker, for whoever may change the Theme; only shown where `theme` is. */
   fonts?: React.ComponentProps<typeof FontsPicker> | null;
@@ -50,7 +52,7 @@ type SheetRow = { label: string; icon: React.ReactNode; checked?: boolean; dange
 export type MenuEntry = { label: string; icon: React.ReactNode; onSelect?: () => void; sub?: { key: string | number; label: string; onSelect: () => void; separated?: boolean }[]; danger?: boolean; separated?: boolean; checked?: boolean; dimmed?: boolean; hint?: string; /** Only in the phone's sheet: a bigger screen has a button of its own for it. */ phoneOnly?: boolean; /** Left out of the phone's sheet: the page's own button already stands there. */ notInSheet?: boolean };
 
 /** Share as the main button, the page's own buttons, and a ⋯ menu with Who can see this, View links, Theme and Versions. */
-export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, theme, fonts, menu, after, lead }: ObjectToolbarProps) {
+export function ObjectToolbar({ type, id, people, children, phone, share, viewLinks, hideWho, theme, fonts, menu, after, lead }: ObjectToolbarProps) {
   const [open, setOpen] = useState<Open>(null);
   const [sheet, setSheet] = useState(false);
   const openVersions = useOpenVersions();
@@ -88,7 +90,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
               <div className="flex flex-col items-stretch gap-2 px-4 pb-2 [&>*]:w-full [&>*]:justify-start">{children}</div>
               <ul className="px-2 pb-3">
                 {([...(menu ?? []).filter((m) => !m.notInSheet).flatMap((m) => m.sub ? m.sub.map((c) => ({ label: `${m.label}: ${c.label}`, icon: m.icon, go: () => { setSheet(false); c.onSelect(); } })) : [{ label: m.label, icon: m.icon, checked: m.checked, go: () => { setSheet(false); m.onSelect?.(); } }]),
-                  { label: "Who can see this", icon: <Eye aria-hidden />, go: () => { setSheet(false); setTimeout(() => showWho(type, id), 0); } },
+                  ...(hideWho ? [] : [{ label: "Who can see this", icon: <Eye aria-hidden />, go: () => { setSheet(false); setTimeout(() => showWho(type, id), 0); } }]),
                   ...(viewLinks ? [{ label: "View links…", icon: <Link2 aria-hidden />, go: () => { setSheet(false); setTimeout(() => showLinks("dashboard", id), 0); } }] : []),
                   ...(theme ? [{ label: "App Content…", icon: <Palette aria-hidden />, go: () => { setSheet(false); setOpen("theme"); } }] : []),
                   { label: "Versions", icon: <History aria-hidden />, go: () => { setSheet(false); setTimeout(() => openVersions(true), 0); } },
@@ -108,7 +110,7 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
           {menu?.filter((m) => !m.phoneOnly).map((m) => (
             <MenuRow key={m.label} m={m} />
           ))}
-          <DropdownMenuItem onClick={() => setTimeout(() => showWho(type, id), 0)}><Eye aria-hidden /> Who can see this</DropdownMenuItem>
+          {!hideWho && <DropdownMenuItem onClick={() => setTimeout(() => showWho(type, id), 0)}><Eye aria-hidden /> Who can see this</DropdownMenuItem>}
           {viewLinks && <DropdownMenuItem onClick={() => setTimeout(() => showLinks("dashboard", id), 0)}><Link2 aria-hidden /> View links…</DropdownMenuItem>}
           {theme && <DropdownMenuItem onClick={show("theme")}><Palette aria-hidden /> App Content…</DropdownMenuItem>}
           <DropdownMenuItem onClick={() => setTimeout(() => openVersions(true), 0)}><History aria-hidden /> Versions</DropdownMenuItem>

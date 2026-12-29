@@ -95,8 +95,8 @@ export async function search(actor: Actor, query: unknown): Promise<SearchResult
   return [
     ...tagResults(sight.tags, q.all),
     ...resultsFor(seen, q, yearStart, today, sight.namesByMetric, otherNames).map(withNote),
-    ...ranked(dashboards, q.all).map((d) => ({ kind: "dashboard" as const, id: d.id, name: d.name })),
-    ...ranked(decks, q.all).map((d) => ({ kind: "deck" as const, id: d.id, name: d.name })),
+    ...ranked(dashboards.filter((d) => !d.archived_at), q.all).map((d) => ({ kind: "dashboard" as const, id: d.id, name: d.name })),
+    ...ranked(decks.filter((d) => !d.archived_at), q.all).map((d) => ({ kind: "deck" as const, id: d.id, name: d.name })),
     ...workflows, ...people, ...groups, ...records,
   ];
 }

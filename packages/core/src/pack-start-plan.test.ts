@@ -119,6 +119,13 @@ describe("providers, Workflows, Shares and numbers", () => {
     expect(p.metrics).toEqual([expect.objectContaining({ submitters: ["cora"], workflow: "period" })]);
   });
 
+  it("says that daily numbers are not approved where a Workflow with an Approver sends a Snapshot", () => {
+    const daily: StartDeclarations = { ...TEAM, metrics: [{ ...TEAM.metrics[0], period: "day" }], workflows: [{ ...TEAM.workflows![0], sendsSnapshot: true }] };
+    const choices = answers({ who: "me" }, someone("Sam", "sam@example.com"));
+    expect(plan(choices, ROOM, daily).notes).toContain("Nobody approves the daily numbers.");
+    expect(plan(choices).notes).not.toContain("Nobody approves the daily numbers.");
+  });
+
   it("asks nobody for now", () => {
     const p = plan({ providers: [] }, ROOM, PLAIN);
     expect(p.asked).toEqual([]);

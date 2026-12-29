@@ -7,6 +7,7 @@
 // or an export, never logged (the audit entry of a key names the key's label and end date, not its secret). A link is returned
 // as the Pack wrote it and opened only by the person's own click.
 // One Feed per install: the Feed made is recorded on the install, and while it lives no second Feed or key is made here.
+import { joinKitWorkflows } from "./pack-join-workflow";
 import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { db } from "./db";
@@ -62,7 +63,7 @@ export async function packNextState(actor: Actor, installId: number, siteUrl: st
  * looked up by any name a Pack wrote (so no other Feed can be reused or its key shown), and becomes a Submitter only of the
  * Metrics this install made and the person may edit. Only those who may create Feeds. The key is in the answer only. One Feed per install: refused while the one made before lives,
  * and of two presses at once only one keeps its Feed. */
-export async function makePackFeedKey(actor: Actor, installId: number): Promise<{ secret: string; expiresOn: string }> {
+export async function makePackFeedKey(actor: Actor, installId: number): Promise<{ secret: string; expiresOn: string; /** The Workflows the connected Metrics joined. */ joined: string[] }> {
   assertManagesFeeds(actor);
   const a = await packAfter(actor, installId);
   const fed = fedKeys(a.declarations);
@@ -76,11 +77,17 @@ export async function makePackFeedKey(actor: Actor, installId: number): Promise<
     const { data: kept, error } = await (before.id === null ? record.is("feed_id", null) : record.eq("feed_id", before.id)).select("id");
     if (error) throw new Error("The Feed could not be recorded.");
     if (!kept?.length) throw new Refused("A Feed is being made for this Starter Kit already. Look under Connections → Coming in → Feeds.");
-    for (const m of a.metrics) if (m.edits && fed.has(m.key)) await addFeedToMetric(actor, m.id, feed.id);
+    // Joined only once the key is made: a failure removes the Feed, and must leave no Metric on a Workflow.
+    const connected: number[] = [];
+    for (const m of a.metrics) {
+      if (!m.edits || !fed.has(m.key)) continue;
+      await addFeedToMetric(actor, m.id, feed.id, { join: false });
+      connected.push(m.id);
+    }
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
     const { secret } = await createFeedKey(actor, feed.id, { name: `${a.name}: set-up`, expiresOn });
-    return { secret, expiresOn };
+    return { secret, expiresOn, joined: await joinKitWorkflows(actor, connected) };
   } catch (e) {
     // No half-made Feed is left behind; the first error is the one the person hears.
     await deleteFeed(actor, feed.id).catch(() => {});

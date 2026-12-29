@@ -38,7 +38,8 @@ export async function pinnedDashboards(actor: Actor, switchable?: DashboardAcces
   if (actor.key) throw new Forbidden();
   // `switchable` is the actor's own switchableDashboards list when the caller has it already: it saves reading it twice.
   const [ids, visible] = await Promise.all([stored(actor), switchable ?? switchableDashboards(actor)]);
-  const byId = new Map(visible.map((d) => [d.id, d.name]));
+  // A pinned Dashboard that is archived keeps its place and is not shown until it is brought back.
+  const byId = new Map(visible.filter((d) => !d.archived_at).map((d) => [d.id, d.name]));
   return ids.filter((id) => byId.has(id)).map((id) => ({ id, name: byId.get(id)! }));
 }
 
@@ -47,8 +48,10 @@ export async function pinDashboard(actor: Actor, dashboardId: number): Promise<v
   if (actor.key || !Number.isInteger(dashboardId)) throw new Forbidden();
   // The demo saves nothing: a visitor who tries gets the one sentence, also where no row would be written.
   refuseInDemo(actor);
-  const visible = new Set((await switchableDashboards(actor)).map((d) => d.id));
-  if (!visible.has(dashboardId)) throw new Forbidden();
+  const switchable = await switchableDashboards(actor);
+  if (!switchable.some((d) => d.id === dashboardId)) throw new Forbidden();
+  // Archived ones are not shown in the pins either, so they too give their place up.
+  const visible = new Set(switchable.filter((d) => !d.archived_at || d.id === dashboardId).map((d) => d.id));
   // Pins of dashboards the person can no longer open are not shown, so they must not use up the places either.
   const ids = await stored(actor);
   const stale = ids.filter((id) => !visible.has(id));

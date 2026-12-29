@@ -7,6 +7,7 @@ import { membershipOf, settingsChanged } from "./workspace-row";
 
 /** The dashboards the person may open, theirs first (by name), then those shared with them (by name). */
 export async function switchableDashboards(actor: Actor): Promise<DashboardAccess[]> {
+  // Archived ones are here too, with their flag: the Dashboard page opens through this list. What lists them leaves them out.
   const all = await visibleDashboards(actor.workspaceId, actor.personId);
   const byName = (a: DashboardAccess, b: DashboardAccess) => a.name.localeCompare(b.name);
   return [...all.filter((d) => d.role === "owner").sort(byName), ...all.filter((d) => d.role !== "owner").sort(byName)];
@@ -21,8 +22,10 @@ export async function homeDashboard(actor: Actor, dashboards?: DashboardAccess[]
     dashboards ? Promise.resolve(dashboards) : switchableDashboards(actor),
     chosen !== undefined ? Promise.resolve(chosen) : chosenHomeId(actor),
   ]);
+  // An archived Dashboard is never Home.
+  const open = list.filter((d) => !d.archived_at);
   const oldest = (ds: DashboardAccess[]) => ds.reduce<DashboardAccess | null>((a, d) => (!a || d.id < a.id ? d : a), null);
-  return list.find((d) => d.id === choice) ?? oldest(list.filter((d) => d.role === "owner")) ?? oldest(list) ?? null;
+  return open.find((d) => d.id === choice) ?? oldest(open.filter((d) => d.role === "owner")) ?? oldest(open) ?? null;
 }
 
 /** The id of the dashboard the person chose as Home, or null (whether or not they may still open it). */

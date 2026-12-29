@@ -222,10 +222,10 @@ async function dashboardsOf(c: Ctx) {
 }
 
 /** The decks the file is made of: those the actor sees, or every one. */
-async function decksOf(c: Ctx): Promise<{ id: number }[]> {
+async function decksOf(c: Ctx): Promise<{ id: number; archived_at?: string | null }[]> {
   if (!c.everything) return visibleDecks(c.ws, c.actor.personId, undefined, false, true);
-  const { data } = await db().from("decks").select("id").eq("workspace_id", c.ws).order("id");
-  return (data ?? []).map((d) => ({ id: d.id as number }));
+  const { data } = await db().from("decks").select("id, archived_at").eq("workspace_id", c.ws).order("id");
+  return (data ?? []).map((d) => ({ id: d.id as number, archived_at: d.archived_at as string | null }));
 }
 
 /** The header, Groups, Themes and people. */
@@ -533,7 +533,7 @@ async function dashboardRecords(c: Ctx): Promise<void> {
     if (d.intro && String(d.intro).trim()) skip("Dashboard", name, "Its introduction stays behind: the file holds no dashboard introductions.");
     const label = `d${labelOf.dashboard.size + 1}`;
     labelOf.dashboard.set(d.id, label);
-    records.push({ kind: "dashboard", id: label, ...lineageField(c.pairs.dashboards.get(d.id)), dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))) });
+    records.push({ kind: "dashboard", id: label, ...lineageField(c.pairs.dashboards.get(d.id)), dashboard: doc, slots: fills!, ...fontsField(fontsOf.get(d.id)), ...(await metricSetField(c, d.id, name, setOf.get(d.id))), ...(d.archived_at ? { archived: true } : {}) });
   }
 
 }
@@ -576,7 +576,7 @@ async function deckRecords(c: Ctx): Promise<void> {
       const theme = d.theme_id ? themeLabel.get(d.theme_id as number) : undefined;
       const label = `k${labelOf.deck.size + 1}`;
       labelOf.deck.set(d.id as number, label);
-      records.push({ kind: "deck", id: label, ...lineageField(c.pairs.decks.get(d.id as number)), deck: doc, slots: fills!, ...(theme ? { theme } : {}), ...fontsField(d.font_set) });
+      records.push({ kind: "deck", id: label, ...lineageField(c.pairs.decks.get(d.id as number)), deck: doc, slots: fills!, ...(theme ? { theme } : {}), ...fontsField(d.font_set), ...(decks.find((x) => x.id === d.id)?.archived_at ? { archived: true } : {}) });
     } catch (e) {
       skip("Deck", name, `Left out: ${(e as Error).message}`);
     }

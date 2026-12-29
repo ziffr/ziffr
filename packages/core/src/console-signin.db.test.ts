@@ -49,7 +49,7 @@ describe("console sign-in", () => {
     const { verifier, codeChallenge } = pair();
     const c = await code(codeChallenge);
     expect(await exchangeConsoleCode({ secret: "w".repeat(32), code: c, verifier }, env)).toBeNull();
-    expect(await exchangeConsoleCode({ secret, code: c, verifier }, env)).toEqual({ email, role: "owner_or_admin", aal: "aal2", audience: env.ZIFFR_CONSOLE_URL });
+    expect(await exchangeConsoleCode({ secret, code: c, verifier }, env)).toEqual({ email, role: "owner_or_admin", audience: env.ZIFFR_CONSOLE_URL });
     expect(await exchangeConsoleCode({ secret, code: c, verifier }, env)).toBeNull();
   });
 
