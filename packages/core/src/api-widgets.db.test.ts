@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
-import { addFindingWithKey, addWidgetWithKey, Unusable, updateFindingWithKey, updateWidgetWithKey } from "./api-dashboards";
+import { addFindingWithKey, addWidgetWithKey, Unusable, updateDashboardWithKey, updateFindingWithKey, updateWidgetWithKey } from "./api-dashboards";
 import { getWidgetSettingsWithKey, saveWidgetSettingsWithKey } from "./api-widgets";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
@@ -82,7 +82,18 @@ describe("a widget's settings through a key", () => {
       () => updateWidgetWithKey(k, board, plain.id, { title: "Hi" }, call),
       () => addFindingWithKey(k, board, { metric: metric.slug, headline: "Hi" }, call),
       () => updateFindingWithKey(k, board, finding.id, { headline: "Hi" }, call),
+      () => updateDashboardWithKey(k, board, { name: "Hi" }, call),
+      () => updateDashboardWithKey(k, board, { intro: "Hi", font_set: null }, call),
     ]) await expect(attempt()).rejects.toThrow("shown outside");
+    expect(await must(db().from("dashboards").select("name").eq("id", board).single())).toMatchObject({ name: "Weekly" });
+  });
+
+  it("lets a program write a dashboard's name there, and an assistant change what holds no words", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    await db().from("dashboards").update({ snapshot_every: "month" }).eq("id", board).throwOnError();
+    await expect(updateDashboardWithKey(k, board, { font_set: null }, { assistant: true })).resolves.toMatchObject({ name: "Weekly" });
+    await expect(updateDashboardWithKey(k, board, { name: "Monthly" })).resolves.toMatchObject({ name: "Monthly" });
   });
 
   it("neither reads nor changes a widget over a number the key may not read", async () => {

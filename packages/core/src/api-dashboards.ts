@@ -413,10 +413,11 @@ export type DashboardChange = { name?: string; intro?: string; theme?: string | 
 
 /** Changes a dashboard's name, introduction, Theme, Font Set or automatic Snapshots (scope dashboards:write), each through
  * the function the screen uses, so only an editor (for Snapshots, the owner) can. */
-export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: DashboardChange): Promise<ApiDashboard> {
+export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: DashboardChange, call: KeyCall = {}): Promise<ApiDashboard> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     // Looked up and checked before the first change.
+    await assertMayWriteWords(actor, d.id, input.name !== undefined || input.intro !== undefined, call);
     if (typeof input.font_set === "string" && !fontSet(input.font_set)) throw new Unusable("There is no such Font Set.");
     const theme = input.theme === undefined || input.theme === null ? input.theme : await themeNamed(creator.workspaceId, input.theme);
     const snapshots = input.snapshot_every !== undefined || input.snapshot_wait_days !== undefined;
