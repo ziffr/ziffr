@@ -380,6 +380,8 @@ export type AwayChanged = { away: AwayDates; previous: AwayDates; with_stand_in:
 /** A Metric as its Feed sees it (spec 0012): what to fetch and which periods already have a value, never a value. */
 export type FeedMetric = {
   slug: string; name: string; period: Period; unit: string; format: "number" | "currency" | "percent"; decimals: number;
+  /** How a period's value is made from several values. */
+  submission_rule: "reject" | "overwrite" | "add" | "keep_both" | "average" | "min" | "max";
   /** The current period's first day as Ziffr counts it. */
   current: string;
   /** Working days after a period ends by which its value is due, if its Workflow sets one. */

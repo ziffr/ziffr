@@ -5,7 +5,7 @@ import "./workflow-engine";
 import type { FeedActor } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { db } from "./db";
-import { addFeedToMetric, createFeed, createFeedKey, feedUpdateMode, feedWinsOverPeople, listFeeds, setFeedUpdateMode, setFeedWinsOverPeople, submitFeedObservations, type FeedItem } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, feedOverview, feedUpdateMode, feedWinsOverPeople, listFeeds, setFeedUpdateMode, setFeedWinsOverPeople, submitFeedObservations, type FeedItem } from "./feeds";
 import { FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS } from "./feed-state";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
@@ -89,6 +89,13 @@ describe("a State Feed's set replaces its earlier set", () => {
       });
     }
   }
+
+  it("on Average one row per record makes their mean, equal rows counted each, and the Feed is told the Metric's rule", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "average" });
+    await submitFeedObservations(feed, set(m.slug, [1.5, 1.5, 0, 9]), quiet());
+    expect(await figure(w, m.id)).toBe(3);
+    expect((await feedOverview(feed, { limit: 100 })).metrics.items).toMatchObject([{ slug: m.slug, submission_rule: "average" }]);
+  });
 
   it("on Average the Feed resends and withdraws its own set", async () => {
     const { w, m, feed } = await feedOn("state", { in_period_aggregation: "average" });

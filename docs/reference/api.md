@@ -2277,6 +2277,7 @@ For a Feed Key only (spec 0012): the Feed's name and the Metrics it submits to t
 | `metrics.items[].unit` | string | yes |  |
 | `metrics.items[].format` | `"number"`, `"currency"`, `"percent"` | yes |  |
 | `metrics.items[].decimals` | integer, 0 to 6 | yes |  |
+| `metrics.items[].submission_rule` | `"reject"`, `"overwrite"`, `"add"`, `"keep_both"`, `"average"`, `"min"`, `"max"` | yes | How a period's value is made from several values: a Feed that sends one row per record checks this before it relies on an average or a sum. |
 | `metrics.items[].current` | string | yes | The current period's first day as Ziffr counts it; earlier periods are one period apart from it. |
 | `metrics.items[].due_working_days` | integer or null | yes | Working days after a period ends by which its value is due, if its Workflow sets one. |
 | `metrics.items[].filled` | array of string | yes | First days of the periods that already have a value, oldest first: at most the latest 1,000. |

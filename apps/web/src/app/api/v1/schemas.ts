@@ -772,6 +772,7 @@ const FeedMetric = z.object({
   unit: z.string(),
   format: z.enum(["number", "currency", "percent"]),
   decimals: z.number().int().min(0).max(6),
+  submission_rule: z.enum(["reject", "overwrite", "add", "keep_both", "average", "min", "max"]).describe("How a period's value is made from several values: a Feed that sends one row per record checks this before it relies on an average or a sum."),
   current: z.string().describe("The current period's first day as Ziffr counts it; earlier periods are one period apart from it."),
   due_working_days: z.number().int().nullable().describe("Working days after a period ends by which its value is due, if its Workflow sets one."),
   filled: z.array(z.string()).describe("First days of the periods that already have a value, oldest first: at most the latest 1,000."),

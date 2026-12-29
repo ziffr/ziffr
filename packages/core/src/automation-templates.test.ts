@@ -854,6 +854,8 @@ describe("every Feed template meets the same contract", () => {
         "Pick periods": [{ json: { today: "2025-11-20", skipped: [], jobs: [] } }],
         Questions: [{ json: { key: "a", jobs: [{ metric: "m-a", period: "2025-10-01", name: "tickets-solved", note: "", ask: "a", seen: "b" }, { metric: "m-b", period: "2025-10-01", name: "tickets-open", note: "", ask: "b", seen: "b" }] } }, { json: { key: "b" } }],
         "Read totals": [{ json: { count: 7 } }, { json: { count: 9 } }],
+        "Reply pages": [{ json: { idle: true } }],
+        "Read first replies": [{ json: { results: [] } }],
       },
       past: "2025-10-01",
     },
