@@ -78,42 +78,45 @@ async function onDashboard(actor: Actor, metricIds: number[]): Promise<number | 
  * Submitter, and no Prompt goes out now since the values come with it. At the plan's limit the rest are left out and
  * named. A paste over the day's limit is refused before anything is created. */
 export async function sendPaste(actor: Actor, input: PasteInput & { create?: PasteCreate[] }, effects: SubmissionEffects = submissionEffects, hooks: Parameters<typeof recordPastedValues>[3] = {}, metric: MetricEffects = metricEffects): Promise<PasteSent | PasteRefusal> {
-  refuseInDemo(actor);
   const wanted = checkCreate(input?.create);
+  // Nothing to create: a plain paste, then the way to the person's dashboard.
+  if (!wanted.size) {
+    const report = await recordPastedValues(actor, input, effects, hooks);
+    return report.ok ? { ...report, created: [], notMade: [], dashboardId: (await ownPasteDashboards(actor))[0] ?? null } : report;
+  }
+  refuseInDemo(actor);
   const preview = await previewValues(actor, input);
   if (!preview.ok) return preview;
   const created: { id: number; name: string; places: string[] }[] = [];
   const notMade: PasteSent["notMade"] = [];
-  if (wanted.size) {
-    assertCan(actor, "create");
-    const read = await newNumberCells(actor, input);
-    if ("ok" in read) return read;
-    const plans = preview.unknown.flatMap((u) => {
-      const period = wanted.get(nameKey(u.name));
-      if (!period) return [];
-      const read_ = newValuesOf(read.cells.get(nameKey(u.name)) ?? [], period, read.ctx);
-      return read_.values.length ? [{ name: u.name, period, ...read_ }] : [];
-    });
-    // Asked before anything is created: recording refuses such a paste whole, and would leave the numbers empty.
-    const sending = plans.reduce((n, p) => n + p.values.length, preview.counts.recorded + preview.counts.history + preview.counts.replaces + preview.counts.adds_up + preview.counts.kept_beside + preview.counts.locked);
-    if (sending > preview.leftToday) return { ok: false, reason: "daily_limit", detail: `You may send ${preview.leftToday.toLocaleString("en")} more values today, and this holds ${sending.toLocaleString("en")}. Nothing was recorded.` };
-    let full: string | null = null;
-    for (const p of plans) {
-      if (full) { notMade.push({ name: p.name, why: full }); continue; }
-      try {
-        const m = await createMetric(actor, {
-          name: p.name, period: p.period, format: p.format, unit: p.unit, unitPosition: p.unitPosition, aggregation: "last", submissionRule: "overwrite", submitters: [actor.personId],
-        }, { ...metric, promptSubmitter: async () => false });
-        // Its reminder emails carry the button "Add my numbers".
-        const { error } = await db().from("metrics").update({ added_from_paste: true }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
-        if (error) console.error("added_from_paste could not be set:", error.message);
-        created.push({ id: m.id, name: p.name, places: p.values.map((v) => v.place) });
-      } catch (e) {
-        const limit = e instanceof LimitReached || (e instanceof Error && e.message === trialLimitMessage("ZF430"));
-        const why = e instanceof Error ? e.message : "It could not be created.";
-        if (limit) full = why;
-        notMade.push({ name: p.name, why });
-      }
+  assertCan(actor, "create");
+  const read = await newNumberCells(actor, input);
+  if ("ok" in read) return read;
+  const plans = preview.unknown.flatMap((u) => {
+    const period = wanted.get(nameKey(u.name));
+    if (!period) return [];
+    const read_ = newValuesOf(read.cells.get(nameKey(u.name)) ?? [], period, read.ctx);
+    return read_.values.length ? [{ name: u.name, period, ...read_ }] : [];
+  });
+  // Asked before anything is created: recording refuses such a paste whole, and would leave the numbers empty.
+  const sending = plans.reduce((n, p) => n + p.values.length, preview.counts.recorded + preview.counts.history + preview.counts.replaces + preview.counts.adds_up + preview.counts.kept_beside + preview.counts.locked);
+  if (sending > preview.leftToday) return { ok: false, reason: "daily_limit", detail: `You may send ${preview.leftToday.toLocaleString("en")} more values today, and this holds ${sending.toLocaleString("en")}. Nothing was recorded.` };
+  let full: string | null = null;
+  for (const p of plans) {
+    if (full) { notMade.push({ name: p.name, why: full }); continue; }
+    try {
+      const m = await createMetric(actor, {
+        name: p.name, period: p.period, format: p.format, unit: p.unit, unitPosition: p.unitPosition, aggregation: "last", submissionRule: "overwrite", submitters: [actor.personId],
+      }, { ...metric, promptSubmitter: async () => false });
+      // Its reminder emails carry the button "Add my numbers".
+      const { error } = await db().from("metrics").update({ added_from_paste: true }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+      if (error) console.error("added_from_paste could not be set:", error.message);
+      created.push({ id: m.id, name: p.name, places: p.values.map((v) => v.place) });
+    } catch (e) {
+      const limit = e instanceof LimitReached || (e instanceof Error && e.message === trialLimitMessage("ZF430"));
+      const why = e instanceof Error ? e.message : "It could not be created.";
+      if (limit) full = why;
+      notMade.push({ name: p.name, why });
     }
   }
   // The preview showed the new numbers' cells as unknown: their outcomes are no longer expected.
@@ -122,6 +125,6 @@ export async function sendPaste(actor: Actor, input: PasteInput & { create?: Pas
   // The layout the preview read, so that names now known do not change how the cells are read.
   const report = await recordPastedValues(actor, { ...input, layout: preview.layout, expected }, effects, hooks);
   if (!report.ok) return report;
-  const dashboardId = created.length ? await onDashboard(actor, created.map((c) => c.id)) : ((await ownPasteDashboards(actor))[0] ?? null);
+  const dashboardId = created.length ? await onDashboard(actor, created.map((c) => c.id)) : null;
   return { ...report, created: created.map((c) => c.name), notMade, dashboardId };
 }

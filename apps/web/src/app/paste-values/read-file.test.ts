@@ -63,3 +63,24 @@ describe("readFile", () => {
     expect(await readFile(new File(["Revenue\t2026-10\t5"], "renamed.xlsx"))).toMatchObject({ ok: true, text: "Revenue\t2026-10\t5" });
   });
 });
+
+describe("readFile with a Ziffr tab (spec 0145)", () => {
+  const e = (v: number): XLSX.CellObject => ({ t: "e", v });
+  const file = () => workbook({
+    Salaries: [[s("Secret salary"), n(99999)]],
+    zIFFr: [[s("Name"), s("Period"), s("Value")], [s("Cash in bank"), n(46357, "mmm yyyy"), n(52300.5, "#,##0.00 \"€\"")], [s("Margin"), n(46387, "dd/mm/yyyy"), n(0.41, "0%")], [s("Broken"), s("Dec 2026"), e(23)]],
+    Other: [[s("more secrets")]],
+  });
+
+  it("reads only that tab, so no other tab's cells are sent", async () => {
+    const r = await readFile(file(), null, { style: "1.234,5" });
+    expect(r).toMatchObject({ ok: true, ziffrTab: true, sheets: ["zIFFr"], sheet: "zIFFr" });
+    if (!r.ok) return;
+    expect(r.text).toBe("Name\tPeriod\tValue\nCash in bank\tDec 2026\t€52300,5\nMargin\t2026-12-31\t41%\nBroken\tDec 2026\t#REF!");
+    expect(r.text).not.toMatch(/secret/i);
+  });
+
+  it("is left alone by the other pages that read a file", async () => {
+    expect(await readFile(file())).toMatchObject({ ok: true, sheet: "Salaries" });
+  });
+});

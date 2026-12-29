@@ -333,6 +333,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             <EmptyContent className="empty:hidden">
               {creates && <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>New metric</PhoneAwareLink>}
               {fromFile && <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: creates ? "secondary" : "default" })}>Create from a file</PhoneAwareLink>}
+              {creates && !demo && <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "secondary" })}>Add numbers from Excel</PhoneAwareLink>}
               <FromAPack start />
             </EmptyContent>
           </Empty>
