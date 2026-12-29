@@ -92,6 +92,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplacePicture` (marketplace-pictures.ts): a listed icon or screenshot for the Starter Kit screens in the browser; a program reads the Marketplace itself.
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
 - `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace

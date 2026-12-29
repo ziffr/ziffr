@@ -74,7 +74,8 @@ export const MASKED_PAGES = [
   "/metrics/offered/:metric", "/metrics/:metric/:period", "/server/:section", "/settings/starter-kits/drafts/:draft",
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
-  "/settings/starter-kits/drafts/:draft/questions", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
+  "/settings/starter-kits/drafts/:draft/questions", "/settings/starter-kits/installed/:id",
+  "/settings/starter-kits/kit/:publisher/:slug", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
   "/welcome/import/:import", "/workflows/:workflow",
 ];
 
