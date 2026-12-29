@@ -40,7 +40,7 @@ export async function readFile(file: File, sheet?: string | null): Promise<FileR
 }
 
 /** The most rows and columns of a tab shown for clicking. */
-export const GRID_LIMIT = { rows: 300, columns: 52 };
+const GRID_LIMIT = { rows: 300, columns: 52 };
 
 /** Reads a workbook into its tabs, cell by cell from A1, so a clicked cell keeps its address. It stays in the browser. */
 export async function readGrids(file: File): Promise<{ ok: true; grids: Grid[] } | { ok: false; error: string }> {

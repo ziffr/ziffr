@@ -27,7 +27,7 @@ const tabOf = (name: string) => (/^[A-Za-z0-9_]+$/.test(name) ? name : `'${name.
 const at = (r: number, c: number) => `${columnName(c)}${r + 1}`;
 
 /** The place of one cell, with its tab: "Summary!F17". */
-export const cellAddress = (grid: Grid, r: number, c: number) => `${tabOf(grid.name)}!${at(r, c)}`;
+const cellAddress = (grid: Grid, r: number, c: number) => `${tabOf(grid.name)}!${at(r, c)}`;
 
 // How far apart the heading's dates are says how often the number comes.
 function periodOf(cells: GridCell[]): NonNullable<Pick["history"]>["period"] {
