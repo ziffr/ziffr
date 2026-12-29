@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/starter-kits/** -->
+<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/** -->
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
