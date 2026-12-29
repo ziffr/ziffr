@@ -164,6 +164,14 @@ export async function signInAgainForServer() {
   redirect("/login?next=%2Fserver");
 }
 
+/** Signs the person out and back to the sign-in page, which returns them to the Installation page they asked for: without
+ * an Admin Address those pages ask for a sign-in from the last 8 hours. `path` is from the browser: only a panel path. */
+export async function signInAgainForInstallation(path: string) {
+  await (await authClient()).auth.signOut();
+  const next = typeof path === "string" && /^\/installation(\/[A-Za-z0-9_%/-]*)?$/.test(path) ? path : "/installation";
+  redirect(`/login?next=${encodeURIComponent(next)}`);
+}
+
 /** Signs the person out and back to the sign-in page, which returns them to the Feed Proposal: confirming it asks for a
  * sign-in from the last 8 hours. */
 export async function signInAgainForFeedProposal(id: number) {

@@ -9,7 +9,7 @@
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { cleanFeedbackWords, cleanRejectionReason, storedRoute, type FeedbackKind } from "./feedback-rules";
-import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor, assertFreshInstallationAdmin } from "./installation-admins";
 import { hostedByCloud } from "./installation-days";
 import { settingsInEffect } from "./settings-in-effect";
 
@@ -52,6 +52,7 @@ async function decide(actor: InstallationActor, id: string, status: "open" | "cl
  * person is told the words were edited. */
 export async function approveFeedback(actor: InstallationActor, id: string, edit?: { words?: unknown }): Promise<void> {
   await assertMaintainer(actor);
+  await assertFreshInstallationAdmin(actor);
   if (edit?.words === undefined) return decide(actor, id, "open", null, null, () => "feedback.approved");
   const clean = cleanFeedbackWords(edit.words);
   if (!clean.ok) throw new Error(clean.reason);
@@ -62,6 +63,7 @@ export async function approveFeedback(actor: InstallationActor, id: string, edit
  * feedback. */
 export async function rejectFeedback(actor: InstallationActor, id: string, reason: unknown): Promise<void> {
   await assertMaintainer(actor);
+  await assertFreshInstallationAdmin(actor);
   const clean = cleanRejectionReason(reason);
   if (!clean.ok) throw new Error(clean.message);
   return decide(actor, id, "closed", null, `The Ziffr team did not post this. Reason: ${clean.reason}`, () => "feedback.rejected");

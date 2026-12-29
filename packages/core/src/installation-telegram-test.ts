@@ -6,7 +6,7 @@
 // and they live in a table of their own, so neither kind is ever taken for the other.
 import { createHash, randomBytes } from "node:crypto";
 import { db } from "./db";
-import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor, assertFreshInstallationAdmin } from "./installation-admins";
 import { callTelegram, telegramOn } from "./telegram-api";
 import { telegramBot } from "./telegram-connection";
 
@@ -32,7 +32,7 @@ const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString(
 /** Starts a test for an Installation Admin: a one-time code in a link that opens the bot. At most
  * TELEGRAM_TESTS_PER_HOUR an hour; a new test ends the ones before it. Only the code's hash is stored. */
 export async function startTelegramTest(actor: InstallationActor): Promise<{ url: string }> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   if (!(await telegramOn())) throw new Error("Save a bot token first.");
   const bot = await telegramBot();
   if (!bot) throw new Error("Telegram does not accept the bot token, or cannot be reached. Try Check Telegram.");

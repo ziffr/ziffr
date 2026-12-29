@@ -3,6 +3,7 @@
 // "No such Showcase" for another's and for none), a key limited to one Showcase, the read scope, the per-key limit counted in the
 // database, the API switch, and the check and explanation of a bundle sent in the request (mistakes in plain words, bad and
 // oversized input refused, no stack, path or database message in any answer).
+import { SIGNED_IN } from "./test/db-fixtures";
 import { readdirSync, readFileSync } from "node:fs";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -57,7 +58,7 @@ beforeAll(async () => {
   await setting("ZIFFR_SHOWCASE_API", "true");
   await setting("ZIFFR_SHOWCASE_READS_PER_MINUTE", null);
   await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", null);
-  staff = { personId: await person("Staff admin") };
+  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, cy] = await Promise.all(["Ann", "Cy"].map(person));
   made.push(staff.personId, ann, cy);

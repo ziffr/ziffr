@@ -1,6 +1,7 @@
 // The Showcase service's ownership layer against the real database (spec 0101, ticket 3; GLOSSARY: Showcase Partner, Showcase
 // Admin, Showcase Builder): two Partners with one Showcase name, the one answer across Partners, roles, the staff Partner, the
 // self-hosted implicit Partner, deleting a Partner, and no write path from a browser's roles.
+import { SIGNED_IN } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -30,7 +31,7 @@ beforeAll(async () => {
   for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS"]) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
   await setting("ZIFFR_SHOWCASES", "true");
   await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
-  staff = { personId: await person("Staff admin") };
+  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, ben, cy, dee, ed] = await Promise.all(["Ann", "Ben", "Cy", "Dee", "Ed"].map(person));
   made.push(staff.personId, ann, ben, cy, dee, ed);
@@ -125,6 +126,11 @@ describe("Partners own Showcases", () => {
     await expect(listPartnerPeople(as(staff.personId, A.id))).resolves.toBeTruthy();
     await expect(suspendPartner({ personId: ann }, A.id, true)).rejects.toThrow(/Installation Admins/);
     await expect(createPartner({ personId: ann }, { slug: `z${tag}`, name: "No" })).rejects.toThrow(/Installation Admins/);
+    // An Installation Admin with an old sign-in changes no Partner.
+    const old = { personId: staff.personId } as ShowcaseServiceActor;
+    await expect(createPartner(old, { slug: `y${tag}`, name: "No" })).rejects.toThrow(/sign in again/);
+    await expect(suspendPartner(old, A.id, true)).rejects.toThrow(/sign in again/);
+    await expect(deletePartner(old, A.id)).rejects.toThrow(/sign in again/);
     const all = await listPartners(staff);
     expect(all.find((p) => p.id === A.id)?.showcases).toBeGreaterThan(0);
   });

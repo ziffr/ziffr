@@ -1,6 +1,7 @@
 // The Access Word against the real database (spec 0098 ticket 5, #2570; GLOSSARY: Access Word): a right word opens one Showcase as one
 // made-up person, a wrong, expired or revoked word opens nothing and says nothing different, repeated wrong tries from one address
 // are refused, and a visit of one Showcase reaches nothing of another.
+import { SIGNED_IN } from "./test/db-fixtures";
 import { createHash, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -19,7 +20,7 @@ const file = checkShowcaseText(readFileSync(join(folder, "showcase.json"), "utf8
 const ctx = { now: new Date("2026-12-09T10:00:00Z"), readFile };
 const ID = `a${randomUUID().slice(0, 8)}`;
 const OTHER = `b${randomUUID().slice(0, 8)}`;
-const admin = { personId: `t-${randomUUID()}` };
+const admin = { personId: `t-${randomUUID()}`, ...SIGNED_IN };
 let saved: string | null = null;
 let savedLimit: string | null = null;
 const addr = () => `10.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250)}.${Math.floor(Math.random() * 250) + 1}`;

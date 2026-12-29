@@ -1,6 +1,7 @@
 // A Showcase Partner's screen against the real database (spec 0101 ticket 13; GLOSSARY: Showcase Partner, Showcase Key): a Builder
 // reads their own keys and no people, an Admin all keys and the people, another Partner's rows never appear, a person of no Partner
 // has no seat, and nothing returned holds a secret.
+import { SIGNED_IN } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -27,7 +28,7 @@ beforeAll(async () => {
   for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS"]) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
   await setting("ZIFFR_SHOWCASES", "true");
   await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
-  staff = { personId: await person("Staff admin") };
+  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, ben, cy, dee] = await Promise.all(["Ann", "Ben", "Cy", "Dee"].map(person));
   made.push(staff.personId, ann, ben, cy, dee);

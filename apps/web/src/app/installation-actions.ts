@@ -142,14 +142,7 @@ export async function confirmMailServerName(shown: string): Promise<Result> {
 
 /** Starts the Telegram round trip test: answers the link that opens the bot with a one-time code. */
 export async function startTelegramTest(): Promise<{ error: string } | { url: string }> {
-  const actor = await installationActor();
-  if (!actor) return { error: "Sign in first." };
-  try {
-    return await telegramTest.startTelegramTest(actor);
-  } catch (e) {
-    if (e instanceof Forbidden) return { error: "Not found." };
-    return { error: forPeople(e) ?? unforeseen(e) };
-  }
+  return withInstallationActor((actor) => telegramTest.startTelegramTest(actor));
 }
 
 /** Where the actor's latest Telegram test stands, while the page waits for it. */

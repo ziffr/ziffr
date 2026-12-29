@@ -40,7 +40,7 @@ describe("console sign-in", () => {
     expect(consoleSignIn(env)?.url).toBe(env.ZIFFR_CONSOLE_URL);
   });
 
-  it("refuses a Member, a session without a second factor and a malformed request", async () => {
+  it("refuses a Member, an old sign-in and a malformed request", async () => {
     const request = { state: "x".repeat(20), codeChallenge: pair().codeChallenge };
     expect(await issueConsoleCode({ personId: member, ...signedIn() }, request, env)).toEqual({ refused: "not_allowed" });
     expect(await issueConsoleCode({ personId: owner, ...signedIn(9) }, request, env)).toEqual({ refused: "sign_in" });

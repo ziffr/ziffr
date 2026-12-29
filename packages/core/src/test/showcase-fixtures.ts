@@ -3,6 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { createPartner, createShowcase } from "../showcase-service";
+import { SIGNED_IN } from "./db-fixtures";
 
 const SETTINGS = ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_SHOWCASE_OIDC", "ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR"];
 const must = async <T,>(p: PromiseLike<{ data: T; error: { message: string } | null }>) => { const r = await p; if (r.error) throw new Error(r.error.message); return r.data; };
@@ -22,8 +23,8 @@ export async function showcasePartners() {
   const staff = await person("Staff");
   await must(db().from("installation_admins").insert({ person_id: staff }));
   const [ann, cy] = [await person("Ann"), await person("Cy")];
-  const A = await createPartner({ personId: staff }, { slug: `a${tag}`, name: "Firm A", adminPersonId: ann });
-  const B = await createPartner({ personId: staff }, { slug: `b${tag}`, name: "Firm B", adminPersonId: cy });
+  const A = await createPartner({ personId: staff, ...SIGNED_IN }, { slug: `a${tag}`, name: "Firm A", adminPersonId: ann });
+  const B = await createPartner({ personId: staff, ...SIGNED_IN }, { slug: `b${tag}`, name: "Firm B", adminPersonId: cy });
   await createShowcase({ personId: ann, partnerId: A.id }, "fund");
   await createShowcase({ personId: cy, partnerId: B.id }, "secret-of-b");
   const people = [staff, ann, cy];

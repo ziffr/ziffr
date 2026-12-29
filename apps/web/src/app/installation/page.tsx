@@ -7,7 +7,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PanelShell } from "./panel-nav";
 import { LegacyAnchor } from "./legacy-anchor";
-import { atAdminAddress, installationActor, panelAnswersHere, ziffrVersion } from "@/lib/installation";
+import { atAdminAddress, installationActor, needsSignInAgain, panelAnswersHere, ziffrVersion } from "@/lib/installation";
 import { PANEL_PAGES, panelPath, sectionPath } from "@/lib/panel-routes";
 import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@ziffr/core/installation-admins";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
@@ -17,6 +17,8 @@ import { updateNotice } from "@ziffr/core/update-check";
 import { UpdateCommand } from "@/components/update-notice";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
+import { PendingButton } from "@/components/pending-button";
+import { signInAgainForInstallation } from "@/app/auth-actions";
 import { ClaimForm } from "./claim";
 import { MarketplaceNotice } from "./marketplace-notice";
 import { MARKETPLACE_CONNECTION_WORDS, marketplaceConnectionView, marketplaceSwitchFixed } from "@ziffr/core/marketplace-connection";
@@ -54,11 +56,23 @@ function Headline({ label, now, before, points }: { label: string; now: number |
   );
 }
 
-export default async function InstallationPage() {
+export default async function InstallationPage({ searchParams }: { searchParams?: Promise<{ again?: string | string[] }> } = {}) {
   if (!(await panelAnswersHere())) notFound();
   const actor = await installationActor();
   if (!actor) redirect("/login?next=/installation");
   if (await isInstallationAdmin(actor)) {
+    if (needsSignInAgain(actor)) {
+      const again = (await searchParams)?.again;
+      return (
+        <div className="layout-reading space-y-4">
+          <PageHeader title="Sign in again" />
+          <p className="text-sm">The Installation pages need a sign-in from the last 8 hours.</p>
+          <form action={signInAgainForInstallation.bind(null, typeof again === "string" ? again : "/installation")}>
+            <PendingButton className="min-h-11 md:min-h-9">Sign in again</PendingButton>
+          </form>
+        </div>
+      );
+    }
     const version = ziffrVersion();
     const [health, view, days, wants, market] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor), marketplaceConnectionView(actor)]);
     // The same notice as in the menu, shown here for as long as this Installation is behind.

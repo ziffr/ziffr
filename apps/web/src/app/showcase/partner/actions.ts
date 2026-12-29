@@ -5,9 +5,10 @@
 // core's own plain words, anything else as "went wrong". An Access Word is in the answer of making it once and nowhere else.
 import { revalidatePath } from "next/cache";
 import { Refused } from "@ziffr/core/actor";
+import { StaleSignIn } from "@ziffr/core/installation-admins";
 import { extendShowcase } from "@ziffr/core/showcase-expiry";
 import { revokeShowcaseKey } from "@ziffr/core/showcase-keys";
-import { ShowcaseNotFound, deleteShowcase } from "@ziffr/core/showcase-service";
+import { ShowcaseNotFound, assertShowcaseChangeIsRecent, deleteShowcase } from "@ziffr/core/showcase-service";
 import { ShowcaseRefused } from "@ziffr/core/showcase-switch";
 import { makePartnerWord, revokePartnerWord } from "@ziffr/core/showcase-word-api";
 import { partnerActor } from "@/lib/showcase-partner";
@@ -22,11 +23,13 @@ async function run(fd: FormData, what: (actor: NonNullable<Awaited<ReturnType<ty
   const actor = await partnerActor(fd.get("partner"));
   if (!actor) return { error: "Sign in to do this." };
   try {
+    // Every action here changes something.
+    await assertShowcaseChangeIsRecent(actor);
     const done = await what(actor);
     revalidatePath("/showcase/partner");
     return done;
   } catch (e) {
-    if (e instanceof Refused || e instanceof ShowcaseRefused || e instanceof ShowcaseNotFound) return { error: e.message };
+    if (e instanceof Refused || e instanceof StaleSignIn || e instanceof ShowcaseRefused || e instanceof ShowcaseNotFound) return { error: e.message };
     return { error: "That did not work. Try again in a moment." };
   }
 }

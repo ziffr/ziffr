@@ -2,6 +2,7 @@
 // as a person makes and ends one, a Builder and a key do not, another Partner's Showcase answers "no such Showcase", one Showcase has
 // one Trust, the database refuses a Trust the core would not make, it goes with its Showcase and its Partner, a suspended Partner
 // changes nothing, and every change is in the Installation audit.
+import { SIGNED_IN } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -30,7 +31,7 @@ beforeAll(async () => {
   for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS"]) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
   await setting("ZIFFR_SHOWCASES", "true");
   await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
-  staff = { personId: await person("Staff admin") };
+  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, ben, cy] = await Promise.all(["Ann", "Ben", "Cy"].map(person));
   made.push(staff.personId, ann, ben, cy);

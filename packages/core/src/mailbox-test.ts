@@ -9,7 +9,7 @@ import { randomBytes } from "node:crypto";
 import PostalMime from "postal-mime";
 import { authResults } from "./inbound-email";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
-import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertFreshInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { claimMailTest, noteMailTest, TEST_EMAIL_ERRORS, testEmailError } from "./installation-settings";
 import { composed, mailEnabled, smtpTransportWith, type MailTransport } from "./mail";
 import { checkedMailHost } from "./mail-hosts";
@@ -64,7 +64,7 @@ async function failWith(words: string): Promise<never> {
 
 /** Runs the test for an Installation Admin. Refuses past a few a minute. Throws one of the fixed answers; answers the plus address and the mail server's name on success. */
 export async function receiveTestEmail(actor: InstallationActor, deps: ReceiveTestDeps = {}): Promise<ReceiveTestResult> {
-  await assertInstallationAdmin(actor);
+  await assertFreshInstallationAdmin(actor);
   const settings = await settingsInEffect();
   const box = mailboxFrom(settings);
   if (!box) throw new Error(RECEIVE_TEST_ERRORS.noMailbox);

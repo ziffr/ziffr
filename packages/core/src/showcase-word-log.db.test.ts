@@ -2,6 +2,7 @@
 // Showcase Visit): every failing word (wrong, expired, revoked, of a suspended Partner, of a torn-down Showcase) gets the same answer in
 // the same time, a revoked word ends a live visit on its next request, the visit log has no address and no browser string in any column,
 // a Partner reaches only its own Showcases, and the proof-of-work lever works.
+import { SIGNED_IN } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkShowcaseText } from "@ziffr/showcase";
@@ -55,7 +56,7 @@ beforeAll(async () => {
   for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS", "ZIFFR_SHOWCASE_API", "ZIFFR_OFFERS"]) await setting(n, "true");
   await setting("ZIFFR_SHOWCASE_WRONG_WORDS_PER_HOUR", "100000");
   await setting("ZIFFR_SHOWCASE_WORK_BITS", null);
-  staff = { personId: await person("Staff") };
+  staff = { personId: await person("Staff"), ...SIGNED_IN };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   const [ann, cy] = [await person("Ann"), await person("Cy")];
   const pa = await createPartner(staff, { slug: `a${tag}`, name: "Firm A", adminPersonId: ann });
