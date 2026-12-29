@@ -205,8 +205,17 @@ export type OwnValue = { id: string; file: string; node: string; field: string; 
 
 type Place = { node: string; path: (string | number)[]; field: string; at: Obj; key: string; fixed?: boolean };
 
-// Parameters that say how a step works. Their value is left out only when it is one short word, as n8n writes them.
-const STRUCTURAL = new Set(["method", "httpMethod", "operation", "resource", "mode", "authentication", "genericAuthType", "nodeCredentialType", "contentType", "specifyBody", "specifyHeaders", "specifyQuery", "responseMode", "responseFormat", "respondWith", "language", "combinator", "typeValidation", "version", "mappingMode"]);
+// Settings that say how a step works, by their whole path in the parameters (list indices left out), so a column or
+// field the author named "resource" or "type" is never taken for one. Left out only when it is one word as n8n writes them.
+const CONDITIONS = String.raw`(?:conditions|rules\.(?:values|rules)\.conditions)`;
+const SETTING = new RegExp(
+  String.raw`^(?:method|httpMethod|operation|resource|mode|authentication|genericAuthType|nodeCredentialType|contentType|specifyBody|specifyHeaders|specifyQuery|responseMode|responseFormat|respondWith|language|options\.response\.response\.responseFormat|(?:columns|workflowInputs)\.mappingMode|${CONDITIONS}\.(?:combinator|options\.(?:typeValidation|version)|conditions\.operator\.(?:type|operation|name))|assignments\.assignments\.type)$`,
+);
+// Where n8n keeps a switch: a parameter of its own, an option, or a known setting of a condition or column mapper.
+const SWITCH = new RegExp(
+  String.raw`^(?:[^.]+|options\.[^.]+|options\.response\.response\.[^.]+|(?:columns|workflowInputs)\.(?:attemptToConvertTypes|convertFieldsToString)|${CONDITIONS}\.(?:options\.(?:caseSensitive|leftValue)|conditions\.operator\.singleValue))$`,
+);
+const ENTRY_ID = new RegExp(String.raw`^(?:${CONDITIONS}\.conditions|assignments\.assignments)\.id$`);
 const WORD = /^[A-Za-z][A-Za-z0-9_.-]{0,39}$/;
 // The same for an Edit Fields node, by path.
 const SET_SETTINGS = new Set(["duplicateItem", "duplicateCount", "includeOtherFields", "include", "keepOnlySet", "options.dotNotation", "options.ignoreConversionErrors", "options.includeBinary", "options.stripBinary"]);
@@ -223,18 +232,22 @@ function places(flow: unknown): Place[] {
     const set = node.type === "n8n-nodes-base.set";
     if (name) out.push({ node: name, path: ["nodes", n, "name"], field: "name of the step", at: node, key: "name", fixed: true });
     if (typeof node.notes === "string") out.push({ node: name, path: ["nodes", n, "notes"], field: "note", at: node, key: "notes" });
-    const visit = (holder: Obj, key: string, path: (string | number)[], parent: string) => {
+    const visit = (holder: Obj, key: string, path: (string | number)[]) => {
       const v = holder[key];
       const inside = path.slice(3);
-      if (v === null || v === undefined || typeof v === "boolean" || (set && SET_SETTINGS.has(inside.join(".")))) return;
+      if (v === null || v === undefined || (set && SET_SETTINGS.has(inside.join(".")))) return;
       const words = inside.filter((k) => !/^\d+$/.test(String(k))).map(String);
+      const at = words.join(".");
       const pair = typeof holder.name === "string" ? holder.name : typeof holder.key === "string" ? holder.key : "";
       const field = (key === "value" || key === "stringValue") && pair ? pair : words.slice(-2).join(" › ");
       if (typeof v !== "object") {
-        if ((STRUCTURAL.has(key) || parent === "operator" || (key === "type" && pair)) && (typeof v === "number" || WORD.test(String(v)))) return;
+        // Something picked from a list: how it was picked.
+        if (holder.__rl === true && words.length === 2 && (key === "__rl" || (key === "mode" && WORD.test(String(v))))) return;
+        if (typeof v === "boolean" && SWITCH.test(at)) return;
+        if (SETTING.test(at) && (typeof v === "number" || WORD.test(String(v)))) return;
         // n8n's own ids of the entries of a list, and the names of harmless headers.
-        if (key === "id" && /^[\w-]{1,40}$/.test(String(v)) && ("leftValue" in holder || ("name" in holder && "type" in holder))) return;
-        if (key === "name" && typeof v === "string" && HARMLESS.test(v) && words.some((w) => PAIRS.test(w))) return;
+        if (ENTRY_ID.test(at) && /^[\w-]{1,40}$/.test(String(v))) return;
+        if (/^(?:headerParameters|queryParameters)\.parameters\.name$/.test(at) && HARMLESS.test(String(v))) return;
         out.push({ node: name, path, field, at: holder, key });
         return;
       }
@@ -246,10 +259,10 @@ function places(flow: unknown): Place[] {
       for (const k of Object.keys(v)) {
         // The column names of a column mapper are keys, and the author's own.
         if (key === "value" && typeof holder.mappingMode === "string") out.push({ node: name, path: [...path, k, "#"], field: "column name", at: { "#": k }, key: "#", fixed: true });
-        visit(v as Obj, k, [...path, k], key);
+        visit(v as Obj, k, [...path, k]);
       }
     };
-    visit(node, "parameters", ["nodes", n, "parameters"], "");
+    visit(node, "parameters", ["nodes", n, "parameters"]);
   }
   return out;
 }
@@ -263,13 +276,15 @@ export function ownValues(flows: { file: string; text: string }[]): OwnValue[] {
     .map(({ node, path, field, at, key, fixed }) => ({ id: idOf(file, path), file, node, field, value: typeof at[key] === "string" ? (at[key] as string) : JSON.stringify(at[key]), ...(fixed ? { fixed } : {}) })));
 }
 
-/** The flow with the named values replaced or emptied; names that are `fixed` stay. A number stays a number when the new text is one. */
+/** The flow with the named values replaced or emptied; names that are `fixed` stay. A number or a switch stays one when the new text is one. */
 export function withValues(file: string, text: string, replace: ReadonlyMap<string, string>): string {
   const flow: unknown = JSON.parse(text);
   for (const { path, at, key, fixed } of places(flow)) {
     const next = replace.get(idOf(file, path));
     if (next === undefined || fixed) continue;
-    at[key] = typeof at[key] === "number" && next.trim() && Number.isFinite(Number(next)) ? Number(next) : next;
+    at[key] = typeof at[key] === "number" && next.trim() && Number.isFinite(Number(next)) ? Number(next)
+      : typeof at[key] === "boolean" && (next === "true" || next === "false") ? next === "true"
+      : next;
   }
   return JSON.stringify(flow);
 }

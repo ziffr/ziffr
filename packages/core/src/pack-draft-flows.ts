@@ -14,20 +14,24 @@ type Flow = { file: string; text: string };
 /** The kept flows as shown, the values their author wrote into them, and whether those were confirmed. */
 export type PackDraftFlows = { flows: ShownFlow[]; values: OwnValue[]; confirmed: boolean; fingerprint: string };
 
-const mark = (flows: Flow[]) => createHash("sha256").update(JSON.stringify(flows.map(({ file, text }) => [file, text]))).digest("hex");
+// Raised whenever the review lists more than before, so a confirmation given for less no longer counts.
+const REVIEW_VERSION = 2;
+const mark = (flows: Flow[]) => createHash("sha256").update(JSON.stringify([REVIEW_VERSION, ...flows.map(({ file, text }) => [file, text])])).digest("hex");
+// Flows an earlier release kept go through today's cleaning before anything lists or publishes them.
+const tidied = (flows: Flow[]) => flows.map(({ file, text }) => ({ file, text: cleanFlow(text).text }));
 const confirmed = (kept: Publishing) => !kept.flows?.length || kept.flowsConfirmed === mark(kept.flows ?? []);
 
 async function own(actor: Actor, id: string) {
   assertMayHaveDrafts(actor);
   await readPackDraft(actor, id);
-  return (await readPublishing(actor, id)).publishing;
+  const { publishing } = await readPublishing(actor, id);
+  return publishing.flows ? { ...publishing, flows: tidied(publishing.flows) } : publishing;
 }
 
 /** What "What's in it" and the send page show of the flows of the actor's own draft. */
 export async function packDraftFlows(actor: Actor, id: string): Promise<PackDraftFlows> {
   const kept = await own(actor, id);
   const flows = kept.flows ?? [];
-  // Flows kept by the checks of an earlier release are shown as they are; the Hand-over checks them again.
   return { flows: flows.length ? await shownFlows(await checked(flows)) : [], values: ownValues(flows), confirmed: confirmed(kept), fingerprint: mark(flows) };
 }
 
@@ -45,7 +49,7 @@ async function keep(actor: Actor, id: string, change: (flows: Flow[]) => Flow[],
   // All of them are held to the limits and the kit check together, and kept as what an install would get.
   const stored = next.length ? (await checked(next)).map(({ file, text }) => ({ file, text })) : [];
   await keepPublishing(actor, id, (was) => {
-    if (mark(was.publishing.flows ?? []) !== mark(before)) throw new Refused("The flows were changed just now. Try again.");
+    if (mark(tidied(was.publishing.flows ?? [])) !== mark(before)) throw new Refused("The flows were changed just now. Try again.");
     return { ...was, publishing: { ...was.publishing, flows: stored, ...(flowsConfirmed ? { flowsConfirmed: flowsConfirmed(stored) } : {}) } };
   });
 }

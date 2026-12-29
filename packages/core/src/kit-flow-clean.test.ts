@@ -94,4 +94,18 @@ describe("everything an author could have typed, outside Edit Fields too", () =>
     expect(cleanFlow(raw).text).not.toContain(key);
     expect(refusedIn(key, "flow")).not.toEqual([]);
   });
+
+  it("takes no column or field the author named like a setting for one, numbers and switches too", () => {
+    const value = { resource: "payroll", version: 4711, type: "salaried", id: "jane-s", mode: true, operator: { type: "boss" }, options: { x: false } };
+    const out = listed(step({ columns: { mappingMode: "defineBelow", value } }));
+    expect(out).toEqual(expect.arrayContaining(["resource", "payroll", "version", "4711", "type", "salaried", "id", "jane-s", "true", "boss", "false"]));
+    expect(listed(step({ body: { resource: "payroll", id: "jane-s", on: true } }))).toEqual(expect.arrayContaining(["payroll", "jane-s", "true"]));
+  });
+
+  it("leaves out settings and switches where n8n keeps them, and writes a switch back as one", () => {
+    const flow = flowOf(step({ method: "POST", sendBody: true, options: { allowUnauthorizedCerts: true }, documentId: { __rl: true, mode: "list", value: "" }, conditions: { options: { version: 2, caseSensitive: true }, combinator: "and", conditions: [{ id: "a1", operator: { type: "string", operation: "equals", singleValue: true } }] }, extra: { flag: true } }));
+    const values = ownValues(flow);
+    expect(values.map((v) => v.value)).toEqual(["Figures", "Call", "true"]);
+    expect(withValues("a.json", flow[0].text, new Map([[values[2].id, "false"]]))).toContain('"flag":false');
+  });
 });

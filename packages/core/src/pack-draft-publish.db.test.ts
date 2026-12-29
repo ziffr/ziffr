@@ -1,6 +1,7 @@
 // Publishing a Pack Draft against the database and the stand-in Marketplace (spec 0073, ticket 9; GLOSSARY: Hand-over,
 // Status Key): the file goes as the contract says, the Status Key stays sealed on the server, live, held and refused
 // each show on the draft, and nothing is anyone's but the creator's.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { packSha256 } from "@ziffr/pack/marketplace";
@@ -17,6 +18,7 @@ import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStat
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { readPackDraftClassification, savePackDraftClassification } from "./pack-draft-classification";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
+import { keepPublishing, readPublishing } from "./pack-draft-record";
 import { PracticeRefused } from "./practice";
 import { workspace } from "./test/db-fixtures";
 import { marketplaceStandIn } from "./test/marketplace-stand-in";
@@ -141,6 +143,16 @@ describe("publishing a Pack Draft", () => {
     await expect(confirmPackDraftValues(actor, id, { "a.json#nowhere": "0" }, fingerprint)).rejects.toThrow("not in your automations");
     await confirmPackDraftValues(actor, id, { [number.id]: "0" }, fingerprint);
     expect((await packDraftFlows(actor, id)).confirmed).toBe(true);
+    // A draft an earlier release kept and confirmed: cleaned again before it is listed, and to be confirmed again.
+    const old = JSON.stringify(raw);
+    const oldMark = createHash("sha256").update(JSON.stringify([["weekly.json", old]])).digest("hex");
+    const { publishing: now } = await readPublishing(actor, id);
+    await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, flows: [{ file: "weekly.json", text: old }], flowsConfirmed: oldMark } }));
+    const again = await packDraftFlows(actor, id);
+    expect(again.confirmed).toBe(false);
+    expect(again.values.map((v) => v.value)).not.toContain("mine");
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
+    await keepPublishing(actor, id, (was) => ({ ...was, publishing: now }));
 
     const prepared = await preparePackHandOver(actor, id);
     const file = JSON.parse(prepared.file);
