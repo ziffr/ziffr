@@ -51,6 +51,8 @@ This is the state when the rule was written. Later tickets of spec 0050 move the
 | Add to deck | `add-to-deck-dialog.tsx` |
 | A Widget's History | `widget-frame.tsx` |
 | Add widget on a dashboard, below 1024 px (wider screens: a column of the page, so cards can be dragged onto the dashboard) | `add-widget.tsx` |
+| Turning a Retention on (a Metric's, and Apply to existing Metrics): the counts, the download and the typed confirmation | `retention-form.tsx` |
+| New dashboard, new deck from a Deck Template | `new-dashboard-dialog.tsx`, `new-deck-dialog.tsx` |
 
 Share, Who can see this and View Links open on top of one another with a **Back** button, so Share can lead to Who can see this and View Links and back. None of the three asks for a confirmation: revoking a View Link and answering a request for access act at once and can be undone by making the link again or granting later.
 
@@ -62,15 +64,13 @@ Share, Who can see this and View Links open on top of one another with a **Back*
 | Alert me about a Metric | `apps/web/src/components/alerts.tsx` |
 | Quick look at a Metric | `apps/web/src/components/metric-quick-look.tsx` |
 | Version history | `apps/web/src/components/versions-sheet.tsx` |
+| Edit details of a Metric (also `?panel=edit`) | `apps/web/src/app/metrics/[slug]/edit-details.tsx` |
 | The "More" menu on a phone (a menu, not a working surface) | `apps/web/src/components/app-shell.tsx`, `object-toolbar.tsx` |
 
 **Modal that should be a panel (move):**
 
 | Screen | File |
 | --- | --- |
-| Edit details of a Metric | `apps/web/src/app/metrics/[slug]/edit-details.tsx` |
-| Retention | `retention-form.tsx` |
-| New dashboard, new deck | `new-dashboard-dialog.tsx`, `new-deck-dialog.tsx` |
 | Fill in past periods | `apps/web/src/app/metrics/[slug]/fill-past.tsx` |
 | Snapshot menu dialogs | `snapshot-menu.tsx` |
 | Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/starter-kits/` |

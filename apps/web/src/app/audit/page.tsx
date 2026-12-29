@@ -8,7 +8,8 @@ import { ListPage } from "@/components/page-templates";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { NativeSelect } from "@/components/ui/native-select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CardBody, CardCell, CardHeader, CardRow, CardTable } from "@/components/ui/card-table";
+import { TableHead, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { auditLog, AUDIT_EXPORT_CAP, type AuditEvent } from "@ziffr/core/audit-log";
@@ -197,34 +198,34 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       ) : (
         <Card className="gap-0 py-0">
           {/* On a phone each event is a small card, not a row of four columns. */}
-          <Table className="max-sm:block">
-            <TableHeader className="text-xs max-sm:sr-only">
+          <CardTable>
+            <CardHeader className="text-xs">
               <TableRow>
                 <TableHead scope="col" className="px-4 py-2 font-medium">When</TableHead>
                 <TableHead scope="col" className="px-4 py-2 font-medium">Who</TableHead>
                 <TableHead scope="col" className="px-4 py-2 font-medium">What</TableHead>
                 <TableHead scope="col" className="px-4 py-2 font-medium">Details</TableHead>
               </TableRow>
-            </TableHeader>
-            <TableBody className="max-sm:block">
+            </CardHeader>
+            <CardBody>
               {events.map((e) => {
                 const object = about(e);
                 return (
-                  <TableRow key={e.id} className="align-baseline max-sm:block max-sm:px-4 max-sm:py-3">
-                    <TableCell className="fig whitespace-nowrap px-4 py-2 text-xs text-muted-foreground max-sm:block max-sm:p-0"><time dateTime={e.at}>{when.format(new Date(e.at))}</time></TableCell>
-                    <TableCell className="px-4 py-2 font-medium max-sm:block max-sm:p-0">
+                  <CardRow key={e.id} className="align-baseline max-sm:flex-col max-sm:flex-nowrap max-sm:items-stretch max-sm:gap-y-0">
+                    <CardCell className="fig whitespace-nowrap px-4 py-2 text-xs text-muted-foreground"><time dateTime={e.at}>{when.format(new Date(e.at))}</time></CardCell>
+                    <CardCell className="px-4 py-2 font-medium">
                       {e.actorId ? <Link href={`/audit${query(filter, { person: e.actorId })}`} className={`${TAP} no-underline hover:underline`}>{e.actorName}</Link> : e.actorName}
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-4 py-2 max-sm:block max-sm:p-0">
+                    </CardCell>
+                    <CardCell className="whitespace-normal px-4 py-2">
                       {e.label}
                       {object && <> {e.objectType && e.objectId ? <Link href={`/audit${query(filter, { type: e.objectType, id: e.objectId })}`} className={cn(TAP, e.hidden && "italic text-muted-foreground")}>{object}</Link> : object}</>}
-                    </TableCell>
-                    <TableCell className="whitespace-normal px-4 py-2 text-muted-foreground max-sm:block max-sm:p-0 max-sm:empty:hidden">{e.kind === "member.metrics_left_off" ? leftOffDetail(e.details) : (e.kind.startsWith("offer.") || e.kind.startsWith("peer_standing.")) ? offerDetail(e.kind, e.details) : detailText(e, (id) => named.get(id) ?? everyone.get(id))}</TableCell>
-                  </TableRow>
+                    </CardCell>
+                    <CardCell className="whitespace-normal px-4 py-2 text-muted-foreground">{e.kind === "member.metrics_left_off" ? leftOffDetail(e.details) : (e.kind.startsWith("offer.") || e.kind.startsWith("peer_standing.")) ? offerDetail(e.kind, e.details) : detailText(e, (id) => named.get(id) ?? everyone.get(id))}</CardCell>
+                  </CardRow>
                 );
               })}
-            </TableBody>
-          </Table>
+            </CardBody>
+          </CardTable>
         </Card>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
