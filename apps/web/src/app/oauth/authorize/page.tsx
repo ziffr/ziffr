@@ -61,7 +61,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   // A Workspace the core would refuse a key for (a Nordwind or Showcase Workspace) is not offered, so "Select all" never ticks it.
   const allowed = await Promise.all(members.map((w) => keysAllowed(w.id)));
   const open = members.filter((_, i) => allowed[i]);
-  if (!open.length && workspaces.some((w) => w.role === "guest")) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
+  if (!members.length && workspaces.some((w) => w.role === "guest")) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
   if (!open.length) {
     return (
       <Message title="Start a workspace first">
