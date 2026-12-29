@@ -11,7 +11,7 @@ import { mailHostResolver, privateAddress, privateMailHost } from "./mail-hosts"
 import { SHOWCASE_ONLY_REFUSED, ShowcaseRefused, showcaseOnly } from "./showcase-switch";
 
 /** What one request gives back: its status and its body, cut at the limit given. */
-export type OutboundAnswer = { status: number; body: string; tooBig: boolean; /** The answer's Retry-After header as sent, for a caller that retries (cut at 100 characters). */ retryAfter?: string };
+export type OutboundAnswer = { status: number; body: string; tooBig: boolean; /** The body as it came, only for a request that asked for `binary`. */ bytes?: Buffer; /** The answer's Retry-After header as sent, for a caller that retries (cut at 100 characters). */ retryAfter?: string };
 
 /** The longest a whole request may take, in milliseconds; a caller may only ask for less. */
 export const OUTBOUND_TIMEOUT_MS = 10_000;
@@ -58,6 +58,8 @@ export type OutboundInit = {
   /** Names this server without its version, for a request that must say nothing about it. */
   bare?: boolean;
   maxBytes: number;
+  /** Gives the body back as bytes (`bytes`) and not as text: for a picture. */
+  binary?: boolean;
   deadlineMs?: number;
   /** For sending a large body (PUT only): the whole request may take this long, up to UPLOAD_MAX_MS. A pause of
    * OUTBOUND_TIMEOUT_MS still ends it. */
@@ -120,7 +122,7 @@ export function outboundRequest(url: URL, init: OutboundInit): Promise<OutboundA
         if (size > init.maxBytes) { res.destroy(); done(() => resolve({ status: res.statusCode ?? 0, body: "", tooBig: true, retryAfter })); return; }
         chunks.push(c);
       });
-      res.on("end", () => done(() => resolve({ status: res.statusCode ?? 0, body: Buffer.concat(chunks).toString("utf8"), tooBig: false, retryAfter })));
+      res.on("end", () => done(() => { const all = Buffer.concat(chunks); resolve({ status: res.statusCode ?? 0, body: init.binary ? "" : all.toString("utf8"), tooBig: false, retryAfter, ...(init.binary ? { bytes: all } : {}) }); }));
       res.on("error", (e) => done(() => reject(e)));
       res.on("close", () => done(() => reject(new Error("the answer ended early"))));
     });
