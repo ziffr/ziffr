@@ -51,10 +51,11 @@ const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
 const URL_RUN = /https?:[\\/]*[^\s"'`?#{}]*/gi;
-// An expression that only reads a value held elsewhere.
-const PURE_REF = new RegExp(String.raw`^\s*${REF}\s*$`);
-// The same settings in a JSON text too broken or too filled with expressions to parse.
-const ADDRESS_IN_TEXT = /"ziffr(?:base)?(?:url|address)"\s*:\s*"((?:[^"\\]|\\.){0,2000})"/gi;
+// A host worked out as a whole: one expression that only reads a value held elsewhere, then at most a path.
+const WORKED_OUT_HOST = new RegExp(String.raw`^(?:https?:[\\/]*)?\{\{\s*${REF}\s*\}\}(?:[\\/?#]|$)`, "i");
+// The same settings in a JSON text too broken or too filled with expressions to parse: a quoted value, a pure
+// expression, or neither.
+const ADDRESS_IN_TEXT = new RegExp(String.raw`"ziffr(?:base)?(?:url|address)"\s*:\s*(?:"((?:[^"\\]|\\.){0,2000})"|(\{\{\s*${REF}\s*\}\}))?`, "gi");
 // Longer than any real host: not worth parsing, and not Ziffr's.
 const LONGEST_HOST = 300;
 // A Settings value named for Ziffr's address.
@@ -111,12 +112,7 @@ function foreignAddress(value: string): boolean {
   // An address quoted inside an expression is written just as much.
   if (head !== written && [...written.matchAll(URL_RUN)].some(([run]) => !isZiffrNet(parsed(run)?.hostname ?? "ziffr.net"))) return true;
   // The whole host worked out: only a value read from elsewhere, with nothing written into the expression.
-  if (/^(?:https?:[\\/]*)?$/i.test(head)) {
-    if (head === written) return false;
-    // Nothing of a host may be written behind it either: only a path, a query or a fragment.
-    const behind = written.slice(written.lastIndexOf("}}") + 2);
-    return !/^(?:[\\/?#]|$)/.test(behind) || [...written.matchAll(/\{\{(.*?)\}\}/g)].some(([, inside]) => !PURE_REF.test(inside!));
-  }
+  if (/^(?:https?:[\\/]*)?$/i.test(head)) return head !== written && !WORKED_OUT_HOST.test(written);
   if (head !== written && !/[\\/?#]/.test(head.replace(/^https?:[\\/]*/i, ""))) return true;
   if (head.length > LONGEST_HOST) return true;
   const url = parsed(/^https?:/i.test(head) ? head : `https://${head}`);
@@ -132,7 +128,10 @@ function holdsOwnAddress(node: unknown): boolean {
     if (key === "jsonOutput" && typeof value === "string") {
       const inner = parseJson(value.replace(/^=/, ""), { maxBytes: KIT_LIMITS.flowBytes, maxDepth: KIT_LIMITS.flowDepth });
       if (inner.ok) value = inner.value;
-      else found ||= [...value.matchAll(ADDRESS_IN_TEXT)].some((m) => foreignAddress(m[1]!));
+      else {
+        const plainText = value.replace(/\\u([0-9a-f]{4})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)));
+        found ||= [...plainText.matchAll(ADDRESS_IN_TEXT)].some(([, quoted, ref]) => (quoted === undefined ? !ref : foreignAddress(quoted)));
+      }
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const o = value as Record<string, unknown>;
