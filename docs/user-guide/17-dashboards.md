@@ -78,6 +78,8 @@ Pin the dashboards you open every day.
 
 A link to a dashboard that is not shared with you says "This dashboard isn't shared with you" and offers **Ask Anna for access** (with the owner's name). The owner can grant you Viewer access or decline under **Who can see this**. You hear back either way. The dashboard's name stays hidden until then.
 
+Home also reminds Owners and Admins when a connected GitHub repository needs a new token for its visitor numbers; see [Starter Kits](23-starter-kits.md).
+
 ## Create a dashboard
 
 ### Creating a dashboard
