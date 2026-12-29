@@ -290,6 +290,21 @@ if grep -q '^COMPOSE_PROFILES=.*tunnel' .env && ! grep -q '^NGROK_DOMAIN=.' .env
   fi
 fi
 
+# Puts Ziffr's ready-made automations into Automation: switched off, with this Ziffr's address filled in. One that is
+# there already is left as it is, so your changes stay; a later release only adds what is new (dev-stack.mjs, "flows").
+load_flows() {
+  jobs=$(docker compose exec -T app cat /app/docker/dev-stack.mjs < /dev/null) &&
+    address=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_ZIFFR_URL"' < /dev/null) &&
+    docker compose exec -T app tar -C /app/docker/flows -cf - . < /dev/null |
+    docker compose exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' &&
+    docker compose exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows ziffr "" "$address" < /dev/null
+}
+# The developer stack loads them itself, in a step of its own.
+if [ -z "${ZIFFR_DEV_STACK:-}" ] && grep -q '^COMPOSE_PROFILES=.*automation' .env; then
+  say ""
+  say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded. sh update.sh tries again.")"
+fi
+
 # The address init worked out, as the app sees it.
 url=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_SITE_URL"' 2> /dev/null || true)
 say ""
