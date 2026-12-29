@@ -99,7 +99,7 @@ curl "https://your-ziffr.example/api/v1/feed?limit=100" \
   "update_mode": "state",
   "year_start_month": 1,
   "metrics": {
-    "items": [{ "slug": "pipeline-value", "name": "Pipeline value", "period": "month", "unit": "€", "format": "currency", "decimals": 0, "current": "2026-12-01", "due_working_days": 2, "figure": null, "filled": ["2026-10-01", "2026-11-01"] }],
+    "items": [{ "slug": "pipeline-value", "name": "Pipeline value", "period": "month", "unit": "€", "format": "currency", "decimals": 0, "submission_rule": "overwrite", "current": "2026-12-01", "due_working_days": 2, "figure": null, "filled": ["2026-10-01", "2026-11-01"] }],
     "next": null
   }
 }

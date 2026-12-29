@@ -138,9 +138,9 @@ describe("who reads a Feed figure", () => {
     await setFeedFigure(b.w.actor(b.sara), b.m.id, b.feedId, "other");
     expect(await figureOf(b.feed)).toEqual(["other"]);
     expect(await figureOf(a.feed)).toEqual(["closed"]);
-    // The overview holds no other new field than the figure's text.
+    // The overview holds what a Feed needs and no more: the Submission Rule is for a Feed that sends one row per record.
     const item = (await feedOverview(a.feed, { limit: 10 })).metrics.items[0];
-    expect(Object.keys(item).sort()).toEqual(["current", "decimals", "due_working_days", "figure", "filled", "format", "name", "period", "slug", "unit"]);
+    expect(Object.keys(item).sort()).toEqual(["current", "decimals", "due_working_days", "figure", "filled", "format", "name", "period", "slug", "submission_rule", "unit"]);
   });
 });
 

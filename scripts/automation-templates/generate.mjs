@@ -1156,7 +1156,8 @@ const servicenowFeed = () => feedFlow({
   return ["Pick periods", "Questions", "Read totals"];
 });
 
-// ---- Zendesk (support numbers): Zendesk's own ticket counts from GET /api/v2/search/count, read only ----
+// ---- Zendesk (support numbers): Zendesk's own ticket counts from GET /api/v2/search/count, and for the hours to the first reply
+// the tickets with their metric sets from GET /api/v2/search, read only ----
 
 // The Zendesk access token is sent to the address of the Settings, so only a zendesk.com one is taken: checked in the node "Questions",
 // which says what is wrong, and again in the address of the read, for a read run on its own or rewired.
@@ -1167,13 +1168,13 @@ if (!${ZENDESK_ADDRESS}.test(String(s.instanceUrl ?? '').trim())) throw new Erro
 `;
 const ZENDESK = {
   id: "zendesk", system: "zendesk", label: "Zendesk", file: "zendesk-feed.json", guide: "zendesk-feed.md", usesFeedSchedule: true,
-  reads: "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, and tickets rated good and bad, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
+  reads: "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, tickets rated good and bad, and the average hours to the first reply, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
   needs: "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
-  fillIn: "your Zendesk address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials and the scope read, named \"Zendesk OAuth2\"", readNames: ["Read totals"],
+  fillIn: "your Zendesk address and your time zone", credLabel: "an OAuth2 API credential with the grant type Client Credentials and the scope read, named \"Zendesk OAuth2\"", readNames: ["Read totals", "Read first replies"],
 };
 /** The figures this template reads: the table "Pick periods" checks a Metric's figure text against. The text is data: only these names, and a group as an id of digits, get any further. */
 const ZENDESK_FIGURES = Object.fromEntries([
-  "tickets-opened", "tickets-solved", "tickets-open", "tickets-open-high", "satisfaction-good", "satisfaction-bad",
+  "tickets-opened", "tickets-solved", "tickets-open", "tickets-open-high", "satisfaction-good", "satisfaction-bad", "first-reply-hours",
 ].map((name) => [name, { kind: name === "tickets-open" || name === "tickets-open-high" ? "snapshot" : "range", keys: { group: "^[0-9]{1,18}$" } }]));
 /** One search count for each item "Questions" hands over, a few at a time (search has a rate limit of its own). Redirects are not followed, so the token stays on the address checked. */
 const zendeskRead = (w, x, y) => {
@@ -1181,17 +1182,25 @@ const zendeskRead = (w, x, y) => {
   n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000, batching: { batch: { batchSize: 5, batchInterval: 3000 } } };
   return Object.assign(n, { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000 });
 };
+/** One page of 100 found tickets, with their metric sets, for each item "Reply pages" hands over. The address is built here, never taken from an answer. */
+const zendeskReplies = (w, x, y) => {
+  const n = w.http("Read first replies", "GET", `={{ ${ZENDESK_ADDRESS}.test(${ZENDESK_INSTANCE}) ? ${ZENDESK_INSTANCE}.replace(/\\/+$/, '') + '/api/v2/search' : '' }}`, ["generic", "oAuth2Api", "Zendesk OAuth2"], x, y, { query: [["query", "={{ $json.query }}"], ["include", "tickets(metric_sets)"], ["sort_by", "created_at"], ["sort_order", "asc"], ["per_page", "100"], ["page", "={{ $json.page }}"]], headers: [["Accept", "application/json"]] });
+  n.parameters.options = { redirect: { redirect: { followRedirects: false } }, timeout: 60000, batching: { batch: { batchSize: 5, batchInterval: 3000 } } };
+  return Object.assign(n, { retryOnFail: true, maxTries: 5, waitBetweenTries: 5000 });
+};
 const zendeskFeed = () => feedFlow({
   ...ZENDESK, key: ZENDESK.id, pagedReader: true,
   figures: fill(code("zendesk-figures"), { PERIODS: PERIODS_HELPER }),
   settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-SUBDOMAIN.zendesk.com"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
-  extraNote: "Not tried against a real Zendesk account yet. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"tickets-opened\", \"tickets-solved\", \"tickets-open\", \"tickets-open-high\", \"satisfaction-good\" or \"satisfaction-bad\", for one group with \":group=<id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open tickets are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+  extraNote: "Not tried against a real Zendesk account yet. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"tickets-opened\", \"tickets-solved\", \"tickets-open\", \"tickets-open-high\", \"satisfaction-good\", \"satisfaction-bad\" or \"first-reply-hours\", for one group with \":group=<id>\" behind it. \"first-reply-hours\" needs a Feed that updates as state and a Metric whose value is the average of all values. The flow runs every day and fills only a period that has ended and still has no value. Open tickets are what is open when the flow runs; after the closing days they are filed with a note that says so.",
 }, (w, x, y) => {
   pickNode(w, x, y, { figures: ZENDESK_FIGURES });
   w.code("Questions", fill(code("zendesk-questions"), { CHECK: ZENDESK_CHECK.trimEnd() }), x + 220, y);
   // "Read totals" runs once for each question "Questions" hands over; "Figures" matches answer and question by their order.
   zendeskRead(w, x + 440, y);
-  return ["Pick periods", "Questions", "Read totals"];
+  w.code("Reply pages", code("zendesk-reply-pages"), x + 660, y);
+  zendeskReplies(w, x + 880, y);
+  return ["Pick periods", "Questions", "Read totals", "Reply pages", "Read first replies"];
 });
 
 // ---- NetSuite (finance numbers): NetSuite's own sums and counts from SuiteQL over REST, read only ----

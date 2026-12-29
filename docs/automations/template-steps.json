@@ -308,8 +308,8 @@
         "@feedKey",
         "@import",
         "Open the **Settings** node: your Zendesk address (`instanceUrl`, such as `https://yourcompany.zendesk.com`; only a `zendesk.com` address is taken, since the token is sent there) and your time zone.",
-        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open`. For one group add `:group=` and its id. The guide lists the figures.",
-        "Choose the credential `Zendesk OAuth2` in **Read totals**.",
+        "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open` (`first-reply-hours` needs a Feed that updates as state and a Metric set to **Average**). For one group add `:group=` and its id. The guide lists the figures.",
+        "Choose the credential `Zendesk OAuth2` in **Read totals** and in **Read first replies**.",
         "@headerAuth",
         "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every count with a Zendesk search for the same period, and activate the workflow (newer n8n: **Publish**).",
         "@check"
