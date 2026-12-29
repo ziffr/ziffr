@@ -10,6 +10,8 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  # To count the checkouts of this repository's own CI runs.
+  actions: read
 jobs:
   downloads:
     runs-on: ubuntu-latest
@@ -39,3 +41,14 @@ jobs:
           fi
           # --backfill fills days that have no value yet from the history GitHub keeps (stars, forks, releases).
           node packages/feed-github/dist/github-feed.mjs run --backfill 30
+      - name: Send how often our own CI checked the repository out
+        # Also when the step above failed: the two are separate figures.
+        if: ${{ !cancelled() }}
+        env:
+          ZIFFR_GITHUB_FEED_KEY: ${{ secrets.ZIFFR_DOGFOOD_FEED_KEY }}
+          ZIFFR_GITHUB_FEED_URL: https://app.ziffr.net
+          # A busy day is several hundred requests; the owner's token allows five times as many as the job's.
+          GITHUB_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN || github.token }}
+        run: |
+          pnpm --filter @ziffr/feed-github exec esbuild ../../.github/scripts/ci-checkouts.mjs --bundle --platform=node --target=node20 --format=esm --outfile=dist/ci-checkouts.mjs
+          node packages/feed-github/dist/ci-checkouts.mjs
