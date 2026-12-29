@@ -290,4 +290,29 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(rev("Revenue - 5", -5)).toMatchObject({ ok: false, reason: "dash_unclear" });
     expect(rev("Revenue 42 - Orders 17", 42)).toMatchObject({ ok: false, reason: "dash_unclear" });
   });
+  it("refuses trillion in the product languages, lakhs and crores", () => {
+    for (const m of ["5 trillion", "5 Trillionen", "5 EUR trillion", "5 trillón", "5 triljoen", "5 bilione", "5 bilioni", "5 lakhs", "5 crores"]) expect(rev(`Revenue ${m}`, 5), m).toMatchObject({ ok: false, reason: "scale_unsupported" });
+  });
+  it("sees a scale behind a currency code that holds the same letters", () => {
+    for (const m of ["5 MXN M", "5 HKD K", "5 mkd k", "5 TRY T", "5 THB B", "5 BRL B"]) expect(rev(`Revenue ${m}`, 5).ok, m).toBe(false);
+    const units: CheckMetric[] = [{ key: "parts", names: ["Parts"], percent: false, unit: "pcs" }];
+    for (const m of ["Parts 5 pcs HKD K", "Parts 5 pcs negative", "Parts 5 pcs -", "Parts 5pcs -", "Parts 5 pcs EUR minus"]) expect(checkProposedNumbers({ ...ctx(m), metrics: units }, [{ metric: "parts", value: 5 }]).ok, m).toBe(false);
+  });
+  it("takes a scaled currency only when it is the Metric's own unit", () => {
+    for (const m of ["5 TEUR", "T€ 5", "k€ 5", "TEUR 5", "5 k€", "€k 5", "Mio € 5", "T€5", "5 MEUR"]) expect(rev(`Revenue ${m}`, 5).ok, m).toBe(false);
+    const units: CheckMetric[] = [{ key: "revenue", names: ["Revenue"], percent: false, unit: "TEUR" }];
+    for (const m of ["Revenue 5 TEUR", "Revenue TEUR 5", "Revenue 5TEUR"]) expect(checkProposedNumbers({ ...ctx(m), metrics: units }, [{ metric: "revenue", value: 5 }]).ok, m).toBe(true);
+  });
+  it("refuses another currency than the Metric's unit", () => {
+    const units: CheckMetric[] = [
+      { key: "revenue", names: ["Revenue"], percent: false, unit: "€" },
+      { key: "orders", names: ["Orders"], percent: false, unit: "$" },
+    ];
+    const one = (m: string, metric: string) => checkProposedNumbers({ ...ctx(m), metrics: units }, [{ metric, value: 5 }]);
+    for (const m of ["Revenue 5 USD", "Revenue $5", "Revenue USD 5", "Revenue 5 usd", "Revenue £ 5"]) expect(one(m, "revenue"), m).toMatchObject({ ok: false, reason: "currency_differs", unit: "€" });
+    for (const m of ["Revenue 5 €", "Revenue EUR 5", "Revenue €5", "Revenue 5 all"]) expect(one(m, "revenue").ok, m).toBe(true);
+    for (const m of ["Orders 5 USD", "Orders US$5", "Orders 5 AUD"]) expect(one(m, "orders").ok, m).toBe(true);
+    expect(one("Orders 5 EUR", "orders")).toMatchObject({ ok: false, reason: "currency_differs" });
+    expect(checkProposedNumbers({ ...ctx("Revenue 5, $ 3 Orders"), metrics: units }, [{ metric: "revenue", value: 5 }]).ok).toBe(true);
+  });
 });

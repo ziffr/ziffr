@@ -12,6 +12,8 @@
 //  - `-5` is not `5`; `12%` is a value only for a percent Metric; only `k` is a scale (owner, 2026-12-19): `42k` is read and
 //    flagged so the summary can show "42k -> 42,000"; every other scale token ("M", "bn", "Mio", "tausend") is refused;
 //  - a year, a date or a period word is never a value;
+//  - a currency beside the number must not contradict the Metric's currency unit, and a scaled currency ("TEUR", "k€")
+//    counts only when it is the Metric's own unit;
 //  - a token whose Number Style reading is a guess (`1.234`: 1234 or 1.234) is not guessed: the person is asked.
 import { formatNumber } from "./format";
 import type { NumberStyle } from "./number-style";
@@ -71,6 +73,8 @@ export type NumberCheckRefusal =
   | { reason: "unreadable_number"; token: string }
   | { reason: "dash_unclear"; token: string }
   | { reason: "scale_unsupported"; token: string }
+  /** The person wrote another currency than the Metric's unit ("5 USD" on a "€" Metric). */
+  | { reason: "currency_differs"; token: string; currency: string; unit: string }
   | { reason: "percent_not_allowed"; token: string };
 
 /** The answer of the number check. */
@@ -147,7 +151,7 @@ const blank = (text: string, from: number, to: number) => text.slice(0, from) + 
 // A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
 const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
 // A scale in words the reader does not know: refused, never read as the bare number.
-const UNSUPPORTED_SCALE = /^\s*(?:[kmbt]|bn|tn|mio|mln|mil|mila|bln|mld|md|mrd|mill\p{L}*|mili[oóa]\p{L}*|miljoen\p{L}*|miljard\p{L}*|bilj\p{L}*|billi?[oó]\p{L}*|duizend\p{L}*|tsd|tausend\p{L}*|thousand\p{L}*|hundred\p{L}*|hundert\p{L}*|miles(?=\s+de(?!\p{L}))|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
+const UNSUPPORTED_SCALE = /^\s*(?:[kmbt]|bn|tn|mio|mln|mil|mila|bln|mld|md|mrd|mill\p{L}*|tril[lj]\p{L}*|bilion\p{L}*|mili[oóa]\p{L}*|miljoen\p{L}*|miljard\p{L}*|bilj\p{L}*|billi?[oó]\p{L}*|duizend\p{L}*|tsd|tausend\p{L}*|thousand\p{L}*|hundred\p{L}*|hundert\p{L}*|miles(?=\s+de(?!\p{L}))|mn|mm|lakhs?|crores?)(?![\p{L}\p{N}])\.?/iu;
 const PERCENT_AFTER = /^\s*(?:%|percent\b|prozent\b|pct\b)/iu;
 
 type Token = {
@@ -159,6 +163,8 @@ type Token = {
   /** A Metric's unit written right behind the number: it counts only for a Metric with that unit. */
   unit?: string;
   value: number | null;
+  /** The currency words written beside the number. */
+  money?: Money[];
   percent: boolean;
   scaled: boolean;
   asGroup?: number;
@@ -192,8 +198,18 @@ const negatesBefore = (word: string) => NEGATION_WORD.test(bare(word)) || NEGATI
 // A dash standing alone beside the number: a minus sign or a separator, which only the person knows.
 const LONE_DASH = new RegExp("^[\\p{Pd}\\u2212\\ufe62\\uff0b]+$", "u");
 
-/** Steps back over blank-delimited words that are only a currency, and returns the word before them (or null). */
-function wordBeforeCurrency(text: string, end: number): string | null {
+// A currency with a scale of its own: "TEUR", "T€", "k$", "Mio€", "€k". The code is upper case, or one of the most
+// common ones, so that words such as "tall" or "mall" are not read as a scaled currency.
+const SCALED_CODE = `(?:${ISO}|[Ee]ur|[Uu]sd|[Gg]bp|[Cc]hf|\\p{Sc}+)`;
+const SCALED_CURRENCY = new RegExp(`^(?:(?:[kKtTmM]|[Mm]io\\.?|[Mm]rd\\.?)${SCALED_CODE}|(?:${ISO}|\\p{Sc}+)[km])[,;.:!?]*$`, "u");
+const isMoney = (word: string) => CURRENCY_WORD.test(word) || SCALED_CURRENCY.test(word);
+/** A currency word as the person wrote it; `scaled` when it carries a scale ("TEUR", "Mio €"). */
+type Money = { word: string; scaled: boolean };
+const moneyOf = (word: string): Money => ({ word: word.replace(/[,;.:!?]+$/u, ""), scaled: SCALED_CURRENCY.test(word) });
+
+/** Steps back over blank-delimited words that are only a currency, and returns the word before them (or null).
+ * The currencies passed are added to `found`. */
+function wordBeforeCurrency(text: string, end: number, found: Money[] = []): string | null {
   let e = end;
   for (;;) {
     while (e > 0 && /^\s$/u.test(text[e - 1])) e--;
@@ -201,23 +217,70 @@ function wordBeforeCurrency(text: string, end: number): string | null {
     while (s0 > 0 && !/^\s$/u.test(text[s0 - 1])) s0--;
     if (e === s0) return null;
     const w = text.slice(s0, e);
-    if (!CURRENCY_WORD.test(w)) return w;
+    if (!isMoney(w)) return w;
+    found.push(moneyOf(w));
     e = s0;
   }
 }
 
-/** The same forward: the first word after the number that is not only a currency (or null). */
-function wordAfterCurrency(text: string, start: number): string | null {
+/** The same forward: the first word after the number that is not only a currency, with where it starts (or null).
+ * A currency behind a sentence mark belongs to what follows, so it is not added to `found`. */
+function wordAfterCurrency(text: string, start: number, found: Money[] = []): { word: string; at: number } | null {
   let b = start;
+  let open = !/[,;.!?]$/u.test(text.slice(0, start));
   for (;;) {
     while (b < text.length && /^\s$/u.test(text[b])) b++;
     let e = b;
     while (e < text.length && !/^\s$/u.test(text[e])) e++;
     if (e === b) return null;
     const w = text.slice(b, e);
-    if (!CURRENCY_WORD.test(w)) return w;
+    if (!isMoney(w)) return { word: w, at: b };
+    if (open) found.push(moneyOf(w));
+    if (/[,;.!?]$/u.test(w)) open = false;
     b = e;
   }
+}
+
+// ---- The currency beside the number ----
+
+const DOLLARS = "USD AUD CAD NZD HKD SGD MXN ARS CLP COP TWD BSD BBD BMD BZD BND FJD GYD JMD KYD LRD NAD SBD SRD TTD XCD".split(" ");
+// The signs as they are usually meant; a sign shared by several currencies stands for all of them.
+const SIGN_CODES: Readonly<Record<string, readonly string[]>> = {
+  "€": ["EUR"], "£": ["GBP", "GIP", "FKP", "SHP", "EGP"], "$": DOLLARS, "¥": ["JPY", "CNY"], "₹": ["INR"], "₨": ["INR", "PKR", "LKR", "NPR", "MUR", "SCR"],
+  "₩": ["KRW"], "₽": ["RUB"], "₺": ["TRY"], "₪": ["ILS"], "₫": ["VND"], "฿": ["THB"], "₴": ["UAH"], "₦": ["NGN"], "₱": ["PHP"],
+  "us$": ["USD"], "a$": ["AUD"], "au$": ["AUD"], "c$": ["CAD"], "ca$": ["CAD"], "nz$": ["NZD"], "hk$": ["HKD"], "s$": ["SGD"], "r$": ["BRL"], "mx$": ["MXN"],
+};
+// Codes that are everyday words: they are a currency only when written in capitals.
+const WORDLIKE = new Set(["all", "top", "try", "mad", "cup", "pen", "bob", "gel", "mop", "sos", "ang", "bam"]);
+const SCALE_PREFIX = "(?:(?:[kKtTmM]|[Mm]io\\.?|[Mm]rd\\.?) ?)?";
+// Where a unit names a currency: a sign, or a code in capitals, with or without a scale before it.
+const UNIT_CURRENCY = new RegExp(`\\p{L}{0,2}\\p{Sc}|(?<!\\p{L})${SCALE_PREFIX}(?:${ISO})(?!\\p{L})`, "u");
+
+/** The ISO codes a currency word or unit may mean, or null when it names no currency. */
+function codesOf(text: string): readonly string[] | null {
+  const code = new RegExp(`(${ISO})[km]?$`, "iu").exec(text)?.[1];
+  if (code) return WORDLIKE.has(code) ? null : [code.toUpperCase()];
+  const sign = /(\p{L}{0,2})(\p{Sc})/u.exec(text.toLowerCase());
+  if (!sign) return null;
+  return SIGN_CODES[sign[1] + sign[2]] ?? SIGN_CODES[sign[2]] ?? [sign[2]];
+}
+
+/** What is wrong with the currencies beside a number for a Metric with this unit: a scale it does not have, or another
+ * currency than its own. */
+function moneyProblem(token: { money?: Money[]; text: string }, unit: string | undefined, metrics: readonly CheckMetric[]): { reason: "scale_unsupported"; token: string } | { reason: "currency_differs"; token: string; currency: string; unit: string } | null {
+  const own = foldText(unit ?? "");
+  const inUnit = UNIT_CURRENCY.exec(unit ?? "")?.[0];
+  const ours = inUnit ? codesOf(inUnit) : null;
+  // A word of a Metric's name ("PEN stock") is the name's, not a currency.
+  const named = new Set(metrics.flatMap((m) => m.names.flatMap((n) => foldText(n).split(" "))));
+  for (const { word, scaled } of token.money ?? []) {
+    const folded = foldText(word);
+    if (folded === own || named.has(folded)) continue;
+    if (scaled) return { reason: "scale_unsupported", token: `${token.text} ${word}` };
+    const theirs = ours ? codesOf(word) : null;
+    if (ours && theirs && !theirs.some((c) => ours.includes(c))) return { reason: "currency_differs", token: token.text, currency: word, unit: unit!.trim() };
+  }
+  return null;
 }
 
 /** The index of the first character before `from` that is not a blank, a mark, a currency symbol or a currency code. */
@@ -277,7 +340,7 @@ function startsName(rest: string, word: string, metrics: readonly CheckMetric[])
  * unit] [sentence mark], and nothing else: no other dash, no bracket, no trailing sign, no stray letters. The words
  * beside it may not begin or end in a sign or a bracket, nor negate it, so "- 5", "(5)", "5 -" and "5 negative" are
  * not read. Anything else is refused: ask again. */
-function shapeOf(text: string, from: number, to: number, metrics: readonly CheckMetric[]): { state: "ok" | "unreadable" | "dash"; unit?: string; /** Where the number's unit ends, when it has one. */ unitEnd?: number } {
+function shapeOf(text: string, from: number, to: number, metrics: readonly CheckMetric[]): { state: "ok" | "unreadable" | "dash"; unit?: string; money?: Money[]; /** Where the number's unit ends, when it has one. */ unitEnd?: number } {
   const isBlank = (c: string) => /^\s$/u.test(c);
   let ws = from;
   while (ws > 0 && !isBlank(text[ws - 1])) ws--;
@@ -292,19 +355,36 @@ function shapeOf(text: string, from: number, to: number, metrics: readonly Check
     unit = foldText(suffix.replace(/[,;.:!?]+$/u, ""));
     if (!unit || !metrics.some((m) => foldText(m.unit ?? "") === unit)) return bad;
   }
-  // The word before and the word after.
-  const prev = wordBeforeCurrency(text, ws);
-  const next = wordAfterCurrency(text, we);
-  if ((prev !== null && LONE_DASH.test(prev)) || (next !== null && LONE_DASH.test(next))) return { state: "dash" };
+  // The word before and the word after, and the currencies passed on the way.
+  const money: Money[] = [];
+  const written = new RegExp(`(?:${CURRENCY_BODY}|(?:[kKtTmM]|[Mm]io\\.?|[Mm]rd\\.?)${SCALED_CODE})$`, "iu").exec(label.replace(/^.*[:=\u2022\u00b7\u25aa\u25e6*]/u, ""))?.[0];
+  if (written) money.push(moneyOf(written));
+  if (isMoney(suffix)) money.push(moneyOf(suffix));
+  const before: Money[] = [];
+  const prev = wordBeforeCurrency(text, ws, before);
+  // A scale before the currency ("Mio € 5") is that currency's.
+  if (prev !== null && before.length && UNSUPPORTED_SCALE.test(prev)) before.push({ word: `${prev} ${before.at(-1)!.word}`, scaled: true });
+  money.push(...before);
+  const next = wordAfterCurrency(text, we, money);
+  /** What a word behind the number (or behind its unit) does to it: a lone dash, a sign, a bracket or a negation. */
+  const spoils = (w: { word: string; at: number } | null): "unreadable" | "dash" | null => {
+    if (w === null) return null;
+    if (LONE_DASH.test(w.word)) return "dash";
+    if (SIGN_OR_CLOSE.test(w.word)) return "unreadable";
+    return NEGATION_WORD.test(bare(w.word)) && !startsName(text.slice(w.at), bare(w.word), metrics) ? "unreadable" : null;
+  };
+  if (prev !== null && LONE_DASH.test(prev)) return { state: "dash" };
   if (prev !== null && (SIGN_OR_OPEN.test(prev) || negatesBefore(prev))) return bad;
-  if (next !== null) {
-    if (SIGN_OR_CLOSE.test(next)) return bad;
-    if (NEGATION_WORD.test(bare(next)) && !startsName(text.slice(text.indexOf(next, we)), bare(next), metrics)) return bad;
-  }
+  const behind = spoils(next);
+  if (behind) return { state: behind };
   // The unit may stand glued ("5pcs") or as the next word ("5 pcs"): what follows it is still this number's.
   let unitEnd = unit ? we : undefined;
-  if (!unit && next !== null && metrics.some((m) => m.unit && foldText(m.unit) === foldText(next.replace(/[,;.:!?]+$/u, "")))) unitEnd = text.indexOf(next, we) + next.length;
-  return { state: "ok", unit, unitEnd };
+  if (!unit && next !== null && metrics.some((m) => m.unit && foldText(m.unit) === foldText(next.word.replace(/[,;.:!?]+$/u, "")))) unitEnd = next.at + next.word.length;
+  if (unitEnd !== undefined) {
+    const past = spoils(wordAfterCurrency(text, unitEnd, money));
+    if (past) return { state: past };
+  }
+  return { state: "ok", unit, unitEnd, money };
 }
 
 /** The text with each Metric's own unit, written right behind digits ("5pcs"), blanked: the number reader takes no
@@ -356,7 +436,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const shape = shapeOf(text, n.from, base.to, ctx.metrics);
     // A scale behind a currency ("5 EUR Mio"), which the text right after the number does not show.
     // Read from that word on: some scale words are known only with what follows ("miles de").
-    const fromWord = (rest: string) => { const w = wordAfterCurrency(rest, 0); return w === null ? "" : rest.slice(rest.indexOf(w)); };
+    const fromWord = (rest: string) => { const w = wordAfterCurrency(rest, 0); return w === null ? "" : rest.slice(w.at); };
     const behind = fromWord(work.slice(base.to));
     // And behind the number's unit ("5pcs Mio", "5 pcs k"), which hides the scale from both looks above.
     const pastUnit = shape.unitEnd === undefined ? "" : work.slice(shape.unitEnd);
@@ -374,7 +454,7 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after) || UNSUPPORTED_SCALE.test(behind) || scaleAfterUnit) tokens.push({ ...base, state: "scale_unsupported" });
     else {
       const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
-      const read: Token = { ...base, unit: shape.unit };
+      const read: Token = { ...base, unit: shape.unit, money: shape.money };
       tokens.push(amb ? { ...read, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : read);
     }
   }
@@ -531,11 +611,13 @@ export function checkProposedNumbers(ctx: NumberCheckContext, proposed: readonly
     for (const j of mine) {
       if (used.has(j)) continue;
       const tok = candidates[j];
+      const money = moneyProblem(tok, metric.unit, ctx.metrics);
       if (tok.state === "ambiguous") problem ??= { reason: "ambiguous_style", token: tok.text, asGroup: writeValue(tok.asGroup!, "1,234.5"), asDecimal: writeValue(tok.asDecimal!, "1,234.5") };
       else if (tok.state === "unreadable") problem ??= { reason: "unreadable_number", token: tok.text };
       else if (tok.state === "dash") problem ??= { reason: "dash_unclear", token: tok.text };
       else if (tok.unit && tok.unit !== foldText(metric.unit ?? "")) problem ??= { reason: "unreadable_number", token: tok.text };
       else if (tok.state === "scale_unsupported") problem ??= { reason: "scale_unsupported", token: tok.text };
+      else if (money) problem ??= money;
       else if (tok.percent && !metric.percent) problem ??= { reason: "percent_not_allowed", token: tok.text };
       else if (tok.value !== null && sameValue(tok.value, p.value)) {
         hit = j;
@@ -586,7 +668,7 @@ export function namedKeys(message: string, targets: readonly TargetName[]): Set<
 export function checkTypedNumbers(ctx: Pick<NumberCheckContext, "message" | "style" | "today" | "yearStart">, values: readonly number[], percentOk: boolean, unit?: string): boolean {
   if (ctx.message.length > MAX_MESSAGE_LENGTH) return false;
   const c: NumberCheckContext = { ...ctx, metrics: unit ? [{ key: "", names: [], percent: percentOk, unit }] : [] };
-  const free = crossRead(c, tokensOf(c, plainText(c.message)).tokens).filter((t) => t.state === "ok" && t.value !== null && (percentOk || !t.percent));
+  const free = crossRead(c, tokensOf(c, plainText(c.message)).tokens).filter((t) => t.state === "ok" && t.value !== null && (percentOk || !t.percent) && !moneyProblem(t, unit, c.metrics));
   return values.every((v) => {
     const i = free.findIndex((t) => sameValue(t.value as number, v));
     if (i !== -1) free.splice(i, 1);
