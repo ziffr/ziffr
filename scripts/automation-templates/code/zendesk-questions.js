@@ -1,5 +1,6 @@
 // Zendesk (search count): one question for each different count the jobs of "Pick periods" need; "Read totals" asks each as
-// GET /api/v2/search/count, so Zendesk does the counting and no ticket, text or name is ever read.
+// GET /api/v2/search/count, so for counts Zendesk does the counting and no ticket is read.
+// The hours to the first reply need the tickets themselves: "Reply pages" and "Read first replies" do that, after the count.
 // A Metric's figure text is data and never gets into a search query: a job carries only a figure name of this template's own table and,
 // for one group, an id that table checked as digits (it is checked again here, since a space starts another search condition).
 // Everything else in a query is fixed words and instants worked out from the days of the period helper.
@@ -35,6 +36,8 @@ const ASKS = {
   'tickets-open-high': { when: () => [...OPEN, 'priority:high', 'priority:urgent'] },
   'satisfaction-good': rating('good'),
   'satisfaction-bad': rating('bad'),
+  // "hours": the tickets counted are then read, and each one's hours to the first reply is a row of its own.
+  'first-reply-hours': { hours: true, when: (j) => during('created', j) },
 };
 const asked = new Map();
 const ask = (words) => {
@@ -61,7 +64,7 @@ for (const j of picked.jobs) {
     checks.push({ want: 'none', field, key: ask([...any, field + '<' + startOfDay(EARLY)]) });
     checks.push({ want: 'some', field, key: ask([...any, field + '>=' + startOfDay(EARLY)]) });
   }
-  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: ask([...scope, ...when]), seen: ask(any), checks });
+  jobs.push({ metric: j.metric, period: j.period, name: j.figure.name, note: j.note || '', ask: ask([...scope, ...when]), seen: ask(any), checks, ...(spec.hours ? { hours: true } : {}) });
 }
 if (asked.size === 0) return [{ json: { idle: true, key: 'idle', query: 'type:ticket created<2000-01-01', jobs } }];
 return [...asked.values()].map((q, i) => ({ json: i === 0 ? { ...q, jobs } : q }));
