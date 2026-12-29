@@ -14,7 +14,9 @@ describe("holding a listing for a person", () => {
   });
 
   it("takes an own Ziffr address as Ziffr", () => {
-    const own = flow([post("https://ziffr.acme.example/api")]);
+    // A send there is Ziffr's only with the installer's own sign-in.
+    const send = post("https://ziffr.acme.example/api");
+    const own = flow([{ ...send, parameters: { ...send.parameters, authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" } }]);
     expect(heldFlows([own]).held).toBe(true);
     expect(heldFlows([own], { ziffr: ["ziffr.acme.example"] }).held).toBe(false);
   });
