@@ -502,6 +502,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `declineBilling` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `cancelBillingOffer` (billing-owner.ts): Billing is the Owner's own act, with their own sign-in; a key must not change who pays (spec 0081, #1886)
 - `zapierBlocksFor` (feed-template-download.ts): the Zapier copy blocks are made by an Owner or Admin at the screen, as the n8n workflow below is (it can make a Feed and its key and puts the Feed among Submitters)
+- `feedFor` (feed-template-download.ts): the shared step of the template downloads and "Connect n8n"; the callers check the person
+- `planKitConnect` (kit-connect.ts): what "Connect n8n" asks, for an Owner or Admin at the screen
+- `connectKitFlow` (kit-connect.ts): an Owner or Admin makes a Feed and its key at the screen; the key is shown once, to a person, never to a program
 - `mailTemplateSteps` (template-steps-mail.ts): the email of a template's steps goes to the person's own address from the screen (an Owner or Admin; it changes nothing and holds no key)
 - `checkFeedSetup` (feed-check.ts): Check my setup is run by an Owner or Admin at the screen, on a Feed; it reads no value and sends nothing, and a pasted Feed Key must never travel through an API call that could be logged
 - `setFeedUpdateMode` (feeds.ts): how a Feed updates (State or Events) is set up by a person in Settings; the screen is Feed update modes ticket 8 (spec 0110)
