@@ -65,7 +65,7 @@ export async function waitingDeletions(actor: InstallationActor): Promise<Waitin
  * person an email that it was cancelled; a Workspace request emails the Workspace's Owners the same way (as its request and
  * reminder notices do). `emailed` says whether it went (a failed email never undoes the cancel). */
 export async function cancelWaitingDeletion(actor: InstallationActor, kind: unknown, id: unknown, transport?: MailTransport): Promise<{ emailed: boolean | null }> {
-  await actingAdmin(actor, { fresh: true });
+  await actingAdmin(actor);
   if (kind !== "person" && kind !== "workspace") throw new Refused("There is no such request any more.");
   if (typeof id !== "string" || id.length > 64 || !UUID.test(id)) throw new Refused("There is no such request any more.");
   const lapsed = new Date(Date.now() - RUN_LEASE_MINUTES * 60_000).toISOString();

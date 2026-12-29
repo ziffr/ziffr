@@ -5,7 +5,7 @@
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
-import { recordInstallationEvent, type InstallationActor, assertFreshInstallationAdmin } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { isAddress, mailBlockMarks } from "./mail";
 import { settingsInEffect } from "./settings-in-effect";
 import { refuseWayOutInShowcaseOnly, showcaseOnly } from "./showcase-switch";
@@ -150,7 +150,7 @@ async function blockWhatItNames(message: SnsMessage): Promise<boolean> {
 /** Lifts the Mail Block of one address. Installation Admins only; false when there was none. Where Amazon SES keeps a
  * suppression list of its own, the address has to leave that one too. */
 export async function liftMailBlock(actor: InstallationActor, address: unknown): Promise<boolean> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   const given = typeof address === "string" ? address.trim() : "";
   if (!isAddress(given)) throw new Error("Enter one email address.");
   const marks = mailBlockMarks(given);

@@ -1,7 +1,6 @@
 // The CI exchange against the real database (spec 0102 ticket 8b; GLOSSARY: Showcase Trust): a workflow whose token matches the Trust of
 // a Showcase gets a Showcase Key of 15 minutes for that Showcase and showcase:build only; every other case gets the one refusal, a
 // token or run is used once, the key goes with the Trust, and the reason is in the audit and never in the answer.
-import { SIGNED_IN } from "./test/db-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -121,9 +120,9 @@ describe("the CI exchange", () => {
     expect(error).not.toBeNull();
   });
   it("makes no key for a suspended Partner or after the Trust is ended, and none when it is switched off", async () => {
-    await suspendPartner({ personId: ctx.staff, ...SIGNED_IN }, ctx.A.id, true);
+    await suspendPartner({ personId: ctx.staff }, ctx.A.id, true);
     await refused(ask({ run_id: "40" }));
-    await suspendPartner({ personId: ctx.staff, ...SIGNED_IN }, ctx.A.id, false);
+    await suspendPartner({ personId: ctx.staff }, ctx.A.id, false);
     await setting("ZIFFR_SHOWCASE_OIDC", "false");
     await expect(ask({ run_id: "41" })).rejects.toBeInstanceOf(ShowcaseOidcOff);
     await setting("ZIFFR_SHOWCASE_OIDC", "true");

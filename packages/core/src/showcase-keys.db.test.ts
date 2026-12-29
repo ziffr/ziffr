@@ -2,7 +2,6 @@
 // secret shown once and never stored, ONE answer for every key that does not work, a key limited to one Showcase, another Partner's
 // Showcases out of reach, a key that stops with its maker's role, last used hourly, a key that makes no key, the wrong-key limit
 // per address, and what erasing a person does with the table.
-import { SIGNED_IN } from "./test/db-fixtures";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -34,7 +33,7 @@ beforeAll(async () => {
   await setting("ZIFFR_SHOWCASES", "true");
   await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
   await setting("ZIFFR_SHOWCASE_WRONG_KEYS_PER_HOUR", null);
-  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
+  staff = { personId: await person("Staff admin") };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, ben, cy, dee] = await Promise.all(["Ann", "Ben", "Cy", "Dee"].map(person));
   made.push(staff.personId, ann, ben, cy, dee);

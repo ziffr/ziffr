@@ -5,8 +5,7 @@ import "server-only";
 // as in the middleware, because a server action can be posted to any page's address.
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
-import { adminAddress, adminPagesHere, requestSide } from "@ziffr/core/admin-address";
-import { signInIsRecent } from "@ziffr/core/admin-session-rules";
+import { adminPagesHere, requestSide } from "@ziffr/core/admin-address";
 import { isInstallationAdmin, type InstallationActor } from "@ziffr/core/installation-admins";
 import { signedIn } from "./auth";
 import { sessionSignedInAt } from "./sign-in-time";
@@ -35,12 +34,6 @@ export async function installationActor(): Promise<InstallationActor | null> {
   return (await panelAnswersHere()) ? signedInActor() : null;
 }
 
-/** Whether the panel's pages must ask this session to sign in again. An Admin Address limits sessions to 8 hours itself;
- * without one nothing else would, and a weeks-old session would read Users, Workspaces and the audit. */
-export function needsSignInAgain(actor: InstallationActor): boolean {
-  return adminAddress().state !== "on" && !signInIsRecent(actor);
-}
-
 /** The Installation Admin a page of the panel is drawn for. Anyone signed out is sent to sign in and back to `path`;
  * anyone else, and any request away from the Admin Address, gets "not found". */
 export async function panelPageActor(path: string): Promise<InstallationActor> {
@@ -48,8 +41,6 @@ export async function panelPageActor(path: string): Promise<InstallationActor> {
   const actor = await signedInActor();
   if (!actor) redirect(`/login?next=${path}`);
   if (!(await isInstallationAdmin(actor))) notFound();
-  // The overview asks for a sign-in again and sends them back to `path`.
-  if (needsSignInAgain(actor)) redirect(`/installation?again=${encodeURIComponent(path)}`);
   return actor;
 }
 

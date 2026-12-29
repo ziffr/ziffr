@@ -5,7 +5,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
-import { workspace, SIGNED_IN } from "./test/db-fixtures";
+import { workspace } from "./test/db-fixtures";
 import { makeShowcaseKey, revokeShowcaseKey, showcaseKeyActor, type ShowcaseKeyAuth } from "./showcase-keys";
 import { enterPartnerScreen, issuePartnerSignIn, leavePartnerScreen, makeOwnPartnerSignIn, partnerSessionActor, partnerSessionOf } from "./showcase-partner-signin";
 import { addPartnerPerson, createPartner, removePartnerPerson, suspendPartner, type ShowcaseServiceActor } from "./showcase-service";
@@ -33,7 +33,7 @@ beforeAll(async () => {
   for (const n of ["ZIFFR_SHOWCASES", "ZIFFR_SHOWCASE_PARTNERS"]) saved[n] = ((await db().from("installation_settings").select("value").eq("name", n).maybeSingle()).data?.value as string | undefined) ?? null;
   await setting("ZIFFR_SHOWCASES", "true");
   await setting("ZIFFR_SHOWCASE_PARTNERS", "true");
-  staff = { personId: await person("Staff admin"), ...SIGNED_IN };
+  staff = { personId: await person("Staff admin") };
   await must(db().from("installation_admins").insert({ person_id: staff.personId }));
   [ann, ben, cy, dee] = await Promise.all(["Ann", "Ben", "Cy", "Dee"].map((n) => person(n)));
   made.push(staff.personId, ann, ben, cy, dee);

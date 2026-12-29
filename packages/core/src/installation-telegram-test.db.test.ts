@@ -12,7 +12,7 @@ import { receiveTelegramUpdate } from "./telegram-inbound";
 import { linkTelegramByCode, startTelegramLink } from "./telegram-people";
 import { sendWaitingTelegram } from "./telegram-send";
 import { fakeTelegram } from "./test/fake-telegram";
-import { workspace, SIGNED_IN } from "./test/db-fixtures";
+import { workspace } from "./test/db-fixtures";
 
 let savedAdmins: Record<string, unknown>[] = [];
 const cleanups: (() => Promise<void>)[] = [];
@@ -56,7 +56,7 @@ async function person(claim = true) {
     await prepareSetupCode({ fresh: true }, (c) => { code = c; });
     await claimInstallation({ personId: pid }, code);
   }
-  return { personId: pid, ...SIGNED_IN };
+  return { personId: pid };
 }
 
 /** A text message from `user` in their private chat, replying to message `to` when given. */

@@ -532,7 +532,7 @@ async function slackSaved(newSigningSecret: boolean): Promise<SaveOutcome> {
 /** Asks Telegram about the bot in effect, registers the webhook again, and says how it stands, for an Installation
  * Admin: the bot's name, where Telegram sends answers, and Telegram's last delivery error, if any. */
 export async function checkTelegram(actor: InstallationActor): Promise<{ message: string; ok: boolean }> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   const settings = await settingsInEffect();
   const token = telegramToken(settings);
   if (!token) return { ok: false, message: "No bot token is set." };
@@ -560,7 +560,7 @@ export async function checkTelegram(actor: InstallationActor): Promise<{ message
  * where it went. Never to another address, at most TEST_EMAILS_PER_HOUR an hour each. A failure gives one of the
  * TEST_EMAIL_ERRORS, never the server's own code or words. */
 export async function sendTestEmail(actor: InstallationActor, transport?: MailTransport): Promise<{ to: string }> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   const settings = await settingsInEffect();
   if (!settings.ZIFFR_SMTP_URL) throw new Error("Set the mail server first.");
   if (!mailEnabled(settings)) throw new Error("Set a sender that is one email address (and ZIFFR_SITE_URL on the server) first.");

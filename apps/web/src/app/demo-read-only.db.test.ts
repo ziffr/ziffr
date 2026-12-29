@@ -102,7 +102,6 @@ const CASES: Record<string, Case> = {
   "auth-actions:signInAgainForStructure": { outside: "signs an Organisation Admin out to sign in again before the structure view of Where used; the demo offers none" },
   "auth-actions:signInAgainForMyData": { outside: "signs the person out to sign in again before downloading their data; the demo offers no download" },
   "auth-actions:signInAgainForServer": { outside: "signs the person out to sign in again before the Server section; the demo has none" },
-  "auth-actions:signInAgainForInstallation": { outside: "signs the person out to sign in again before the Installation pages; the demo has none" },
   "auth-actions:signInAgainForFeedProposal": { outside: "signs the person out to sign in again before confirming a Feed Proposal; the demo has none" },
   "auth-actions:signInAsInvited": { outside: "signs out from an invitation page to sign in as the invited address; the demo has no invitation pages" },
   "auth-actions:takeInvitedAddress": { outside: "fills the sign-in form after signing out from an invitation page; the demo has no invitation pages" },

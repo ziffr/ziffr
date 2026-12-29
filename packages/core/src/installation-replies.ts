@@ -8,7 +8,7 @@ import { resolveMx } from "node:dns/promises";
 import { showcaseOnly } from "./showcase-switch";
 import { db } from "./db";
 import type { InboundEmail } from "./inbound-email";
-import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor, assertFreshInstallationAdmin } from "./installation-admins";
+import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
 import { saveInstallationSettings } from "./installation-settings";
 import { composed, forwardEnabled, isAddress, replyAddress, smtpTransportWith, type MailTransport } from "./mail";
@@ -63,7 +63,7 @@ export async function inboundMx(actor: InstallationActor, lookup: (domain: strin
 /** Starts a test: emails the admin's own proven address with a reply address of the test's own, through the mail
  * settings in effect. At most REPLY_TESTS_PER_HOUR an hour; a new test ends the one before. */
 export async function startReplyTest(actor: InstallationActor, transport?: MailTransport): Promise<{ to: string }> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   const settings = await settingsInEffect();
   if (!forwardEnabled(settings)) throw new Error("Set up mail, the domain for replies and the signing secret first.");
   const { data: me } = await db().from("profiles").select("email").eq("id", actor.personId).maybeSingle();

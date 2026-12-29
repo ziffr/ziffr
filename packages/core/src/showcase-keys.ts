@@ -10,7 +10,7 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { Refused } from "./actor";
 import { db } from "./db";
-import { auditWords, isInstallationAdmin, recordInstallationEvent, recordServiceEvent, assertFreshInstallationAdmin } from "./installation-admins";
+import { auditWords, isInstallationAdmin, recordInstallationEvent, recordServiceEvent, assertInstallationAdmin } from "./installation-admins";
 import { ShowcaseNotFound, resolveShowcaseActor, showcaseGate, type ShowcaseRole, type ShowcaseServiceActor } from "./showcase-service";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { personBlocked } from "./user-block";
@@ -135,17 +135,13 @@ export async function revokeShowcaseKey(actor: ShowcaseServiceActor, id: string)
   if (typeof id !== "string" || !UUID.test(id) || typeof actor?.personId !== "string" || !actor.personId) throw new Refused(NO_SUCH_KEY);
   const { data: key } = await db().from("showcase_keys").select("id, partner_id, person_id, prefix, showcase_partners(slug)").eq("id", id).maybeSingle();
   if (!key) throw new Refused(NO_SUCH_KEY);
-  let allowed = false;
-  if (typeof actor.partnerId === "string" && actor.partnerId === key.partner_id) {
+  let allowed = (await isInstallationAdmin(actor)) && (await assertInstallationAdmin(actor).then(() => true, () => false));
+  if (!allowed && typeof actor.partnerId === "string" && actor.partnerId === key.partner_id) {
     const { data: held } = await db().from("showcase_partner_people").select("role").eq("partner_id", key.partner_id).eq("person_id", actor.personId);
     const mine = new Set((held ?? []).map((r) => r.role as ShowcaseRole));
     allowed = mine.has("admin") || (key.person_id === actor.personId && mine.size > 0);
   }
-  if (!allowed) {
-    // As an Installation Admin and nothing else: this needs a recent sign-in.
-    if (!(await isInstallationAdmin(actor))) throw new Refused(NO_SUCH_KEY);
-    await assertFreshInstallationAdmin(actor);
-  }
+  if (!allowed) throw new Refused(NO_SUCH_KEY);
   await endKey(actor.personId, id, `${(key.showcase_partners as unknown as { slug: string } | null)?.slug ?? "?"}/${key.prefix}`);
 }
 

@@ -107,11 +107,8 @@ describe("approving", () => {
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
   });
   it("is refused for anyone who is not an Installation Admin, and changes nothing", async () => {
-    const { admin, sender, send } = await setup();
+    const { sender, send } = await setup();
     const made = await send();
-    // An Installation Admin with an old sign-in decides nothing.
-    await expect(approveFeedback({ personId: admin.personId }, made.id)).rejects.toThrow(/sign in again/);
-    await expect(rejectFeedback({ personId: admin.personId }, made.id, "no")).rejects.toThrow(/sign in again/);
     await expect(approveFeedback({ personId: sender.personId }, made.id)).rejects.toBeInstanceOf(Forbidden);
     await expect(rejectFeedback({ personId: sender.personId }, made.id, "no")).rejects.toBeInstanceOf(Forbidden);
     expect((await row(made.id)).status).toBe("waiting_for_review");

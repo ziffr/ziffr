@@ -7,9 +7,8 @@
 // kind is decided by the bytes (the core sniffs a zip), never by its name or type, and the Partner's id and the Showcase name from
 // the form are requests the core checks again. What comes back is the kit's own sentences as data: the page shows them as text.
 import { Refused } from "@ziffr/core/actor";
-import { StaleSignIn } from "@ziffr/core/installation-admins";
 import { checkShowcaseBundle, SHOWCASE_BODY_BYTES, type BundleCheck } from "@ziffr/core/showcase-api";
-import { ShowcaseNotFound, assertShowcaseChangeIsRecent } from "@ziffr/core/showcase-service";
+import { ShowcaseNotFound } from "@ziffr/core/showcase-service";
 import { ShowcaseRefused } from "@ziffr/core/showcase-switch";
 import { admitShowcaseSessionCheck, getShowcaseJob, queueShowcaseJob, uploadShowcase, type ShowcaseJobView } from "@ziffr/core/showcase-upload";
 import { partnerActor } from "@/lib/showcase-partner";
@@ -37,7 +36,7 @@ function linesOf(check: BundleCheck): Pick<UploadState, "lines" | "more"> {
 
 /** The refusals the core words for people; anything else is told as "went wrong", never with its text. */
 function plain(e: unknown): string {
-  if (e instanceof Refused || e instanceof StaleSignIn || e instanceof ShowcaseRefused || e instanceof ShowcaseNotFound) return e.message;
+  if (e instanceof Refused || e instanceof ShowcaseRefused || e instanceof ShowcaseNotFound) return e.message;
   return "That did not work. Try again in a moment.";
 }
 
@@ -52,7 +51,6 @@ export async function uploadShowcaseAction(_: UploadState, fd: FormData): Promis
   if (file.size > BROWSER_UPLOAD_BYTES) return { error: "That file is too big for the browser (3.9 MB). Send it with the Showcase command, which takes up to 5 MB." };
   if (intent !== "check" && intent !== "build") return { error: "Choose Check or Check and build." };
   try {
-    if (intent === "build") await assertShowcaseChangeIsRecent(actor);
     // A check costs a compile and has no key to count it: one limit an hour per person, before the file is read.
     if (intent === "check") await admitShowcaseSessionCheck(actor);
     const bytes = new Uint8Array(await file.arrayBuffer());

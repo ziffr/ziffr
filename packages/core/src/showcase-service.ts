@@ -9,7 +9,7 @@
 // in front; nothing here calls the Runner. The three tables are service-role only (see the migration).
 import { Refused } from "./actor";
 import { db } from "./db";
-import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor, assertFreshInstallationAdmin } from "./installation-admins";
+import { assertInstallationAdmin, isInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { ShowcaseRefused, showcasesAreOn } from "./showcase-switch";
 import { deleteVisitLog } from "./showcase-visit";
 
@@ -78,17 +78,6 @@ export async function partnersAreHosted(): Promise<boolean> {
 async function installationAdminHere(actor: ShowcaseServiceActor): Promise<boolean> {
   if (actor.viaKey) return isInstallationAdmin(actor);
   return assertInstallationAdmin(actor).then(() => true, () => false);
-}
-
-/** For a change made on a web screen: a person who may make it only as an Installation Admin needs a recent sign-in (StaleSignIn).
- * A Partner's own people are not asked. The screen asks, not `gate`, because the operator's commands reach the gate with no session. */
-export async function assertShowcaseChangeIsRecent(actor: ShowcaseServiceActor): Promise<void> {
-  if (actor.viaKey || !(await isInstallationAdmin(actor))) return;
-  if ((await partnersAreHosted()) && typeof actor.partnerId === "string" && UUID.test(actor.partnerId)) {
-    const { data: held } = await db().from("showcase_partner_people").select("role").eq("partner_id", actor.partnerId).eq("person_id", actor.personId);
-    if (held?.length) return;
-  }
-  await assertFreshInstallationAdmin(actor);
 }
 
 async function switchedOn(): Promise<void> {
@@ -168,7 +157,7 @@ function checkedName(name: unknown): string {
 export async function createPartner(actor: InstallationActor, input: { slug: string; name: string; maxShowcases?: number; adminPersonId?: string }): Promise<ShowcasePartner> {
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   const partner = await insertPartner(input, actor.personId);
   await recordInstallationEvent(actor.personId, "showcase.partner_made", input.slug);
   return partner;
@@ -205,7 +194,7 @@ function plainRefusal(error: { message?: string } | null | undefined): string | 
 async function assertPartnerAdmin(actor: InstallationActor, partnerId: string): Promise<void> {
   if ((actor as { viaKey?: unknown } | null)?.viaKey) throw new Refused("A key does not manage Partners.");
   await switchedOn();
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   if (typeof partnerId !== "string" || !UUID.test(partnerId)) throw new Refused("No such Partner.");
 }
 
