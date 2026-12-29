@@ -5,6 +5,7 @@
 import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { settingsInEffectStrict } from "./settings-in-effect";
+import { showcaseOnly } from "./showcase-switch";
 
 /** The one address contacted. It answers with a redirect to the newest release's page, whose address ends in its version. */
 export const LATEST_RELEASE_URL = "https://github.com/ziffr/ziffr/releases/latest";
@@ -79,6 +80,8 @@ export function latestRelease(ask: typeof fetch = fetch, now = Date.now()): { la
 export async function availableUpdate(env: Record<string, string | undefined> = process.env, ask: typeof fetch = fetch): Promise<{ latest: string; running: string } | null> {
   const running = env.ZIFFR_VERSION?.trim();
   if (!running || !VERSION.test(running)) return null;
+  // A Showcase-only Installation calls nothing outside (spec 0101).
+  if (showcaseOnly(env)) return null;
   try {
     // Strict: when the switch cannot be read it may be off, so GitHub is not asked.
     if (hostedByCloud(env) || !updateCheckChosenOn(await settingsInEffectStrict(env))) return null;

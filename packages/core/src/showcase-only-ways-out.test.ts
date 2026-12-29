@@ -37,6 +37,7 @@ const BROWSER = via("runs in the browser and calls Ziffr itself, never an addres
 
 const KEPT_BY: Record<string, How> = {
   // The locks: each asks the switch before anything is built or sent.
+  "packages/core/src/update-check.ts": lock("availableUpdate returns before the question to GitHub"),
   "packages/core/src/mail.ts": lock("mailEnabled is false, so a Delivery starts in the Outbox and sendMail says email is not set up; the SMTP transport refuses too"),
   "packages/core/src/slack-api.ts": lock("callSlack refuses before the request"),
   "packages/core/src/telegram-api.ts": lock("callTelegram refuses before the request"),
