@@ -16,7 +16,7 @@ export function ValueNoteText({ note, metric, numberStyle, clamp, className }: N
     <div className={cn("border-l-2 border-[var(--border)] pl-3 text-sm [overflow-wrap:anywhere]", className)}>
       <p className={cn("whitespace-pre-wrap", clamp && "line-clamp-3")}>{note.words}</p>
       <p className="mt-0.5 text-xs text-muted-foreground">
-        Note by {note.author}, {/* The server and the browser may stand on two sides of midnight. */}
+        {note.author ? `Note by ${note.author}, ` : "Note, "}{/* The server and the browser may stand on two sides of midnight. */}
         <time dateTime={note.at} suppressHydrationWarning>{formatDate(new Date(note.at))}</time>
         {note.correctedBy && <>, corrected by {note.correctedBy}</>}
         {note.addedLater && <>, added later</>}

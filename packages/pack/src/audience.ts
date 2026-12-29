@@ -45,10 +45,12 @@ export const AUDIENCE_PARTS = ["industries", "functions", "segments", "employeeB
 /** One part of an audience. */
 export type AudiencePart = (typeof AUDIENCE_PARTS)[number];
 
-/** The parts a publisher answers before publishing (spec 0140): each names values, or says it fits any. */
+/** The parts people filter Starter Kits by (spec 0140): each names values, or says it fits any. */
 export const CLASSIFYING_PARTS = ["functions", "industries", "employeeBands", "segments"] as const;
 /** One part of CLASSIFYING_PARTS. */
 export type ClassifyingPart = (typeof CLASSIFYING_PARTS)[number];
+/** The parts a publisher must answer before publishing. A file may still name the others, and keeps them. */
+export const ASKED_PARTS = ["functions", "industries"] as const satisfies readonly ClassifyingPart[];
 /** The words for each, as a refusal names them. */
 export const CLASSIFYING_LABELS: Record<ClassifyingPart, string> = { functions: "Business Function", industries: "Industry", employeeBands: "Company size", segments: "Kind of customer" };
 /** The oldest Ziffr that reads `any` in an audience. */
@@ -128,9 +130,9 @@ export function knownAudience(value: unknown): PackAudience | undefined {
   return kept.length || any.length ? ({ ...Object.fromEntries(kept), ...(any.length ? { any } : {}) } as PackAudience) : undefined;
 }
 
-/** The classifying parts an audience does not answer. Publishing is refused while there is one; installing never is. */
+/** The asked parts an audience does not answer. Publishing is refused while there is one; installing never is. */
 export function unclassifiedParts(audience: PackAudience | undefined): ClassifyingPart[] {
-  return CLASSIFYING_PARTS.filter((p) => !audience?.[p]?.length && !audience?.any?.includes(p));
+  return ASKED_PARTS.filter((p) => !audience?.[p]?.length && !audience?.any?.includes(p));
 }
 
 /** Why a file may not be published, or null. The one rule for Ziffr, the Marketplace's upload check and a creator's own

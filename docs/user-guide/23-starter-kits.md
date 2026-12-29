@@ -434,7 +434,7 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
-**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; in the app people [filter](#browse-starter-kits) by Business function and Industry. Until then the step says so and the publish button stays off.
+**Whom it is for** is at the top of the Publish step. For **Business Function** and **Industry**, tick one or more values or **Any**, then **Save**. Both need an answer; in the app people [filter](#browse-starter-kits) by them. Until then the step says so and the publish button stays off.
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.

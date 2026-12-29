@@ -18,9 +18,9 @@ export async function listViewLinks(type: "dashboard" | "deck", id: number) {
 }
 
 /** Makes a View Link; returns its token. */
-export async function createViewLink(type: "dashboard" | "deck", id: number, input: { label: string; expires: string; frozen: boolean; snapshotId?: number | null; showNames?: boolean }) {
+export async function createViewLink(type: "dashboard" | "deck", id: number, input: { label: string; expires: string; frozen: boolean; snapshotId?: number | null; showNames?: boolean; showNotes?: boolean }) {
   return attempt(async () => {
-    const token = await links.createViewLink(await currentActor(), type, Number(id), { label: String(input?.label ?? ""), expires: String(input?.expires ?? ""), frozen: Boolean(input?.frozen), snapshotId: input?.snapshotId === null || input?.snapshotId === undefined ? null : Number(input.snapshotId), showNames: input?.showNames === true });
+    const token = await links.createViewLink(await currentActor(), type, Number(id), { label: String(input?.label ?? ""), expires: String(input?.expires ?? ""), frozen: Boolean(input?.frozen), snapshotId: input?.snapshotId === null || input?.snapshotId === undefined ? null : Number(input.snapshotId), showNames: input?.showNames === true, showNotes: input?.showNotes === true });
     revalidatePath("/", "layout");
     return token;
   });
@@ -75,6 +75,14 @@ export async function fixListsForLink(dashboardId: number, confirmReveal?: boole
 export async function setViewLinkNames(linkId: number, showNames: boolean) {
   return attempt(async () => {
     await links.setViewLinkNames(await currentActor(), Number(linkId), showNames === true);
+    revalidatePath("/", "layout");
+  });
+}
+
+/** Switches whether a View Link shows Value Notes (spec 0064). */
+export async function setViewLinkNotes(linkId: number, showNotes: boolean) {
+  return attempt(async () => {
+    await links.setViewLinkNotes(await currentActor(), Number(linkId), showNotes === true);
     revalidatePath("/", "layout");
   });
 }
