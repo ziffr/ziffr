@@ -16,12 +16,14 @@ import { createDashboard, dashboardRole, MAX_INTRO, placeWidget, removeWidget, s
 import { db } from "./db";
 import { fontSet } from "./font-sets";
 import { openOne, openRows } from "./sealed-columns";
+import { sendStep } from "./send-snapshot";
 import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
+import { openWorkflowRows } from "./workflow-rows";
 import { workspaceToday } from "./workspace-clock";
-import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
+import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate, Workflow } from "./types";
 
 /** How a dashboard looks and takes its Snapshots: its Theme (by name, the way it is matched across installations) and Font Set, null for the team default, and how often a Snapshot is taken by itself (null: never). */
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: string | null; snapshot_wait_days: number };
@@ -105,7 +107,19 @@ async function shownOutside(ws: string, dashboardId: number): Promise<boolean> {
     db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("snapshot_dashboard_id", dashboardId),
   ]);
   if (links.error || board.error || mail.error) throw new Error("The dashboard could not be checked.");
-  return Boolean(links.count || board.data?.snapshot_every || mail.count);
+  return Boolean(links.count || board.data?.snapshot_every || mail.count) || sentByWorkflow(ws, dashboardId);
+}
+
+/** Whether a Workflow's Send Snapshot step names this dashboard, sent yet or not; unreadable Workflows count as yes. */
+async function sentByWorkflow(ws: string, dashboardId: number): Promise<boolean> {
+  try {
+    const { data, error } = await db().from("workflows").select("id, config").eq("workspace_id", ws);
+    if (error) return true;
+    const flows = (await openWorkflowRows(ws, data)) as unknown as Pick<Workflow, "config">[];
+    return flows.some((f) => sendStep(f.config)?.dashboardId === dashboardId);
+  } catch {
+    return true;
+  }
 }
 
 /** Whether the call is an assistant's: said to be one, or a key that is not a program's (an unreadable row counts). */
@@ -118,7 +132,7 @@ async function isAssistants(actor: KeyActor, assistant: boolean | undefined): Pr
 export type KeyCall = { assistant?: boolean };
 
 /** The one guard for words: an assistant does not write them onto a dashboard that is shown outside (a View Link,
- * automatic Snapshots, a mailed Snapshot). Call it wherever a key's call would put words on a dashboard. */
+ * automatic Snapshots, a mailed Snapshot, a Workflow that sends its Snapshot). Call it wherever a key's call would put words on a dashboard. */
 export async function assertMayWriteWords(actor: KeyActor, dashboardId: number, words: boolean, call: KeyCall): Promise<void> {
   if (!words || !(await isAssistants(actor, call.assistant)) || !(await shownOutside(actor.workspaceId, dashboardId))) return;
   throw new Unusable("This dashboard is shown outside Ziffr (a View Link or Snapshots), so an assistant does not write words on it. Write them in Ziffr.");
