@@ -107,7 +107,9 @@ describe("the Goal tile's note in a Snapshot", () => {
       await db().from("value_notes").update({ words: null, erased_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", entry.noteId!);
       const noNote = { ...rest }; delete noNote.note;
       expect((await call(withEntry(noNote))).error).not.toBeNull();
-      expect((await call(withEntry({ ...rest, note: null }))).error).toBeNull();
+      // The kept Value Notes go in the same write: an erased one's words are in neither place afterwards.
+      const emptied = withEntry({ ...rest, note: null });
+      expect((await call({ ...emptied, data: { ...emptied.data, notes: { [key]: { "2026-10-01": [] } } } })).error).toBeNull();
       expect(JSON.stringify((await db().from("dashboard_snapshots").select("frozen").eq("id", id).single()).data)).not.toContain("Secret words");
     } finally { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; }
   });
@@ -159,7 +161,7 @@ describe("the Goal tile's note in a Snapshot", () => {
     // The erase marks the note and scrubs the copies that exist; this copy was written from a read before the mark, so it still holds the words.
     await db().from("value_notes").update({ words: null, erased_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", note.id);
     expect((await goalOf(t.owner, id, t.rating.id))?.note).toBe("Racing words.");
-    await scrubErasedGoalWords(t.w.id, { [t.rating.id]: { note: "Racing words.", period: "2026-10-01", noteId: note.id } });
+    await scrubErasedGoalWords(t.w.id, { goals: { [t.rating.id]: { note: "Racing words.", period: "2026-10-01", noteId: note.id } } });
     expect((await goalOf(t.owner, id, t.rating.id))?.note).toBeNull();
   });
 

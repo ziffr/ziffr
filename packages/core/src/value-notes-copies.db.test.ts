@@ -17,17 +17,17 @@ const effects = { recordCreated: async () => undefined, promptSubmitter: async (
 const today = { today: "2026-12-10" };
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 
-async function setup() {
+async function setup(template = "line") {
   const w = await workspace();
   cleanups.push(w.cleanup);
   const sara = await w.person("owner"); const ann = await w.person("member");
   const owner = w.actor(sara);
-  const metric = await createMetric(owner, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
+  const metric = await createMetric(owner, { name: "Mood" } as never, effects);
   await w.share(metric.id, ann);
   const code = await w.token(metric.id, ann);
   const send = (value: number, period: string, valueNote: string) => submitValue({ source: "api", sender: code, text: String(value), value: { value }, period, valueNote, workspaceId: w.id });
   const dash = await createDashboard(owner, "Mood board");
-  await placeWidget(owner, dash, { type: "spec", template: "goal" as never, metricIds: [metric.id] });
+  await placeWidget(owner, dash, { type: "spec", template: template as never, metricIds: [metric.id] });
   await share(owner, "dashboard", dash, ann, "viewer");
   await send(3, "2026-09-01", "September words.");
   await send(4, "2026-10-01", "October words.");
