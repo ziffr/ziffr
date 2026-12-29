@@ -88,7 +88,7 @@ The template expects three columns named `metric`, `value` and `period`. You add
 | Point | What to know |
 |---|---|
 | Rows | At most 500 are sent in one run; the rest are skipped. Start a new response sheet when the old one is full. |
-| Rows stay in the sheet | Each run sends them again. A past period that already has a value keeps it. For the current period, a Feed that updates as State counts the same figure once and refuses a changed one for a Metric that adds up or keeps all values: use a Metric that takes the latest value, and keep to one answer per period. |
+| Rows stay in the sheet | Each run sends them again. A past period that already has a value keeps it. For the current period, a Feed that updates as State counts the same figure once; a changed figure takes the place of the one this Feed sent before, also for a Metric whose values add up or are all kept. Other people's values stay. Keep to one answer per period. |
 | Who can send | Anyone who can fill in the form can send a number to your Metric. Limit the form to the right people, for example your organisation's accounts. |
 | Who can change | Anyone who can edit the response sheet can change a value. Share it as you would share the numbers. |
 | Changing the form | You may rename questions, but if you add, remove or reorder them, check the helper formulas. |
