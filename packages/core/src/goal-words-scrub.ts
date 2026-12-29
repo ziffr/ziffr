@@ -32,6 +32,8 @@ function emptied<T extends Kept>(kept: T, metricId: number, noteId: number): T |
 type Kind = "dashboard_snapshots" | "view_links";
 type Stored = { id: number; frozen: Kept };
 const ATTEMPTS = 4;
+// The most note ids one request names.
+const PER_REQUEST = 100;
 const INCOMPLETE = "The note's words could not be deleted from every copy.";
 
 /** Empties the note's words in one stored copy, read again and retried (a few times) when the row changed meanwhile or the database refused
@@ -138,8 +140,12 @@ async function scrubErased(workspaceId: string, { goals, notes }: Pick<CanvasDat
     ...Object.entries(notes ?? {}).flatMap(([metricId, periods]) => Object.values(periods).flat().map((n) => [Number(metricId), n.id] as const)),
   ];
   if (!held.length) return;
-  const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", held.map(([, id]) => id));
-  if (error) throw new Error("The note's words could not be checked.");
-  const erased = new Set((data ?? []).filter((r) => r.erased_at).map((r) => r.id as number));
+  // In chunks: the ids travel in the request's address, which has a limit, and a copy may keep many notes.
+  const erased = new Set<number>();
+  for (let from = 0; from < held.length; from += PER_REQUEST) {
+    const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", held.slice(from, from + PER_REQUEST).map(([, id]) => id));
+    if (error) throw new Error("The note's words could not be checked.");
+    for (const r of data ?? []) if (r.erased_at) erased.add(r.id as number);
+  }
   for (const [metricId, id] of held) if (erased.has(id)) await scrubGoalWords(workspaceId, metricId, id);
 }

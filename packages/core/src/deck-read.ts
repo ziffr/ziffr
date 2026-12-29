@@ -10,6 +10,7 @@ import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { slidesForRecipient } from "./deck-mail-recipient";
+import { latestPoint } from "./deck-drawing/slides/listed";
 import { cutSlide, isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
 import { lateForSections } from "./section-late";
 import { partIsCut, partIsSection, readKeptSlides, type KeptDrawn } from "./deck-kept-slides";
@@ -55,7 +56,7 @@ const pick = <T>(record: Record<number, T>, ids: ReadonlySet<number>): Record<nu
 /** The person's data cut to the Metrics of the slides they are sent (rule 3): their numbers and the Theme, and nobody's
  * name, nothing to act on and nothing to place. Descriptions and Calculation Notes stay: the definitions slide shows
  * them to people inside the Workspace. */
-function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | null): CanvasData {
+function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | null, noted: ReadonlySet<number> = new Set()): CanvasData {
   const metrics = full.metrics.filter((m) => ids.has(m.id));
   const slugs = new Set(metrics.map((m) => m.slug));
   const series = Object.fromEntries(Object.entries(full.series).filter(([slug]) => slugs.has(slug)));
@@ -94,8 +95,18 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     numberStyle: full.numberStyle,
     attainmentMethod: full.attainmentMethod,
     ...(full.plan ? { plan: full.plan } : {}),
+    ...(full.notes ? notesSent(full.notes, noted) : {}),
   };
 }
+
+/** The notes of the Metrics whose table slide shows them, as a reader gets them: the words for the column, without the note's id or who wrote it (rule 3). */
+function notesSent(notes: NonNullable<CanvasData["notes"]>, noted: ReadonlySet<number>): Pick<CanvasData, "notes"> {
+  const sent = Object.entries(pick(notes, noted)).map(([id, periods]) => [id, Object.fromEntries(Object.entries(periods).map(([period, rows]) => [period, rows.map((n) => ({ id: 0, words: n.words, author: "", correctedBy: null, at: "", addedLater: false, writtenWhenItShowed: null }))]))]);
+  return sent.length ? { notes: Object.fromEntries(sent) } : {};
+}
+
+/** The Metrics of the table slides with "What is behind it" switched on. */
+const notedOn = (slides: readonly DeckDescription["slides"][number][]) => new Set(slides.flatMap((s) => (s.type === "table" && (s.options as { notes?: boolean }).notes ? s.metrics : [])));
 
 /** The Offered Metrics the slides list, as their own block (spec 0100 decision 3): never merged into `data`, which stays the Workspace's
  * own Metrics. Only the drawing lays it over. For a Guest (beyond members) the words meant for people inside are cut, as on every link. */
@@ -123,12 +134,14 @@ function missingOn(missing: MissingShown | null, metrics: readonly number[]): Mi
   return missing && lines.length ? { at: missing.at, lines } : null;
 }
 
-/** Puts on a deck's data the current notes its table slides with "What is behind it" show, as `actor` reads them. */
+/** Puts on a deck's data the note its table slides with "What is behind it" show: of each Metric the newest one of the shown (latest) period, as `actor` reads it. */
 export async function withSlideNotes(actor: Actor, slides: readonly DeckDescription["slides"][number][], data: CanvasData): Promise<void> {
-  const ids = new Set(slides.flatMap((s) => (s.type === "table" && (s.options as { notes?: boolean }).notes ? s.metrics : [])));
+  const ids = notedOn(slides);
   if (!ids.size) return;
-  const notes = await captureNotes(actor, data.metrics.filter((m) => ids.has(m.id)), data.series);
-  if (notes) data.notes = notes;
+  const metrics = data.metrics.filter((m) => ids.has(m.id));
+  const shown = Object.fromEntries(metrics.map((m) => { const point = latestPoint(m, data); return [m.slug, point ? [point] : []]; }));
+  const notes = await captureNotes(actor, metrics, shown);
+  if (notes) data.notes = Object.fromEntries(Object.entries(notes).map(([id, periods]) => [id, Object.fromEntries(Object.entries(periods).map(([period, rows]) => [period, rows.slice(0, 1)]))]));
 }
 
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
@@ -182,13 +195,13 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
-    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined, ...(opts.mailTo === undefined ? {} : { notes: undefined }) } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
+    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
     deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
-    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId), fontPick, full.teamFontSet),
+    data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId, notedOn(slides)), fontPick, full.teamFontSet),
     ...(offered ? { offered } : {}),
     leftOut: missing.length,
     ...(withheld ? { keptFromRecipient: withheld } : {}),

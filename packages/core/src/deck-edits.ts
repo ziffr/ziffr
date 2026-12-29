@@ -10,7 +10,7 @@ import { canBeChart, canBeTable } from "./deck-drawing/chart-form";
 export type DeckChange = {
   design?: DeckDesign;
   emphasis?: DeckEmphasis;
-  slides?: ({ id: string; hidden?: boolean; headline?: string | null; answers?: { question: string; text: string }[] } & SlideChartChange)[];
+  slides?: ({ id: string; hidden?: boolean; headline?: string | null; answers?: { question: string; text: string }[]; notes?: boolean } & SlideChartChange)[];
 };
 
 /** What a form changes of the chart on a chart or summary slide, or of a plain table. The form "table" makes a chart

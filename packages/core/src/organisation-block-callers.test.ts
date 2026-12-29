@@ -76,6 +76,7 @@ const ACTS_WITHOUT_ASKING: Record<string, string> = {
   "packages/core/src/analyses-plan.ts": "nobody is acting: it reads what the Workspace's plan includes (the same for every viewer), from the Workspace id only",
   "packages/core/src/deliveries.ts": "nobody is acting: deliverPrompt sends a Prompt for a Rating and reads only whether the Workspace's plan includes Ratings (the same for every viewer), from the Workspace id only; who may be asked is decided before it runs",
   "packages/core/src/rating-values.ts": "nobody is acting: it reads whether the Workspace's plan includes Ratings (the same for every viewer), from the Workspace id only",
+  "packages/core/src/view-links.ts": "nobody is acting: a View Link reads the Value Notes it may show as the object's owner or the link's maker; whether the link lives is decided by the link (spec 0114 line 110)",
   "packages/core/src/demo-role-packs.ts": "the demo's own people; the demo is never in an Organisation",
   "packages/core/src/offered-beyond.ts": "nobody is acting: it reads an Offer for a View Link, Snapshot link or Deck share as its maker; whether the link lives is decided by the link; kept by spec 0114 line 110 (a blocked maker's View Links stay by design; Owners can revoke)",
   "packages/core/src/organisation-import.ts": "makes Offers between Workspaces the import has just made for the importer",
