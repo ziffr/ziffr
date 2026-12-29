@@ -121,18 +121,15 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
   },
 };
 
+const finance = PRACTICE_SECTION_PLACES["Finance monthly"]!;
+/** How far up the rows below move without the added cards. */
+const up = (y: number) => (y < 11 ? y : y - 18);
+
 /** The places of dashboards that have had cards added since: an older copy still holds only the earlier cards. */
 export const PRACTICE_EARLIER_PLACES: typeof PRACTICE_SECTION_PLACES = {
   "Finance monthly": {
-    sections: [["Result", 0], ["Cash and costs", 11]],
-    cards: [
-      ["number", "Revenue", 0, 1, 4, 4],
-      ["gauge", "Gross margin", 4, 1, 4, 4],
-      ["number", "Net result", 8, 1, 4, 4],
-      ["line", "Revenue", 0, 5, 12, 6],
-      ["number", "Cash balance", 0, 12, 6, 4],
-      ["number", "Overdue invoices", 6, 12, 6, 4],
-      ["bars", "Operating costs", 0, 16, 12, 6],
-    ],
+    sections: finance.sections.map(([title, y]) => [title, up(y)] as const),
+    cards: finance.cards.filter(([template]) => !["variance-table", "streak", "running-total"].includes(template))
+      .map(([template, metric, x, y, w, h]) => [template, metric, x, up(y), w, h] as const),
   },
 };
