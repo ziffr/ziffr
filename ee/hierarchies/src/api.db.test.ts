@@ -66,6 +66,8 @@ describe("Hierarchy definitions through a key", () => {
     expect(await seen()).toBe(2);
     def = await readHierarchyDefinitionWithKey(writes(owner), id!);
     await changeHierarchyWithKey(writes(owner), id!, { change: "end_item", version: def.version, from: "2026-05", itemId: nordics });
+    await expect(changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! }, { assistant: true })).rejects.toThrow("An assistant does not remove");
+    expect((await readHierarchyDefinitionWithKey(writes(owner), id!)).removedNumbers).toEqual([]);
     await changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! });
     def = await readHierarchyDefinitionWithKey(writes(owner), id!);
     expect([def.numbers, def.removedNumbers.map((n) => n.name)]).toEqual([[], ["Sales"]]);

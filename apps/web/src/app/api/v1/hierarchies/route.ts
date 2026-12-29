@@ -8,5 +8,8 @@ import { HierarchyList, PostHierarchy, WrittenHierarchy } from "../schemas";
 /** Lists the Hierarchies the key's creator may open. */
 export const GET = keyRoute("metrics:read", async (actor) => json(HierarchyList.parse({ items: await readHierarchiesWithKey(actor) })));
 
+/** The tree file may be 256 KB, which as a JSON string (quotes and line ends escaped) is up to about twice that. */
+const MAX_BODY = 600 * 1024;
+
 /** Previews a tree file, or makes what was previewed. */
-export const POST = wordedRoute("workspace:write", async (actor, req) => json(WrittenHierarchy.parse(await createHierarchyWithKey(actor, PostHierarchy.parse(await jsonBody(req))))));
+export const POST = wordedRoute("workspace:write", async (actor, req) => json(WrittenHierarchy.parse(await createHierarchyWithKey(actor, PostHierarchy.parse(await jsonBody(req, MAX_BODY))))));
