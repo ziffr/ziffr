@@ -207,7 +207,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
             {done.login && <p>Still to add in n8n: the other system&rsquo;s own login ({done.login}). Ziffr never sees it.</p>}
             <SheetStillOpen missing={done.whereMissing} />
             {done.rows && done.startSheet && <StarterSheetLinks startSheet={done.startSheet} slugs={done.metrics.map((m) => m.slug)} />}
-            <TemplateNextSteps next={done.next} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id, keyInFile: !!done.key }} />
+            <TemplateNextSteps next={done.next} joined={done.joined} mail={{ tool: done.tool, template: done.template, metrics: done.metricIds, feedId: done.feed.id, keyInFile: !!done.key }} />
             {done.tool === "n8n" && done.credential && (
               <ol className="list-decimal space-y-1 pl-5" aria-label="What is left to do">
                 <li>Open the credential <strong className="break-words">{done.credential}</strong>, choose Create new credential, and paste your Feed Key as Bearer, a space and the key.</li>

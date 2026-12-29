@@ -2,6 +2,7 @@
 // Taking a newer version of an installed Pack on the Packs page (specs 0030 and 0072, GLOSSARY: Marketplace, Pack): the
 // plan is shown before anything changes. Every request goes from Ziffr's server; the browser only names an install and a
 // version, and the core checks the file and its signature. Finding a Pack on the Marketplace is find.tsx.
+import { ComingFlows, flowsMark, type Flow } from "@/app/kit-offers/flow-list";
 import { PartnerContact, PartnerPrice } from "./partner-offer";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -24,13 +25,14 @@ export function MarketplaceUpdate({ installId, name, version }: { installId: num
  * calls of where the version comes from (the Marketplace, or the Packs that come with Ziffr). */
 export function PackUpdate({ name, version, button, from, read: readPlan, apply }: {
   name: string; version: string; button: string; from: string;
-  read: () => ReturnType<typeof readMarketplaceUpdatePlan>; apply: (c: { assistantTexts: boolean; shareContact?: string; terms?: string }) => ReturnType<typeof updateFromTheMarketplace>;
+  read: () => ReturnType<typeof readMarketplaceUpdatePlan>; apply: (c: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: string }) => ReturnType<typeof updateFromTheMarketplace>;
 }) {
   const router = useRouter();
   const [plan, setPlan] = useState<UpdatePlan | null>(null);
   // Set when the new version puts a price on a free kit: the update then needs the yes to tell its publisher.
   const [partner, setPartner] = useState<string>();
   const [share, setShare] = useState(false);
+  const [flows, setFlows] = useState<Flow[]>();
   const [pending, start] = useTransition();
   const run = (f: () => Promise<void>) => start(async () => { try { await f(); } catch (e) { toast.error("Not done", { description: shown(e) }); } });
   const read = () => run(async () => {
@@ -38,14 +40,15 @@ export function PackUpdate({ name, version, button, from, read: readPlan, apply 
     if (!res.ok) throw new Refused(`The file is not a Starter Kit Ziffr can install: ${res.problems[0]?.message ?? ""}`);
     setPartner((res as { partner?: string }).partner);
     setShare(false);
+    setFlows((res as { flows?: Flow[] }).flows);
     setPlan(res.plan);
   });
   return (
     <>
       <Button size="sm" disabled={pending} onClick={read}><RefreshCw aria-hidden /> {button}</Button>
       {plan && <UpdateDialog plan={plan} name={name} from={from} pending={pending || Boolean(partner && !share)} onClose={() => setPlan(null)}
-        above={partner ? <PartnerContact partner={partner} required checked={share} onChange={setShare} /> : undefined}
-        onUpdate={(c) => run(async () => { unwrap(await apply({ assistantTexts: c.assistantTexts, shareContact: share ? partner : undefined, terms: c.terms })); toast.success(`${name} updated to ${version}`); setPlan(null); router.refresh(); })} />}
+        above={<>{partner && <PartnerContact partner={partner} required checked={share} onChange={setShare} />}<ComingFlows accepting="Updating" flows={flows} /></>}
+        onUpdate={(c) => run(async () => { unwrap(await apply({ assistantTexts: c.assistantTexts, shareContact: share ? partner : undefined, terms: c.terms, flows: flowsMark(flows) })); toast.success(`${name} updated to ${version}`); setPlan(null); router.refresh(); })} />}
     </>
   );
 }

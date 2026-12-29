@@ -4,6 +4,7 @@
 // (docs/reference/marketplace.md). Only a browser with the cookie of a Hand-over's answer continues it. It keeps
 // everything in memory, knows one publisher and asks for no code: a test confirms and moves a Hand-over itself. It says nothing about how a real service works.
 import { checkPack } from "@ziffr/pack";
+import { checkCarriedFlows } from "@ziffr/pack/carried-flows";
 import { checkMarketplaceAnswer, MARKETPLACE_CONTRACT, MARKETPLACE_FILTERS, packSha256, STATUS_PATH, statusFindings, UNSTATED_ZIFFR, type HandOverStatus, type MarketplaceListing, type MarketplaceSearch } from "@ziffr/pack/marketplace";
 import { packTagKey } from "@ziffr/pack/pack-tag";
 import { HAND_OVER_LIMITS, newToken, packNaming, packWithHandle, readHandOver, statusKeyMessage, UNCHOSEN_HANDLE } from "@ziffr/pack/marketplace-publish";
@@ -155,6 +156,8 @@ export function marketplaceStandIn({ handle = "someone", now = Date.now }: { han
       const { file, origin, nonce } = read.value;
       const checked = checkPack(file);
       if (!checked.ok) return { ok: false as const, findings: statusFindings(checked.problems) };
+      const carried = checkCarriedFlows(checked.pack, read.value.flows);
+      if (!carried.ok) return { ok: false as const, findings: [{ path: "flows", message: carried.problem }] };
       const theirs = checked.pack.id.split("/")[0];
       if (theirs !== UNCHOSEN_HANDLE && theirs !== handle) return { ok: false as const, findings: [{ path: "id", message: "Is under another publisher’s handle." }] };
       const statusKey = newToken();

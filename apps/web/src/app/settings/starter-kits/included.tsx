@@ -15,6 +15,7 @@ import { useOpenPackPreview } from "./preview-view";
 import { useAfterInstall } from "./after-install";
 import { CardTitle, InstalledMark, PublisherName } from "./marketplace-card";
 import { KIT_CARD, KIT_COVER, KIT_GRID } from "./card-shape";
+import { KitTags } from "./kit-tags";
 import { KitThumbnail } from "./kit-thumb";
 import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
@@ -67,6 +68,7 @@ export function IncludedPacks({ packs, viewer, numberStyle, heart }: { /** In th
             <CardTitle name={p.name} heart={heart?.(p.id, p.name)} />
             <p className="mt-0.5 text-[0.8125rem] text-muted-foreground"><PublisherName listing={{ author: "Ziffr" }} kit={p.about} /></p>
             <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{p.line ?? p.summary}</p>
+            <KitTags tags={p.tags} className="mt-1.5" />
             {p.installed ? <div className="mt-1.5"><InstalledMark /></div>
               : setsUp(p.brings.map((b) => b.kind))
                 // The guided set-up is loaded as a whole page; its first screen is the preview.

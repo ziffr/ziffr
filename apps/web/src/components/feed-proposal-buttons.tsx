@@ -1,12 +1,14 @@
 "use client";
 // Confirm, Decline and the one-time code of a Feed Proposal (spec 0142; GLOSSARY: Feed Proposal). The code is held only
 // in this page's memory: it goes to the helper on this machine, or the person types it there. It is never stored here.
+import { joinedWords } from "@ziffr/core/pack-join-words";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
 import type { FeedCode } from "@ziffr/core/feed-proposals";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
+import { cn } from "@/lib/utils";
 import { confirmFeed, declineFeed, newFeedCode } from "@/app/feed-proposal-actions";
 
 /** The one-time code, with the way back to the helper and the warning that no assistant gets it. */
@@ -14,9 +16,10 @@ export function FeedCodeShown({ code }: { code: FeedCode }) {
   return (
     <div role="status" className="space-y-3 text-sm">
       <p>Confirmed. Hand the code to your stack helper within {code.minutes} minutes. It works once.</p>
+      {code.joined && code.joined.length > 0 && <p className="break-words">{joinedWords(code.joined)}</p>}
       <p className="font-semibold">Never give this code to your assistant or paste it into a chat.</p>
       {/* A plain link the person clicks: the helper listens on this machine only, and no script calls it. */}
-      {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={buttonVariants({ className: "h-auto min-h-11 max-w-full whitespace-normal py-2 text-center" })}>Return to the helper on this computer</a>}
+      {code.redirect && <a href={code.redirect} rel="noreferrer noopener" className={cn(buttonVariants(), "h-auto min-h-11 max-w-full whitespace-normal py-2 text-center")}>Return to the helper on this computer</a>}
       <p>If the helper does not answer, type this code into it:</p>
       <p className="break-all rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-3 font-mono text-base select-all">{code.code}</p>
     </div>

@@ -2,6 +2,7 @@
 // Content (GLOSSARY: Content, View Link; spec 0084 tickets C3 and C4): the bulk bar's server actions. They only call the
 // core, which checks the Role, the Workspace and every id.
 import { revalidatePath } from "next/cache";
+import { archiveContent, type ContentArchiveAnswer } from "@ziffr/core/content-archive";
 import { bulkContentAction, bulkCreateViewLinks, type ContentBulkAnswer } from "@ziffr/core/content-bulk";
 import { deleteContent, previewContentDelete, type ContentDeletePlan, type ContentDeleteResult } from "@ziffr/core/content-delete";
 import { handOverContent, type ContentHandoverAnswer } from "@ziffr/core/content-handover";
@@ -11,7 +12,7 @@ import { currentActor } from "@/lib/viewer";
 /** Revokes the View Links among the ticked rows; answers one result per id. */
 export async function revokeTickedLinks(ids: number[]): Promise<ContentBulkAnswer | { error: string }> {
   return attempt(async () => {
-    const r = await bulkContentAction(await currentActor(), { action: "revoke_view_links", ids });
+    const r = await bulkContentAction(await currentActor(), { ids });
     revalidatePath("/content");
     return r;
   });
@@ -53,6 +54,24 @@ export async function previewContentDeleteAction(items: { kind: string; id: numb
 export async function deleteContentAction(items: { kind: string; id: number }[], viewLinks: boolean, confirm: string, seen: string): Promise<ContentDeleteResult | { error: string }> {
   return attempt(async () => {
     const r = await deleteContent(await currentActor(), { items, choices: { viewLinks }, confirm, seen });
+    revalidatePath("/content");
+    return r;
+  });
+}
+
+/** Archives the ticked Dashboards and Decks, or brings them back; answers one result per item. */
+export async function archiveTicked(items: { kind: string; id: number }[], archived: boolean): Promise<ContentArchiveAnswer | { error: string }> {
+  return attempt(async () => {
+    const r = await archiveContent(await currentActor(), { items, archived });
+    revalidatePath("/content");
+    return r;
+  });
+}
+
+/** Archives everything one person owns here, or brings it back; a private item is counted, never named. */
+export async function archiveEverything(fromPersonId: string, archived: boolean): Promise<ContentArchiveAnswer | { error: string }> {
+  return attempt(async () => {
+    const r = await archiveContent(await currentActor(), { fromPersonId, archived });
     revalidatePath("/content");
     return r;
   });

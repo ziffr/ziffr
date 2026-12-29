@@ -26,6 +26,11 @@ const PROFILE_CHUNK = 100;
 const FORMER = "a former person";
 const ROLES = new Set(["owner", "admin", "member", "guest"]);
 
+const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v.slice(0, 60) : undefined);
+/** A stored day (YYYY-MM-DD) in words, e.g. "3 March 2027". */
+const day = (v: unknown): string | undefined =>
+  typeof v === "string" && /^2\d{3}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : undefined;
+
 /** Makes a search term safe for ilike: `\`, `%`, `_` are escaped (`*` is dropped by the caller). */
 function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
@@ -132,6 +137,7 @@ export async function organisationLog(actor: { personId: string; organisationId:
       workspaces: count(d.workspaces), addresses: count(d.addresses), invited: count(d.invited), failed: count(d.failed),
       role: typeof d.role === "string" && ROLES.has(d.role) ? d.role : undefined, note: d.note === true ? true : undefined,
       removed: typeof d.removed === "boolean" ? d.removed : undefined,
+      plan: text(d.plan), paid: d.paid === true, comingPlan: text(d.coming_plan), comingOn: day(d.coming_on), withdrawn: d.withdrawn === true,
     };
     return { id: Number(r.id), kind: r.kind, at: r.created_at, text: wordOrganisationLogLine(words), actor: a.name, subject: s.name, subjectEmail: s.email };
   });

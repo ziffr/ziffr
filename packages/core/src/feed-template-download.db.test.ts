@@ -490,7 +490,7 @@ describe("what the download fills in from the screen", () => {
     expect((await db().from("feeds").select("update_mode").eq("person_id", r.feed.id).single()).data!.update_mode).toBe("state");
   });
 
-  it("makes a State Feed that keeps a late note, counts a rerun once and refuses a changed figure of a Metric that adds up", async () => {
+  it("makes a State Feed that keeps a late note, counts a rerun once and replaces its own changed figure of a Metric that adds up", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Signups", submission_rule: "add" });
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "Signup sheet" }, makeKey: true });
@@ -498,9 +498,10 @@ describe("what the download fills in from the screen", () => {
     const send = async (value: number) => (await submitFeedObservations(feed, [{ metric: r.metrics[0].slug, value, note: "Approximate: filed 3 days late" }]))[0];
     expect(await send(5)).toMatchObject({ status: "recorded", note: { saved: true } });
     expect(await send(5)).toMatchObject({ status: "unchanged", note: { saved: false } });
-    expect(await send(6)).toMatchObject({ status: "refused", code: "not_replaceable" });
+    // A State Feed replaces its own figure under every rule (spec 0110): 6, never 5 + 6.
+    expect((await send(6)).status).not.toBe("refused");
     const { data } = await db().from("observations").select("id, value, value_sealed").eq("metric_id", a.id);
-    expect((await opened("observations", w.id, data)).map((x) => Number(x.value))).toEqual([5]);
+    expect((await opened("observations", w.id, data)).map((x) => Number(x.value))).toEqual([6]);
   });
 
   it("does not offer a monthly template for a Metric of another period", async () => {

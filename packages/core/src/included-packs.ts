@@ -5,6 +5,7 @@
 // a query; the text installed is always the bundled text, checked in full by checkPack like any Pack's file (the build
 // checks it too: included-packs.test.ts). Owners and Admins only, never an Access Key, never the demo; nothing installs
 // without a person's call, and an update is offered, never applied by itself. Nothing here leaves the Installation.
+import { knownPackTags } from "@ziffr/pack/pack-tag";
 import { signalKit } from "./kit-signals";
 import { isInstallationAdmin } from "./installation-admins";
 import { db } from "./db";
@@ -60,6 +61,8 @@ export type IncludedPackListing = {
   /** The Pack's logo as a checked data address, or null; drawn in an `img` only. */
   logo: string | null;
   brings: IncludedBrings[];
+  /** The Pack's own tags (spec 0072), cleaned. */
+  tags: string[];
   /** What the Starter Kits page filters and sorts it by (spec 0140). */
   about: KitAbout;
   /** The install of this Pack in the Workspace, or null. */
@@ -102,7 +105,7 @@ export async function listIncludedPacks(actor: Actor): Promise<IncludedPackListi
     // Only an install made from the bundle is offered the bundled version: an uploaded file under the same id is not Ziffr's.
     const from = row && row.source === "included" ? String(row.version) : null;
     return {
-      id, name: pack.name, summary: pack.summary, version: pack.version, logo: safeLogo(pack), brings: bringsOf(pack),
+      id, name: pack.name, summary: pack.summary, version: pack.version, logo: safeLogo(pack), brings: bringsOf(pack), tags: knownPackTags(pack.tags),
       about: includedAbout(id, pack),
       installed: row ? { installId: Number(row.id), version: String(row.version) } : null,
       update: from !== null && versionBelow(from, pack.version) ? pack.version : null,

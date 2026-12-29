@@ -61,7 +61,7 @@ The deck follows the [Sections](17-dashboards.md#sections), with live numbers an
 
 A Deck Template is a deck with its Metrics left open as Slots. Your team saves them, and some [Starter Kits](23-starter-kits.md) bring them (**Sales forecast** brings **Weekly forecast meeting**, **Board meeting** brings **Quarterly board meeting**). If you added one of these Starter Kits long ago, an Owner or Admin takes its update on the Starter Kits page first.
 
-1. On the Decks page, choose **From a Deck Template**. The button shows only when there is a template you can use.
+1. On the Decks page, choose **From a Deck Template**. A panel opens beside the page. The button shows only when there is a template you can use.
 2. Pick a template.
 3. Pick a Metric for each Slot, once, even if several slides show it. A Slot starts filled when you see the Metric the template was saved with, or one with exactly the Slot's name.
 4. Choose **Create deck**.
@@ -221,7 +221,7 @@ View Links leave these extra figures out.
 
 ## Presenting
 
-1. Choose **Present**. The deck fills the window with live numbers, without hidden slides.
+1. Choose **Present**. The deck fills the window with live numbers, without hidden slides. Choose **Full screen** to hide the browser around it (an iPhone offers no full screen).
 2. Move through it, then choose **×** (**Leave the presentation**) or press Escape to go back.
 
 | To | Do this |

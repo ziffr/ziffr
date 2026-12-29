@@ -73,10 +73,22 @@ describe("metricSetupFor", () => {
     const g = await createGroup(w.actor(sara), "Sales");
     await db().from("group_members").insert({ group_id: g, user_id: eve });
     await shareWithGroup(w.actor(sara), "metric", m.id, g, "viewer");
-    const sees = (await metricSetupFor(w.actor(ben), m.id)).lines.find((l) => l.id === "sees")!.text;
-    expect(sees).toContain("you (Editor)");
+    const sees = (await metricSetupFor(w.actor(sara), m.id)).lines.find((l) => l.id === "sees")!.text;
+    expect(sees).toContain(`member ${ben.slice(2, 6)} (Editor)`);
     expect(sees).toContain(`member ${eve.slice(2, 6)} (Viewer)`);
     expect(sees).not.toContain(`member ${out.slice(2, 6)}`);
+  });
+
+  it("names nobody and counts nobody for a Viewer Member, signed in or with their metrics:read key", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const eve = await w.person("member");
+    const m = await w.metric(sara, { name: "Leads" });
+    await share(w.actor(sara), "metric", m.id, ben, "viewer");
+    await share(w.actor(sara), "metric", m.id, eve, "viewer");
+    const key = { ...w.actor(ben, "member"), key: { id: "1", scopes: ["metrics:read" as const] } };
+    for (const s of [await metricSetupFor(w.actor(ben, "member"), m.id), await metricSetupWithKey(key, m.slug)]) {
+      expect(s.lines.find((l) => l.id === "sees")!.text).toBe("It is shared with you.");
+      for (const other of [sara, eve]) expect(s.text).not.toContain(other.slice(2, 6));
+    }
   });
 
   it("screen text speaks to the viewer as you; the assistant text puts every name other people wrote inside quotes, cleaned", async () => {

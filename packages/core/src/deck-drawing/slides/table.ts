@@ -173,7 +173,8 @@ export const table: SlideType<TableContent> = {
       const board = {
         cards: again.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) })),
         rows: rows.map((m) => boardRow(m, listed.data, periods)),
-        period: rows[0]?.period ?? "period",
+        // Headings name the rhythm only where every row has it.
+        period: rows.every((m) => m.period === rows[0]?.period) ? (rows[0]?.period ?? "") : "",
         periods,
         ask: asked && { heading: typeof slide.options.ask === "string" ? slide.options.ask : "What stands out", question: asked.question, text: asked.text },
       };

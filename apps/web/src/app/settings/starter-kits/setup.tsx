@@ -343,7 +343,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
         <DashboardPick key={r?.key ?? ""} options={options} of={r} value={boards[r?.key ?? ""] ?? ""} onChange={(key) => setBoards((x) => ({ ...x, [r?.key ?? ""]: key }))} making={making} fills={fills} onFill={(slot, metric) => setFills((f) => ({ ...f, [slot]: metric }))} />
       ))}
       {scopes.map((r) => (
-        <WorkflowPick key={r?.key ?? ""} options={options} of={r} value={flows[r?.key ?? ""] ?? ""} onChange={(key) => setFlows((x) => ({ ...x, [r?.key ?? ""]: key }))} approvers={approversOf} onApprovers={(flow, ids) => setApproversBy((x) => ({ ...x, [flow]: ids }))} />
+        <WorkflowPick key={r?.key ?? ""} options={options} of={r} value={flows[r?.key ?? ""] ?? ""} onChange={(key) => setFlows((x) => ({ ...x, [r?.key ?? ""]: key }))} approvers={approversOf} making={making} onApprovers={(flow, ids) => setApproversBy((x) => ({ ...x, [flow]: ids }))} />
       ))}
       {workflows.length > 0 && making.size > 0 && <p className="text-xs text-muted-foreground">The Metrics that take values follow {repeats.length ? "their line\u2019s Workflow, else the one for the whole set" : "this Workflow"}.</p>}
 

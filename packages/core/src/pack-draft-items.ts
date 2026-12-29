@@ -79,13 +79,13 @@ export async function packDraftOptions(actor: Actor): Promise<PackDraftOptions> 
   const [seen, dashboards, decks, workflows, themes, looks] = await Promise.all([
     seenMetrics(actor),
     visibleDashboards(ws, actor.personId),
-    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId),
+    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId).is("archived_at", null),
     db().from("workflows").select("id, name").eq("workspace_id", ws),
     db().from("themes").select("id, name").eq("workspace_id", ws),
     db().from("app_looks").select("num, name").eq("workspace_id", ws).order("name"),
   ]);
   for (const r of [decks, workflows, themes, looks]) if (r.error) throw r.error;
-  const editable = dashboards.filter((d) => (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
+  const editable = dashboards.filter((d) => !d.archived_at && (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
   const widgets = editable.length ? await db().from("widgets").select("id, dashboard_id, template, metric_ids, settings, title").order("id").eq("workspace_id", ws).in("dashboard_id", editable.map((d) => d.id)) : { data: [], error: null };
   if (widgets.error) throw widgets.error;
   // A dashboard showing a Metric the person does not see is not offered (a widget of Ratings too, Goal tile or Goals overview: it is told as left out, with its title).

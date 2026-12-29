@@ -51,7 +51,7 @@ function workflowOf(t: DeclaredTemplate, placed: PlacedWorkflow | undefined): St
     use(named?.to, s.type === "send_snapshot" ? "snapshot" : "told");
   });
   for (const tell of placed?.tells ?? []) use(tell.to, "told");
-  return { key: t.pack_key, name: t.name, approvers, ...some("per", placed?.per), ...(approveBy.length ? { approveBy } : {}), ...(uses.length ? { uses } : {}) };
+  return { key: t.pack_key, name: t.name, approvers, ...some("per", placed?.per), ...(approveBy.length ? { approveBy } : {}), ...(steps.some((s) => s.type === "send_snapshot") ? { sendsSnapshot: true } : {}), ...(uses.length ? { uses } : {}) };
 }
 
 /** The declarations of a Pack, from its manifest, entries and templates in the Pack's order. */
