@@ -176,6 +176,8 @@ Only an Owner of a fund on the Portfolio Plan sees **Anonymous views** here (or 
 
 A row names what the thing is, who owns it, who it is shared with ("Only the owner", "3 people", "View Link") and when it last changed. A dashboard with no change on record says when it was created. A Finding with no title is named by its first written words, such as its headline or kicker, without filling Placeholders; only one with no written words reads **Untitled**. If you do not see every Metric in a Finding, only its title is used, as its words are hidden on the dashboard too. Its Findings, Snapshots and View Links sit under it: the first two show, the rest open with a line such as "3 more: 2 Snapshots, 1 Finding". Search also looks in the names of these parts, and a part that matches brings its row with it. A part opens its own page. Each row and part has a plain icon for its kind, and the kind's name as a small coloured label (Dashboard blue, Deck violet, Deck Template grey, Finding amber, Snapshot teal, View Link plum). The word says the kind, so the colour is never needed to tell them apart. Rows are newest change first, 50 to a page.
 
+Owners and Admins tick dashboards and decks and click **Archive** (with **Undo**) or **Bring back**; a "Private items" line does the same for all of one person's. Only an Owner archives an Owner's. An archived one stays here, marked **Archived**, and leaves lists, pickers, search and Home; its address and View Links still work. A Member brings back their own.
+
 ### Who sees what in Content
 
 Content gives nobody more to see. Owners and Admins see what Shares and Groups let them see. What they may not see is counted per owner, such as "Private items of Ben: 3", never named. A View Link you made on something you can no longer see has a row of its own that says nothing about it. A Member sees **My content**, only what they made. A Guest has nothing there. The demo shows its own things, with search and filters.
@@ -187,16 +189,6 @@ Owners and Admins tick dashboards and decks and click **Make View Links…**. Th
 ### Revoking View Links in bulk
 
 Owners and Admins tick live View Links, click **Revoke View Links…** and confirm. Up to 50 stop working at once, and any that could not be revoked are named. Revoking cannot be undone; make a new link instead. With no View Link ticked the button is not shown.
-
-### Archive and bring back
-
-An archived dashboard or deck is out of the lists, pickers, search and Home, and nothing is deleted. Its address and View Links work as before.
-
-1. As an Owner or Admin, tick dashboards and decks and click **Archive**. Click **Undo** to take it straight back.
-2. An archived row stays in Content, marked **Archived**. Tick it and click **Bring back**. A Member has a **Bring back** button on their own.
-3. On a "Private items" line, **Archive everything…** and **Bring back…** do the same for all of one person's things, telling you only how many.
-
-Only an Owner can archive an Owner's things.
 
 ### Handing over in bulk
 

@@ -164,8 +164,8 @@ A Metric kept with its description, values and history that asks for nothing and
 _Avoid_: Deleted metric, inactive metric; for a Metric left out of lists but still in use, see Hidden Metric
 
 **Archived Dashboard**:
-A Dashboard or Deck (an Archived Deck) taken out of lists, pickers, search and Home, and kept as it is: it opens by its address and its View Links as before, and can be brought back. Unlike an Archived Metric it goes on showing its values.
-_Avoid_: Deleted dashboard, hidden dashboard, inactive
+A Dashboard or Deck left out of lists, still opening by its address and View Links.
+_Avoid_: Deleted or hidden dashboard
 
 **Hidden Metric**:
 A Metric with the switch Hide from lists on. It is left out of the places where people choose something to look at (the main Metrics list, Search, the pickers for widgets, decks, analyses and Alerts, the lists programs read, automatic Heads-ups and Takeaways, the Offer picker), and still takes values, keeps its Workflow and history, counts towards the Workspace Limit, and can be an input of a Derived Metric. Only the Metric Owner and the Workspace Owners set the switch, and they still see it in the list under Hidden. It is a display setting, never a permission: it shows no more and no less than Shares and Groups allow, so it cannot be switched on while the Metric is shared, drawn on a dashboard or deck, or offered. A Derived Metric over a Hidden Metric is listed and shared by its own rules. Not an Archived Metric, which takes no values and asks for nothing.
