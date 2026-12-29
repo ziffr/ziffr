@@ -19,7 +19,7 @@ export function ClaimForm() {
       <h2 id="claim-heading" className="font-medium">Enter the setup code</h2>
       <p className="text-sm text-muted-foreground">
         Ziffr wrote a setup code to its server log when it started, and again when this page opened if none was waiting.
-        With Docker, run <code className="font-mono text-xs">docker compose logs app</code> and look for &ldquo;setup code&rdquo;.
+        With Docker, go to the folder with your <code className="font-mono text-xs">compose.yml</code>, run <code className="font-mono text-xs">docker compose logs app</code> and look for &ldquo;setup code&rdquo;.
         It works once.
       </p>
       <form
