@@ -197,7 +197,7 @@ describe("the Ziffr address still to be filled in", () => {
   });
 
   it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS'@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS]x@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS),@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS).@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS @nas/x"])("is not taken when the address reads on to another host: %s", (url) => {
-    expect(sent(url)).toContain("private machine");
+    expect(sent(url)).toContain("user name or password");
   });
 
   // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
@@ -209,6 +209,32 @@ describe("the Ziffr address still to be filled in", () => {
     const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
     // It holds a second, one-word placeholder of its own, which an export empties.
     expect(refusedForAddress).toEqual(["zuora-feed.json"]);
+    expect(templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("user name or password"))).toEqual([]);
+  });
+});
+
+describe("an address that reads on into a login", () => {
+  const login = "user name or password";
+  const inFlow = (url: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { url } }) }));
+  const hosts = ["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS", "https://example.com", "https://www.zohoapis.com", "www.zohoapis.com", "ssh://example.com", "https://"];
+  const joins = [")@nas/x", "'@nas", '"@nas', "]x@nas", "),@nas/x", ",)@nas", " @nas", "\\@nas", `)${"a".repeat(300)}@nas/x`, `)${" ".repeat(5000)}@nas`];
+
+  it.each(hosts.flatMap((host) => joins.map((join) => host + join)))("is refused for every host: %s", (url) => {
+    expect(inFlow(url)).toContain(login);
+  });
+
+  it("is refused in words, encoded and inside another address", () => {
+    expect(said(checkKit({ ...good, "guide.md": "https://example.com)@nas/x" }))).toContain(login);
+    expect(inFlow("https://example.com%29%40nas/x")).toContain(login);
+    expect(inFlow("https://example.com/x?to=https://example.com)@nas")).toContain(login);
+  });
+
+  it("leaves an address after a path alone", () => {
+    expect(inFlow("https://example.com/ (mail a@example.com)")).toBe("");
+  });
+
+  it("stays quick on many addresses with nothing that ends them", { timeout: 10_000 }, () => {
+    expect(inFlow(`${"www.a) ".repeat(20_000)}@nas`)).toContain(login);
   });
 });
 

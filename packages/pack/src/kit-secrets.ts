@@ -46,8 +46,8 @@ const OWN_PLACEHOLDER = "replace-with-your-ziffr-address";
 const CODE_NUMBERS = /(?<=T)(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,7})?(?![ .()/-]{0,2}\d)|(?<![\d+./])(?<![\d+][ .()/-]{1,2})(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|[12]\d|3[01])\/(?:19|20)\d\d(?![ .()/-]{0,2}\d)|(?<=\) ?)\+ ?86400000(?![ .()/-]{0,2}\d)/g;
 // What may follow the placeholder when no path does: nothing, a space, or a closing quote or bracket with nothing joined on.
 const ENDS = /^(?:$|\s|["'`)](?:$|[\s).,;:+\]}]))/;
-// An "@" before any path: what stood before it was a login, and the host comes after ("…ADDRESS),@nas").
-const LOGIN_ON = /^[^/?#\\]{0,256}@/;
+// Where an address starts, where its host part ends at the latest, and the "@" that makes what stood before it a login.
+const LOGIN_MARKS = /:\/\/|\bwww\.|[/?#@]/gi;
 // How many addresses deep one address inside another is still judged; a fixed depth keeps the work bounded.
 const NESTED = 2;
 
@@ -63,8 +63,22 @@ function carried(address: string): string {
  * address, which is a web address by its nature. */
 export type TextPlace = "words" | "flow" | "listing";
 
+/** Whether an "@" follows the start of an address before any path, query or fragment. A program reads on over brackets,
+ * quotes and spaces to the host after it ("https://example.com)@nas"), so this holds for every host, however far the
+ * "@" stands. One pass, so hostile text costs no more than any other. */
+function readsOnIntoLogin(text: string): boolean {
+  let open = false;
+  for (const [mark] of text.matchAll(LOGIN_MARKS)) {
+    if (mark === "@") { if (open) return true; }
+    else open = mark.length > 1;
+  }
+  return false;
+}
+
 /** Judges every web address in a text by its host and path, and the addresses it carries inside, to NESTED deep. */
 function judgeAddresses(text: string, place: TextPlace, found: Set<string>, depth: number): void {
+  // Before any test of the host: with a login, the host that was matched is not the one that is called.
+  if (readsOnIntoLogin(text)) found.add("holds a web address with a user name or password in it");
   for (const m of text.matchAll(URL_IN_TEXT)) {
     const scheme = (m[1] ?? "https").toLowerCase();
     const rest = m[2] ?? m[3];
@@ -72,11 +86,10 @@ function judgeAddresses(text: string, place: TextPlace, found: Set<string>, dept
     if (depth < NESTED) {
       for (const part of rest.slice(authority.length).split(/[?#&=;]/)) judgeAddresses(twice(part), place, found, depth + 1);
     }
-    if (authority.includes("@")) found.add("holds a web address with a user name or password in it");
-    // "…ADDRESS)@nas": the match stops at a bracket or quote, but a program reads on to the host after the "@".
-    // So an address with nothing after its host must visibly end there. Two characters are read, never the whole rest.
+    // The match stops at a bracket or quote; so the placeholder, with nothing after it, must visibly end there.
+    // Two characters are read, never the whole rest.
     const end = m.index + m[0].length;
-    const readsOn = rest === authority && (!ENDS.test(text.slice(end, end + 2)) || LOGIN_ON.test(text.slice(end, end + 257)));
+    const readsOn = rest === authority && !ENDS.test(text.slice(end, end + 2));
     // A comma of the sentence after an address that ends there ("https://www.zohoapis.com, https://…") is not its host's.
     const written = rest === authority && !readsOn ? authority.replace(/,$/, "") : authority;
     const host = written.slice(written.lastIndexOf("@") + 1).replace(/\.$/, "").replace(/:\d*$/, "").replace(/\.$/, "");
