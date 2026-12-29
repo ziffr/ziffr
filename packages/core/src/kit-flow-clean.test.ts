@@ -25,3 +25,24 @@ describe("cleanFlow", () => {
     expect(ownValues([{ file: "a.json", text: withValues("a.json", flows[0].text, new Map([[values[0].id, "0"]])) }])[0].value).toBe("0");
   });
 });
+
+describe("what an author typed into Edit Fields", () => {
+  const values = (parameters: unknown) => ownValues([{ file: "a.json", text: JSON.stringify({ nodes: [{ name: "Set", type: "n8n-nodes-base.set", parameters }] }) }]).map((v) => v.value);
+  const one = (value: unknown) => ({ assignments: { assignments: [{ id: "1", name: "x", type: "string", value }] } });
+
+  it("lists raw JSON mode and shapes it does not know", () => {
+    expect(values({ mode: "raw", jsonOutput: '={\n "deals": 17 }' })).toEqual(['={\n "deals": 17 }']);
+    expect(values({ mode: "manual", somethingNew: { list: [{ n: 17 }] }, options: {} })).toEqual(["17"]);
+  });
+
+  it("takes only whole references and whole blanks for no value", () => {
+    expect(values(one("={{ $json.a }} {{ $json.b }}"))).toEqual([]);
+    expect(values(one("<your value>"))).toEqual([]);
+    for (const typed of ["=17", "=Total {{ $json.a }}", "={{ 17 }}", "Jane, replace-with-care"]) expect(values(one(typed))).toEqual([typed]);
+  });
+
+  it("shows long values whole and lists every one", () => {
+    expect(values(one("a".repeat(900)))).toEqual(["a".repeat(900)]);
+    expect(values({ assignments: { assignments: Array.from({ length: 300 }, (_, i) => ({ name: `f${i}`, value: i })) } })).toHaveLength(300);
+  });
+});

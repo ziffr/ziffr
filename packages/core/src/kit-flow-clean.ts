@@ -11,11 +11,16 @@ const ADDRESS = "https://replace-with-your-ziffr-address";
 
 const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
 const ZIFFR_KEY = /\b(?:zk|zfr|ziffr)_(?!your_)[A-Za-z0-9_-]{8,}/g;
-const ZIFFR_API = /https?:\/\/(?![^/?#\s"']*ziffr\.net(?![\w.-]))(?!replace-with-your-ziffr-address)[^/?#\s"'{}]+(?=\/api\/v1\/(?:feed|feeds|observations|metrics|values)(?![\w.-]))/g;
+const OUR_API = /https?:\/\/(?![^/?#\s"']*ziffr\.net(?![\w.-]))(?!replace-with-your-ziffr-address)[^/?#\s"'{}]+(?=\/api\/v1\/(?:feed|feeds|observations|metrics|values)(?![\w.-]))/g;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const CODE_FIELD = /^(?:jsCode|pythonCode|functionCode|query)$/;
-// A reference (an expression or a variable) or a blank to fill in is not a value of the author's.
-const BLANK = /^(?:=[\s\S]*|(?:(?:Bearer|Basic|Token)\s+)?(?:<[^<>]{0,60}>|\$\{[\w.]+\}|(?:[a-z]{1,6}_)?your[_-][a-z_-]+)|[^\n]{0,200}replace[-_]with[^\n]{0,200}|)$/i;
+// A value read from elsewhere when the flow runs, as the kit check knows references.
+const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;
+// Nothing of the author's own: references only, or exactly one of the blanks to fill in. Never "contains a blank".
+const BLANK = new RegExp(
+  String.raw`^(?:=\s*(?:(?:Bearer|Basic|Token)\s+)?(?:\{\{\s*${REF}\s*\}\}\s*)+|(?:(?:Bearer|Basic|Token)\s+)?\{\{\s*${REF}\s*\}\}|<[A-Za-z _-]{0,60}>|\$\{[A-Za-z_][\w.]{0,60}\}|(?:(?:Bearer|Basic|Token)\s+)?(?:[a-z]{1,6}_)?(?:your[_-][a-z_-]+|x{3,}|\.{3})|https?://replace-with-your-ziffr-address(?:/api/v1/[a-z-]{1,30})?|replace[-_]with(?:[-_][a-z]{1,20}){0,8}|)$`,
+  "i",
+);
 const WEBHOOK_NODE = /(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/i;
 
 type Obj = Record<string, unknown>;
@@ -102,7 +107,7 @@ function cleanText(text: string, where: string, node: string, removed: Set<strin
     removed.add(`A Feed Key or other Ziffr key in “${node}”`);
     return YOUR_KEY;
   });
-  out = out.replace(ZIFFR_API, () => {
+  out = out.replace(OUR_API, () => {
     removed.add(`Your Ziffr address in “${node}”`);
     return ADDRESS;
   });
@@ -116,25 +121,37 @@ export type OwnValue = { id: string; file: string; node: string; field: string; 
 
 type Assignment = { node: string; path: string; field: string; at: Obj; key: string };
 
-// Every assignment of every Edit Fields node, in the shapes n8n has written them.
+// Settings of an Edit Fields node that say how it works and hold nothing the author typed as data.
+const SETTINGS = new Set(["mode", "duplicateItem", "duplicateCount", "includeOtherFields", "include", "includeFields", "excludeFields", "keepOnlySet", "options.dotNotation", "options.ignoreConversionErrors", "options.includeBinary", "options.stripBinary"]);
+// The lists of assignments n8n has written, by their path, and what in each entry is no value.
+const LIST = /^(?:assignments\.assignments|fields\.values|values\.[a-z]+)$/i;
+const ENTRY_LABELS = new Set(["id", "name", "type"]);
+
+// Everything typed into every Edit Fields node, the raw JSON mode included. It walks the whole parameters and leaves
+// out only what is known to be a setting, so a shape this code does not know is listed, not passed over.
 function assignments(flow: unknown): Assignment[] {
   const out: Assignment[] = [];
   const nodes = isObj(flow) && Array.isArray(flow.nodes) ? flow.nodes : [];
   for (const [n, node] of nodes.entries()) {
-    if (!isObj(node) || node.type !== "n8n-nodes-base.set" || !isObj(node.parameters)) continue;
+    if (!isObj(node) || node.type !== "n8n-nodes-base.set") continue;
     const name = typeof node.name === "string" ? node.name : "";
-    const take = (list: unknown, at: string, keys: string[]) => {
-      if (!Array.isArray(list)) return;
-      for (const [i, a] of list.entries()) {
-        if (!isObj(a)) continue;
-        const key = keys.find((k) => a[k] !== undefined);
-        if (key) out.push({ node: name, path: `${n}.${at}.${i}`, field: String(a.name ?? ""), at: a, key });
+    const visit = (holder: Obj, key: string, path: string[], field: string) => {
+      const v = holder[key];
+      const shape = path.join(".");
+      if (SETTINGS.has(shape) || v === null || v === undefined) return;
+      // Deeper than any real node: listed whole.
+      if (typeof v !== "object" || path.length > 20) {
+        out.push({ node: name, path: JSON.stringify([n, ...path]), field: field || shape, at: holder, key });
+        return;
+      }
+      const entry = LIST.test(path.slice(0, -1).join("."));
+      const label = entry && typeof (v as Obj).name === "string" ? ((v as Obj).name as string) : field;
+      for (const k of Object.keys(v)) {
+        if (entry && ENTRY_LABELS.has(k)) continue;
+        visit(v as Obj, k, [...path, k], label);
       }
     };
-    const p = node.parameters;
-    if (isObj(p.assignments)) take(p.assignments.assignments, "assignments", ["value"]);
-    if (isObj(p.fields)) take(p.fields.values, "fields", ["stringValue", "numberValue", "booleanValue", "arrayValue", "objectValue"]);
-    if (isObj(p.values)) for (const [type, list] of Object.entries(p.values)) take(list, `values.${type.slice(0, 20)}`, ["value"]);
+    visit(node, "parameters", [], "");
   }
   return out;
 }
@@ -143,7 +160,7 @@ function assignments(flow: unknown): Assignment[] {
 export function ownValues(flows: { file: string; text: string }[]): OwnValue[] {
   return flows.flatMap(({ file, text }) => assignments(JSON.parse(text))
     .filter(({ at, key }) => at[key] !== null && !(typeof at[key] === "string" && BLANK.test(at[key] as string)))
-    .map(({ node, path, field, at, key }) => ({ id: `${file}#${path}`, file, node, field, value: (typeof at[key] === "string" ? (at[key] as string) : JSON.stringify(at[key])).slice(0, 200) })));
+    .map(({ node, path, field, at, key }) => ({ id: `${file}#${path}`, file, node, field, value: typeof at[key] === "string" ? (at[key] as string) : JSON.stringify(at[key]) })));
 }
 
 /** The flow with the named values replaced. A number stays a number when the new text is one. */

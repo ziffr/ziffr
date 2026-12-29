@@ -12,7 +12,7 @@ import { keepPublishing, readPublishing, type Publishing } from "./pack-draft-re
 type Flow = { file: string; text: string };
 
 /** The kept flows as shown, the values their author wrote into them, and whether those were confirmed. */
-export type PackDraftFlows = { flows: ShownFlow[]; values: OwnValue[]; confirmed: boolean };
+export type PackDraftFlows = { flows: ShownFlow[]; values: OwnValue[]; confirmed: boolean; fingerprint: string };
 
 const mark = (flows: Flow[]) => createHash("sha256").update(JSON.stringify(flows.map(({ file, text }) => [file, text]))).digest("hex");
 const confirmed = (kept: Publishing) => !ownValues(kept.flows ?? []).length || kept.flowsConfirmed === mark(kept.flows ?? []);
@@ -28,7 +28,7 @@ export async function packDraftFlows(actor: Actor, id: string): Promise<PackDraf
   const kept = await own(actor, id);
   const flows = kept.flows ?? [];
   // Flows kept by the checks of an earlier release are shown as they are; the Hand-over checks them again.
-  return { flows: flows.length ? await shownFlows(await checked(flows)) : [], values: ownValues(flows), confirmed: confirmed(kept) };
+  return { flows: flows.length ? await shownFlows(await checked(flows)) : [], values: ownValues(flows), confirmed: confirmed(kept), fingerprint: mark(flows) };
 }
 
 async function checked(flows: Flow[]) {
@@ -73,13 +73,19 @@ export async function removePackDraftFlow(actor: Actor, id: string, file: string
 }
 
 /** Writes the new values, by the id of each place, into the kept flows and confirms all that stay: the creator has seen
- * every value and said it may be published. */
-export async function confirmPackDraftValues(actor: Actor, id: string, replace: unknown): Promise<void> {
+ * every value and said it may be published. `reviewed` is the fingerprint the values were listed with: a confirmation
+ * counts for those flows only. */
+export async function confirmPackDraftValues(actor: Actor, id: string, replace: unknown, reviewed: unknown): Promise<void> {
   if (!replace || typeof replace !== "object" || Array.isArray(replace)) throw new Refused("Say which values to replace.");
   const entries = Object.entries(replace as Record<string, unknown>);
-  if (entries.length > 500 || entries.some(([, v]) => typeof v !== "string" || v.length > 500)) throw new Refused("A new value has at most 500 characters.");
+  if (entries.some(([, v]) => typeof v !== "string") || JSON.stringify(entries).length > 1_000_000) throw new Refused("The new values are too long.");
   const next = new Map(entries as [string, string][]);
-  await keep(actor, id, (flows) => flows.map(({ file, text }) => ({ file, text: withValues(file, text, next) })), mark);
+  await keep(actor, id, (flows) => {
+    if (reviewed !== mark(flows)) throw new Refused("The automations changed since you looked at them. Reload the page and check the values again.");
+    const listed = new Set(ownValues(flows).map((v) => v.id));
+    if (entries.some(([key]) => !listed.has(key))) throw new Refused("One of the values to replace is not in your automations.");
+    return flows.map(({ file, text }) => ({ file, text: withValues(file, text, next) }));
+  }, mark);
 }
 
 /** The flows a Hand-over takes: refused while the creator has not confirmed the values written into them. */

@@ -8,9 +8,9 @@ import { FEED_TEMPLATE_LABELS } from "@ziffr/pack/comes-from";
 import type { PackDraftFeed } from "@ziffr/core/pack-draft-feed";
 import type { PackDraftFlows } from "@ziffr/core/pack-draft-flows";
 import { FlowList } from "@/app/kit-offers/flow-list";
+import { Textarea } from "@/components/ui/textarea";
 import { addDraftFeed, addDraftFlows, confirmDraftValues, removeDraftFlow } from "@/app/pack-draft-actions";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { LONG_BUTTON } from "./draft-steps";
@@ -121,10 +121,10 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
           {kept.values.map((v, i) => (
             <div key={v.id} className="space-y-1">
               <label htmlFor={`${base}-v${i}`} className="block">{v.node}: {v.field} <span className="text-muted-foreground">({v.file})</span></label>
-              <Input id={`${base}-v${i}`} className="text-base md:text-sm" maxLength={500} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
+              <Textarea id={`${base}-v${i}`} className="min-h-11 text-base break-all md:text-sm" rows={Math.min(8, Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 40)))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
             </div>
           ))}
-          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values)); setValues({}); })}>Confirm these values</Button>
+          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values, kept.fingerprint)); setValues({}); })}>Confirm these values</Button>
           <p role="status">{kept.confirmed ? "Confirmed." : "Not confirmed yet: the Starter Kit cannot be published until you do."}</p>
         </div>
       )}

@@ -138,8 +138,8 @@ export async function removeDraftFlow(id: string, file: string) {
 }
 
 /** Replaces and confirms the values the creator wrote into the draft's automations. */
-export async function confirmDraftValues(id: string, replace: Record<string, string>) {
-  return attempt(async () => confirmPackDraftValues(await currentActor(), String(id ?? ""), replace));
+export async function confirmDraftValues(id: string, replace: Record<string, string>, reviewed: string) {
+  return attempt(async () => confirmPackDraftValues(await currentActor(), String(id ?? ""), replace, reviewed));
 }
 
 /** Takes a Feed into a draft with the template that fills its numbers. */

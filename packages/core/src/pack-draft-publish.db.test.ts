@@ -127,11 +127,13 @@ describe("publishing a Pack Draft", () => {
     await expect(addPackDraftFlows(actor, id, "weekly.json")).rejects.toThrow(Refused);
 
     // The author's own value blocks the Hand-over until it is replaced or confirmed.
-    const { values, confirmed } = await packDraftFlows(actor, id);
+    const { values, confirmed, fingerprint } = await packDraftFlows(actor, id);
     expect(values).toMatchObject([{ node: "Number", field: "value", value: "17" }]);
     expect(confirmed).toBe(false);
     await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
-    await confirmPackDraftValues(actor, id, { [values[0].id]: "0" });
+    await expect(confirmPackDraftValues(actor, id, {}, "stale")).rejects.toThrow("changed since");
+    await expect(confirmPackDraftValues(actor, id, { "a.json#nowhere": "0" }, fingerprint)).rejects.toThrow("not in your automations");
+    await confirmPackDraftValues(actor, id, { [values[0].id]: "0" }, fingerprint);
     expect((await packDraftFlows(actor, id)).confirmed).toBe(true);
 
     const prepared = await preparePackHandOver(actor, id);
