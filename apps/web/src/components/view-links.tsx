@@ -12,7 +12,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Field, FieldContent, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { fixListsAsking } from "@/lib/place-consenting";
-import { createViewLink, deletedInLink, emptyInLink, listViewLinks, offeredInLink, revokeViewLink, setViewLinkNames, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
+import { createViewLink, deletedInLink, emptyInLink, listViewLinks, offeredInLink, revokeViewLink, setViewLinkNames, setViewLinkNotes, shownSnapshots, tagListsToFix } from "@/app/view-link-actions";
 import { formatDate } from "@ziffr/core/format";
 import { offeredInLinkWords } from "@ziffr/core/offered-export-words";
 
@@ -49,6 +49,7 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
   const [snapshots, setSnapshots] = useState<{ id: number; label: string }[]>(snapshot ? [snapshot] : []);
   const [shows, setShows] = useState<string>(snapshot ? String(snapshot.id) : "live");
   const [showNames, setShowNames] = useState(false);
+  const [showNotes, setShowNotes] = useState(false);
   // Widgets that show all Metrics with a Tag: a link shows a list its maker chose, so these are fixed first (spec 0038).
   const [toFix, setToFix] = useState(0);
   // Totals the link would show with no number, said before it is made (spec 0058).
@@ -75,7 +76,7 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
     if (type === "dashboard" && shows !== "live") deletedInLink(id, Number(shows)).then((names) => { if (current) setDeleted(names); }).catch(() => {});
     return () => { current = false; };
   }, [type, id, shows]);
-  const input = () => (type === "dashboard" ? { label, expires, frozen: false, snapshotId: shows === "live" ? null : Number(shows), showNames } : { label, expires, frozen, showNames });
+  const input = () => (type === "dashboard" ? { label, expires, frozen: false, snapshotId: shows === "live" ? null : Number(shows), showNames, showNotes } : { label, expires, frozen, showNames, showNotes });
   return (
     <>
             <form
@@ -128,6 +129,13 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
                   <FieldDescription className="text-xs">Off by default: the link shows no one&rsquo;s name, only &ldquo;Someone&rdquo;. Tick it for an internal link.</FieldDescription>
                 </FieldContent>
               </Field>
+              <Field orientation="horizontal">
+                <Checkbox id={`${fieldId}-notes`} checked={showNotes} onCheckedChange={(on) => setShowNotes(on === true)} />
+                <FieldContent>
+                  <FieldLabel htmlFor={`${fieldId}-notes`}>Show notes</FieldLabel>
+                  <FieldDescription className="text-xs">Off by default. Ticked, the link also shows the notes written on the numbers it shows.</FieldDescription>
+                </FieldContent>
+              </Field>
               {type === "dashboard" && shows === "live" && toFix > 0 && (
                 <Alert role="status" className="justify-items-start gap-2 bg-muted/40 text-xs">
                   <p>{toFix === 1 ? "A widget on this dashboard shows" : `${toFix} widgets on this dashboard show`} all Metrics with a Tag. A link shows a list you chose, so the list is fixed first: each such widget keeps the Metrics you see now and no longer follows the Tag. These Metrics will be shown to everyone this dashboard is shared with.</p>
@@ -143,9 +151,10 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
                   <li key={l.id} className="flex flex-wrap items-center gap-2">
                     <span className="min-w-0 flex-1">
                       <span className={ended ? "text-muted-foreground line-through" : "font-medium"}>{l.label || "Untitled link"}</span>
-                      <span className="block text-xs text-muted-foreground">{l.snapshotLabel ? `Snapshot of ${l.snapshotLabel}` : l.frozen ? "Frozen numbers" : "Live numbers"},{l.revoked ? "revoked" : `until ${formatDate(l.expires_at)}`}{l.showNames ? ", shows names" : ""}</span>
+                      <span className="block text-xs text-muted-foreground">{l.snapshotLabel ? `Snapshot of ${l.snapshotLabel}` : l.frozen ? "Frozen numbers" : "Live numbers"},{l.revoked ? "revoked" : `until ${formatDate(l.expires_at)}`}{l.showNames ? ", shows names" : ""}{l.showNotes ? ", shows notes" : ""}</span>
                     </span>
                     {!ended && <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { if (told(await setViewLinkNames(l.id, !l.showNames), "Not changed")) return; await load(); toast.success(l.showNames ? "Names hidden" : "Names shown"); })}>{l.showNames ? "Hide names" : "Show names"}</Button>}
+                    {!ended && <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { if (told(await setViewLinkNotes(l.id, !l.showNotes), "Not changed")) return; await load(); toast.success(l.showNotes ? "Notes hidden" : "Notes shown"); })}>{l.showNotes ? "Hide notes" : "Show notes"}</Button>}
                     {!ended && <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={() => start(async () => { if (told(await revokeViewLink(l.id), "Not revoked")) return; await load(); toast.success("Link revoked"); })}>Revoke</Button>}
                   </li>
                 );

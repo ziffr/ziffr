@@ -644,7 +644,7 @@ async function objectGone(actor: Actor, type: "dashboard" | "deck", id: number) 
 export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id: number) {
   const gone = type === "deck" || type === "dashboard" ? await objectGone(actor, type, id) : false;
   if (!gone) await assertOwner(actor, type, id);
-  let q = db().from("view_links").select("id, label, expires_at, revoked_at, created_at, frozen, show_names, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id);
+  let q = db().from("view_links").select("id, label, expires_at, revoked_at, created_at, frozen, show_names, show_notes, snapshot_id, dashboard_snapshots(label, deleted_at)").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id);
   if (gone) q = q.eq("created_by", actor.personId);
   const { data } = await q.order("id", { ascending: false });
   // A deleted object answers like one the person may not see unless they made links to it: ids must not be learnable.
@@ -652,7 +652,7 @@ export async function listViewLinks(actor: Actor, type: "dashboard" | "deck", id
   return (data ?? []).map((l) => {
     const s = l.dashboard_snapshots as unknown as { label: string; deleted_at: string | null } | null;
     // A link to a deleted Snapshot no longer works: it reads as revoked.
-    return { id: l.id, label: l.label, expires_at: l.expires_at, revoked: Boolean(l.revoked_at) || Boolean(s?.deleted_at), created_at: l.created_at, frozen: Boolean(l.frozen), showNames: Boolean(l.show_names), snapshotId: (l.snapshot_id as number | null) ?? null, snapshotLabel: s?.label ?? null };
+    return { id: l.id, label: l.label, expires_at: l.expires_at, revoked: Boolean(l.revoked_at) || Boolean(s?.deleted_at), created_at: l.created_at, frozen: Boolean(l.frozen), showNames: Boolean(l.show_names), showNotes: Boolean(l.show_notes), snapshotId: (l.snapshot_id as number | null) ?? null, snapshotLabel: s?.label ?? null };
   });
 }
 

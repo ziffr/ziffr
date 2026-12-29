@@ -13,6 +13,7 @@ import { frameTitle } from "@/components/read-only-frame";
 import { OpenLarge } from "@/components/open-large";
 import { widgetMetrics } from "@/views/widget-body";
 import { themeDrawn } from "@ziffr/core/font-sets";
+import { WidgetNotes } from "@/components/kept-notes";
 import { isSection, sectionGroups } from "@ziffr/core/section-rules";
 import { SectionBar } from "@/components/section-bar";
 import { useFullscreen, useStepper } from "@/lib/use-stepper";
@@ -109,7 +110,12 @@ export function PresentDashboard({ dashboard, data, widgets, start, single, publ
           {heading && <p className="mx-auto mb-1 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] shrink-0 truncate text-sm font-medium text-[var(--muted-foreground)]">{heading}</p>}
           <div className="mx-auto min-h-0 w-full max-w-[min(100%,calc((100dvh-8rem)*1.9))] flex-1">
             {cards[step.i]
-              ? <WidgetFrame key={cards[step.i].id} widget={cards[step.i]} data={data} targets={[]} className="h-full" readOnly={still} noMaximise />
+              ? (
+                <div key={cards[step.i].id} className="flex h-full flex-col">
+                  <div className="min-h-0 flex-1"><WidgetFrame widget={cards[step.i]} data={data} targets={[]} className="h-full" readOnly={still} noMaximise /></div>
+                  <WidgetNotes widget={cards[step.i]} data={data} className="max-h-[40%] shrink-0 overflow-y-auto" />
+                </div>
+              )
               : <div className="h-full overflow-y-auto"><MissingBox missing={missing} data={data} className="p-6 text-base" /></div>}
           </div>
           <nav aria-label="Widgets" className="mt-2 flex items-center justify-center gap-3 text-sm">
