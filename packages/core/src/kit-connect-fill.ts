@@ -48,7 +48,6 @@ const METRIC_NAME = /metric|slug/i;
 const BLANK = /<fill in ([^<>]*)>|REPLACE-WITH[A-Z-]*/;
 const METRIC_BLANK = /<fill in ([^<>]*(?:metric|slug)[^<>]*)>|REPLACE-WITH-THE-METRIC-SLUG/gi;
 /** A note that says how to set the flow up: it would describe another way than this one. */
-const SETUP_NOTE = /credential|header auth|feed key|fill|replace|settings|authori[sz]ation|bearer/i;
 
 const assignments = (n: Node) => ((n.parameters?.assignments as { assignments?: { name?: string; value?: unknown; type?: string }[] } | undefined)?.assignments ?? []).filter((a) => a && typeof a === "object");
 const isBlank = (v: unknown) => v === "" || (typeof v === "string" && BLANK.test(v));
