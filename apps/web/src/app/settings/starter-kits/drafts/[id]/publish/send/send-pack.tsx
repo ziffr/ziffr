@@ -199,7 +199,7 @@ export function SendPack({ id, update = false }: { id: string; /** A version is 
           )}
           <div className="space-y-2">
             <label htmlFor="flows" className="block font-medium">Automation flows for n8n (optional)</label>
-            <input id="flows" type="file" multiple accept="application/json,.json" disabled={at === "preparing" || checking} onChange={(e) => void attach([...(e.target.files ?? [])])} className="block w-full min-w-0 text-base file:mr-3 file:min-h-11 md:text-sm" />
+            <input id="flows" type="file" multiple accept="application/json,.json" disabled={at === "preparing" || checking} onChange={(e) => void attach([...(e.target.files ?? [])])} className="block w-full min-w-0 text-base file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:font-medium file:text-foreground md:text-sm" />
             <p className="text-muted-foreground">The files from the flows folder of your Kit Folder. They are published with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later.</p>
             <div role="status" className="space-y-2">
               {checking && <p>Checking the flows</p>}
