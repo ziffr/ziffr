@@ -3,6 +3,7 @@
 // steps with this person's own values in them (written once, docs/automations/template-steps.json, filled in by the core),
 // a link to where the Feed Key is made, what to watch on the first run, and a button that emails the same steps to the
 // signed-in person's own address. The mail never holds a key; the core limits it to a few an hour.
+import { joinedWords } from "@ziffr/core/pack-join-words";
 import { useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { Mail } from "lucide-react";
@@ -31,7 +32,7 @@ function marked(text: string): ReactNode[] {
 export type StepsFor = { tool: "n8n" | "make" | "zapier"; template: string; metrics: number[]; feedId: string; /** The downloaded file already holds its Feed Key. */ keyInFile?: boolean };
 
 /** The steps, the link to make a Feed Key, the first-run list and the "Email me these steps" button. */
-export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: StepsFor }) {
+export function TemplateNextSteps({ next, mail, joined = [] }: { next: TemplateSteps; mail: StepsFor; /** The Workflows that making these put Metrics on. */ joined?: string[] }) {
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
   const send = () => start(async () => {
@@ -48,6 +49,7 @@ export function TemplateNextSteps({ next, mail }: { next: TemplateSteps; mail: S
   const keyHref = FEED_ID.test(mail.feedId) ? `${FEED_KEYS_HREF}?feed=${mail.feedId.toLowerCase()}` : FEED_KEYS_HREF;
   return (
     <section className="space-y-2" aria-label="Next steps">
+      {joined.length > 0 && <p role="status" className="break-words text-xs">{joinedWords(joined)}</p>}
       <h3 className="text-xs font-medium">Next steps</h3>
       <ol className="list-decimal space-y-2 pl-5 text-xs">
         {next.steps.map((s, i) => (

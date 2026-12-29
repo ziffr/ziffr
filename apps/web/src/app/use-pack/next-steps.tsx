@@ -3,6 +3,7 @@
 // The steps are the Pack author's words, shown as plain text: a link is written out in full and opens only on the person's own
 // click, a copy block is text with a copy button and is never run or sent. Steps that use a Feed Key wait for a press, because
 // that press makes a Feed and its key; the key then appears once, in a field of Ziffr's own. No step can hold it. The server fills and checks everything.
+import { joinedWords } from "@ziffr/core/pack-join-words";
 import { Copy, TriangleAlert } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -16,7 +17,7 @@ import { NOTE } from "./parts";
 /** What the screen asks the server for: the steps as they first show, and the steps after the Feed Key was made. */
 export type StepActions = {
   read: () => Promise<PackNextState | null | ActionError>;
-  finish: () => Promise<{ secret: string; expiresOn: string } | ActionError>;
+  finish: () => Promise<{ secret: string; expiresOn: string; joined?: string[] } | ActionError>;
 };
 
 function copyText(text: string) {
@@ -67,7 +68,7 @@ export function PackStepsPreview({ steps, closed }: { steps: PackNextStep[]; clo
 /** The steps of this Pack, or nothing where it lists none. */
 export function NextSteps({ actions }: { actions: StepActions }) {
   const [state, setState] = useState<PackNextState | ActionError | null>(null);
-  const [made, setMade] = useState<{ secret: string; expiresOn: string } | null>(null);
+  const [made, setMade] = useState<{ secret: string; expiresOn: string; joined?: string[] } | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   useEffect(() => { void actions.read().then((r) => setState(r)).catch(() => setState(null)); }, [actions]);
@@ -98,6 +99,7 @@ export function NextSteps({ actions }: { actions: StepActions }) {
               <pre className="fig overflow-x-auto whitespace-pre-wrap break-all rounded-[var(--radius-control)] bg-muted p-2.5 text-sm">{made.secret}</pre>
               <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => copyText(made.secret)}><Copy aria-hidden /> Copy</Button>
               <p className={NOTE}>Ziffr does not keep it for you. If you lose it, make a new one under Connections → Coming in → Feeds.</p>
+              {made.joined && made.joined.length > 0 && <p className="break-words text-sm">{joinedWords(made.joined)}</p>}
             </div>
           ) : state.feed !== null ? (
             <p className="break-words text-sm">The Feed &ldquo;{state.feed}&rdquo; was already made for this Starter Kit. A Feed Key is shown only once: if you no longer have it, make a new one under Connections → Coming in → Feeds.</p>

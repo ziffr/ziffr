@@ -136,6 +136,8 @@ Ziffr takes the period's [Closing Snapshot](18-findings-and-sharing.md#interim-a
 | **If something is still missing** | **Send anyway on working day** 5 (or another number) **after the period ends**. The Snapshot then lists what is missing. Or **Keep waiting, and tell me**. New steps send anyway; steps from before this setting keep waiting until you change them. |
 | **The link opens** | **The Snapshot**, or **Slides**: the same kept numbers, one part per slide. |
 
+- A Workflow with no Metric yet waits, and the page says so. Ziffr sends no message about it until the Workflow has run a step for a Metric. It does tell you when its Metrics' periods differ. The same goes for a checklist.
+- Connecting a Feed can add a Starter Kit's weekly number to its Workflow. Ziffr says so, and the Approvers there can see it. An Access Key never adds one.
 - It needs a Publish step that locks, a dashboard you own or edit whose Metrics you all see, and a period of a week or longer.
 - A Closing Snapshot already shown is used. An untouched automatic one is shown first. One someone wrote in is waited for, and you are told to show it. An interim one is never sent. Why a period was not sent because of a written draft or a lost dashboard is told to the Workflow's owner only.
 - The message holds only the Workflow's name, the period, the dashboard's name and the link. Whoever opens it sees only the Metrics they may see.

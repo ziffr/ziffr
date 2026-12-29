@@ -53,6 +53,9 @@ describe("setting up a repository", () => {
     const state = await githubConnectState(actor);
     expect(state).toMatchObject({ repository: name, stopped: false, ran: false, arrived: false, tiles: [] });
     expect((await db().from("dashboards").select("id").eq("workspace_id", actor.workspaceId)).data!.length).toBeGreaterThan(0);
+    // Every weekly number made here follows the Kit's Workflow, and no other does.
+    const followed = (await db().from("metrics").select("period, workflow_id").eq("workspace_id", actor.workspaceId)).data!;
+    expect(followed.filter((x) => (x.period === "week") !== (x.workflow_id !== null))).toEqual([]);
     const at = new URL(state.links!.add);
     const link = `${at.origin}${at.pathname}\n${at.searchParams.get("value")}`;
     expect(link).toContain(`https://github.com/${name}/new/main\n`);

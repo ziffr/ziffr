@@ -21,7 +21,7 @@ export async function extraChoices(actor: Actor): Promise<ExtraChoices> {
     groups: groups.map((g) => ({ id: g.id, name: g.name })),
     workflows,
     offerTargets,
-    dashboards: dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name })),
+    dashboards: dashboards.filter((d) => !d.archived_at && d.role !== "viewer").map((d) => ({ id: d.id, name: d.name })),
     feeds,
     allowedRange: ALLOWED_RANGE_ON_FOR_PEOPLE,
     // As on the other forms: a Source without a box is a preview, and a new Metric still takes it.

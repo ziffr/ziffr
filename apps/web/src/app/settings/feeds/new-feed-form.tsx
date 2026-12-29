@@ -3,6 +3,7 @@
 // sends the numbers, the Metrics it may fill with each one's figure, how often it runs (an automation tool only) and a key. After Save the
 // key is shown once, with the template downloads for an automation tool. Editing a Feed keeps its small Save buttons (feeds.tsx). Owners
 // and Admins only; the core checks everything first and again.
+import { joinedWords } from "@ziffr/core/pack-join-words";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
@@ -182,6 +183,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             <p className="text-xs text-muted-foreground">Where the Feed runs, set it as <code className="font-mono">ZIFFR_FEED_KEY</code>; in an automation tool, paste it as Bearer, a space and the key.</p>
           </div>
         ) : <p className="text-sm text-muted-foreground">No key was made. Open the Feed in the list and make one when it should start sending.</p>}
+        {made.joined?.length > 0 && <p role="status" className="break-words text-sm">{joinedWords(made.joined)}</p>}
         {result.kind === "tool" ? (
           <div className="space-y-2 text-sm">
             <p className="font-medium">Download the file for your tool</p>

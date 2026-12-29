@@ -21,6 +21,7 @@ import { addDays, parseISO } from "date-fns";
 import type { Actor } from "./actor";
 import { getBoardShares, visibleDashboards } from "./access";
 import { recordAudit } from "./audit-log";
+import { claimPauseNote } from "./checklist";
 import { workflowPeriod } from "./checklist-rules";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
@@ -58,7 +59,7 @@ const MAX_PERIODS_BACK = 12;
 const NOTE_DAYS = 3;
 
 /** What came of an attempt to send a period: sent, or why not. */
-export type SendOutcome = "sent" | "before" | "setup" | "no_period" | "not_over" | "late" | "waiting" | "already" | "blocked" | "lost" | "draft" | "failed";
+export type SendOutcome = "sent" | "before" | "setup" | "no_period" | "not_over" | "late" | "waiting" | "already" | "blocked" | "lost" | "draft" | "failed" | "archived";
 
 /** The Send Snapshot step of a Workflow, if it has one. */
 export const sendStep = (config: WorkflowConfig | undefined): Step | null => (config?.steps ?? []).find((s): s is Step => s.type === "send_snapshot") ?? null;
@@ -148,6 +149,10 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
   const step = sendStep(wf.config);
   // A step with no dashboard yet (a template's) and one whose Publish does not lock send nothing.
   if (!step || !step.dashboardId || !locks(wf.config)) return "setup";
+  // An Archived Dashboard sends nothing, and nobody is told a period waits for it. Brought back, it goes at the next run.
+  const { data: board, error: noBoard } = await db().from("dashboards").select("archived_at").eq("id", step.dashboardId).eq("workspace_id", ws).maybeSingle();
+  if (noBoard) throw new Error("The dashboard could not be read.");
+  if (board?.archived_at) return "archived";
   const { data: metrics } = await db().from("metrics").select("period, formula, archived_at").eq("workspace_id", ws).eq("workflow_id", wf.id);
   const yearStart = await yearStartOf(ws);
   const when = workflowPeriod((metrics ?? []) as Metric[], today, yearStart);
@@ -300,7 +305,7 @@ export async function runSendSnapshot(ws: string, wf: Workflow, metrics: Metric[
   const when = workflowPeriod(metrics.filter((m) => (m as Metric & { workflow_id?: number | null }).workflow_id === wf.id), asOf, yearStart);
   if (!when.ok) {
     // The checklist's note says the same and is told once for both.
-    if (!hasChecklist && (await claimSnapshotStep(ws, wf.id, "paused", NO_PERIOD, "paused")) !== null) {
+    if (!hasChecklist && (await claimPauseNote(ws, wf.id, when.why))) {
       await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its Snapshot step waits`, text: `The Send Snapshot step of the Workflow ${wf.name} waits: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. It goes on when its Metrics agree on a period.` + `\n\n${NEEDS_COMPUTER}`, link: `/workflows?id=${wf.id}` });
     }
     return [];
@@ -339,5 +344,6 @@ export async function withoutSnapshotAudience<W extends { owner_id?: unknown; co
 /** The dashboards the actor may open, for a Send Snapshot step's editor: its name, and whether they may pick it (they own or
  * edit it; the server still checks that they see every Metric on it, when the step is saved and when it runs). */
 export async function snapshotDashboardChoices(actor: Pick<Actor, "workspaceId" | "personId">): Promise<{ id: number; name: string; pick: boolean }[]> {
-  return (await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => ({ id: d.id, name: String(d.name), pick: d.role === "owner" || d.role === "editor" }));
+  // An archived one keeps its name for a step that already sends it, and cannot be picked anew.
+  return (await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => ({ id: d.id, name: String(d.name), pick: !d.archived_at && (d.role === "owner" || d.role === "editor") }));
 }

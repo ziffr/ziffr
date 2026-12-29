@@ -12,7 +12,7 @@ Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub 
 2. On GitHub press **2 · Commit changes…** and then **Commit changes**. There is nothing to type.
 3. Come back to Ziffr. The page fills itself: file added, first run, numbers arrived, then your numbers and the dashboard.
 
-Ziffr creates a Workspace with the repository's name and ten numbers in it. If your plan has no room for another Workspace, the page offers to use the one you are in. **Choose other numbers** adds more, within your plan.
+Ziffr creates a Workspace with the repository's name and ten numbers in it. If your plan has no room for another Workspace, the page offers to use the one you are in. **Choose other numbers** adds more, within your plan. The weekly Metrics follow the Workflow **Weekly repository snapshot**, the daily ones follow none; the Workflow's Approvers can see the values of those that follow it.
 
 If your default branch is `master`, press **My branch is called master**.
 

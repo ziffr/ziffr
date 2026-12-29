@@ -36,7 +36,7 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   // Independent reads run together; each step below waits only for what it needs.
   const [dashboards, shares, saved, chosen, pinnedList, today, demo] = await Promise.all([switchableDashboardsOnce(actor), getRawShares(), savedWidgets(actor), chosenHomeIdOnce(actor), pinnedDashboardsOnce(actor), getToday(), isDemo()]);
   // Home alone may offer where to start instead of a dashboard (#1292).
-  const start = id ? null : await startChoices(actor, dashboards);
+  const start = id ? null : await startChoices(actor, dashboards.filter((d) => !d.archived_at));
   const home = start ? null : await homeDashboard(actor, dashboards, chosen);
   // The Main dashboard marked in menus is the one the person chose and may still open, the one Dashboards opens; Home's own
   // fallback (the oldest they made) is not marked, or the check would promise what entering Dashboards does not do.
@@ -111,6 +111,6 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
-    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} workspace={workspace} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
+    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards.filter((d) => !d.archived_at || d.id === current?.id)} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} workspace={workspace} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }

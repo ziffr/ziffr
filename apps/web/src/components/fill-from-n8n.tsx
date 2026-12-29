@@ -19,7 +19,7 @@ import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { downloadFeedTemplate } from "@/app/feed-template-actions";
 
 type Template = { id: string; label: string; reads: string; needs: string; rows: boolean; sheet?: boolean };
-export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; whereMissing?: string[]; credential?: string | null; automationUrl?: string | null; changeAddress?: string | null };
+export type Made = { fileName: string; workflow: string; startSheet: string | null; feed: { id: string; name: string }; key: { secret: string; expiresOn: string } | null; metrics: { slug: string; name: string }[]; next: TemplateSteps; scheduleNote: string | null; whereMissing?: string[]; credential?: string | null; automationUrl?: string | null; changeAddress?: string | null; joined?: string[] };
 
 /** Where this Ziffr's own Automation is, after an n8n download; nothing when the self-install has none. */
 export function AutomationHere({ url, change }: { url?: string | null; change?: string | null }) {
@@ -75,7 +75,7 @@ export function FillFromN8n({ metrics, feeds, templates }: { metrics: { id: numb
         <SheetStillOpen missing={made.whereMissing} />
         {chosen.rows && made.startSheet && <StarterSheetLinks startSheet={made.startSheet} slugs={made.metrics.map((m) => m.slug)} />}
         <AutomationHere url={made.automationUrl} change={made.changeAddress} />
-        <TemplateNextSteps next={made.next} mail={{ tool: "n8n", template, metrics: metrics.map((m) => m.id), feedId: made.feed.id, keyInFile: !!made.key }} />
+        <TemplateNextSteps next={made.next} joined={made.joined} mail={{ tool: "n8n", template, metrics: metrics.map((m) => m.id), feedId: made.feed.id, keyInFile: !!made.key }} />
         {made.key && (
           <div className="rounded-[var(--radius-control)] bg-muted p-2 text-xs">
             <p className="font-medium">Your Feed Key, shown once (works until {made.key.expiresOn})</p>

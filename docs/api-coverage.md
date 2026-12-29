@@ -219,6 +219,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addContacts` (pack-start.ts): Packs
 - `contactRoom` (pack-start.ts): Packs
 - `joinPeriodWorkflows` (period-workflows.ts): First Steps and a Pack's guided set-up put Metrics into a Workflow for their period; a program uses set_metric_workflow
+- `joinKitWorkflows` (pack-join-workflow.ts): the same join, for a confirm on screen or a set-up that joins once every step has succeeded; a program uses set_metric_workflow
+- `kitWorkflowsToJoin` (pack-join-workflow.ts): what the Feed proposal confirm screen says will happen; writes nothing, and a person confirms on screen
+- `joinKitWorkflow` (pack-join-workflow.ts): connecting a Feed puts a Starter Kit's Metric into the Kit's Workflow, inside addFeedToMetric; a program uses set_metric_workflow
 - `setUpStep` (pack-setup.ts): Packs
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
@@ -932,6 +935,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
 - `previewMetricsFromFile` (metrics-from-file-run.ts): shows what a Metric File would make, for a Workspace Owner or Admin signed in as a person (ticket #3040); an upload screen is the only caller and a key never may
 - `createMetricsFromFile` (metrics-from-file-run.ts): makes the Metrics of a Metric File with a chosen owner, for a Workspace Owner or Admin signed in as a person (ticket #3040); a key never may, since it sets who owns a Metric
+- `archiveContent` (content-archive.ts): archives Dashboards and Decks from the Content page, or brings them back (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `handOverContent` (content-handover.ts): hands ticked Dashboards and Decks, or everything one person owns, to another member from the Content page, for Owners and Admins (spec 0084 ticket C4); a person's change that no API or MCP route reaches and a key never may
 - `previewContentDelete` (content-delete.ts): the preview of what a delete from the Content page would remove and why the rest stays (spec 0084 ticket C5); a person's read that no API or MCP route reaches and a key never may
 - `exportContentRecord` (content-delete.ts): the one record download that unlocks a delete from the Content page (spec 0084 ticket C5, spec 0065); a person's read that no API or MCP route reaches and a key never may
