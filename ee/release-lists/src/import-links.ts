@@ -99,8 +99,8 @@ async function rowsFor(link: { workspace_id: string; list_id: string; mode: "fix
   const seen = versions.filter((r) => mayRead(access, r.published_at as string));
   // A number whose Metric was deleted is told apart by the name it was published under, which is sealed.
   const gone = new Map((await openRows("releases", link.workspace_id, await releaseColumns(link.list_id, "id, metric_name", seen.filter((r) => r.metric_id === null).map((r) => r.id as string)))).map((r) => [r.id as string, String(r.metric_name)]));
-  // A latest link of a list whose Owner's Feature Access lapsed says so; a fixed one never does (it is frozen by its own choice).
-  const lapsed = link.mode === "latest" && list.data?.owner_id ? await lapsedFor(list.data.owner_id as string, link.workspace_id, now) : false;
+  // A latest link of a list that nobody keeps up (no Owner left, or the Owner lapsed) says so; a fixed one never does (it is frozen by its own choice).
+  const lapsed = link.mode === "latest" && (!list.data?.owner_id || (await lapsedFor(list.data.owner_id as string, link.workspace_id, now)));
   const groups = new Map<string, ReleaseRow[]>();
   for (const r of seen) {
     const key = r.metric_id === null || r.metric_id === undefined ? `gone:${gone.get(r.id as string)}` : `m:${r.metric_id}`;

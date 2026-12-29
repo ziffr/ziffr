@@ -254,7 +254,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     getGroups(id, true),
     // A Metric calculated from offered numbers is the Runner's, not the import's: counted under "not compared", not here.
     getMetrics(id).then((ms) => ms.filter((m) => !m.uses_offered_inputs)),
-    // With the sender's and enterer's names, which only this Installation-Admin comparison of a made-up Workspace keeps.
+    // With the sender's and enterer's names: only this comparison of a made-up Workspace keeps them (an Installation Admin's, or
+    // the job service's, whose report stores some of the differences).
     allRows<Row>((from, to) => mustRead<Row>(db().from("observations").select("*").eq("workspace_id", id).order("id").range(from, to), "The values could not be read.")).then((rows) => openObservations(id, rows, true)),
     read<Row[]>(db().from("dashboards").select("id, name, owner_id").eq("workspace_id", id).order("id"), "The dashboards"),
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),

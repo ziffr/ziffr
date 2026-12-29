@@ -142,6 +142,14 @@ describe("making and reading", () => {
     await db().from("memberships").delete().eq("workspace_id", s.actor.workspaceId).eq("user_id", s.owner).throwOnError();
     expect((await csvOf(latest.secret))[0]![5]).toBe("unmaintained");
   });
+
+  it("says unmaintained on a latest link of a list with no Owner left", async () => {
+    const s = await setup();
+    const a = await signedIn(s, "a@x.com");
+    const latest = await makeImportLink(a.actor, s.list.id, "latest");
+    await db().from("release_lists").update({ owner_id: null }).eq("id", s.list.id).throwOnError();
+    expect((await csvOf(latest.secret))[0]![5]).toBe("unmaintained");
+  });
 });
 
 describe("who may read", () => {
