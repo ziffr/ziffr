@@ -57,6 +57,17 @@ describe("a number sent without being asked, by a person in several Workspaces",
     expect(said).not.toContain("Beta");
   });
 
+  it("answers thanks and a greeting with their fixed words and no hint, naming no Workspace (ticket #3259)", async () => {
+    const s = await setup();
+    expect(await take(s, "thanks")).toBe("asked");
+    expect(posts(s.channel).at(-1)).toContain("You are welcome.");
+    expect(await take(s, "hello")).toBe("asked");
+    const said = posts(s.channel).at(-1)!;
+    expect(said).not.toContain("send the word workspace");
+    expect(said).not.toContain("Alpha");
+    expect(said).not.toContain("Beta");
+  });
+
   it("lands in the chosen Workspace only, and the answer names it", async () => {
     const s = await setup();
     expect((await switchChatWorkspace({ personId: s.ann, workspaceId: s.a.id, role: "member" }, { app: "slack", teamKey: s.teamId }, "Alpha")).kind).toBe("switched");

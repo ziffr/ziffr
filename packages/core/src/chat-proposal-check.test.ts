@@ -252,4 +252,41 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(rev("Revenue 5abc", 5).ok).toBe(false);
     expect(rev("Revenue eur 5", 5).ok).toBe(true);
   });
+  it("accepts a Metric's own unit behind its number, and no other (#3309)", () => {
+    const units: CheckMetric[] = [
+      { key: "parts", names: ["Parts"], percent: false, unit: "pcs" },
+      { key: "revenue", names: ["Revenue"], percent: false, unit: "€" },
+      { key: "length", names: ["Length"], percent: false, unit: "m" },
+    ];
+    const one = (message: string, metric: string) => checkProposedNumbers({ ...ctx(message), metrics: units }, [{ metric, value: 5 }]);
+    expect(one("Parts 5pcs", "parts").ok).toBe(true);
+    expect(one("Parts 5 pcs.", "parts").ok).toBe(true);
+    expect(one("Revenue 5€", "revenue").ok).toBe(true);
+    expect(one("Revenue 5pcs", "revenue").ok).toBe(false);
+    expect(one("Parts 5€", "parts").ok).toBe(false);
+    expect(one("Parts 5kg", "parts").ok).toBe(false);
+    // "m" may be metres or millions: still refused.
+    expect(one("Length 5 m", "length").ok).toBe(false);
+  });
+  it("knows every ISO 4217 code, so a sign before one is not dropped (#3309)", () => {
+    for (const m of ["- VND 5", "- TWD 5", "-VND 5", "5 VND -", "(VND 5)", "- ALL 5", "minus KES 5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    for (const m of ["VND 5", "5 TWD", "US$5"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(true);
+    for (const m of ["top5", "5all", "5TWD"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+  });
+  it("refuses negation behind the number or in the label, in the product languages (#3309)", () => {
+    for (const m of ["Revenue 5 negative", "Revenue 5 EUR minus", "Revenue 5, negative.", "Revenue minus:5", "Revenue minus=5", "Revenue minus= 5", "Revenue 5 negativo", "Revenue negatieve 5", "Revenue 5 négative", "Revenue min 5", "Revenue negativer 5", "Revenue 5 mi\u00adnus"]) expect(rev(m, 5).ok).toBe(false);
+    expect(rev("Revenue 5 min", 5).ok).toBe(true);
+    const named: CheckMetric[] = [...metrics, { key: "bad", names: ["Negative reviews"], percent: false }];
+    expect(checkProposedNumbers({ ...ctx("Revenue 5, Negative reviews 3"), metrics: named }, [{ metric: "revenue", value: 5 }, { metric: "bad", value: 3 }]).ok).toBe(true);
+  });
+  it("refuses a scale behind a currency (#3309)", () => {
+    for (const m of ["5 EUR Mio", "5 € mln", "5 USD k", "5€ Mio", "5 EUR millón", "5 miljoen", "5 EUR duizend", "5 mila", "5 miles de euros", "5 hundred", "5 EUR Mi\u00ado"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    expect(rev("Revenue 5 EUR Mio", 5)).toMatchObject({ reason: "scale_unsupported" });
+    expect(rev("Revenue 5 miles", 5).ok).toBe(true);
+  });
+  it("says so where a dash could be a minus or a separator (#3309)", () => {
+    expect(rev("Revenue - 5", 5)).toMatchObject({ ok: false, reason: "dash_unclear" });
+    expect(rev("Revenue - 5", -5)).toMatchObject({ ok: false, reason: "dash_unclear" });
+    expect(rev("Revenue 42 - Orders 17", 42)).toMatchObject({ ok: false, reason: "dash_unclear" });
+  });
 });

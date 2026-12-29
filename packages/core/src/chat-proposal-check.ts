@@ -23,8 +23,9 @@ export const MAX_PROPOSAL_VALUES = 10;
 const MAX_MESSAGE_LENGTH = 4000;
 
 /** A Metric the asker may write, as the check needs it: Ziffr's own key, its name and Other Names, and whether its
- * unit is a percent. Names come from Ziffr's record, never from the model. */
-export type CheckMetric = { key: string; names: readonly string[]; percent: boolean };
+ * unit is a percent, and its unit text ("pcs"), which may stand right behind its own number. Names and units come from
+ * Ziffr's record, never from the model. */
+export type CheckMetric = { key: string; names: readonly string[]; percent: boolean; unit?: string };
 
 /** One value the model proposed, by the key of a Metric Ziffr resolved. */
 export type ProposedValue = { metric: string; value: number };
@@ -68,6 +69,7 @@ export type NumberCheckRefusal =
   | { reason: "sign_differs"; metric: string; token: string }
   | { reason: "ambiguous_style"; token: string; asGroup: string; asDecimal: string }
   | { reason: "unreadable_number"; token: string }
+  | { reason: "dash_unclear"; token: string }
   | { reason: "scale_unsupported"; token: string }
   | { reason: "percent_not_allowed"; token: string };
 
@@ -145,7 +147,7 @@ const blank = (text: string, from: number, to: number) => text.slice(0, from) + 
 // A date written with marks: 2026-08-01, 7.12. or 7.12.2026, 11/12 or 11/12/2026. Its digits are never a value.
 const DATES = [/\b\d{4}-\d{1,2}-\d{1,2}\b/gu, /(?<![\d.,])\d{1,2}\.\d{1,2}\.(?:\d{2,4})?(?![\d])/gu, /(?<![\d.,/])\d{1,2}\/\d{1,2}(?:\/\d{2,4})?(?![\d/])/gu];
 // A scale in words the reader does not know: refused, never read as the bare number.
-const UNSUPPORTED_SCALE = /^\s*(?:[kmbt](?![\p{L}\p{N}])|bn|tn|mio|mln|mil|bln|mld|md|mrd|mill\w*|tsd|tausend\w*|thousand|billion\w*|trillion\w*|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
+const UNSUPPORTED_SCALE = /^\s*(?:[kmbt]|bn|tn|mio|mln|mil|mila|bln|mld|md|mrd|mill\p{L}*|mili[oóa]\p{L}*|miljoen\p{L}*|miljard\p{L}*|bilj\p{L}*|billi?[oó]\p{L}*|duizend\p{L}*|tsd|tausend\p{L}*|thousand\p{L}*|hundred\p{L}*|hundert\p{L}*|miles(?=\s+de(?!\p{L}))|mn|mm|lakh|crore)(?![\p{L}\p{N}])\.?/iu;
 const PERCENT_AFTER = /^\s*(?:%|percent\b|prozent\b|pct\b)/iu;
 
 type Token = {
@@ -153,7 +155,9 @@ type Token = {
   to: number;
   /** What the person wrote, with its unit mark when it is a percent. */
   text: string;
-  state: "ok" | "ambiguous" | "unreadable" | "scale_unsupported" | "year";
+  state: "ok" | "ambiguous" | "unreadable" | "dash" | "scale_unsupported" | "year";
+  /** A Metric's unit written right behind the number: it counts only for a Metric with that unit. */
+  unit?: string;
   value: number | null;
   percent: boolean;
   scaled: boolean;
@@ -175,11 +179,18 @@ function ambiguousReading(text: string): { asGroup: number; asDecimal: number } 
 const SIGN_CHAR = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\ufe63\\uff0b\\uff0d]$", "u");
 const SKIPPED = new RegExp("^[ \\p{M}\\p{Sc}]$", "u");
 
-// The one definition of a currency, in any case: ISO codes of the currencies people write amounts in.
-const ISO = "AED|ARS|AUD|BGN|BRL|CAD|CHF|CLP|CNY|COP|CZK|DKK|EUR|GBP|HKD|HUF|IDR|ILS|INR|JPY|KRW|MXN|MYR|NOK|NZD|PHP|PLN|RON|RUB|SAR|SEK|SGD|THB|TRY|UAH|USD|ZAR";
+// The one definition of a currency, in any case: the ISO 4217 codes.
+const ISO = "AED|AFN|ALL|AMD|ANG|AOA|ARS|AUD|AWG|AZN|BAM|BBD|BDT|BGN|BHD|BIF|BMD|BND|BOB|BRL|BSD|BTN|BWP|BYN|BZD|CAD|CDF|CHF|CLP|CNY|COP|CRC|CUP|CVE|CZK|DJF|DKK|DOP|DZD|EGP|ERN|ETB|EUR|FJD|FKP|GBP|GEL|GHS|GIP|GMD|GNF|GTQ|GYD|HKD|HNL|HRK|HTG|HUF|IDR|ILS|INR|IQD|IRR|ISK|JMD|JOD|JPY|KES|KGS|KHR|KMF|KPW|KRW|KWD|KYD|KZT|LAK|LBP|LKR|LRD|LSL|LYD|MAD|MDL|MGA|MKD|MMK|MNT|MOP|MRU|MUR|MVR|MWK|MXN|MYR|MZN|NAD|NGN|NIO|NOK|NPR|NZD|OMR|PAB|PEN|PGK|PHP|PKR|PLN|PYG|QAR|RON|RSD|RUB|RWF|SAR|SBD|SCR|SDG|SEK|SGD|SHP|SLE|SLL|SOS|SRD|SSP|STN|SVC|SYP|SZL|THB|TJS|TMT|TND|TOP|TRY|TTD|TWD|TZS|UAH|UGX|USD|UYU|UZS|VES|VND|VUV|WST|XAF|XCD|XCG|XOF|XPF|YER|ZAR|ZMW|ZWG";
 const CURRENCY_BODY = `(?:\\p{Sc}+|\\p{L}{1,2}\\p{Sc}+|(?:${ISO}))`;
 const CURRENCY_WORD = new RegExp(`^${CURRENCY_BODY}[,;.:!?]*$`, "iu");
-const NEGATION_WORD = /^(?:minus|negative|negativ|negatif|n[ée]gatif|n[ée]gative|moins|menos|meno|negatief|neg)$/iu;
+// A word that makes a number negative, in the product languages (en, de, fr, es, it, nl).
+const NEGATION_WORD = /^(?:minus|neg|negative|negativ(?:e[rsnm]?|[oia]s?)?|n[ée]gati(?:f|ve)s?|moins|menos|meno|negatie(?:f|ve))$/iu;
+// Dutch "min" is read so only before a number: behind it, it is minutes.
+const NEGATION_BEFORE = /^min$/iu;
+const bare = (word: string) => word.replace(/^[^\p{L}]+|[^\p{L}]+$/gu, "");
+const negatesBefore = (word: string) => NEGATION_WORD.test(bare(word)) || NEGATION_BEFORE.test(bare(word));
+// A dash standing alone beside the number: a minus sign or a separator, which only the person knows.
+const LONE_DASH = new RegExp("^[\\p{Pd}\\u2212\\ufe62\\uff0b]+$", "u");
 
 /** Steps back over blank-delimited words that are only a currency, and returns the word before them (or null). */
 function wordBeforeCurrency(text: string, end: number): string | null {
@@ -251,23 +262,57 @@ const SUFFIX_OK = new RegExp(`^(?:${ISO})?[,;.:!?]*$`, "iu");
 const SIGN_OR_OPEN = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]|[+\\p{Pd}\\u2212\\ufe62\\uff0b(\\[{]$", "u");
 const SIGN_OR_CLOSE = new RegExp("^[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]|[+\\p{Pd}\\u2212\\ufe62\\uff0b)\\]}]$", "u");
 
+/** Whether the words after the number begin with a Metric's name that holds this word ("Negative reviews"): the word
+ * is then the name's, not the number's. */
+function startsName(rest: string, word: string, metrics: readonly CheckMetric[]): boolean {
+  const folded = foldText(rest);
+  return metrics.some((m) => m.names.some((raw) => {
+    const name = foldText(raw);
+    return name.split(" ").includes(foldText(word)) && folded.startsWith(name) && !/[\p{L}\p{N}]/u.test(folded[name.length] ?? "");
+  }));
+}
+
 /** Accepts an amount only in a shape on the allowlist. The word the digits stand in (up to the next blank) is
- * [name and colon] [currency] [digits with an own plain "-" and a scale or percent sign] [unit code] [sentence mark],
- * and nothing else: no other dash, no bracket, no trailing sign, no stray letters. The words beside it may not begin
- * or end in a sign or a bracket, so "- 5", "(5)" and "5 -" are not read. Anything else is unreadable: ask again. */
-function wordShapeOk(text: string, from: number, to: number): boolean {
+ * [name and colon] [currency] [digits with an own plain "-" and a scale or percent sign] [currency code or a Metric's
+ * unit] [sentence mark], and nothing else: no other dash, no bracket, no trailing sign, no stray letters. The words
+ * beside it may not begin or end in a sign or a bracket, nor negate it, so "- 5", "(5)", "5 -" and "5 negative" are
+ * not read. Anything else is refused: ask again. */
+function shapeOf(text: string, from: number, to: number, metrics: readonly CheckMetric[]): { state: "ok" | "unreadable" | "dash"; unit?: string } {
   const isBlank = (c: string) => /^\s$/u.test(c);
   let ws = from;
   while (ws > 0 && !isBlank(text[ws - 1])) ws--;
   let we = to;
   while (we < text.length && !isBlank(text[we])) we++;
-  if (!PREFIX_OK.test(text.slice(ws, from)) || !SUFFIX_OK.test(text.slice(to, we))) return false;
+  const bad = { state: "unreadable" } as const;
+  const label = text.slice(ws, from);
+  if (!PREFIX_OK.test(label) || label.split(/[^\p{L}]+/u).some(negatesBefore)) return bad;
+  const suffix = text.slice(to, we);
+  let unit: string | undefined;
+  if (!SUFFIX_OK.test(suffix)) {
+    unit = foldText(suffix.replace(/[,;.:!?]+$/u, ""));
+    if (!unit || !metrics.some((m) => foldText(m.unit ?? "") === unit)) return bad;
+  }
   // The word before and the word after.
   const prev = wordBeforeCurrency(text, ws);
-  if (prev !== null && (SIGN_OR_OPEN.test(prev) || NEGATION_WORD.test(prev.replace(/[,;.:!?]+$/u, "")))) return false;
   const next = wordAfterCurrency(text, we);
-  if (next !== null && SIGN_OR_CLOSE.test(next)) return false;
-  return true;
+  if ((prev !== null && LONE_DASH.test(prev)) || (next !== null && LONE_DASH.test(next))) return { state: "dash" };
+  if (prev !== null && (SIGN_OR_OPEN.test(prev) || negatesBefore(prev))) return bad;
+  if (next !== null) {
+    if (SIGN_OR_CLOSE.test(next)) return bad;
+    if (NEGATION_WORD.test(bare(next)) && !startsName(text.slice(text.indexOf(next, we)), bare(next), metrics)) return bad;
+  }
+  return { state: "ok", unit };
+}
+
+/** The text with each Metric's own unit, written right behind digits ("5pcs"), blanked: the number reader takes no
+ * digits that letters are glued to. A unit that could be a scale ("m": metres or million) stays, so it is refused. */
+function withoutGluedUnits(text: string, metrics: readonly CheckMetric[]): string {
+  let out = text;
+  for (const { unit } of metrics) {
+    if (!unit || !/^\p{L}+$/u.test(unit) || /^(?:k|m|b|t|bn)$/iu.test(unit) || UNSUPPORTED_SCALE.test(unit)) continue;
+    out = out.replace(new RegExp(`(?<=\\d)${unit}(?![\\p{L}\\p{N}\\p{M}])`, "giu"), (found) => " ".repeat(found.length));
+  }
+  return out;
 }
 
 function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; sawYearOrDate: string | null } {
@@ -301,13 +346,16 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     i += len;
   }
   const tokens: Token[] = [];
-  for (const n of numbersIn(work, ctx.style) as NumberInText[]) {
+  for (const n of numbersIn(withoutGluedUnits(work, ctx.metrics), ctx.style) as NumberInText[]) {
     const after = work.slice(n.to);
     const percent = PERCENT_AFTER.exec(after);
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /k$/iu.test(n.text) };
+    const shape = shapeOf(text, n.from, base.to, ctx.metrics);
+    // A scale behind a currency ("5 EUR Mio"), which the text right after the number does not show.
+    const behind = wordAfterCurrency(work, base.to) ?? "";
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
-    else if (/^\+/u.test(n.text) || !wordShapeOk(text, n.from, base.to)) tokens.push({ ...base, state: "unreadable" });
+    else if (/^\+/u.test(n.text) || shape.state !== "ok") tokens.push({ ...base, state: shape.state === "dash" ? "dash" : "unreadable" });
     else if ((!/^[+\-\u2212]/u.test(n.text) && signBehind(work, n.from)) || bracketed(work, n.from, n.to)) tokens.push({ ...base, state: "unreadable" });
     else if (/^\d{4}$/u.test(n.text) && Number(n.text) >= 1900 && Number(n.text) <= 2100) {
       sawYearOrDate ??= n.text;
@@ -315,10 +363,11 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     } else if (n.value === null) tokens.push({ ...base, state: "unreadable" });
     else if (/\p{N}/u.test(work[n.from - 1] ?? "") || /^\s*\p{N}/u.test(after)) tokens.push({ ...base, state: "unreadable" });
     // The shared reader also knows M and bn; a chat value never takes them (a wrong factor of a million is not undoable by eye).
-    else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after)) tokens.push({ ...base, state: "scale_unsupported" });
+    else if (/(?:M|bn)$/u.test(n.text) || UNSUPPORTED_SCALE.test(after) || UNSUPPORTED_SCALE.test(behind)) tokens.push({ ...base, state: "scale_unsupported" });
     else {
       const amb = ambiguousReading(n.text.replace(/\s?(?:[kKM]|bn)$/u, ""));
-      tokens.push(amb ? { ...base, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : base);
+      const read: Token = { ...base, unit: shape.unit };
+      tokens.push(amb ? { ...read, state: "ambiguous", asGroup: amb.asGroup, asDecimal: amb.asDecimal } : read);
     }
   }
   return { tokens, sawYearOrDate };
@@ -476,6 +525,8 @@ export function checkProposedNumbers(ctx: NumberCheckContext, proposed: readonly
       const tok = candidates[j];
       if (tok.state === "ambiguous") problem ??= { reason: "ambiguous_style", token: tok.text, asGroup: writeValue(tok.asGroup!, "1,234.5"), asDecimal: writeValue(tok.asDecimal!, "1,234.5") };
       else if (tok.state === "unreadable") problem ??= { reason: "unreadable_number", token: tok.text };
+      else if (tok.state === "dash") problem ??= { reason: "dash_unclear", token: tok.text };
+      else if (tok.unit && tok.unit !== foldText(metric.unit ?? "")) problem ??= { reason: "unreadable_number", token: tok.text };
       else if (tok.state === "scale_unsupported") problem ??= { reason: "scale_unsupported", token: tok.text };
       else if (tok.percent && !metric.percent) problem ??= { reason: "percent_not_allowed", token: tok.text };
       else if (tok.value !== null && sameValue(tok.value, p.value)) {
@@ -522,10 +573,11 @@ export function namedKeys(message: string, targets: readonly TargetName[]): Set<
 }
 
 /** Whether every one of these numbers (the limits of a range) is its own token of the message, read as a recorded value is
- * (sign, scale, Number Style, hidden marks); `percentOk` when a percent sign may stand on it. */
-export function checkTypedNumbers(ctx: Pick<NumberCheckContext, "message" | "style" | "today" | "yearStart">, values: readonly number[], percentOk: boolean): boolean {
+ * (sign, scale, Number Style, hidden marks); `percentOk` when a percent sign may stand on it, `unit` when all the changed
+ * Metrics share one that may stand behind it. */
+export function checkTypedNumbers(ctx: Pick<NumberCheckContext, "message" | "style" | "today" | "yearStart">, values: readonly number[], percentOk: boolean, unit?: string): boolean {
   if (ctx.message.length > MAX_MESSAGE_LENGTH) return false;
-  const c: NumberCheckContext = { ...ctx, metrics: [] };
+  const c: NumberCheckContext = { ...ctx, metrics: unit ? [{ key: "", names: [], percent: percentOk, unit }] : [] };
   const free = crossRead(c, tokensOf(c, plainText(c.message)).tokens).filter((t) => t.state === "ok" && t.value !== null && (percentOk || !t.percent));
   return values.every((v) => {
     const i = free.findIndex((t) => sameValue(t.value as number, v));

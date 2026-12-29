@@ -259,6 +259,56 @@ describe("a value sent to the bot without being asked", () => {
   });
 });
 
+describe("thanks and greetings (ticket #3259)", () => {
+  it("get their fixed answer, also with several Workspaces and none chosen, while a number still gets the hint", async () => {
+    const a = await setup();
+    const b = await setup(a.user);
+    expect(await send(text(a.user, "thanks"))).toBe("asked");
+    expect(last(a.user).text).toBe("You are welcome.");
+    expect(await send(text(a.user, "Hallo"))).toBe("asked");
+    expect(last(a.user).text).not.toContain("Send the value in Ziffr");
+    expect(last(a.user).text).toContain("What you can send me:");
+    expect(await send(text(a.user, "Calories 900"))).toBe("hint");
+    expect(last(a.user).text).toContain("Send the value in Ziffr");
+    expect([await count(a.m.id), await count(b.m.id)]).toEqual([0, 0]);
+  });
+
+  it("take no capture turn", async () => {
+    const s = await setup();
+    for (let i = 0; i < CAPTURE_TURNS_PER_MINUTE; i++) await takeCaptureTurn(s.actor, "telegram");
+    expect(await send(text(s.user, "thanks"))).toBe("asked");
+    expect(last(s.user).text).toBe("You are welcome.");
+  });
+});
+
+describe("\"Did you mean to record ...?\" (ticket #3259)", () => {
+  const ask = async () => {
+    const s = await setup();
+    expect(await send(text(s.user, "Calories 900?"))).toBe("asked");
+    expect(await count(s.m.id)).toBe(0);
+    const asked = last(s.user);
+    expect(asked.text).toBe("Did you mean to record 900 for Calories?");
+    const [yes, no] = asked.buttons;
+    expect([yes.text, no.text]).toEqual(["Yes, record it", "No, do not record it"]);
+    return { s, yes: yes.callback_data, no: no.callback_data };
+  };
+
+  it("records the number on Yes, once", async () => {
+    const { s, yes } = await ask();
+    expect(await send(press(s.user, yes))).toBe("captured");
+    expect((await valuesOf(s.m.id)).map((o) => [o.value, o.source, o.submitter_id])).toEqual([[900, "telegram", s.ann]]);
+    await send(press(s.user, yes));
+    expect(await count(s.m.id)).toBe(1);
+  });
+
+  it("records nothing on No, also when Yes is pressed afterwards", async () => {
+    const { s, yes, no } = await ask();
+    await send(press(s.user, no));
+    await send(press(s.user, yes));
+    expect(await count(s.m.id)).toBe(0);
+  });
+});
+
 describe("an open question to the Telegram bot", () => {
   it("is acknowledged and answered in the private chat, and never runs the model in a group", async () => {
     const s = await setup();

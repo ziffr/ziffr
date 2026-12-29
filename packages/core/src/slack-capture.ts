@@ -10,7 +10,7 @@
 // right: what a press carries is untrusted and is checked again against the acting person.
 import type { Actor } from "./actor";
 import { captureValue } from "./capture";
-import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply } from "./capture-chat";
+import { CAPTURE_FAILED, CAPTURE_LIMITED, captureBarred, captureReplies, captureWent, pressKept, pressUndo, readCapturePress, type CaptureReply, smallTalkReply } from "./capture-chat";
 import type { AskProposal } from "./ask-chat";
 import { isProposalPress, pressProposal, proposalButtons, proposalNotSetUp, readProposalPress, showChatProposal } from "./chat-proposal-press";
 import { answerUnasked, forgetAmong } from "./chat-route";
@@ -175,10 +175,12 @@ export async function takeUnaskedSlack(
   }
   const where = await unaskedWorkspace(bot, user);
   if (!where) return null;
+  // Thanks and greetings are no value: answered without a choice of Workspace or a capture turn.
+  const talk = smallTalkReply("slack", text);
   if (where === "several") {
-    // Nothing is written; the refusal names no Workspace.
-    if (!(await quiet())) await say(bot, channel, user, plainly(chooseWorkspaceHint("Reply in the thread of a request.", "slack")));
-    return "hint";
+    // Nothing is written; neither answer names a Workspace.
+    if (!(await quiet())) await say(bot, channel, user, plainly(talk ?? chooseWorkspaceHint("Reply in the thread of a request.", "slack")));
+    return talk ? "asked" : "hint";
   }
   const ws = where.ws;
   bot = { ...bot, workspaceId: ws };
@@ -194,6 +196,11 @@ export async function takeUnaskedSlack(
   if (!(await quickAddOf(actor.workspaceId))) return null;
   const no = await captureBarred(actor, "slack", `${bot.teamId}:${user}`);
   if (no) return no;
+  if (talk) {
+    if (await quiet()) return "limited";
+    await say(bot, channel, user, plainly(talk));
+    return "asked";
+  }
   if (!(await takeCaptureTurn(actor, "slack"))) {
     if (!(await quiet())) await say(bot, channel, user, said(plainly(CAPTURE_LIMITED)));
     return "limited";
