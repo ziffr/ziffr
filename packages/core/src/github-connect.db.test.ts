@@ -4,7 +4,7 @@ import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { createWorkspace } from "./page-data";
-import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED } from "./github-connect";
+import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink } from "./github-connect";
 import { workspace } from "./test/db-fixtures";
 import { actorForSecret } from "./access-keys";
 import { revokeFeedKey } from "./feeds";
@@ -94,7 +94,10 @@ describe("a repository signing in with GitHub's token", () => {
     const name = repo();
     await connectRepository(actor, name, true);
     const { data } = await db().from("github_connections").select("audience, key_id").eq("workspace_id", actor.workspaceId).single();
-    const good = (over: Record<string, unknown> = {}) => claims(now, { aud: data!.audience, repository: name, ...over });
+    const good = (over: Record<string, unknown> = {}) => {
+      const all = claims(now, { aud: data!.audience, repository: name, ...over }) as Record<string, unknown>;
+      return { ...all, job_workflow_ref: over.job_workflow_ref ?? `${all.repository}/.github/workflows/ziffr-github-feed.yml@${all.ref}` };
+    };
     return { actor, name, keyId: String(data!.key_id), audience: data!.audience as string, good };
   }
 
@@ -145,7 +148,45 @@ describe("a repository signing in with GitHub's token", () => {
     expect(await actorForSecret(first!.pass)).toBeNull();
     expect(await githubPass(sign(signing, c.good()), deps())).toBeNull();
     expect((await githubConnectState(c.actor))).toMatchObject({ stopped: true, links: null });
+    // Neither connecting again nor finishing the set-up replaces a revoked key; only allowing it again does.
+    await connectRepository(c.actor, c.name);
     await prepareGithub(c.actor);
+    expect((await githubConnectState(c.actor)).stopped).toBe(true);
+    await prepareGithub(c.actor, { allowAgain: true });
     expect((await githubConnectState(c.actor)).stopped).toBe(false);
+  });
+
+  it("is refused for another workflow file, repository's workflow, event or branch", async () => {
+    const c = await connected();
+    const file = (path: string, ref = "refs/heads/main", of = c.name) => `${of}/.github/workflows/${path}@${ref}`;
+    const bad = [
+      c.good({ job_workflow_ref: file("other.yml") }),
+      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/main", "evil/lib") }),
+      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/dev") }),
+      c.good({ event_name: "pull_request" }),
+      c.good({ event_name: "pull_request_target" }),
+      c.good({ ref: "refs/heads/dev" }),
+      c.good({ ref: "refs/pull/1/merge", job_workflow_ref: file("ziffr-github-feed.yml") }),
+      c.good({ event_name: "release" }),
+    ];
+    for (const payload of bad) expect(await githubPass(sign(signing, payload), deps())).toBeNull();
+    for (const event_name of ["schedule", "workflow_dispatch", "push"]) expect(await githubPass(sign(signing, c.good({ event_name })), deps())).not.toBeNull();
+    expect(await githubPass(sign(signing, c.good({ event_name: "release", ref: "refs/tags/v1", ref_type: "tag" })), deps())).not.toBeNull();
+    // The first accepted branch is kept.
+    expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).toBeNull();
+  });
+
+  it("is refused to a blocked person and in a closed Workspace", async () => {
+    const c = await connected();
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toContain("/new/main?");
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", c.actor.workspaceId);
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toBeNull();
+    await expect(connectRepository(c.actor, c.name)).rejects.toThrow(/cannot use/);
+    await db().from("workspaces").update({ closed_by_admin_at: null }).eq("id", c.actor.workspaceId);
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", c.actor.workspaceId).single();
+    await db().from("organisation_blocks").insert({ organisation_id: ws!.organisation_id, person_id: c.actor.personId, blocked_by: c.actor.personId }).throwOnError();
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toBeNull();
+    await expect(connectRepository(c.actor, c.name)).rejects.toThrow(/cannot use/);
+    await db().from("organisation_blocks").delete().eq("person_id", c.actor.personId);
   });
 });

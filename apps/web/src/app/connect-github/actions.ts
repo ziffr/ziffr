@@ -40,7 +40,7 @@ export async function connect(workspaceId: string, repository: string, useCurren
 /** Sets up what is still missing, or lets a repository whose key was revoked send again. */
 export async function prepare(workspaceId: string) {
   return attempt(async () => {
-    await prepareGithub(await drawnFor(workspaceId));
+    await prepareGithub(await drawnFor(workspaceId), { allowAgain: true });
     revalidatePath("/connect-github");
   });
 }

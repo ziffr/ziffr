@@ -13,11 +13,14 @@ const pack = JSON.parse(readFileSync(new URL("../../../packs/github-repository.p
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const template = readFileSync(new URL("../templates/ziffr-github-feed.yml", import.meta.url), "utf8");
 
+// The Feed can send visitor numbers with a token of one's own; the Starter Kit leaves them out (spec 0144).
+const VISITORS = ["views", "unique-visitors", "clones", "unique-cloners", "top-referrers", "top-pages"];
+
 describe("the GitHub repository Pack", () => {
   it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts", () => {
     const wanted = Object.values(METRICS).filter((m) => m.slug !== METRICS.dependencyAlerts.slug).map((m) => m.slug);
-    expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.sort());
-    expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).sort());
+    expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.filter((s) => !VISITORS.includes(s.replace(/^github-/, ""))).sort());
+    expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).filter((k) => !VISITORS.includes(k)).sort());
   });
 
   it("takes every number from the Feed: sent by a system, through the API Source, nobody asked", () => {
@@ -40,13 +43,12 @@ describe("the GitHub repository Pack", () => {
     expect(pack.contents.workflows).toHaveLength(1);
   });
 
-  it("tells the developer five steps, and the file to copy is the workflow file itself", () => {
+  it("points to the Connect page, with no key, secret or file to copy", () => {
     const { next } = pack.setUp;
-    expect(next).toHaveLength(5);
-    expect(next.filter((s) => s.copy)).toEqual([expect.objectContaining({ copy: template })]);
-    expect(template.length).toBeLessThanOrEqual(2000);
-    expect(next[0].text).toContain("ZIFFR_FEED_KEY");
-    expect(JSON.stringify(next)).not.toContain("{feedKey}");
-    expect(next.find((s) => s.link)?.link).toBe("https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md");
+    expect(next).toHaveLength(1);
+    expect(next[0].copy).toBeUndefined();
+    expect(next[0].text).toContain("{feedUrl}/connect-github");
+    expect(JSON.stringify(next)).not.toMatch(/ZIFFR_|\{feedKey\}/);
+    expect(next[0].link).toBe("https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md");
   });
 });

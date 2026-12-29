@@ -7,6 +7,9 @@
 // untrusted: it goes into links and a file only in the shape GitHub allows. Only Metric keys of the kit are taken from
 // the browser. No secret is shown or stored anywhere: how the repository signs in is in github-connect-token.ts. The
 // audience in the file is not a secret: it only counts together with GitHub's signature for this repository.
+import type { WorkspaceRoleName } from "./actor";
+import { personBlockedIn } from "./user-block";
+import { trialEnded } from "./trials";
 import { randomBytes } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { listObservations } from "./api";
@@ -147,6 +150,20 @@ async function connectionOf(workspaceId: string): Promise<Row | null> {
   return data as Row | null;
 }
 
+/** The person's role in a Workspace they may act in now, else null: a blocked person, a paused access, a closed or
+ * importing Workspace or an ended trial gets nothing, and so does any check that cannot be read. */
+async function actingRole(personId: string, workspaceId: string): Promise<WorkspaceRoleName | null> {
+  const { data: m, error } = await db().from("memberships").select("role, workspaces!inner(organisation_id, importing_at, closed_by_admin_at)")
+    .eq("user_id", personId).eq("workspace_id", workspaceId).maybeSingle();
+  if (error || !m) return null;
+  const w = m.workspaces as unknown as { organisation_id: string; importing_at: string | null; closed_by_admin_at: string | null };
+  if (w.importing_at || w.closed_by_admin_at) return null;
+  const { data: paused, error: unread } = await db().rpc("organisation_blocks_of", { p_person: personId });
+  if (unread || ((paused ?? []) as { organisation_id: string }[]).some((o) => o.organisation_id === w.organisation_id)) return null;
+  if (await trialEnded(workspaceId) || await personBlockedIn(personId, workspaceId)) return null;
+  return m.role as WorkspaceRoleName;
+}
+
 /** The Workspace of the person's that already follows this repository, if any: only among Workspaces they belong to. */
 async function ownWorkspaceFor(personId: string, repository: string): Promise<string | null> {
   const { data: mine } = await db().from("memberships").select("workspace_id").eq("user_id", personId);
@@ -168,6 +185,8 @@ export async function connectRepository(actor: Actor, input: unknown, useCurrent
   if (!repository) throw new Refused("Write the repository as owner/name, for example acme/webshop.");
   const had = await ownWorkspaceFor(actor.personId, repository);
   if (had) {
+    // Refused, not replaced by a second Workspace for the same repository.
+    if (!(await actingRole(actor.personId, had))) throw new Forbidden("You cannot use the Workspace of this repository at the moment.");
     await prepareOwn(actor.personId, had);
     return had;
   }
@@ -186,9 +205,9 @@ export async function connectRepository(actor: Actor, input: unknown, useCurrent
 
 /** `prepareGithub` for a Workspace found or made by the person's own id; a Member or Guest there prepares nothing. */
 async function prepareOwn(personId: string, workspaceId: string) {
-  const { data } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
-  if (data?.role !== "owner" && data?.role !== "admin") return;
-  await prepareGithub({ personId, workspaceId, role: data.role });
+  const role = await actingRole(personId, workspaceId);
+  if (role !== "owner" && role !== "admin") return;
+  await prepareGithub({ personId, workspaceId, role });
 }
 
 /** Whether the connection's key still works: an Owner who revoked it stopped the repository on purpose. */
@@ -200,8 +219,9 @@ async function keyLives(workspaceId: string, keyId: number | null): Promise<bool
 
 /** Makes what is missing for the repository to send: the ten preselected numbers (as many as there is room for), the
  * audience of its proof and the Feed Key its passes act as. The key's secret is thrown away here: nobody ever has it.
- * Doing it again changes nothing, except that a revoked key is replaced, which the person asks for on the page. */
-export async function prepareGithub(actor: Actor): Promise<void> {
+ * Doing it again changes nothing. A revoked key is replaced only with `allowAgain`, which the person asks for by
+ * pressing that button: an Owner who revoked it stopped the repository on purpose. */
+export async function prepareGithub(actor: Actor, { allowAgain = false } = {}): Promise<void> {
   assertMayConnect(actor);
   let connection = await connectionOf(actor.workspaceId);
   if (!connection) throw new Refused("Say which repository first.");
@@ -218,7 +238,7 @@ export async function prepareGithub(actor: Actor): Promise<void> {
   }
   const change: { audience?: string; key_id?: number } = {};
   if (!connection.audience) change.audience = `${site}/github/${randomBytes(16).toString("hex")}`;
-  if (!(await keyLives(actor.workspaceId, connection.key_id))) {
+  if (connection.key_id === null || (allowAgain && !(await keyLives(actor.workspaceId, connection.key_id)))) {
     const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
     change.key_id = (await createFeedKey(actor, connection.feed_id!, { name: "GitHub", expiresOn: day })).id;
   }
@@ -377,8 +397,8 @@ export async function isGithubKitInstall(actor: Actor, install: number): Promise
 /** The link that adds the file for one Workspace of the person's, right after it was connected; null for anyone who is
  * not its Owner or Admin, or while something is missing. */
 export async function githubAddLink(personId: string, workspaceId: string): Promise<string | null> {
-  const { data } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
-  if (data?.role !== "owner" && data?.role !== "admin") return null;
+  const role = await actingRole(personId, workspaceId);
+  if (role !== "owner" && role !== "admin") return null;
   const connection = await connectionOf(workspaceId);
   const site = await siteAddress();
   if (!connection?.audience || !site || !(await keyLives(workspaceId, connection.key_id))) return null;

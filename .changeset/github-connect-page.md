@@ -3,4 +3,4 @@
 "@ziffr/core": minor
 ---
 
-The GitHub repository Starter Kit is set up on one page: name the repository, tick the numbers you want, and add the key and the workflow file in GitHub. Each repository gets its own Workspace, and Ziffr says when the token for views and clones needs adding or renewing.
+Connecting a GitHub repository is two presses: paste its address and add the file on GitHub, then commit it there. There is no key or secret to copy, and the page fills itself when the numbers arrive. Each repository gets its own Workspace with ten numbers, and you can choose more afterwards. Views and clones are no longer part of the GitHub repository Starter Kit.

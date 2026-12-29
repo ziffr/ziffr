@@ -2,47 +2,40 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.1.1",
-  "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
+  "version": "1.2.0",
+  "summary": "Keeps the record of a GitHub repository: stars, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
   "ziffr": ">=0.55",
-  "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
+  "audience": {
+    "any": [
+      "functions",
+      "industries",
+      "employeeBands",
+      "segments"
+    ]
+  },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md"
   },
   "setUp": {
-    "line": "One workflow file in your repository sends its numbers to Ziffr every day, so nobody types them.",
+    "line": "Your repository sends its numbers to Ziffr every day, so nobody types them.",
     "happens": [
-      "That one GitHub Action file sends the counts every day, and once for each release",
-      "A dashboard and a review deck show popularity, traffic, code, issues and builds",
+      "One file in your repository sends the counts every day, and once for each release",
+      "A dashboard and a review deck show popularity, code, issues and builds",
       "Figures GitHub does not give are left empty, never shown as zero",
       "Each week a Snapshot of the dashboard is sent to the people you choose"
     ],
     "needs": [
-      "A GitHub repository you can add one workflow file to",
-      "A Feed Key, made for you at the end of set-up",
-      "Room for 31 Metrics (the Free plan holds 10: see the guide)"
+      "A GitHub repository you can add one file to",
+      "Room for 25 Metrics (the Free plan holds 10: the Connect page starts with ten)"
     ],
     "next": [
       {
-        "text": "Store the Feed Key as the repository secret ZIFFR_FEED_KEY. You make the key further down this screen: copy it there first."
-      },
-      {
-        "text": "Add the repository variable ZIFFR_URL, set to this address of your Ziffr: {feedUrl}"
-      },
-      {
-        "text": "Save this file in your repository as .github/workflows/ziffr-github-feed.yml.",
-        "link": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md",
-        "copy": "# Ziffr GitHub Feed: sends this repository's numbers to your Ziffr Workspace.\n# Save as .github/workflows/ziffr-github-feed.yml. Guide: docs/guides/github-feed.md\nname: Ziffr GitHub Feed\non:\n  schedule:\n    - cron: \"17 5 * * *\"\n  release:\n    types: [published]\n  push:\n    branches: ['**']\n    paths: [.github/workflows/ziffr-github-feed.yml]\n  workflow_dispatch:\n    inputs:\n      backfill:\n        description: \"First run: days of history to fill (52 is a good start)\"\n        default: \"0\"\npermissions:\n  contents: read\njobs:\n  send:\n    runs-on: ubuntu-latest\n    timeout-minutes: 15\n    steps:\n      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\n        with:\n          node-version: 22\n      - name: Send the numbers\n        env:\n          # Secrets: ZIFFR_FEED_KEY (needed), ZIFFR_TRAFFIC_TOKEN (optional, for traffic).\n          # Variables: ZIFFR_URL (your Ziffr address), ZIFFR_SECURITY (optional, 1 sends dependency alerts).\n          ZIFFR_GITHUB_FEED_KEY: ${{ secrets.ZIFFR_FEED_KEY }}\n          ZIFFR_GITHUB_FEED_URL: ${{ vars.ZIFFR_URL }}\n          ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}\n          ZIFFR_GITHUB_SECURITY: ${{ vars.ZIFFR_SECURITY }}\n          GITHUB_TOKEN: ${{ github.token }}\n          BACKFILL: ${{ inputs.backfill || (github.event_name == 'push' && '364') || '0' }}\n        run: |\n          case \"$BACKFILL\" in *[!0-9]*) echo \"backfill must be a number\"; exit 1;; esac\n          # On your own Ziffr, use the same version number as your Ziffr.\n          VERSION=0.58.0\n          npx -y \"@ziffr/feed-github@$VERSION\" run --backfill \"$BACKFILL\"\n"
-      },
-      {
-        "text": "Optional, before the first run: for traffic figures, store a read-only token as the repository secret ZIFFR_TRAFFIC_TOKEN (see the guide)."
-      },
-      {
-        "text": "Run the workflow once by hand and enter 52 as the days of history to fill."
+        "text": "Open {feedUrl}/connect-github, paste your repository's address and add the one file it gives you on GitHub. No key or secret.",
+        "link": "https://github.com/ziffr/ziffr/blob/main/docs/guides/github-feed.md"
       }
     ]
   },
@@ -50,16 +43,15 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For anyone with a GitHub repository, public or private. A GitHub Action in the repository reads GitHub and sends counts to this Workspace every day, so the numbers GitHub throws away, such as traffic after 14 days and release downloads, are kept. Ziffr never calls GitHub and holds no GitHub token. Counts only: no names, no logins."
+        "text": "For anyone with a GitHub repository, public or private. The repository reads GitHub itself and sends counts to this Workspace every day, so the history is kept. Ziffr never calls GitHub and holds no GitHub token. Counts only: no names, no logins."
       }
     ],
     "beforeYouStart": [
       {
         "type": "list",
         "items": [
-          "A GitHub repository you can add a workflow file to.",
-          "A **Feed** with a Feed Key in this Workspace: the last screen makes one for you.",
-          "Room for 31 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
+          "A GitHub repository you can add a file to.",
+          "Room for 25 Metrics. The Free plan allows ten; the Connect page starts with the ten that are the best start."
         ]
       }
     ],
@@ -70,7 +62,7 @@
       },
       {
         "type": "text",
-        "text": "Traffic needs a token of your own, because GitHub's built-in one cannot read it. A figure GitHub will not give is left empty and never shown as zero. Open dependency alerts are not part of this Starter Kit: they list weak spots, and a shared dashboard would show them. To make the token: in GitHub, Settings, Developer settings, Fine-grained tokens, for this one repository, with read-only Administration access. GitHub keeps only 14 days of traffic, so make it before the first run."
+        "text": "A figure GitHub will not give is left empty and never shown as zero. Open dependency alerts are not part of this Starter Kit: they list weak spots, and a shared dashboard would show them."
       }
     ]
   },
@@ -145,162 +137,6 @@
           "aggregation": "last",
           "polarity": "higher",
           "unit": "watchers",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "views",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub views",
-          "description": "Page views of the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days; the first run fills those. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "sum",
-          "polarity": "higher",
-          "unit": "views",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "unique-visitors",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub unique visitors",
-          "description": "People who viewed the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "sum",
-          "polarity": "higher",
-          "unit": "visitors",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "clones",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub clones",
-          "description": "Clones of the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "sum",
-          "polarity": "higher",
-          "unit": "clones",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "unique-cloners",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub unique cloners",
-          "description": "People who cloned the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "sum",
-          "polarity": "higher",
-          "unit": "cloners",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "top-referrers",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub top referrers",
-          "description": "Views from the sites that send most, over the last 14 days, split by site (a Breakdown).",
-          "calculationNote": "Split by referring site; the site names are seen by everyone who sees this Metric. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "last",
-          "polarity": "higher",
-          "unit": "views",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
-      },
-      {
-        "key": "top-pages",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub top pages",
-          "description": "Views of the pages seen most, over the last 14 days, split by page path (a Breakdown).",
-          "calculationNote": "Split by page path; the paths are seen by everyone who sees this Metric, so leave it out for a private repository that names something private. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "last",
-          "polarity": "higher",
-          "unit": "views",
           "unitPosition": "after",
           "valueFormat": "number",
           "decimals": 0,
@@ -891,7 +727,7 @@
         "template": {
           "format": "ziffr.dashboard-template/1",
           "name": "GitHub repository",
-          "description": "The repository at a glance: one or two figures for each of Popularity, Traffic, Releases, Code, Issues, Pull requests, Builds and Health.",
+          "description": "The repository at a glance: one or two figures for each of Popularity, Releases, Code, Issues, Pull requests, Builds and Health.",
           "slots": [
             {
               "label": "Stars",
@@ -900,14 +736,6 @@
             {
               "label": "Forks",
               "suggests": "forks"
-            },
-            {
-              "label": "Views",
-              "suggests": "views"
-            },
-            {
-              "label": "Unique visitors",
-              "suggests": "unique-visitors"
             },
             {
               "label": "Downloads",
@@ -966,28 +794,6 @@
               "h": 4
             },
             {
-              "view": "number",
-              "slots": [
-                2
-              ],
-              "title": "Traffic",
-              "x": 6,
-              "y": 0,
-              "w": 3,
-              "h": 4
-            },
-            {
-              "view": "number",
-              "slots": [
-                3
-              ],
-              "title": "Traffic",
-              "x": 9,
-              "y": 0,
-              "w": 3,
-              "h": 4
-            },
-            {
               "view": "line",
               "slots": [
                 0
@@ -1002,23 +808,9 @@
               }
             },
             {
-              "view": "bars",
-              "slots": [
-                2
-              ],
-              "title": "Traffic: views",
-              "x": 6,
-              "y": 4,
-              "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 30
-              }
-            },
-            {
               "view": "number",
               "slots": [
-                4
+                2
               ],
               "title": "Releases",
               "x": 0,
@@ -1029,7 +821,7 @@
             {
               "view": "number",
               "slots": [
-                5
+                3
               ],
               "title": "Code",
               "x": 3,
@@ -1040,7 +832,7 @@
             {
               "view": "number",
               "slots": [
-                6
+                4
               ],
               "title": "Issues",
               "x": 6,
@@ -1051,7 +843,7 @@
             {
               "view": "number",
               "slots": [
-                8
+                6
               ],
               "title": "Pull requests",
               "x": 9,
@@ -1062,7 +854,7 @@
             {
               "view": "bars",
               "slots": [
-                5
+                3
               ],
               "title": "Code: commits",
               "x": 0,
@@ -1076,7 +868,7 @@
             {
               "view": "bars",
               "slots": [
-                7
+                5
               ],
               "title": "Issues: opened",
               "x": 6,
@@ -1090,7 +882,7 @@
             {
               "view": "bars",
               "slots": [
-                9
+                7
               ],
               "title": "Pull requests: merged",
               "x": 0,
@@ -1104,7 +896,7 @@
             {
               "view": "line",
               "slots": [
-                10
+                8
               ],
               "title": "Builds: share that failed",
               "x": 6,
@@ -1118,7 +910,7 @@
             {
               "view": "number",
               "slots": [
-                11
+                9
               ],
               "title": "Health",
               "x": 0,
@@ -1133,8 +925,8 @@
         "key": "github-popularity-traffic-releases",
         "template": {
           "format": "ziffr.dashboard-template/1",
-          "name": "GitHub: popularity, traffic and releases",
-          "description": "Stars, forks and watchers; views, visitors, clones and where they come from; downloads and releases.",
+          "name": "GitHub: popularity and releases",
+          "description": "Stars, forks and watchers; downloads and releases.",
           "slots": [
             {
               "label": "Popularity: stars",
@@ -1147,30 +939,6 @@
             {
               "label": "Popularity: watchers",
               "suggests": "watchers"
-            },
-            {
-              "label": "Traffic: views",
-              "suggests": "views"
-            },
-            {
-              "label": "Traffic: unique visitors",
-              "suggests": "unique-visitors"
-            },
-            {
-              "label": "Traffic: clones",
-              "suggests": "clones"
-            },
-            {
-              "label": "Traffic: unique cloners",
-              "suggests": "unique-cloners"
-            },
-            {
-              "label": "Traffic: top referring sites",
-              "suggests": "top-referrers"
-            },
-            {
-              "label": "Traffic: top pages",
-              "suggests": "top-pages"
             },
             {
               "label": "Releases: downloads",
@@ -1225,102 +993,24 @@
               }
             },
             {
-              "view": "bars",
+              "view": "ranked",
               "slots": [
                 3
               ],
-              "title": "Traffic: views",
+              "title": "Releases: downloads",
               "x": 6,
               "y": 6,
               "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 26
-              }
+              "h": 6
             },
             {
               "view": "bars",
               "slots": [
                 4
               ],
-              "title": "Traffic: unique visitors",
-              "x": 0,
-              "y": 12,
-              "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 26
-              }
-            },
-            {
-              "view": "bars",
-              "slots": [
-                5
-              ],
-              "title": "Traffic: clones",
-              "x": 6,
-              "y": 12,
-              "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 26
-              }
-            },
-            {
-              "view": "bars",
-              "slots": [
-                6
-              ],
-              "title": "Traffic: unique cloners",
-              "x": 0,
-              "y": 18,
-              "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 26
-              }
-            },
-            {
-              "view": "ranked",
-              "slots": [
-                7
-              ],
-              "title": "Traffic: top referring sites",
-              "x": 6,
-              "y": 18,
-              "w": 6,
-              "h": 6
-            },
-            {
-              "view": "ranked",
-              "slots": [
-                8
-              ],
-              "title": "Traffic: top pages",
-              "x": 0,
-              "y": 24,
-              "w": 6,
-              "h": 6
-            },
-            {
-              "view": "ranked",
-              "slots": [
-                9
-              ],
-              "title": "Releases: downloads",
-              "x": 6,
-              "y": 24,
-              "w": 6,
-              "h": 6
-            },
-            {
-              "view": "bars",
-              "slots": [
-                10
-              ],
               "title": "Releases: published",
               "x": 0,
-              "y": 30,
+              "y": 12,
               "w": 6,
               "h": 6,
               "settings": {
@@ -1682,19 +1372,11 @@
         "template": {
           "format": "ziffr.deck-template/4",
           "name": "Repository review",
-          "description": "A cover and seven slides for the week or month: headline figures, popularity, traffic, releases, code, issues and pull requests, builds and health, what to do next.",
+          "description": "A cover and six slides for the week or month: headline figures, popularity, releases, code, issues and pull requests, builds and health, what to do next.",
           "slots": [
             {
               "label": "Stars",
               "suggests": "stars"
-            },
-            {
-              "label": "Views",
-              "suggests": "views"
-            },
-            {
-              "label": "Unique visitors",
-              "suggests": "unique-visitors"
             },
             {
               "label": "Downloads",
@@ -1742,12 +1424,11 @@
               "slots": [
                 0,
                 1,
-                3,
+                2,
                 4,
                 6,
                 8,
-                10,
-                11
+                9
               ],
               "options": {
                 "cards": 4,
@@ -1760,7 +1441,7 @@
               "type": "chart",
               "slots": [
                 0,
-                3
+                1
               ],
               "options": {
                 "periods": 12,
@@ -1776,25 +1457,8 @@
             {
               "type": "chart",
               "slots": [
-                1,
-                2
-              ],
-              "options": {
-                "periods": 12,
-                "side": 1,
-                "ask": "Why"
-              },
-              "kicker": "Traffic",
-              "says": "Views at {value:0}, unique visitors at {value:1}",
-              "questions": [
-                "Where do visitors come from, and what do they read?"
-              ]
-            },
-            {
-              "type": "chart",
-              "slots": [
-                4,
-                5
+                2,
+                3
               ],
               "options": {
                 "periods": 12,
@@ -1810,9 +1474,9 @@
             {
               "type": "chart",
               "slots": [
-                6,
-                7,
-                8
+                4,
+                5,
+                6
               ],
               "options": {
                 "periods": 12,
@@ -1828,8 +1492,8 @@
             {
               "type": "chart",
               "slots": [
-                10,
-                11
+                8,
+                9
               ],
               "options": {
                 "periods": 12,
@@ -1846,7 +1510,7 @@
               "type": "review",
               "slots": [
                 0,
-                8
+                6
               ],
               "options": {
                 "left": "Highlights",
