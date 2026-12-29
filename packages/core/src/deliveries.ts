@@ -333,7 +333,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A reminder goes only by the first way; the first Prompt, by all of them.
   const routes = input.reminder ? plan.routes.slice(0, 1) : plan.routes;
   const asking: Asking = {
-    workspaceId: metric.workspace_id, metric: { id: metric.id, name: metric.name, sources: accepts }, person: person as Profile, tokenId: token.id,
+    workspaceId: metric.workspace_id, metric: { id: metric.id, name: metric.name, sources: accepts, added_from_paste: Boolean(metric.added_from_paste) }, person: person as Profile, tokenId: token.id,
     period, periodWords: periodLabel(period, metric.period as Period, ys), question, standsInFor: promptStandsInFor,
     senderId: input.senderId ?? null, reminder: Boolean(input.reminder), queue: Boolean(input.queue), routes,
   };

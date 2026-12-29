@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
 import { sendPaste, type PasteSent } from "./paste-create";
+import { deliverPrompt } from "./deliveries";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
-import { workspace } from "./test/db-fixtures";
+import { opened, workspace } from "./test/db-fixtures";
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -56,4 +57,19 @@ describe("sending a paste with new numbers", () => {
     await expect(sendPaste(actor, { text: paste("Cash in bank"), create: [{ name: "Cash in bank", period: "month" }] }, quiet())).rejects.toThrow();
     expect(await named(w.id)).toEqual([]);
   });
+
+  it("ends the reminder for a number added this way in Add my numbers", async () => {
+    vi.stubEnv("ZIFFR_SITE_URL", "https://ziffr.example");
+    cleanups.push(async () => { vi.unstubAllEnvs(); });
+    const w = await ws();
+    const person = await w.person("member");
+    const actor = await w.actor(person, "member");
+    sent(await sendPaste(actor, { text: paste("Cash in bank"), create: [{ name: "Cash in bank", period: "month" }] }, quiet()));
+    const metricId = (await getMetrics(w.id))[0].id;
+    expect(await deliverPrompt({ metricId, submitterId: person, via: "email" })).toBeTruthy();
+    const { data } = await db().from("deliveries").select("*").eq("workspace_id", w.id).eq("recipient_id", person).eq("kind", "prompt");
+    expect(data).toHaveLength(1);
+    expect(String((await opened("deliveries", w.id, data))[0].body)).toContain("Add my numbers: https://ziffr.example/paste-values");
+  });
 });
+

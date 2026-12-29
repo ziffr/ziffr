@@ -147,7 +147,7 @@ Each line has the Metric, its unit, the period, the period's first day, the valu
 
 **On a phone** (under 640 px) each Metric is a card: name, latest value large, change, period and how often. A line appears only when something is off: such as "Too high", **Due today**, "Due 7 Dec" or **Late**. Filters and **Sort** are in a **Filters** sheet; a number on the button counts the filters that are on. The whole card is one tap. **Paste values** is made for a computer; where the phone block is on, a phone says it needs a larger screen.
 
-With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Create from a file** and **Start from a Starter Kit**.
+With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Create from a file**, **Add numbers from Excel** (drop a workbook with a Ziffr tab, see [Adding values](11-adding-values.md#add-your-numbers-from-excel)) and **Start from a Starter Kit**.
 
 **Above the list** you find **Create metric**: **Singular** (a number people report), **Calculated** (worked out from other Metrics) and **Import** (many from a file, for Owners and Admins). On a phone only the icons show. Owners and Admins, and anyone with access to an item, also find **Hierarchies** there (see [Hierarchies](15-hierarchies.md)).
 If your fund has shown your company where it stands among its other companies, a card **Where you stand among peers** sits above the list: your own number, your place in one of four steps and, from 7 companies, a rounded middle. It names no other company and shows none of their numbers; if it cannot be shown safely it says only "Not available". How it is made is in [Offered Metrics](16-offered-metrics.md#where-a-company-stands-without-naming-anyone).

@@ -85,6 +85,12 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
+/** The way to Paste values from the empty list, for who may create numbers (spec 0145). */
+function AddFromExcel({ creates, demo }: { creates: boolean; demo: boolean }) {
+  if (!creates || demo) return null;
+  return <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "secondary" })}>Add numbers from Excel</PhoneAwareLink>;
+}
+
 export default async function MetricsPage({ searchParams }: { searchParams: Promise<{ q?: string | string[]; show?: string; tag?: string | string[]; origin?: string | string[]; kind?: string | string[]; updated?: string | string[]; sort?: string | string[]; order?: string | string[]; hidden?: string; page?: string | string[] }> }) {
   const sp = await searchParams;
   const showHidden = sp.hidden === "1";
@@ -333,7 +339,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             <EmptyContent className="empty:hidden">
               {creates && <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>New metric</PhoneAwareLink>}
               {fromFile && <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: creates ? "secondary" : "default" })}>Create from a file</PhoneAwareLink>}
-              {creates && !demo && <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "secondary" })}>Add numbers from Excel</PhoneAwareLink>}
+              <AddFromExcel creates={creates} demo={demo} />
               <FromAPack start />
             </EmptyContent>
           </Empty>
