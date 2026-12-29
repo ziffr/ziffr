@@ -33,7 +33,7 @@ describe("a ready-made automation as a kit's flow", () => {
       const exported = exportAutomation(workflow, "w1");
       for (const flow of [workflow, kitFlow(exported).flow, kitFlow(exported, ["https://app.ziffr.net"]).flow]) {
         const report = flowReport(flow, "a.json");
-        expect([name, report.flags.filter((f) => /ziffr\.net|ziffr-address|Ziffr address/i.test(f.text) || f.node === "Send to Ziffr")]).toEqual([name, []]);
+        expect([name, report.flags.filter((f) => /ziffr\.net|ziffr-address|Ziffr address|signs in to Ziffr/i.test(f.text) || f.node === "Send to Ziffr")]).toEqual([name, []]);
         expect([name, report.sends.filter((a) => /ziffr\.net|ziffr-address/i.test(a))]).toEqual([name, []]);
       }
     }

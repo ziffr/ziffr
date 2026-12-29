@@ -736,6 +736,7 @@ A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flo
 For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads from and where it sends to, by host or service, and what a person has to look at:
 
 - every send to anywhere but the installer's Ziffr, the flow's own source included, and also a send to a Ziffr address written into the flow (app.ziffr.net or any other ziffr.net address): the installer's Ziffr is the address left to fill in, or their own self-hosted one where Ziffr knows it. Only a plain `GET` or `HEAD` with nothing calculated, no sign-in and no body counts as reading
+- a call to Ziffr that does anything but sign in with your own n8n credential (header auth) and add an `Idempotency-Key` header
 - a service's sign-in used with an address that is not seen to be that service's, and an address named in a node that the lines do not cover
 - data that can be copied out by mail, chat message or file
 - code, a database query written in the flow, or access to environment variables or stored secrets
