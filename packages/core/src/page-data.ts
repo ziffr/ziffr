@@ -704,6 +704,11 @@ async function plainWorkspace(personId: string, title: string, chosen?: string, 
     await assertPeopleRoom(org as string, { personId });
     throw new Error("The workspace could not be created. Try again.");
   }
+  // A Workspace nobody owns is one nobody can reach or delete: it goes.
+  if (joined.error) {
+    await db().from("workspaces").delete().eq("id", ws.id);
+    throw new Error("The workspace could not be created. Try again.");
+  }
   return { id: ws.id as string };
 }
 

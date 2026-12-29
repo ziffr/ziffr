@@ -416,7 +416,7 @@ A **Retention** says how long a Metric keeps values and what happens to older on
 1. Choose **Then**: **Nothing: keep every value**, **Condense into longer periods** or **Delete**.
 2. Choose **Keep values for**: 2, 3, 5, 7 or 10 years, or **Other, in months** (at least 13). For condensing, choose **Condense into** quarters or years, or what fits the period.
 3. Choose **Show what it would do**. It counts periods, values, breakdown rows, targets and locked periods, and the Snapshots and frozen View Links that show them. Nothing changes.
-4. Choose **Turn on…**. For **Delete**, you can first choose **Download these values** for a CSV, then type the Metric's name. Choose **Confirm**.
+4. Choose **Turn on…**. A panel opens beside the page with the same counts. For **Delete**, you can first choose **Download these values** for a CSV, then type the Metric's name. Choose **Confirm**.
 
 It starts on the 8th day, and the card says when, such as "Values before 1 November 2024 will be condensed into months from 28 November 2026." Until then, anyone who may set it can choose **Cancel**. The owner and the person who set it are told when it is scheduled and the day before.
 

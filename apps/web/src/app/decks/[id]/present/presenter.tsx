@@ -5,10 +5,11 @@
 // Link there is nowhere to leave to, and nothing to download.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronLeft, ChevronRight, Maximize, Minimize, X } from "lucide-react";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { SlideView } from "@/decks/slides/slide-view";
+import { useFullscreen } from "@/lib/use-stepper";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
 
 /** The presentation of one deck. `back` is where leaving goes (none on a View Link); `note` stands beside the name;
@@ -17,6 +18,9 @@ export function Presenter({ name, drawing, start, back, note, actions }: { name:
   const last = drawing.slides.length - 1;
   const [at, setAt] = useState(Math.min(Math.max(0, Math.trunc(start)), Math.max(0, last)));
   const router = useRouter();
+  const full = useFullscreen();
+  // Asked of the browser only, so that the server's page and the first one drawn agree. An iPhone has no full screen.
+  const canFill = useSyncExternalStore(() => () => {}, () => full.supported, () => false);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const go = useCallback((to: (now: number) => number) => setAt((now) => Math.min(Math.max(0, to(now)), Math.max(0, last))), [last]);
   const step = useCallback((by: number) => go((now) => now + by), [go]);
@@ -63,12 +67,13 @@ export function Presenter({ name, drawing, start, back, note, actions }: { name:
       }}
     >
       {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
-      <div className="flex min-h-14 items-center justify-between gap-2 px-3">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         <span className="min-w-0 truncate text-sm text-white/80">{name}</span>
         {note && <span className="ml-auto shrink-0 text-xs text-white/60">{note}</span>}
-        {(actions || back) && (
+        {(actions || back || canFill) && (
           <div className="flex items-center gap-2">
             {actions}
+            {canFill && <button type="button" onClick={full.toggle} aria-label={full.on ? "Leave full screen" : "Full screen"} className={`${button} shrink-0`}>{full.on ? <Minimize aria-hidden className="size-5" /> : <Maximize aria-hidden className="size-5" />}</button>}
             {back && <Link href={back} aria-label="Leave the presentation" className={button}><X aria-hidden className="size-5" /></Link>}
           </div>
         )}

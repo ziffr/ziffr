@@ -38,6 +38,7 @@ import * as dashboardSnapshots from "@/app/api/v1/dashboards/[id]/snapshots/rout
 import * as snapshot from "@/app/api/v1/snapshots/[id]/route";
 import * as widgets from "@/app/api/v1/dashboards/[id]/widgets/route";
 import * as widget from "@/app/api/v1/dashboards/[id]/widgets/[widgetId]/route";
+import * as widgetSettings from "@/app/api/v1/dashboards/[id]/widget-settings/route";
 import * as fromTemplate from "@/app/api/v1/dashboards/from-template/route";
 import * as feedProposals from "@/app/api/v1/feed-proposals/route";
 import * as feedProposal from "@/app/api/v1/feed-proposals/[id]/route";
@@ -80,6 +81,10 @@ import * as themes from "@/app/api/v1/themes/route";
 import * as metricTotal from "@/app/api/v1/metrics/[slug]/total/route";
 import * as totals from "@/app/api/v1/totals/route";
 import * as viewDesigns from "@/app/api/v1/view-designs/route";
+import * as templateFiles from "@/app/api/v1/templates/files/route";
+import * as templateFile from "@/app/api/v1/templates/files/[id]/route";
+import * as workflowTemplateFiles from "@/app/api/v1/workflow-templates/files/route";
+import * as workflowTemplateFile from "@/app/api/v1/workflow-templates/files/[id]/route";
 import * as workflows from "@/app/api/v1/workflows/route";
 import * as workflowFromTemplate from "@/app/api/v1/workflows/from-template/route";
 import * as workflowTemplates from "@/app/api/v1/workflow-templates/route";
@@ -125,6 +130,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["dashboards/[id]/snapshots", dashboardSnapshots],
   ["dashboards/[id]/widgets", widgets],
   ["dashboards/[id]/widgets/[widgetId]", widget],
+  ["dashboards/[id]/widget-settings", widgetSettings],
   ["decks", decks],
   ["decks/[id]", deck],
   ["decks/[id]/file", deckFile],
@@ -174,6 +180,10 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   // Spec 0142: called through runFromMcp like all of these, so the routes keep an assistant from a Theme's footer and from changing a View Design.
   ["themes", themes],
   ["view-designs", viewDesigns],
+  ["templates/files", templateFiles],
+  ["templates/files/[id]", templateFile],
+  ["workflow-templates/files", workflowTemplateFiles],
+  ["workflow-templates/files/[id]", workflowTemplateFile],
   ["workflows", workflows],
   ["workflows/from-template", workflowFromTemplate],
   ["workflow-templates", workflowTemplates],

@@ -350,6 +350,10 @@
                 "type": "object",
                 "description": "What this Slide Type lets a deck set; every field may be left out.",
                 "properties": {
+                  "notes": {
+                    "type": "boolean",
+                    "description": "A column “What is behind it”: the newest note of each row's period."
+                  },
                   "periods": {
                     "type": "integer",
                     "minimum": 2,

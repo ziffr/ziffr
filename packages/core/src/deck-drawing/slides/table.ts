@@ -1,6 +1,8 @@
 // The table slide (spec 0069; GLOSSARY: Slide Type, Metric, Target): one row for each Metric the slide lists, with its
 // latest value, the one before, the change, whether it is on target and its trend. Rows that do not fit go on to
 // another slide. Visibility: only the slide's listed Metrics are read. Pure.
+import { plain } from "../../formula-tree";
+import type { CanvasData, Metric } from "../../types";
 import type { Obj, Row } from "../objects";
 import type { Region, SlideType } from "../slide-type";
 import type { Role } from "../theme";
@@ -8,11 +10,11 @@ import { boardRow, boardTable, card, questionBox, standingOf, type BoardRow, typ
 import { periodColumns, standing, STANDING_H, type PeriodColumns } from "./dense";
 import { bigNewest, figureOf, historyOf, onTargetWords, periodCount, type Figure, onTargetCount } from "./figures";
 import { headlinesOf, subjectOf } from "./headlines";
-import { listedData, midLine, nameOf, NOT_THERE, sourceOf } from "./listed";
+import { latestPoint, listedData, midLine, nameOf, NOT_THERE, sourceOf } from "./listed";
 import { FOOT, figureColumn, onOneLine, pagesOf, rowsShown, stretched, tableCell } from "./rows";
 
 /** One Metric's row: its figures and the values its trend is drawn from. */
-export type TableRow = Figure & { trend: (number | null)[]; earlier?: string[]; target?: string; /** Whether the change is for the better; null where neither way is. */ better?: boolean | null };
+export type TableRow = Figure & { /** "What is behind it": the newest note of the shown period, cut; empty where there is none. */ note?: string; trend: (number | null)[]; earlier?: string[]; target?: string; /** Whether the change is for the better; null where neither way is. */ better?: boolean | null };
 
 /** What a table slide shows. `rows` are those of this slide, from row `from` of `of`. */
 export type TableContent = {
@@ -38,7 +40,20 @@ const MOST_DENSE_ROW = 52;
 const NAME = 220;
 const TREND = 132;
 
-const rowHeight = (content: TableContent) => (content.dense ? DENSE_ROW : ROW);
+/** The width of the "What is behind it" column, and the most of a note it shows. */
+const NOTE = 260;
+const NOTE_CUT = 120;
+
+const noteOf = (metric: Metric, data: CanvasData) => {
+  const period = latestPoint(metric, data)?.period;
+  const words = plain((period && data.notes?.[metric.id]?.[period]?.[0]?.words) || "").replace(/\s+/g, " ").trim();
+  return words.length > NOTE_CUT ? `${words.slice(0, NOTE_CUT - 1).trimEnd()}…` : words;
+};
+
+const hasNotes = (content: TableContent) => content.rows.some((r) => r.note !== undefined);
+
+// A note takes up to 4 lines in its column.
+const rowHeight = (content: TableContent) => (hasNotes(content) ? 68 : content.dense ? DENSE_ROW : ROW);
 
 /** One column of figures between the names and the standing: its heading, each row's words and its width. */
 type Column = { heading: string; words: string[]; w: number; look?: { size?: number; bold?: boolean; color?: Role }; tones?: Role[] };
@@ -97,8 +112,11 @@ function draw(content: TableContent, region: Region): Obj[] {
   const free = region.h - HEAD - FOOT - (content.dense ? STANDING_H + 12 : 0);
   const row = stretched(free, content.rows.length, rowHeight(content), content.dense ? MOST_DENSE_ROW : MOST_ROW);
   const figures = [...columns.map((c) => c.w), 112];
-  const cols = [w - TREND - figures.reduce((a, b) => a + b, 0), ...figures, TREND];
-  const headings = ["Metric", ...columns.map((c) => c.heading), "On target", "Trend"];
+  // With notes the last column gives the trend's place to the words, so that names and figures keep theirs.
+  const notes = hasNotes(content);
+  const last = notes ? NOTE : TREND;
+  const cols = [w - last - figures.reduce((a, b) => a + b, 0), ...figures, last];
+  const headings = ["Metric", ...columns.map((c) => c.heading), "On target", notes ? "What is behind it" : "Trend"];
   const status = columns.length + 1;
   // A name that takes two lines is set smaller, so that a row never grows past its height.
   const large = !content.dense && w >= ROOMY && content.rows.every((r) => onOneLine(measure, r.name, cols[0]!, { size: 16, bold: true }));
@@ -113,14 +131,14 @@ function draw(content: TableContent, region: Region): Obj[] {
       const tone: Role = r.onTarget === null ? "muted" : r.onTarget ? "good" : "bad";
       const standingCell = tableCell(measure, onTargetWords(r.onTarget), cols[status]!, { bold: r.onTarget !== null, color: tone });
       const middle = columns.map((c, i) => tableCell(measure, c.words[n]!, cols[i + 1]!, { right: true, ...c.look, ...(c.tones ? { color: c.tones[n] } : {}) }));
-      const cells = [name, ...middle, standingCell, tableCell(measure, "", cols[status + 1]!)];
+      const cells = [name, ...middle, standingCell, tableCell(measure, r.note ?? "", cols[status + 1]!, { lines: 4, size: 11 })];
       // A row off target is shaded from end to end.
       return { h: row, cells: r.onTarget === false ? cells.map((cell) => ({ ...cell, fill: "badsoft" as Role })) : cells };
     }),
   ];
   const left = x + w - TREND + 12;
   const pad = content.dense ? 12 : Math.round(row * 0.27);
-  const trends = content.rows.flatMap((r, i) => sparkline(region, r.trend, { x: left, y: y + HEAD + i * row + pad, w: TREND - 24, h: row - pad * 2 }));
+  const trends = notes ? [] : content.rows.flatMap((r, i) => sparkline(region, r.trend, { x: left, y: y + HEAD + i * row + pad, w: TREND - 24, h: row - pad * 2 }));
   const end = y + HEAD + content.rows.length * row;
   // Where a dense table leaves room under it, it names the rows off and on target.
   const under = end + FOOT + 12;
@@ -155,7 +173,8 @@ export const table: SlideType<TableContent> = {
       const board = {
         cards: again.map((m) => ({ name: nameOf(m), standing: standingOf(m, listed.data) })),
         rows: rows.map((m) => boardRow(m, listed.data, periods)),
-        period: rows[0]?.period ?? "period",
+        // Headings name the rhythm only where every row has it.
+        period: rows.every((m) => m.period === rows[0]?.period) ? (rows[0]?.period ?? "") : "",
         periods,
         ask: asked && { heading: typeof slide.options.ask === "string" ? slide.options.ask : "What stands out", question: asked.question, text: asked.text },
       };
@@ -167,7 +186,8 @@ export const table: SlideType<TableContent> = {
       const trend = historyOf(m, listed.data, periodCount(slide)).values;
       const [was, is] = [trend.at(-2), trend.at(-1)];
       const better = m.polarity === "target" || was == null || is == null || was === is ? null : is > was === (m.polarity === "higher");
-      return { ...figureOf(m, listed.data), trend, better, ...further?.rows[i] };
+      const note = slide.options.notes ? noteOf(m, listed.data) : undefined;
+      return { ...figureOf(m, listed.data), trend, better, ...further?.rows[i], ...(note === undefined ? {} : { note }) };
     });
     const [headline = "", ...next] = headlinesOf(subjectOf(metrics), listed.data, deck.today);
     const source = sourceOf(metrics);
