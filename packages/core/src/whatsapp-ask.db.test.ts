@@ -7,6 +7,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 
 const access = vi.hoisted(() => ({ value: true }));
 vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async () => ({ key: "ask_with_own_key", kind: "flag", value: access.value }) }));
+// cloud-api is cut off here: through trial-end it leads back to the chat code, which would then be loaded while
+// feature-access is being mocked and keep the real plan check.
+vi.mock("./cloud-api", () => ({ cloudEnabled: () => false, cloudUrl: () => null, CloudConflict: class extends Error {}, CloudNotFound: class extends Error {} }));
 vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
 import { db } from "./db";
 import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";

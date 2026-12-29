@@ -335,15 +335,26 @@ export async function newestNotesOfMetrics(actor: Actor, metricIds: readonly num
  * and `stands`): none for a period whose value they may not see, none for a calculated Metric whose inputs are withheld,
  * none that is removed, replaced, erased or about a value no longer there. Read in pages of periods, for a file (a Workspace Export). */
 export async function standingNoteThreads(actor: Actor, metricId: number): Promise<NoteThread[]> {
+  return seenThreads(actor, metricId, stands);
+}
+
+// The threads of one Metric, of the periods this person may see, that `keep` takes.
+async function seenThreads(actor: Actor, metricId: number, keep: (s: Seen, t: NoteThread) => boolean): Promise<NoteThread[]> {
   const entries = await noteEntries(actor.workspaceId, metricId);
   const byPeriod = new Map<string, typeof entries>();
   for (const e of entries) byPeriod.set(e.period_start, [...(byPeriod.get(e.period_start) ?? []), e]);
   const periods = [...byPeriod.keys()];
   const out: NoteThread[] = [];
   for (let n = 0; n < periods.length; n += PERIODS_PER_LIST) {
-    for (const [period, s] of await sightsOf(actor, metricId, periods.slice(n, n + PERIODS_PER_LIST))) out.push(...noteThreads(byPeriod.get(period) ?? []).filter((t) => stands(s, t)));
+    for (const [period, s] of await sightsOf(actor, metricId, periods.slice(n, n + PERIODS_PER_LIST))) out.push(...noteThreads(byPeriod.get(period) ?? []).filter((t) => keep(s, t)));
   }
   return out;
+}
+
+/** As standingNoteThreads, and the notes of values since replaced, which stand in the history only: what a Workspace Export
+ * carries. A removed or deleted note is never among them, so none of its words leaves. */
+export async function noteThreadsForFile(actor: Actor, metricId: number): Promise<NoteThread[]> {
+  return seenThreads(actor, metricId, (s, t) => !t.removed && !t.erased && (t.replaced || stands(s, t)));
 }
 
 /** The key of one Metric's period in what periodsWithNotes answers. */

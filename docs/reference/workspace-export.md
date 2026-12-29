@@ -36,7 +36,7 @@ Moving an Organisation or your own settings is described in [Organisation Export
 
 ## The format
 
-The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) `/6` (version 5 with a `lineage` label) and `/7` (version 6 with `app_look` records). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
+The versions are `ziffr.workspace-export/1`, `/2` (version 1 with the `total` record), `/3` (version 2 with the `offer` record), `/4` (version 3 with what lives inside the Workspace: notes, locks, Approvals, Threads, Snapshots, Alerts, Retentions, Contacts and Stand-ins) `/5` (version 4 with room for more Tags, Slots, widgets and Metrics) `/6` (version 5 with a `lineage` label) `/7` (version 6 with `app_look` records), `/8` (version 7 with `kit` records) and `/9` (version 8 with when a Metric asks for a note, where that is not always, as a `ziffr.metric/5` document, and a Value Note's earlier words in `history` and `replaced`; a removed or deleted note never travels). The checks are in [`@ziffr/pack`](../../packages/pack/README.md) (MIT), beside the Pack format they reuse. The JSON Schema of one line is [`workspace-export.schema.json`](workspace-export.schema.json), generated from the definition the checks run and never edited by hand.
 
 ## The file
 
@@ -71,7 +71,7 @@ Every `id` is a **label** of up to 64 letters, digits, dashes and underscores th
 | `deck` | A `ziffr.deck-template/1` document, the Metrics that fill its Slots and its Theme. | `metric`, `theme` |
 | `workflow` | A `ziffr.workflow-template/1` document and the Metrics it asks for. | `metric` |
 | `share` | A dashboard, deck or Metric shown to a Group or a person. | `dashboard`, `deck`, `metric`, `group`, `person` |
-| `note` | A Value Note as it stands now: the Metric, the period, its words, who wrote it as a name (never an id) and when. Older versions of it, and a note since removed or deleted, stay behind. Version 4. | `metric` |
+| `note` | A Value Note: the Metric, the period, its words, who wrote it as a name (never an id) and when; its earlier words in `history`, and `replaced` when its value has since been replaced (both version 9). A note since removed or deleted stays behind, with all its words. Version 4. | `metric` |
 | `lock` | A locked period of a Metric. Written after the values. Version 4. | `metric` |
 | `approval` | An open Approval: the period, who is asked and who asked (as people of the file) and the words of the task; `heldForRange` when the value is held outside its Allowed range. Version 4. | `metric`, `assignee`, `asker` |
 | `decision` | A decided Approval: the period, who decided as a name, when, and `hold` when it concerned a value held outside its Allowed range. Version 4. | `metric` |
