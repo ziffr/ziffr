@@ -35,12 +35,12 @@ function Held(props: { first: FoundPacks; installed: string[]; tab: "all" | "fav
   const [filter, setFilter] = useState<KitFilter>({});
   const [sort, setSort] = useState<KitSort>("suggested");
   const browsing: Browsing = { filter, setFilter, sort, setSort };
-  return <FindPacks {...props} favourites={new Set(props.favourites)} onFavourite={flip} browsing={browsing} viewer="me" numberStyle="1,234.5" />;
+  return <FindPacks {...props} favourites={new Set(props.favourites)} onFavourite={flip} browsing={browsing} />;
 }
 function Tagged() {
   const [filter, setFilter] = useState<KitFilter>({});
   const [sort, setSort] = useState<KitSort>("suggested");
-  return <FindPacks first={first} installed={[]} tab="all" favourites={new Set<string>()} onFavourite={flip} browsing={{ filter, setFilter, sort, setSort }} viewer="me" numberStyle="1,234.5" initialTag="crm" />;
+  return <FindPacks first={first} installed={[]} tab="all" favourites={new Set<string>()} onFavourite={flip} browsing={{ filter, setFilter, sort, setSort }} initialTag="crm" />;
 }
 const show = (list: FoundPacks = first, installed: string[] = [], tab: "all" | "favourites" = "all", favourites: string[] = []) => act(async () => root.render(<Held first={list} installed={installed} tab={tab} favourites={favourites} />));
 const tickBox = async (label: string) => {

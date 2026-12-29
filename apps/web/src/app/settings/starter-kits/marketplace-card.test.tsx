@@ -16,7 +16,7 @@ import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
 const card = (l: MarketplaceListing, line: string | null, installed = false) =>
-  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} kit={aboutListing(l)} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} viewer="me" numberStyle={"en" as never} /></ul>);
+  renderToStaticMarkup(<ul><MarketplacePackCard listing={l} kit={aboutListing(l)} drawing={line === null ? null : { line, dashboard: false, needsOwner: false, picture: null }} installed={installed} /></ul>);
 
 describe("a Marketplace Starter Kit's card", () => {
   it("says the set-up line, else the summary, and a moderator's description before both", () => {
@@ -78,7 +78,7 @@ describe("a Marketplace Starter Kit's page", () => {
   // A Pack with nothing to set up is added from this page.
   const direct: PackPreview = { ...preview, items: [{ kind: "metric", key: "calls", name: "Calls", body: {} } as unknown as PackPreview["items"][number]] };
   const page = (of: PackPreview = preview) => {
-    const html = renderToStaticMarkup(<MarketplacePackView preview={of} listing={listing({ newCreator: true, tags: ["Sales"] })} installed={false} viewer="me" numberStyle={"en" as never} install={async () => {}} />);
+    const html = renderToStaticMarkup(<MarketplacePackView viewer="me" numberStyle={"en" as never} preview={of} listing={listing({ newCreator: true, tags: ["Sales"] })} installed={false} install={async () => {}} />);
     return new DOMParser().parseFromString(html, "text/html").body;
   };
 
@@ -95,7 +95,7 @@ describe("a Marketplace Starter Kit's page", () => {
   });
 
   it("writes the licence as people read it and links to the file on the Marketplace", () => {
-    const html = renderToStaticMarkup(<MarketplacePackView preview={{ ...preview, manifest: { ...preview.manifest, license: "CC-BY-4.0" } }} listing={listing({})} installed={false} viewer="me" numberStyle={"en" as never} install={async () => {}} page="https://market.example.com/packs/someone/forecast" />);
+    const html = renderToStaticMarkup(<MarketplacePackView viewer="me" numberStyle={"en" as never} preview={{ ...preview, manifest: { ...preview.manifest, license: "CC-BY-4.0" } }} listing={listing({})} installed={false} install={async () => {}} page="https://market.example.com/packs/someone/forecast" />);
     const aside = new DOMParser().parseFromString(html, "text/html").body.querySelector("aside")!;
     expect(aside.textContent).toContain("CC BY 4.0");
     expect([...aside.querySelectorAll("a")].find((x) => x.textContent === "Download the file on the Marketplace")?.getAttribute("href")).toBe("https://market.example.com/packs/someone/forecast");
@@ -104,7 +104,7 @@ describe("a Marketplace Starter Kit's page", () => {
   it("takes author, price and the Partner mark from the signed file and statement, never from the listing", () => {
     const claims = listing({ author: "Another Firm", partner: true, priceText: "Almost free." });
     const said = (fromPartner: boolean, terms?: { price: string; priceDescription: string; trialDays: number; mark: string }) =>
-      new DOMParser().parseFromString(renderToStaticMarkup(<MarketplacePackView preview={preview} listing={claims} installed={false} viewer="me" numberStyle={"en" as never} install={async () => {}} fromPartner={fromPartner} terms={terms} />), "text/html").body.querySelector("h1")!.nextElementSibling!.textContent!;
+      new DOMParser().parseFromString(renderToStaticMarkup(<MarketplacePackView viewer="me" numberStyle={"en" as never} preview={preview} listing={claims} installed={false} install={async () => {}} fromPartner={fromPartner} terms={terms} />), "text/html").body.querySelector("h1")!.nextElementSibling!.textContent!;
     const free = said(false);
     for (const word of ["Someone", "Community", "Free"]) expect(free).toContain(word);
     for (const word of ["Another Firm", "Partner", "Almost free."]) expect(free).not.toContain(word);

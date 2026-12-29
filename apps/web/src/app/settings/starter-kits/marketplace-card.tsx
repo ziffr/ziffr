@@ -145,7 +145,7 @@ export const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,ou
 export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
 
 /** One Marketplace Pack as a card; the whole card leads to its page. */
-export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, installed, update, viewer, numberStyle }: {
+export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, installed, update }: {
   listing: MarketplaceListing; installed: boolean;
   /** The Marketplace has a newer version of the installed kit. */
   update?: boolean;
@@ -158,7 +158,6 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
   drawing: PackCardDrawing | null | undefined;
   /** Why the Pack is suggested for this Workspace, in words. */
   because?: string;
-  viewer: string; numberStyle: NumberStyle;
 }) {
   const shot = cardShot(l);
   const logo = l.icon ? <ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} fallback={<Wordmark markOnly className="size-12 opacity-35 grayscale" />} /> : null;

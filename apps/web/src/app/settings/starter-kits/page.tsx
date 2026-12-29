@@ -6,11 +6,11 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listInstalledPacks } from "@ziffr/core/packs";
 import { listSolutions } from "@ziffr/core/solutions";
-import { findPacks, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { exportOptions } from "@ziffr/core/pack-export";
 import { listPackDrafts, mayHavePackDrafts } from "@ziffr/core/pack-drafts";
 import { can } from "@ziffr/core/actor";
 import { offeredItems } from "@ziffr/core/pack-updates";
+import { findPacks, marketplaceOn, marketplaceUpdates, marketplaceWithdrawals } from "@ziffr/core/marketplace";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { getProfileMap } from "@/lib/data";
 import { ListPage } from "@/components/page-templates";
@@ -18,7 +18,6 @@ import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
 import { KitTerms } from "./kit-terms";
 import { ImportFromFile } from "./import-file";
-import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 import { listKitFavourites } from "@ziffr/core/kit-favourites";
 
@@ -46,12 +45,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
     manages && !market ? listIncludedPackCards(actor) : [],
     market ? marketplaceUpdates(actor) : [],
   ]);
-  // "Report this Pack" on installed Marketplace Packs, for everyone who sees them, while the connection is on.
-  const reports = await marketplaceReportLinks(actor);
   // Packs the Marketplace withdrew, as its last answer said: one line for everyone who sees the installed Packs.
   const withdrawn = await marketplaceWithdrawals(actor);
-  // In their own Practice Workspace a Set up's Metrics can be filled with made-up numbers (spec 0063).
-  const practice = manages && (await offersMadeUpNumbers(actor));
   // What is left to do after a Pack's set-up, while "Use this pack" is switched on (spec 0068).
   const after = manages ? await packCards(actor) : [];
   // The viewer's own Pack Drafts (spec 0073), while the Installation has them switched on; never in the demo.
@@ -77,13 +72,11 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         // The newest list, of the Marketplace's public fields, and which of it is suggested and why; null while off.
         marketplace={found}
         updates={updates}
-        reports={reports}
         withdrawn={withdrawn}
         demo={demo}
         guest={false} // a Guest was sent away above
         viewer={actor.personId}
         numberStyle={numberStyle}
-        practice={practice}
         solutions={solutions}
         favourites={favourites}
         after={after}

@@ -42,16 +42,15 @@ type Props = {
   /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null;
   authorName?: string; offers?: OfferedItem[]; included?: IncludedPackCard[];
   /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null;
-  updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[];
+  updates?: { installId: number; version: string }[]; withdrawn?: { installId: number; reason: string }[];
   demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle;
-  /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean;
   /** The ways after a Starter Kit's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[];
   /** The view the address asks for; one the viewer does not have opens the first. */ view?: string;
   /** The viewer's own Favourite Starter Kits (pack ids); null where they may have none. */ favourites?: string[] | null;
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null, tag }: Props) {
+export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag }: Props) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
@@ -127,7 +126,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
     );
   };
   const listing = (tab: "all" | "favourites") => marketplace && (
-    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} updatable={installed.filter((p) => offered(p).length).map((p) => p.packId)} initialTag={tag} viewer={viewer} numberStyle={numberStyle} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
+    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} updatable={installed.filter((p) => offered(p).length).map((p) => p.packId)} initialTag={tag} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
       unlisted={tab === "favourites" ? (listed) => rows(sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !listed.has(k.id)), filter), sort), "Installed Favourites") : undefined} />
   );
   // A Member has Favourites of what is installed only: they find no kits.

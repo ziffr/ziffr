@@ -5,7 +5,7 @@
 // as text; its only links are its listing's, shown as plain links that tell the site nothing.
 import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { TriangleAlert } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { PackGuideButton } from "@/components/pack-guide-help";
 import { setsUp } from "@/app/use-pack/paths";
 import type { InstalledPack } from "@ziffr/core/packs";

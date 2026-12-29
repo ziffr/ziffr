@@ -9,7 +9,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Search, X } from "lucide-react";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
-import type { NumberStyle } from "@ziffr/core/number-style";
 import { becauseText } from "@ziffr/core/pack-ranking";
 import { aboutListing, filterKits, inTab, sortKits, withOfferedSystems, type BrowseKit, type KitFilter } from "@ziffr/core/kit-browse";
 import { searchPacks } from "@/app/pack-actions";
@@ -56,7 +55,6 @@ type Props = {
   updatable?: string[];
   /** The Pack Tag a kit's page led here with. */
   initialTag?: string;
-  viewer: string; numberStyle: NumberStyle;
   tab: "all" | "favourites";
   favourites: ReadonlySet<string>;
   /** Null where the viewer may have no Favourites. */
@@ -67,7 +65,7 @@ type Props = {
 };
 
 /** The cards of the Marketplace's Starter Kits, for one tab. */
-export function FindPacks({ first, installed, updatable = [], viewer, numberStyle, tab, favourites, onFavourite, browsing, unlisted, initialTag = "" }: Props) {
+export function FindPacks({ first, installed, updatable = [], tab, favourites, onFavourite, browsing, unlisted, initialTag = "" }: Props) {
   const router = useRouter();
   const [checking, startChecking] = useTransition();
   const [choice, setChoice] = useState<Choice>({ q: "", tag: initialTag });
@@ -171,9 +169,9 @@ export function FindPacks({ first, installed, updatable = [], viewer, numberStyl
         {visible.length > 0 && !(failed && "found" in failed) && (
           <div className="@container" ref={watch}>
             <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4">
-              {visible.map((k, i) => (
+              {visible.map((k) => (
                 <MarketplacePackCard key={k.id} listing={k.listing} kit={k} line={lines[k.id]} because={tab === "all" && !searching ? because.get(k.id) : undefined}
-                  drawing={drawings[drawingName(k.listing)]} installed={k.installed} update={updatable.includes(k.id)} viewer={viewer} numberStyle={numberStyle}
+                  drawing={drawings[drawingName(k.listing)]} installed={k.installed} update={updatable.includes(k.id)}
                   heart={onFavourite && <FavouriteHeart name={k.name} on={favourites.has(k.id)} onToggle={() => onFavourite(k.id)} />} />
               ))}
             </ul>
