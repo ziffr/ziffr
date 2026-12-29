@@ -415,7 +415,7 @@ Three fonts, one by one. Not with `fontSet`.
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `name` | text, 1 to 80 characters; required | The Deck's name; Shares refer to it. |
-| `template` | one of 14 words, such as `board-meeting-slides`, `forecast-meeting-deck`, `forecast-meeting-slides`, `month-end-report`, `monthly-business-review`, `monthly-people-report`, `monthly-report`, `monthly-sales-review` (`pnpm showcase vocabulary` lists all) | A Deck Template name. Either this or `widgets`. |
+| `template` | one of 16 words, such as `board-meeting-slides`, `forecast-meeting-deck`, `forecast-meeting-slides`, `month-end-report`, `monthly-billing-review`, `monthly-business-review`, `monthly-people-report`, `monthly-report` (`pnpm showcase vocabulary` lists all) | A Deck Template name. Either this or `widgets`. |
 | `widgets` | list of objects, 1 to 24 items | The widgets of a declared Deck, each showing one Metric. See `workspaces[].decks[].widgets[]`. |
 | `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Without one, the Workspace's Owner does. |
 

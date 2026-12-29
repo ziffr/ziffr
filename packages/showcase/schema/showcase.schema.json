@@ -1680,6 +1680,7 @@
                         "forecast-meeting-deck",
                         "forecast-meeting-slides",
                         "month-end-report",
+                        "monthly-billing-review",
                         "monthly-business-review",
                         "monthly-people-report",
                         "monthly-report",
@@ -1689,7 +1690,8 @@
                         "season-report",
                         "weekly-operations-review",
                         "weekly-service-review",
-                        "weekly-trading-review"
+                        "weekly-trading-review",
+                        "weekly-usage-review"
                       ]
                     },
                     "widgets": {
