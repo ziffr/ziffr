@@ -176,14 +176,16 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
 
   const shown = result ?? preview;
   // The cells of new names have their own list above the table.
-  const unknown = preview?.unknown ?? [];
+  const unknown = (result ?? preview)?.unknown ?? [];
   const creating = preview && !preview.mayNotCreate ? unknown.filter((n) => n.values.length && !skipped.has(n.name)) : [];
   const newNames = new Set(unknown.map((n) => n.name.toLowerCase()));
   const isNewName = (r: PasteRow) => !!r.name && newNames.has(r.name.toLowerCase());
-  const table: PasteReport | null = !preview ? shown : { ...preview, rows: preview.rows.filter((r) => !isNewName(r)), counts: { ...preview.counts, refused: preview.counts.refused - preview.rows.filter((r) => isNewName(r) && r.outcome === "refused").length } };
-  const counted = result ?? table;
-  const newValues = creating.reduce((n, x) => n + x.values.length, 0);
+  const report = result ?? preview;
+  const counted: PasteReport | null = !report ? null : { ...report, rows: report.rows.filter((r) => !isNewName(r)), counts: { ...report.counts, refused: report.counts.refused - report.rows.filter((r) => isNewName(r) && r.outcome === "refused").length } };
+  const newValues = result ? 0 : creating.reduce((n, x) => n + x.values.length, 0);
   const toSend = (preview ? preview.rows.filter((r) => !r.leftOut && SENT.includes(r.outcome)).length : 0) + newValues;
+  const known = counted && counted.rows.length > 0 ? summary(counted, !!result) : "";
+  const headline = [newValues > 0 ? `${newValues.toLocaleString("en")} new, in numbers to create` : "", known].filter(Boolean).join(", ") || (result ? "Nothing was sent" : "Nothing to send");
 
   return (
     <div className="space-y-6">
@@ -242,7 +244,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
       )}
 
       <p role="status" aria-live="polite" className={cn("text-sm", error ? "text-destructive" : "sr-only")}>
-        {error ?? (pending ? "Reading…" : shown ? `${result ? "Done: " : ""}${summary(counted!, !!result)}.` : "")}
+        {error ?? (pending ? "Reading…" : shown ? `${result ? "Done: " : ""}${headline}.` : "")}
       </p>
 
       {shown && (
@@ -255,7 +257,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
                 <Button key={alt} variant="link" size="sm" className="h-auto max-w-full justify-start text-left whitespace-normal max-sm:px-0" disabled={pending} onClick={() => { setLayout(alt); read({ layout: alt }); }}>Read it as: {LAYOUT_WORDS[alt]}</Button>
               ))}
             </p>
-            <p className="text-lg font-medium" aria-hidden>{result ? "Done: " : ""}{summary(counted!, !!result)}{newValues > 0 && `, ${newValues.toLocaleString("en")} for numbers to create`}</p>
+            <p className="text-lg font-medium" aria-hidden>{result ? "Done: " : ""}{headline}</p>
             {approvalWords(shown, !!result).map((w) => <p key={w} className="text-sm text-muted-foreground">{w}</p>)}
             {result && <p className="text-sm text-muted-foreground">{result.leftToday.toLocaleString("en")} more values may be pasted today.</p>}
           </div>
@@ -269,6 +271,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
               onSkip={(name, skip) => setSkipped((s) => { const next = new Set(s); if (skip) next.add(name); else next.delete(name); return next; })}
               onPeriod={(name, period) => setPeriods((p) => ({ ...p, [name]: period }))} />
           )}
+          {result && unknown.flatMap((n) => n.refused.map((x) => <p key={`${n.name}-${x.place}`} className="text-sm text-destructive">{n.name}: cell {x.place} was not sent. {x.why}</p>))}
           {result && result.created.length > 0 && <p className="text-sm">Created: {result.created.join(", ")}.</p>}
           {result && result.notMade.length > 0 && (
             <ul className="text-sm text-destructive">{result.notMade.map((x) => <li key={x.name}>{x.name} was not created. {x.why}</li>)}</ul>
@@ -304,12 +307,12 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
         <TableCaption className="sr-only">{done ? "What became of each value" : "What each value would do"}, grouped by Metric</TableCaption>
         <TableHeader>
           <TableRow className="border-b text-left text-xs text-muted-foreground">
-            {!done && <TableHead scope="col" className="w-8 px-3 py-2 font-medium"><span className="sr-only">Record</span></TableHead>}
-            <TableHead scope="col" className="px-3 py-2 font-medium">Cell</TableHead>
-            <TableHead scope="col" className="px-3 py-2 font-medium">Period</TableHead>
-            <TableHead scope="col" className="px-3 py-2 text-right font-medium">Value</TableHead>
-            <TableHead scope="col" className="px-3 py-2 font-medium">Outcome</TableHead>
-            <TableHead scope="col" className="px-3 py-2 font-medium">Why</TableHead>
+            {!done && <TableHead scope="col" className="w-8 px-2 py-2 sm:px-3 font-medium"><span className="sr-only">Record</span></TableHead>}
+            <TableHead scope="col" className="hidden px-2 py-2 sm:px-3 font-medium sm:table-cell">Cell</TableHead>
+            <TableHead scope="col" className="px-2 py-2 sm:px-3 font-medium">Period</TableHead>
+            <TableHead scope="col" className="px-2 py-2 sm:px-3 text-right font-medium">Value</TableHead>
+            <TableHead scope="col" className="px-2 py-2 sm:px-3 font-medium">Outcome</TableHead>
+            <TableHead scope="col" className="px-2 py-2 sm:px-3 font-medium">Why</TableHead>
           </TableRow>
         </TableHeader>
         {groups.map((g) => {
@@ -321,30 +324,30 @@ function Rows({ report, done, pending, onToggle }: { report: PasteReport; done: 
             <TableBody key={g.metric?.id ?? "none"}>
               <TableRow className="border-b bg-[var(--muted)]">
                 {!done && (
-                  <TableCell className="px-3 py-2">
+                  <TableCell className="px-2 py-2 sm:px-3">
                     {places.length > 0 && <NativeCheckbox aria-label={`Record ${name}`} checked={!allOut} disabled={pending} onChange={(e) => onToggle(places, !e.target.checked)} />}
                   </TableCell>
                 )}
-                <TableHead scope="rowgroup" colSpan={5} className="px-3 py-2 text-left font-medium">
+                <TableHead scope="rowgroup" colSpan={5} className="px-2 py-2 sm:px-3 text-left font-medium">
                   {g.metric ? <Link href={`/metrics/${g.metric.slug}`}>{g.metric.name}</Link> : name}
                 </TableHead>
               </TableRow>
               {g.rows.map((r) => (
                 <TableRow key={r.place} className={cn("border-b last:border-0", r.leftOut && "text-muted-foreground")}>
                   {!done && (
-                    <TableCell className="px-3 py-2">
+                    <TableCell className="px-2 py-2 sm:px-3">
                       {choosable(r) && <NativeCheckbox aria-label={`Record ${r.place}, ${name}`} checked={!r.leftOut} disabled={pending} onChange={(e) => onToggle([r.place], !e.target.checked)} />}
                     </TableCell>
                   )}
-                  <TableCell className="fig px-3 py-2">{r.place}</TableCell>
-                  <TableCell className="px-3 py-2">{r.periodLabel ?? "–"}</TableCell>
-                  <TableCell className="fig px-3 py-2 text-right">{r.valueText ?? r.text}{r.before && <span className="block text-xs text-muted-foreground">there now: {r.before}</span>}</TableCell>
-                  <TableCell className="whitespace-nowrap px-3 py-2">
+                  <TableCell className="fig hidden px-2 py-2 sm:px-3 sm:table-cell">{r.place}</TableCell>
+                  <TableCell className="px-2 py-2 sm:px-3">{r.periodLabel ?? "–"}</TableCell>
+                  <TableCell className="fig px-2 py-2 sm:px-3 text-right">{r.valueText ?? r.text}{r.before && r.outcome !== "unchanged" && <span className="block text-xs text-muted-foreground">{r.outcome === "replaces" ? "was" : "there now:"} {r.before}</span>}</TableCell>
+                  <TableCell className="whitespace-nowrap px-2 py-2 sm:px-3">
                     <span aria-hidden className={cn("mr-1.5 inline-block size-2 rounded-full", r.leftOut ? "bg-muted-foreground" : OUTCOME_TONE[r.outcome])} />
                     {outcomeWord(r, done)}
                     {r.changed && <span className="block text-xs text-muted-foreground">changed since the preview</span>}
                   </TableCell>
-                  <TableCell className="px-3 py-2 text-xs text-muted-foreground">
+                  <TableCell className="px-2 py-2 sm:px-3 text-xs text-muted-foreground">
                     {r.leftOut ? "Left out." : r.detail}
                     {r.approval?.reasons.length ? <span className="block">{r.approval.reasons.join("; ")}</span> : null}
                   </TableCell>
