@@ -133,7 +133,7 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
               {!ran && !arrived && <p className="text-sm text-muted-foreground">Then stay here: this page changes by itself.</p>}
 
               {!ran && arrived && (
-                <button type="button" className={QUIET} disabled={busy} onClick={() => run(() => saveBranch(workspaceId, "master"))}>My branch is called master</button>
+                <Button type="button" variant="link" className="h-auto min-h-11 self-start px-0 underline" disabled={busy} onClick={() => run(() => saveBranch(workspaceId, "master"))}>My branch is called master</Button>
               )}
 
               {arrived && (
