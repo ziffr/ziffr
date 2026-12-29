@@ -56,7 +56,7 @@ A new window that opens over a page follows [docs/guides/side-panel.md](docs/gui
 
 ## Specs and tickets
 
-Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
+Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A ticket that waits for another gets GitHub's "blocked by" link beside the `blocked` label, so the label comes off by itself; a tracking issue whose sub-issues are all closed is labelled `check-and-close` and closed after a look for leftovers (`.github/workflows/issue-status.yml`). A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
 
 ## Calculations
 
