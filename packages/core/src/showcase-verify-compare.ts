@@ -45,8 +45,8 @@ export type SideWorking = {
 export type SideShare = { of: string; with: string; role: string };
 /** One dashboard: its name and, widget by widget in order, the view and the names of its Metrics. */
 export type SideDashboard = { name: string; owner: string | null; widgets: { view: string; metrics: string[] }[] };
-/** One deck: its name, its owner's address (null: the Workspace's Owner) and, slide by slide, the Metrics of its widgets. */
-export type SideDeck = { name: string; owner: string | null; slides: string[][] };
+/** One deck: its name, its owner's address (null: the Workspace's Owner) and the Metrics on it, sorted. */
+export type SideDeck = { name: string; owner: string | null; metrics: string[] };
 /** What a made-up person sees: the names of the Metrics, dashboards and decks. */
 export type SideSeen = { metrics: string[]; dashboards: string[]; decks?: string[] };
 /** One Workspace as expected or found. */
@@ -233,8 +233,7 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
   for (const k of t.keys("Decks", `${at}.decks`, (e.decks ?? []).map((d) => d.name), [...fk.keys()])) {
     const ed = (e.decks ?? []).find((d) => d.name === k)!, got = fk.get(k)!;
     t.one("Decks", `${at}.decks[${k}].owner`, ed.owner, got.owner);
-    t.one("Slides", `${at}.decks[${k}].slides.length`, ed.slides.length, got.slides.length);
-    ed.slides.forEach((metrics, i) => t.one("Slides", `${at}.decks[${k}].slides[${i}].metrics`, metrics, got.slides[i]));
+    t.one("Slides", `${at}.decks[${k}].metrics`, ed.metrics, got.metrics);
   }
 
   const line = (s: SideShare) => `${s.of} with ${s.with} as ${s.role}`;
