@@ -1,10 +1,11 @@
 // Hierarchy definitions for programs and assistants (GLOSSARY: Hierarchy, Hierarchy Number; spec 0142): reading the whole
 // definition, making a Hierarchy from a tree file after its preview, and changing its items and numbers, through the same
 // functions the screens use, for an Owner's or Admin's key. Item Access is who sees what and is not given or removed
-// here. Moving an item does change who sees it (Item Access on the items above flows down), so it needs shares:write and is
-// never an assistant's. Nor is removing a number (it archives the cells of every item) or turning on the message to leads.
+// here. Moving or ending an item does change who sees it (Item Access on the items above flows down), so it needs shares:write and is
+// never an assistant's (the key's kind decides, as well as how the call came in). Nor is removing a number (it archives the cells of every item) or turning on the message to leads.
 // Ziffr Business License, see ../../LICENSE.
 import { Refused, assertScope, hierarchyDefinerOf, type Actor, type KeyActor } from "@ziffr/core/actor";
+import { isAssistants } from "@ziffr/core/api-appearance";
 import { auditedAsActor } from "@ziffr/core/audit-log";
 import { db } from "@ziffr/core/db";
 import { withVersionNote } from "@ziffr/core/versions";
@@ -87,17 +88,21 @@ export async function createHierarchyWithKey(actor: KeyActor, input: TreeInput &
 }
 
 /**
- * One change to a Hierarchy's items or numbers. `assistant` is a call through MCP, which may not move an item (that changes
+ * One change to a Hierarchy's items or numbers. An assistant (a call through MCP, or a key that is not a program's, as
+ * `isAssistants` decides) may not move or end an item (that changes
  * who sees its numbers and those of everything below it), remove a number (every item's cell of it is archived) nor turn on the message to leads (it makes Ziffr write to people):
- * text an assistant read could talk it into any of them. A program's key moves an item only with shares:write as well.
+ * text an assistant read could talk it into any of them. A program's key moves or ends an item only with shares:write as well.
  * Answers with a new id, if one was made.
  */
 export async function changeHierarchyWithKey(actor: KeyActor, hierarchyId: string, c: HierarchyChange, call: { assistant?: boolean } = {}): Promise<{ id: string | null }> {
   const person = writer(actor);
-  if (c.change === "set_tell_leads" && c.on && call.assistant) throw new Refused("An assistant does not turn on the message to leads: it makes Ziffr write to people. Turn it on in Ziffr.");
-  if (c.change === "remove_number" && call.assistant) throw new Refused("An assistant does not remove a number: that takes it off every item. Remove it in Ziffr.");
-  if (c.change === "move_item") {
-    if (call.assistant) throw new Refused("An assistant does not move an item: that changes who sees it. Move it in Ziffr.");
+  const moves = c.change === "move_item" || c.change === "end_item";
+  const needsProgram = moves || c.change === "remove_number" || (c.change === "set_tell_leads" && c.on);
+  const restricted = needsProgram && (await isAssistants(actor, call));
+  if (c.change === "set_tell_leads" && restricted) throw new Refused("An assistant does not turn on the message to leads: it makes Ziffr write to people. Turn it on in Ziffr.");
+  if (c.change === "remove_number" && restricted) throw new Refused("An assistant does not remove a number: that takes it off every item. Remove it in Ziffr.");
+  if (moves) {
+    if (restricted) throw new Refused(`An assistant does not ${c.change === "move_item" ? "move" : "end"} an item: that changes who sees it. Do it in Ziffr.`);
     assertScope(actor, "shares:write");
   }
   await withinDay(actor);
