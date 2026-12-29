@@ -33,7 +33,7 @@ describe("Connect n8n: what is taken", () => {
   it("asks for a signing secret only in Ziffr's own flows, and takes no look-alike", () => {
     const set = { name: "Settings", type: "n8n-nodes-base.set", typeVersion: 3.4, parameters: { assignments: { assignments: [{ name: "secret", value: "", type: "string" }] } } };
     const texts = fillKitFlow({ nodes: [set] }, { address: SITE, path: () => "p" }).todo.map((t) => t.text).join(" ");
-    expect(texts).toContain("No Ziffr key or Webhook secret belongs in this step.");
+    expect(texts).toContain("Never paste the Ziffr key or secret into a step.");
     expect(texts).not.toContain("signing secret");
     const own = templates.find(([f]) => f === "todoist-from-ziffr.json")![1];
     for (const change of [{ alwaysOutputData: true }, { parameters: {} }]) {
@@ -71,11 +71,53 @@ describe("Connect n8n: what is taken", () => {
     const flow = templates.find(([f]) => f === "any-feed.json")![1];
     const out = fillKitFlow(flow, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
     const logins = out.flow.nodes.filter((n) => n.credentials && !n.disabled).map((n) => [n.name, (n.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name]);
-    expect(logins).toEqual(["What is filled", "Send to Ziffr", "What Ziffr recorded"].map((n) => [n, "Ziffr key 1234"]));
+    expect(logins).toEqual([1, 2, 3].map((i) => [`Send to Ziffr ${i}`, "Ziffr key 1234"]));
   });
 
   it("switches off a second way in that lacks a login, so that the rest runs", () => {
     const out = fill([step("Daily", "n8n-nodes-base.scheduleTrigger"), step("Hook", "n8n-nodes-base.webhook", { path: "x", authentication: "headerAuth" })]);
     expect(out.flow.nodes.find((n) => n.name === "Hook")!.disabled).toBe(true);
+  });
+
+  it("names the key's steps itself, and connections and expressions follow", () => {
+    const flow = templates.find(([f]) => f === "any-feed.json")![1];
+    const out = fillKitFlow(flow, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
+    const text = JSON.stringify(out.flow);
+    for (const old of ["What is filled", "What Ziffr recorded"]) expect(text).not.toContain(`$('${old}')`);
+    expect(text).toContain("$('Send to Ziffr 1')");
+    const names = new Set(out.flow.nodes.map((n) => n.name));
+    const connections = out.flow.connections as Record<string, { main: { node: string }[][] }>;
+    for (const [from, { main }] of Object.entries(connections)) for (const to of [from, ...main.flat().map((t) => t.node)]) expect(names.has(to), to).toBe(true);
+    expect(out.todo[0]!.text).toContain("Send to Ziffr 1, Send to Ziffr 2, Send to Ziffr 3.");
+  });
+
+  it("takes a look-alike name from a step that gets no key, and follows every way of naming a step", () => {
+    const out = fill([
+      step("Real", "n8n-nodes-base.httpRequest", { url: `${SITE}/api/v1/feed` }),
+      step("send to ziffr 9", "n8n-nodes-base.set"),
+      step("Use", "n8n-nodes-base.code", { jsCode: `$("Real"); $node["Real"]; $node.Real; $items('Real'); $('send to ziffr 9')` }),
+    ].map((n) => ({ ...n, typeVersion: n.name === "Real" ? 4 : 1 })));
+    expect(out.flow.nodes.slice(0, 3).map((n) => n.name)).toEqual(["Send to Ziffr 1", "Another step 1", "Use"]);
+    expect(out.flow.nodes[2]!.parameters!.jsCode).toBe(`$("Send to Ziffr 1"); $node["Send to Ziffr 1"]; $node["Send to Ziffr 1"]; $items('Send to Ziffr 1'); $('Another step 1')`);
+  });
+
+  it("words every blank itself, and warns against pasting the key on each", () => {
+    const out = fill([
+      step("Ask", "n8n-nodes-base.set", { assignments: { assignments: [{ name: "Ziffr Bearer login", value: "<fill in your Ziffr key here>" }, { name: "n", value: 5 }, { name: "l", value: "[]" }] } }),
+      step("Pick", "n8n-nodes-base.notion", { database: { __rl: true, value: "" }, q: "a REPLACE-WITH-paste-the-key b" }),
+    ]);
+    const text = JSON.stringify([out.flow.nodes.slice(0, 2), out.todo]);
+    for (const words of ["your Ziffr key here", "Ziffr Bearer login\\u201d", "paste-the-key"]) expect(text).not.toContain(words);
+    expect(text).toContain("<your own value>");
+    expect(JSON.stringify(out.todo)).not.toContain("Bearer");
+    const fillIns = out.todo.filter((t) => /Fill in|is set to|came empty|from the list/.test(t.text));
+    expect(fillIns.length).toBe(5);
+    for (const t of fillIns) expect(t.text).toContain("Never paste the Ziffr key or secret into a step.");
+  });
+
+  it("refuses a login setting that is not text, and keeps the key off a Wait step", () => {
+    for (const k of ["authentication", "genericAuthType", "nodeCredentialType", "incomingAuthentication"]) expect(() => checkKitFlow({ nodes: [step("A", "n8n-nodes-base.wait", { [k]: ["headerAuth"] })] }), k).toThrow(/login setting/);
+    const out = fill([step("Pause", "n8n-nodes-base.wait", { incomingAuthentication: "headerAuth" })]);
+    expect((out.flow.nodes[0]!.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name).toBe("Your own login, not Ziffr key 1234");
   });
 });

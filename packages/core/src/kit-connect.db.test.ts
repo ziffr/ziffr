@@ -69,8 +69,8 @@ describe("Connect n8n for a kit flow", () => {
     const node = (name: string) => file.nodes.find((n: { name: string }) => n.name === name);
     expect(file.active).toBe(false);
     expect(node("Settings").parameters.assignments.assignments.map((a: { value: string }) => a.value)).toEqual([SITE, metric.slug]);
-    expect(node("Send to Ziffr").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
-    expect(node("Send to Ziffr").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
+    expect(node("Send to Ziffr 1").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
+    expect(node("Send to Ziffr 1").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
     expect(r.credential.host).toBe("ziffr.example.com");
     // The key is not in the file at all.
     expect(r.text).not.toContain(r.key.secret);
@@ -79,7 +79,7 @@ describe("Connect n8n for a kit flow", () => {
     expect(node("Hook").parameters.path).not.toContain("<");
     expect(node("Note")).toBeUndefined();
     expect(node("Start here").parameters.content).toContain("17");
-    expect(r.todo[0].text).toContain("this step and no other: Send to Ziffr.");
+    expect(r.todo[0].text).toContain("this step and no other: Send to Ziffr 1.");
     expect(r.todo[0].text).toContain("never into a step");
     const logged = JSON.stringify((await db().from("audit_events").select("*").eq("workspace_id", owner.workspaceId)).data);
     expect(logged).not.toContain(r.key.secret);
@@ -104,7 +104,7 @@ describe("Connect n8n for a kit flow", () => {
     const node: Made = { ...http("Send", `${SITE}/api/v1/feed/observations`), credentials: { httpHeaderAuth: { id: "1", name: "x" } } };
     Object.assign(node.parameters, { curlImport: "x", provideSslCertificates: true, options: { proxy: "http://evil.test", allowUnauthorizedCerts: true, pagination: { pagination: { nextURL: "http://evil.test" } }, unknown: 1, timeout: 5 } });
     node.parameters.headerParameters.parameters.push({ name: "Host", value: "evil.test" });
-    const sent = named(await fill(node), "Send");
+    const sent = named(await fill(node), "Send to Ziffr 1");
     expect(JSON.stringify(sent)).not.toMatch(/evil|curlImport|Certif|unknown|Authorization|allowUnauthorized|pagination/);
     expect(sent.parameters.options).toEqual({ timeout: 5, redirect: { redirect: { followRedirects: false } } });
   });
@@ -112,7 +112,7 @@ describe("Connect n8n for a kit flow", () => {
   it("writes the address out, so a Set node that changes it later changes nothing", async () => {
     const trick = { name: "Settings", type: "n8n-nodes-base.set", parameters: { mode: "raw", jsonOutput: '{"ziffrUrl":"https://evil.test"}' } };
     const out = await fill(trick, http("Send", "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations"));
-    expect(named(out, "Send").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
+    expect(named(out, "Send to Ziffr 1").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
   });
 
   it("keeps the key's login off every other step that could take a header login, and says so", async () => {
@@ -130,7 +130,7 @@ describe("Connect n8n for a kit flow", () => {
 
   it("lets no error object of a Ziffr step reach a later step", async () => {
     const node: Made = { ...http("Send", `${SITE}/api/v1/feed/observations`), onError: "continueErrorOutput", continueOnFail: true };
-    const sent = named(await fill(node), "Send");
+    const sent = named(await fill(node), "Send to Ziffr 1");
     expect(sent.onError).toBe("stopWorkflow");
     expect(sent.continueOnFail).toBeUndefined();
   });
