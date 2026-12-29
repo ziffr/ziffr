@@ -10,30 +10,45 @@ import { feedSetupMetricChoices } from "./feed-setup";
 import { assertSiteAddress, checkedMetrics, feedFor } from "./feed-template-download";
 import { fillKitFlow, metricSlots, type KitFlowFile, type Todo } from "./kit-connect-fill";
 import { downloadFlow, listAcceptedFlows } from "./kit-flows";
+import { createMetric } from "./metrics";
+import { metricCatalog } from "./page-data";
+import type { CatalogMetric } from "./types";
 
 /** What the "Connect n8n" step asks before the click. */
 export type KitConnectPlan = {
   /** The names under which the flow waits for a Metric. */
   slots: string[];
-  /** The Metrics the person may choose, the Starter Kit's own first. */
-  metrics: { id: number; name: string; fromKit: boolean }[];
+  /** The Metrics the person may choose, the Starter Kit's own first. A negative id is a Metric of the kit that is not made
+   * yet (its Metric Catalog entry): connecting makes it. */
+  metrics: { id: number; name: string; fromKit: boolean; isNew?: boolean }[];
   feeds: { id: string; name: string }[];
 };
 
-/** The Metrics an install of this kit made or took up, in this Workspace; ids only, filtered by what the person may choose. */
-async function kitMetricIds(workspaceId: string, packId: string): Promise<Set<number>> {
+/**
+ * What this kit brought to this Workspace: the Metrics an install made or took up (ids only, filtered by what the person may
+ * choose), and the Metric Catalog entries no Metric was made from yet. Accepting a kit adds only the entries.
+ */
+async function kitMetrics(actor: Actor, packId: string): Promise<{ made: Set<number>; unmade: CatalogMetric[] }> {
+  const workspaceId = actor.workspaceId;
   const installs = ((await db().from("pack_installs").select("id").eq("workspace_id", workspaceId).eq("pack_id", packId).throwOnError()).data ?? []).map((i) => Number(i.id));
-  if (!installs.length) return new Set();
+  const made = new Set<number>();
+  if (!installs.length) return { made, unmade: [] };
   const [catalog, setups] = await Promise.all([
-    db().from("catalog_metrics").select("id").eq("workspace_id", workspaceId).in("pack_install_id", installs).throwOnError(),
+    metricCatalog(actor) as unknown as Promise<(CatalogMetric & { pack_install_id: number | null })[]>,
     db().from("pack_setups").select("id").eq("workspace_id", workspaceId).in("install_id", installs).throwOnError(),
   ]);
-  const out = new Set<number>();
-  const fromCatalog = (catalog.data ?? []).map((c) => c.id);
-  if (fromCatalog.length) for (const m of (await db().from("metrics").select("id").eq("workspace_id", workspaceId).in("from_catalog_id", fromCatalog).throwOnError()).data ?? []) out.add(Number(m.id));
+  const entries = catalog.filter((c) => c.pack_install_id != null && installs.includes(Number(c.pack_install_id)));
+  const used = new Set<number>();
+  if (entries.length) {
+    for (const m of (await db().from("metrics").select("id, from_catalog_id, archived_at").eq("workspace_id", workspaceId).in("from_catalog_id", entries.map((c) => c.id)).throwOnError()).data ?? []) {
+      made.add(Number(m.id));
+      if (!m.archived_at) used.add(Number(m.from_catalog_id));
+    }
+  }
   const runs = (setups.data ?? []).map((s) => s.id);
-  if (runs.length) for (const i of (await db().from("pack_setup_items").select("object_id").eq("workspace_id", workspaceId).eq("kind", "metric").in("setup_id", runs).throwOnError()).data ?? []) out.add(Number(i.object_id));
-  return out;
+  if (runs.length) for (const i of (await db().from("pack_setup_items").select("object_id").eq("workspace_id", workspaceId).eq("kind", "metric").in("setup_id", runs).throwOnError()).data ?? []) made.add(Number(i.object_id));
+  // A set-up may have made a Metric under another entry's name, so an entry is offered only while the kit has no Metric here.
+  return { made, unmade: made.size && runs.length ? [] : entries.filter((c) => !used.has(Number(c.id))) };
 }
 
 /** The accepted flow's kit and parsed text; `downloadFlow` refuses anyone who may not have it. */
@@ -49,8 +64,11 @@ async function acceptedFlow(actor: Actor, offerId: string, file: string) {
 export async function planKitConnect(actor: Actor, offerId: string, file: string): Promise<KitConnectPlan> {
   assertManagesFeeds(actor);
   const { kit, flow } = await acceptedFlow(actor, offerId, file);
-  const [choices, own, feeds] = await Promise.all([feedSetupMetricChoices(actor), kitMetricIds(actor.workspaceId, kit.packId), listFeeds(actor)]);
-  const metrics = choices.map((m) => ({ ...m, fromKit: own.has(m.id) })).sort((a, b) => Number(b.fromKit) - Number(a.fromKit));
+  const [choices, own, feeds] = await Promise.all([feedSetupMetricChoices(actor), kitMetrics(actor, kit.packId), listFeeds(actor)]);
+  const metrics = [
+    ...choices.map((m) => ({ ...m, fromKit: own.made.has(m.id) })),
+    ...own.unmade.map((c) => ({ id: -Number(c.id), name: c.name, fromKit: true, isNew: true })),
+  ].sort((a, b) => Number(b.fromKit) - Number(a.fromKit));
   return { slots: metricSlots(flow), metrics, feeds: feeds.map((f) => ({ id: f.id, name: f.name })) };
 }
 
@@ -65,10 +83,30 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
   const { kit, flow } = await acceptedFlow(actor, input.offerId, input.file);
   const slots = metricSlots(flow);
   const chosen = slots.map((s) => Number(input.metrics && Object.hasOwn(input.metrics, s) ? input.metrics[s] : NaN));
-  const metrics = await checkedMetrics(actor, [...new Set(chosen)]);
+  // A negative choice is one of the kit's Metrics that is not made yet. Everything is checked before the first is made.
+  const unmade = chosen.some((id) => id < 0) ? (await kitMetrics(actor, kit.packId)).unmade : [];
+  const entries = [...new Set(chosen.filter((id) => id < 0))].map((id) => {
+    const entry = unmade.find((c) => Number(c.id) === -id);
+    if (!entry) throw new Error("That Metric is not available. Open \u201cConnect n8n\u201d again.");
+    return entry;
+  });
+  const existing = [...new Set(chosen.filter((id) => !(id < 0)))];
+  if (existing.length || !entries.length) await checkedMetrics(actor, existing);
+  const fresh = new Map<number, number>();
+  for (const e of entries) {
+    // Only the Feed records into it: nobody is asked, and it is the clicking person's to change.
+    const m = await createMetric(actor, {
+      name: e.name, description: e.description, calculationNote: e.calculation_note, askNote: e.ask_note ?? undefined, format: e.format, decimals: e.decimals, period: e.period,
+      submissionRule: e.submission_rule, polarity: e.polarity, aggregation: e.aggregation, sources: ["api"], fromCatalogId: e.id,
+      ...(e.format === "currency" ? {} : { unit: e.unit, unitPosition: e.unit_position }),
+    });
+    fresh.set(-Number(e.id), Number(m.id));
+  }
+  const picked = chosen.map((id) => fresh.get(id) ?? id);
+  const metrics = await checkedMetrics(actor, [...new Set(picked)]);
   const name = String(flow.name ?? kit.name).trim().slice(0, 100) || "Starter Kit";
   const made = await feedFor(actor, siteUrl, { metrics: metrics.map((m) => m.id), feed: input.feedId ? { id: String(input.feedId) } : { name: String(input.feedName ?? "") }, makeKey: true }, name, `n8n: ${name}`.slice(0, 120), null, metrics);
-  const slugs = Object.fromEntries(slots.map((s, i) => [s, metrics.find((m) => m.id === chosen[i])!.slug]));
+  const slugs = Object.fromEntries(slots.map((s, i) => [s, metrics.find((m) => m.id === picked[i])!.slug]));
   // A new name each time, so no login that already exists is picked up by it.
   const credential = `Ziffr key ${made.feed.name.slice(0, 60)} ${randomUUID().slice(0, 8)}`;
   const filled = fillKitFlow(flow, { address: n8nReaches, slugs, credential, path: () => randomUUID() });

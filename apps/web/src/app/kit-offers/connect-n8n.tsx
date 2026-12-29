@@ -29,7 +29,8 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
   const open = () => run(() => planConnect(offerId, file), undefined, (found) => {
     // The kit's own Metrics come first, so each slot starts on one of them.
     const own = found.metrics.filter((m) => m.fromKit);
-    setMetrics(Object.fromEntries(found.slots.map((s, i) => [s, (own[i] ?? own[0] ?? found.metrics[0])?.id ?? 0])));
+    // Never a Metric the kit did not bring: the person chooses that one.
+    setMetrics(Object.fromEntries(found.slots.map((s, i) => [s, (own[i] ?? own[0])?.id ?? 0])));
     setPlan(found);
   });
   const make = () => run(() => connectFlow({ offerId, file, metrics, feedId: feed, feedName: feedName || name }), undefined, (done) => {
@@ -41,13 +42,13 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
   if (!plan) return <Button className="max-sm:h-11" disabled={pending} onClick={open} aria-label={`Connect n8n: ${name}`}><Workflow aria-hidden /> Connect n8n</Button>;
   if (made) return (
     <div role="status" className="w-full space-y-2 rounded-md border border-border p-3 text-sm">
-      <p className="break-words">The flow is downloaded. In n8n, import the file (Workflows, then “Import from File”). It is switched off. The Feed “{made.feed.name}” was made ready for it.</p>
+      <p className="break-words">The flow is downloaded. In n8n, create a workflow, open its “…” menu and choose “Import JSON” (older versions say “Import from File”). Pick the file. It is switched off. The Feed “{made.feed.name}” was made ready for it.</p>
       <p>Your key is shown this once (valid until {made.key.expiresOn}). It is not in the file. In n8n, make the login for it:</p>
       <ol className="list-decimal space-y-1 pl-5">
         <li>Open “Credentials”, then “Create credential”, and choose “Header Auth”.</li>
         <li className="break-words">Call it <span className="font-medium">{made.credential.name}</span>.</li>
         <li>In “Name” type Authorization. In “Value” paste the text below.</li>
-        <li className="break-words">Set “Allowed HTTP Request Domains” to the specific domain <span className="font-medium">{made.credential.host}</span>, so that n8n sends the key nowhere else. Save.</li>
+        <li className="break-words">Set “Allowed HTTP Request Domains” to “Specific Domains” and in “Allowed Domains” type <span className="font-medium">{made.credential.host}</span>, so that n8n sends the key nowhere else. Save.</li>
       </ol>
       <p className="flex flex-wrap items-center gap-2">
         <code className="fig break-all rounded bg-muted px-2 py-1">Bearer {made.key.secret}</code>
@@ -60,7 +61,7 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
           <ul className="list-disc space-y-1 pl-5">{made.todo.map((t, i) => <li key={i} className="break-words">{t.node ? <><span className="font-medium">{t.node}:</span> </> : null}{t.text}</li>)}</ul>
         </>
       ) : <p>Nothing else is left to fill in.</p>}
-      <p>Then run it once in n8n, and switch it on.</p>
+      <p>Then run it once in n8n, and switch it on with “Publish” (older versions have an “Active” switch).</p>
     </div>
   );
   return (
@@ -70,8 +71,9 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
           {plan.slots.map((slot) => (
             <label key={slot} className="block space-y-1">
               <span className="block">{plan.slots.length === 1 ? "Metric the flow records into" : `Metric for “${slot}”`}</span>
-              <NativeSelect className={FIELD} value={String(metrics[slot] ?? "")} onChange={(e) => setMetrics({ ...metrics, [slot]: Number(e.target.value) })}>
-                {plan.metrics.map((m) => <NativeSelectOption key={m.id} value={String(m.id)}>{m.name}{m.fromKit ? " (from this Starter Kit)" : ""}</NativeSelectOption>)}
+              <NativeSelect className={FIELD} value={String(metrics[slot] || "")} onChange={(e) => setMetrics({ ...metrics, [slot]: Number(e.target.value) })}>
+                <NativeSelectOption value="" disabled>Choose a Metric</NativeSelectOption>
+                {plan.metrics.map((m) => <NativeSelectOption key={m.id} value={String(m.id)}>{m.name}{m.isNew ? " (from this Starter Kit, added now)" : m.fromKit ? " (from this Starter Kit)" : ""}</NativeSelectOption>)}
               </NativeSelect>
             </label>
           ))}
@@ -88,7 +90,7 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
               <Input className={`${FIELD} ${TAP}`} value={feedName} onChange={(e) => setFeedName(e.target.value)} maxLength={120} placeholder={name} />
             </label>
           )}
-          <Button className={TAP} disabled={pending} onClick={make}>Make the Feed and key</Button>
+          <Button className={TAP} disabled={pending || plan.slots.some((s) => !metrics[s])} onClick={make}>Make the Feed and key</Button>
         </>
       )}
     </div>

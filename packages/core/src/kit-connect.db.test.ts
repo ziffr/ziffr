@@ -10,6 +10,7 @@ import { offerKitWithKey } from "./kit-offers-by-key";
 import { acceptKitOffer } from "./kit-offers";
 import { listAcceptedFlows } from "./kit-flows";
 import { createMetric } from "./metrics";
+import { setUpFromPack } from "./pack-setup";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -137,6 +138,30 @@ describe("Connect n8n for a kit flow", () => {
     const out = await fill(code, http("Send", `${SITE}/api/v1/values`), other);
     expect(JSON.stringify(out.flow)).not.toContain("Bearer");
     expect(named(out, "Other").credentials.httpHeaderAuth.name).not.toBe("Ziffr key new");
+  });
+
+  it("offers the kit's Metric that accepting did not make, and makes it on connect", async () => {
+    const { owner, offerId } = await setUp();
+    const plan = await planKitConnect(owner, offerId, "weekly.json");
+    const [first] = plan.metrics;
+    expect(first).toMatchObject({ name: "Won deals", fromKit: true, isNew: true });
+    expect(first.id).toBeLessThan(0);
+
+    const r = await connectKitFlow(owner, SITE, { offerId, file: "weekly.json", metrics: { metric: first.id }, feedName: "CRM" });
+    expect(r.text).toContain('"won-deals"');
+    const [again] = (await planKitConnect(owner, offerId, "weekly.json")).metrics;
+    expect(again).toMatchObject({ name: "Won deals", fromKit: true });
+    expect(again.id).toBeGreaterThan(0);
+    // The entry is used up: it is neither offered nor accepted a second time.
+    await expect(connectKitFlow(owner, SITE, { offerId, file: "weekly.json", metrics: { metric: first.id }, feedName: "CRM 2" })).rejects.toThrow();
+  });
+
+  it("knows the Metric a set-up of the kit made", async () => {
+    const { owner, offerId } = await setUp();
+    const [install] = (await db().from("pack_installs").select("id").eq("workspace_id", owner.workspaceId)).data!;
+    await setUpFromPack(owner, Number(install.id), { metrics: ["won"] });
+    const plan = await planKitConnect(owner, offerId, "weekly.json");
+    expect(plan.metrics.filter((m) => m.fromKit).map((m) => [m.name, m.id > 0])).toEqual([["Won deals", true]]);
   });
 
   it("refuses a Member, a key and another Workspace's Metric, and makes nothing", async () => {

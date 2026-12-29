@@ -50,6 +50,8 @@ export type PackFlowData = {
   templates: Record<string, string>;
   feeds: { id: string; name: string }[];
   viewer: string;
+  /** A kit added from an offer brought a flow for n8n (a Marketplace file says so itself, in `options.flows`). */
+  acceptedFlows?: boolean;
   numberStyle: NumberStyle;
 };
 
@@ -240,7 +242,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const everyone = { room, me, people };
   function screen() {
     if (tried) return tryOut.end(tried);
-    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} steps={nextSteps} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} hasFlows={!!options.flows?.length} />;
+    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} steps={nextSteps} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} hasFlows={!!options.flows?.length || !!data.acceptedFlows} />;
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":
