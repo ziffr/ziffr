@@ -23,7 +23,7 @@ export default async function ConnectGithubPage({ searchParams }: { searchParams
   return (
     <>
       <PageHeader title="Connect your GitHub repository" keepOnPhone sub="Three steps. After that your numbers arrive every day by themselves." />
-      <ConnectGithub key={`${actor.workspaceId}-${another}`} state={another ? { ...state, repository: null, connected: null } : state} />
+      <ConnectGithub key={`${actor.workspaceId}-${another}`} workspaceId={actor.workspaceId} state={another ? { ...state, repository: null, connected: null } : state} />
     </>
   );
 }

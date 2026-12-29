@@ -5,7 +5,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { Forbidden } from "@ziffr/core/actor";
+import { Forbidden, Refused } from "@ziffr/core/actor";
 import { connectRepository, createGithubKey, setUpGithubNumbers } from "@ziffr/core/github-connect";
 import { attempt } from "@/lib/action-result";
 import { DEMO_COOKIE, isDemo } from "@/lib/auth";
@@ -16,10 +16,18 @@ const actor = async () => {
   return currentActor();
 };
 
+// Only while the person still looks at the Workspace the page was drawn for: a tab left open while another switched
+// Workspaces must not write into the other one. The id is only compared, never used to pick a Workspace.
+const drawnFor = async (workspaceId: string) => {
+  const current = await actor();
+  if (current.workspaceId !== workspaceId) throw new Refused("You switched Workspaces in another tab. Reload this page.");
+  return current;
+};
+
 /** Step 1: finds or makes the repository's Workspace and switches to it. */
-export async function connect(repository: string, useCurrent: boolean) {
+export async function connect(workspaceId: string, repository: string, useCurrent: boolean) {
   return attempt(async () => {
-    const id = await connectRepository(await actor(), repository, useCurrent);
+    const id = await connectRepository(await drawnFor(workspaceId), repository, useCurrent);
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
@@ -28,14 +36,14 @@ export async function connect(repository: string, useCurrent: boolean) {
 }
 
 /** Step 2: makes the ticked numbers. */
-export async function makeNumbers(keys: string[]) {
+export async function makeNumbers(workspaceId: string, keys: string[]) {
   return attempt(async () => {
-    await setUpGithubNumbers(await actor(), keys);
+    await setUpGithubNumbers(await drawnFor(workspaceId), keys);
     revalidatePath("/connect-github");
   });
 }
 
 /** Step 3: a new Feed Key, answered once to the person who asked and kept nowhere else. */
-export async function newKey() {
-  return attempt(async () => ({ secret: await createGithubKey(await actor()) }));
+export async function newKey(workspaceId: string) {
+  return attempt(async () => ({ secret: await createGithubKey(await drawnFor(workspaceId)) }));
 }

@@ -52,7 +52,7 @@ function Out({ href, primary, children }: { href: string; primary?: boolean; chi
 }
 
 /** The page's three steps. */
-export function ConnectGithub({ state }: { state: GithubConnectState }) {
+export function ConnectGithub({ workspaceId, state }: { workspaceId: string; state: GithubConnectState }) {
   const router = useRouter();
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -105,7 +105,7 @@ export function ConnectGithub({ state }: { state: GithubConnectState }) {
             <strong>{state.repository}</strong> has its own Workspace. <Link href="/connect-github?new=1" className="underline">Connect another repository</Link>
           </p>
         ) : (
-          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); run(() => connect(repository, false)); }}>
+          <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); run(() => connect(workspaceId, repository, false)); }}>
             <label className="flex flex-col gap-1 text-sm">
               Repository, as owner/name
               <Input value={repository} onChange={(e) => setRepository(e.target.value)} placeholder="acme/webshop" className={`text-base ${TAP}`} required maxLength={300} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
@@ -113,7 +113,7 @@ export function ConnectGithub({ state }: { state: GithubConnectState }) {
             <p className="text-sm text-muted-foreground">We’ll create a Workspace named {repository.trim() || "owner/name"} for it. One Workspace per repository.</p>
             <div className="flex flex-wrap gap-2">
               <Button type="submit" className={TAP} disabled={busy}>Continue</Button>
-              {error && <Button type="button" variant="outline" className={TAP} disabled={busy} onClick={() => run(() => connect(repository, true))}>Use the Workspace I am in instead</Button>}
+              {error && <Button type="button" variant="outline" className={TAP} disabled={busy} onClick={() => run(() => connect(workspaceId, repository, true))}>Use the Workspace I am in instead</Button>}
             </div>
           </form>
         )}
@@ -147,7 +147,7 @@ export function ConnectGithub({ state }: { state: GithubConnectState }) {
             </p>
           )}
           <div>
-            <Button type="button" className={TAP} disabled={busy || !ticked.length} onClick={() => run(async () => { const r = await makeNumbers(ticked); if (!r) setTicked([]); return r; })}>
+            <Button type="button" className={TAP} disabled={busy || !ticked.length} onClick={() => run(async () => { const r = await makeNumbers(workspaceId, ticked); if (!r) setTicked([]); return r; })}>
               {made ? "Add these numbers" : "Create these numbers"}
             </Button>
           </div>
@@ -160,7 +160,7 @@ export function ConnectGithub({ state }: { state: GithubConnectState }) {
           <p className="text-sm">Add a repository secret with this name and the key as its value. The key is shown only once.</p>
           <div className="flex flex-wrap gap-2">
             <CopyButton text="ZIFFR_FEED_KEY" label="Copy name" />
-            {secret ? <CopyButton text={secret} label="Copy key" /> : <Button type="button" variant="outline" className={TAP} disabled={busy} onClick={() => run(newKey)}>Create key</Button>}
+            {secret ? <CopyButton text={secret} label="Copy key" /> : <Button type="button" variant="outline" className={TAP} disabled={busy} onClick={() => run(() => newKey(workspaceId))}>Create key</Button>}
             <Out href={connected.links.secret}>Open GitHub</Out>
           </div>
           {secret && <Input readOnly value={secret} aria-label="Feed Key" className={`font-mono text-base ${TAP}`} onFocus={(e) => e.target.select()} />}
@@ -187,7 +187,7 @@ export function ConnectGithub({ state }: { state: GithubConnectState }) {
               <div><Out href={connected.links.file} primary>Add file on GitHub</Out></div>
             </>
           ) : (
-            <p className="text-sm">This Ziffr has no address set, so the file cannot be written. Ask your Installation Admin.</p>
+            <p className="text-sm">This Ziffr needs an https address before the file can be written. Ask your Installation Admin.</p>
           )}
         </Step>
       )}

@@ -1,7 +1,9 @@
 // The "Connect your GitHub repository" operations (spec 0144; GLOSSARY: Starter Kit, Workspace, Feed Key) against the
 // local database: the Workspace per repository, only ticked Metrics, the Workspace Limit and who may do it.
 import { afterEach, describe, expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
 import { db } from "./db";
+import { createWorkspace } from "./page-data";
 import { connectRepository, createGithubKey, githubConnectState, githubLinks, onlyMade, parseRepository, setUpGithubNumbers, visitorNotice, GITHUB_PRESELECTED } from "./github-connect";
 import { workspace } from "./test/db-fixtures";
 
@@ -71,5 +73,14 @@ describe("setting up a repository", () => {
     const ws = await connectRepository(actor, name, true);
     expect(await connectRepository(actor, name.toUpperCase())).toBe(ws);
     await expect(connectRepository(actor, repo(), true)).rejects.toThrow(/another repository/);
+  });
+
+  it("is refused to a made-up person, and no Workspace is left when its Owner cannot be joined", async () => {
+    const practice = await workspace("Practice", { practice: true }); cleanups.push(practice.cleanup);
+    const madeUp = practice.actor(await practice.madeUp("member"), "owner");
+    await expect(connectRepository(madeUp, repo())).rejects.toThrow(/made-up person/);
+    const title = `Ownerless ${randomUUID()}`;
+    await expect(createWorkspace(randomUUID(), title)).rejects.toThrow();
+    expect((await db().from("workspaces").select("id").eq("name", title)).data).toEqual([]);
   });
 });

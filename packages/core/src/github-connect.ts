@@ -7,10 +7,12 @@
 // the browser. The Feed Key is returned once by createGithubKey and never logged or kept in clear text.
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { makeDeckFromTemplate } from "./deck-write";
 import { createDashboardFromBody } from "./dashboard-templates";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
 import { bundledPacks, installIncludedPack } from "./included-packs";
+import { assertNotMadeUp } from "./made-up-person";
 import { setUpFromPack } from "./pack-setup";
 import { installedForSetup, roomNow, type PackSetupRoom } from "./pack-setup-install";
 import { createWorkspace } from "./page-data";
@@ -65,13 +67,13 @@ export function parseRepository(input: unknown): string | null {
   return `${owner}/${name}`;
 }
 
-/** This Ziffr's address, when it is one a workflow file can carry. */
+/** This Ziffr's address, when it is one a workflow file can carry: https only, as the file sends the Feed Key there. */
 async function address(): Promise<string | null> {
   const set = (await settingsInEffect()).ZIFFR_SITE_URL;
   try {
     const url = new URL(String(set ?? ""));
     const at = `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
-    return (url.protocol === "https:" || url.protocol === "http:") && /^[A-Za-z0-9:/._~-]+$/.test(at) ? at : null;
+    return url.protocol === "https:" && /^[A-Za-z0-9:/._~-]+$/.test(at) ? at : null;
   } catch {
     return null;
   }
@@ -119,6 +121,8 @@ async function ownWorkspaceFor(personId: string, repository: string): Promise<st
  * has one that follows it, or says to use the one they are in (`useCurrent`, Owners and Admins). Refusals to make a
  * Workspace (a limit of one, a plan) pass through as createWorkspace words them. */
 export async function connectRepository(actor: Actor, input: unknown, useCurrent = false): Promise<string> {
+  await assertNotMadeUp(actor, "connect a repository");
+  refuseInDemo(actor);
   if (actor.key) throw new Forbidden("A key cannot set this up.");
   const repository = parseRepository(input);
   if (!repository) throw new Refused("Write the repository as owner/name, for example acme/webshop.");
