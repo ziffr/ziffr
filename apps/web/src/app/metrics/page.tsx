@@ -6,7 +6,8 @@ import { FromAPack } from "@/components/from-a-pack";
 import { Check, CircleDot, FileUp, Network, Search, Sigma, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ButtonGroup, buttonGroupItem } from "@/components/ui/button-group";
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CardBody, CardCell, CardHeader, CardRow, CardTable } from "@/components/ui/card-table";
+import { TableCaption, TableHead, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { listOfferedForPicker } from "@ziffr/core/offered-picker";
@@ -339,9 +340,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
       ) : (
         <>
         <div className="stock overflow-x-auto rounded-[var(--radius-card)]">
-          <Table className="w-full text-sm max-sm:block">
+          <CardTable className="w-full text-sm">
             <TableCaption className="sr-only">Metrics with their latest value, change, trend, target and owner</TableCaption>
-            <TableHeader className="max-sm:sr-only">
+            <CardHeader>
               <TableRow className="border-b border-border text-left text-xs text-muted-foreground">
                 {!demo && <TableHead scope="col" className="w-12 pl-1 font-normal max-sm:hidden"><span className="sr-only">Select</span><SelectAllMetrics list={listed} /></TableHead>}
                 <TableHead scope="col" className={cn("px-4 py-2.5 font-medium", !demo && "sm:pl-2")} aria-sort={sort === "name" ? (reverse ? "descending" : "ascending") : undefined}><SortHead href={headHref("name")} on={sort === "name"} reverse={reverse}>Metric</SortHead></TableHead>
@@ -351,8 +352,8 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 <TableHead scope="col" className="hidden px-4 py-2.5 font-medium sm:table-cell" aria-sort={sort === "off" ? "other" : undefined}><SortHead href={headHref("off")} on={sort === "off"} reverse={reverse}>Target</SortHead></TableHead>
                 {showOwner && <TableHead scope="col" className="hidden px-4 py-2.5 font-medium lg:table-cell">Owner</TableHead>}
               </TableRow>
-            </TableHeader>
-            <TableBody className="max-sm:block">
+            </CardHeader>
+            <CardBody>
               {paged.rows.map((m) => {
                 const pts = series[m.slug] ?? [];
                 const last = pts[pts.length - 1];
@@ -364,10 +365,10 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                 const isRating = m.kind === "rating"; // A Rating is Steps, not a number: no change in percent and no line.
                 const change = !isRating && last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
                 return (
-                  <TableRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:flex max-sm:flex-wrap max-sm:items-baseline max-sm:gap-x-3 max-sm:gap-y-1 max-sm:px-4 max-sm:py-2.5">
+                  <CardRow key={m.id} className="group relative cursor-pointer border-b border-border last:border-0 hover:bg-[var(--muted)] max-sm:py-2.5">
                     {/* Above the row's stretched link; part of the download form below the list (spec 0056). */}
-                    {!demo && <TableCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:w-auto max-sm:p-0"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></TableCell>}
-                    <TableCell className={cn("min-w-0 whitespace-normal px-4 py-3 max-sm:order-1 max-sm:w-full max-sm:p-0 sm:min-w-56", !demo && "max-sm:pr-10 sm:pl-2")}>
+                    {!demo && <CardCell className="relative z-10 w-12 pl-1 max-sm:absolute max-sm:right-0 max-sm:top-0 max-sm:w-auto"><MetricTick id={m.id} slug={m.slug} name={m.name} derived={Boolean(m.formula)} /></CardCell>}
+                    <CardCell lead className={cn("min-w-0 whitespace-normal px-4 py-3 sm:min-w-56", !demo && "max-sm:pr-10 sm:pl-2")}>
                       <Link href={`/metrics/${m.slug}`} className="font-medium no-underline [overflow-wrap:anywhere] after:absolute after:inset-0 group-hover:underline">
                         {m.name}<LinkPressed />
                       </Link>
@@ -387,30 +388,30 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       </div>
                       <div className="max-sm:hidden"><Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} /></Suspense></div>
                       <TagChips names={sight.namesByMetric.get(m.id) ?? []} className="mt-1 max-sm:hidden" />
-                    </TableCell>
-                    <TableCell className={cn("px-4 py-3 text-right max-sm:order-2 max-sm:min-w-0 max-sm:p-0 max-sm:text-left", !last && "max-sm:hidden")}>
+                    </CardCell>
+                    <CardCell className={cn("px-4 py-3 text-right max-sm:order-2 max-sm:text-left", !last && "max-sm:hidden")}>
                       <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? ratingValueWords(m, last.value) ?? formatValue(m, last.value, numberStyle) : "–"}</div>
                       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
                       </div>
-                    </TableCell>
-                    <TableCell className={cn("px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:order-3 max-sm:p-0 max-sm:text-sm", !last && "max-sm:hidden")}><Change numberStyle={numberStyle} pct={change} /></TableCell>
+                    </CardCell>
+                    <CardCell className={cn("px-4 py-3 text-right text-xs text-[var(--foreground)] max-sm:order-3 max-sm:text-sm", !last && "max-sm:hidden")}><Change numberStyle={numberStyle} pct={change} /></CardCell>
                     {/* The phone's period, small beside the value; its word is the period only, the channels are on the Metric's page. */}
-                    <TableCell className="hidden max-sm:order-4 max-sm:block max-sm:p-0 max-sm:text-sm max-sm:text-muted-foreground">{last ? `${periodLabel(last.period, m.period, yearStart, true)} · ${PERIOD_LABEL[m.period].toLowerCase()}` : noValuesWords(m)}</TableCell>
+                    <CardCell className="hidden max-sm:order-4 max-sm:block max-sm:text-sm max-sm:text-muted-foreground">{last ? `${periodLabel(last.period, m.period, yearStart, true)} · ${PERIOD_LABEL[m.period].toLowerCase()}` : noValuesWords(m)}</CardCell>
                     {/* Only what is off: a value off target, a value due or late. Nothing for the normal case. */}
-                    <TableCell className="hidden max-sm:order-5 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1 max-sm:p-0 max-sm:empty:hidden">
+                    <CardCell className="hidden max-sm:order-5 max-sm:flex max-sm:flex-wrap max-sm:items-center max-sm:gap-x-2 max-sm:gap-y-1">
                       <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} onlyOff />
                       <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} inline /></Suspense>
-                    </TableCell>
-                    <TableCell className="hidden w-32 px-4 py-3 md:table-cell">{!isRating && pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</TableCell>
-                    <TableCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</TableCell>
-                    {showOwner && <TableCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></TableCell>}
-                  </TableRow>
+                    </CardCell>
+                    <CardCell className="hidden w-32 px-4 py-3 md:table-cell">{!isRating && pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</CardCell>
+                    <CardCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</CardCell>
+                    {showOwner && <CardCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></CardCell>}
+                  </CardRow>
                 );
               })}
-            </TableBody>
-          </Table>
+            </CardBody>
+          </CardTable>
         </div>
         {paged.pages > 1 && (
           <nav aria-label="Pages of the list" className="flex flex-wrap items-center justify-between gap-x-4 text-sm">
