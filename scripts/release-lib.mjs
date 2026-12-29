@@ -106,3 +106,17 @@ export function setDockerVersion(text, version) {
   if (out === text) throw new Error("No version to set in this file.");
   return out;
 }
+
+/** The public key of an allowed-signers file one line naming ziffr-release: "ssh-ed25519 AAAA...". Throws on
+ * anything else, so a broken file cannot ship a release that goes unsigned. */
+export function releaseKey(signers) {
+  const key = signers.match(/^ziffr-release (ssh-ed25519 [A-Za-z0-9+/]+={0,2})\n?$/)?.[1];
+  if (!key) throw new Error("docker/release-signers is not the one line `ziffr-release ssh-ed25519 …`.");
+  return key;
+}
+
+/** A released script with the public key it checks its downloads against. Throws if the script has no line for it. */
+export function setReleaseKey(text, key) {
+  if (!/^ZIFFR_RELEASE_KEY=""$/m.test(text)) throw new Error("No ZIFFR_RELEASE_KEY line in this file.");
+  return text.replace(/^ZIFFR_RELEASE_KEY=""$/m, `ZIFFR_RELEASE_KEY="${key}"`);
+}
