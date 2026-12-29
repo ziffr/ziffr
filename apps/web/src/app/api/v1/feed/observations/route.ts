@@ -16,7 +16,7 @@ const MAX_BATCH_BODY = 4 * 1024 * 1024;
  * limit would be crossed. */
 export const POST = feedRoute(async (feed, req) => {
   const idem = idempotencyKey(req);
-  const { items } = FeedBatch.parse(await jsonBody(req, MAX_BATCH_BODY));
+  const { items, trigger } = FeedBatch.parse(await jsonBody(req, MAX_BATCH_BODY));
   // A Feed that updates as events takes 500 items a call; one that updates as state takes a whole set, up to the schema's limit (spec 0110).
   if (items.length > FEED_BATCH_MAX) {
     if ((await feedUpdateMode(feed.workspaceId, feed.feedId)) === "events") throw new ApiError("invalid_request", `This Feed takes at most ${FEED_BATCH_MAX} items in a call; a Feed that updates as state takes more.`);
@@ -52,7 +52,7 @@ export const POST = feedRoute(async (feed, req) => {
     } finally {
       // Every claimed item counts towards the day, whatever became of it: a locked item still writes a proposed
       // Correction, and a batch that fails part way may have written some. Refunds would let a Feed write more.
-      if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left, outcome);
+      if (claim.batchId) await finishFeedBatch(feed, claim.batchId, left, outcome, trigger ?? null);
     }
   };
   const result = idem === null ? await answer() : await once(feed, idem, { endpoint: "feed_batch", items }, answer, { resumable: true, items: items.length });

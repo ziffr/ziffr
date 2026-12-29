@@ -374,7 +374,7 @@ The page lists the Feeds in a table (cards on a narrow screen): name, **Last cal
 | What you see | What it means |
 | --- | --- |
 | **Rename** | Change its name |
-| **last call** | When it last called, or "no calls yet", and the result: **unchanged** (same set as before), **changed** (recorded, waiting for Approval, or sent to the owner as a Correction) or **refused**. No values shown. |
+| **last call** | When it last called, or "no calls yet", and the result: **unchanged** (same set as before), **changed** (recorded, waiting for Approval, or sent to the owner as a Correction) or **refused**. When the workflow says so, also whether it was started on a schedule or by a change in the source. No values shown. |
 | **last 24 hours** | Values recorded and, in red, refused |
 | **Submits to** | Its Metrics |
 | **Feed wins over other channels** | Ticked at first: a changed set from the Feed replaces values people entered by hand; values from other programs stay. Off: a hand-entered value stays and the Feed's set is refused. |

@@ -122,7 +122,7 @@ This **Person Move** holds your delivery choices, Alerts, the names of Personal 
 | Totals | Copied when every Metric they add up is in the file, and they arrive closed. |
 | Allowed ranges | Copied. Values outside them are counted in the report and kept. |
 | Locks | Copied, so a closed period stays closed. |
-| Value Notes | Copied under the name of whoever imports, with the first writer's name quoted. |
+| Value Notes | Copied under the name of whoever imports, with the first writer's name quoted and each note's earlier words. Removed and deleted words never travel. |
 | Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. |
 | Themes | Copied, without their logo or background image. |
 | Saved App Looks | All copied, with the applied one applied. What each person chose for themselves stays behind. |

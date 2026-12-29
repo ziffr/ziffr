@@ -1,6 +1,6 @@
 # 0064 Value Notes, and one request for everything that is due
 
-**Status:** in progress. **Tracking issue:** #1306 (label `tracking`); tickets #1307 to #1317 in the order of the table below. It takes over #1176 (a note on **Record a value**).
+**Status:** in progress. Tickets 1 to 6 and 8 are built. Ticket 7 (#1313, API and MCP) and ticket 10 (#1316, files) are in pull requests #3873 and #3876. Ticket 9 (#1315: Value Notes in Snapshots, the deck column "What is behind it", View Links with **Show notes**, and so in PowerPoint and PDF) is not built. A Contact is not sent the note of a Filled-in Value. The owner's try with real email, Slack and Telegram on a phone is open. **Tracking issue:** #1306 (label `tracking`); tickets #1307 to #1317 in the order of the table below. It takes over #1176 (a note on **Record a value**).
 
 ## Decisions
 
