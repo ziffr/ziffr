@@ -51,11 +51,11 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 2. In Airtable make a personal access token at airtable.com/create/tokens. Give it the scope `data.records:read` (and `webhook:manage` only if you use the change path in the guide) and access to **that one base**. Copy the token: it is shown once.
 3. Find the ids: open the table in Airtable; its address looks like `https://airtable.com/appXXXXXXXXXXXXXX/tblYYYYYYYYYYYYYY/...`. The part starting with `app` is the base id, the part starting with `tbl` is the table id.
-4. In n8n choose **Workflows, Import from file** and pick `airtable-feed.json`.
+4. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `airtable-feed.json`.
 5. Open the **Settings** node and fill in the base id and the table id. If the table has its own field names, fill in the optional entries too. The table's `metric` field holds `metric-slug`.
 6. Add the credential **Airtable Personal Access Token API** in n8n with your token and choose it in **Read the table**.
 7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-8. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+8. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs.
 9. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
@@ -103,7 +103,7 @@ After a ping the workflow checks its signature, asks Airtable what changed since
 
 - A **past period that already has a value** is not sent again. To correct it, change it in Ziffr.
 - A **past period with no value** is an Import: recorded without the Unusual Value check.
-- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once, and refuses a changed figure for a Metric whose values add up or are all kept: use a Metric that takes the latest value.
+- The **current period** is checked like any value: an Unusual Value waits for Approval. It is sent on every run. A Feed that updates as State (every new one made with **New Feed** or with a template) counts the same figure once; a changed figure takes the place of the one this Feed sent before, also for a Metric whose values add up or are all kept. Other people's values stay.
 - Running twice records nothing twice. A **refused value** fails the run; the other values are recorded.
 
 ## Limits

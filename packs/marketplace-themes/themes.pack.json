@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/themes",
   "name": "Themes",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "summary": "Eleven looks for dashboards and decks, from calm greys and warm paper to vivid colours for a wall display and strong contrast for projectors and low vision.",
   "author": {
     "name": "Ziffr"
@@ -17,6 +17,7 @@
       "segments"
     ]
   },
+  "tags": ["design"],
   "contents": {
     "themes": [
       {

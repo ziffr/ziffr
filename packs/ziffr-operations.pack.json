@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/ziffr-operations",
   "name": "Ziffr operations",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "summary": "The figures of the Usage Feed as Metrics, with a dashboard: people, Workspaces, signups, trials, values by Source, calls and views. For whoever runs a Ziffr Installation.",
   "author": {
     "name": "Ziffr"
@@ -52,6 +52,7 @@
       }
     ]
   },
+  "tags": ["usage", "operations"],
   "contents": {
     "metrics": [
       {

@@ -35,11 +35,12 @@ describe("a Marketplace Starter Kit's card", () => {
     expect(host.querySelectorAll("img")).toHaveLength(1);
   });
 
-  it("marks Ziffr and partners, names the community, and never says version, licence or tags", () => {
+  it("marks Ziffr and partners, names the community, and never says version or licence, but shows the tags", () => {
     const html = card(listing({ newCreator: true, tags: ["Sales"] }), null, true);
     for (const said of ["Someone · Community", "New creator", "Installed"]) expect(html).toContain(said);
     const words = new DOMParser().parseFromString(html, "text/html").body.textContent!;
-    for (const left of ["3.1.4", "MIT", "Sales"]) expect(words).not.toContain(left);
+    for (const left of ["3.1.4", "MIT"]) expect(words).not.toContain(left);
+    expect(words).toContain("Sales");
     expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).toContain("from Ziffr");
   });
 

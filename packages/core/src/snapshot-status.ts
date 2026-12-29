@@ -32,7 +32,7 @@ import type { Metric, Workflow } from "./types";
 const PERIODS_SHOWN = 6;
 
 /** Why a period was not sent. */
-export type NotSentWhy = "lost" | "draft" | "failed" | "late" | "setup";
+export type NotSentWhy = "lost" | "draft" | "failed" | "late" | "setup" | "archived";
 /** One period of a Send Snapshot step, as one reader may see it. */
 export type SnapshotStepPeriod = {
   /** The period's first day, which names it in an action. */
@@ -132,8 +132,8 @@ export async function snapshotStepStatus(actor: Actor, workflowId: number, opts:
     const lines = finished ? [] : await readMissing(actor, kept, { metrics: seen, now: null });
     const late = shiftPeriod(p.end, "day", MAX_WAIT_DAYS) < today;
     const draft = able && told.has("snapshot-wait") && (await writtenDraft(ws, step.dashboardId, p));
-    const why: NotSentWhy | null = !setUp ? "setup" : !able ? "lost" : late ? "late" : draft ? "draft" : told.has("snapshot-failed") ? "failed" : null;
-    out.push({ ...base, state: why ? "not_sent" : "waiting", why: !mine && (why === "draft" || why === "lost") ? null : why, lines, latest: why ? null : latestSend(p.end, anywayFor(step, p.end)), dashboard: board ? String(board.name) : null, canAct: mine && setUp && able && !draft });
+    const why: NotSentWhy | null = !setUp ? "setup" : board?.archived_at ? "archived" : !able ? "lost" : late ? "late" : draft ? "draft" : told.has("snapshot-failed") ? "failed" : null;
+    out.push({ ...base, state: why ? "not_sent" : "waiting", why: !mine && (why === "draft" || why === "lost") ? null : why, lines, latest: why ? null : latestSend(p.end, anywayFor(step, p.end)), dashboard: board ? String(board.name) : null, canAct: mine && setUp && able && !draft && !board?.archived_at });
   }
   return out;
 }
@@ -151,6 +151,7 @@ const REFUSAL: Record<Exclude<SendOutcome, "sent">, string> = {
   lost: "You no longer edit the dashboard, or no longer see every Metric on it. Pick the dashboard again.",
   draft: "The Snapshot of this period is a draft that somebody has written in. Show it first.",
   failed: "The Snapshot could not be taken. Look at the dashboard's Snapshots and try again.",
+  archived: "This dashboard is archived. Bring it back to send its Snapshot.",
 };
 
 /** Closes a period of a Workflow and sends its Snapshot now, whatever is missing (the Snapshot lists it). The Workflow's

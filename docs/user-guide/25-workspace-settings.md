@@ -211,7 +211,7 @@ A fund with the Portfolio Plan also sees **Anonymous views** on this page; see [
 
 The default is copied into a new Metric when made; changing it later changes no existing Metric. A Metric it does not fit (a rate cannot be condensed) gets none. The copy waits 7 days like any confirmed Retention, so it can be cancelled on the Metric's page.
 
-**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
+**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** opens a panel beside the page that repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
 
 ### Limits
 
@@ -265,7 +265,7 @@ On a person's row:
 
 **Ask to add people:** enter up to 20 addresses, pick a Workspace and Guest, Member or Admin, and click **Ask to add them**. The Workspace's Owners and Admins decide (where you are one, it goes through at once). You cannot add yourself, or make an Owner. The page lists your requests as waiting, approved or declined; a waiting one can be withdrawn, and Owners and Admins are reminded once after 14 days.
 
-**Organisation Log** (Organisation Admins only) lists, newest first, what Admins did and what was done to your people, never anything from inside a Workspace. Filter by kind or person, and use **Previous** and **Next**. Erased people show as "a former person".
+**Organisation Log** (Organisation Admins only) lists, newest first, what Admins did and what was done to your people, and each change of the Organisation's Plan (without saying who made it), never anything from inside a Workspace. Filter by kind or person, and use **Previous** and **Next**. Erased people show as "a former person".
 
 **Billing** (**Billing Owner**) shows who pays for the Organisation. The Billing Owner clicks **Change**, picks a colleague and **Ask to take over**; nothing changes until they say yes, and **Withdraw** takes it back. The person asked sees "<name> asks you to take over billing for <Organisation>" on Home with **Accept** and **Decline**. Other Admins see who it is; everyone else gets "page not found".
 

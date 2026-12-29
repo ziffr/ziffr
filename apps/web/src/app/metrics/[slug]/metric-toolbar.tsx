@@ -38,6 +38,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   /** Set when they submit the Metric: the form behind Record a value. */
   record: RecordOffer | null;
   askable: boolean;
+  /** Their Workspace Role: "Who can see this" is offered to the Metric Owner (who alone gets `share`) and the Workspace Owners; the core decides again when asked. */
+  role: string | undefined;
   /** Whether they may change its description: its owner and Editors. The core checks again on saving. */
   canEdit: boolean;
   alert: { mine: MyAlert[]; choices: AlertChoices; webhooks: WebhookChoice[] } | null;
@@ -125,7 +127,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   }
   return (
     <>
-      <ObjectToolbar type="metric" id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
+      <ObjectToolbar type="metric" hideWho={!p.share && p.role !== "owner"} id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
         {pinned !== null && <Button type="button" variant="outline" className="max-sm:hidden" disabled={pinning} onClick={() => { void flipPin(); }}>{pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {pinned ? "Unpin from Home" : "Pin to Home"}</Button>}
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}

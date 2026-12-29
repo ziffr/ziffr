@@ -83,9 +83,8 @@ export async function issueConsoleCode(actor: { personId: string }, request: { s
   return { redirect: to.toString() };
 }
 
-/** What the console learns about the person a code stood for. `aal` is a fixed word kept only because consoles already
- * running check for it; it says nothing about a second factor, which Ziffr no longer has. */
-export type VouchedPerson = { email: string; role: "owner_or_admin"; aal: "aal2"; audience: string };
+/** What the console learns about the person a code stood for. */
+export type VouchedPerson = { email: string; role: "owner_or_admin"; audience: string };
 
 /** Trades a code, for the console alone: there is no acting person, the shared secret is the authority. Any wrong part
  * answers null and says nothing more; a code is gone once it was presented with the right secret. */
@@ -103,5 +102,5 @@ export async function exchangeConsoleCode(request: { secret?: unknown; code?: un
   const personId = data.person_id as string;
   const email = await signedInAddress(personId);
   if (!email || !(await runsAWorkspace(personId))) return null;
-  return { email, role: "owner_or_admin", aal: "aal2", audience: settings.url };
+  return { email, role: "owner_or_admin", audience: settings.url };
 }

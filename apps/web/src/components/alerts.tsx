@@ -103,6 +103,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
             <FieldDescription className="text-xs">One of your own Personal Webhooks. It still tells you the usual way, and the Webhook gets the same moment as a message with the Metric, period, value and target.</FieldDescription>
           </FieldSet>
         )}
+        <FieldDescription className="text-xs">The Metric Owner and Workspace Owners who see the Metric can see that you have an Alert on it, not its condition.</FieldDescription>
         <Button type="submit" disabled={pending} className="w-fit">{pending ? "Saving…" : initial ? "Save the Alert" : "Set the Alert"}</Button>
       </FieldGroup>
     </form>

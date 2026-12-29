@@ -4,12 +4,13 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { packSha256 } from "@ziffr/pack/marketplace";
+import { flowRef } from "@ziffr/pack/carried-flows";
 import { handOverFields } from "@ziffr/pack/marketplace-publish";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { marketplaceTransport } from "./marketplace";
 import { savePackDraftMadeFor } from "./pack-draft-made-for";
-import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
+import { checkPackFlows, keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { readPackDraftClassification, savePackDraftClassification } from "./pack-draft-classification";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
@@ -101,6 +102,32 @@ describe("publishing a Pack Draft", () => {
     const { data: events } = await db().from("audit_events").select("kind, object_name, details").eq("workspace_id", w.id).eq("kind", "pack.handed_over").eq("actor_id", actor.personId);
     expect(events).toHaveLength(2);
     expect(JSON.stringify(events)).not.toContain(answer.statusKey);
+  });
+
+  it("hands over the attached flows with the file that lists them, for the creator alone", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    await look(actor, id);
+    const flow = { name: "Weekly figures", nodes: [{ name: "Read", type: "n8n-nodes-base.httpRequest", parameters: { url: "https://api.example.com/deals" } }], connections: {}, pinData: {} };
+    const flows = { "weekly.json": JSON.stringify({ ...flow, pinData: undefined }) };
+
+    expect(await checkPackFlows(actor, id, flows)).toMatchObject([{ file: "weekly.json", hosts: ["api.example.com"] }]);
+    await expect(checkPackFlows(await member(), id, flows)).rejects.toThrow();
+    // A flow that fails the kit check is neither shown nor sent.
+    const bad = { "weekly.json": JSON.stringify({ ...flow, nodes: [{ ...flow.nodes[0], credentials: { httpBasicAuth: { id: "1" } } }] }) };
+    await expect(checkPackFlows(actor, id, bad)).rejects.toThrow(Refused);
+    await expect(preparePackHandOver(actor, id, undefined, bad)).rejects.toThrow(Refused);
+    await expect(preparePackHandOver(actor, id, undefined, "weekly.json")).rejects.toThrow(Refused);
+
+    const prepared = await preparePackHandOver(actor, id, undefined, flows);
+    const file = JSON.parse(prepared.file);
+    expect(file).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: flowRef(prepared.flows[0]).sha256 }] });
+    const fields = handOverFields(prepared.file, SITE, prepared.nonce, prepared.flows);
+    if (!fields.ok) throw new Error(fields.problems[0].message);
+    expect(market.handOver(new URLSearchParams(fields.value).toString(), SITE).ok).toBe(true);
+    // The draft keeps none of them: the next version says again which go.
+    expect((await preparePackHandOver(actor, id)).flows).toEqual([]);
+    expect(JSON.parse((await preparePackHandOver(actor, id)).file).flows).toBeUndefined();
   });
 
   it("shows what the Marketplace refused", async () => {

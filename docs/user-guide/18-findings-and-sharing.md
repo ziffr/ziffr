@@ -62,7 +62,7 @@ They see the dashboard once they accept. Until then they are listed under **Invi
 
 ### Who can see this
 
-Anyone who can open the dashboard chooses **Who can see this** in the **⋯** menu. Each person is listed with the reason: "owner", "shared as Viewer", "Editor through Management" or "No access". A Guest sees only their own line, under "How this is shared with you.", and reads other people's names as "Someone" elsewhere, such as on a Snapshot.
+Anyone who can open the dashboard chooses **Who can see this** in the **⋯** menu. Each person is listed with the reason: "owner", "shared as Viewer", "Editor through Management" or "No access". A Guest sees only their own line, under "How this is shared with you.", and reads other people's names as "Someone" elsewhere, such as on a Snapshot. On a Metric, only its Metric Owner and the Workspace Owners can open this list; it also shows Guests, Alerts, Release List Recipients and the Workspaces the Metric is offered to (see [Metrics](10-metrics.md)).
 
 ### Ask for access
 
@@ -338,7 +338,7 @@ Use this so the next dashboard starts from this one.
 3. Under **Places to fill**, name each place, such as "Revenue metric". "Now:" shows the current Metric.
 4. Press **Save template**.
 
-Everyone in the Workspace can then pick it under **A template** in the New dashboard window.
+Everyone in the Workspace can then pick it under **A template** in the New dashboard panel.
 
 - You need to be able to change the dashboard and see every Metric on it.
 - There is one place (Slot) per Metric, however many Widgets show it; an unnamed one is called "Metric" if it is the only one, otherwise "Metric 1", "Metric 2". A Widget following a Tag becomes one "one or more" place called "Tagged Metrics", since a template names no Tag. Everyone reads the names, also people who cannot see the Metrics, so fields start empty.

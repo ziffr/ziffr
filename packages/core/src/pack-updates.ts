@@ -14,6 +14,7 @@ import { checkPack, versionBelow, type Pack } from "./pack";
 import { cleanLogo, PACK_LOGO_MAX_BYTES } from "@ziffr/pack/logo";
 import { RECIPES_NOT_INCLUDED } from "./analyses-list";
 import { withoutRecipesWhereNotIncluded } from "./pack-recipes-left-out";
+import { forgetPackFlows } from "./pack-flows";
 import { assertManages, itemHash, packLogoOf, safeLogo, themeHashInput, itemKeys, keptManifest, PACK_CAPS, storedItems, type PackOrigin, noRoomForLook } from "./packs";
 import { packLogoAddress } from "./brand-logo";
 import { packLooks } from "./pack-stored-looks";
@@ -324,6 +325,7 @@ export async function updatePack(actor: Actor, installId: number, text: string, 
   if (sameName) throw new Error("This Workspace's Metric Catalog has an entry of the same name as one this version adds; nothing was changed.");
   if (error) throw new Error("The Starter Kit could not be updated; nothing was changed.");
   await audit(actor, { kind: "pack.updated", object: { type: "pack", id: Number(installId), name: res.pack.name }, details: { pack: res.pack.id, from: res.plan.from, version: res.plan.to, source: origin.source, ...(logoChange === "same" ? {} : { logo: logoChange }) } });
+  if (origin.source !== "marketplace") await forgetPackFlows(actor, res.pack.id);
   return res.plan;
 }
 

@@ -18,6 +18,7 @@ import type { NoteSaved } from "./value-note-store";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
+import { joinKitWorkflow } from "./pack-join-workflow";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
 import { canonicalRows, FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import type { BreakdownInput } from "./record-value";
@@ -229,8 +230,9 @@ export async function feedNames(actor: Actor, ids: readonly string[]): Promise<R
 }
 
 /** Makes a Feed a Submitter of a Metric, for the Metric's owner and Editors, and turns its API Source on, since a
- * Feed sends nothing else. A Derived Metric takes no values. */
-export async function addFeedToMetric(actor: Actor, metricId: number, feedId: string): Promise<void> {
+ * Feed sends nothing else. A Derived Metric takes no values. A Metric newly connected may join its Starter Kit's
+ * Workflow: the answer is that Workflow's name, else null. `join: false` leaves that to the caller. */
+export async function addFeedToMetric(actor: Actor, metricId: number, feedId: string, opts: { join?: boolean } = {}): Promise<string | null> {
   const m = await editableMetric(actor, Number(metricId), "who submits");
   if (m.formula) throw new Error("A Derived Metric is computed; it takes no values.");
   const feed = await liveFeed(actor.workspaceId, feedId);
@@ -242,7 +244,9 @@ export async function addFeedToMetric(actor: Actor, metricId: number, feedId: st
   }
   const sources = (m.sources ?? []) as string[];
   if (!sources.includes("api")) await db().from("metrics").update({ sources: [...sources, "api"] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  const joined = existing || opts.join === false ? null : await joinKitWorkflow(actor, m);
   await recordVersion("metric", m.id, actor.personId, { message: `Takes values from the Feed “${feed.name}”` });
+  return joined;
 }
 
 /** Stops a Feed submitting to a Metric, for the Metric's owner and Editors. Its earlier values stay. */
@@ -605,7 +609,8 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   // The Feed's set was sent before but none of its rows is live: a person's value or a Correction stands in its place, so a changed set would be
   // counted beside it. It is refused, nothing is written or proposed, and the Owners are told once.
   // With "Feed wins over other channels" on (the default) the changed set instead replaces the person's figure, in the same write as it replaces the Feed's set.
-  const wins = !g.empty && last !== null && live === null && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
+  // Only under "Last": under every other Submission Rule a person's value is never replaced or summed away.
+  const wins = !g.empty && last !== null && live === null && metric.submission_rule === "overwrite" && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
   // A rolled-up summary or baseline of earlier values cannot be split into people's and programs' values: it is treated like a person's edit and the changed set is refused.
   const mixed = wins && (await holdsRolledUp(feed.workspaceId, metric.id, period));
   if (!g.empty && last !== null && live === null && (!wins || mixed)) {

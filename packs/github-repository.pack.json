@@ -2,7 +2,7 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.1.1",
+  "version": "1.3.0",
   "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
@@ -24,7 +24,7 @@
     "needs": [
       "A GitHub repository you can add one workflow file to",
       "A Feed Key, made for you at the end of set-up",
-      "Room for 31 Metrics (the Free plan holds 10: see the guide)"
+      "Room for 32 Metrics (the Free plan holds 10: see the guide)"
     ],
     "next": [
       {
@@ -59,7 +59,7 @@
         "items": [
           "A GitHub repository you can add a workflow file to.",
           "A **Feed** with a Feed Key in this Workspace: the last screen makes one for you.",
-          "Room for 31 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
+          "Room for 32 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
         ]
       }
     ],
@@ -74,6 +74,7 @@
       }
     ]
   },
+  "tags": ["software", "weekly"],
   "contents": {
     "metrics": [
       {
@@ -86,8 +87,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub stars",
-          "description": "Stars of the repository at the end of the day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the dates of the newest 1,000 stars.",
+          "description": "How many stars the repository has on GitHub.",
+          "calculationNote": "Source: the star count of the repository on GitHub. A day holds what GitHub showed at the last run of that day, not at midnight. Earlier days are filled only when you ask for history: worked back from the dates of the newest 1,000 stars, so approximate, because removed stars leave no trace. Days further back, or when GitHub does not give the dates, stay empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -112,8 +113,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub forks",
-          "description": "Forks of the repository at the end of the day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the forks that still exist.",
+          "description": "How many forks the repository has on GitHub.",
+          "calculationNote": "Source: the fork count of the repository on GitHub. A day holds what GitHub showed at the last run of that day, not at midnight. Earlier days are filled only when you ask for history: worked back from the newest 1,000 forks that still exist, so approximate, because deleted forks are not seen. Days further back stay empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -138,8 +139,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub watchers",
-          "description": "People watching the repository, as a count.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of watchers, so a day the Feed did not run stays empty.",
+          "description": "How many people watch the repository on GitHub.",
+          "calculationNote": "Source: the watcher (subscriber) count of the repository on GitHub. A count only, no names. A day holds what GitHub showed at the last run of that day, not at midnight. GitHub keeps no history of it, so a day without a run stays empty and cannot be filled later. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -164,8 +165,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub views",
-          "description": "Page views of the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days; the first run fills those. Needs the traffic token.",
+          "description": "How often pages of the repository were viewed on GitHub that day.",
+          "calculationNote": "Source: GitHub's traffic figures for views. Every view counts, repeated ones too. A day without views inside the 14 days is recorded as 0. Days are GitHub's days (midnight UTC). A day arrives when it is two days old and is not read again; each run fills the empty ones of the last three such days, history at most GitHub's last 14 days. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "sum",
@@ -190,8 +191,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub unique visitors",
-          "description": "People who viewed the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "description": "How many different visitors GitHub counted on the repository that day.",
+          "calculationNote": "Source: GitHub's traffic figures, its own count of unique visitors per day; GitHub does not say exactly how it tells them apart. Adding days counts a returning visitor again, so a sum over a week or month is not a number of people. A day without views is 0. Days are GitHub's days (midnight UTC). A day arrives when it is two days old and is not read again; each run fills the empty ones of the last three such days, history at most GitHub's last 14 days. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "sum",
@@ -216,8 +217,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub clones",
-          "description": "Clones of the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "description": "How often the repository was cloned that day.",
+          "calculationNote": "Source: GitHub's traffic figures for clones. It includes your own computers, servers, mirrors, automated programs and the checkouts of your own workflows; GitHub does not say who cloned or what it counts as one clone. A day without clones is 0. Days are GitHub's days (midnight UTC). A day arrives when it is two days old and is not read again; each run fills the empty ones of the last three such days, history at most GitHub's last 14 days. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "sum",
@@ -242,8 +243,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub unique cloners",
-          "description": "People who cloned the repository that day.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps traffic for 14 days. Needs the traffic token.",
+          "description": "How many different cloners GitHub counted on the repository that day.",
+          "calculationNote": "Source: GitHub's traffic figures, its own count of unique cloners per day. Your own machines and automation can be among them and cannot be taken out. It is not a number of outside people. Adding days counts the same cloner again. A day without clones is 0. Days are GitHub's days (midnight UTC). A day arrives when it is two days old and is not read again; each run fills the empty ones of the last three such days, history at most GitHub's last 14 days. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "sum",
@@ -268,8 +269,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub top referrers",
-          "description": "Views from the sites that send most, over the last 14 days, split by site (a Breakdown).",
-          "calculationNote": "Split by referring site; the site names are seen by everyone who sees this Metric. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
+          "description": "Views coming from the sites that send most, over the last 14 days, split by site (a Breakdown).",
+          "calculationNote": "Source: GitHub's list of top referring sites, its 10 biggest. The figure is the sum of the listed views, not all views. The site names are seen by everyone who sees this Metric and may name something private. The figure is as of now over the last 14 days: today gets it, past days cannot be filled, so do not add days up. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -294,8 +295,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub top pages",
-          "description": "Views of the pages seen most, over the last 14 days, split by page path (a Breakdown).",
-          "calculationNote": "Split by page path; the paths are seen by everyone who sees this Metric, so leave it out for a private repository that names something private. The GitHub Feed reads this in your repository and sends it. Needs the traffic token.",
+          "description": "Views of the repository pages seen most, over the last 14 days, split by page (a Breakdown).",
+          "calculationNote": "Source: GitHub's list of popular content, its 10 most viewed pages. The figure is the sum of those views, not all views. The page paths are seen by everyone who sees this Metric; leave it out if a private repository's paths name something private. The figure is as of now over the last 14 days: today gets it, past days cannot be filled, so do not add days up. Nothing is sent without your traffic token, or if GitHub refuses any traffic request. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -320,8 +321,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub downloads",
-          "description": "Downloads of all release files, all releases, counted by GitHub, split by release and file (a Breakdown).",
-          "calculationNote": "Every download counts, including bots, mirrors and retries, so read it as interest, not as Installations. Cumulative as of the day; GitHub keeps no history, so a missed day stays empty.",
+          "description": "Total downloads of the files attached to your releases, up to that day, split by release and file (a Breakdown).",
+          "calculationNote": "Source: GitHub's download counts per release file, added up over the newest 1,000 releases at most; drafts are left out, pre-releases count. GitHub's automatic source code archives are not included. Every download counts, also by mirrors, automated programs and retries, so it is interest, not installations. The split shows at most 200 files, newest releases first, and its names are visible to everyone who sees this Metric. It is a running total: one day's downloads are the difference between two days. GitHub keeps no history, so a day without a run stays empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "last",
@@ -346,8 +347,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub releases published",
-          "description": "Releases published in the period.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Earlier days are filled from the release dates.",
+          "description": "How many releases were published that day.",
+          "calculationNote": "Source: the publishing dates of the releases on GitHub, the newest 1,000 at most; drafts are left out, pre-releases count. The day is cut at midnight UTC, so near midnight it can differ from your own day. Each publishing also starts a run. A day without releases is 0 when a run covers it. Earlier days are filled only when you ask for history, where still empty; a release later deleted is not seen. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "day",
           "aggregation": "sum",
@@ -372,8 +373,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub commits",
-          "description": "Commits in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "description": "Commits made in the week.",
+          "calculationNote": "Counted: commits by their date, added up over all authors. Source: GitHub's contributor statistics for the default branch, without merge and empty commits; only authors GitHub links to an account, at most the 100 most active. GitHub's weeks run Sunday to Saturday (UTC) and are shown as the Monday week starting a day later. Nothing is sent while GitHub is still computing, or gives no statistics. Older than about a year is left empty. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -398,8 +399,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub lines added",
-          "description": "Lines added in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "description": "Lines added by the week's commits.",
+          "calculationNote": "Counted: added lines in all files, generated and vendored ones too. In a repository with 10,000 or more commits GitHub gives 0 here. Source: GitHub's contributor statistics for the default branch, without merge and empty commits; only authors GitHub links to an account, at most the 100 most active. GitHub's weeks run Sunday to Saturday (UTC) and are shown as the Monday week starting a day later. Nothing is sent while GitHub is still computing, or gives no statistics. Older than about a year is left empty. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -424,8 +425,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub lines removed",
-          "description": "Lines removed in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. About a year of weeks is filled on the first run.",
+          "description": "Lines removed by the week's commits.",
+          "calculationNote": "Counted: removed lines in all files, generated and vendored ones too. In a repository with 10,000 or more commits GitHub gives 0 here. Source: GitHub's contributor statistics for the default branch, without merge and empty commits; only authors GitHub links to an account, at most the 100 most active. GitHub's weeks run Sunday to Saturday (UTC) and are shown as the Monday week starting a day later. Nothing is sent while GitHub is still computing, or gives no statistics. Older than about a year is left empty. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -450,8 +451,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub active contributors",
-          "description": "How many people committed in the week, as a count.",
-          "calculationNote": "A count only: no names and no logins are kept. The GitHub Feed reads this in your repository and sends it.",
+          "description": "How many authors committed in the week.",
+          "calculationNote": "Counted: authors with at least one commit that week, bots with an account too. Only the number is sent, no names. Source: GitHub's contributor statistics for the default branch, without merge and empty commits; only authors GitHub links to an account, at most the 100 most active. GitHub's weeks run Sunday to Saturday (UTC) and are shown as the Monday week starting a day later. Nothing is sent while GitHub is still computing, or gives no statistics. Older than about a year is left empty. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
@@ -477,7 +478,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub issues opened",
           "description": "Issues opened in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "calculationNote": "Counted: issues created that week, by anyone, bots too. Deleted or moved issues are not seen. Source: GitHub's issue list without pull requests; only the 1,000 most recently changed items (both kinds) of the last 366 days. Weeks not covered stay empty. Weeks in UTC. A private repository may need read permission for issues in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -503,7 +504,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub issues closed",
           "description": "Issues closed in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "calculationNote": "Counted: issues whose closing date falls in the week, for any reason, also as not planned. An issue reopened since is not counted. Source: GitHub's issue list without pull requests; only the 1,000 most recently changed items (both kinds) of the last 366 days. Weeks not covered stay empty. Weeks in UTC. A private repository may need read permission for issues in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -528,8 +529,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub issues open",
-          "description": "Issues open at the end of the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of this, so past weeks are worked back from today's count and the dates of opening and closing.",
+          "description": "How many issues are open.",
+          "calculationNote": "For the running week: the number GitHub's search reports as open now. GitHub keeps no history, so past weeks (only filled when you ask for history) are worked back from today's number and the dates of opening and closing; a reopened issue counts as open all along. Past weeks use the issue list without pull requests; only the 1,000 most recently changed items (both kinds) of the last 366 days. Weeks not covered stay empty. Weeks in UTC. If list and number disagree so the result is below zero, nothing is sent. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
@@ -554,8 +555,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub issues first answer (hours)",
-          "description": "Median hours from an issue being opened to the first answer, for issues opened in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Middle (median) time in hours until a new issue got its first answer, for issues opened in the week.",
+          "calculationNote": "Answer: the first comment by someone other than the opener, bots left out, among the first 10 comments. Closing without a comment is no answer. Issues without an answer are left out, so the figure looks better than the wait of all. Only the 150 newest issues with comments are looked up; a week with one not looked up, or without any answer, stays empty. It changes as later answers arrive during the week. Source: GitHub's issue list without pull requests; only the 1,000 most recently changed items (both kinds) of the last 366 days. Weeks not covered stay empty. Weeks in UTC. A private repository may need read permission for issues in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -580,8 +581,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub issues close (hours)",
-          "description": "Median hours from an issue being opened to it being closed, for issues closed in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Middle (median) time in hours from opening an issue to closing it, for issues closed in the week.",
+          "calculationNote": "Counted: every issue closed that week, however old, for any reason; calendar hours, nights and weekends included. Reopened issues are left out. A week without a closed issue sends nothing. Source: GitHub's issue list without pull requests; only the 1,000 most recently changed items (both kinds) of the last 366 days. Weeks not covered stay empty. Weeks in UTC. A private repository may need read permission for issues in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -607,7 +608,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub PRs opened",
           "description": "Pull requests opened in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "calculationNote": "Counted: pull requests created that week, drafts and those from bots included. Source: GitHub's pull request list. Only the 1,000 most recently changed ones are read, back about a year; weeks not fully covered stay empty. Weeks are cut at midnight UTC. A private repository may need read permission for pull requests in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -633,7 +634,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub PRs merged",
           "description": "Pull requests merged in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "calculationNote": "Counted: pull requests merged that week, bots included. Those closed without merging are left out. Source: GitHub's pull request list. Only the 1,000 most recently changed ones are read, back about a year; weeks not fully covered stay empty. Weeks are cut at midnight UTC. A private repository may need read permission for pull requests in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -658,8 +659,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub PRs open",
-          "description": "Pull requests open at the end of the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub keeps no history of this, so past weeks are worked back from today's count and the dates of opening and closing.",
+          "description": "How many pull requests are open, drafts included.",
+          "calculationNote": "For the running week: the number GitHub's search reports as open now. GitHub keeps no history, so past weeks (only filled when you ask for history) are worked back from today's number and the dates of opening and closing; a reopened one counts as open all along. Past weeks use the 1,000 most recently changed pull requests, back about a year; weeks not fully covered stay empty, and so does a result below zero. A private repository may need read permission for pull requests in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
@@ -684,8 +685,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub PRs first review (hours)",
-          "description": "Median hours from a pull request being opened to its first review, for those opened in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Middle (median) time in hours until a pull request got its first review, for those opened in the week.",
+          "calculationNote": "Review: the first submitted review by someone other than the author, bots left out, among the first 10 reviews; plain comments do not count. Pull requests without a review are left out. Only the 150 newest are looked up; a week reaching past them, or without any review, stays empty. Source: GitHub's pull request list. Only the 1,000 most recently changed ones are read, back about a year; weeks not fully covered stay empty. Weeks are cut at midnight UTC. A private repository may need read permission for pull requests in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -710,8 +711,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub PRs merge (hours)",
-          "description": "Median hours from a pull request being opened to it being merged, for those merged in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Middle (median) time in hours from opening a pull request to merging it, for those merged in the week.",
+          "calculationNote": "Counted: every pull request merged that week, however old, bots included; calendar hours, draft time too. Unmerged ones are left out. A week without a merge sends nothing. Source: GitHub's pull request list. Only the 1,000 most recently changed ones are read, back about a year; weeks not fully covered stay empty. Weeks are cut at midnight UTC. A private repository may need read permission for pull requests in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -736,8 +737,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub workflow runs",
-          "description": "Workflow runs in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub lists runs for 90 days unless the repository keeps them longer.",
+          "description": "Finished workflow runs of the week.",
+          "calculationNote": "Counted: all finished runs of all workflows, whatever the result, this Feed's own too. Runs still going at the last read are not counted. Source: GitHub's list of finished workflow runs, the newest 1,000 at most, filed under the week (UTC) a run was created. GitHub usually keeps runs 90 days. A week that starts before the oldest listed run stays empty; with no runs listed nothing is sent. A private repository may need read permission for actions in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -762,8 +763,8 @@
         "metric": {
           "format": "ziffr.metric/3",
           "name": "GitHub failed run share",
-          "description": "Share of the week's workflow runs that failed.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. GitHub lists runs for 90 days unless the repository keeps them longer.",
+          "description": "Share of the week's workflow runs that failed, in percent.",
+          "calculationNote": "Failed or timed out (or could not start), divided by these plus the successful runs. Cancelled and skipped runs are left out; a week with neither sends nothing. Source: GitHub's list of finished workflow runs, the newest 1,000 at most, filed under the week (UTC) a run was created. GitHub usually keeps runs 90 days. A week that starts before the oldest listed run stays empty; with no runs listed nothing is sent. A private repository may need read permission for actions in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -790,8 +791,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub workflow median minutes",
-          "description": "Median minutes a workflow run took in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Middle (median) length of a workflow run in the week, in minutes.",
+          "calculationNote": "From a run's start to its last update, over all finished runs; waiting for approval or a re-run makes it longer. It is not billed minutes. Source: GitHub's list of finished workflow runs, the newest 1,000 at most, filed under the week (UTC) a run was created. GitHub usually keeps runs 90 days. A week that starts before the oldest listed run stays empty; with no runs listed nothing is sent. A private repository may need read permission for actions in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "average",
@@ -816,8 +817,8 @@
         "metric": {
           "format": "ziffr.metric/2",
           "name": "GitHub deployments",
-          "description": "Deployments in the week.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it.",
+          "description": "Deployments created in the week.",
+          "calculationNote": "Counted: every deployment GitHub lists, in every environment, successful or not; the newest 1,000 at most. Only deployments recorded on GitHub are seen. A week that starts before the oldest listed one stays empty; with none listed nothing is sent. Weeks are cut at midnight UTC. A private repository may need read permission for deployments in the workflow file. A week fills up while it runs, then keeps its last run's value, so later activity (often much of Sunday) is missing. Older weeks: only with history, where still empty. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "sum",
@@ -843,7 +844,7 @@
           "format": "ziffr.metric/2",
           "name": "GitHub community health",
           "description": "GitHub's community profile score of the repository, 0 to 100.",
-          "calculationNote": "The GitHub Feed reads this in your repository and sends it. Only as of now: no history.",
+          "calculationNote": "Source: GitHub's own score for files such as a readme, a license and contributing guidelines. It says nothing about code quality. It is the score now: only the running week gets it, past weeks cannot be filled. Nothing is sent when GitHub does not give it. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
@@ -869,12 +870,38 @@
           "format": "ziffr.metric/2",
           "name": "GitHub code languages",
           "description": "The repository's code split by language (a Breakdown).",
-          "calculationNote": "Split by language, in bytes of code as GitHub counts them. The GitHub Feed reads this in your repository and sends it. Only as of now: no history.",
+          "calculationNote": "Source: GitHub's language figures, in bytes of code, not lines; GitHub decides which files count. The figure is the total of the listed languages, at most the 100 biggest. It is the state now: only the running week gets it, past weeks cannot be filled. Nothing is sent when GitHub gives no languages. Language names are seen by everyone who sees this Metric. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
           "category": "GitHub",
           "period": "week",
           "aggregation": "last",
           "polarity": "target",
           "unit": "bytes",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
+      },
+      {
+        "key": "public-copies",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub public copies",
+          "description": "Other public GitHub repositories, forks left out, that hold commits of this one. A copy is not necessarily misuse.",
+          "calculationNote": "GitHub's commit search is asked for up to five commits of your default branch, the oldest and four newer ones; repositories holding one are counted once. Not found: plain clones, private copies, other hosts, rewritten history, other branches, copies GitHub has not indexed. A project yours started from counts too. Only the number is sent; names go to the job's log, which others can read for a public repository. Only as of now, no history. Nothing is sent if the search is refused, incomplete, finds over 100 for one commit, or cannot yet find your own public repository. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "target",
+          "unit": "repositories",
           "unitPosition": "after",
           "valueFormat": "number",
           "decimals": 0,
@@ -1563,7 +1590,7 @@
         "template": {
           "format": "ziffr.dashboard-template/1",
           "name": "GitHub: builds and health",
-          "description": "Workflow runs, how many fail and how long they take, deployments; the community profile score and the code by language.",
+          "description": "Workflow runs, how many fail and how long they take, deployments; the community profile score and the code by language, and public copies found.",
           "slots": [
             {
               "label": "Builds: runs",
@@ -1588,6 +1615,10 @@
             {
               "label": "Health: code by language",
               "suggests": "code-languages"
+            },
+            {
+              "label": "Health: public copies found",
+              "suggests": "public-copies"
             }
           ],
           "widgets": [
@@ -1671,6 +1702,20 @@
               "y": 12,
               "w": 6,
               "h": 6
+            },
+            {
+              "view": "line",
+              "slots": [
+                6
+              ],
+              "title": "Health: public copies found",
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
             }
           ]
         }

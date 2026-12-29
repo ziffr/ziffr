@@ -34,6 +34,7 @@ import zuoraFeed from "../../../docs/automations/zuora-feed.json";
 import zendeskFeed from "../../../docs/automations/zendesk-feed.json";
 import googleFormsFeed from "../../../docs/automations/google-forms-feed.json";
 import index from "../../../docs/automations/feed-templates.json";
+import { joinedWords } from "./pack-join-words";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
 import { Forbidden, type Actor } from "./actor";
@@ -194,6 +195,8 @@ export type TemplateDownload = {
   startSheet: string | null;
   feed: { id: string; name: string };
   key: { secret: string; expiresOn: string } | null;
+  /** The Workflows the connected Metrics joined. */
+  joined: string[];
   /** What a sheet template still has no answer for (labels), so the file holds a REPLACE-WITH for each; empty when all is filled in. */
   whereMissing: string[];
   metrics: { slug: string; name: string }[];
@@ -224,7 +227,8 @@ function setSchedule(file: Workflow, s: FeedScheduleSetting) {
     delete file.connections[old];
   }
   file.settings = { ...(file.settings ?? {}), timezone: s.timeZone };
-  // The "Read me" note says when the flow runs as shipped; it says it as the Feed has it after this.
+  // The notes say when the flow runs as shipped and name the node; they say both as the Feed has it after this.
+  for (const note of file.nodes) if (note.type === "n8n-nodes-base.stickyNote" && note.name !== "Start here" && typeof note.parameters.content === "string") note.parameters.content = note.parameters.content.replaceAll(old, node.name);
   const readMe = file.nodes.find((n) => n.name === "Read me");
   if (readMe && typeof readMe.parameters.content === "string") readMe.parameters.content = readMe.parameters.content.replace("it runs every day at 9 (UTC).", `it runs ${scheduleSentence(s.schedule).toLowerCase()}, ${s.timeZone}.`);
 }
@@ -285,17 +289,26 @@ async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: 
     const made = await createFeed(actor, name || label, "state");
     feed = { id: made.id, name: (await liveFeed(actor.workspaceId, made.id)).name };
   }
-  for (const m of metrics) await addFeedToMetric(actor, m.id, feed.id);
+  const joinedFlows = new Set<string>();
+  for (const m of metrics) {
+    const flow = await addFeedToMetric(actor, m.id, feed.id);
+    if (flow) joinedFlows.add(flow);
+  }
+  const joined = [...joinedFlows];
 
   let key: TemplateDownload["key"] = null;
   if (input.makeKey === true) {
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-    key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn })).secret, expiresOn };
+    key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn }).catch((e: unknown) => {
+      // The Feed stays, so what joined stays too, and the error says so.
+      if (e instanceof Error && joined.length) e.message = `${e.message} ${joinedWords(joined)}`;
+      throw e;
+    })).secret, expiresOn };
   }
 
   await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id), templateId);
-  return { metrics, feed, key };
+  return { metrics, feed, key, joined };
 }
 
 /** What a Feed has stored about where its templates read from, by template id. */
@@ -406,12 +419,12 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   if (tool === "make") {
     const t = typeof input?.template === "string" ? MAKE_TEMPLATES.find((x) => x.id === input.template) : undefined;
     if (!t) throw new Error("Pick one of the templates offered.");
-    const { metrics, feed, key } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`, null);
+    const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, t.label, `Make: ${t.label}`, null);
     // The address is checked by feedFor; the slugs by the slug rule; a key is in the file only when just made.
     const blueprint = makeFeedBlueprint({ siteUrl, metricSlugs: metrics.map((m) => m.slug), steps: makeStartHere(feed.name, key !== null), key: key?.secret });
     await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: t.id, tool, metrics: metrics.length, key: key !== null } });
     const fileName = downloadFileName("make", t.id);
-    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null, whereMissing: [], changeAddress: null };
+    return { fileName, workflow: JSON.stringify(blueprint, null, 2) + "\n", startSheet: null, feed, key, joined, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("make", t.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: null, credential: null, whereMissing: [], changeAddress: null };
   }
   const template = typeof input?.template === "string" ? TEMPLATES.find((t) => t.id === input.template) : undefined;
   if (!template) throw new Error("Pick one of the templates offered.");
@@ -424,7 +437,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const fields = sheetFieldsOf(template.id);
   const typed = checkedSheet(template.id, input.sheet);
   const cells = checkedCells(template.id, input.sheet?.cells, checked);
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);
+  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);
   const where = await rememberSheet(actor, feed.id, template.id, typed);
 
   // The file: the template as shipped, with this Ziffr's address and the checked values in its Settings node, and, when
@@ -482,7 +495,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const startSheet = template.rows === true && !inCells.length ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });
   const fileName = downloadFileName("n8n", template.id);
-  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: open, changeAddress };
+  return { fileName, workflow: JSON.stringify(file, null, 2) + "\n", startSheet, feed, key, joined, metrics: metrics.map(({ slug, name }) => ({ slug, name })), next: stepsFor("n8n", template.id, siteUrl, feed.name, metrics, fileName, feed.id, key !== null), scheduleNote: schedule && noteOf(schedule), credential: key ? null : credential, whereMissing: open, changeAddress };
 }
 
 /**
@@ -518,6 +531,8 @@ export type ZapierBlocks = {
   data: string;
   feed: { id: string; name: string };
   key: { expiresOn: string } | null;
+  /** The Workflows the connected Metrics joined. */
+  joined: string[];
   metrics: { slug: string; name: string }[];
   /** What to do next, in order, with this Feed's and these Metrics' own values in it. Holds no key. */
   next: TemplateSteps;
@@ -529,7 +544,7 @@ export type ZapierBlocks = {
  * Feed Key, if asked for, is in the Authorization block and nowhere else: it is shown this once. */
 export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: FeedChoice): Promise<ZapierBlocks> {
   assertManagesFeeds(actor);
-  const { metrics, feed, key } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier", null);
+  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, "Zapier", "Zapier", null);
   const entries = metrics.map((m) => `  { "metric": "${m.slug}", "value": [number for ${m.slug}] }`);
   await audit(actor, { kind: "feed.zapier_blocks_made", object: { type: "feed", id: feed.id, name: feed.name }, details: { metrics: metrics.length, key: key !== null } });
   return {
@@ -540,7 +555,7 @@ export async function zapierBlocksFor(actor: Actor, siteUrl: string, input: Feed
       { name: "Idempotency-Key", value: `zapier-${metrics[0].slug}-[record ID]` },
     ],
     data: `{ "items": [\n${entries.join(",\n")}\n] }`,
-    feed, key: key && { expiresOn: key.expiresOn }, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
+    feed, key: key && { expiresOn: key.expiresOn }, joined, metrics: metrics.map(({ slug, name }) => ({ slug, name })),
     scheduleNote: noteOf(await feedScheduleOf(actor, feed.id)),
     next: stepsFor("zapier", "custom-request", siteUrl, feed.name, metrics, "", feed.id),
   };
