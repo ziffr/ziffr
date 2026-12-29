@@ -5,7 +5,10 @@
 //  - Ziffr is asked which periods already hold a value (the node "What is filled", GET /api/v1/feed, as @ziffr/feed-kit does) and a
 //    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what
 //    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;
-//  - the key is made from the figures alone, so a retried run records nothing twice.
+//  - the key is made from the figures, so a retried call records nothing twice. For a State Feed it also holds the run: an identical
+//    set writes nothing there anyway, and figures that go back to an earlier set within 24 hours (100, 120, 100) must be taken, not
+//    answered from Ziffr's memory of the key. A Feed that keeps every value (Events) is keyed by the figures alone, so a second run
+//    of the same figures is not recorded again.
 // Only { metric, period, value, note } leaves: no other field of a row is read.
 @@REFUSAL@@
 const SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;
@@ -54,5 +57,6 @@ if (send.length === 0) return [];
 let h = 5381;
 const body = JSON.stringify(send);
 for (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;
-const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length;
+const run = overview && overview.update_mode === 'state' ? '-' + $execution.id : '';
+const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length + run;
 return [{ json: { items: send, skipped, settled, key } }];

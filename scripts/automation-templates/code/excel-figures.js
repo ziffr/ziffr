@@ -4,6 +4,7 @@
 // Excel keeps a date as a number of days since 30 December 1899 (a cell that shows 2026-10-01 holds 46296): that number
 // is turned into the day it stands for, in UTC; text that is already a day is left as it is. Nothing else is copied out
 // of a row. The checks, and what is sent, are in the node after this one.
+@@CELLS@@
 const lower = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).trim().toLowerCase(), v]));
 const SERIAL = /^\d{1,7}(\.\d+)?$/;
 const asDay = (p) => {

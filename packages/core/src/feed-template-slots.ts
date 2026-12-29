@@ -95,3 +95,71 @@ export function missingSheet(templateId: string, given: TemplateSheet): string[]
     ...(!fields.table || given.table ? [] : ["Table name"]),
   ];
 }
+
+/** The most cells one range may hold, and all value ranges of one file together. */
+const MAX_RANGE_CELLS = 366;
+const MAX_VALUE_CELLS = 500;
+
+/** Whether a template can read single cells and ranges instead of a table: Google Sheets and Excel. */
+export const readsCells = (templateId: string): boolean => templateId === "google-sheets" || templateId === "excel";
+
+/** One row or column of cells on a tab, as typed: the canonical text and the number of cells. */
+export type CellRange = { text: string; size: number };
+
+/** A cell or a range such as `Summary!F17`, `'P&L 2026'!C4` or `Plan!B3:M3`; null for anything else. Only a tab name and
+ * cell addresses can come out, so nothing typed here reaches a formula, an n8n expression or another part of an address.
+ * The same rules stand in the workflow's own reader (scripts/automation-templates/helpers/cells.js; a test holds them together). */
+export function cellRange(typed: unknown): CellRange | null {
+  const m = /^(?:'((?:[^']|'')+)'|([^'!=][^'!]*))!\$?([A-Za-z]{1,3})\$?([1-9]\d{0,6})(?::\$?([A-Za-z]{1,3})\$?([1-9]\d{0,6}))?$/.exec(String(typed ?? "").trim());
+  if (!m) return null;
+  const tab = (m[1] !== undefined ? m[1].replace(/''/g, "'") : m[2]).trim();
+  if (!tab || tab.length > 100 || tab.startsWith("=") || tab.includes("{{") || /[\p{Cc}[\]*?:/\\]/u.test(tab)) return null;
+  const column = (letters: string) => [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);
+  const from = { c: column(m[3]), r: Number(m[4]), a: m[3].toUpperCase() + m[4] };
+  const to = m[5] === undefined ? from : { c: column(m[5]), r: Number(m[6]), a: m[5].toUpperCase() + m[6] };
+  if ([from, to].some((p) => p.c > 16384 || p.r > 1048576)) return null;
+  if (to.c < from.c || to.r < from.r || (to.c > from.c && to.r > from.r)) return null;
+  const size = to.c - from.c + to.r - from.r + 1;
+  if (size > MAX_RANGE_CELLS) return null;
+  const quoted = /^[\p{L}\p{N}_]+$/u.test(tab) ? tab : `'${tab.replace(/'/g, "''")}'`;
+  return { text: `${quoted}!${from.a === to.a ? from.a : `${from.a}:${to.a}`}`, size };
+}
+
+/** Where one Metric's figures stand: one cell for the current period, or a range of dates and one of values for its history. */
+export type MetricCells = { cell?: string; dates?: string; values?: string };
+
+/** One Metric's cells as typed, checked; null when nothing was typed. Throws in plain words, naming the Metric. */
+export function checkedMetricCells(name: string, typed: unknown): MetricCells | null {
+  const t = (typed && typeof typed === "object" ? typed : {}) as Record<string, unknown>;
+  const text = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 150) : "");
+  const [cell, dates, values] = [text(t.cell), text(t.dates), text(t.values)];
+  if (!cell && !dates && !values) return null;
+  const who = `\u201c${name}\u201d`;
+  if (cell) {
+    if (dates || values) throw new Error(`For ${who}, give either one cell, or a range of dates and a range of values.`);
+    const one = cellRange(cell);
+    if (!one || one.size !== 1) throw new Error(`The cell for ${who} is not one cell. Write it as Summary!F17 or 'P&L 2026'!C4.`);
+    return { cell: one.text };
+  }
+  if (!dates || !values) throw new Error(`Give both the dates and the values for ${who}.`);
+  const [d, v] = [cellRange(dates), cellRange(values)];
+  if (!d || !v) throw new Error(`The ${d ? "values" : "dates"} for ${who} are not one row or column of at most ${MAX_RANGE_CELLS} cells. Write them as Plan!B3:M3.`);
+  if (d.size !== v.size) throw new Error(`The dates and the values for ${who} are not the same length (${d.size} and ${v.size} cells).`);
+  return { dates: d.text, values: v.text };
+}
+
+/** The cells typed for the chosen Metrics, by Metric slug; `typed` is keyed by Metric id. Empty for a template that reads no cells. */
+export function checkedCells(templateId: string, typed: unknown, metrics: readonly { id: number; slug: string; name: string }[]): Record<string, MetricCells> {
+  const out: Record<string, MetricCells> = {};
+  if (!readsCells(templateId) || !typed || typeof typed !== "object") return out;
+  const given = typed as Record<string, unknown>;
+  let cells = 0;
+  for (const m of metrics) {
+    const one = checkedMetricCells(m.name, Object.hasOwn(given, String(m.id)) ? given[String(m.id)] : undefined);
+    if (!one) continue;
+    out[m.slug] = one;
+    if (one.values) cells += cellRange(one.values)!.size;
+  }
+  if (cells > MAX_VALUE_CELLS) throw new Error(`Together the ranges hold ${cells} cells; one file reads at most ${MAX_VALUE_CELLS}. Choose shorter ranges.`);
+  return out;
+}

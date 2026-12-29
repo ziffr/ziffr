@@ -273,12 +273,7 @@ const finishFor = (system, sendPast = false) => {
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
   const held = "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n";
   if (!text.includes(held)) throw new Error("feed-finish.js changed: the filter of filled past periods was not found");
-  const keyLine = "const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length;";
-  const withKey = text.includes(keyLine.replace("@@SYSTEM@@", system)) ? keyLine.replace("@@SYSTEM@@", system) : null;
-  if (!withKey) throw new Error("feed-finish.js changed: the key line was not found");
-  // A State Feed's key also holds the run: figures that return to an earlier set (a deal deleted again) must not be answered from Ziffr's memory of the key (24 hours).
-  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n")
-    .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
+  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n");
 };
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
 /** "What is filled" never fails on a status (#3574): a refused key stays an item that holds Ziffr's error, and the next Code node says it in plain words (code/feed-refusal.js). */
@@ -288,12 +283,40 @@ function askFeed(node) {
   return node;
 }
 const withSettings = (name) => fill(code(name), { SETTINGS: code("feed-settings").trimEnd() });
+/** The "Read me" of a sheet template: what it does and how to change it, for a table or for single cells. */
+const cellReadMe = (label, table, nodes, fileId, sys) => `${label} to Ziffr: values
+
+What it does: reads numbers from your file and sends them to Ziffr. Nothing is calculated. Each value is exactly what stands in the cell (a cell showing 12 % is stored as 0.12, and 0.12 is sent). Need a sum, a difference or a percentage? Put a formula in your sheet and point at that cell.
+
+Set up
+1. Settings node: your Ziffr address and ${fileId}.
+2. Add the ${label} credential on ${nodes}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.
+3. Press Execute workflow once to try it, then activate it: it runs ${DAILY.when} (UTC).
+
+Two ways to read. With no line below, it reads a table: ${table}. With such a line in the Settings node, it reads single cells on any tab.
+
+How to change it (all in the Settings node, Add Field, type String)
+- Add a number: name cell:monthly-revenue, value Summary!F17 (a tab name with spaces: 'P&L 2026'!C4). It is the figure of the current period.
+- Move a cell: change the value of its line.
+- Add history: two lines instead of the cell: line. dates:monthly-revenue = Plan!B3:M3 and values:monthly-revenue = Plan!B7:M7 (one row or column each, same length). A date cell, Jan 2026 or 2026-01 each work. Two dates in one period: neither is sent.
+- Add a Metric later: create it in Ziffr, add this Feed under Who submits, then add its line. The part after cell: is the Metric's slug, the last part of its address in Ziffr.
+
+An empty cell, text or an error such as #REF! is left out and named in the run (Check the answers, skippedRows). It is never sent as 0. Running twice records nothing twice.
+
+${sys}`;
+/** What a sheet template's own notes say, in place of the general ones. */
+const cellNotes = (label, table) => ({
+  settingsNote: "Settings\n\nYour Ziffr address and your file. To read single cells, add one line per number here: cell:<Metric slug> = Summary!F17. The Read me says how.",
+  readNoteTitle: "What it reads",
+  readNoteText: `What it reads\n\nTable or cells? picks the way.\nNo cell lines: ${table}.\nWith cell lines: List the cells and Read the cells, below.\nSame ${label} sign-in for both.`,
+  readMeHeight: 900,
+});
 /** `reads` adds the read nodes (in order) and returns their names; `figures` is the code of the one node about the source,
  * which hands plain rows { metric, value, period? } to "Shape values", the shared node that checks and sends them. */
 function feedFlow(s, reads) {
   const when = s.schedule ?? DAILY;
   const w = new WF(`${s.key}-feed`, `${s.label} to Ziffr (values)`);
-  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.extraNote ? 420 : 340);
+  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.readMeHeight ?? (s.extraNote ? 420 : 340));
   // The Read me sits above the row of notes below, clear of every node and of those notes.
   readMe.position = [-60, -80 - readMe.parameters.height];
   w.add(when.name, "n8n-nodes-base.scheduleTrigger", { rule: when.rule }, 0, 300, 1.2);
@@ -323,7 +346,7 @@ function feedFlow(s, reads) {
   w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
   // One yellow note over each part, so a person sees what each node is for. They hold no Feed Key and no address.
   const note = (name, text, nx, width, height = 190, ny = 80) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, nx, ny);
-  note("Settings", "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
+  note("Settings", s.settingsNote ?? "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
   note("What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 210);
   note(s.readNoteTitle ?? "What it reads", s.readNoteText ?? `What it reads\n\n${s.reads}\n\nCredential: ${s.credLabel ?? s.label}.`, 650, 220 * (names.length + 1) - 10);
   note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
@@ -343,14 +366,42 @@ function feedFlow(s, reads) {
   s.extend?.(w);
   return w;
 }
-const sheetsFeed = () => feedFlow({ ...SHEETS, figures: fill(code("sheets-figures"), { LABEL: SHEETS.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"]], fillIn: "where the figures are", readNames: ["Read the sheet"] }, (w, x, y) => {
+/** Reading single cells (any tab, formula cells too) instead of a table: a second path, taken when the Settings node has a "cell:<slug>" line.
+ * Each cell is read by its own request with the same sign-in as the table read; the values arrive computed and unformatted. */
+const CELLS = {
+  "google-sheets": {
+    id: "spreadsheetId", cred: ["predefined", "googleSheetsOAuth2Api", "Google Sheets account"], isError: "typeof value === 'string' && /^#(REF!|N\\/A|VALUE!|DIV\\/0!|NAME\\?|NUM!|NULL!|ERROR!|SPILL!|CALC!)/.test(value)",
+    url: "'https://sheets.googleapis.com/v4/spreadsheets/' + encodeURIComponent(file) + '/values/' + encodeURIComponent(\"'\" + tab + \"'!\" + ref.range) + '?valueRenderOption=UNFORMATTED_VALUE'",
+  },
+  excel: {
+    id: "workbookId", cred: ["predefined", "microsoftExcelOAuth2Api", "Microsoft Excel account"], isError: "type === 'Error'",
+    url: "'https://graph.microsoft.com/v1.0/me/drive/items/' + encodeURIComponent(file) + \"/workbook/worksheets('\" + encodeURIComponent(tab) + \"')/range(address='\" + ref.range + \"')\"",
+  },
+};
+const cellFigures = (id, label, figures) => fill(code(figures), { CELLS: fill(code("cell-figures"), { HELPERS: helpers("cells"), LABEL: label, IS_ERROR: CELLS[id].isError }).trimEnd(), LABEL: label });
+function cellPath(w, id, readName) {
+  const c = CELLS[id];
+  const some = "={{ Object.entries($('Settings').first().json).some(([k, v]) => ['cell:', 'dates:', 'values:'].some((p) => k.startsWith(p)) && String(v).trim() !== '') }}";
+  const read = w.nodes.find((n) => n.name === readName);
+  const [x, y] = read.position;
+  w.add("Table or cells?", "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ id: nid(w.key, "no cells"), leftValue: some, rightValue: "", operator: { type: "boolean", operation: "false", singleValue: true } }], combinator: "and" }, options: {} }, x - 220, y, 2.2);
+  w.code("List the cells", fill(code("cell-list"), { HELPERS: helpers("cells"), ID: c.id, URL: c.url }), x - 220, y + 340);
+  const cells = w.http("Read the cells", "GET", "={{ $json.url }}", c.cred, x, y + 340);
+  cells.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 30000, batching: { batch: { batchSize: 1, batchInterval: 1100 } } };
+  cells.onError = "continueRegularOutput";
+  w.link("Table or cells?", "List the cells", 1);
+  w.link("List the cells", "Read the cells");
+  w.add("Note cells", "n8n-nodes-base.stickyNote", { content: "Single cells\n\nList the cells turns each cell: line, or dates: and values: pair, of the Settings node into one request. Read the cells fetches the computed value (not the formula). Figures hands it on unchanged.\n\nNothing to edit here: add or move a number in the Settings node.", width: 460, height: 190 }, x - 220, y + 500);
+  w.link("Read the cells", "Figures");
+}
+const sheetsFeed = () => feedFlow({ ...SHEETS, figures: cellFigures("google-sheets", SHEETS.label, "sheets-figures"), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["spreadsheetId", "REPLACE-WITH-THE-SPREADSHEET-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"]], fillIn: "where the figures are", readNames: ["Table or cells?", "Read the sheet"], readMe: cellReadMe("Google Sheets", "rows with the columns metric (the slug), value and, if you like, period (fill in sheetName)", "Read the sheet and Read the cells", "the spreadsheet id (the long part of its link)", SHEETS.reads), ...cellNotes("Google", "the rows of one tab"), extend: (w) => cellPath(w, "google-sheets", "Read the sheet") }, (w, x, y) => {
   w.add("Read the sheet", "n8n-nodes-base.googleSheets", {
     resource: "sheet", operation: "read",
     documentId: { __rl: true, value: "={{ $('Settings').first().json.spreadsheetId }}", mode: "id" },
     sheetName: { __rl: true, value: "={{ $('Settings').first().json.sheetName }}", mode: "name" },
     options: {},
-  }, x, y, 4.5, { credentials: { googleSheetsOAuth2Api: { name: "Google Sheets account" } } });
-  return ["Read the sheet"];
+  }, x + 220, y, 4.5, { credentials: { googleSheetsOAuth2Api: { name: "Google Sheets account" } } });
+  return ["Table or cells?", "Read the sheet"];
 });
 
 const EXCEL = {
@@ -359,7 +410,7 @@ const EXCEL = {
   needs: "A Microsoft account that can read the workbook, and an app registration for n8n.",
   rows: true,
 };
-const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures"), { LABEL: EXCEL.label }), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["workbookId", "REPLACE-WITH-THE-WORKBOOK-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"], ["tableName", "REPLACE-WITH-THE-TABLE-NAME"]], fillIn: "where the figures are (the workbook, its sheet and the table)", readNames: ["Read the table"] }, (w, x, y) => {
+const excelFeed = () => feedFlow({ ...EXCEL, figures: cellFigures("excel", EXCEL.label, "excel-figures"), settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["workbookId", "REPLACE-WITH-THE-WORKBOOK-ID"], ["sheetName", "REPLACE-WITH-THE-SHEET-NAME"], ["tableName", "REPLACE-WITH-THE-TABLE-NAME"]], fillIn: "where the figures are (the workbook, its sheet and the table)", readNames: ["Table or cells?", "Read the table"], readMe: cellReadMe("Microsoft Excel", "an Excel table with the columns metric (the slug), value and, if you like, period (fill in sheetName and tableName)", "Read the table and Read the cells", "the workbook id", EXCEL.reads), ...cellNotes("Microsoft", "the rows of one Excel table"), extend: (w) => cellPath(w, "excel", "Read the table") }, (w, x, y) => {
   w.add("Read the table", "n8n-nodes-base.microsoftExcel", {
     resource: "table", operation: "getRows",
     workbook: { __rl: true, value: "={{ $('Settings').first().json.workbookId }}", mode: "id" },
@@ -367,8 +418,8 @@ const excelFeed = () => feedFlow({ ...EXCEL, figures: fill(code("excel-figures")
     table: { __rl: true, value: "={{ $('Settings').first().json.tableName }}", mode: "id" },
     returnAll: true,
     options: {},
-  }, x, y, 2.2, { credentials: { microsoftExcelOAuth2Api: { name: "Microsoft Excel account" } } });
-  return ["Read the table"];
+  }, x + 220, y, 2.2, { credentials: { microsoftExcelOAuth2Api: { name: "Microsoft Excel account" } } });
+  return ["Table or cells?", "Read the table"];
 });
 
 /** How it updates (spec 0110), the part Airtable can push: three nodes that start a run are in the file, and which of them are on is the whole choice.

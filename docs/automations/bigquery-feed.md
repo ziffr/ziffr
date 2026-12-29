@@ -59,7 +59,7 @@ On the first run, watch for:
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
-- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Running it again is safe: the same figures are not recorded a second time, so nothing is counted twice.
 - Run the query in BigQuery first: it must return one row for each figure and nothing else.
 
 <!-- steps:end -->
