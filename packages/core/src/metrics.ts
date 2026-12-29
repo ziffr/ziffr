@@ -253,7 +253,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     aggregation,
     target_min: words.target_min, target_max: words.target_max, target_min_sealed: words.target_min_sealed, target_max_sealed: words.target_max_sealed,
     attainment_method: methodOrNull(input.attainmentMethod),
-    ask_note: pick(input.askNote, ASK_NOTE, ASK_NOTE_DEFAULT),
+    ask_note: pick(input.askNote ?? original?.ask_note, ASK_NOTE, ASK_NOTE_DEFAULT),
     // A duplicate takes its original's setting unless told otherwise.
     accepts_future: (input.acceptsFuture ?? original?.accepts_future) === true,
     // Left out, every Source, as the new-Metric form offers: a Metric no way is open for would never be asked or answered.

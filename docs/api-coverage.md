@@ -705,6 +705,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
 - `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
+- `noteThreadsForFile` (value-notes.ts): the same notes with their earlier words, never removed or erased ones, called only by the Workspace Export
 - `forecastLines` (value-notes.ts): the waiting line and the note of a forecast for the Metric and period pages of a signed-in person; it answers an Access Key with nothing
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page

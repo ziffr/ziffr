@@ -21,7 +21,8 @@
             "ziffr.workspace-export/5",
             "ziffr.workspace-export/6",
             "ziffr.workspace-export/7",
-            "ziffr.workspace-export/8"
+            "ziffr.workspace-export/8",
+            "ziffr.workspace-export/9"
           ],
           "description": "The format and its version: version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
@@ -412,7 +413,7 @@
         },
         "metric": {
           "type": "object",
-          "description": "A ziffr.metric/1, /2, /3 or /4 document (/4 for a Rating), checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15."
+          "description": "A ziffr.metric/1, /2, /3, /4 or /5 document (/4 for a Rating, /5 for a Metric that does not always ask for a note; such a file is version 9), checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15."
         },
         "otherNames": {
           "type": "array",
@@ -975,7 +976,7 @@
     },
     {
       "type": "object",
-      "description": "A Value Note standing on one period of a Metric of the file: its words now, who wrote it as a name and when. Older versions of it stay behind. A file with such a record is version 4.",
+      "description": "A Value Note on one period of a Metric of the file: its words now, who wrote it as a name and when, and its earlier words. A removed or deleted note never travels. A file with such a record is version 4, one with `history` or `replaced` version 9.",
       "properties": {
         "kind": {
           "const": "note",
@@ -1011,6 +1012,45 @@
           "maxLength": 24,
           "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
           "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+        },
+        "replaced": {
+          "type": "boolean",
+          "description": "The value the note was about has since been replaced: it stands in the history only."
+        },
+        "history": {
+          "type": "array",
+          "maxItems": 49,
+          "items": {
+            "type": "object",
+            "properties": {
+              "text": {
+                "type": "string",
+                "maxLength": 1000,
+                "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                "description": "text without control characters, line breaks or characters that reverse its direction",
+                "minLength": 1
+              },
+              "by": {
+                "type": "string",
+                "maxLength": 120,
+                "pattern": "^[^\\p{Cc}\\p{Cs}\\u00AD\\u200B\\u2060\\uFEFF\\u{E0000}-\\u{E007F}\\u2028\\u2029\\u061C\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]*$",
+                "description": "text without control characters, line breaks or characters that reverse its direction",
+                "minLength": 1
+              },
+              "at": {
+                "type": "string",
+                "maxLength": 24,
+                "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$",
+                "description": "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ."
+              }
+            },
+            "required": [
+              "text",
+              "at"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The earlier words of the note, oldest first."
         }
       },
       "required": [
