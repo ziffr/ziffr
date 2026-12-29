@@ -69,6 +69,13 @@ async function load(person: string, bytes: Buffer) {
   return { status, report };
 }
 
+// A database fault at the one write that holds a value back, switched on by a test.
+const fault = vi.hoisted(() => ({ hold: false }));
+vi.mock("./workflow-engine", async (orig) => {
+  const real = await orig<typeof import("./workflow-engine")>();
+  return { ...real, setState: async (...a: Parameters<typeof real.setState>) => (fault.hold ? { error: { message: "no connection" } } : real.setState(...a)) };
+});
+
 describe("moving what rests on the values", () => {
   it("brings Approvals, decisions, Snapshots and an Archived Metric, sends nothing and widens nothing", async () => {
     const source = await workspace("Source");
@@ -142,5 +149,22 @@ describe("moving what rests on the values", () => {
     const again = await download(N);
     expect(again.records.filter((r) => r.kind === "decision")).toHaveLength(3);
     expect(again.records.filter((r) => r.kind === "snapshot")).toHaveLength(1);
+  });
+
+  it("keeps nothing when a waiting value cannot be held again, so it never counts", async () => {
+    const source = await workspace("Source");
+    cleanups.push(async () => { forgetWorkspaceKey(source.id); await source.cleanup(); });
+    const owner = await source.person("owner", { email: `o-${randomUUID().slice(0, 8)}@example.com` });
+    await account(owner);
+    const O = source.actor(owner, "owner");
+    const metric = await source.metric(owner, { name: "Orders" });
+    await source.value(metric.id, "2026-02-01", 7);
+    const flow = await saveWorkflow(O, null, "Sign off", { dueWorkingDays: 3, steps: [{ type: "approve", approvers: [owner] }, { type: "publish", lock: false }] } as never);
+    await db().from("metrics").update({ workflow_id: flow }).eq("id", metric.id);
+    await insertSealed("actions", source.id, [{ metric_id: metric.id, period_start: "2026-02-01", asker_id: owner, assignee_id: owner, question: "Approve Orders", kind: "task", purpose: "approval", status: "open" }]);
+    const file = await download(O);
+    fault.hold = true;
+    const { status } = await load(owner, file.bytes).finally(() => { fault.hold = false; });
+    expect(status).toMatchObject({ status: "failed", workspaceId: null, problem: "An Approval could not be brought in." });
   });
 });

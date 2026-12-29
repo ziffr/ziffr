@@ -11,7 +11,7 @@
 // after fixed text). The job runs only on an Installation that is not hosted Ziffr, for a person who may make a
 // Workspace and has room for one where they are not paying, one at a time per person and two at a time on an Installation; the file is read from a temporary file the
 // upload route wrote within the size limit, which is deleted however the job ends.
-import { writeHeld, type HeldRecord } from "./workspace-import-held";
+import { Held, writeDecision } from "./workspace-import-held";
 import { settingsChanged } from "./workspace-row";
 import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
@@ -850,7 +850,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // Allowed ranges of the file, by Metric id, set once the Metric's targets are in (a target outside would be refused), with how many of its values lie outside.
   const ranges = new Map<number, { range: AllowedRange; outside: number }>();
   const formulas: { id: number; name: string; formula: string }[] = [];
-  const held: HeldRecord[] = [];
+  const held = new Held();
   const noEffects: MetricEffects = { recordCreated: async () => undefined, promptSubmitter: async () => undefined };
   const objectOf = (kind: "dashboard" | "deck" | "metric", label: string): number => (kind === "dashboard" ? dashboards.need(label) : kind === "deck" ? decks.need(label) : metrics.need(label).id);
 
@@ -943,12 +943,14 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return writeAlert(actor, r, metrics.find(r.metric)?.id, people.find(r.person)?.self === true, tally);
       case "contact":
         return writeContact(actor, r, tally);
-      // Left out, and said so in the report the person confirmed (LEFT_OUT): a Retention can delete numbers, the rest wait for later tickets.
-      // Written once everything they rest on is in (Locks, Workflows, ranges, dashboards), at the end.
+      // Approvals and Snapshots are written at the end, once everything they rest on is in.
       case "approval":
+        return held.approval(r, tally);
       case "decision":
+        return writeDecision(actor, r, metrics.find(r.metric), tally);
       case "snapshot":
-        return void held.push(r);
+        return held.snapshot(r, tally);
+      // Left out, and said so in the report the person confirmed (LEFT_OUT): a Retention can delete numbers, the rest wait for later tickets.
       case "thread":
       case "retention":
       case "standin":
@@ -1221,7 +1223,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   }
 
   // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
-  await writeHeld(actor, held, (l) => metrics.find(l), (l) => dashboards.find(l), tally);
+  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally);
 
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
