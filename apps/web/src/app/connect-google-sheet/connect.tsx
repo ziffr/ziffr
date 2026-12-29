@@ -139,12 +139,12 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
               <p>At the top, next to the workflow’s name, press ···, then Import JSON. Choose {words.json}. If n8n asks about AI tools, press Skip. Boxes joined by lines appear.</p>
             </Step>
             <Step n={4} title={`Sign in to ${words.account}`}>
-              <p>Double-click the box <strong>{words.box}</strong>. {teams ? "Press Create new credential and sign in with your Microsoft work account." : `Press ${words.button} and sign in with ${words.who}, or pick the sign-in your IT set up.`} Close the box with the X.</p>
+              <p>Double-click the box <strong>{words.box}</strong>. {teams ? "Press Connect to Microsoft. A sign-in window opens." : `Press ${words.button} and sign in with ${words.who}, or pick the sign-in your IT set up.`} Close the box with the X.</p>
               {teams && (
                 <>
-                  <p>A file in Teams or SharePoint needs one more line. In the sign-in window, put this into the field Scope:</p>
+                  <p>A file in Teams or SharePoint needs one more line. Put this into the field Scope:</p>
                   <code className="max-w-full rounded-[var(--radius-control)] border px-2 py-1 break-all">{SHAREPOINT_SCOPE}</code>
-                  <p>IT may have to approve this once. They also give you the Client ID and Client Secret the window asks for.</p>
+                  <p>IT gives you the Client ID and Client Secret the window asks for, and may have to approve this once. Then press Save and sign in with your Microsoft work account.</p>
                 </>
               )}
               {!teams && <p>If it asks for a Client ID, that part is for your IT.</p>}

@@ -4,7 +4,7 @@
 // and goes into the file only encoded (Excel) or as the sheet's id (Google), so it can carry no n8n expression.
 import { Refused } from "./actor";
 import { sheetId } from "./feed-template-slots";
-import { ZIFFR_TAB_CODE } from "./sheet-connect-figures";
+import { TAB_READER_CODE } from "./sheet-connect-figures";
 
 /** The spreadsheet a page is for. */
 export type SheetTool = "google" | "excel";
@@ -75,7 +75,7 @@ const READ_URL: Record<SheetTool, string> = {
 const startHere = (tool: SheetTool, signIn: SheetSignIn) =>
   [
     "## Start here",
-    `1. Double-click the box **${SIGN_IN_BOX[tool]}** and sign in (Create new credential).${SIGN_IN[signIn].scope ? ` Scope: ${SIGN_IN[signIn].scope}` : ""}`,
+    `1. Double-click the box **${SIGN_IN_BOX[tool]}**, press the Connect button and sign in.${SIGN_IN[signIn].scope ? ` Scope: ${SIGN_IN[signIn].scope}` : ""}`,
     "2. Press Execute workflow.",
     "3. Press Publish at the top right.",
     "",
@@ -106,7 +106,7 @@ export function beginnerFile(workflow: string, tool: SheetTool, where: { locatio
   const field = tool === "excel" ? "workbookId" : "spreadsheetId";
   settings.assignments = settings.assignments.filter((a) => a.name === "ziffrUrl" || a.name === field);
   for (const a of settings.assignments) if (a.name === field) a.value = where.location;
-  figures.parameters.jsCode = ZIFFR_TAB_CODE;
+  figures.parameters.jsCode = TAB_READER_CODE;
   const { credential, account } = SIGN_IN[where.signIn];
   const [x, y] = figures.position ?? [880, 300];
   file.nodes.push({

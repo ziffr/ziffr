@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { beginnerFile, SIGN_IN, SIGN_IN_BOX, sheetLocation, type SheetTool } from "./sheet-connect-file";
-import { ZIFFR_TAB_CODE } from "./sheet-connect-figures";
+import { TAB_READER_CODE } from "./sheet-connect-figures";
 
 const template = (tool: SheetTool) => readFileSync(new URL(`../../../docs/automations/${tool === "excel" ? "excel" : "google-sheets"}-feed.json`, import.meta.url), "utf8");
 const LINKS = { excel: "https://contoso.sharepoint.com/:x:/s/finance/abc", google: "https://docs.google.com/spreadsheets/d/1AbCdEfGhIjKlMnOpQrStUvWxYz0123456789/edit" };
@@ -30,7 +30,7 @@ describe("the file", () => {
       const boxes = file.nodes.filter((n) => n.credentials && Object.keys(n.credentials)[0].endsWith("OAuth2Api"));
       expect(boxes.map((n) => [n.name, Object.keys(n.credentials!)[0]])).toEqual([[SIGN_IN_BOX[tool], SIGN_IN[where.signIn].credential]]);
       expect(boxes[0].parameters.url).toContain("Ziffr");
-      expect(file.nodes.find((n) => n.name === "Figures")!.parameters.jsCode).toBe(ZIFFR_TAB_CODE);
+      expect(file.nodes.find((n) => n.name === "Figures")!.parameters.jsCode).toBe(TAB_READER_CODE);
       for (const [from, { main }] of Object.entries(file.connections)) for (const to of [from, ...main.flat().map((t) => t.node)]) expect(names).toContain(to);
       expect(JSON.stringify(file)).toContain(where.location);
     });
@@ -40,7 +40,7 @@ describe("the file", () => {
 const METRICS = [{ slug: "revenue", name: "Revenue", period: "month" }, { slug: "open-orders", name: "Open orders", period: "quarter" }];
 const run = (given: unknown) => {
   const $ = () => ({ first: () => ({ json: { metrics: { items: METRICS } } }) });
-  return (new Function("$input", "$", ZIFFR_TAB_CODE)({ first: () => ({ json: given }) }, $) as [{ json: { rows: unknown[]; skipped: { metric: string }[]; none: string } }])[0].json;
+  return (new Function("$input", "$", TAB_READER_CODE)({ first: () => ({ json: given }) }, $) as [{ json: { rows: unknown[]; skipped: { metric: string }[]; none: string } }])[0].json;
 };
 
 describe("the tab Ziffr", () => {

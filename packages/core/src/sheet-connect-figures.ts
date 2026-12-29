@@ -5,7 +5,7 @@
 // reported in the run and nothing is made for it. No other cell leaves the person's n8n.
 
 /** The plain JavaScript of the box. Two layouts: columns Name, Period, Value; or Name down and periods across. */
-export const ZIFFR_TAB_CODE = String.raw`// Reads the tab "Ziffr": columns Name, Period, Value, or names down and months across.
+export const TAB_READER_CODE = String.raw`// Reads the tab "Ziffr": columns Name, Period, Value, or names down and months across.
 const given = $input.first().json;
 const known = (($('What is filled').first().json.metrics || {}).items) || [];
 const key = (s) => String(s).normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -74,12 +74,13 @@ const word = (c) => key(c.v);
 const rows = [];
 const skipped = [];
 const unknown = new Set();
+const twice = new Set();
 const add = (row, nameCell, periodCell, valueCell) => {
   const name = String(nameCell.v).trim();
   if (name === '' || valueCell.v === '') return;
   const m = byName.get(key(name));
   if (!m) {
-    unknown.add(name);
+    (m === null ? twice : unknown).add(name);
     skipped.push({ row, metric: name.slice(0, 80), why: m === null ? 'two numbers in Ziffr have this name' : 'Ziffr does not know this name among the numbers of this file' });
     return;
   }
@@ -104,5 +105,6 @@ for (let h = 0; h < Math.min(grid.length, 10) && !layout; h++) {
 }
 if (!layout) throw new Error('The tab "Ziffr" needs the columns Name, Period and Value, or names down the first column and months across the first row.');
 layout();
-const notKnown = unknown.size ? ' Names Ziffr does not know: ' + [...unknown].slice(0, 20).join(', ') + '.' : '';
+const list = (names) => [...names].slice(0, 20).join(', ') + '.';
+const notKnown = (unknown.size ? ' Names Ziffr does not know: ' + list(unknown) : '') + (twice.size ? ' Two numbers in Ziffr have the same name (rename one): ' + list(twice) : '');
 return [{ json: { rows, skipped, none: 'No number to send from the tab "Ziffr".' + notKnown } }];`;

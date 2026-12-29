@@ -178,13 +178,17 @@ function main(workbook: ExcelScript.Workbook): string {
 
 The pages **Connect your Google Sheet** and **Connect your Excel workbook** write a whole n8n workflow for you. An Owner or Admin opens them from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**. You need n8n: n8n Cloud or your company's own, where IT sets up the Google or Microsoft sign-in once.
 
-1. Drop a copy of the file on the page (for Google Sheets: **File**, **Download**, **Microsoft Excel (.xlsx)**). It is read in your browser only. Click the numbers you want; each takes its name from its row, and you can change it. Where the first row holds months or dates, the whole row's history comes along.
-2. Paste the link of the real file, from Google Sheets, Excel, OneDrive or SharePoint.
+The workflow reads one tab of your file, named `Ziffr`, and sends what stands there. Write it as columns `Name`, `Period`, `Value`, or as a table with the names down the first column and the periods across the first row. Each name is the Metric's name in Ziffr. A name Ziffr does not know, or one that two of the Metrics share, is listed in the n8n run and not sent; no Metric is created. This tab is not the `Ziffr` tab of the script below, which lists cell addresses.
+
+1. On the page, tick the numbers to send. Those of your last import from a `Ziffr` tab are ticked for you.
+2. Paste the link of the file, from Google Sheets, Excel, OneDrive, SharePoint or Teams.
 3. Press **Download my workflow** and follow the steps on the page.
+
+For a file in SharePoint or Teams, n8n needs a **Microsoft OAuth2 API** sign-in with the Scope the page shows. IT provides its Client ID and Client Secret and may have to approve it.
 
 The file holds your Feed Key, so keep it to yourself. The key can only send these numbers, and you can [revoke it](feeds.md) on the Feed.
 
-You can also build the same workflow from a Feed's page: choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). Neither way needs a `Ziffr` tab.
+You can also build the same workflow from a Feed's page: choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). That way needs no `Ziffr` tab.
 
 ## What happens to a number
 
