@@ -117,7 +117,7 @@ A Note Widget, a Widget with more than twelve Metrics and a deck of 40 slides ar
 | **Cover** | The deck's name, the period and an agenda from the headlines. |
 | **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
 | **Chart** | One or two Metrics as [columns or a line](#how-a-chart-is-drawn), with the target. |
-| **Table** | Every figure: latest period, the one before, change, trend and whether on target. **What is behind it** shows notes instead of the trend. |
+| **Table** | Every figure: latest period, the one before, change, trend and whether on target. **What is behind it** shows notes. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
 | **Bridge** | The change since the period before, a step for each part. |
 | **Mosaic** | Columns as wide as their share, cut into parts. |

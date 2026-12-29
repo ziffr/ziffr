@@ -103,7 +103,7 @@ The link is on your clipboard. The list below shows each link's name, "Live numb
 | Who can read | Anyone with the link, without signing in, until it ends. |
 | Frozen numbers | Take and show a Snapshot, then pick it under **Shows**. |
 | Names | Off by default. Owners, Submitters, authors and Snapshot people are left out; a name in a title or introduction reads "Someone". **Show names** and **Hide names** change an existing link from the next time it is opened. |
-| Notes | Off by default; change it with **Show notes** or **Hide notes**. |
+| Notes | Off by default. |
 | Revoking | **Revoke** ends a link at once. Ended and revoked links are crossed out. |
 | Trial | A link ends no later than the trial's last day, and keeps that date if you subscribe. |
 | Contents of a live link | Only what the dashboard held when you made it. Later Widgets and Metrics stay out. A Widget with a Metric you can no longer see is left out whole. |
@@ -125,7 +125,7 @@ Search engines are asked not to list these pages. A deck made by Ziffr opens as 
 
 ## Snapshots
 
-A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. It keeps notes too, marked **changed since** if edited later. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
+A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. It keeps notes too. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
 
 ### Taking a Snapshot
 
