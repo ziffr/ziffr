@@ -6,8 +6,8 @@ import { useId, useState } from "react";
 import { Heart, SlidersHorizontal, Star, X } from "lucide-react";
 import { BUSINESS_FUNCTION_LABELS } from "@ziffr/pack/business-functions";
 import { CONTAINS_LABELS } from "@ziffr/pack/classify";
-import { CLASSIFYING_LABELS } from "@ziffr/pack/audience";
-import { filterKits, kitGroups, sortsFor, UNCLASSIFIED, type BrowseKit, type KitFilter, type KitGroup, type KitSort } from "@ziffr/core/kit-browse";
+import { CLASSIFYING_LABELS, type ClassifyingPart } from "@ziffr/pack/audience";
+import { filterKits, KIT_GROUPS, kitGroups, sortsFor, UNCLASSIFIED, type BrowseKit, type KitFilter, type KitGroup, type KitSort } from "@ziffr/core/kit-browse";
 import { INDUSTRY_LABEL, SEGMENT_LABEL } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -16,14 +16,12 @@ import { cn } from "@/lib/utils";
 
 const TITLES: Record<KitGroup, string> = {
   createdBy: "Created by", functions: CLASSIFYING_LABELS.functions, contains: "Contains", worksWith: "Works with", price: "Price",
-  industries: CLASSIFYING_LABELS.industries, employeeBands: CLASSIFYING_LABELS.employeeBands, segments: CLASSIFYING_LABELS.segments,
+  industries: CLASSIFYING_LABELS.industries,
 };
-// The order of the Marketplace's filter column.
-const ORDERED: KitGroup[] = ["functions", "worksWith", "createdBy", "price", "contains", "industries", "employeeBands", "segments"];
 const AUTHORS: Record<string, string> = { ziffr: "From Ziffr", partner: "Partner", community: "Community" };
 
-/** What a filter value is called on screen. */
-export function valueLabel(group: KitGroup, value: string): string {
+/** What a filter value is called on screen; also the values of every classifying question of the publish step. */
+export function valueLabel(group: KitGroup | ClassifyingPart, value: string): string {
   if (value === UNCLASSIFIED) return "Unclassified";
   if (group === "createdBy") return AUTHORS[value] ?? value;
   if (group === "price") return value === "paid" ? "Paid" : "Free";
@@ -49,7 +47,7 @@ function Column({ kits, filter, setFilter }: { kits: readonly BrowseKit[]; filte
   };
   return (
     <>
-      {kitGroups(kits, filter).filter((g) => g.options.length).sort((a, b) => ORDERED.indexOf(a.group) - ORDERED.indexOf(b.group)).map(({ group, options, more }) => {
+      {kitGroups(kits, filter).filter((g) => g.options.length).map(({ group, options, more }) => {
         const all = open.includes(group);
         return (
           <fieldset key={group} className="min-w-0">
@@ -103,7 +101,7 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
       </div>
       {n > 0 && (
         <ul aria-label="Chosen filters" className="flex flex-wrap gap-2">
-          {ORDERED.flatMap((group) => (filter[group] ?? []).map((value) => (
+          {KIT_GROUPS.flatMap((group) => (filter[group] ?? []).map((value) => (
             <li key={`${group}:${value}`} className="min-w-0">
               <Button type="button" variant="outline" className="h-auto min-h-11 max-w-full rounded-full whitespace-normal [overflow-wrap:anywhere] lg:min-h-9 pointer-coarse:min-h-11" onClick={() => setFilter({ ...filter, [group]: filter[group]!.filter((v) => v !== value) })}>
                 {valueLabel(group, value)} <X aria-hidden /><span className="sr-only">: remove this filter</span>

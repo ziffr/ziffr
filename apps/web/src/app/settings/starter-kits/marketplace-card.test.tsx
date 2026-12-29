@@ -32,7 +32,7 @@ describe("a Marketplace Starter Kit's card", () => {
     expect(host.querySelector("a")!.getAttribute("href")).toBe("/settings/starter-kits/kit/someone/forecast?q=Forecast");
     expect(host.querySelector("a")!.className).toContain("after:inset-0");
     for (const img of host.querySelectorAll("img")) expect(img.getAttribute("src")).toMatch(/^\/api\/marketplace\/picture\?path=%2Fpacks/);
-    expect(host.querySelectorAll("img")).toHaveLength(2);
+    expect(host.querySelectorAll("img")).toHaveLength(1);
   });
 
   it("marks Ziffr and partners, names the community, and never says version, licence or tags", () => {
@@ -43,12 +43,11 @@ describe("a Marketplace Starter Kit's card", () => {
     expect(card(listing({ id: "ziffr/forecast", author: "Ziffr" }), null)).toContain("from Ziffr");
   });
 
-  it("says the price and the rating, and no rating where the listing has none", () => {
+  it("says a price only where there is one, and leaves the rating to the page", () => {
     const html = card(listing({ partner: true, priceText: "9 EUR a month", ratingCount: 2, ratingAverage: 4.5 }), null);
-    for (const said of ["Partner", "9 EUR a month", "4.5", "2 ratings"]) expect(html).toContain(said);
-    const bare = card(listing(), null);
-    expect(bare).toContain("Free");
-    expect(bare).not.toContain("rating");
+    for (const said of ["Partner", "9 EUR a month"]) expect(html).toContain(said);
+    expect(html).not.toContain("rating");
+    expect(card(listing(), null)).not.toContain("Free");
   });
 });
 
@@ -59,7 +58,7 @@ describe("a card's picture", () => {
   it("is the screenshot, else a box of the same size with the logo, else a package icon", () => {
     expect(of(listing({ icon, screenshots: [{ path: "/packs/someone/forecast/screenshot/1" }] })).querySelector("[data-no-shot]")).toBeNull();
     const logo = of(listing({ icon })).querySelector("[data-no-shot]")!;
-    expect(logo.className).toContain("h-[140px]");
+    expect(logo.className).toContain("aspect-[16/10]");
     expect(logo.querySelector("img")!.getAttribute("src")).toContain("icon");
     const none = of(listing()).querySelector("[data-no-shot]")!;
     expect(none.querySelector("img")).toBeNull();

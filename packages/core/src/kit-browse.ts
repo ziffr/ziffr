@@ -2,7 +2,7 @@
 // counts and orders of the Starter Kits page, as pure functions over a list the caller was already allowed to see. Safe
 // in the browser. Nothing here reads data or grants anything: a filter only narrows the list it is given.
 // The public Marketplace site applies the same rules (spec 0140).
-import { CLASSIFYING_PARTS, EMPLOYEE_BANDS, INDUSTRIES, SEGMENTS, type ClassifyingPart, type PackAudience } from "@ziffr/pack/audience";
+import { CLASSIFYING_PARTS, INDUSTRIES, type ClassifyingPart, type PackAudience } from "@ziffr/pack/audience";
 import { CONTAINS, packContains, packWorksWith, type PackContains } from "@ziffr/pack/classify";
 import { BUSINESS_FUNCTIONS } from "@ziffr/pack/business-functions";
 import { FEED_TEMPLATE_LABELS } from "@ziffr/pack/comes-from";
@@ -82,7 +82,7 @@ export function withOfferedSystems<K extends BrowseKit>(kits: readonly K[], list
 }
 
 /** The filter groups in the order the column shows them. */
-export const KIT_GROUPS = ["createdBy", "functions", "contains", "worksWith", "price", "industries", "employeeBands", "segments"] as const;
+export const KIT_GROUPS = ["functions", "worksWith", "industries", "contains", "createdBy", "price"] as const;
 /** One of them. */
 export type KitGroup = (typeof KIT_GROUPS)[number];
 
@@ -96,9 +96,9 @@ export type KitFilter = Partial<Record<KitGroup, readonly string[]>>;
 
 const FIXED: Record<Exclude<KitGroup, "worksWith">, readonly string[]> = {
   createdBy: ["ziffr", "partner", "community"], price: ["free", "paid"], contains: CONTAINS,
-  functions: BUSINESS_FUNCTIONS, industries: INDUSTRIES, employeeBands: EMPLOYEE_BANDS, segments: SEGMENTS,
+  functions: BUSINESS_FUNCTIONS, industries: INDUSTRIES,
 };
-const classifying = (group: KitGroup): group is ClassifyingPart => (CLASSIFYING_PARTS as readonly string[]).includes(group);
+const classifying = (group: KitGroup): group is KitGroup & ClassifyingPart => (CLASSIFYING_PARTS as readonly string[]).includes(group);
 
 /** The values a kit has in a group. A kit that says “Any” has every value there is. */
 export function kitValues(kit: KitAbout & { systems?: string[] }, group: KitGroup): readonly string[] {

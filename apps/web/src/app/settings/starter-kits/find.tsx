@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
 import { FavouriteHeart, KitLayout, type Browsing } from "./browse";
 import { cardShot, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
+import { KIT_GRID } from "./card-shape";
 import { useSeen } from "./use-seen";
 
 /** The pause after the last letter typed before the Marketplace is asked. */
@@ -26,7 +27,7 @@ export const TYPING_PAUSE_MS = 350;
 /** The search words and the one tag. */
 type Choice = { q: string; tag: string };
 /** The filters the Marketplace's search takes, which it is asked where one value is ticked, so that it finds beyond its first 50. */
-const ASKED = [["functions", "function"], ["industries", "industry"], ["employeeBands", "size"], ["segments", "customer"]] as const;
+const ASKED = [["functions", "function"], ["industries", "industry"]] as const;
 const serverFilters = (filter: KitFilter) => Object.fromEntries(ASKED.flatMap(([group, key]) => (filter[group]?.length === 1 && filter[group][0] !== "unclassified" ? [[key, filter[group][0]!]] : [])));
 
 /** What came back for one question: the Marketplace's answer, or why Ziffr could not ask. */
@@ -168,7 +169,7 @@ export function FindPacks({ first, installed, updatable = [], tab, favourites, o
         )}
         {visible.length > 0 && !(failed && "found" in failed) && (
           <div className="@container" ref={watch}>
-            <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4">
+            <ul aria-label="Starter Kits" className={KIT_GRID}>
               {visible.map((k) => (
                 <MarketplacePackCard key={k.id} listing={k.listing} kit={k} line={lines[k.id]} because={tab === "all" && !searching ? because.get(k.id) : undefined}
                   drawing={drawings[drawingName(k.listing)]} installed={k.installed} update={updatable.includes(k.id)}

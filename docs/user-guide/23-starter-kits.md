@@ -30,9 +30,9 @@ Owners and Admins are also led here from empty pages: an empty Dashboards, Metri
 
 ## Browse Starter Kits
 
-Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box with its logo, else a package icon, or the Ziffr mark for Ziffr's own kits), its logo, its name, who made it (with a check mark for Ziffr and partners), one sentence, whether it is free or what it costs, its rating, and whether it is installed or has an update. What it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
+Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or the Ziffr mark for Ziffr's own kits), its name, who made it (with a check mark for Ziffr and partners), one line, its price only where it is not free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
 
-Filter with the column on the left (on a phone, **Filter**): **Contains**, **Created by** (From Ziffr, Partner, Community), **Business function**, **Works with**, **Price**, **Industry**, **Company size** and **Kind of customer**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
+Filter with the column on the left (on a phone, **Filter**): **Business function**, **Works with**, **Industry**, **Contains**, **Created by** (From Ziffr, Partner, Community) and **Price**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
 
 A Starter Kit from the Marketplace shows Partner and its date only where the Marketplace says them. **Works with** in the filter column offers systems Ziffr has an Automation Template for, and systems that at least two publishers name.
 
@@ -90,7 +90,7 @@ The preview says which limit is too small before you answer anything, for exampl
 
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
-**Later,** on the installed Starter Kit (its card's main button, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
+**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
 
 ### To finish, do this
 
@@ -123,7 +123,7 @@ It fills the Metrics your set-ups made, a few at a time, and says how far it is.
 
 While the Marketplace connection is off, **All** lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
 
-1. Look at a card: its name, one sentence, a small picture of its first dashboard and first slide, some of its Metrics (not on a phone) and how many Metrics, dashboards, decks and Workflows it brings.
+1. Look at a card: a small picture of its first dashboard and first slide, its name and one line. **What's inside** says how many Metrics, dashboards, decks and Workflows it brings.
 2. Open **What's inside** for the full description, the other counts, the version and whether only an Owner can install it.
 3. Choose **Use this Starter Kit** to see it and [set it up](#use-this-starter-kit). **Finish later** leads back and installs nothing.
 
@@ -199,9 +199,9 @@ The Starter Kit is installed whole or not at all, and the Audit Log records it. 
 
 ## The installed Starter Kits
 
-Open **Installed**. Each Starter Kit is a card, as on **All**: its picture or logo, name, publisher and mark, one sentence, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
+Open **Installed**. Each Starter Kit is a card, as on **All**: its picture or logo, name, publisher and mark, one line, **Installed**, the version and **Update available** when a newer one waits. A file the Marketplace did not check says **Uploaded file, not checked by the Marketplace**. **Favourites** and **Made by us** show the same cards, and a Starter Kit of several Workspaces has a card too.
 
-1. Press the card's main button: **Set it up**, **Finish setting up** or **Open dashboard** for Owners and Admins; otherwise **Read its guide** (or **What it needs**), or **What it added**.
+1. Press the card's main link: **Set it up**, **Finish setting up** or **Open dashboard** for Owners and Admins; otherwise **Read its guide** (or **What it needs**), or **What it added**.
 2. Click anywhere else on the card to open the Starter Kit's page, which holds everything else. For an Owner or Admin, a Starter Kit from the Marketplace opens the same [page as from **All**](#from-the-marketplace), with these actions on it.
 
 | On its page | What it does |
@@ -424,7 +424,7 @@ Both choices are needed to publish. Changing the size, contents, guide, question
 
 Publishing puts your Starter Kit on the Marketplace. It works while the [Marketplace connection](#from-the-marketplace) is on, for your own drafts, not in the demo or a Nordwind Workspace. Have your email inbox and an authenticator app ready. It takes about 3 minutes.
 
-**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; people [filter](#browse-starter-kits) by them. Until then the step says so and the publish button stays off.
+**Whom it is for** is at the top of the Publish step. For **Business Function**, **Industry**, **Company size** and **Kind of customer**, tick one or more values or **Any**, then **Save**. All four need an answer; in the app people [filter](#browse-starter-kits) by Business function and Industry. Until then the step says so and the publish button stays off.
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.

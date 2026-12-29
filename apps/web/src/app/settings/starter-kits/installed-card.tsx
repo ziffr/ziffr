@@ -1,6 +1,7 @@
 "use client";
-// An installed Starter Kit as a card (specs 0072 and 0143; GLOSSARY: Starter Kit, Marketplace): picture or logo, name,
-// publisher and mark, three lines, its state and one main action. The card leads to the kit's own page, which holds
+// An installed Starter Kit as a card (specs 0072 and 0143; GLOSSARY: Starter Kit, Marketplace), shaped like the
+// Marketplace's (marketplace-card.tsx): picture or logo, name, publisher and mark, one line, its state and one main
+// action. The card leads to the kit's own page, which holds
 // everything else. The mark and the logo are decided by where Ziffr got the kit (`about.author`, `packVoucher`), never
 // by what a file says about itself.
 import Link from "next/link";
@@ -16,18 +17,15 @@ import { Wordmark } from "@/components/wordmark";
 import { cn } from "@/lib/utils";
 import { waysOf } from "./after-set-up";
 import type { ShownPack } from "./installed";
-import { CARD_LIT, CardCover, cardShot, InstalledMark, NoShot, PublisherName } from "./marketplace-card";
+import { CardCover, cardShot, CardTitle, InstalledMark, NoShot, PublisherName } from "./marketplace-card";
+import { KIT_CARD } from "./card-shape";
 import { PICTURE_GROUND } from "./pack-logo";
-
-/** The grid of cards, the same as the Marketplace's list. */
-export const KIT_GRID = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4";
 
 /** Where an installed kit's own page is. */
 const installedKitPath = (installId: number) => `/settings/starter-kits/installed/${installId}`;
 
-const CARD = "stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm";
 // Above the card's stretched link, so that it can be pressed.
-const ACTION = "relative z-20 h-auto min-h-11 max-w-full whitespace-normal text-center";
+const ACTION = "relative z-20 h-auto min-h-11 max-w-full self-start px-0 whitespace-normal";
 
 type Props = {
   pack: ShownPack;
@@ -59,33 +57,24 @@ export function InstalledCard({ pack: p, manages, card, update, withdrawn, listi
   const main = manages ? waysOf(p.id, setsUp(p.added.map((a) => a.kind)), card)[0] : undefined;
   const unchecked = p.source === "upload" && !p.signed;
   return (
-    <li className={cn(CARD, CARD_LIT)}>
+    <li className={KIT_CARD}>
       <CardCover shot={listing && cardShot(listing)?.path} logo={installedLogo(p)} />
-      <div className="flex items-start gap-2.5 px-4 pt-3.5 pb-0.5">
-        <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-          <h3 className="text-base leading-snug font-semibold">
-            <Link href={installedKitPath(p.id)} className="after:absolute after:inset-0 after:z-10">{p.name}</Link>
-          </h3>
-          <p className="text-[0.8125rem] text-muted-foreground">
-            {unchecked ? `by ${p.author}` : <PublisherName listing={{ author: p.author }} kit={p.about} />}
-          </p>
-        </div>
-        {heart && <span className="relative z-20 -mt-2 -mr-3">{heart}</span>}
+      <CardTitle name={p.name} href={installedKitPath(p.id)} heart={heart} />
+      <p className="mt-0.5 text-[0.8125rem] text-muted-foreground [overflow-wrap:anywhere]">
+        {unchecked ? `by ${p.author}` : <PublisherName listing={{ author: p.author }} kit={p.about} />}
+      </p>
+      <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{p.summary}</p>
+      {unchecked && <p className="mt-1 text-xs">Uploaded file, not checked by the Marketplace</p>}
+      {withdrawn && <p className="mt-1 flex items-center gap-1.5 text-xs"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />Withdrawn from the Marketplace</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+        <InstalledMark />
+        <span className="fig text-xs text-muted-foreground">version {p.version}</span>
+        {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update available</span>}
       </div>
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-2 pb-3.5">
-        <p className="line-clamp-3 text-muted-foreground [overflow-wrap:anywhere]">{p.summary}</p>
-        {unchecked && <p className="text-xs">Uploaded file, not checked by the Marketplace</p>}
-        {withdrawn && <p className="flex items-center gap-1.5 text-xs"><TriangleAlert aria-hidden className="size-3.5 shrink-0" />Withdrawn from the Marketplace</p>}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2">
-          <InstalledMark />
-          <span className="fig text-xs text-muted-foreground">version {p.version}</span>
-          {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update available</span>}
-        </div>
-        {/* A plain link: the screens are drawn without the app around them, so each is loaded anew. */}
-        {main ? <a href={main[0]} className={buttonVariants({ variant: "outline", className: ACTION })}>{main[1]}<span className="sr-only">: {p.name}</span></a>
-          : p.help ? <div className="relative z-20 [&>button]:mt-0 [&>button]:min-h-11 [&>button]:w-full"><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>
-            : <Link href={installedKitPath(p.id)} className={buttonVariants({ variant: "outline", className: ACTION })}>What it added<span className="sr-only">: {p.name}</span></Link>}
-      </div>
+      {/* A plain link: the screens are drawn without the app around them, so each is loaded anew. */}
+      {main ? <a href={main[0]} className={cn(buttonVariants({ variant: "link" }), ACTION)}>{main[1]}<span className="sr-only">: {p.name}</span></a>
+        : p.help ? <div className="relative z-20 self-start [&>button]:mt-0 [&>button]:min-h-11 [&>button]:border-0 [&>button]:bg-transparent [&>button]:px-0 [&>button]:text-primary [&>button]:shadow-none"><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>
+          : <Link href={installedKitPath(p.id)} className={cn(buttonVariants({ variant: "link" }), ACTION)}>What it added<span className="sr-only">: {p.name}</span></Link>}
     </li>
   );
 }
@@ -95,14 +84,12 @@ export function SolutionCard({ solution: s }: { solution: InstalledSolution }) {
   const href = `/settings/starter-kits/installed/s${s.id}`;
   const count = s.workspaces.length + s.others;
   return (
-    <li className={cn(CARD, CARD_LIT)}>
+    <li className={KIT_CARD}>
       <CardCover logo={null} />
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-3.5 pb-3.5 [overflow-wrap:anywhere]">
-        <h3 className="text-base leading-snug font-semibold"><Link href={href} className="after:absolute after:inset-0 after:z-10">{s.name}</Link></h3>
-        <p className="text-muted-foreground">{count} {count === 1 ? "Workspace" : "Workspaces"}</p>
-        <div className="mt-auto flex flex-wrap items-center gap-2 pt-2"><InstalledMark /><span className="fig text-xs text-muted-foreground">version {s.version}</span></div>
-        <Link href={href} className={buttonVariants({ variant: "outline", className: ACTION })}>Manage<span className="sr-only">: {s.name}</span></Link>
-      </div>
+      <CardTitle name={s.name} href={href} />
+      <p className="mt-0.5 text-[0.8125rem] text-muted-foreground">{count} {count === 1 ? "Workspace" : "Workspaces"}</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2"><InstalledMark /><span className="fig text-xs text-muted-foreground">version {s.version}</span></div>
+      <Link href={href} className={cn(buttonVariants({ variant: "link" }), ACTION)}>Manage<span className="sr-only">: {s.name}</span></Link>
     </li>
   );
 }

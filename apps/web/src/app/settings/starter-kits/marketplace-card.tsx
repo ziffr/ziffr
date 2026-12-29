@@ -1,9 +1,10 @@
 "use client";
 // A Marketplace Starter Kit as a card (specs 0072, 0140 and 0143; GLOSSARY: Marketplace, Starter Kit, New creator,
-// Sample Data), looking as on the Marketplace: screenshot, logo, name, publisher with its mark, three lines, rating and
-// price, and whether the Workspace has it. A kit without a screenshot shows a quiet box of the same size with its
-// logo, else a package icon (Ziffr's mark only for Ziffr's kits). The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
-// come from this server, never from the Marketplace's address.
+// Sample Data), looking as on the Marketplace: no box; the screenshot with a thin border, name, publisher with its mark,
+// one line, the price only where there is one, and whether the Workspace has it. A kit without a screenshot shows a
+// quiet box of the same shape with its logo, else a package icon (Ziffr's mark only for Ziffr's kits). The card leads
+// to the kit's page. The listing is not signed: all of it is shown as text, and its pictures come from this server,
+// never from the Marketplace's address. Every other card of the Starter Kits page takes its shape from here.
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -19,6 +20,7 @@ import { unwrap } from "@/lib/action-error";
 import { Wordmark } from "@/components/wordmark";
 import { useBoxSize } from "@/views/use-box-size";
 import { cn } from "@/lib/utils";
+import { KIT_CARD, KIT_COVER } from "./card-shape";
 
 /** Where this server serves a picture a listing names. */
 const pictureUrl = (path: string) => `/api/marketplace/picture?path=${encodeURIComponent(path)}`;
@@ -135,14 +137,27 @@ export function NoShot({ logo, className }: { logo: React.ReactNode; className?:
 
 /** What a card shows at its top: the screenshot, else the box in its place. */
 export function CardCover({ shot, logo }: { shot?: string; logo: React.ReactNode }) {
-  return <ListedPicture path={shot} alt="" className="h-[140px] w-full border-b border-border bg-muted object-cover object-left-top" fallback={<NoShot logo={logo} className="h-[140px] border-b border-border" />} />;
+  return (
+    <ListedPicture path={shot} alt="" className={cn(KIT_COVER, "object-cover object-left-top")} fallback={
+      <div className="relative">
+        <NoShot logo={logo} className={KIT_COVER} />
+        <p className="absolute inset-x-0 bottom-2 text-center text-xs text-muted-foreground">No screenshot</p>
+      </div>
+    } />
+  );
 }
 
-// How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
-// shifts under a press loses the click). `.stock` is unlayered CSS and sets box-shadow itself, hence the `!`.
-export const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,outline-color] duration-[var(--dur-short)] motion-reduce:transition-none "
-  + "hover:outline-primary/60 hover:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]! "
-  + "has-focus-visible:outline-primary/60 has-focus-visible:[box-shadow:var(--card-edge,0_0_0_1px_var(--border)),var(--shadow-card),var(--shadow-card)]!";
+/** A card's name, the way to its page, and its heart. */
+export function CardTitle({ name, href, heart }: { name: string; /** The card's one link; left out where the card has none. */ href?: string; heart?: React.ReactNode }) {
+  return (
+    <div className="flex items-start gap-2 pt-2.5">
+      <h3 className="min-w-0 flex-1 text-[0.9375rem] leading-snug font-semibold [overflow-wrap:anywhere]">
+        {href ? <Link href={href} className="after:absolute after:inset-0 after:z-10 focus-visible:outline-none">{name}</Link> : name}
+      </h3>
+      {heart && <span className="relative z-20 -my-3 -mr-3">{heart}</span>}
+    </div>
+  );
+}
 
 /** The mark on a card of a Pack the Workspace has. */
 export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
@@ -165,33 +180,24 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
   const shot = cardShot(l);
   const none = kit.author === "ziffr" ? <Wordmark markOnly className="size-12 opacity-35 grayscale" /> : <NoLogo />;
   const logo = l.icon ? <ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} fallback={none} /> : none;
+  const price = l.priceText ?? (kit.priced ? "Paid" : null);
   return (
-    <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
+    <li data-kit={drawingName(l)} className={KIT_CARD}>
       <CardCover shot={shot?.path} logo={logo} />
-      <div className="flex items-start gap-2.5 px-4 pt-3.5 pb-0.5">
-        {l.icon && shot && <ListedPicture path={l.icon} alt="" className={cn("size-10 shrink-0 rounded-lg border border-border object-contain p-1", PICTURE_GROUND)} />}
-        <div className="min-w-0 flex-1">
-          <h3 className="text-base leading-snug font-semibold [overflow-wrap:anywhere]">
-            {/* The card's one link, stretched over all of it. */}
-            <Link href={kitPagePath(l)} className="after:absolute after:inset-0 after:z-10">{l.name}</Link>
-          </h3>
-          <p className="text-[0.8125rem] text-muted-foreground"><PublisherName listing={l} kit={kit} /></p>
+      <CardTitle name={l.name} href={kitPagePath(l)} heart={heart} />
+      <p className="mt-0.5 text-[0.8125rem] text-muted-foreground [overflow-wrap:anywhere]">
+        <PublisherName listing={l} kit={kit} />
+        {l.newCreator && " · New creator"}
+      </p>
+      <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
+      {because && <p className="mt-0.5 truncate text-xs text-muted-foreground">Suggested: matches {because}</p>}
+      {(price || installed || update) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-2">
+          {price && <p className="font-[550] [overflow-wrap:anywhere]">{price}</p>}
+          {installed && <InstalledMark />}
+          {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update</span>}
         </div>
-        {heart && <span className="-mt-2 -mr-3">{heart}</span>}
-      </div>
-      <div className="flex flex-1 flex-col gap-1.5 px-4 pt-2 pb-3.5">
-        <p className="line-clamp-3 text-muted-foreground [overflow-wrap:anywhere]">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
-        {because && <p className="text-xs text-muted-foreground">Suggested: matches {because}</p>}
-        <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 pt-2">
-          <p className="font-[550] [overflow-wrap:anywhere]">{l.priceText ?? (kit.priced ? "Paid" : "Free")}</p>
-          <p className="text-xs text-muted-foreground"><RatingWords listing={l} /></p>
-          {l.newCreator && <span className="rounded-full border border-input px-2 py-0.5 text-xs">New creator</span>}
-          <span className="ml-auto flex items-center gap-1">
-            {installed && <InstalledMark />}
-            {update && <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Update</span>}
-          </span>
-        </div>
-      </div>
+      )}
     </li>
   );
 }
