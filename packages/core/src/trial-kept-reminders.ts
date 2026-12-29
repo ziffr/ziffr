@@ -58,6 +58,13 @@ async function factsOf(w: Claimed, owner: string, settings: Settings): Promise<K
   };
 }
 
+/** The Owner's notice for a kept trial that ends now (an Installation Admin ends it): the last day's words, which say too
+ * when there is no room to open the Workspace. Null when none is due (see factsOf). */
+export async function keptTrialEndNotice(w: Claimed, owner: string, settings: Settings): Promise<{ subject: string; text: string; link: string } | null> {
+  const facts = await factsOf(w, owner, settings);
+  return facts && { ...keptTrialEndsWords(facts, true), link: "/settings/plan" };
+}
+
 /** Emails the Owners of kept trials that end within three days or within a day, once each. The Workspaces of one trial
  * share its end, so its Owner gets one email, not one per Workspace. Returns how many were sent. */
 export async function remindKeptTrials(settings: Settings, now = new Date()): Promise<number> {

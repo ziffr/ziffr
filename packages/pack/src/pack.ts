@@ -86,7 +86,7 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
-  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3", bytes: METRIC_FILE_LIMITS.bytes,
+  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5", bytes: METRIC_FILE_LIMITS.bytes,
     // A Rating (spec 0122) is not part of a Pack: the catalog holds no kind or Scale, so it would arrive as a Number.
     check: (v: unknown, l: Map<string, number>): FormatCheck<MetricFile> => {
       const r = checkMetricFileValue(v, l);

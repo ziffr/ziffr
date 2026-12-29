@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
-import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
+import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_5_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
 import { THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
 import { EXAMPLE as VIEW, WITH_RECIPE } from "./view-design.test";
@@ -259,6 +259,7 @@ describe("the published schemas", () => {
     ["docs/reference/metric-2.schema.json", METRIC_FILE_2_SCHEMA],
     ["docs/reference/metric-3.schema.json", METRIC_FILE_3_SCHEMA],
     ["docs/reference/metric-4.schema.json", METRIC_FILE_4_SCHEMA],
+    ["docs/reference/metric-5.schema.json", METRIC_FILE_5_SCHEMA],
     ["docs/reference/dashboard-template.schema.json", DASHBOARD_TEMPLATE_SCHEMA],
     ["docs/reference/theme.schema.json", THEME_FILE_SCHEMA],
     ["docs/reference/theme-2.schema.json", THEME_FILE_2_SCHEMA],

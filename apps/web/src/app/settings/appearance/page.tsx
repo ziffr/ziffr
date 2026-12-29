@@ -44,7 +44,7 @@ export default async function AppearancePage({ searchParams }: { searchParams: P
             body: <AppEditor looks={offers.looks} choice={offers.choice} mayEdit={offers.mayEditWorkspace} demo={demo} theme={data.themes.find((t) => t.is_default) ?? null} mayEditTheme={data.canEditThemes} workspaceName={name} />,
           } : undefined,
           content: {
-            changes: "dashboards, decks, Snapshots, mails and View Links, for everyone who sees them.",
+            changes: "App Content, that is the colours, fonts and logo, of dashboards, decks, Snapshots (saved copies), mails and View Links (links for people without an account), for everyone who sees them.",
             body: shown
               ? <div id="app-content"><ThemesScreen data={data} current={shown} standardKey={std?.key ?? null} workspaceName={name} /></div>
               : <p className="text-sm text-muted-foreground">No App Content yet.</p>,

@@ -347,6 +347,15 @@ export async function reopenWorkspace(workspaceId: string): Promise<Result> {
   return run(async (a) => { await closing.reopenWorkspace(a, String(workspaceId ?? "")); return "The Workspace is open again."; });
 }
 
+/** Ends a running trial now. The core checks the Installation Admin, the second factor, the typed name and the trial. */
+export async function endWorkspaceTrial(workspaceId: string, typedName: string): Promise<Result> {
+  return run(async (a) => {
+    const { deletedAt, held, ownerTold } = await workspaces.endTrial(a, String(workspaceId ?? ""), String(typedName ?? ""));
+    const end = deletedAt ? `The Workspace is deleted on ${deletedAt.slice(0, 10)}.` : held ? "The Workspace is held, with no room to open it: nothing is sent or taken until there is." : "The Workspace stays.";
+    return `The trial has ended. ${end}${ownerTold ? "" : " Its Owner could not be sent a message: please tell them yourself."}`;
+  });
+}
+
 /** Gives a running trial more days. */
 export async function extendTrial(workspaceId: string, days: string): Promise<Result> {
   return run(async (a) => { const { endsAt } = await workspaces.extendTrial(a, String(workspaceId ?? ""), String(days ?? "")); return `The trial now ends on ${endsAt.slice(0, 10)}.`; });

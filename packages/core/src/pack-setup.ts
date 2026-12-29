@@ -211,7 +211,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     const e = planned.entry;
     // A Total counts the Metrics of the lines, all made before it.
     const m = entryTotal(e) ? await makeTotal(actor, planned, planned.parts!.map((x) => done.metrics.get(x)!.id)) : await createMetric(actor, {
-      name: planned.name, description: e.description, calculationNote: e.calculation_note, unit: e.unit, unitPosition: e.unit_position, format: e.format, decimals: e.decimals, period: e.period,
+      name: planned.name, description: e.description, calculationNote: e.calculation_note, askNote: e.ask_note ?? undefined, unit: e.unit, unitPosition: e.unit_position, format: e.format, decimals: e.decimals, period: e.period,
       submissionRule: e.submission_rule, polarity: e.polarity, aggregation: e.aggregation, targetMin: e.target_min, targetMax: e.target_max,
       // A Derived Metric takes no values, so no Source and no Workflow.
       // One that takes values and has no Workflow of this run may join the one ticked of what was set up before.

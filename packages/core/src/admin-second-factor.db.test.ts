@@ -6,7 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, installationEvents, StaleSecondFactor, type InstallationActor } from "./installation-admins";
-import { extendTrial } from "./installation-workspaces";
+import { endTrial, extendTrial } from "./installation-workspaces";
 import { makeUsageKey, revokeUsageKey } from "./installation-usage";
 import { confirmMailServerName } from "./mailbox-test";
 import { blockUser, unblockUser, endBlockedAccessAgain } from "./installation-users";
@@ -66,6 +66,7 @@ describe("destructive operations ask for a fresh code inside the core (spec 0084
   const nobody = "00000000-0000-4000-8000-000000000000";
   // Each runs with the actor and arguments that make it refuse for its own reasons once the code is accepted.
   const ops: [string, (actor: InstallationActor) => Promise<unknown>][] = [
+    ["endTrial", (a) => endTrial(a, nobody, "x")],
     ["extendTrial", (a) => extendTrial(a, nobody, 1)],
     ["makeUsageKey", (a) => makeUsageKey(a)],
     ["revokeUsageKey", (a) => revokeUsageKey(a)],

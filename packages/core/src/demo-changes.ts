@@ -171,6 +171,7 @@ const OUTSIDE: readonly string[] = [
   "installation-actions:addInstallationAdmin",
   "installation-actions:blockUser",
   "installation-actions:endAccessAgain",
+  "installation-actions:endWorkspaceTrial",
   "installation-actions:extendTrial",
   "server/actions:restartEngine",
   "server/actions:backUpNow",

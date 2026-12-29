@@ -312,7 +312,7 @@
         "metrics": {
           "type": "array",
           "maxItems": 50,
-          "description": "Metric Catalog entries, each a ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document under “metric”.",
+          "description": "Metric Catalog entries, each a ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5 document under “metric”.",
           "items": {
             "type": "object",
             "properties": {
@@ -439,7 +439,7 @@
               },
               "metric": {
                 "type": "object",
-                "description": "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its own schema."
+                "description": "A ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5 document, checked by its own schema."
               },
               "ask": {
                 "type": "object",
@@ -1728,7 +1728,7 @@
               "metrics": {
                 "type": "array",
                 "maxItems": 50,
-                "description": "Metric Catalog entries, each a ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document under “metric”.",
+                "description": "Metric Catalog entries, each a ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5 document under “metric”.",
                 "items": {
                   "type": "object",
                   "properties": {
@@ -1855,7 +1855,7 @@
                     },
                     "metric": {
                       "type": "object",
-                      "description": "A ziffr.metric/1, ziffr.metric/2 or ziffr.metric/3 document, checked by its own schema."
+                      "description": "A ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5 document, checked by its own schema."
                     },
                     "ask": {
                       "type": "object",

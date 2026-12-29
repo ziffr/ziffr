@@ -12,7 +12,7 @@
 // are data (ids are held in Maps, keys are refused by pattern). Nothing here runs or queries what it reads.
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type Problem, type Schema } from "./json-check.js";
 import { appText, APP_TEXT, itemKey, PLAIN, SAVED_WORDS, SLIDE_WORDS, WORDS } from "./file-text.js";
-import { checkMetricFileValue, METRIC_FILE_SCHEMA, metricFileSchema2, metricFileSchema3, metricFileSchema4, type MetricFile } from "./metric-file.js";
+import { checkMetricFileValue, METRIC_FILE_FORMAT_5, METRIC_FILE_SCHEMA, metricFileSchema2, metricFileSchema3, metricFileSchema4, metricFileSchema5, type MetricFile } from "./metric-file.js";
 import { checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_LIMITS, DASHBOARD_TEMPLATE_SCHEMA, dashboardTemplateReferences, refusedOutsidePack, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_LIMITS, DECK_TEMPLATE_SCHEMA, deckTemplateReferences, deckTemplateSchema2, deckTemplateSchema3, type DeckTemplateFile } from "./deck-template-file.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_LIMITS, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
@@ -45,8 +45,10 @@ export const WORKSPACE_EXPORT_LINEAGE_FORMAT = "ziffr.workspace-export/6";
 export const WORKSPACE_EXPORT_LOOKS_FORMAT = "ziffr.workspace-export/7";
 /** Version 8: a file that says which of its parts a priced Starter Kit made, with that kit's trial and lock (`kit` records, spec 0006). */
 export const WORKSPACE_EXPORT_KITS_FORMAT = "ziffr.workspace-export/8";
+/** Version 9: a file that holds when a Metric asks for a note, when that is not "always", or the earlier words of a Value Note (spec 0064). */
+export const WORKSPACE_EXPORT_NOTES_FORMAT = "ziffr.workspace-export/9";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
@@ -189,7 +191,7 @@ export type ValueRecord = { kind: "value"; metric: string; period: string; value
  * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
 export type OfferRecord = { kind: "offer"; direction: "made" | "received"; metric?: string; name: string; workspace: string; state: "live" | "paused" | "ended"; madeAt: string; endedAt?: string; beyondMembers?: boolean };
 /** A Value Note standing on one period of a Metric (GLOSSARY: Value Note): its words as they stand now, who wrote it as a name and when. Only for a Metric of the file. Its older versions stay behind. Version 4. */
-export type NoteRecord = { kind: "note"; metric: string; period: string; text: string; by?: string; at: string };
+export type NoteRecord = { kind: "note"; metric: string; period: string; text: string; by?: string; at: string; replaced?: boolean; history?: { text: string; by?: string; at: string }[] };
 /** A Lock (GLOSSARY: Lock): the period of a Metric takes no more values. An import locks it after its values. Version 4. */
 export type LockRecord = { kind: "lock"; metric: string; period: string };
 /** A value waiting for an Approval (GLOSSARY: Approval): the period, who is asked as a person of the file, and the words of the task. Version 4. */
@@ -300,7 +302,7 @@ const EXPORT_METRIC_SCHEMA_1: Schema = (() => {
 const EXPORT_METRIC_SCHEMA_2 = metricFileSchema2(appText(L.metricCalculationNote), EXPORT_METRIC_SCHEMA_1);
 const EXPORT_METRIC_SCHEMA_3 = metricFileSchema3(EXPORT_METRIC_SCHEMA_2);
 // /4 carries a Rating (spec 0122); an older Ziffr refuses it by the format with the words "this Ziffr reads ...".
-const EXPORT_METRIC_SCHEMAS = { v1: EXPORT_METRIC_SCHEMA_1, v2: EXPORT_METRIC_SCHEMA_2, v3: EXPORT_METRIC_SCHEMA_3, v4: metricFileSchema4(EXPORT_METRIC_SCHEMA_3) };
+const EXPORT_METRIC_SCHEMAS = { v1: EXPORT_METRIC_SCHEMA_1, v2: EXPORT_METRIC_SCHEMA_2, v3: EXPORT_METRIC_SCHEMA_3, v4: metricFileSchema4(EXPORT_METRIC_SCHEMA_3), v5: metricFileSchema5(metricFileSchema4(EXPORT_METRIC_SCHEMA_3)) };
 
 /** The label of a part that has counterparts in other Workspaces (GLOSSARY: Lineage id; spec 0136). */
 const LINEAGE: Schema = { type: "string", pattern: "^[0-9a-f]{32}$", description: "Equal labels mark parts that belong together across the Workspaces of an Organisation. It is a label, not an id: an import gives equal labels one new lineage id of its own. Left out for a part that has no counterpart." };
@@ -354,7 +356,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("metric", "A Metric: its Description, Other Names, Tags, owner and Submitters. Its values are separate records.", {
       id: id("this Metric"), lineage: LINEAGE,
       key: itemKey("the Metric's key, which a Derived Metric's formula names as {key}: lower-case letters, digits and dashes, unique in the file"),
-      metric: { type: "object", description: "A ziffr.metric/1, /2, /3 or /4 document (/4 for a Rating), checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
+      metric: { type: "object", description: "A ziffr.metric/1, /2, /3, /4 or /5 document (/4 for a Rating, /5 for a Metric that does not always ask for a note; such a file is version 9), checked by its schema with the text rules of the app instead of the Pack's: any text without control or direction characters, a description and a Calculation Note of up to 2000 characters each and Target bounds up to 10^15." },
       otherNames: { type: "array", maxItems: L.otherNames, items: { ...appText(L.otherName), minLength: 1 }, description: "The Metric's Other Names, the other words it is known by. A file with such a record is read by a Ziffr that knows Other Names." },
       tags: { type: "array", maxItems: L.tags, items: { ...appText(L.tag), minLength: 1 }, description: "The Tags put on the Metric." },
       owner: ref("the person who owns it"),
@@ -398,8 +400,10 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       endedAt: INSTANT,
       beyondMembers: { type: "boolean", description: "Whether the Offer's switch for Beyond members is on (made only)." },
     }, ["direction", "name", "workspace", "state", "madeAt"]),
-    record("note", "A Value Note standing on one period of a Metric of the file: its words now, who wrote it as a name and when. Older versions of it stay behind. A file with such a record is version 4.", {
+    record("note", "A Value Note on one period of a Metric of the file: its words now, who wrote it as a name and when, and its earlier words. A removed or deleted note never travels. A file with such a record is version 4, one with `history` or `replaced` version 9.", {
       metric: ref("the Metric"), period: PERIOD_START, text: { ...appText(L.noteText), minLength: 1, description: "The note's words, on one line." }, by: { ...appText(L.name), minLength: 1, description: "Who wrote it, as a name, never an id." }, at: INSTANT,
+      replaced: { type: "boolean", description: "The value the note was about has since been replaced: it stands in the history only." },
+      history: { type: "array", maxItems: 49, items: obj({ text: { ...appText(L.noteText), minLength: 1 }, by: { ...appText(L.name), minLength: 1 }, at: INSTANT }, ["text", "at"]), description: "The earlier words of the note, oldest first." },
     }, ["metric", "period", "text", "at"]),
     record("lock", "The period of a Metric takes no more values. An import locks it after its values. A file with such a record is version 4.", { metric: ref("the Metric"), period: PERIOD_START }, ["metric", "period"]),
     record("approval", "A value waiting for an Approval: the period, who is asked and the words of the task. A file with such a record is version 4.", {
@@ -715,6 +719,7 @@ export class WorkspaceExportChecker {
         const res = sound ? checkMetricFileValue(ratingOneEnd(r.metric), undefined, EXPORT_METRIC_SCHEMAS) : undefined;
         if (res) merge("metric", res);
         const m = res && res.ok ? res.value : (r.metric as MetricFile);
+        if (m.format === METRIC_FILE_FORMAT_5 && !formatFrom(this.header?.format, WORKSPACE_EXPORT_NOTES_FORMAT)) at("metric", `A file with a ${METRIC_FILE_FORMAT_5} Metric is ${WORKSPACE_EXPORT_NOTES_FORMAT}, and its header says so.`);
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
         this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined, rating: m.kind === "rating" }, formula: m.formula, line: this.n });
         if (r.owner !== undefined) known("person", r.owner, "owner");
@@ -854,6 +859,8 @@ export class WorkspaceExportChecker {
       case "note":
         periodOf(r.metric, r.period, "period");
         instant(r.at, "at");
+        r.history?.forEach((h, i) => instant(h.at, `history[${i}].at`));
+        if ((r.history || r.replaced !== undefined) && !formatFrom(this.header?.format, WORKSPACE_EXPORT_NOTES_FORMAT)) at("kind", `A file with a note’s earlier words is ${WORKSPACE_EXPORT_NOTES_FORMAT}, and its header says so.`);
         return;
       case "lock":
         return periodOf(r.metric, r.period, "period");
