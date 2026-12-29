@@ -82,18 +82,12 @@ describe("admin sessions", () => {
     await endAdminSession(ended.id, admin.user);
     expect(await alive(ended)).toBe(false);
   });
-  it("lets an Installation Admin without a verified second factor sign themselves out, and nobody else", async () => {
-    const before = process.env.ZIFFR_ADMIN_MFA;
-    process.env.ZIFFR_ADMIN_MFA = "required";
-    try {
-      const admin = await adminWithAccount();
-      await expect(signOutEverywhere({ personId: admin.personId, assurance: null })).resolves.toBeUndefined();
-      await expect(signOutEverywhere({ personId: randomUUID(), assurance: null })).rejects.toThrow();
-    } finally {
-      if (before === undefined) delete process.env.ZIFFR_ADMIN_MFA; else process.env.ZIFFR_ADMIN_MFA = before;
-    }
+  it("lets an Installation Admin sign themselves out, and nobody else", async () => {
+    const admin = await adminWithAccount();
+    await expect(signOutEverywhere({ personId: admin.personId })).resolves.toBeUndefined();
+    await expect(signOutEverywhere({ personId: randomUUID() })).rejects.toThrow();
   });
   it("refuses sign out everywhere to someone who is no Installation Admin", async () => {
-    await expect(signOutEverywhere({ personId: randomUUID(), assurance: null })).rejects.toThrow();
+    await expect(signOutEverywhere({ personId: randomUUID() })).rejects.toThrow();
   });
 });

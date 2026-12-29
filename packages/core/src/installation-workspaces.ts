@@ -129,7 +129,7 @@ const REFUSED: Record<string, string> = {
  * shortened get their own end date back as far as it allows. An ended trial is not reopened. The Workspace's Audit Log
  * and the Installation's audit record it. Answers the new end. */
 export async function extendTrial(actor: InstallationActor, workspaceId: string, days: unknown): Promise<{ endsAt: string }> {
-  const me = await actingAdmin(actor, { fresh: true });
+  const me = await actingAdmin(actor);
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   const n = typeof days === "number" ? days : typeof days === "string" && /^\d{1,3}$/.test(days.trim()) ? Number(days) : NaN;
   if (!Number.isInteger(n) || n < 1 || n > TRIAL_EXTEND_MAX_DAYS) throw new Error(REFUSED.days);
@@ -154,11 +154,11 @@ const NOT_ENDED: Record<string, string> = {
 };
 
 /** Ends a running trial now: the trial's ordinary end (spec 0040), so where trials are not kept it closes at once and is
- * deleted after the grace days. Asks for a fresh second-factor code and the Workspace's name typed. The Installation's
+ * deleted after the grace days. Asks for the Workspace's name typed. The Installation's
  * audit and the Workspace's Audit Log record it. Answers the day it is deleted (null where trials are kept), whether a kept one is held for want of room, and whether
  * its Owner's notice left. */
 export async function endTrial(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ deletedAt: string | null; held: boolean; ownerTold: boolean }> {
-  const me = await actingAdmin(actor, { fresh: true });
+  const me = await actingAdmin(actor);
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   // Fail closed: with the settings unreadable nobody knows what the end would do, so nothing is changed.
   const settings = await settingsInEffectStrict();

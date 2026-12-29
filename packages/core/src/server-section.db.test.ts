@@ -11,7 +11,6 @@ import { workspace } from "./test/db-fixtures";
 const folder = mkdtempSync(join(tmpdir(), "zs-"));
 const socket = join(folder, "portal.sock");
 const env = { ZIFFR_CONSOLE_URL: "https://server.example.com/signin/ziffr", ZIFFR_CONSOLE_SECRET: "s".repeat(32), ZIFFR_CONSOLE_SOCKET: socket };
-const assurance = (level: "aal1" | "aal2") => ({ level, hasFactor: level === "aal2", lastVerifiedAt: level === "aal2" ? new Date().toISOString() : null, signedInAt: null });
 
 let w: Awaited<ReturnType<typeof workspace>>;
 let owner: string;
@@ -47,7 +46,7 @@ afterAll(async () => {
   await w.cleanup();
 });
 
-const me = () => ({ personId: owner, assurance: assurance("aal2") });
+const me = () => ({ personId: owner });
 
 describe("server section", () => {
   it("is off unless the socket and console sign-in are both set up", async () => {
@@ -65,9 +64,8 @@ describe("server section", () => {
   });
 
   it("names nobody to the console whom Ziffr would not vouch for", async () => {
-    expect(await serverPage({ personId: member, assurance: assurance("aal2") }, "status", undefined, env)).toEqual({ refused: "not_allowed" });
-    expect(await serverPage({ personId: owner, assurance: assurance("aal1") }, "status", undefined, env)).toEqual({ refused: "second_factor" });
-    expect(await serverAction({ personId: member, assurance: assurance("aal2") }, "restart-n8n", {}, env)).toEqual({ refused: "not_allowed" });
+    expect(await serverPage({ personId: member }, "status", undefined, env)).toEqual({ refused: "not_allowed" });
+    expect(await serverAction({ personId: member }, "restart-n8n", {}, env)).toEqual({ refused: "not_allowed" });
     expect(heard).toEqual([]);
   });
 
@@ -84,6 +82,11 @@ describe("server section", () => {
     expect(heard).toEqual([]);
     reply = { status: 200, body: JSON.stringify({ notice: "backup_started" }) };
     expect(await serverAction(me(), "backup-now", {}, env)).toEqual({ notice: "backup_started" });
+  });
+
+  it("has no notice for a login code any more: an older console's word reads as a failure", async () => {
+    reply = { status: 200, body: JSON.stringify({ notice: "code_wrong" }) };
+    expect(await serverAction(me(), "backup-now", {}, env)).toEqual({ notice: "failed" });
   });
 
   it("reads who vouched for each entry of the history, and nothing else", async () => {

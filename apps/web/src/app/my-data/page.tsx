@@ -3,11 +3,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { myDataSignedInRecently } from "@ziffr/core/personal-data";
 import { AuthHeading, AuthShell } from "@/components/auth-shell";
 import { MyDataDownload } from "@/components/my-data-download";
-import { isDemo, personFor, sessionUser } from "@/lib/auth";
-import { sessionStartedAt } from "@/lib/session-start";
+import { isDemo, sessionUser } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Download my data" };
 
@@ -16,11 +14,10 @@ export default async function MyDataPage() {
   if (await isDemo()) redirect("/");
   const user = await sessionUser();
   if (!user) redirect("/login?next=%2Fmy-data");
-  const personId = await personFor(user);
   return (
     <AuthShell>
       <AuthHeading title="Download my data" />
-      <MyDataDownload signedInRecently={await myDataSignedInRecently({ personId }, { sessionStartedAt: await sessionStartedAt() })} />
+      <MyDataDownload />
       <p className="mt-6 text-sm"><Link href="/" className="inline-flex min-h-11 items-center underline">Back to Ziffr</Link></p>
     </AuthShell>
   );

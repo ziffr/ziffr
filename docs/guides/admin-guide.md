@@ -242,7 +242,6 @@ curl -H "Authorization: Bearer $ZIFFR_ACCESS_KEY" https://app.ziffr.net/api/v1/m
 | Topic | What to know |
 | --- | --- |
 | Signing in | An emailed link, or Google, Microsoft, GitHub or LinkedIn where the server offers it. See [Signing in](../user-guide/28-your-settings.md#signing-in) |
-| Second factor | A code from an authenticator app opens the Installation settings for Installation Admins. The server can require it. See [Second factor](../user-guide/29-installation-settings.md#second-factor) |
 | Encryption | Each Workspace has its own key. This is not end-to-end encryption. See [Encryption](../user-guide/25-workspace-settings.md#encryption) |
 
 ## Plans, limits and billing

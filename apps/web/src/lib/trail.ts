@@ -19,7 +19,6 @@ const WORDS: Record<string, string> = {
   "going-out": "Going out",
   "who-gets-what": "Who gets what",
   "make-room": "Make room",
-  "second-factor": "Second factor",
   "form-links": "Form links",
   "release-lists": "Release Lists",
   organisation: "Organisation",

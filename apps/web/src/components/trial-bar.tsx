@@ -43,7 +43,7 @@ export function TrialEndedForMembers({ owner, cancelled }: { owner: string | nul
 }
 
 /** What an Owner or Admin sees instead of the app once their trial has ended. */
-export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExport }: { deletedAt: string | null; cancelled?: boolean; isOwner?: boolean; only: boolean; workspaceExport?: { signedInRecently: boolean } | null }) {
+export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExport }: { deletedAt: string | null; cancelled?: boolean; isOwner?: boolean; only: boolean; workspaceExport?: boolean }) {
   return (
     <div className="mx-auto mt-16 max-w-md text-sm">
       <h1 className="text-[length:var(--text-2xl)] leading-tight">{cancelled ? "This Workspace is closed" : "This trial has ended"}</h1>
@@ -55,8 +55,8 @@ export function TrialEnded({ deletedAt, cancelled, isOwner, only, workspaceExpor
       {/* The Owner's whole Workspace as one file a Ziffr you run can import (spec 0040): the file holds every value in the clear. */}
       {workspaceExport && (
         <div className="mt-4 space-y-2">
-          <p className="text-muted-foreground">The Workspace Export holds the whole Workspace, for you to run yourself. It holds every value in the clear: keep it private.{!workspaceExport.signedInRecently && " It asks for a sign-in from the last 10 minutes."}</p>
-          <WorkspaceExportButton signedInRecently={workspaceExport.signedInRecently} />
+          <p className="text-muted-foreground">The Workspace Export holds the whole Workspace, for you to run yourself. It holds every value in the clear: keep it private.</p>
+          <WorkspaceExportButton />
         </div>
       )}
       <div className="mt-6 flex flex-wrap gap-3">

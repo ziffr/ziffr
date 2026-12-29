@@ -1,5 +1,7 @@
 # 0120: Where a Metric comes from and where it is used, as a flow
 
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
+
 **Status:** approved, 2026-12-22 (drafted 2026-12-16). The owner's answers are at the end.
 
 ## Why
