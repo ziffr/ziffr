@@ -169,7 +169,7 @@ export async function listDashboardsWithKey(actor: KeyActor, opts: { after?: num
   assertScope(actor, "dashboards:read");
   const limit = Math.min(Math.max(Math.trunc(opts.limit ?? 50) || 50, 1), 100);
   const all = (await visibleDashboards(actor.workspaceId, actor.personId))
-    .filter((d) => opts.after == null || d.id > opts.after)
+    .filter((d) => !d.archived_at && (opts.after == null || d.id > opts.after))
     .sort((a, b) => a.id - b.id);
   const items = all.slice(0, limit).map(summary);
   return { items, next: all.length > limit ? items[items.length - 1].id : null };

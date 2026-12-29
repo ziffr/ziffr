@@ -973,6 +973,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         const made = await createDashboardFromBody(actor, { name: r.dashboard.name, slots: t.slots, body: { ...t.body, fontSet: r.fontSet } }, r.dashboard.name, fills, "Imported from a Workspace Export");
         dashboards.set(r.id, made);
         await keepLineage("dashboards", workspaceId, made, salt, r.lineage);
+        if (r.archived) await db().from("dashboards").update({ archived_at: new Date().toISOString() }).eq("id", made).eq("workspace_id", workspaceId).throwOnError();
         // The importer owns every Metric of the file here, so the same checks as a set chosen by hand pass.
         if (r.metricSet) await saveMetricSet(actor, made, r.metricSet.map((l) => metrics.need(l).id));
         return bump("dashboards");
@@ -994,6 +995,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         await db().from("decks").update({ document: { importSeed: { template: tpl.id, fills } } }).eq("id", deckId).eq("workspace_id", workspaceId);
         decks.set(r.id, deckId);
         await keepLineage("decks", workspaceId, deckId, salt, r.lineage);
+        if (r.archived) await db().from("decks").update({ archived_at: new Date().toISOString() }).eq("id", deckId).eq("workspace_id", workspaceId).throwOnError();
         return bump("decks");
       }
       case "workflow": {

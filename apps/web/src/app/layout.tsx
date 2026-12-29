@@ -198,7 +198,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     pinnedDashboardsOnce(actor),
     // The Dashboards item opens the Main dashboard directly (no redirect round trip): the same rule as /dashboards, the
     // chosen one while the core's own list still holds it. The demo keeps the redirect (its Home is the visit's own).
-    demo ? null : Promise.all([switchableDashboardsOnce(actor), chosenHomeIdOnce(actor)]).then(([list, chosen]) => (list.some((d) => d.id === chosen) ? `/dashboards/${chosen}` : null), () => null),
+    demo ? null : Promise.all([switchableDashboardsOnce(actor), chosenHomeIdOnce(actor)]).then(([list, chosen]) => (list.some((d) => d.id === chosen && !d.archived_at) ? `/dashboards/${chosen}` : null), () => null),
     demo ? whatThisZiffrOffers().then((o) => Boolean(o.trial)) : false,
     activeInstallationAnnouncements({ demo }),
     activeWorkspaceAnnouncements(actor),

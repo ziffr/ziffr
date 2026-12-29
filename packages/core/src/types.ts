@@ -244,6 +244,8 @@ export type ThreadMessage = {
 /** A dashboard, or a story kept as one (kind "story", spec 0010): its widgets are then its Findings, read in order. */
 export type Dashboard = {
   id: number; name: string; owner_id: string; theme_id: number | null; intro: string;
+  /** Set while the dashboard is archived: lists leave it out; it opens as before (GLOSSARY: Archived Dashboard). */
+  archived_at?: string | null;
   /** The key of the dashboard's own Font Set; empty means none is picked (GLOSSARY: Font Set). */
   font_set?: string | null;
   /** Takes a Snapshot of every week, month, quarter, half-year or year by itself (specs 0013, 0020); null for only by hand. */

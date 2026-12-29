@@ -609,6 +609,10 @@
             "description": "the label of the Metrics of the dashboard's Metric Set, in order; left out, none. A file with this field is read by a Ziffr that knows Metric Sets of this file, listed before this record: a label of up to 64 letters, digits, dashes and underscores, standing for one record of this file only"
           },
           "description": "The labels of the Metrics of the dashboard's Metric Set, in order; left out, none. A file with this field is read by a Ziffr that knows Metric Sets."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "The dashboard is archived: left out of lists and pickers, and brought back at any time. Left out when it is not. A file with this field is read by a Ziffr that knows archived dashboards and decks."
         }
       },
       "required": [
@@ -668,6 +672,10 @@
           "maxLength": 40,
           "pattern": "^[a-z][a-z0-9-]{0,39}$",
           "description": "The deck's own Font Set, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "The deck is archived: left out of lists and pickers, and brought back at any time. Left out when it is not. A file with this field is read by a Ziffr that knows archived dashboards and decks."
         }
       },
       "required": [

@@ -11,7 +11,7 @@ import { currentActor } from "@/lib/viewer";
 /** Revokes the View Links among the ticked rows; answers one result per id. */
 export async function revokeTickedLinks(ids: number[]): Promise<ContentBulkAnswer | { error: string }> {
   return attempt(async () => {
-    const r = await bulkContentAction(await currentActor(), { action: "revoke_view_links", ids });
+    const r = await bulkContentAction(await currentActor(), { ids });
     revalidatePath("/content");
     return r;
   });

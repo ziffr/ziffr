@@ -339,5 +339,6 @@ export async function withoutSnapshotAudience<W extends { owner_id?: unknown; co
 /** The dashboards the actor may open, for a Send Snapshot step's editor: its name, and whether they may pick it (they own or
  * edit it; the server still checks that they see every Metric on it, when the step is saved and when it runs). */
 export async function snapshotDashboardChoices(actor: Pick<Actor, "workspaceId" | "personId">): Promise<{ id: number; name: string; pick: boolean }[]> {
-  return (await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => ({ id: d.id, name: String(d.name), pick: d.role === "owner" || d.role === "editor" }));
+  // An archived one keeps its name for a step that already sends it, and cannot be picked anew.
+  return (await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => ({ id: d.id, name: String(d.name), pick: !d.archived_at && (d.role === "owner" || d.role === "editor") }));
 }
