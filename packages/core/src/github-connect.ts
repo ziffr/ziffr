@@ -68,7 +68,7 @@ export function parseRepository(input: unknown): string | null {
 }
 
 /** This Ziffr's address, when it is one a workflow file can carry: https only, as the file sends the Feed Key there. */
-async function address(): Promise<string | null> {
+export async function httpsAddress(): Promise<string | null> {
   const set = (await settingsInEffect()).ZIFFR_SITE_URL;
   try {
     const url = new URL(String(set ?? ""));
@@ -213,7 +213,7 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
   const room = connection ? await roomNow(actor, GITHUB_GROUPS.flatMap((g) => g.keys).length) : null;
   let connected: GithubConnectState["connected"] = null;
   if (connection && metrics.length) {
-    const url = await address();
+    const url = await httpsAddress();
     connected = {
       visitors: GITHUB_VISITOR_KEYS.some((k) => made.has(k)),
       arrived: metrics.some((m) => m.latest !== null),

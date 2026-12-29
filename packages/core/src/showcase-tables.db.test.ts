@@ -45,6 +45,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "release_lists", "release_notices", "releases",
   // Which repository a Workspace follows (spec 0144): a name, it sends nothing and lets nobody in.
   "github_connections",
+  "sheet_connections",
   "remembered_choices", "reply_offers", "retention_runs", "retention_state",
   "raw_records", "series_values", "setup_guide_people", "setup_guides", "shares",
   "slack_events", "slack_opt_outs", "tags", "team_templates",

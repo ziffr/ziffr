@@ -1,0 +1,247 @@
+// "Connect your Google Sheet" and "Connect your Excel workbook" (spec 0145; GLOSSARY: Starter Kit, Feed, Feed Key,
+// Metric, Workspace Limit): a person says where each number stands, one cell or dates and values, and gets the Google
+// script or the n8n workflow that sends them. Metrics, the Feed and its keys are made by the operations a person uses
+// by hand, so their checks and the Workspace Limit hold here too.
+// Security: Owners and Admins of the Workspace, never through a key, never in the demo. What the browser sends is
+// untrusted: a number is taken only when this Workspace's page lists it, and a place only as tab and cell addresses
+// (checkedMetricCells), because it goes into a script the person runs. No value is read or returned.
+import { Forbidden, Refused, type Actor } from "./actor";
+import { db } from "./db";
+import { refuseInDemo } from "./demo";
+import { automationTemplateFor } from "./feed-template-download";
+import { checkedCells, checkedMetricCells, type MetricCells } from "./feed-template-slots";
+import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
+import { httpsAddress } from "./github-connect";
+import { assertNotMadeUp } from "./made-up-person";
+import { createMetric } from "./metrics";
+import { placeMaps } from "./pack-setup-build";
+import { setUpFromPack } from "./pack-setup";
+import { installedForSetup, roomNow, type InstalledForSetup, type PackSetupRoom } from "./pack-setup-install";
+import { isComputed } from "./pack-setup-totals";
+import { googleScript, type SheetRow } from "./sheet-connect-script";
+import { getMetrics } from "./workspace-data";
+
+/** The spreadsheet a page is for. */
+export type SheetTool = "google" | "excel";
+
+/** The Automation Template a Starter Kit names for each spreadsheet. */
+const TEMPLATE: Record<SheetTool, string> = { google: "google-sheets", excel: "excel" };
+const NAMES: Record<SheetTool, string> = { google: "Google Sheet", excel: "Excel workbook" };
+/** The most numbers one spreadsheet sends through this page. */
+export const SHEET_NUMBERS_MAX = 100;
+/** How often a number of the person's own may come. */
+export const SHEET_PERIODS = ["day", "week", "month", "quarter", "year"] as const;
+const DAY = 86_400_000;
+
+/** One line of the page: `id` is `m:<Metric id>` for a Metric there is, `k:<catalog key>` for one of the kit not yet made. */
+export type SheetNumber = { id: string; name: string; sending: boolean; cells: MetricCells };
+
+/** What the page shows. */
+export type SheetConnectState = {
+  /** The Starter Kit the numbers are offered from, if any. */
+  kit: { install: number; name: string } | null;
+  numbers: SheetNumber[];
+  /** The Workspace's room for more Metrics, or null when nothing limits. */
+  room: PackSetupRoom | null;
+  /** Set once the numbers are saved. */
+  connected: {
+    feedId: string;
+    /** The Google script with the saved places; null for Excel, or when this Ziffr has no https address. */
+    script: string | null;
+    arrived: boolean;
+    /** The latest call was refused. */
+    refused: boolean;
+  } | null;
+};
+
+type Row = { feed_id: string | null; cells: Record<string, MetricCells> };
+type Fed = { id: number; name: string; slug: string; cells: MetricCells };
+
+async function connectionOf(workspaceId: string, tool: SheetTool): Promise<Row | null> {
+  const { data, error } = await db().from("sheet_connections").select("feed_id, cells").eq("workspace_id", workspaceId).eq("tool", tool).maybeSingle();
+  if (error) throw new Error("The connection could not be read.");
+  return data as Row | null;
+}
+
+/** The saved numbers whose Metric is still live and still takes this Feed's values, with their places. */
+async function fedBy(actor: Actor, connection: Row | null): Promise<Fed[]> {
+  const ids = Object.keys(connection?.cells ?? {}).map(Number).filter((id) => Number.isSafeInteger(id));
+  if (!connection?.feed_id || !ids.length) return [];
+  const [metrics, { data: asked, error: unasked }] = await Promise.all([
+    // Names are kept sealed; getMetrics opens them.
+    getMetrics(actor.workspaceId),
+    db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", connection.feed_id).is("stands_in_for", null),
+  ]);
+  if (unasked) throw new Error("The connection's Metrics could not be read.");
+  const fed = new Set((asked ?? []).map((t) => Number(t.metric_id)));
+  return metrics.filter((m) => !m.archived_at && ids.includes(Number(m.id)) && fed.has(Number(m.id)))
+    .map((m) => ({ id: Number(m.id), name: m.name, slug: m.slug, cells: connection.cells[String(m.id)] }))
+    .sort((a, b) => a.id - b.id);
+}
+
+/** The Starter Kit asked for, or the newest installed one that names this spreadsheet. */
+async function kitFor(actor: Actor, tool: SheetTool, install: number | null): Promise<InstalledForSetup | null> {
+  if (install !== null) return installedForSetup(actor, install);
+  const { data } = await db().from("pack_installs").select("id, manifest").eq("workspace_id", actor.workspaceId).order("installed_at", { ascending: false });
+  const named = (data ?? []).find((i) => ((i.manifest as { feeds?: { template?: unknown }[] } | null)?.feeds ?? []).some((f) => f?.template === TEMPLATE[tool]));
+  return named ? installedForSetup(actor, Number(named.id)) : null;
+}
+
+/** The kit's numbers a spreadsheet can fill, as page lines: those its manifest names for this spreadsheet, else all. */
+async function kitNumbers(actor: Actor, tool: SheetTool, kit: InstalledForSetup): Promise<SheetNumber[]> {
+  const fills = new Set(kit.feeds.filter((f) => f.template === TEMPLATE[tool]).flatMap((f) => f.fills));
+  const places = placeMaps(kit.places, kit.workflows).metrics;
+  const entries = [...kit.entries.values()].filter((e) => !isComputed(e) && (!fills.size || fills.has(e.pack_key)));
+  if (!entries.length) return [];
+  const metrics = (await getMetrics(actor.workspaceId)).filter((m) => !m.archived_at);
+  return entries.flatMap((e): SheetNumber[] => {
+    const made = metrics.filter((m) => Number(m.from_catalog_id) === Number(e.id));
+    // A number kept once for each salesperson, team or the like is made by the Starter Kit's own set-up, not here.
+    if (!made.length) return places.get(e.pack_key)?.per !== undefined ? [] : [{ id: `k:${e.pack_key}`, name: e.name, sending: false, cells: {} }];
+    return made.map((m) => ({ id: `m:${m.id}`, name: m.name, sending: false, cells: {} }));
+  });
+}
+
+async function listed(actor: Actor, tool: SheetTool, install: number | null) {
+  const [connection, kit] = await Promise.all([connectionOf(actor.workspaceId, tool), kitFor(actor, tool, install)]);
+  const [fed, offered] = await Promise.all([fedBy(actor, connection), kit ? kitNumbers(actor, tool, kit) : []]);
+  const sending: SheetNumber[] = fed.map((m) => ({ id: `m:${m.id}`, name: m.name, sending: true, cells: m.cells }));
+  const have = new Set(sending.map((n) => n.id));
+  return { connection, kit, fed, numbers: [...sending, ...offered.filter((n) => !have.has(n.id))] };
+}
+
+const rowsOf = (fed: Fed[]): SheetRow[] => fed.map((m) => ({ metric: m.slug, ...m.cells }));
+
+/** What the page shows for the Workspace the actor is in. Owners and Admins only. */
+export async function sheetConnectState(actor: Actor, tool: SheetTool, install: number | null = null): Promise<SheetConnectState> {
+  assertManagesFeeds(actor);
+  const { connection, kit, fed, numbers } = await listed(actor, tool, install);
+  let connected: SheetConnectState["connected"] = null;
+  if (connection?.feed_id && fed.length) {
+    const [{ data: feed }, url] = await Promise.all([
+      db().from("feeds").select("last_call_outcome").eq("workspace_id", actor.workspaceId).eq("person_id", connection.feed_id).maybeSingle(),
+      tool === "google" ? httpsAddress() : null,
+    ]);
+    const outcome = feed?.last_call_outcome;
+    connected = { feedId: connection.feed_id, script: url ? googleScript(url, rowsOf(fed)) : null, arrived: outcome === "changed" || outcome === "unchanged", refused: outcome === "refused" };
+  }
+  return { kit: kit ? { install: kit.install.id, name: kit.install.name } : null, numbers, room: await roomNow(actor, SHEET_NUMBERS_MAX), connected };
+}
+
+async function assertMayChange(actor: Actor) {
+  await assertNotMadeUp(actor, "connect a spreadsheet");
+  refuseInDemo(actor);
+  if (actor.key) throw new Forbidden("A key cannot set this up.");
+  assertManagesFeeds(actor);
+}
+
+type Wanted = { id: string; name: string; period: string; cells: MetricCells };
+
+/** What the browser sent, checked against the page's own lines before anything is made. */
+function wanted(input: unknown, numbers: SheetNumber[]): Wanted[] {
+  if (!Array.isArray(input) || !input.length) throw new Refused("Tick at least one number.");
+  if (input.length > SHEET_NUMBERS_MAX) throw new Refused(`At most ${SHEET_NUMBERS_MAX} numbers.`);
+  const known = new Map(numbers.map((n) => [n.id, n]));
+  const seen = new Set<string>();
+  return input.map((raw): Wanted => {
+    const item = (raw ?? {}) as { id?: unknown; name?: unknown; period?: unknown; cells?: unknown };
+    const id = typeof item.id === "string" ? item.id : "";
+    let name: string;
+    let period = "";
+    if (id === "new") {
+      name = typeof item.name === "string" ? item.name.trim() : "";
+      if (!name || name.length > 80) throw new Refused("Give each number of yours a name of at most 80 characters.");
+      period = String(item.period);
+      if (!(SHEET_PERIODS as readonly string[]).includes(period)) throw new Refused("Say how often the number comes.");
+    } else {
+      const line = known.get(id);
+      if (!line || seen.has(id)) throw new Refused("The numbers on this page changed. Reload it.");
+      seen.add(id);
+      name = line.name;
+    }
+    let cells: MetricCells | null;
+    try {
+      cells = checkedMetricCells(name, item.cells);
+    } catch (e) {
+      throw new Refused((e as Error).message);
+    }
+    if (!cells) throw new Refused(`Say where “${name}” stands, or untick it.`);
+    return { id, name, period, cells };
+  });
+}
+
+/** Saves the ticked numbers and their places: makes the Metrics that are missing and the Feed that sends them. What was
+ * saved before and is not ticked now is no longer sent. All of it is checked first, the Workspace Limit included. */
+export async function saveSheetNumbers(actor: Actor, tool: SheetTool, install: number | null, input: unknown): Promise<void> {
+  await assertMayChange(actor);
+  const { connection, kit, numbers } = await listed(actor, tool, install);
+  const lines = wanted(input, numbers);
+  try {
+    // The total of cells the file may read, checked before anything is made.
+    checkedCells(TEMPLATE[tool], Object.fromEntries(lines.map((l, i) => [i, l.cells])), lines.map((l, i) => ({ id: i, name: l.name, slug: String(i) })));
+  } catch (e) {
+    throw new Refused((e as Error).message);
+  }
+  const toMake = lines.filter((l) => !l.id.startsWith("m:")).length;
+  if (toMake) {
+    const room = await roomNow(actor, toMake);
+    if (room && room.left !== null && toMake > room.left) throw new Refused(`There is room for ${room.left} more Metrics here. Untick some, or see the plans.`);
+  }
+
+  let feedId = connection?.feed_id ?? null;
+  if (feedId) {
+    // A Feed deleted since is replaced.
+    const { data } = await db().from("feeds").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).is("deleted_at", null).maybeSingle();
+    if (!data) feedId = null;
+  }
+  feedId ??= (await createFeed(actor, NAMES[tool], "state")).id;
+  const cells: Record<string, MetricCells> = {};
+  // Kept after each Metric, so a set-up that stops half-way does not make the same numbers twice.
+  const keep = async () => {
+    const { error } = await db().from("sheet_connections").upsert({ workspace_id: actor.workspaceId, tool, feed_id: feedId, cells }, { onConflict: "workspace_id,tool" });
+    if (error) throw new Error("The connection could not be saved.");
+  };
+  const ids: number[] = [];
+  const take = (id: number, place: MetricCells) => { ids.push(id); cells[String(id)] = place; };
+
+  for (const l of lines) if (l.id.startsWith("m:")) take(Number(l.id.slice(2)), l.cells);
+  const fromKit = lines.filter((l) => l.id.startsWith("k:"));
+  if (fromKit.length) {
+    const result = await setUpFromPack(actor, kit!.install.id, { metrics: fromKit.map((l) => l.id.slice(2)), feed: feedId, workflow: null });
+    for (const l of fromKit) {
+      const made = result.metrics.find((m) => m.key === l.id.slice(2));
+      if (made) take(made.id, l.cells);
+    }
+    await keep();
+  }
+  for (const l of lines.filter((x) => x.id === "new")) {
+    take((await createMetric(actor, { name: l.name, period: l.period, submissionRule: "overwrite" })).id, l.cells);
+    await keep();
+  }
+  for (const id of ids) await addFeedToMetric(actor, id, feedId);
+  await keep();
+}
+
+async function saved(actor: Actor, tool: SheetTool) {
+  await assertMayChange(actor);
+  const connection = await connectionOf(actor.workspaceId, tool);
+  const fed = await fedBy(actor, connection);
+  if (!connection?.feed_id || !fed.length) throw new Refused("Say where your numbers stand first.");
+  return { feedId: connection.feed_id, fed };
+}
+
+/** A new Feed Key for the connected Google Sheet, valid a year. Returned once: the caller shows or copies it and keeps
+ * it nowhere. */
+export async function createSheetKey(actor: Actor): Promise<string> {
+  const { feedId } = await saved(actor, "google");
+  const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
+  return (await createFeedKey(actor, feedId, { name: NAMES.google, expiresOn: day })).secret;
+}
+
+/** The n8n workflow for the connected Excel workbook, with its places and a new Feed Key in it, as the Excel template
+ * download makes it. `siteUrl`, `n8nReaches` and `webhookBase` are the Installation's own settings. */
+export async function excelWorkflow(actor: Actor, siteUrl: string, n8nReaches: string = siteUrl, webhookBase = "") {
+  const { feedId, fed } = await saved(actor, "excel");
+  const input = { template: TEMPLATE.excel, metrics: fed.map((m) => m.id), feed: { id: feedId }, makeKey: true, sheet: { cells: Object.fromEntries(fed.map((m) => [m.id, m.cells])) } };
+  return automationTemplateFor(actor, siteUrl, input, n8nReaches, webhookBase);
+}
