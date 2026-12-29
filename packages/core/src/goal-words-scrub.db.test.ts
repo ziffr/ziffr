@@ -86,7 +86,9 @@ describe.each([["without ZIFFR_SECRETS_KEY", undefined], ["with ZIFFR_SECRETS_KE
     expect(marked?.scrub_pending_at).not.toBeNull();
     expect(marked?.erased_at).not.toBeNull();
     rpc.mockImplementation(real as never);
-    expect(await words(t)).toEqual(["Secret words here.", "Secret words here."]); // still there: that is what the mark is for
+    // The stored copies still hold the words: that is what the mark is for. The View Link shows them to nobody meanwhile.
+    expect(await words(t)).toEqual(["Secret words here.", null]);
+    if (!key) expect(JSON.stringify((await db().from("view_links").select("frozen").eq("workspace_id", t.w.id)).data)).toContain("Secret words");
     // The owner asks again: the same erase, finished.
     await deleteValueNoteForGood(t.owner, t.note.id);
     expect(await stored(t.w.id)).not.toContain("Secret words");
