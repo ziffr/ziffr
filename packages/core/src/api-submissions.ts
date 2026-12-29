@@ -12,6 +12,7 @@ import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
 import { submitCaptured, submitValue, submissionEffects, type SubmissionEffects } from "./submissions";
+import { noteWanted } from "./note-question";
 import { cleanNote, type NoteSaved } from "./value-note-store";
 import { undoValue, type Undone } from "./undo-value";
 import type { ChangeSource } from "./webhook-events";
@@ -63,7 +64,7 @@ export type ApiSubmissionInput = { value: number; period?: string | null; breakd
  * a value that named no period, is the period that ended last and still has no value; never for a key without
  * metrics:read. */
 export type ApiSubmissionResult =
-  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string; note?: NoteSaved }
+  | { ok: true; status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string; note?: NoteSaved; value_note_wanted?: true }
   | { ok: false; reason: "locked" | "not_submitter" | "period_condensed" | "raw_allowance" | "refused" | "which_period" | "wrong_unit"; detail: string; note?: NoteSaved };
 
 /** The Metric a program sends to or undoes on, with the creator's own Token for it, and whether the key may read.
@@ -152,10 +153,19 @@ export async function submitObservation(actor: Actor | KeyActor, slug: string, i
   const { data: latestRows } = await db().from("observations").select("id, value, value_sealed").eq("workspace_id", actor.workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1);
   const [latest] = await openRows("observations", actor.workspaceId, (latestRows ?? []) as Record<string, unknown>[], "display");
   const status = state?.state === "approval" ? "awaiting_approval" : "recorded";
-  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval.", ...noted };
+  if (!reads) return { ok: true, status, period, value, detail: status === "recorded" ? "Recorded." : "Recorded; it waits for Approval.", ...noted, ...(await askAssistant(actor, metric.id, period, input, value, undefined, null)) };
   // A warning, never a refusal: the value is in (or waits for Approval); a key that reads learns why it looks unusual.
   const unusual = await unusualWarning(metric.id, period);
-  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}), ...noted };
+  const wanted = await askAssistant(actor, metric.id, period, input, typeof latest?.value === "number" ? latest.value : value, latest?.id, actor.personId);
+  return { ok: true, status, period, value: typeof latest?.value === "number" ? latest.value : value, detail: result.detail, ...(unusual ? { unusual } : {}), ...(missing ? { missing_period: missing } : {}), ...noted, ...wanted };
+}
+
+// Whether the answer asks the assistant to ask for a note: only for an assistant (`ask_which_period` marks one; the MCP
+// Server sends it), only when no note came, and never for a program's or a Feed's values.
+async function askAssistant(actor: Actor | KeyActor, metricId: number, period: string, input: ApiSubmissionInput, value: number, observationId: unknown, seer: string | null): Promise<{ value_note_wanted?: true }> {
+  if (!input.ask_which_period || (input.note ?? "") !== "") return {};
+  const at = { metricId, period, authorId: actor.personId, value, ...(observationId === undefined ? {} : { observationId: Number(observationId) }) };
+  return (await noteWanted(actor.workspaceId, at, seer)) ? { value_note_wanted: true } : {};
 }
 
 /** What is wrong with a note's own words, for a sender who may be told nothing about the period. */
@@ -175,7 +185,7 @@ export type ApiValueItem = ApiSubmissionInput & { metric: string };
 
 /** What became of one of several values. `code`, for a refused one, is the single call's error code, `not_found`, or
  * `failed` where it is not known whether the value was written. */
-export type ApiItemResult = { metric: string; detail: string; note?: NoteSaved } & (
+export type ApiItemResult = { metric: string; detail: string; note?: NoteSaved; value_note_wanted?: true } & (
   | { status: "recorded" | "awaiting_approval"; period: string; value: number; unusual?: { reasons: string[]; expected: string }; missing_period?: string }
   | { status: "which_period" }
   | { status: "refused"; code: "locked" | "period_condensed" | "raw_allowance" | "forbidden" | "unprocessable" | "not_found" | "failed" }
@@ -202,7 +212,7 @@ export async function submitObservations(actor: Actor | KeyActor, items: ApiValu
     const metric = String(named);
     try {
       const r = await submitObservation(actor, metric, input, effects, via);
-      if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}) });
+      if (r.ok) results.push({ metric, status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}), ...(r.value_note_wanted ? { value_note_wanted: true as const } : {}) });
       else if (r.reason === "which_period") results.push({ metric, status: "which_period", detail: r.detail });
       else results.push({ metric, status: "refused", code: CODE[r.reason], detail: r.detail, ...(r.note ? { note: r.note } : {}) });
       // A refusal by the allowance wrote nothing and ends when it is raised, so a call with only such answers is not kept under its key.

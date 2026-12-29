@@ -175,6 +175,14 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/metrics/{slug}/notes", scope: "values:submit", body: S.AddValueNote, ok: { status: 201, name: "ValueNote", schema: S.ValueNoteAnswer },
+    summary: "Add a note to a value",
+    description: "Adds a Value Note to a value already there, as the key's creator: on a value they sent, or on any if they are the Metric Owner or an Editor and the key may read metrics. The same words on the same value again add nothing. Send only words a person gave about the value.",
+    errors: [
+      { status: 422, description: "`unprocessable`: there is no value they can write on, or the words cannot be kept. A key that may not read metrics gets one general message where the reason would tell something about the period." },
+    ],
+  },
+  {
     method: "post", path: "/observations/table", scope: "values:submit", body: S.SubmitValueTable, idempotent: true, ok: { status: 200, name: "ValueTableAnswer", schema: S.ValueTableAnswer },
     summary: "Submit a table of values",
     description: "Takes a table, periods down and Metrics across, of up to 500 filled cells (at most 50 Metrics and 500 periods; null leaves a cell alone). Each cell goes the same way as a single value (see Submit a value): who submits for the Metric, its Sources, Submission Rule, Locks and Approvals all apply, and each is answered on its own in `results`, with its `row` and `column`: one that is refused, locked or not found does not stop or change the others. A Metric the key's creator does not see is answered not_found, as one that does not exist. Periods are first days, YYYY-MM-DD. A table with a wrong shape, a repeated Metric or period, or too many cells is refused whole with 422, nothing recorded. Each filled cell counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. The body may be 1 MB.",
