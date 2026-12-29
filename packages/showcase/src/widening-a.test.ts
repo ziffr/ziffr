@@ -19,9 +19,9 @@ describe("the checker", () => {
       [person("ana", { role: "owner", mix: [{ source: "mail", percent: 70 }, { source: "slack", percent: 30 }] }), person("bo", { source: "teams" })]);
     expect(checkShowcase(f).mistakes).toEqual([]);
   });
-  it("refuses an unknown channel, and WhatsApp", () => {
+  it("refuses an unknown channel, and takes WhatsApp", () => {
     expect(paths(file({ source: "fax" }))).toContain("workspaces[0].metrics[0].source");
-    expect(paths(file({ points: [{ at: 0, source: "whatsapp" }], values: [1] }))).toContain("workspaces[0].metrics[0].points[0].source");
+    expect(checkShowcase(file({ submittedBy: "ana", points: [{ at: 0, source: "whatsapp" }], values: [1] })).mistakes).toEqual([]);
   });
   it("refuses entered-by equal to the submitter", () => {
     expect(paths(file({ submittedBy: "bo", enteredBy: "bo" }))).toContain("workspaces[0].metrics[0].enteredBy");

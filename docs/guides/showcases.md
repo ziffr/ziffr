@@ -72,7 +72,7 @@ The optional `meta` block names the file for people. The Runner ignores it:
 "meta": { "name": "Northwind Trading", "version": "1.2", "author": "Example Consulting", "licence": "Proprietary", "note": "Used in the March pitch." }
 ```
 
-Use comments for the reasons: why a number looks like it does (the bad month and the question it came from), why a workaround (`// WhatsApp is not a stored channel yet; Telegram stands in`), why an Offer, a Guest or a Stand-in exists, and at the top of each Workspace which part of the brief it covers.
+Use comments for the reasons: why a number looks like it does (the bad month and the question it came from), why a workaround (`// the format has no breakdown of this number; a total stands in`), why an Offer, a Guest or a Stand-in exists, and at the top of each Workspace which part of the brief it covers.
 
 ## See what the file builds
 
@@ -313,14 +313,14 @@ Three fonts, one by one. Not with `fontSet`.
 | `name` | text, 1 to 80 characters; required | The person's made-up name. |
 | `email` | text, at most 120 characters, matching `^[a-z0-9._+-]+@[a-z0-9.-]+\.invalid$`; required | A made-up address that ends in .invalid, which can never be routed. |
 | `role` | one of `owner`, `admin`, `member`, `guest`; required | The Workspace Role in this Workspace. |
-| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this person's values arrive by. Default: the Metric's `source`, else web_form. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `whatsapp`, `import` | The channel this person's values arrive by. Default: the Metric's `source`, else web_form. |
 | `mix` | list of objects, 1 to 7 items | A mix of channels for this person's generated values, such as 70% mail and 30% slack; the percents add up to 100. Drawn from the seed, so the same file gives the same mix. See `workspaces[].people[].mix[]`. |
 
 #### `workspaces[].people[].mix[]`
 
 | Field | Holds | What it means |
 | --- | --- | --- |
-| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import`; required | A channel. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `whatsapp`, `import`; required | A channel. |
 | `percent` | whole number, 1 to 100; required | Its share of this person's values, in percent. |
 
 #### `workspaces[].groups[]`
@@ -351,7 +351,7 @@ Three fonts, one by one. Not with `fontSet`.
 | `seed` | whole number, 0 to 2147483647 | Changes the made-up numbers; the same file with the same seed gives the same numbers every time. |
 | `values` | list of numbers, 1 to 120 items | Literal values, oldest first, the last being the newest period. Instead of `shape`. |
 | `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Default: the first Owner or Admin of `people`. |
-| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this Metric's values arrive by. Default web_form. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `whatsapp`, `import` | The channel this Metric's values arrive by. Default web_form. |
 | `submittedBy` | text, 1 to 80 characters | Who sent the values: a person's id, or a name from outside the Workspace. |
 | `enteredBy` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of a person who entered the values for the submitter. Must differ from the submitter. |
 | `late` | whole number, 0 to 100 | The percent of values recorded late, a week or two after the period ended. Default 0. |
@@ -373,7 +373,7 @@ Three fonts, one by one. Not with `fontSet`.
 | --- | --- | --- |
 | `at` | whole number, 0 to 119; required | The position of the period: 0 is the oldest. |
 | `value` | number, -1000000000000 to 1000000000000 | A corrected number for this period. |
-| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `import` | The channel this value arrived by. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `whatsapp`, `import` | The channel this value arrived by. |
 | `submittedBy` | text, 1 to 80 characters | Who sent this value: a person's id, or a name from outside the Workspace. |
 | `enteredBy` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of a person who entered this value for the submitter. |
 | `recordedAt` | text, matching `^\d{4}-\d{2}-\d{2}$` | The day it was recorded. |
@@ -532,7 +532,7 @@ What happened before, as records.
 | `periodsAgo` | whole number, 0 to 119; required | Which period: 0 is the newest, 1 the one before. |
 | `askedDaysAfterEnd` | whole number, 0 to 400 | Days after the period ended that it was asked. Default 1. |
 | `answeredAfterDays` | whole number, 0 to 400 | Days after it was asked that it was answered. Leave it out for a Prompt still waiting. |
-| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams` | The channel it was answered by. Default web_form. |
+| `source` | one of `slack`, `mail`, `web_form`, `api`, `telegram`, `teams`, `whatsapp` | The channel it was answered by. Default web_form. |
 | `reminders` | list of objects, at most 5 items | Reminders as past entries: how many days after the Prompt they would have gone, and whether they were sent or skipped. Nothing is sent. See `workspaces[].history.prompts[].reminders[]`. |
 
 #### `workspaces[].history.prompts[].reminders[]`
@@ -603,13 +603,13 @@ What happened before, as records.
 
 ### Channels
 
-A person answers by `slack`, `mail`, `web_form`, `api`, `telegram` or `teams`. `source` gives a person one channel; `mix` splits their answers across up to seven, such as 60 percent Slack and 40 percent web form. A value's own `source` says how that one value arrived. The channel shows beside each value in a Metric's history and in the Prompts list.
+A person answers by `slack`, `mail`, `web_form`, `api`, `telegram`, `teams` or `whatsapp`. `source` gives a person one channel; `mix` splits their answers across up to seven, such as 60 percent Slack and 40 percent web form. A value's own `source` says how that one value arrived. The channel shows beside each value in a Metric's history and in the Prompts list.
 
-Nothing is sent. A Slack channel, Teams team or Telegram chat needs a real connection made by hand: `connectors` states the intent and `explain` lists the steps.
+Nothing is sent. A Slack channel, Teams team, Telegram chat or WhatsApp number needs a real connection made by hand: `connectors` states the intent and `explain` lists the steps.
 
 ### History
 
-`history` writes what happened before: Prompts answered or still waiting (with reminders gone out), Approvals (approved, sent back or stuck) and comment threads with replies, questions or To-dos. A period is `periodsAgo` (0 is the newest); times are days after the period ended. The same file gives the same history every time.
+`history` writes what happened before: Prompts answered or still waiting (with reminders gone out), Approvals (approved, sent back or stuck) and comment threads with replies, questions or To-dos. A period is `periodsAgo` (0 is the newest); times are days after the period ended. The same file gives the same history every time. A moment that would still be in the future is set to the start of the day the Showcase was built, and building again on a later day does not rebuild a Workspace for that alone.
 
 Workflows use a `template` (`reminders`, `approval`, `monthly-close`) or `steps`. They are intent only: nothing starts, and no Approval or message is made.
 
