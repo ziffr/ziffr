@@ -2,6 +2,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { needsSignInAgain } from "./installation";
 
+vi.mock("server-only", () => ({}));
+// The module also reads the session; nothing here does.
+vi.mock("./db", () => ({ db: {} }));
+
 const at = (hoursAgo: number) => ({ personId: "p", signedInAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
 afterEach(() => vi.unstubAllEnvs());
 
