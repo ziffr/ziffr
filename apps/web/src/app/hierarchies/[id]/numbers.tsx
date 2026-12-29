@@ -92,7 +92,7 @@ function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: 
           <Choice id={`period-${n.id}`} label="One value per" value={period} set={setPeriod} options={Object.entries(PERIODS)} />
           <p className="text-muted-foreground">The period can only change while nothing is recorded for this number.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
-          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run("Number changed.", () => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
+          <Button type="button" className={PHONE_BUTTON} disabled={pending || !name.trim()} onClick={() => run(n.tellLeads && rule !== n.rule ? "Number changed. The message to leads is now off; turn it on again if you want it." : "Number changed.", () => changeNumber({ hierarchyId, numberId: n.id, name, rule, period, unit }), () => setOpen(null))}>Save the change</Button>
         </div>
       )}
       {open === "remove" && (
@@ -100,7 +100,7 @@ function NumberRow({ hierarchyId, number: n, canChange, rolls }: { hierarchyId: 
           <p>Remove {n.name} from every item? Its recorded values are kept, not deleted, but it no longer shows on the Hierarchy and takes no new values. You can bring it back later.</p>
           {error && <p role="alert" className="text-destructive">{error}</p>}
           <div className="flex flex-wrap gap-2">
-            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run("Number removed.", () => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
+            <Button type="button" variant="destructive" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => run(n.tellLeads ? "Number removed. The message to leads is now off; turn it on again if you want it." : "Number removed.", () => dropNumber({ hierarchyId, numberId: n.id }), () => setOpen(null))}>Remove the number</Button>
             <Button type="button" variant="outline" className={PHONE_BUTTON_SM} disabled={pending} onClick={() => show(null)}>Keep it</Button>
           </div>
         </div>
