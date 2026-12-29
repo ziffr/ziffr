@@ -108,7 +108,10 @@
   }
 
   if (job === "flows") {
-    const [folder, start, origin = ""] = args;
+    const [folder, start, origin = "", address = ""] = args;
+    // Ziffr's own address in the Settings node, so that nobody types it: only a plain web address goes into a flow.
+    const ours = /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]{1,5})?$/.test(address) ? address : "";
+    const needs = new Set();
     const fs = require("node:fs");
     const file = require("node:path").join;
     const n8n = (...a) => require("node:child_process").execFileSync("n8n", a, { encoding: "utf8", maxBuffer: 1 << 26 });
@@ -132,11 +135,15 @@
       there.add(id);
       // Only what makes the flow: no owner, project, tags or version of where it came from, and no stored sign-in's id,
       // which could name one of this n8n's.
-      const nodes = flow.nodes.map((node) => (node?.credentials
+      for (const node of flow.nodes) for (const c of Object.values(node?.credentials ?? {})) if (c?.name) needs.add(c.name);
+      const bare = flow.nodes.map((node) => (node?.credentials
         ? { ...node, credentials: Object.fromEntries(Object.entries(node.credentials).map(([type, c]) => [type, { name: c?.name ?? "" }])) }
         : node));
+      const nodes = ours ? JSON.parse(JSON.stringify(bare).split("https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS").join(ours)) : bare;
       const settings = { ...flow.settings, availableInMCP: flow.settings?.availableInMCP !== false };
-      add.push({ id, name: flow.name || short, nodes, connections: flow.connections, settings, pinData: flow.pinData ?? {} });
+      // Ziffr's own are tagged, to find them among your own. The tag has a fixed id, so a later import finds it again.
+      const tags = start === "ziffr" ? { tags: [{ id: "ziffrReadyMade", name: "Ziffr ready-made" }] } : {};
+      add.push({ id, ...tags, name: flow.name || short, nodes, connections: flow.connections, settings, pinData: flow.pinData ?? {} });
     }
     if (add.length) {
       // A folder of its own, outside the loaded one: nothing that lay there can receive the write.
@@ -149,7 +156,9 @@
         fs.rmSync(own, { recursive: true, force: true });
       }
     }
-    return void process.stdout.write(`Ready-made automations: ${add.length} added (switched off), ${kept} already there.\n`);
+    // What no start can do for the person. The last line stays the counts: dev-stack.sh reads it.
+    const missing = add.length ? `None of the new ones runs yet. Each still needs your sign-ins (${[...needs].sort().join(", ") || "none"}), the fields its notes name, and Publish.\n` : "";
+    return void process.stdout.write(`${missing}Ready-made automations: ${add.length} added (switched off), ${kept} already there.\n`);
   }
 
   fail("Unknown job.");

@@ -353,7 +353,7 @@
         "sendBody": true,
         "contentType": "json",
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({ items: $json.items }) }}",
+        "jsonBody": "={{ JSON.stringify({ items: $json.items, trigger: 'schedule' }) }}",
         "options": {
           "response": {
             "response": {

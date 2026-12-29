@@ -7,7 +7,6 @@
 import { createHmac } from "node:crypto";
 import { request } from "node:http";
 import { consoleSignIn, runsAWorkspace, vouchedFor } from "./console-signin";
-import type { Assurance } from "./admin-second-factor-rules";
 
 /** The views a Server Section can have; which of them a person gets is the console's decision. */
 export const SERVER_VIEWS = ["status", "connect", "logs", "backups", "settings", "access"] as const;
@@ -18,12 +17,12 @@ export const SERVER_ACTIONS = ["restart-n8n", "backup-now", "restore", "export",
 /** One action of the Server Section. */
 export type ServerAction = (typeof SERVER_ACTIONS)[number];
 /** How a request or action went, as a word; the screen has the sentence. */
-export const SERVER_NOTICES = ["saved", "saved_ok", "saved_refused", "saved_untested", "code_wrong", "no_page_account", "bad_field", "expired", "failed", "slow_down", "restarted", "requested", "backup_started", "window_saved"] as const;
+export const SERVER_NOTICES = ["saved", "saved_ok", "saved_refused", "saved_untested", "bad_field", "expired", "failed", "slow_down", "restarted", "requested", "backup_started", "window_saved"] as const;
 /** One of the notice words. */
 export type ServerNotice = (typeof SERVER_NOTICES)[number];
 
 type Env = Record<string, string | undefined>;
-type Actor = { personId: string; assurance?: Assurance | null };
+type Actor = { personId: string };
 
 /** Where the console listens and what Ziffr proves itself with, or null while this server is not managed this way. */
 export function serverSection(env: Env = process.env): { socket: string; key: string } | null {
@@ -33,7 +32,7 @@ export function serverSection(env: Env = process.env): { socket: string; key: st
   return { socket, key: createHmac("sha256", signIn.secret).update("ziffr-server-section").digest("hex") };
 }
 
-/** Whether to show this person the way to the Server Section. Opening it asks for more (a second factor). */
+/** Whether to show this person the way to the Server Section. Opening it is checked again. */
 export async function hasServerSection(actor: { personId: string }, env: Env = process.env): Promise<boolean> {
   return Boolean(serverSection(env)) && runsAWorkspace(String(actor?.personId ?? "").slice(0, 64));
 }
@@ -52,7 +51,7 @@ export type ServerData =
   | { view: "access"; admin: string; history: { at: string; who: string; action: string; system: string; via: "ziffr" | "page" | null }[] };
 
 /** Why nothing is shown: not set up, the person may not, or the console did not answer. */
-export type ServerRefusal = { refused: "off" | "not_allowed" | "second_factor" | "locked" | "unreachable" };
+export type ServerRefusal = { refused: "off" | "not_allowed" | "unreachable" };
 /** What a view of the Server Section answers. */
 export type ServerPage = { views: ServerView[]; handedOver: boolean; data: ServerData | null };
 

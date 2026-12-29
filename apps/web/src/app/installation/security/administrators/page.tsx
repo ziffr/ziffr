@@ -5,6 +5,7 @@ import { panelPageActor } from "@/lib/installation";
 import { panelPath } from "@/lib/panel-routes";
 import { PanelShell } from "../../panel-nav";
 import { AdminsSection } from "../../screen";
+import { SignOutEverywhere } from "./sign-out-everywhere";
 
 export default async function Page() {
   const actor = await panelPageActor(panelPath("administrators"));
@@ -12,6 +13,7 @@ export default async function Page() {
   return (
     <PanelShell current="administrators" title="Administrators" sub="The people who run this Ziffr. Only Installation Admins see this page.">
       <AdminsSection admins={admins} />
+      <SignOutEverywhere />
     </PanelShell>
   );
 }

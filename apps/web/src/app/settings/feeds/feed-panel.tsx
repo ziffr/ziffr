@@ -56,6 +56,7 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
         <span>{f.keyless ? "Ziffr fills this Feed itself. It takes no key." : f.last_call ? `last call ${callTime(f.last_call)}` : "no calls yet"}</span>
         {f.last_call_outcome && <span>last batch: {f.last_call_outcome}</span>}
+        {f.last_call_trigger && <span>{f.last_call_trigger === "change" ? "started by a change in the source" : "started on a schedule"}</span>}
         <span>last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
       </p>
       {!f.keyless && <FeedCheckPanel feedId={f.id} feedName={f.name} />}

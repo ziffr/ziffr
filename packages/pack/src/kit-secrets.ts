@@ -38,6 +38,17 @@ const ENCODED = /%(?:[0-7][0-9a-f]|[cd][0-9a-f]%[89ab][0-9a-f]|e[0-9a-f](?:%[89a
 const decoded = (s: string) => s.replace(ENCODED, (c) => { try { return decodeURIComponent(c); } catch { return c; } });
 // What a sender may have encoded twice (an address inside an address).
 const twice = (s: string) => decoded(decoded(s));
+// Where the installer or the Stack Helper puts the Ziffr address into a ready-made automation; it names no machine.
+// Compared with the whole authority, so no port, login, suffix or other one-word host passes with it.
+const OWN_PLACEHOLDER = "replace-with-your-ziffr-address";
+// What a flow's code writes that reads like a phone number and is none: the time of an ISO stamp ("T00:00:00.0000000"),
+// a date with slashes and a four-figure year (12/05/2026), and one day in milliseconds added to a call's result.
+const CODE_NUMBERS = /(?<=T)(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,7})?(?![ .()/-]{0,2}\d)|(?<![\d+./])(?<![\d+][ .()/-]{1,2})(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|[12]\d|3[01])\/(?:19|20)\d\d(?![ .()/-]{0,2}\d)|(?<=\) ?)\+ ?86400000(?![ .()/-]{0,2}\d)/g;
+// What closes what stands before an address, and what may then follow: the end of a literal in code or of a bracket.
+const CLOSES: Record<string, string> = { "'": "'", '"': '"', "`": "`", "(": ")" };
+const AFTER_CLOSE = /^(?:$|[\s;,.:+)\]}])/;
+// Where an address starts, where its host part ends at the latest, and the "@" that makes what stood before it a login.
+const LOGIN_MARKS = /:\/\/|\bwww\.|[/?#@]/gi;
 // How many addresses deep one address inside another is still judged; a fixed depth keeps the work bounded.
 const NESTED = 2;
 
@@ -53,8 +64,22 @@ function carried(address: string): string {
  * address, which is a web address by its nature. */
 export type TextPlace = "words" | "flow" | "listing";
 
+/** Whether an "@" follows the start of an address before any path, query or fragment. A program reads on over brackets,
+ * quotes and spaces to the host after it ("https://example.com)@nas"), so this holds for every host, however far the
+ * "@" stands. One pass, so hostile text costs no more than any other. */
+function readsOnIntoLogin(text: string): boolean {
+  let open = false;
+  for (const [mark] of text.matchAll(LOGIN_MARKS)) {
+    if (mark === "@") { if (open) return true; }
+    else open = mark.length > 1;
+  }
+  return false;
+}
+
 /** Judges every web address in a text by its host and path, and the addresses it carries inside, to NESTED deep. */
 function judgeAddresses(text: string, place: TextPlace, found: Set<string>, depth: number): void {
+  // Before any test of the host: with a login, the host that was matched is not the one that is called.
+  if (readsOnIntoLogin(text)) found.add("holds a web address with a user name or password in it");
   for (const m of text.matchAll(URL_IN_TEXT)) {
     const scheme = (m[1] ?? "https").toLowerCase();
     const rest = m[2] ?? m[3];
@@ -62,13 +87,20 @@ function judgeAddresses(text: string, place: TextPlace, found: Set<string>, dept
     if (depth < NESTED) {
       for (const part of rest.slice(authority.length).split(/[?#&=;]/)) judgeAddresses(twice(part), place, found, depth + 1);
     }
-    if (authority.includes("@")) found.add("holds a web address with a user name or password in it");
-    const host = authority.slice(authority.lastIndexOf("@") + 1).replace(/\.$/, "").replace(/:\d*$/, "").replace(/\.$/, "");
+    // The match stops at a space, bracket or quote, and a program may read on ("…ADDRESS<tab>.nas"). So the placeholder
+    // with nothing after its host ends the text, or stands wrapped in quotes or brackets.
+    const end = m.index + m[0].length;
+    const wrapped = text[end] !== undefined && text[end] === CLOSES[text[m.index - 1]] && AFTER_CLOSE.test(text.slice(end + 1, end + 2));
+    const readsOn = rest === authority && end < text.length && !wrapped;
+    // A comma of the sentence after an address that ends there ("https://www.zohoapis.com, https://…") is not its host's.
+    const written = rest === authority ? authority.replace(/,$/, "") : authority;
+    const host = written.slice(written.lastIndexOf("@") + 1).replace(/\.$/, "").replace(/:\d*$/, "").replace(/\.$/, "");
     if (KEY_IN_QUERY.test(rest)) found.add("holds a web address with a key in it");
     // A host that is filled in when the flow runs ({{ … }}, ${…}) names nobody.
     if (!host || /[{}$<]/.test(host) || RESERVED.test(host)) continue;
     if (HOOK.test(host.toLowerCase() + rest.slice(authority.length))) found.add("holds a webhook address, which works as a password");
     else if (place === "words") found.add("holds a real web address");
+    else if (place === "flow" && scheme === "https" && written.toLowerCase() === OWN_PLACEHOLDER && !readsOn) continue;
     else if (place === "flow" && (!/^(?:https?|wss)$/.test(scheme) || !/\.[a-z]{2,}$/i.test(host) || /\.(?:local|internal|lan|corp|home)$/i.test(host)))
       found.add("holds the address of a private machine or service; a flow may name only public web services");
   }
@@ -84,7 +116,8 @@ function judge(text: string, place: TextPlace, found: Set<string>): void {
   if ((`${text} ${withoutUrls}`.match(IPV4) ?? []).some((ip) => !NOBODY.test(ip))) found.add("holds an IP address");
   // An id of the kind n8n gives every node is digits and dashes, which would read as a phone number.
   // The phone and bank account shapes of the Marketplace's rule; addresses of mail are judged above.
-  const rest = withoutUrls.replace(EMAIL, " ").replace(IPV4, " ").replace(UUID, " ");
+  const plain = withoutUrls.replace(EMAIL, " ").replace(IPV4, " ").replace(UUID, " ");
+  const rest = place === "flow" ? plain.replace(CODE_NUMBERS, " | ") : plain;
   const data = privateData(rest);
   if (data) found.add(`holds ${data}`);
   if (STREET.test(rest)) found.add("holds what looks like a street address");

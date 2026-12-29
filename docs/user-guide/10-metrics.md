@@ -664,7 +664,7 @@ To change when Ziffr asks, you need to own or edit the Metric:
 2. Choose under **Ask for a note**.
 3. Save.
 
-To change several at once, tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](12-managing-metrics.md#versions).
+To change several at once, tick them in the Metrics list and choose **Ask for a note…**. Those you may not change, and calculated ones, are left as they are and counted. Each change is a [Version](12-managing-metrics.md#versions). The setting goes with the Metric in a copy, a Metric file, a Starter Kit and a [move](30-moving-to-another-installation.md); notes never go with a Metric.
 
 | Choice | When Ziffr asks |
 | --- | --- |
@@ -804,7 +804,7 @@ You see names only for what you may see. Anything else stays as a grey box with 
 
 **From a refusal.** Where Ziffr will not delete, hide or archive a Metric, **See what depends on it** opens this tab.
 
-**The whole picture, without names.** An Organisation Admin who opens **Where used** on a Metric they can open gets a second card under the chart. It is there for Metrics of an Organisation they administer (on a self-hosted Ziffr, the Installation Admin administers only the Installation's own Organisation). **Show the structure** draws a chart with boxes by kind, Workspace name and count, and nothing else: no name, value or link of anything. It needs a sign-in from the last 10 minutes, so it may ask you to **Sign in again**. Every look is written to the Organisation Log.
+**The whole picture, without names.** An Organisation Admin who opens **Where used** on a Metric they can open gets a second card under the chart. It is there for Metrics of an Organisation they administer (on a self-hosted Ziffr, the Installation Admin administers only the Installation's own Organisation). **Show the structure** draws a chart with boxes by kind, Workspace name and count, and nothing else: no name, value or link of anything. Every look is written to the Organisation Log.
 
 **For programs and assistants.** `GET /api/v1/metrics/{slug}/flow` and the MCP tool `metric_flow` give the chart as the Access Key's creator sees it, within what the key may read: dashboards are named only with the scope to read dashboards, decks with the scope to read decks, Alerts with the scope to manage them. A key is never told the names of Access Keys, the numbers offered by another Workspace or the Workspaces an Offer goes to; those boxes show only a kind and a count. Each key may ask 30 times a minute. Guests, View Links and Personal Webhooks get nothing.
 

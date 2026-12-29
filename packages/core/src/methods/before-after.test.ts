@@ -8,12 +8,12 @@ import { describe, expect, it } from "vitest";
 import { formatValue, type ValueUnit } from "../format";
 import type { Span } from "../periods";
 import type { TakeawayContext } from "../takeaways/takeaway";
-import { referenceAfter, referenceHalf, referenceReach, referenceShareRange, referenceTQuantile, referenceYearOnYear, referenceYearlyNoise } from "../test/reference/before-after";
+import { referenceAfter, referenceDrifts, referenceHalf, referenceReach, referenceShareRange, referenceTQuantile, referenceYearOnYear, referenceYearlyNoise } from "../test/reference/before-after";
 import { runs } from "../test/reference/check";
 import { exactOf, nearestDoubleOf } from "../test/reference/exact";
 import { close, series } from "../test/reference/methods-fixture";
 import type { Point } from "../types";
-import { afterDate, afterDateTakeaway, isDay, MAX_PERIODS, splitAt, type AfterDate } from "./before-after";
+import { afterDate, cannotRuleOutCarry, afterDateTakeaway, isDay, MAX_PERIODS, splitAt, type AfterDate } from "./before-after";
 
 const { numRuns, seed } = runs();
 type AfterCase = { values: (number | null)[]; start: number; n: number; m: number; slope: number; intercept: number; sse: number; spread: number; expected: number; actual: number; gap: number; half: number; lo: number; hi: number; share: { gap: number; lo: number; hi: number } | null };
@@ -169,6 +169,27 @@ describe("before and after equals the reference on generated series (exact on th
       const ref = referenceAfter(pts.filter((p) => p.x < split), pts.filter((p) => p.x >= split));
       expect([got.slope, got.gap, got.expected], span).toEqual([nearestDoubleOf(ref.slope), nearestDoubleOf(ref.gap), nearestDoubleOf(ref.expected)]);
     }
+  });
+});
+
+// Issue 2504: with a short history a claim is held back where carry-over cannot be ruled out. Held by the reference's own r1 on a straight line.
+describe("before and after, a history too short to rule out carry-over", () => {
+  const shapes = [(i: number) => (i % 2 === 0 ? 1 : -1), (i: number) => Math.sin(i / 3) * 5, (i: number) => ((i * 7919) % 13) - 6, (i: number) => Math.sin(i / 1.2) * 3 + ((i * 31) % 5)];
+  it("agrees with the reference's lag-1 carry-over, under and at 36 periods", () => {
+    let held = 0;
+    for (const before of [8, 24, 35, 36]) for (const shape of shapes) {
+      const values = Array.from({ length: before + 3 }, (_, i) => Math.round((100 + shape(i)) * 100) / 100);
+      const got = ok(afterDate(series(values), "month", monthStart(before)));
+      if (got.yearly) continue;
+      expect(got.drifts, `${before}`).toBe(referenceDrifts(values.slice(0, before).map((v, x) => ({ x, y: exactOf(v) }))));
+      if (got.drifts) held++;
+    }
+    expect(held).toBeGreaterThan(0);
+  });
+  it("year on year the limit on r1 rises with the number of changes, and ends at 48", () => {
+    expect([9, 10, 18, 36, 47].map((n) => [cannotRuleOutCarry(-0.25, n, true), cannotRuleOutCarry(0.15, n, true)])).toEqual([[true, true], [false, true], [false, true], [false, false], [false, false]]);
+    expect(cannotRuleOutCarry(0.9, 48, true)).toBe(false);
+    expect([cannotRuleOutCarry(0.11, 35, false), cannotRuleOutCarry(0.1, 35, false), cannotRuleOutCarry(0.9, 36, false)]).toEqual([true, false, false]);
   });
 });
 
@@ -579,7 +600,10 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(got.bar).toBeGreaterThanOrEqual(got.half);
   });
   it("is never more than not very sure on under 36 periods that lean the same way, and says why", () => {
-    const step = (n: number) => Array.from({ length: n + 6 }, (_, i) => 100 + 2 * i + 3 * noise(i) + 14 * Math.sin(i / 3) + (i >= n ? 300 : 0));
+    // Seeded draws whose ups and downs lean only a little the same way (r1 above 0, at most 0.1): under 36 periods anything more gets no claim at all.
+    let a = 11;
+    const draws = Array.from({ length: 46 }, () => ((a = (a * 48271) % 2147483647) % 11) - 5);
+    const step = (n: number) => Array.from({ length: n + 6 }, (_, i) => 100 + 2 * i + 3 * draws[i] + 2 * Math.sin(i / 3) + (i >= n ? 300 : 0));
     const short = afterDateTakeaway("A", series(step(30)), "month", monthStart(30), euro, ctx);
     expect(ok(afterDate(series(step(30)), "month", monthStart(30))).runsOn).toBe(true);
     expect(short.state).toBe("found");

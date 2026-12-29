@@ -45,14 +45,13 @@ describe("a Person Move Alert whose pause fails", () => {
         const body = { kind: "person" as const, workspaces: [{ name: "Pause Space", role: "member" as const, deliveryPreferences: [], alerts: [{ metric: "Cash", kind: "below", level: "5", delivery: "email", includeUnapproved: false }], personalWebhooks: [], starterKitDrafts: [] }], leftOut: [] };
         const file = writePersonMove(body as never, { ziffr: "0.1.0", exportedAt: new Date().toISOString() });
         if (!checkPersonMove(file).ok) throw new Error("test file is not readable");
-        const options = { sessionStartedAt: new Date() };
-        const report = await previewPersonMove({ personId: me }, file, options);
+        const report = await previewPersonMove({ personId: me }, file);
         // Pause fails, the clean-up works: the import stops and no Alert is left.
-        await expect(importPersonMove({ personId: me }, file, { ...options, confirm: report.digest })).rejects.toThrow("The pause failed.");
+        await expect(importPersonMove({ personId: me }, file, { confirm: report.digest })).rejects.toThrow("The pause failed.");
         expect((await db().from("alerts").select("id").eq("workspace_id", w.id).eq("person_id", me)).data).toEqual([]);
         // Neither works: a named fault, and nothing is reported as written.
         failAlertDeletes();
-        await expect(importPersonMove({ personId: me }, file, { ...options, confirm: report.digest })).rejects.toBeInstanceOf(AlertNotPausedError);
+        await expect(importPersonMove({ personId: me }, file, { confirm: report.digest })).rejects.toBeInstanceOf(AlertNotPausedError);
         vi.restoreAllMocks();
         await db().from("alerts").delete().eq("workspace_id", w.id).eq("person_id", me);
       } finally { await db().auth.admin.deleteUser(data.user!.id); }

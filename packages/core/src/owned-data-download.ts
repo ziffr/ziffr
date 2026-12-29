@@ -2,7 +2,7 @@
 // waits to be deleted with its only Owner's account, each person in it can take what they own. Per Metric they own: its
 // definition and the whole history of its values with periods and notes, as one JSON file or one CSV per Metric; and the
 // names of the dashboards and decks they own with their Metrics. A Guest gets only the values they submitted themselves.
-// It reuses the checks of the Personal Data Download (a sign-in from the last 10 minutes, an audit line recorded before
+// It reuses the checks of the Personal Data Download (an audit line recorded before
 // counting, three an hour). Only for a Workspace that is closing, and only to someone who belongs to it.
 // Security: whose data is decided by the session alone; nothing of another person's Metrics is read; the file is not stored.
 import { Forbidden, Refused } from "./actor";
@@ -38,7 +38,7 @@ export type OwnedFile = { filename: string; contentType: string; body: string };
 export async function ownedDownloadsOpenTo(personId: string) { return closingWorkspacesOf(personId); }
 
 /** Makes the file for one closing Workspace: the JSON of everything the person owns there, or, with `metricId`, one CSV. */
-export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId: unknown; metricId?: unknown }, options: { sessionStartedAt: Date | null; now?: Date }): Promise<OwnedFile> {
+export async function downloadOwnedInWorkspace(me: Myself, input: { workspaceId: unknown; metricId?: unknown }, options: { now?: Date } = {}): Promise<OwnedFile> {
   const { personId, now } = await assertOwnAccount(me, options);
   const ws = typeof input.workspaceId === "string" && UUID.test(input.workspaceId) ? input.workspaceId : null;
   if (!ws) throw new Forbidden("There is nothing to download here.");
