@@ -1,7 +1,8 @@
 /**
  * Makes the Metrics behind Hierarchy cells (GLOSSARY: Hierarchy cell; spec 0131): one for every item and every number of a
  * Hierarchy. The writing is here because every change to Metrics is in the open code; who may add a number is decided in
- * ee/hierarchies. Owners and Admins, as persons. A cell does not count against the Workspace Limit (the database's triggers
+ * ee/hierarchies. Owners and Admins, as persons or through
+ * their Access Key on the Hierarchy writes of the API (spec 0142). A cell does not count against the Workspace Limit (the database's triggers
  * leave it out), is left out of ordinary Metric lists, and is shared only through the Hierarchy.
  */
 import { randomBytes } from "node:crypto";
@@ -39,7 +40,7 @@ const cellName = (number: string, item: string) => `${number}, ${item}`.slice(0,
 function assertCells(actor: Actor): void {
   refuseInDemo(actor);
   assertCan(actor, "create");
-  if (actor.key || actor.viaKey || !actor.personId || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only an Owner or an Admin can change Hierarchies.");
+  if (actor.key || (actor.viaKey && !actor.keyDefinesHierarchies) || !actor.personId || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only an Owner or an Admin can change Hierarchies.");
 }
 
 type Cell = { id: number; hierarchy_item_id: string; archived_at: string | null };
@@ -123,7 +124,7 @@ export async function restoreCells(actor: Actor, numberId: string): Promise<void
 export async function createMissingCells(actor: Actor, hierarchyId: string): Promise<number> {
   refuseInDemo(actor);
   assertCan(actor, "create");
-  if (actor.key || actor.viaKey || !actor.personId || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only an Owner or an Admin can change Hierarchies.");
+  if (actor.key || (actor.viaKey && !actor.keyDefinesHierarchies) || !actor.personId || (actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden("Only an Owner or an Admin can change Hierarchies.");
   const ws = actor.workspaceId;
   const month = `${new Date().toISOString().slice(0, 7)}-01`;
   const [numbers, items, places, cells] = await Promise.all([
