@@ -2,6 +2,9 @@
 -- it used. The "MFA verification attempt" function stays as an empty answer: a server whose authentication service is
 -- still configured to call it (an older compose file, a hosted dashboard setting) keeps working whichever of the two is
 -- updated first. Past audit lines stay; the audit is add-only. Network addresses are still cleared after 90 days.
+-- The app of an earlier release calls these functions, so it may no longer start on this database.
+select public.raise_minimum_app_version('0.58.0');
+
 create or replace function second_factor_verification_hook(event jsonb) returns jsonb language sql immutable set search_path = public as $$
   select jsonb_build_object('decision', 'continue')
 $$;
