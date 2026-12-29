@@ -53,7 +53,8 @@ const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 const URL_RUN = /https?:\/\/[^\s"'`?#{}]*/gi;
 // A Settings value named for Ziffr's address with a host written into it.
 const ADDRESS_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
-const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$/i.test(host);
+// ziffr.net, or the unfilled placeholder of Ziffr's own automation templates, which names no one.
+const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$|^replace-with-your-ziffr-address$/i.test(host);
 const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
 
 /** Whether a text calls Ziffr's API on a written host that is not ziffr.net. Linear in the text, which is untrusted:

@@ -116,7 +116,7 @@ const SERVICE_HOSTS: [RegExp, RegExp][] = [
 /** The address one field names: a host, Ziffr, "what you fill in", or "cannot tell". Never a guess. */
 function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, ziffr: Set<string>): string {
   if (typeof value !== "string" || !value.trim()) return UNKNOWN_ADDRESS;
-  const known = (host: string) => (host === "ziffr.net" || host.endsWith(".ziffr.net") || ziffr.has(host) ? ZIFFR : host === "unknown address" ? UNKNOWN_ADDRESS : host);
+  const known = (host: string) => (host === "ziffr.net" || host.endsWith(".ziffr.net") || host === "replace-with-your-ziffr-address" || ziffr.has(host) ? ZIFFR : host === "unknown address" ? UNKNOWN_ADDRESS : host);
   const text = value.trim();
   if (FILL_IN_ADDRESS.test(text)) return ZIFFR;
   if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(hostOf(text));
