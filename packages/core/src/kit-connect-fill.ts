@@ -54,7 +54,7 @@ const NEVER = "Never paste the Ziffr key or secret into a step.";
 /** Settings by which a step says which login it asks for (the last is the Wait step's). */
 const LOGIN_SETTINGS = ["authentication", "genericAuthType", "nodeCredentialType", "incomingAuthentication"];
 /** The names Ziffr gives to the steps that take the key; no other step may look like one. */
-const SEND_NAME = /send\s*to\s*ziffr/i;
+const SEND_NAME = /(send\s*to|ask)\s*ziffr/i;
 const METRIC_BLANK = /<fill in ([^<>]*(?:metric|slug)[^<>]*)>|REPLACE-WITH-THE-METRIC-SLUG/gi;
 /** A note that says how to set the flow up: it would describe another way than this one. */
 
@@ -162,12 +162,14 @@ function rebuild(node: Node, url: string, credential: string): Node {
 }
 
 /**
- * Gives the steps that take the key (`keyed`) names of Ziffr's own, and takes such a name from any other step. Connections
- * and the expressions that name a step follow. Returns the new names of `keyed`, in order.
+ * Gives the steps that take the key (`keyed`) names of Ziffr's own, and takes such a name from any other step: "Send to
+ * Ziffr" only for a step that sends, a name that says what it asks for one that only reads. Connections and the expressions
+ * that name a step follow. Returns the new names of `keyed`, in order.
  */
 function renameSteps(nodes: Node[], keyed: Node[], connections: unknown): { connections: unknown; names: string[] } {
   const renamed = new Map<string, string>();
-  const names = keyed.map((_, i) => `Send to Ziffr ${i + 1}`);
+  const bases = keyed.map((n) => (n.parameters?.method !== "GET" ? "Send to Ziffr" : String(n.parameters.url).includes("/api/v1/idempotency/") ? "Ask Ziffr what it recorded" : "Ask Ziffr what is filled"));
+  const names = bases.map((b, i) => (bases.filter((o) => o === b).length > 1 ? `${b} ${bases.slice(0, i + 1).filter((o) => o === b).length}` : b));
   keyed.forEach((n, i) => renamed.set(String(n.name), names[i]!));
   const taken = new Set(nodes.map((n) => String(n.name)));
   let other = 0;
@@ -197,6 +199,12 @@ function renameSteps(nodes: Node[], keyed: Node[], connections: unknown): { conn
     return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "node" && typeof x === "string" ? to(x) : targets(x)]));
   };
   return { connections: Object.fromEntries(Object.entries((connections as object | undefined) ?? {}).map(([k, v]) => [to(k), targets(v)])), names };
+}
+
+/** What the person's own step has to hand on, with the Metrics' slugs (Ziffr's words, never the kit's). */
+function rows(slugs: Record<string, string> | undefined): string {
+  const own = [...new Set(Object.values(slugs ?? {}))];
+  return own.length ? ` It must hand over rows with two fields: \u201cmetric\u201d (${own.map((s) => `\u201c${s}\u201d`).join(" or ")}) and \u201cvalue\u201d (a number).` : "";
 }
 
 /** What a person does about one value that is still empty. */
@@ -277,8 +285,11 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
       const header = kinds.some((k) => k === "headerAuth" || k === "httpHeaderAuth" || (typeof k === "string" && k.startsWith("=")));
       const login = p.nodeCredentialType ?? p.genericAuthType ?? (WEBHOOKS.has(String(n.type)) && p.authentication && p.authentication !== "none" ? p.authentication : null) ?? (p.incomingAuthentication && p.incomingAuthentication !== "none" ? p.incomingAuthentication : null);
       if (header) {
-        n.credentials = { httpHeaderAuth: { id: null, name: `Your own login, not ${credential}` } };
-        todo.push({ node: at, text: !fill.webhook ? "Choose or create your own login in this step. Never choose the Ziffr key here." : exporting && String(p.url).includes("/api/v1/exports/") ? "Choose or create a Header Auth login with an Access Key that may export, as \u201cAuthorization\u201d and \u201cBearer\u201d with the key." : "Choose or create your own login in this step." });
+        // A webhook flow has no Ziffr key to warn about. An export flow is one of Ziffr's own templates, so every request
+        // step of it that asks for a header login takes the Access Key.
+        const forExport = !!fill.webhook && exporting && n.type === HTTP;
+        n.credentials = { httpHeaderAuth: { id: null, name: forExport ? "Ziffr Access Key for exports" : fill.webhook ? "Your own login" : `Your own login, not ${credential}` } };
+        todo.push({ node: at, text: !fill.webhook ? "Choose or create your own login in this step. Never choose the Ziffr key here." : forExport ? "Choose or create a Header Auth login called \u201cZiffr Access Key for exports\u201d: \u201cName\u201d is Authorization, \u201cValue\u201d is Bearer, a space and an Access Key that may export." : "Choose or create your own login in this step." });
       } else if (typeof login === "string") todo.push({ node: at, text: /^[A-Za-z0-9]{1,40}$/.test(login) ? `Choose or create your \u201c${login}\u201d login in this step.` : "Choose or create your own login in this step." });
       else if (n.type && !NO_LOGIN.has(n.type)) todo.push({ node: at, text: `Choose or create your own ${n.type.split(".").pop()} login in this step, if it asks for one.` });
       // n8n runs nothing while a step it starts from lacks a login. A second way in waits switched off until it has one.
@@ -287,7 +298,7 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
         todo.push({ node: at, text: "This step is switched off, so that the rest runs without it. Once it has your login, switch it on." });
       }
     }
-    if (n.type === "n8n-nodes-base.noOp" && /your system/i.test(at)) todo.push({ node: at, text: "Replace this empty step with the step that reads from your system." });
+    if (n.type === "n8n-nodes-base.noOp" && /your system/i.test(at)) todo.push({ node: at, text: `Replace this empty step with the step that reads from your system.${rows(fill.slugs)}` });
     if (n.type === SET) {
       for (const a of assignments(n)) {
         const v = a.value;
@@ -298,8 +309,9 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
     n.parameters = mapStrings(n.parameters, (s) => s.replace(AUTHOR_BLANK, OWN_VALUE)) as Record<string, unknown>;
   }
   const slotted = rebuilt.length > 0;
-  if (fill.webhook && exporting) todo.push({ node: "", text: "In Ziffr, choose this Webhook on the export under \u201cWebhook\u201d." });
   for (const t of todo) t.node = shownStep(t.node);
+  // Added after the names are checked: this one belongs to no step.
+  if (fill.webhook && exporting) todo.push({ node: "", text: "In Ziffr, choose this Webhook on the export under \u201cWebhook\u201d." });
   if (!fill.webhook) todo.unshift({ node: "", text: slotted
     ? `Create the login \u201c${credential}\u201d with the key, then choose it in ${rebuilt.length === 1 ? "this step" : "these steps"} and no other: ${rebuilt.join(", ")}. Paste the key only into the n8n login, never into a step.`
     : `Ziffr found no step that it knows sends to a Feed.` });

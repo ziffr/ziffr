@@ -119,6 +119,7 @@ const SERVICE_HOSTS: [RegExp, RegExp][] = [
   [/^pipedrive/, /(?:^|\.)pipedrive\.com$/],
   [/^airtable/, /^api\.airtable\.com$/],
   [/^asana/, /^app\.asana\.com$/],
+  [/^todoist/, /^api\.todoist\.com$/],
 ];
 
 /** The address one field names: a host, Ziffr, "what you fill in", or "cannot tell". Never a guess. */
