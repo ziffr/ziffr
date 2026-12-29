@@ -19,7 +19,9 @@ const object = (v: unknown): v is Record<string, unknown> => Boolean(v) && typeo
 const shape = (parts: Record<string, Check>, required: string[] = []): Check => (v) =>
   object(v) && required.every((k) => v[k] !== undefined) && Object.entries(v).every(([k, x]) => Object.hasOwn(parts, k) && parts[k](x));
 
-const anchor: Check = shape({ type: oneOf("rule", "period", "row"), rule: oneOf("max", "min", "last", "first", "largest-step"), period: text(40), label: text(200) }, ["type"]);
+const anchorShape = shape({ type: oneOf("rule", "period", "row"), rule: oneOf("max", "min", "last", "first", "largest-step"), period: text(40), label: text(200) }, ["type"]);
+/** Each type of anchor needs its own field (rule, period, or a row's label): without it the Panel cannot be drawn. */
+const anchor: Check = (v) => anchorShape(v) && object(v) && v[v.type === "row" ? "label" : (v.type as string)] !== undefined;
 const annotation: Check = shape({ kind: oneOf("callout", "ring", "note"), anchor, text: text(500), arrow: flag }, ["kind", "anchor"]);
 const period: Check = (v) => v === null || text(40)(v);
 

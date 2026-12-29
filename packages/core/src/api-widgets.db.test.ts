@@ -158,6 +158,7 @@ describe("a widget's settings through a key", () => {
     expect((await db().from("widgets").select("metric_ids").eq("id", made.id).single()).data!.metric_ids).toEqual([orders.id]);
     await expect(saveWidgetSettingsWithKey(k, board, panel(hidden.slug))).rejects.toBeInstanceOf(Unusable);
     await expect(saveWidgetSettingsWithKey(k, board, panel(orders.slug, { metricIds: [hidden.id] }))).rejects.toBeInstanceOf(Unusable);
+    for (const type of ["row", "period", "rule"]) await expect(saveWidgetSettingsWithKey(k, board, panel(orders.slug, { annotations: [{ kind: "ring", anchor: { type } }] }))).rejects.toBeInstanceOf(Unusable);
     await db().from("dashboards").update({ snapshot_every: "week" }).eq("id", board);
     await expect(saveWidgetSettingsWithKey(k, board, { widget: made.id, ...panel(orders.slug, { title: "New words" }) }, { assistant: true })).rejects.toThrow();
   });
