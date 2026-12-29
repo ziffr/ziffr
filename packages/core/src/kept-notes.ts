@@ -22,8 +22,19 @@ const asks = (metrics: readonly Pick<Metric, "id" | "slug">[], series: Record<st
 /** The current notes this person may read for the periods these series show; undefined where there are none. */
 export async function captureNotes(actor: Actor, metrics: readonly Pick<Metric, "id" | "slug">[], series: Record<string, Point[]>): Promise<KeptNotes | undefined> {
   const found = await currentValueNotesOfMany(actor, asks(metrics, series));
-  const kept = Object.entries(found).filter(([, periods]) => Object.keys(periods).length);
+  // "Written when it showed" is a number the taker may see and another reader may not (a Total counts per person): it is
+  // never kept, and is worked out again for each reader.
+  const kept = Object.entries(found).flatMap(([id, periods]) => Object.keys(periods).length ? [[id, Object.fromEntries(Object.entries(periods).map(([p, rows]) => [p, rows.map((n) => ({ ...n, writtenWhenItShowed: null }))]))] as const] : []);
   return kept.length ? (Object.fromEntries(kept) as KeptNotes) : undefined;
+}
+
+/** Only the notes of periods these series still show: a copy opened later may show fewer than it kept (an ended Offer,
+ * retention, a narrower Share). The one rule for Snapshots and every kind of View Link. */
+export function notesInSeries(notes: KeptNotes, data: Pick<CanvasData, "metrics" | "series">): KeptNotes {
+  return Object.fromEntries(data.metrics.flatMap((m) => {
+    const periods = Object.entries(notes[m.id] ?? {}).filter(([period, rows]) => rows.length && (data.series[m.slug] ?? []).some((p) => p.period === period));
+    return periods.length ? [[m.id, Object.fromEntries(periods)] as const] : [];
+  }));
 }
 
 /** A copy's notes for one reader: only of periods the shown series hold and whose note they may read now; a Guest reads no
@@ -32,8 +43,9 @@ export async function captureNotes(actor: Actor, metrics: readonly Pick<Metric, 
 export async function notesForReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"]; key?: Actor["key"] }, notes: KeptNotes | undefined, data: Pick<CanvasData, "metrics" | "series">, opts: { dropRemoved?: boolean } = {}): Promise<KeptNotes | undefined> {
   if (!notes || actor.key) return undefined;
   const reader = actor as Actor;
-  const shown = data.metrics.filter((m) => notes[m.id]);
-  const inSeries = (m: Metric) => Object.keys(notes[m.id]!).filter((period) => (data.series[m.slug] ?? []).some((p) => p.period === period));
+  const gated = notesInSeries(notes, data);
+  const shown = data.metrics.filter((m) => gated[m.id]);
+  const inSeries = (m: Metric) => Object.keys(gated[m.id]!);
   const [current, hidden, seen] = await Promise.all([
     currentValueNotesOfMany(reader, shown.map((m) => ({ metricId: m.id, periods: inSeries(m) }))),
     actor.role === "guest" ? peopleToHide(actor.workspaceId) : Promise.resolve([]),
@@ -50,7 +62,7 @@ export async function notesForReader(actor: Pick<Actor, "personId" | "workspaceI
         const words = hide ? hide(n.words) : n.words;
         const still = now.find((c) => c.id === n.id);
         if (opts.dropRemoved && !still) return [];
-        return [{ ...n, words, ...(hide ? { author: "Someone", correctedBy: null } : {}), ...(still?.words === words ? {} : { changed: true }) }];
+        return [{ ...n, words, writtenWhenItShowed: still?.writtenWhenItShowed ?? null, ...(hide ? { author: "Someone", correctedBy: null } : {}), ...(still?.words === words ? {} : { changed: true }) }];
       });
       if (rows.length) (out[m.id] ??= {})[period] = rows;
     }
@@ -60,5 +72,5 @@ export async function notesForReader(actor: Pick<Actor, "personId" | "workspaceI
 
 /** What leaves with a View Link: no note ids, and with "Show names" off no author (the words are hidden with the rest). */
 export function notesForLink(notes: KeptNotes, showNames: boolean): KeptNotes {
-  return Object.fromEntries(Object.entries(notes).map(([id, periods]) => [id, Object.fromEntries(Object.entries(periods).map(([period, rows]) => [period, rows.map((n) => ({ ...n, id: 0, ...(showNames ? {} : { author: "", correctedBy: null }) }))]))]));
+  return Object.fromEntries(Object.entries(notes).map(([id, periods]) => [id, Object.fromEntries(Object.entries(periods).map(([period, rows]) => [period, rows.map((n) => ({ ...n, id: 0, writtenWhenItShowed: null, ...(showNames ? {} : { author: "", correctedBy: null }) }))]))]));
 }

@@ -1,7 +1,8 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
-import { captureNotes, notesForLink } from "./kept-notes";
+import { withSlideNotes } from "./deck-read";
+import { captureNotes, notesForLink, notesInSeries } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
@@ -267,6 +268,8 @@ async function madeDeckView(obj: DeckRow, allowed?: number[], allowedSlides?: st
   // Only the Metrics of the slides that go out, not every one the link was made with.
   const ids = new Set(slides.flatMap((s) => s.metrics));
   const totals = await allowedNow(ws, await restsNow(ws, full), (m) => ids.has(m));
+  // Notes of the table slides that show them, as the deck's owner reads them; sent only with "Show notes" (`viewForLink`).
+  await withSlideNotes({ personId: obj.owner_id, workspaceId: ws } as Actor, slides, full);
   const drawn = withLists(shownData(full, ids, obj.theme_id ?? null, totals), full.totalLists, ids);
   // The offered Metrics the slides draw like any Metric (their own slug, so none mixes with the Workspace's), no description for outsiders.
   const used = (off?.metrics ?? []).filter((m) => ids.has(m.id));
@@ -382,7 +385,7 @@ export async function viewForLink(kept: ViewPayload, workspaceId: string, showNa
   // Notes go out only with "Show notes" ticked for this link (spec 0064): otherwise not one word of them is sent.
   const notes = view.data.notes;
   delete view.data.notes;
-  if (showNotes && notes) view.data.notes = notesForLink(notes, showNames);
+  if (showNotes && notes) view.data.notes = notesForLink(notesInSeries(notes, view.data), showNames);
   // A Theme is drawn by its looks: never the id of whoever made it, also in a frozen copy made before that was left out.
   const themes = view.data.themes.map((t) => ({ ...t, owner_id: "" }));
   // Served through the same cut as made: frozen copies and Snapshots kept the whole list before (ticket #902).
@@ -520,7 +523,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     return snapshotPayload(link.object_id, s, seen);
   }
   const live = await buildView(link.object_type, link.object_id, link.metric_ids ?? [], link.widget_ids ?? null, link.shape_ids ?? null);
-  if (!live || !link.show_notes) return live;
+  if (!live || !link.show_notes || link.object_type === "deck") return live;
   // A live link's notes are those its owner may read now, as its numbers are.
   const { data: owned } = await db().from(table(link.object_type)).select("owner_id").eq("id", link.object_id).maybeSingle();
   if (!owned) return live;
@@ -704,7 +707,7 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
   // A frozen copy keeps the notes its owner sees now, whether or not "Show notes" is ticked, since that can be changed
   // later; they are sent only when it is (`viewForLink`).
-  const notes = input?.frozen ? await captureNotes(actor, view.data.metrics, view.data.series) : undefined;
+  const notes = input?.frozen && type === "dashboard" ? await captureNotes(actor, view.data.metrics, view.data.series) : undefined;
   const kept = input?.frozen ? frozenCopy(notes ? { ...view, data: { ...view.data, notes } } : view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
   const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, show_notes: input?.showNotes === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,

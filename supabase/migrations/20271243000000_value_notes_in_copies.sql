@@ -24,16 +24,19 @@ create or replace function frozen_goal_notes_emptied(old jsonb, new jsonb, ws uu
                    and jsonb_typeof(o.value -> 'noteId') = 'number'
                    and exists (select 1 from value_notes v where v.workspace_id = ws and v.id = (o.value ->> 'noteId')::bigint and v.erased_at is not null))
       )))
-    -- Kept notes: unchanged, or exactly the old ones without those erased for good.
-    and ((old #> '{data,notes}') is not distinct from (new #> '{data,notes}') or
-      (new #> '{data,notes}') = (
-        select coalesce(jsonb_object_agg(m.key, (
-          select coalesce(jsonb_object_agg(p.key, (
-            select coalesce(jsonb_agg(n.value order by n.at), '[]'::jsonb) from jsonb_array_elements(p.value) with ordinality n(value, at)
-            where not exists (select 1 from value_notes v where v.workspace_id = ws and v.id = (n.value ->> 'id')::bigint and v.erased_at is not null)
-          )), '{}'::jsonb) from jsonb_each(m.value) p
-        )), '{}'::jsonb) from jsonb_each(old #> '{data,notes}') m
-      ))
+    -- Kept notes: the same Metrics and periods, and each list the old one in its order, less only notes erased for good.
+    and ((old #> '{data,notes}') is not distinct from (new #> '{data,notes}') or (
+      jsonb_typeof(old #> '{data,notes}') = 'object' and jsonb_typeof(new #> '{data,notes}') = 'object'
+      and (select coalesce(array_agg(array[m.key, p.key] order by m.key, p.key), '{}') from jsonb_each(old #> '{data,notes}') m, jsonb_each(m.value) p)
+        = (select coalesce(array_agg(array[m.key, p.key] order by m.key, p.key), '{}') from jsonb_each(new #> '{data,notes}') m, jsonb_each(m.value) p)
+      and (select count(*) from jsonb_object_keys(old #> '{data,notes}')) = (select count(*) from jsonb_object_keys(new #> '{data,notes}'))
+      and not exists (
+        select 1 from jsonb_each(old #> '{data,notes}') m, jsonb_each(m.value) p
+        where (new #> array['data', 'notes', m.key, p.key]) is distinct from (
+          select coalesce(jsonb_agg(n.value order by n.at), '[]'::jsonb) from jsonb_array_elements(p.value) with ordinality n(value, at)
+          where (new #> array['data', 'notes', m.key, p.key]) @> jsonb_build_array(n.value)
+             or not exists (select 1 from value_notes v where v.workspace_id = ws and v.id = (n.value ->> 'id')::bigint and v.erased_at is not null)
+        ))))
     , false)
 $$;
 revoke all on function frozen_goal_notes_emptied(jsonb, jsonb, uuid) from public, anon, authenticated;

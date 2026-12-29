@@ -17,7 +17,10 @@ import type { PartForm } from "@ziffr/core/deck-drawing/slides/parts-chart";
 import type { ChartSlideOptions, SlideChartForm } from "@ziffr/pack/deck-description";
 
 /** What the person has typed or ticked for one slide, before it is saved. */
-export type SlideEdit = { hidden: boolean; headline: string; answers: string[]; chart: ChartEdit | null };
+export type SlideEdit = { hidden: boolean; headline: string; answers: string[]; chart: ChartEdit | null; /** "What is behind it" on a table slide; null on any other. */ notes?: boolean | null };
+
+/** The switch for the notes column a stored slide has; null for a slide without one. */
+export const notesChoice = (slide: Omit<EditedSlide, "id">): boolean | null => (slide.type === "table" ? (slide.options as { notes?: boolean }).notes === true : null);
 
 /** The chart choices of a slide; a null form or periods means Ziffr picks, "table" shows the Metrics in a table. */
 export type ChartEdit = { form: SlideChartForm | "table" | null; target: boolean; periods: number | null };
@@ -163,6 +166,12 @@ export function SlideCard({ number, typeName, slide, edit, drawn, look, toolbar,
             <Group title="Chart">
               <ChartFields chart={edit.chart} columnsOnly={Boolean(part || side !== undefined || rest !== undefined || bridge)} table={canBeTable(slide) || canBeChart(slide)} parts={partForms} onChange={(chart) => onChange({ chart })} />
             </Group>
+          )}
+          {slide.type === "table" && edit.chart?.form === "table" && (
+            <label className="inline-flex min-h-11 items-center gap-2 text-sm">
+              <Checkbox checked={edit.notes === true} onCheckedChange={(on) => onChange({ notes: on === true })} />
+              What is behind it (the newest note of each row)
+            </label>
           )}
           {slide.answers.length > 0 && (
             <Group title="Answers">

@@ -71,6 +71,14 @@ function chartOptionsFrom({ form, target, periods }: Record<string, unknown>, sl
   return { type, options } as Pick<SlideDescription, "type" | "options">;
 }
 
+/** A table slide's options with "What is behind it" switched on or off; off is not stored. */
+function notesOption(slide: SlideDescription, notes: unknown): SlideDescription["options"] {
+  if (slide.type !== "table" || typeof notes !== "boolean") throw new Refused(UNREADABLE);
+  const options: Record<string, unknown> = { ...(slide.options as Record<string, unknown>), notes };
+  if (!notes) delete options.notes;
+  return options as SlideDescription["options"];
+}
+
 /** A description that passes its checks, or a refusal in plain words. */
 function checked(description: unknown): DeckDescription {
   const result = checkDeckDescription(description);
@@ -85,13 +93,14 @@ export function changedDescription(stored: DeckDescription, change: unknown, by:
   if (!Array.isArray(slides) || slides.length > LIMITS.slides) throw new Refused(UNREADABLE);
   const changed = new Map<string, unknown>();
   for (const entry of slides) {
-    const { id, hidden, headline, answers, ...chart } = only(entry, ["id", "hidden", "headline", "answers", "form", "target", "periods"]);
+    const { id, hidden, headline, answers, notes, ...chart } = only(entry, ["id", "hidden", "headline", "answers", "notes", "form", "target", "periods"]);
     if (typeof id !== "string" || changed.has(id)) throw new Refused(UNREADABLE);
     const slide = stored.slides.find((s) => s.id === id);
     if (!slide || !by.sees(slide)) throw new Forbidden();
+    const next = { ...slide, ...(Object.keys(chart).length ? chartOptionsFrom(chart, slide) : {}) };
     changed.set(id, {
-      ...slide,
-      ...(Object.keys(chart).length ? chartOptionsFrom(chart, slide) : {}),
+      ...next,
+      ...(notes === undefined ? {} : { options: notesOption(next as SlideDescription, notes) }),
       ...(hidden === undefined ? {} : { hidden }),
       ...(headline === undefined ? {} : { headline: headline === null ? null : typed(headline, by.words) || null }),
       ...(answers === undefined ? {} : { answers: answersFrom(answers, slide, by) }),

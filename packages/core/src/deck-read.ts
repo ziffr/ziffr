@@ -1,5 +1,6 @@
 // What one person reads of a deck Ziffr made (GLOSSARY: Deck, Deck Description, Share; spec 0069). The viewer, the PDF
 // and the downloads are made from this answer and nothing else, so what is not in it reaches no screen and no file.
+import { captureNotes } from "./kept-notes";
 import type { MissingShown } from "./missing-rules";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { withWorkspaceDay } from "./workspace-clock";
@@ -122,6 +123,14 @@ function missingOn(missing: MissingShown | null, metrics: readonly number[]): Mi
   return missing && lines.length ? { at: missing.at, lines } : null;
 }
 
+/** Puts on a deck's data the current notes its table slides with "What is behind it" show, as `actor` reads them. */
+export async function withSlideNotes(actor: Actor, slides: readonly DeckDescription["slides"][number][], data: CanvasData): Promise<void> {
+  const ids = new Set(slides.flatMap((s) => (s.type === "table" && (s.options as { notes?: boolean }).notes ? s.metrics : [])));
+  if (!ids.size) return;
+  const notes = await captureNotes(actor, data.metrics.filter((m) => ids.has(m.id)), data.series);
+  if (notes) data.notes = notes;
+}
+
 /** A made deck as the actor may read it. A slide goes out whole or not at all: unless the actor sees every Metric it
  * lists, none of its headline, answers or title leaves here. Hidden slides go only to the owner and Editors, whose form
  * shows them again. Refused for anyone without a role on the deck, and for a deck whose slides Ziffr does not read.
@@ -143,6 +152,9 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
   const seen = new Set(full.metrics.map((m) => m.id));
+  // "What is behind it" (spec 0064): the notes this reader may see, and only where a table slide shows them. A Deck Mail's
+  // file carries none: what a recipient may read is not decided for notes.
+  if (opts.mailTo === undefined) await withSlideNotes(actor, sent, full);
   // A Deck is live: an Offered Metric a slide lists is read now, as a member, through the one read function; once the Offer ended
   // (or never reached this person) the slide is left out whole, as for a Metric they do not see.
   // A Guest of the target is beyond members (D1): they read it only while the Offer's beyond-members switch is on.
@@ -170,7 +182,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const themeId = (row.theme_id as number | null) ?? null;
   const fontPick = (row.font_set as string | null) ?? null;
   const drawn = Object.fromEntries([...parts].flatMap(([slideId, p]) => (p.deleted || !slides.some((s) => s.id === slideId) ? [] : [[slideId, {
-    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
+    ...p.form, data: cutTo(outsiders ? { ...p.snapshot.data, late: undefined, ...(opts.mailTo === undefined ? {} : { notes: undefined }) } : p.snapshot.data, new Set(p.form.metrics), themeId), name: p.snapshot.name, label: p.snapshot.label, takenAt: p.snapshot.takenAt, interim: p.snapshot.interim, missing: opts.mailTo === undefined ? missingOn(p.snapshot.missing, p.form.metrics) : null,
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),

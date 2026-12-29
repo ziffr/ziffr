@@ -82,7 +82,8 @@ export async function readKeptNumbers(actor: Actor, requests: unknown, opts: { a
     // The offered numbers the Snapshot kept are in `s.data.offered` only when `shownForReader` gave them to this person by the rule of
     // `offeredKeptFor` (spec 0088 D5); a part that draws one gets just that one.
     const keptOffered = Object.fromEntries(Object.entries(s.data.offered ?? {}).filter(([id]) => wanted.has(Number(id))));
-    const data = { ...shownData(s.data, wanted, null, () => true), themes: [], ...(s.data.plan ? { plan: s.data.plan } : {}), ...(Object.keys(keptOffered).length ? { offered: keptOffered } : {}) };
+    // The old editor's shapes draw no notes, so none are sent with them.
+    const data = { ...shownData(s.data, wanted, null, () => true), notes: undefined, themes: [], ...(s.data.plan ? { plan: s.data.plan } : {}), ...(Object.keys(keptOffered).length ? { offered: keptOffered } : {}) };
     return {
       snapshotId: q.snapshotId, state: "shown", dashboardId: s.dashboardId, name: s.name, label: s.label, takenAt: s.takenAt,
       intro: q.parts.includes(OPENING_PART) ? s.intro : "", parts, data, corrected: [],
