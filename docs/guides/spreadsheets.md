@@ -186,7 +186,7 @@ The workflow reads one tab of your file, named `Ziffr`, and sends what stands th
 
 For a file in SharePoint or Teams, n8n needs a sign-in of the type "Microsoft OAuth2 API" with the Scope the page shows. IT provides its Client ID and Client Secret and may have to approve it.
 
-The file holds your Feed Key, so keep it to yourself. The key can only send these numbers, and you can [revoke it](feeds.md) on the Feed.
+The file holds your Feed Key, so keep it to yourself. The key can only send these numbers, and you can [revoke it](feeds.md) on the Feed. Downloading again ends the key of your earlier file: an older workflow stops until you import the new one.
 
 You can also build the same workflow from a Feed's page: choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). That way needs no `Ziffr` tab.
 

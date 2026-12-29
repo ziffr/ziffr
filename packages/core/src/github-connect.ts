@@ -103,13 +103,13 @@ export async function changeable<T extends { id: number }>(actor: Actor, metrics
   return metrics.filter((_, i) => may[i]);
 }
 
-/** Whether the actor may change every live Metric a Feed takes values for, those added by hand included. A Feed Key
- * writes all of them, so these pages hand none to anyone else. */
+/** Whether the actor may change every Metric a Feed takes values for, those added by hand and archived ones included.
+ * A Feed Key writes all of them (an archived one again once it is back), so these pages hand none to anyone else. */
 export async function mayChangeAllFed(actor: Actor, feedId: string): Promise<boolean> {
   const { data: asked, error } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId).is("stands_in_for", null);
   if (error) throw new Error("The Feed's Metrics could not be read.");
   if (!asked?.length) return true;
-  const { data, error: unread } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).is("archived_at", null).in("id", asked.map((t) => t.metric_id));
+  const { data, error: unread } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).in("id", asked.map((t) => t.metric_id));
   if (unread) throw new Error("The Feed's Metrics could not be read.");
   return (await changeable(actor, data as { id: number }[])).length === data!.length;
 }

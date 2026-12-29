@@ -11,11 +11,12 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { automationTemplateFor } from "./feed-template-download";
 import { metricHistory } from "./dashboards";
-import { addFeedToMetric, assertManagesFeeds, createFeed, removeFeedFromMetric } from "./feeds";
+import { addFeedToMetric, assertManagesFeeds, createFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
 // A Metric the actor may not change is neither listed, named nor put into a script: another person's stays theirs.
 import { changeable, mayChangeAllFed } from "./github-connect";
 import { assertNotMadeUp } from "./made-up-person";
 import { beginnerFile, SHEET_FILE_NAME, sheetLocation, type SheetSignIn, type SheetTool } from "./sheet-connect-file";
+import { trialEnded } from "./trials";
 import { getMetrics } from "./workspace-data";
 
 export type { SheetTool };
@@ -43,7 +44,7 @@ export type SheetConnectState = {
   } | null;
 };
 
-type Fed = { id: number; name: string };
+type Fed = { id: number; name: string; archived: boolean };
 
 async function connectionOf(workspaceId: string, tool: SheetTool): Promise<string | null> {
   const { data, error } = await db().from("sheet_connections").select("feed_id").eq("workspace_id", workspaceId).eq("tool", tool).maybeSingle();
@@ -51,7 +52,7 @@ async function connectionOf(workspaceId: string, tool: SheetTool): Promise<strin
   return (data?.feed_id as string | null | undefined) ?? null;
 }
 
-/** The live Metrics this Feed submits to. */
+/** The Metrics this Feed submits to, archived ones included: its key would write one again once it is brought back. */
 async function fedBy(actor: Actor, feedId: string | null): Promise<Fed[]> {
   if (!feedId) return [];
   const [metrics, { data: asked, error: unasked }] = await Promise.all([
@@ -61,7 +62,7 @@ async function fedBy(actor: Actor, feedId: string | null): Promise<Fed[]> {
   ]);
   if (unasked) throw new Error("The connection's Metrics could not be read.");
   const fed = new Set((asked ?? []).map((t) => Number(t.metric_id)));
-  return metrics.filter((m) => !m.archived_at && fed.has(Number(m.id))).map((m) => ({ id: Number(m.id), name: m.name }));
+  return metrics.filter((m) => fed.has(Number(m.id))).map((m) => ({ id: Number(m.id), name: m.name, archived: !!m.archived_at }));
 }
 
 /** The Metrics of the newest paste or Ziffr-tab import: the values marked `paste` within two minutes of the latest. */
@@ -102,12 +103,13 @@ export async function sheetConnectState(actor: Actor, tool: SheetTool): Promise<
   assertManagesFeeds(actor);
   const feedId = await connectionOf(actor.workspaceId, tool);
   const [fed, metrics] = await Promise.all([fedBy(actor, feedId), offerable(actor)]);
-  const sent = new Set(fed.map((m) => m.id));
+  const live = fed.filter((m) => !m.archived);
+  const sent = new Set(live.map((m) => m.id));
   const chosen = sent.size ? sent : await lastImported(actor.workspaceId);
   const numbers = metrics.map((m) => ({ id: Number(m.id), name: m.name, ticked: chosen.has(Number(m.id)) }))
     .sort((a, b) => Number(b.ticked) - Number(a.ticked) || a.name.localeCompare(b.name));
   let connected: SheetConnectState["connected"] = null;
-  const mine = await changeable(actor, fed);
+  const mine = await changeable(actor, live);
   if (feedId && mine.length) {
     const { data: feed } = await db().from("feeds").select("last_call_outcome").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).maybeSingle();
     const outcome = feed?.last_call_outcome;
@@ -122,6 +124,17 @@ async function assertMayChange(actor: Actor) {
   refuseInDemo(actor);
   if (actor.key) throw new Forbidden("A key cannot set this up.");
   assertManagesFeeds(actor);
+  if (await trialEnded(actor.workspaceId)) throw new Refused("This trial has ended: nothing is sent or taken any more.");
+}
+
+/** How the Feed Keys these pages make are named, before the date. */
+const keyPrefix = (tool: SheetTool) => `${NAMES[tool]} page, `;
+
+/** The live keys these pages made for this Feed earlier: a new download ends them. Keys made by hand are not among them. */
+async function earlierKeys(workspaceId: string, tool: SheetTool, feedId: string): Promise<number[]> {
+  const { data, error } = await db().from("access_keys").select("id, name").eq("workspace_id", workspaceId).eq("feed_id", feedId).is("revoked_at", null);
+  if (error) throw new Error("The connection's keys could not be read.");
+  return (data ?? []).filter((k) => String(k.name).startsWith(keyPrefix(tool))).map((k) => Number(k.id));
 }
 
 /** The ticked Metric ids the browser sent, each one among those offered. */
@@ -162,12 +175,17 @@ export type SheetWorkflow = { fileName: string; workflow: string; feedId: string
 
 /** Gives the n8n workflow for the ticked Metrics: the Automation Template with this Ziffr's address, the workbook or sheet
  * behind the pasted link and a new Feed Key, which writes only this Feed's Metrics. The caller hands it to the person
- * once and keeps it nowhere. */
+ * once and keeps it nowhere. The keys of earlier downloads for this Feed stop working, so an older workflow stops until
+ * the new file is imported. */
 export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unknown, link: unknown, siteUrl: string, n8nReaches: string = siteUrl, webhookBase: string = ""): Promise<SheetWorkflow> {
   await assertMayChange(actor);
   // The link is checked first, so a wrong one makes nothing.
   const where = sheetLocation(tool, link);
   const { feedId, ids } = await saveFeed(actor, tool, numbers);
-  const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase);
+  const earlier = await earlierKeys(actor.workspaceId, tool, feedId);
+  const keyName = keyPrefix(tool) + new Date().toISOString().slice(0, 10);
+  const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase, keyName);
+  // Only after the new key is made: a failure before leaves the running workflow as it was.
+  for (const id of earlier) await revokeFeedKey(actor, id);
   return { fileName: SHEET_FILE_NAME[tool], workflow: beginnerFile(made.workflow, tool, where), feedId, keyExpiresOn: made.key?.expiresOn ?? null, signIn: where.signIn };
 }
