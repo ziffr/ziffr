@@ -4,12 +4,13 @@
 // so, sends nothing and exits 0, so a scheduled job stays green. Exits 1 when GitHub could not be read or Ziffr
 // refused a value, so the scheduler notices.
 import { parseArgs, printReport, runAsCommand, runFeed, summary } from "@ziffr/feed-kit";
-import { githubFeed, githubReader, settingsFrom } from "./index.js";
+import { githubCaller, githubFeed, githubReader, settingsFrom } from "./index.js";
 import { githubExtras } from "./more.js";
 
 const HELP = `Usage: ziffr-feed-github run [--backfill N] [--dry-run] [--json]
 
   --backfill N   Also fill the N days before today that have no value yet, from the history GitHub still offers.
+                 Views, visitors and clones arrive two days later.
   --dry-run      Read GitHub and show what would be sent; send nothing.
   --json         Print the whole report as JSON.
 
@@ -37,7 +38,7 @@ async function main() {
     forks: async () => (figures.forks === null ? null : reader.forkTimes(figures.forks)),
   };
   // Traffic, code, issues and pull requests: each is read only when a Metric asks, and says in one line why it gave nothing.
-  const extras = githubExtras(reader.caller, settings, { log: (line) => console.error(line) });
+  const extras = githubExtras(reader.caller, settings, { log: (line) => console.error(line), checkoutCaller: githubCaller(settings) });
   const report = await runFeed(githubFeed(async () => figures, history, extras), { url: settings.feedUrl, feedKey: settings.feedKey, dryRun: args.dryRun, backfill: args.backfill, log: (line) => console.error(line) });
   printReport(report, args, summary);
 }

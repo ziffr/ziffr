@@ -24,33 +24,33 @@ const feedWith = (fetcher: Fetcher, trafficToken = "tt", lines: string[] = []) =
 
 describe("traffic", () => {
   const routes = {
-    "/traffic/views": { body: { count: 9, uniques: 4, views: [{ timestamp: "2026-12-08T00:00:00Z", count: 5, uniques: 3 }, { timestamp: "2026-12-09T00:00:00Z", count: 4, uniques: 2 }] } },
-    "/traffic/clones": { body: { clones: [{ timestamp: "2026-12-08T00:00:00Z", count: 7, uniques: 6 }] } },
+    "/traffic/views": { body: { count: 9, uniques: 4, views: [{ timestamp: "2026-12-06T00:00:00Z", count: 5, uniques: 3 }, { timestamp: "2026-12-07T00:00:00Z", count: 4, uniques: 2 }] } },
+    "/traffic/clones": { body: { clones: [{ timestamp: "2026-12-06T00:00:00Z", count: 7, uniques: 6 }] } },
     "/popular/referrers": { body: [{ referrer: "news.ycombinator.com", count: 30, uniques: 20 }, { referrer: "x".repeat(500), count: 2, uniques: 1 }] },
     "/popular/paths": { body: [{ path: "/a/b", title: "secret title", count: 12, uniques: 5 }] },
   };
   it("sends days, and the top lists as Breakdowns for today only, using the traffic token for traffic only", async () => {
     const tokens: (string | undefined)[] = [];
     const f = feedWith(answers(routes, [], tokens));
-    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBe(5);
-    expect(await f.metrics[METRICS.uniqueVisitors.slug].fetch(ctx("2026-12-09", "2026-12-10", true))).toBe(2);
-    expect(await f.metrics[METRICS.clones.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBe(7);
-    expect(await f.metrics[METRICS.uniqueCloners.slug].fetch(ctx("2026-12-07", "2026-12-08", false))).toBe(0);
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-06", "2026-12-07", false))).toBe(5);
+    expect(await f.metrics[METRICS.uniqueVisitors.slug].fetch(ctx("2026-12-07", "2026-12-08", true))).toBe(2);
+    expect(await f.metrics[METRICS.clones.slug].fetch(ctx("2026-12-06", "2026-12-07", false))).toBe(7);
+    expect(await f.metrics[METRICS.uniqueCloners.slug].fetch(ctx("2026-12-05", "2026-12-06", false))).toBe(0);
     expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-11-20", "2026-11-21", false))).toBeNull();
-    const refs = (await f.metrics[METRICS.topReferrers.slug].fetch(ctx("2026-12-09", "2026-12-10", true))) as { value: number; breakdown: { label: string }[] };
+    const refs = (await f.metrics[METRICS.topReferrers.slug].fetch(ctx("2026-12-07", "2026-12-08", true))) as { value: number; breakdown: { label: string }[] };
     expect(refs.value).toBe(32);
     expect(refs.breakdown[1].label).toHaveLength(200);
-    const pages = await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-09", "2026-12-10", true));
+    const pages = await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-07", "2026-12-08", true));
     expect(JSON.stringify(pages)).not.toContain("secret title");
-    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
+    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-06", "2026-12-07", false))).toBeNull();
     expect(tokens.every((t) => t === "Bearer tt")).toBe(true);
   });
   it("sends nothing without the token, with one clear line, and makes no traffic call", async () => {
     const urls: string[] = [];
     const lines: string[] = [];
     const f = feedWith(answers(routes, urls), "", lines);
-    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
-    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-09", "2026-12-10", true))).toBeNull();
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-06", "2026-12-07", false))).toBeNull();
+    expect(await f.metrics[METRICS.topPages.slug].fetch(ctx("2026-12-07", "2026-12-08", true))).toBeNull();
     expect(urls).toEqual([]);
     expect(lines).toHaveLength(1);
     expect(lines[0]).toContain("ZIFFR_GITHUB_TRAFFIC_TOKEN");
@@ -58,7 +58,7 @@ describe("traffic", () => {
   it("explains a token that may not read traffic, without printing it", async () => {
     const lines: string[] = [];
     const f = feedWith(answers({ "/traffic": { status: 403, body: {} } }), "secret-token-value", lines);
-    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-08", "2026-12-09", false))).toBeNull();
+    expect(await f.metrics[METRICS.views.slug].fetch(ctx("2026-12-06", "2026-12-07", false))).toBeNull();
     expect(lines).toHaveLength(1);
     expect(lines[0]).toMatch(/Administration/);
     expect(lines[0]).not.toContain("secret-token-value");
@@ -192,6 +192,41 @@ describe("CI checkouts", () => {
     expect(countCheckouts([job, { ...job }, failed])).toBe(1);
   });
 
+  const day = "2026-12-08";
+  const actions = (refuse: (token?: string) => boolean, runs = 1) => {
+    const seen: { url: string; token?: string }[] = [];
+    const fetcher: Fetcher = async (url, init) => {
+      const token = init.headers.authorization;
+      seen.push({ url, token });
+      const status = refuse(token) ? 403 : 200;
+      const body = url.includes("/jobs?") ? { jobs: [{ run_id: 1, steps: [step("Run actions/checkout@v4")] }] } : { workflow_runs: Array.from({ length: Math.min(100, runs - 100 * (Number(url.split("&page=")[1]) - 1)) }, (_, i) => ({ id: i + 1 })) };
+      return { ok: status < 400, status, json: async () => body };
+    };
+    return { fetcher, seen };
+  };
+  const counted = async (fetcher: Fetcher, trafficToken: string, lines: string[] = []) => githubExtras(githubCaller(settings(trafficToken), { fetcher }), settings(trafficToken), { log: (l) => lines.push(l) }).checkouts!(day);
+
+  it("uses the job's token when the traffic token is empty", async () => {
+    const { fetcher, seen } = actions(() => false);
+    expect(await counted(fetcher, "")).toBe(1);
+    expect(seen.map((s) => s.token)).toEqual(["Bearer gh", "Bearer gh"]);
+  });
+  it("uses the traffic token, and the job's once GitHub refuses it", async () => {
+    const ok = actions(() => false);
+    expect(await counted(ok.fetcher, "tt")).toBe(1);
+    expect(ok.seen.map((s) => s.token)).toEqual(["Bearer tt", "Bearer tt"]);
+    const refused = actions((t) => t === "Bearer tt");
+    expect(await counted(refused.fetcher, "tt")).toBe(1);
+    expect(refused.seen.map((s) => s.token)).toEqual(["Bearer tt", "Bearer gh", "Bearer gh"]);
+  });
+  it("stops at the cap of calls, and sends nothing for that day", async () => {
+    const { fetcher, seen } = actions(() => false, 600);
+    const lines: string[] = [];
+    expect(await counted(fetcher, "", lines)).toBeNull();
+    expect(seen).toHaveLength(500);
+    expect(lines[0]).toContain("500");
+  });
+
   it("counts only the last finished days", async () => {
     const asked: string[] = [];
     const source = extraMetrics({ now: () => Date.parse("2026-12-29T05:00:00Z"), checkouts: async (d) => (asked.push(d), 7) })[METRICS.ciCheckouts.slug];
@@ -201,9 +236,13 @@ describe("CI checkouts", () => {
   });
 });
 
-it("reads the last days of traffic again, as GitHub finishes them late", () => {
+it("takes traffic only for days two days old, and checkouts from yesterday", async () => {
   const metrics = extraMetrics({});
-  expect([METRICS.views, METRICS.uniqueVisitors, METRICS.clones, METRICS.uniqueCloners].map((m) => metrics[m.slug].revise)).toEqual([3, 3, 3, 3]);
+  expect([METRICS.views, METRICS.uniqueVisitors, METRICS.clones, METRICS.uniqueCloners].map((m) => [metrics[m.slug].settle, metrics[m.slug].lookBack])).toEqual(Array(4).fill([2, 3]));
+  expect([metrics[METRICS.ciCheckouts.slug].settle, metrics[METRICS.ciCheckouts.slug].lookBack]).toEqual([1, 2]);
+  const views = extraMetrics({ now: () => Date.parse("2026-12-10T05:00:00Z"), traffic: async () => ({ views: new Map(), clones: null, referrers: null, pages: null, fromDay: "2026-11-27" }) })[METRICS.views.slug];
+  const ask = (period: string) => views.fetch({ period } as Parameters<typeof views.fetch>[0]);
+  expect([await ask("2026-12-10"), await ask("2026-12-09"), await ask("2026-12-08")]).toEqual([null, null, 0]);
 });
 
 describe("public copies", () => {

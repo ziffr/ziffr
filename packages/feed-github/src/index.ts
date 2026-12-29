@@ -67,7 +67,8 @@ export type GithubSettings = {
   /** An optional GitHub token (GITHUB_TOKEN) that lifts the rate limit; it is sent to api.github.com alone. */
   githubToken: string;
   /** The developer's own read-only token (ZIFFR_GITHUB_TRAFFIC_TOKEN) for traffic, which the built-in token cannot read.
-   * Used for the traffic calls only, sent to api.github.com alone, never logged, never sent to Ziffr. */
+   * Used for traffic, the opt-in dependency alerts and the CI checkouts count, sent to api.github.com alone, never
+   * logged, never sent to Ziffr. */
   trafficToken: string;
   /** Whether to send the open dependency alerts (ZIFFR_GITHUB_SECURITY=1). Off by default: a shared dashboard would show
    * them. Read with the same own token as traffic, which then also needs read access to Dependabot alerts. */
