@@ -93,7 +93,7 @@ A **View Link** shows one dashboard to someone outside the team, such as a board
 3. Set **Works until** (30 days from today unless changed, at most 90 days).
 4. Under **Shows**, keep **Live numbers, until the link ends** or choose a shown [Snapshot](#snapshots).
 5. Tick **Show names** only for an internal link.
-6. Tick **Show notes** if the link should also show the notes written on its numbers.
+6. Tick **Show notes** to include notes.
 7. Press **Make link and copy it**.
 
 The link is on your clipboard. The list below shows each link's name, "Live numbers" or "Frozen numbers", and until when it works. Ziffr keeps only a scrambled form, so it shows the address once. If you lose it, press **Revoke** and make a new one.
@@ -103,7 +103,7 @@ The link is on your clipboard. The list below shows each link's name, "Live numb
 | Who can read | Anyone with the link, without signing in, until it ends. |
 | Frozen numbers | Take and show a Snapshot, then pick it under **Shows**. |
 | Names | Off by default. Owners, Submitters, authors and Snapshot people are left out; a name in a title or introduction reads "Someone". **Show names** and **Hide names** change an existing link from the next time it is opened. |
-| Notes | Off by default: no note goes to the link. **Show notes** and **Hide notes** change an existing link. Without **Show names**, names in a note read "Someone" and no author shows. A Goal tile still shows its short note extract. |
+| Notes | Off by default; change it with **Show notes** or **Hide notes**. |
 | Revoking | **Revoke** ends a link at once. Ended and revoked links are crossed out. |
 | Trial | A link ends no later than the trial's last day, and keeps that date if you subscribe. |
 | Contents of a live link | Only what the dashboard held when you made it. Later Widgets and Metrics stay out. A Widget with a Metric you can no longer see is left out whole. |
@@ -125,7 +125,7 @@ Search engines are asked not to list these pages. A deck made by Ziffr opens as 
 
 ## Snapshots
 
-A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. It also keeps the notes on those numbers as they were, under each Widget, marked **changed since** where a note was edited or removed later; **Delete the words for good** empties them. Present them in **One at a time**; PDF and PowerPoint show them too. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
+A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. It keeps notes too, marked **changed since** if edited later. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
 
 ### Taking a Snapshot
 

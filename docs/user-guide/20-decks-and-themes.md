@@ -117,7 +117,7 @@ A Note Widget, a Widget with more than twelve Metrics and a deck of 40 slides ar
 | **Cover** | The deck's name, the period and an agenda from the headlines. |
 | **Summary** | Up to four figures and one chart ([Compact](#compact): up to seven). |
 | **Chart** | One or two Metrics as [columns or a line](#how-a-chart-is-drawn), with the target. |
-| **Table** | Every figure: latest period, the one before, change, trend and whether on target. Tick **What is behind it** to show the newest note of each row's period in place of the trend (not in a deck sent by email). |
+| **Table** | Every figure: latest period, the one before, change, trend and whether on target. **What is behind it** shows notes instead of the trend. |
 | **Gap table** | Two Breakdowns, or a Total and its parts, with the difference. |
 | **Bridge** | The change since the period before, a step for each part. |
 | **Mosaic** | Columns as wide as their share, cut into parts. |
@@ -268,7 +268,7 @@ A View Link lets someone without an account watch the slides.
 3. Under **Works until**, pick an end date, at most 90 days ahead.
 4. Tick **Freeze today's numbers** to keep today's values; otherwise the link shows live numbers until it ends.
 5. Tick **Show names** only for an internal link; otherwise names read "Someone".
-6. Tick **Show notes** to include the notes written on the numbers.
+6. Tick **Show notes** to include notes.
 7. Choose **Make link and copy it**. The link appears in the list, where you can **Revoke** it.
 
 Anyone with the link can read it until it ends. It shows only the slides and Metrics that were there when you made it, without descriptions or Calculation Notes, with nothing to download and no link into Ziffr. A View Link to a deck made with the old editor lists only the typed words of slides whose Metrics the link shows, and none of a slide that kept numbers.
