@@ -145,8 +145,10 @@ Every number a Feed sends is kept as a **Raw Record** of its period. The Metric'
 
 Each Feed's panel has a switch, **Feed wins over other channels** (Owners and Admins). It is on by default.
 
-- **On:** a changed set from the Feed replaces what people entered by hand for that period. Values from other programs stay. The Owners are told which Feed did it. Undoing the Feed's write brings the hand-entered value back.
+- **On:** on a Metric set to **Last**, a changed set from the Feed replaces what people entered by hand for that period. Values from other programs stay. The Owners are told which Feed did it. Undoing the Feed's write brings the hand-entered value back.
 - **Off:** the value entered by hand stays, the Feed's set is refused and the Owners are told once.
+
+A Feed replaces only what it sent itself, whatever **How a period's value is made** says. On a Metric set to **Sum** its rows for one month are added up, and a changed set takes the place of its earlier one, next to what people and other Feeds added. People's values are never replaced or added away.
 
 If the period already holds a rolled-up summary of earlier values, the changed set is refused and the Owners are told. A set already sent is never counted twice, and a locked period is not changed.
 

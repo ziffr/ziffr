@@ -17,6 +17,7 @@ import { ratingRowOf } from "./rating-values";
 import { scaleOf, takesValue } from "./rating-scale";
 import { checkAgainstRange, rangeForWrite } from "./range-hold";
 import { figureOfBlocks, orderBlocks, partsOf, setBlocksOf, summaryOf, type Summary } from "./raw-fold";
+import type { InPeriodAggregation } from "./period-aggregation";
 
 /** The error code of a State set on a Metric whose value may not be replaced (found in the core, before the database is asked). */
 export const SET_NOT_REPLACEABLE_CODE = "SET_NOT_REPLACEABLE";
@@ -134,7 +135,34 @@ export type ReplaceWish = { wins: boolean; afterPerson: boolean; replaced?: bool
  * Teams and WhatsApp. A value a program sent (source "api": an Access Key, MCP, a Connector, an Events-mode Feed) is not a person's and stays when a Feed wins. Keep in step with record_feed_set. */
 export const PEOPLE_SOURCES: readonly string[] = ["web_form", "correction", "mail", "slack", "telegram", "teams", "whatsapp"];
 
-/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. The In-period Aggregation does not apply: a State Feed replaces its own set, whatever the rule. `wish` says the Feed wins over other channels and its earlier set was sent; whether the period then has no live rows of the Feed is read again at every try, and `wish.replaced` tells afterwards whether people's rows were taken. */
+type OwnWrite = { aggregation: InPeriodAggregation; before: number | null; feed: string; person: string | null | undefined; rawRows: readonly { id: number; part: string | null; feed: string | null; value: unknown }[]; hasBreakdown: boolean };
+type Refused = { why: (period: string) => string };
+
+/** How a set is written into a period that has a figure, or why it is not: a Feed replaces only what it wrote itself (spec 0110). Under "Last" the figure is
+ * the Feed's to replace (overwrite). Under every other Submission Rule a person's and another Feed's values stay as they are: "add up" counts the set
+ * beside them ("add"), "keep both" keeps it beside them ("insert"), "no second value" refuses it. The words hold no value. */
+async function ownWrite(metric: { id: number; submission_rule: string }, latest: { id: number; entered_by?: string | null; submitter_id?: string | null }, o: OwnWrite): Promise<"overwrite" | "add" | "insert" | Refused> {
+  const rule = metric.submission_rule;
+  // A value somebody filled in for this Feed is the Feed's to replace under any rule.
+  if (rule === "overwrite" || (latest.entered_by != null && latest.submitter_id === o.person)) return "overwrite";
+  if (rule === "keep_both") return latest.submitter_id === o.person ? "overwrite" : "insert";
+  // The new figure is made from the period's live Raw Records, so they must make the figure that stands: what is not among them would be lost.
+  const older = summaryOf(o.rawRows.filter((r) => r.feed === null && r.part !== null));
+  const sets = setBlocksOf(o.rawRows);
+  const loose = o.rawRows.filter((r) => r.feed === null && r.part === null).map((r) => ({ id: r.id, value: r.value as number }));
+  const made = older === undefined || sets === undefined ? null : figureOfBlocks(o.aggregation, orderBlocks(older, loose, sets));
+  if (made === null || o.before === null || Math.abs(made - o.before) > 1e-9 * Math.max(1, Math.abs(o.before))) {
+    return { why: (period) => `This Metric's figure for ${period} holds values that are no longer kept one by one, so the Feed's own part of it cannot be replaced.` };
+  }
+  if (!o.rawRows.some((r) => r.feed !== o.feed)) return "overwrite";
+  if (rule !== "add") return { why: (period) => `This Metric already has a value for ${period} from someone else, and its "How a period's value is made" setting keeps one value, so the Feed's set is not taken. Set it to "${RULE_LABEL.overwrite}" or "${RULE_LABEL.add}" on the Metric's page, or stop sending this Metric from this Feed.` };
+  // Breakdown rows of several writers cannot be told apart, so a set does not go beside them.
+  const { count, error } = await db().from("breakdown_rows").select("id", { count: "exact", head: true }).eq("observation_id", latest.id);
+  if (error || count || o.hasBreakdown) return { why: (period) => `The value for ${period} has a Breakdown and holds values from others too, and Breakdowns cannot be merged.` };
+  return "add";
+}
+
+/** The recording of a Feed's set, for takeValue (as recordObservation is for a value): the Feed's earlier set is replaced in the same transaction as the new Period Figure, made from every live block of the period (people's values, the older fold, other Feeds' sets) and the new set. A State Feed replaces its own set whatever the rule, and no one else's values (ownWrite). `wish` says the Feed wins over other channels and its earlier set was sent; whether the period then has no live rows of the Feed is read again at every try, and `wish.replaced` tells afterwards whether people's rows were taken. */
 export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWish = { wins: false, afterPerson: false }): Recording {
   return async (workspaceId, metric, period, _value, row, imported, rows) => {
     const cipher = await workspaceCipher(workspaceId);
@@ -159,16 +187,10 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
-      // A set replaces the period's figure, which record_feed_set allows only under "Last: the newer value replaces the older" (or over a
-      // value somebody filled in for this Feed). Said here in words; the database would refuse it as a fault. The words hold no value.
-      const own = latest as { entered_by?: string | null; submitter_id?: string | null } | null;
-      if (own && metric.submission_rule !== "overwrite" && !(own.entered_by != null && own.submitter_id === row.submitter_id)) {
-        return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `This Metric already has a value for ${period}, and its "How a period's value is made" setting does not let a Feed that updates as state replace it. Set it to "${RULE_LABEL.overwrite}" on the Metric's page, or stop sending this Metric from this Feed.` } };
-      }
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
       const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
       // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.
-      const replacePeople = wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
+      const replacePeople = metric.submission_rule === "overwrite" && wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
       // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.
       if (replacePeople && rawRows.some((r) => r.mixed)) return { data: null, error: { message: "The period holds a rolled-up summary of earlier values." } };
       const loose = rawRows.filter((r) => r.feed === null && !(replacePeople && r.person));
@@ -181,17 +203,18 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const after = figureOfBlocks(aggregation, set ? [...blocks, set.summary] : blocks);
       // Nothing is left in the period without the set: there is no figure to keep, and Undo takes the set back.
       if (after === null) return { data: null, error: { message: "The period would hold no value." } };
+      const way = latest ? await ownWrite(metric, latest, { aggregation, before, feed: feedId, person: row.submitter_id, rawRows, hasBreakdown: rows.length > 0 }) : "insert";
+      if (typeof way !== "string") return { data: null, error: { code: SET_NOT_REPLACEABLE_CODE, message: `${way.why(period)} Nothing was written and the earlier set stays.` } };
       if (rating && (!scale || !takesValue(scale, Number(after)))) return { data: null, error: { message: "A Rating's figure is one of the Steps of its Scale.", code: NOT_A_STEP_CODE } };
-      const op = latest ? "overwrite" : "insert";
       const ids = await reserveIds("raw_records", 8);
       const parts = set ? partsOf(set.summary).map((p, i) => ({ id: ids[i], part: p.part, ...written(cipher, "raw_records", ids[i], p.value) })) : [];
       // A value the same as the stored one keeps the stored text, so a sealed rewrite is not counted as a change (see recordObservation).
-      const same = latest !== null && before === after && typeof latest.value_sealed === "string";
-      const obs = same ? { value: null, value_sealed: latest!.value_sealed as string } : written(cipher, "observations", latest ? latest.id : newId, after);
+      const same = way !== "insert" && before === after && typeof latest?.value_sealed === "string";
+      const obs = same ? { value: null, value_sealed: latest!.value_sealed as string } : written(cipher, "observations", way === "insert" ? newId : latest!.id, after);
       const check = await checkAgainstRange(workspaceId, { metricId: metric.id, period }, range, after, row.submitter_id);
       const asStored = (r: { value?: unknown; value_sealed?: unknown }) => (typeof r.value_sealed === "string" ? r.value_sealed : String(r.value));
       const { data: id, error } = await db().rpc("record_feed_set", {
-        p_metric: metric.id, p_period: period, p_op: op, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
+        p_metric: metric.id, p_period: period, p_op: way, p_new_id: newId, p_value: obs.value, p_value_sealed: obs.value_sealed, p_submitter: row.submitter_id, p_source: row.source,
         p_access_key: row.access_key_id, p_imported: imported, p_expect_id: latest?.id ?? null, p_expect_count: earlier, p_expect_value: latest ? asStored(latest) : null,
         p_expect_rows: null, p_rows: planned, p_entered_by: row.entered_by ?? null, p_hold: check.hold, p_fits: check.fits,
         p_set: { feed_id: feedId, fingerprint: set?.fingerprint ?? null, id: ids[0], expect_live: rawRows.length, expect_max: rawRows.length ? rawRows[rawRows.length - 1].id : 0, parts, ...(replacePeople ? { replace_people: true } : {}) },
@@ -200,7 +223,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       if (error?.code === CONFLICT) { await new Promise((r) => setTimeout(r, 5 + Math.random() * 15 * (attempt + 1))); continue; }
       if (kitLockRefusal(error)) throw kitLockRefusal(error)!;
       if (error) return { data: null, error: { message: error.message, code: error.code } };
-      return { data: { observation_id: Number(id), outcome: latest ? "overwritten" : "recorded", before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}) }, error: null };
+      return { data: { observation_id: Number(id), outcome: way === "insert" && !latest ? "recorded" : "overwritten", before, after, earlier, ...(check.hold ? { heldOutsideRange: true } : {}), ...(check.fits ? { fitsRange: true } : {}) }, error: null };
     }
     return { data: null, error: { message: "The period kept changing; try again." } };
   };

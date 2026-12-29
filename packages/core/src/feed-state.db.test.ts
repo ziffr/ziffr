@@ -55,6 +55,15 @@ const raw = async (metricId: number, state = "live") => (await db().from("raw_re
 const set = (slug: string, values: readonly number[]): FeedItem[] => values.map((value) => ({ metric: slug, period, value }));
 const empty = (slug: string): FeedItem[] => [{ metric: slug, period, empty: true }];
 
+const undoNewest = async (workspaceId: string, metricId: number, feedId: string) => {
+  const { data: rec } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
+  // A Feed's write is marked "imported", which Undo refuses today; the mark is lifted here to run the take-back itself, as it would run if a Feed's write could be undone.
+  await db().from("value_recordings").update({ refusal: null }).eq("id", rec![0].id);
+  const { data, error } = await db().rpc("undo_value", { p_workspace: workspaceId, p_metric: metricId, p_period: period, p_recording: rec![0].id, p_person: feedId, p_access_key: null });
+  expect(error).toBeNull();
+  expect((data as { refused?: string }).refused).toBeUndefined();
+};
+
 describe("how a Feed updates", () => {
   it("is Events unless made as State, and an Owner or Admin changes it", async () => {
     const { w, owner, feedId } = await feedOn("events");
@@ -409,14 +418,6 @@ describe("a Feed's mark follows its rows (spec 0110, the Feed's own undone set a
   const notices = async (workspaceId: string) => ((await db().from("deliveries").select("id").eq("workspace_id", workspaceId).eq("kind", "notice")).data ?? []).length;
   const newestId = async (metricId: number) => Number(((await db().from("observations").select("id").eq("metric_id", metricId).eq("period_start", period).order("id", { ascending: false }).limit(1)).data ?? [])[0].id);
   /** The take-back of the newest recording of the Feed, as the database does it (a Feed cannot undo through the core). */
-  const undoNewest = async (workspaceId: string, metricId: number, feedId: string) => {
-    const { data: rec } = await db().from("value_recordings").select("id").eq("metric_id", metricId).eq("period_start", period).is("undone_at", null).order("id", { ascending: false }).limit(1);
-    // A Feed's write is marked "imported", which Undo refuses today; the mark is lifted here to run the take-back itself, as it would run if a Feed's write could be undone.
-    await db().from("value_recordings").update({ refusal: null }).eq("id", rec![0].id);
-    const { data, error } = await db().rpc("undo_value", { p_workspace: workspaceId, p_metric: metricId, p_period: period, p_recording: rec![0].id, p_person: feedId, p_access_key: null });
-    expect(error).toBeNull();
-    expect((data as { refused?: string }).refused).toBeUndefined();
-  };
   const correct = async (w: { id: string }, metricId: number, value: number) => {
     const place = { workspaceId: w.id, metricId, period };
     await replaceValue(place, (await readForReplacing(place, await newestId(metricId)))!, value, false);
@@ -599,20 +600,91 @@ describe("the progress of a State call", () => {
   });
 });
 
-describe("a State Feed on a Metric whose value may not be replaced", () => {
+describe("a State Feed replaces its own set under every Submission Rule, and no one else's values", () => {
+  async function setUp(rule: "reject" | "add" | "keep_both") {
+    const f = await feedOn("state", { name: `Own set ${rule}`, submission_rule: rule });
+    const ann = await f.w.person("member");
+    await f.w.token(f.m.id, ann); await f.w.share(f.m.id, ann);
+    const person = (value: number) => submitObservation(f.w.actor(ann, "member"), f.m.slug, { value, period });
+    const send = async (feed: FeedActor, values: readonly number[]) => (await submitFeedObservations(feed, set(f.m.slug, values), quiet()))[0];
+    return { ...f, person, send };
+  }
+  const values = async (w: { id: string }, metricId: number) => {
+    const { data } = await db().from("observations").select("id, value, value_sealed").eq("metric_id", metricId).eq("period_start", period).order("id");
+    return (await opened("observations", w.id, data)).map((r) => Number(r.value));
+  };
+
   for (const rule of ["reject", "add", "keep_both"] as const) {
-    it(`${rule}: the changed set is refused in words, and nothing changes`, async () => {
-      const { w, m, feed } = await feedOn("state", { name: `Held ${rule}`, submission_rule: rule });
-      expect((await submitFeedObservations(feed, set(m.slug, [5]), quiet())).map((r) => r.status)).toEqual(["recorded"]);
-      for (const items of [set(m.slug, [6]), empty(m.slug)]) {
-        const [r] = await submitFeedObservations(feed, items, quiet());
-        expect(r).toMatchObject({ status: "refused", code: items[0].empty ? expect.any(String) : "not_replaceable" });
-        if (!items[0].empty) expect(r.status === "refused" && r.detail).toMatch(/^This Metric already has/);
-        if (!items[0].empty) expect(r.status === "refused" && r.detail).toContain("Last: the newer value replaces the older");
-      }
-      expect(await figure(w, m.id)).toBe(5);
+    it(`${rule}: alone in the period the Feed's changed set replaces its earlier one`, async () => {
+      const { w, m, feed, send } = await setUp(rule);
+      expect((await send(feed, [5])).status).toBe("recorded");
+      expect((await send(feed, [6])).status).toBe("recorded");
+      expect(await figure(w, m.id)).toBe(6);
+      expect((await raw(m.id)).length).toBe(8);
+      expect((await submitFeedObservations(feed, empty(m.slug), quiet()))[0]).toMatchObject({ status: "refused", code: "would_be_empty" });
     });
   }
+
+  it("add: the set counts beside a person's and another Feed's values, only the Feed's own are replaced", async () => {
+    const { w, m, feed, feedId, person, send } = await setUp("add");
+    const other = await feedOn("state", {}, m);
+    await person(3);
+    expect((await send(feed, [1, 2])).status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(6);
+    await send(feed, [4]);
+    expect(await figure(w, m.id)).toBe(7);
+    await send(other.feed, [10]);
+    await send(feed, [5]);
+    expect(await figure(w, m.id)).toBe(18);
+    const live = await raw(m.id);
+    expect([live.filter((r) => r.feed_id === null).length, live.filter((r) => r.feed_id === feedId).length, live.filter((r) => r.feed_id === other.feedId).length]).toEqual([1, 8, 8]);
+    await submitFeedObservations(feed, empty(m.slug), quiet());
+    expect(await figure(w, m.id)).toBe(13);
+    // A person adds after the Feed: counted once, and the next set keeps it.
+    await send(feed, [1]);
+    await person(2);
+    await send(feed, [2]);
+    expect(await figure(w, m.id)).toBe(17);
+  });
+
+  it("add: Undo takes back the Feed's replacement", async () => {
+    const { w, m, feed, feedId, person, send } = await setUp("add");
+    await person(3);
+    await send(feed, [1, 2]);
+    await send(feed, [4]);
+    await undoNewest(w.id, m.id, feedId);
+    expect(await figure(w, m.id)).toBe(6);
+  });
+
+  it("add: a Correction is never summed away or counted twice, even with 'Feed wins over other channels' on", async () => {
+    const { w, m, feed, send } = await setUp("add");
+    await send(feed, [5]);
+    const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).order("id", { ascending: false }).limit(1);
+    const place = { workspaceId: w.id, metricId: m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(data![0].id)))!, 9, false);
+    expect(await send(feed, [6])).toMatchObject({ status: "refused", code: "period_edited_by_person" });
+    expect(await figure(w, m.id)).toBe(9);
+  });
+
+  it("reject: a set into a period a person filled is a second value and is refused", async () => {
+    const { w, m, feed, person, send } = await setUp("reject");
+    await person(3);
+    const r = await send(feed, [1]);
+    expect(r).toMatchObject({ status: "refused", code: "not_replaceable" });
+    expect(r.detail).toMatch(/^This Metric already has/);
+    expect(await figure(w, m.id)).toBe(3);
+  });
+
+  it("keep both: a person's value is kept beside the set, and only the Feed's own value is overwritten", async () => {
+    const { w, m, feed, person, send } = await setUp("keep_both");
+    await person(3);
+    await send(feed, [5]);
+    await send(feed, [6]);
+    expect(await values(w, m.id)).toEqual([3, 6]);
+    await person(9);
+    await send(feed, [7]);
+    expect(await values(w, m.id)).toEqual([3, 6, 9, 7]);
+  });
 });
 
 describe("a State set of one value with a Breakdown (spec 0110)", () => {

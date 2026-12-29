@@ -600,7 +600,8 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   // The Feed's set was sent before but none of its rows is live: a person's value or a Correction stands in its place, so a changed set would be
   // counted beside it. It is refused, nothing is written or proposed, and the Owners are told once.
   // With "Feed wins over other channels" on (the default) the changed set instead replaces the person's figure, in the same write as it replaces the Feed's set.
-  const wins = !g.empty && last !== null && live === null && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
+  // Only under "Last": under every other Submission Rule a person's value is never replaced or summed away.
+  const wins = !g.empty && last !== null && live === null && metric.submission_rule === "overwrite" && (await feedWinsOverPeople(feed.workspaceId, feed.feedId));
   // A rolled-up summary or baseline of earlier values cannot be split into people's and programs' values: it is treated like a person's edit and the changed set is refused.
   const mixed = wins && (await holdsRolledUp(feed.workspaceId, metric.id, period));
   if (!g.empty && last !== null && live === null && (!wins || mixed)) {

@@ -377,7 +377,7 @@ The page lists the Feeds in a table (cards on a narrow screen): name, **Last cal
 | **last call** | When it last called, or "no calls yet", and the result: **unchanged** (same set as before), **changed** (recorded, waiting for Approval, or sent to the owner as a Correction) or **refused**. No values shown. |
 | **last 24 hours** | Values recorded and, in red, refused |
 | **Submits to** | Its Metrics |
-| **Feed wins over other channels** | Ticked at first: a changed set from the Feed replaces values people entered by hand; values from other programs stay. Off: a hand-entered value stays and the Feed's set is refused. |
+| **Feed wins over other channels** | Ticked at first: on a Metric set to **Last**, a changed set from the Feed replaces values people entered by hand; values from other programs stay. Off: a hand-entered value stays and the Feed's set is refused. |
 | **How often it runs** | Change it, **Save schedule**, then **Download the file again** and import it. Templates not using it keep their own timing. |
 | **Check my setup** | Shows whether a key was used, whether the Metrics are ready, the last result and the schedule. You can paste a key to check it. Nothing is sent or read. |
 | **Delete** | After asking. Keys stop at once; values stay with its name. |
