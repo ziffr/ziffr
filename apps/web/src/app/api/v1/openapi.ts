@@ -980,7 +980,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "patch", path: "/dashboards/{id}", scope: "dashboards:write", body: S.UpdateDashboard, ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },
-    summary: "Change a dashboard's name, introduction or look", description: "Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner).",
+    summary: "Change a dashboard's name, introduction or look", description: "Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner). An assistant can turn them off, but not turn them on or change how often.",
   },
   {
     method: "post", path: "/dashboards/{id}/widgets", scope: "dashboards:write", body: S.AddWidget, ok: { status: 201, name: "Widget", schema: S.ApiWidget },

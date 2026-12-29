@@ -5,6 +5,7 @@ import { getDashboardWithKey, updateDashboardWithKey } from "@ziffr/core/api-das
 import { json, jsonBody, keyRoute } from "@/lib/api";
 import { build, withUrl } from "@/lib/api-build";
 import { ApiDashboard, idParam, UpdateDashboard } from "../../schemas";
+import { calledFromMcp } from "@/lib/mcp-context";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -18,5 +19,6 @@ export const GET = keyRoute("dashboards:read", async (actor, req, ctx: Ctx) => {
 export const PATCH = keyRoute("dashboards:write", async (actor, req, ctx: Ctx) => {
   const id = idParam.parse((await ctx.params).id);
   const input = UpdateDashboard.parse(await jsonBody(req));
-  return build(actor, req, "change", "update_dashboard", input, async () => ({ status: 200, body: ApiDashboard.parse(withUrl(req, await updateDashboardWithKey(actor, id, input))) }));
+  const assistant = calledFromMcp();
+  return build(actor, req, "change", "update_dashboard", input, async () => ({ status: 200, body: ApiDashboard.parse(withUrl(req, await updateDashboardWithKey(actor, id, input, { assistant }))) }));
 });

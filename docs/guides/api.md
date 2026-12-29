@@ -60,7 +60,7 @@ Only in the app: letting assistants act after a yes, anything about Ask Ziffr (o
 
 ## Widget settings
 
-`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story, View Design or pinned analysis widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. A pinned analysis (view `analysis`) travels as `settings.analysis` with `method`, `slots` (lists of slugs) and `settings`; setting it also needs the scope `analyses:write`, and the result kept with it never leaves Ziffr. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots.
+`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story, View Design or pinned analysis widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. A pinned analysis (view `analysis`) travels as `settings.analysis` with `method`, `slots` (lists of slugs) and `settings`; setting it also needs the scope `analyses:write`, and the result kept with it never leaves Ziffr. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots, and does not turn on automatic Snapshots or change how often they are taken.
 
 ## Submitting values
 

@@ -10,7 +10,7 @@
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
 import { getMetrics } from "./workspace-data";
-import { captureNotes, notesForReader } from "./kept-notes";
+import { captureNotes, goalsStillNoted, notesForReader } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { readsAllRatings, settingsWithoutNamers } from "./rating-widget-guard";
 import { readsAllSeen } from "./what-changed-rank";
@@ -558,7 +558,8 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   const hide = actor.role === "guest" && shownKept.goals ? nameHider((await peopleToHide(actor.workspaceId)).filter((p) => p.id !== actor.personId)) : null;
   // The words go only to a reader who may see that period's note now (a Guest not one of a value held for approval, nobody one of a value they may not see).
   const seenPeriods = new Map(await Promise.all(Object.entries(shownKept.goals ?? {}).filter(([, g]) => g.note && g.period).map(async ([id, g]) => [id, await periodsSeenBy(actor, Number(id), [g.period as string])] as const)));
-  const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, e]) => { const g = withoutNoteId(e); return [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g]; })) : undefined;
+  const keptGoals = shownKept.goals && noteOpts.dropRemoved ? await goalsStillNoted(actor, shownKept.goals) : shownKept.goals;
+  const goals = keptGoals ? Object.fromEntries(Object.entries(keptGoals).map(([id, e]) => { const g = withoutNoteId(e); return [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g]; })) : undefined;
   // Kept notes are judged like the Goal tile's extract: only for what this reader may see now.
   const notes = await notesForReader(actor, shownKept.notes, shownKept, noteOpts);
   delete shownKept.notes;

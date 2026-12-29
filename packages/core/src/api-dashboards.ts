@@ -16,12 +16,14 @@ import { createDashboard, dashboardRole, MAX_INTRO, placeWidget, removeWidget, s
 import { db } from "./db";
 import { fontSet } from "./font-sets";
 import { openOne, openRows } from "./sealed-columns";
+import { sendStep } from "./send-snapshot";
 import { withVersionNote } from "./versions";
 import { widgetMetricIds } from "./widget-metrics";
 import { TEMPLATES } from "./widget-templates";
 import { getMetrics } from "./workspace-data";
+import { openWorkflowRows } from "./workflow-rows";
 import { workspaceToday } from "./workspace-clock";
-import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate } from "./types";
+import type { CanvasData, Metric, TemplateId, Widget, WidgetSettings, WidgetTemplate, Workflow } from "./types";
 
 /** How a dashboard looks and takes its Snapshots: its Theme (by name, the way it is matched across installations) and Font Set, null for the team default, and how often a Snapshot is taken by itself (null: never). */
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: string | null; snapshot_wait_days: number };
@@ -105,7 +107,19 @@ async function shownOutside(ws: string, dashboardId: number): Promise<boolean> {
     db().from("deliveries").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("snapshot_dashboard_id", dashboardId),
   ]);
   if (links.error || board.error || mail.error) throw new Error("The dashboard could not be checked.");
-  return Boolean(links.count || board.data?.snapshot_every || mail.count);
+  return Boolean(links.count || board.data?.snapshot_every || mail.count) || sentByWorkflow(ws, dashboardId);
+}
+
+/** Whether a Workflow's Send Snapshot step names this dashboard, sent yet or not; unreadable Workflows count as yes. */
+async function sentByWorkflow(ws: string, dashboardId: number): Promise<boolean> {
+  try {
+    const { data, error } = await db().from("workflows").select("id, config").eq("workspace_id", ws);
+    if (error) return true;
+    const flows = (await openWorkflowRows(ws, data)) as unknown as Pick<Workflow, "config">[];
+    return flows.some((f) => sendStep(f.config)?.dashboardId === dashboardId);
+  } catch {
+    return true;
+  }
 }
 
 /** Whether the call is an assistant's: said to be one, or a key that is not a program's (an unreadable row counts). */
@@ -118,7 +132,7 @@ async function isAssistants(actor: KeyActor, assistant: boolean | undefined): Pr
 export type KeyCall = { assistant?: boolean };
 
 /** The one guard for words: an assistant does not write them onto a dashboard that is shown outside (a View Link,
- * automatic Snapshots, a mailed Snapshot). Call it wherever a key's call would put words on a dashboard. */
+ * automatic Snapshots, a mailed Snapshot, a Workflow that sends its Snapshot). Call it wherever a key's call would put words on a dashboard. */
 export async function assertMayWriteWords(actor: KeyActor, dashboardId: number, words: boolean, call: KeyCall): Promise<void> {
   if (!words || !(await isAssistants(actor, call.assistant)) || !(await shownOutside(actor.workspaceId, dashboardId))) return;
   throw new Unusable("This dashboard is shown outside Ziffr (a View Link or Snapshots), so an assistant does not write words on it. Write them in Ziffr.");
@@ -413,10 +427,11 @@ export type DashboardChange = { name?: string; intro?: string; theme?: string | 
 
 /** Changes a dashboard's name, introduction, Theme, Font Set or automatic Snapshots (scope dashboards:write), each through
  * the function the screen uses, so only an editor (for Snapshots, the owner) can. */
-export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: DashboardChange): Promise<ApiDashboard> {
+export async function updateDashboardWithKey(actor: KeyActor, dashboardId: number, input: DashboardChange, call: KeyCall = {}): Promise<ApiDashboard> {
   await asKey(actor, async (creator) => {
     const d = await visible(creator, Number(dashboardId));
     // Looked up and checked before the first change.
+    await assertMayWriteWords(actor, d.id, input.name !== undefined || input.intro !== undefined, call);
     if (typeof input.font_set === "string" && !fontSet(input.font_set)) throw new Unusable("There is no such Font Set.");
     const theme = input.theme === undefined || input.theme === null ? input.theme : await themeNamed(creator.workspaceId, input.theme);
     const snapshots = input.snapshot_every !== undefined || input.snapshot_wait_days !== undefined;
@@ -425,6 +440,9 @@ export async function updateDashboardWithKey(actor: KeyActor, dashboardId: numbe
     const role = snapshots || theme !== undefined || input.font_set !== undefined ? await dashboardRole(creator, d.id) : null;
     if (snapshots && role !== "owner") throw new Forbidden("Only the dashboard's owner sets its automatic Snapshots.");
     if ((theme !== undefined || input.font_set !== undefined) && role !== "owner" && role !== "editor") throw new Forbidden("Only the dashboard's owner and Editors change its look.");
+    // An assistant may stop automatic Snapshots, never start them or change how often: that is what shows the dashboard outside.
+    if (now && input.snapshot_every && input.snapshot_every !== now.snapshot_every && (await isAssistants(actor, call.assistant)))
+      throw new Unusable("An assistant does not turn on automatic Snapshots or change how often they are taken. Do that in Ziffr.");
     // First, as the strictest (owner only).
     if (now) await auditedAsActor(actor, () => setAutoSnapshots(creator, d.id, { every: input.snapshot_every === undefined ? now.snapshot_every : input.snapshot_every, waitDays: input.snapshot_wait_days ?? now.snapshot_wait_days }));
     if (input.name !== undefined || input.intro !== undefined) await saveDashboardText(creator, d.id, { name: input.name, intro: input.intro === undefined ? undefined : String(input.intro).slice(0, MAX_INTRO) });
