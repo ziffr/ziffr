@@ -38,11 +38,11 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 2. In Notion make an internal integration: open notion.so/profile/integrations, choose **New integration**, type **Internal**, and give it **Read content** access only. Copy its secret.
 3. **Share the database with the integration.** This is the step people miss: an integration sees nothing until a page is shared with it. Open the database in Notion, choose the **...** menu at the top right, then **Connections**, and add your integration. Without this the run stops with an error saying the database cannot be found.
 4. Copy the database's id: the 32 characters in its address, between the last `/` and the `?` (open the database as a full page first).
-5. In n8n choose **Workflows, Import from file** and pick `notion-feed.json`.
+5. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `notion-feed.json`.
 6. Open the **Settings** node and fill in the database id. The database needs a property `metric` and a property `value` (and, if you like, `period`): put `metric-slug` in `metric`.
 7. Add the credential **Notion API** in n8n with the integration's secret and choose it in **Read the database**.
 8. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow: it runs every day at 9 (UTC).
+9. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs.
 10. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
