@@ -153,7 +153,7 @@ describe("the kit check", () => {
     expect(refused({ assignments: { assignments: [pair] } })).toContain("Ziffr address written into it");
   });
 
-  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}", "={{ 'ziffr.acme' + '.dev' }}"])("refuses a setting that still names another host: %s", (value) => {
+  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}", "={{ 'ziffr.acme' + '.dev' }}", "=https://{{ $json.part }}.acme.dev"])("refuses a setting that still names another host: %s", (value) => {
     expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).toContain("Ziffr address written into it");
   });
 
