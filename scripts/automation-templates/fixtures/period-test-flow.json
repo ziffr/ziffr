@@ -67,7 +67,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,

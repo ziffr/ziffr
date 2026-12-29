@@ -4,14 +4,13 @@
 // that opened it speaks of templates. A template's Slots are filled with the viewer's own Metrics; the core checks every
 // Metric again, this only offers what the page sent. The Pack way is offered only to people who may add a Pack, and
 // "Set it up" leaves for that Pack's own set-up.
-import { useId, useRef, useState, useTransition } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { useRouter } from "next/navigation";
-import { LayoutDashboard } from "lucide-react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { usePackOffered } from "@/components/from-a-pack";
-import { Dialog, DialogContent, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
@@ -36,9 +35,7 @@ const WAYS: { way: Way; title: string; sub: string }[] = [
   { way: "pack", title: "From a Starter Kit…", sub: "Ready-made, with its numbers" },
 ];
 
-/** The dialog for a new dashboard: empty, from a template with its Slots filled, or from a Pack. */
-export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tags = [], viewer = "", numberStyle, startWith = "empty" }: {
-  open: boolean;
+type FormProps = {
   onOpenChange: (open: boolean) => void;
   templates: DashboardTemplateSummary[];
   metrics: Choice[];
@@ -50,7 +47,15 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   numberStyle: NumberStyle;
   /** The way chosen when the window opens: a button that speaks of templates opens it on them. */
   startWith?: "empty" | "template";
-}) {
+};
+
+/** The side panel for a new dashboard, mounted while `open`: empty, from a template with its Slots filled, or from a Pack. */
+export function NewDashboardDialog({ open, ...form }: FormProps & { open: boolean }) {
+  // The panel reads its content once, so what changes while it is open is the form's own state.
+  return open ? <SlideOverWindow title="New dashboard" onClose={() => form.onOpenChange(false)}><NewDashboardForm {...form} /></SlideOverWindow> : null;
+}
+
+function NewDashboardForm({ onOpenChange, templates, metrics, tags = [], viewer = "", numberStyle, startWith = "empty" }: FormProps) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<DashboardTemplateSummary["id"] | null>(null);
@@ -73,6 +78,11 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   const templateWay = useRef<HTMLElement>(null);
   const wayId = useId();
   const nameId = useId();
+  // After the panel has taken focus itself, which it does as it opens.
+  useEffect(() => {
+    const timer = setTimeout(() => (startWith === "template" ? templateWay : nameField).current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, [startWith]);
   // Asked for only once the Pack way is chosen, and kept here so that switching ways does not ask again.
   const packs = useDashboardPacks(way === "pack");
   const [pickedPack, setPickedPack] = useState<string | null>(null);
@@ -115,12 +125,8 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
   );
   const ways = WAYS.filter((w) => w.way !== "pack" || packOffered);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent size="lg" initialFocus={startWith === "template" ? templateWay : nameField} className="flex flex-col gap-3">
-        <DialogTitle className="flex items-center gap-2"><LayoutDashboard aria-hidden className="size-4" /> New dashboard</DialogTitle>
-        {/* Only the middle scrolls: the name and the buttons stay at the bottom. */}
-        <form className="flex min-h-0 flex-1 flex-col gap-4" onSubmit={(e) => { e.preventDefault(); if (ready && !pending) make(); }}>
-          <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1">
+        <form className="phone-fields flex flex-col gap-4 pt-1" onSubmit={(e) => { e.preventDefault(); if (ready && !pending) make(); }}>
+          <div className="space-y-4">
             <FieldSet className="gap-0">
               <FieldLegend id={wayId} variant="label" className="mb-1.5">Start with</FieldLegend>
               <RadioGroup name="way" aria-labelledby={wayId} value={way} onValueChange={(v) => setWay(v as Way)} className={cn("gap-2.5", ways.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2")}>
@@ -144,13 +150,14 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
                   ? <p className="text-sm text-muted-foreground">Pick a Metric for each of its places once, even when several widgets show it. Templates are drawn with sample data.</p>
                   : <p className="text-sm">You see no Metrics yet to fill a template with.{packOffered && " To start with ready-made ones, choose From a Starter Kit above."}</p>}
                 <RadioGroup name="template" aria-label="Templates" value={picked} onValueChange={(v) => pick(v as DashboardTemplateSummary["id"])}>
-                  <ul className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3" aria-label="Templates">{templates.map(option)}</ul>
+                  <ul className="grid gap-2.5 sm:grid-cols-2" aria-label="Templates">{templates.map(option)}</ul>
                 </RadioGroup>
                 {t && <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} tags={tags} tagFillable={t.tagFillable} tagFills={tagFills} onTagFills={setTagFills} />}
               </div>
             )}
           </div>
-          <DialogFooter className="flex-col sm:items-center">
+          {/* The name and the buttons stay in view while the choices above them scroll. */}
+          <div data-slot="panel-footer" className="sticky -bottom-4 -mx-4 -mb-4 flex flex-col gap-2 border-t border-border bg-popover px-4 py-3">
             {way !== "pack" && (
               <Field orientation="horizontal" className="flex-1 *:data-[slot=field-label]:flex-none">
                 <FieldLabel htmlFor={nameId}>Name</FieldLabel>
@@ -161,14 +168,12 @@ export function NewDashboardDialog({ open, onOpenChange, templates, metrics, tag
               <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Cancel</Button>
               <Button type="submit" disabled={!ready || pending}>{way === "pack" ? "Set it up" : "Create dashboard"}</Button>
             </div>
-          </DialogFooter>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
   );
 }
 
-/** A button that opens the dialog, for pages without one of their own. */
+/** A button that opens the panel, for pages without one of their own. */
 export function NewDashboardButton({ templates, metrics, tags, numberStyle, startWith, label = "New dashboard", variant = "default" }: { templates: DashboardTemplateSummary[]; metrics: Choice[]; tags?: { id: string; name: string }[]; numberStyle: NumberStyle; startWith?: "empty" | "template"; label?: string; variant?: "default" | "outline" }) {
   const [open, setOpen] = useState(false);
   return (

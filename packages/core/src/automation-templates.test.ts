@@ -393,6 +393,15 @@ describe("excel-feed.json: from the rows of an Excel table to plain rows", () =>
   });
 });
 
+describe("any-feed.json: no figure of its own is ever sent", () => {
+  const wf = load("any-feed.json");
+  const figures = (items: Param[]) => runNode(wf, "Figures", { items: items.map((json) => ({ json })) });
+  it("fails in plain words until a row has a metric and a value, and makes none up", async () => {
+    for (const items of [[], [{}], [{ metric: "a" }]]) await expect(figures(items)).rejects.toThrow("Nothing was sent: there is no row yet.");
+    expect((await figures([{ metric: "a", value: 7 }]))[0]!.json.rows).toEqual([{ row: 1, metric: "a", value: 7 }]);
+  });
+});
+
 describe("airtable-feed.json: from the records of an Airtable table to plain rows", () => {
   const wf = load("airtable-feed.json");
   const figures = (records: Param[]) => runNode(wf, "Figures", { items: records.map((json) => ({ json })) }).then((x) => x[0].json as { rows: Param[] });

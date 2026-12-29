@@ -253,7 +253,7 @@ function plannerTo() {
 // Every one reads a few figures on a schedule, shapes them into { metric, period?, value } items (feed-shape.js), sends them
 // to the Feed endpoint with the Feed Key in an n8n credential, and fails the run when Ziffr refuses an item (feed-answers.js).
 const FEED_CRED = ["generic", "httpHeaderAuth", "Ziffr Feed Key"];
-const FEED_BASE = "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed";
+const FEED_BASE = "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed";
 const FEED_URL = `${FEED_BASE}/observations`;
 const SHEETS = {
   key: "google-sheets", id: "google-sheets", usesFeedSchedule: true, system: "sheets", label: "Google Sheets", file: "google-sheets-feed.json", guide: "google-sheets-feed.md",
@@ -299,7 +299,7 @@ What it does: reads numbers from your file and sends them to Ziffr. Nothing is c
 
 Set up
 1. Settings node: your Ziffr address and ${fileId}.
-2. Add the ${label} credential on ${nodes}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.
+2. Add the ${label} credential on ${nodes}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here.
 3. Press Execute workflow once to try it, then activate it: it runs ${DAILY.when} (UTC).
 
 Two ways to read. With no line below, it reads a table: ${table}. With such a line in the Settings node, it reads single cells on any tab.
@@ -325,7 +325,7 @@ const cellNotes = (label, table) => ({
 function feedFlow(s, reads) {
   const when = s.schedule ?? DAILY;
   const w = new WF(`${s.key}-feed`, `${s.label} to Ziffr (values)`);
-  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.readMeHeight ?? (s.extraNote ? 420 : 340));
+  const readMe = w.note(s.readMe ?? `${s.label} to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and ${s.fillIn ?? "where the figures are"}.\n2. Add the credentials: ${s.credLabel ?? s.label} on the read node${s.readNames?.length > 1 ? "s" : ""}, and a Header Auth credential named "Ziffr Feed Key" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs ${when.when} (UTC).\n\n${s.reads}${s.extraNote ? `\n\n${s.extraNote}` : ""}`, s.readMeHeight ?? (s.extraNote ? 420 : 340));
   // The Read me sits above the row of notes below, clear of every node and of those notes.
   readMe.position = [-60, -80 - readMe.parameters.height];
   w.add(when.name, "n8n-nodes-base.scheduleTrigger", { rule: when.rule }, 0, 300, 1.2);
@@ -349,17 +349,17 @@ function feedFlow(s, reads) {
   w.code("Ziffr did not take the values", code("feed-gave-up"), x + 1100, 440);
   // Only when the tries ran out: ask what Ziffr recorded under this key, so the error says how far it got. If this call fails too, the error keeps its old message.
   const asked = w.http("What Ziffr recorded", "GET", "x", FEED_CRED, x + 1100, 680);
-  asked.parameters.url = "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}";
+  asked.parameters.url = "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}";
   asked.parameters.options = { response: { response: { fullResponse: true, neverError: true, responseFormat: "json" } }, timeout: 30000 };
   asked.onError = "continueRegularOutput";
   w.add("Wait to try again", "n8n-nodes-base.wait", { resume: "timeInterval", amount: "={{ $json.waitSeconds }}", unit: "seconds" }, x + 880, 500, 1.1);
   // One yellow note over each part, so a person sees what each node is for. They hold no Feed Key and no address.
   const note = (name, text, nx, width, height = 190, ny = 80) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, nx, ny);
-  note("Settings", s.settingsNote ?? "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
+  note("Settings", s.settingsNote ?? "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.", 210, 210);
   note("What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 210);
   note(s.readNoteTitle ?? "What it reads", s.readNoteText ?? `What it reads\n\n${s.reads}\n\nCredential: ${s.credLabel ?? s.label}.`, 650, 220 * (names.length + 1) - 10);
   note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
-  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.", x + 430, 660);
+  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).", x + 430, 660);
   note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
   // What a figure means where that was a choice, in n8n's own yellow, under the node that makes the rows.
   if (s.figureNote) note("figures", s.figureNote, x - 20, 460, 300, 460);
@@ -446,7 +446,7 @@ function airtableChanges(w) {
   w.code("Only on the daily visit", code("airtable-alive"), 440, 1100);
   w.http("Refresh the webhook", "POST", "={{ '" + API + "' + $json.baseId + '/webhooks/' + $json.webhookId + '/refresh' }}", ["predefined", "airtableTokenApi", "Airtable account"], 660, 1100);
   const note = (name, text, x, y, width, height) => w.add(`Note ${name}`, "n8n-nodes-base.stickyNote", { content: text, width, height }, x, y);
-  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for its time, Every day at 9 as shipped) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
+  note("How it updates", "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for the time it runs) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.", 0, 640, 520, 240);
   note("Check the ping", "Check the ping\n\nOnly a ping signed with this webhook's MAC secret goes on; a forged, unsigned or foreign ping stops here and nothing happens. Fill in Webhook settings and give Airtable pings a long random path.", 430, 1180, 440, 130);
   sayTrigger(w, "Airtable pings");
   w.link("Airtable pings", "Webhook settings");
@@ -941,8 +941,8 @@ What it does: on a schedule it asks Ziffr which periods already hold a value, ta
 Four things to do:
 1. Fill in the Settings node.
 2. Put your system in: replace the node "Put your system here" with your own nodes, ending in plain rows.
-3. Add a Header Auth credential for the Feed Key on What is filled and Send to Ziffr.
-4. Press Execute workflow once, then turn on the schedule.
+3. The Feed Key: a file downloaded in Ziffr holds it or names its credential (see its note Start here). Otherwise add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr.
+4. Press Execute workflow once, then turn on the schedule (newer n8n: Publish). Until your nodes hand over a row, the run fails and says so, and nothing is sent.
 
 What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
 const anyFeed = () => {
@@ -1243,7 +1243,7 @@ const netsuiteFeed = () => feedFlow({
   ...NETSUITE, key: NETSUITE.id, pagedReader: true,
   figures: fill(code("netsuite-figures"), { PERIODS: PERIODS_HELPER }),
   settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["instanceUrl", "https://REPLACE-WITH-YOUR-ACCOUNT-ID.suitetalk.api.netsuite.com"], ["clientId", "REPLACE-WITH-THE-CLIENT-ID"], ["certificateId", "REPLACE-WITH-THE-CERTIFICATE-ID"], ["oneWorld", "yes"], ["accountingBook", "1"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
-  readMe: "NetSuite to Ziffr: values\n\nNot tried against a real NetSuite account yet.\n\n1. Fill in the Settings node: your Ziffr address, your NetSuite REST address, the client ID, the certificate ID, oneWorld (yes if the account has subsidiaries) and your time zone.\n2. Add the credentials: a JWT Auth credential named \"NetSuite certificate key\" (Key Type PEM Key, your private key) on Sign the claims, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: revenue, expenses, sales-orders, sales-orders-value, receivables-open, receivables-overdue, payables-open, cash-in-bank, new-customers, with \":subsidiary=<id>\" behind it for one subsidiary.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nRenew the certificate before it ends (at most 2 years). Details: docs/automations/netsuite-feed.md",
+  readMe: "NetSuite to Ziffr: values\n\nNot tried against a real NetSuite account yet.\n\n1. Fill in the Settings node: your Ziffr address, your NetSuite REST address, the client ID, the certificate ID, oneWorld (yes if the account has subsidiaries) and your time zone.\n2. Add the credentials: a JWT Auth credential named \"NetSuite certificate key\" (Key Type PEM Key, your private key) on Sign the claims, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here.\n3. In Ziffr, set each Metric's figure to one of: revenue, expenses, sales-orders, sales-orders-value, receivables-open, receivables-overdue, payables-open, cash-in-bank, new-customers, with \":subsidiary=<id>\" behind it for one subsidiary.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nRenew the certificate before it ends (at most 2 years). Details: docs/automations/netsuite-feed.md",
   readNoteText: "What it reads\n\nSigns in with the certificate, then asks NetSuite for sums and counts only (SuiteQL, read only). No transaction, name or customer is read.",
   extraNote: "Not tried against a real NetSuite account yet.",
 }, netsuiteReads);
@@ -1294,7 +1294,7 @@ const zuoraFeed = () => feedFlow({
   figures: fill(code("zuora-figures"), { PERIODS: PERIODS_HELPER }),
   settings: [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["baseUrl", "https://REPLACE-WITH-YOUR-ZUORA-REST-HOST"], ["currencyFrom", "account"], ["creditMemos", "yes"], ["timeZone", "REPLACE-WITH-YOUR-TIME-ZONE-SUCH-AS-Europe/Berlin"], ...PERIOD_SETTINGS.filter(([name]) => name !== "timeZone")],
   figureNote: "What the money figures mean\n\n- MRR is after discounts (as in the SaaS metrics Pack).\n- Amount invoiced is posted invoices less posted credit memos.\n- Refunds are not taken off payments collected.\n- Tax is included in amounts invoiced, collected and overdue.\n\nPut the same words in the Metric's description, so everyone reads the number the same way.\n\nWithout Invoice Settlement set creditMemos to no.",
-  readMe: "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
+  readMe: "Zuora to Ziffr: values\n\nNot tried against a real Zuora tenant yet.\n\n1. Fill in the Settings node: your Ziffr address, your Zuora REST address and your time zone.\n2. Add the credentials: an OAuth2 API credential named \"Zuora OAuth2\" (grant type Client Credentials, Authentication Body, access token URL <your Zuora REST address>/oauth/token) on Submit query and Check jobs, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here.\n3. In Ziffr, set each Metric's figure to one of: mrr, active-subscriptions, new-subscriptions, cancelled-subscriptions, amount-invoiced, payments-collected, receivables-overdue, with \":currency=eur\" behind it for one currency.\n4. Press Execute workflow once, then activate: it runs every day at 9 (UTC) and fills only an ended period that has no value.\n\nDetails: docs/automations/zuora-feed.md",
   readNoteText: "What it reads\n\nAsks Zuora Data Query for counts and sums only (read only). A query runs as a job: the flow waits and looks again until it is done. No record, name or customer is read.",
   extraNote: "Not tried against a real Zuora tenant yet.",
 }, zuoraReads);

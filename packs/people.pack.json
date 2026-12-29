@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard, a monthly people report deck and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
@@ -53,6 +53,7 @@
       }
     ]
   },
+  "tags": ["people", "monthly"],
   "contents": {
     "metrics": [
       {

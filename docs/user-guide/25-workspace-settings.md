@@ -211,7 +211,7 @@ A fund with the Portfolio Plan also sees **Anonymous views** on this page; see [
 
 The default is copied into a new Metric when made; changing it later changes no existing Metric. A Metric it does not fit (a rate cannot be condensed) gets none. The copy waits 7 days like any confirmed Retention, so it can be cancelled on the Metric's page.
 
-**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
+**Apply to existing Metrics…** shows, in counts, how many Metrics without a Retention would get it, how many periods and values would be condensed or deleted, and which are left out and why. **Turn on for N Metrics…** opens a panel beside the page that repeats the counts; to delete you type "delete". If the numbers changed, Ziffr says "The numbers changed; look again." Each Metric then waits 7 days, and its owner is told now and the day before. See [A Metric's Retention](12-managing-metrics.md#retention). The Audit log records the default and each Metric.
 
 ### Limits
 
