@@ -171,7 +171,7 @@ export function FindPacks({ first, installed, updatable = [], viewer, numberStyl
         )}
         {visible.length > 0 && !(failed && "found" in failed) && (
           <div className="@container" ref={watch}>
-            <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">
+            <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4">
               {visible.map((k, i) => (
                 <MarketplacePackCard key={k.id} listing={k.listing} kit={k} line={lines[k.id]} because={tab === "all" && !searching ? because.get(k.id) : undefined}
                   drawing={drawings[drawingName(k.listing)]} tile={tiles[i]} installed={k.installed} update={updatable.includes(k.id)} viewer={viewer} numberStyle={numberStyle}

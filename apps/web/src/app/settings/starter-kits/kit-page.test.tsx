@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 
 const spies = vi.hoisted(() => ({ install: vi.fn(), view: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits/kit/ziffr/sales", useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }) }));
 vi.mock("@/app/pack-actions", () => ({ installFromTheMarketplace: spies.install, installSolutionFromTheMarketplace: vi.fn(), favouriteStarterKit: vi.fn() }));
 vi.mock("./marketplace-pack", () => ({ MarketplacePackView: (props: unknown) => { spies.view(props); return null; } }));
 vi.mock("./after-install", () => ({ useAfterInstall: () => vi.fn() }));

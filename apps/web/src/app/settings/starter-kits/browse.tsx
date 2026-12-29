@@ -92,7 +92,7 @@ export function KitLayout({ kits, browsing, above, shown, children }: { kits: re
         <Button type="button" variant="outline" className="h-11 lg:hidden" aria-expanded={open} aria-controls={open ? column : undefined} onClick={() => setOpen((v) => !v)}>
           <SlidersHorizontal aria-hidden /> Filter{n ? ` (${n})` : ""}
         </Button>
-        <p role="status" className="min-w-0 flex-1 text-base font-semibold">{count} {count === 1 ? "Starter Kit" : "Starter Kits"}</p>
+        <p role="status" className="grow whitespace-nowrap text-base font-semibold">{count} {count === 1 ? "Starter Kit" : "Starter Kits"}</p>
         {n > 0 && <Button type="button" variant="ghost" className="h-11 lg:h-9 pointer-coarse:h-11" onClick={() => setFilter({})}>Clear filters</Button>}
         <label className="flex items-center gap-2 text-sm">
           <span className="text-muted-foreground max-[420px]:sr-only">Sort</span>

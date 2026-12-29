@@ -77,7 +77,9 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const [share, setShare] = useState(false);
   const [okTerms, setOkTerms] = useState(false);
   const [pending, start] = useTransition();
-  const [box, { w }] = useBoxSize<HTMLDivElement>();
+  const [box] = useBoxSize<HTMLDivElement>();
+  // What is drawn to scale goes by the room in its own column: beside Details that is less than the page.
+  const [column, { w }] = useBoxSize<HTMLDivElement>();
   const own = useMemo(() => packSample(preview.sample.pack, preview.sample.metrics), [preview.sample]);
   const { manifest } = preview;
   const dashboard = preview.items.find((i) => i.kind === "dashboard");
@@ -160,11 +162,12 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         </ul>
       )}
       <div className="mt-6 grid gap-x-12 @3xl:grid-cols-[minmax(0,1fr)_17.5rem]">
+        <div ref={column} className="min-w-0">
         <Tabs value={tab} onValueChange={setTab} className="min-w-0">
           <TabsList variant="line" aria-label="About this Starter Kit" className="h-auto! w-full flex-wrap justify-start gap-x-6 border-b border-border p-0">
             {TABS.filter(([v]) => v !== "ratings" || rates).map(([v, label]) => <TabsTrigger key={v} value={v} className={TAB}>{label}</TabsTrigger>)}
           </TabsList>
-          <TabsContent value="overview" keepMounted className="space-y-5 pt-4">
+          <TabsContent value="overview" keepMounted className="min-w-0 space-y-5 pt-4">
             <section>
               <h2 className="mb-2 text-base font-semibold">About</h2>
               <p className="max-w-[68ch]">{manifest.summary}</p>
@@ -199,6 +202,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             {page && <p><ListingLink href={page} unsigned={false}>Earlier versions on the Marketplace</ListingLink></p>}
           </TabsContent>
         </Tabs>
+        </div>
         <aside className="min-w-0 space-y-5">
           {counts.length > 0 && <Facts title="Includes" rows={counts.map(([k, n]) => [k, String(n)])} />}
           {works.length > 0 && (
@@ -231,7 +235,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
 }
 
 const TABS = [["overview", "Overview"], ["included", "What\u2019s included"], ["ratings", "Ratings and comments"], ["history", "Version history"]] as const;
-const TAB = "h-11 flex-none rounded-none border-0 border-b-2 border-transparent px-0 font-[550] text-muted-foreground data-active:border-foreground data-active:bg-transparent data-active:shadow-none dark:data-active:border-foreground dark:data-active:bg-transparent";
+const TAB = "h-11 after:hidden flex-none rounded-none border-0 border-b-2 border-transparent px-0 font-[550] text-muted-foreground data-active:border-foreground data-active:bg-transparent data-active:shadow-none dark:data-active:border-foreground dark:data-active:bg-transparent";
 const SIDE = "mb-1.5 text-sm font-semibold text-muted-foreground";
 const INCLUDES: [PackPreview["items"][number]["kind"], string][] = [["metric", "Metrics"], ["dashboard", "Dashboards"], ["widget", "Widgets"], ["deck", "Decks"], ["workflow", "Workflows"], ["view", "View Designs"], ["theme", "Themes"], ["look", "App Looks"]];
 const day = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }); };
