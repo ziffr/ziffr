@@ -3,6 +3,7 @@
 // key. A secret value is sealed before it is stored and never comes back: the page learns that it is set and at
 // most its last four characters. A value set on the server wins and cannot be changed here. Every change is in the
 // Installation's audit by the setting's name, never its value.
+import { updateCheckChosenOn } from "./update-check";
 import { EXPORT_KEEP_HOURS, EXPORT_MAX_MB, exportHostsProblem, exportNumber, exportNumberProblem, exportPushAllowed } from "./scheduled-export-settings";
 import { assertFreshInstallationAdmin, assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { INSTALLATION_SETTINGS, MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING, SETTINGS_SECTIONS, settingNamed, type SettingDefinition, type SettingsSectionId } from "./installation-catalogue";
@@ -160,6 +161,7 @@ const CHECKS: Record<string, (v: string) => string | null> = {
   ZIFFR_TIPS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are offered."),
   ZIFFR_TIPS_DEFAULT_FOR_TRIALS: (v) => (v === "true" || v === "false" ? null : "Pick whether Tips are on by default in trials."),
   ZIFFR_TRIAL_SUMMARY: (v) => (v === "true" || v === "false" ? null : "Pick whether the daily summary is sent."),
+  ZIFFR_UPDATE_CHECK: (v) => (v === "true" || v === "false" ? null : "Pick whether Ziffr checks for updates."),
   ZIFFR_WELCOME_MAIL: (v) => (v === "true" || v === "false" ? null : "Pick whether the welcome email is sent."),
   ZIFFR_FEEDBACK_PROMPT: (v) => (v === "true" || v === "false" ? null : "Pick whether people are asked."),
   ZIFFR_FEEDBACK_MODE: (v) => (v === "direct" || v === "review" ? null : "Pick whether feedback is posted directly or reviewed first."),
@@ -286,6 +288,7 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
     const mode = hostedByCloud(settings) ? ` New feedback from people is ${feedbackMode(settings) === "review" ? "reviewed first" : "posted directly"}.` : "";
     return on ? { working: true, detail: `Signed-in people are asked now and then whether they like Ziffr.${mode}` } : { working: false, detail: `Nobody is asked.${mode}` };
   }
+  if (id === "updates") return updateCheckChosenOn(settings) ? { working: true, detail: "Ziffr asks GitHub once a day for the newest release." } : { working: false, detail: "Ziffr does not ask. Nobody is told about a newer release." };
   if (id === "exports") {
     const push = exportPushAllowed(settings) ? "Files may be pushed to a team's storage." : "Files are not pushed anywhere.";
     return { working: true, detail: `${push} Kept ${exportNumber(EXPORT_KEEP_HOURS, settings)} hours, at most ${exportNumber(EXPORT_MAX_MB, settings)} MB a file.` };
@@ -310,7 +313,7 @@ async function sectionWorks(id: SettingsSectionId, settings: Record<string, stri
   }
   if (id === "marketplace") {
     const c = marketplaceConfig(settings);
-    if (!c.on) return { working: false, detail: null };
+    if (!c.on) return { working: false, detail: c.problem };
     return c.url ? { working: true, detail: `Connects to ${c.url.origin}${c.url.origin === new URL(MARKETPLACE_DEFAULT_URL).origin ? ", Ziffr's own Marketplace" : ""}.` } : { working: false, detail: c.problem };
   }
   return { working: false, detail: null };
@@ -337,11 +340,17 @@ export async function installationSettingsView(actor: InstallationActor): Promis
     mailServerName: { found: foundHere ?? null, confirmed: confirmedMailServerName(settings, MAILBOX_AUTHSERV_SETTING, MAILBOX_AUTHSERV_FOR_SETTING) ?? null, source: confirmedSource === "server" ? "server" : confirmedSource === "page" ? "page" : "none" },
     // No Trials section without a Ziffr Cloud key: trials are hosted Ziffr's (spec 0040). No Teams section without
     // its preview switch (spec 0076).
-    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env))).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
+    sections: await Promise.all(SETTINGS_SECTIONS.filter((sec) => (sec.id !== "trials" && sec.id !== "trial_limits" || hostedByCloud(process.env)) && (sec.id !== "updates" || !hostedByCloud(process.env))).map(async (sec) => ({ ...sec, ...(await sectionWorks(sec.id, settings)), settings: INSTALLATION_SETTINGS.filter((s) => s.section === sec.id && !s.confirmedOnly && (s.name !== FEEDBACK_MODE_SETTING || hostedByCloud(process.env))).map(view) }))),
     canSeal: secretsKey() !== null,
     siteUrl: process.env.ZIFFR_SITE_URL ?? null,
     slack: { createAppLink: slackCreateAppLink(process.env.ZIFFR_SITE_URL), eventsCheckedAt: await slackEventsCheckedAt(settings) },
   };
+}
+
+/** Trials exist only on hosted Ziffr, and the Update Notice's switch only on self-hosted ones. */
+function assertSectionExistsHere(id: SettingsSectionId | undefined) {
+  if ((id === "trials" || id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
+  if (id === "updates" && hostedByCloud(process.env)) throw new Error("Hosted Ziffr is updated by Ziffr.");
 }
 
 /** Saves settings of one section: a text sets one, null removes it, a name left out stays as it is. Refuses names of
@@ -350,7 +359,7 @@ export async function installationSettingsView(actor: InstallationActor): Promis
 export async function saveInstallationSettings(actor: InstallationActor, section: string, input: Record<string, string | null>): Promise<SaveOutcome> {
   await assertFreshInstallationAdmin(actor);
   const sec = SETTINGS_SECTIONS.find((s) => s.id === section);
-  if ((sec?.id === "trials" || sec?.id === "trial_limits") && !hostedByCloud(process.env)) throw new Error("Trials exist only on hosted Ziffr.");
+  assertSectionExistsHere(sec?.id);
   if (!sec?.ready) throw new Error("This section cannot be set up here yet.");
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("Nothing to save.");
   // Read fresh: what Ziffr Cloud set a moment ago must not look like the page's (the database refuses it anyway).

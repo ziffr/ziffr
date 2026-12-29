@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 // The Packs page's views (spec 0072, #1469; GLOSSARY: Pack, Pack Draft): which views each person gets, and that an
-// installed Pack and a Pack Draft show one main action with every other action under the row's menu.
+// installed Pack is a card with one main action and everything else on its page, and a Pack Draft a row with a menu.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,7 +24,7 @@ vi.mock("@/app/pack-setup-actions", () => ({}));
 vi.mock("@/app/use-pack/actions", () => ({}));
 import { stepPath } from "./draft-steps";
 import { ImportFromFile } from "./import-file";
-import type { ShownPack } from "./installed";
+import { InstalledPanel, type ShownPack } from "./installed";
 import { MyPacks } from "./my-packs";
 import { PacksScreen } from "./screen";
 
@@ -77,8 +77,8 @@ describe("the views each person gets", () => {
     await press("See Installed");
     expect(selected()).toBe("Installed (1)");
     expect(window.location.search).toBe("?view=installed");
-    expect(host.textContent).toContain("Withdrawn from the Marketplace:");
-    expect(offered()).toContain("Version 1.6.0 on the Marketplace…");
+    expect(host.textContent).toContain("Withdrawn from the Marketplace");
+    expect(host.textContent).toContain("Update available");
   });
 
   it("keeps a Member's Favourites of installed kits, saved on the server and taken back when refused", async () => {
@@ -124,38 +124,54 @@ describe("the views each person gets", () => {
   });
 });
 
-describe("an installed Starter Kit's row", () => {
+describe("an installed Starter Kit's card", () => {
   const row = () => host.querySelector('ul[aria-label="Installed in this Workspace"] > li')!;
 
-  it("shows an Owner one main action and keeps the rest under its menu", async () => {
-    await show({ ...owner, view: "installed", after: [card], practice: true, reports: [{ installId: 7, address: "https://marketplace.example/report" }] });
-    expect(offered(row())).toEqual(["Open dashboard: Sports club", "More for Sports club"]);
-    expect(row().textContent).toContain("2 Metrics, 1 dashboard");
-    expect(row().textContent).toContain("Nobody provides 2 of its numbers yet.");
-    const more = control("More for Sports club");
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    await press("More for Sports club");
-    expect(more.getAttribute("aria-expanded")).toBe("true");
-    for (const name of ["What it added: Sports club", "Read its guide: Sports club", "Choose who provides them: Sports club", "Choose parts yourself", "Add a team",
-      "Fill with made-up numbers", "Its page", "Update Sports club from a file…", "Report this Starter Kit, Sports club, on the Marketplace (opens a new tab)", "Uninstall Sports club…"]) expect(offered(row())).toContain(name);
-    await press("What it added: Sports club");
-    expect(row().textContent).toContain("Installed 1 Nov 2026 by Ada. License: MIT.");
-    expect(row().textContent).toContain("Club board");
-    await act(async () => { control("Uninstall Sports club…").dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
-    expect(more.getAttribute("aria-expanded")).toBe("false");
-    expect(document.activeElement).toBe(more);
+  it("leads to the kit's page, with its state and one main action", async () => {
+    await show({ ...owner, view: "installed", after: [card] });
+    expect(offered(row())).toEqual(["Sports club", "Open dashboard: Sports club"]);
+    expect(row().querySelector("a")!.getAttribute("href")).toBe("/settings/starter-kits/installed/7");
+    for (const said of ["Installed", "version 1.5.0", "Northwind · Community", "The club's numbers."]) expect(row().textContent).toContain(said);
+    expect(row().textContent).not.toContain("2 Metrics");
   });
 
   it("gives a Member the guide as the main action and nothing that changes the Workspace", async () => {
     await show({ ...member, after: [card] });
-    expect(offered(row())).toEqual(["Read its guide: Sports club", "More for Sports club"]);
-    await press("More for Sports club");
-    expect(offered(row())).toEqual(["Read its guide: Sports club", "More for Sports club", "What it added: Sports club", "Its page"]);
+    expect(offered(row())).toEqual(["Sports club", "Read its guide: Sports club"]);
   });
 
-  it("has no menu where What it added is all there is", async () => {
-    await show({ ...member, installed: [{ ...pack, help: null, listing: {} } as unknown as ShownPack] });
-    expect(offered(row())).toEqual(["What it added: Sports club"]);
+  it("says in one line that a file was not checked, and gives it no mark by what it claims", async () => {
+    await show({ ...member, installed: [{ ...pack, packId: "ziffr/club", author: "Ziffr", source: "upload", signed: false, logo: "/logo" } as ShownPack] });
+    expect(row().textContent).toContain("Uploaded file, not checked by the Marketplace");
+    expect(row().textContent).toContain("by Ziffr");
+    expect(row().textContent).not.toContain("from Ziffr");
+    expect(row().querySelector("img")).toBeNull();
+  });
+});
+
+describe("an installed Starter Kit's page", () => {
+  const panel = async (manages: boolean, of: ShownPack = pack) => {
+    await act(async () => root.render(<ul><InstalledPanel pack={of} manages={manages} card={card} includedUpdate={null} marketplaceUpdates={["1.6.0"]} withdrawn="Broken."
+      report="https://marketplace.example/report" viewer="me" practice={manages} /></ul>));
+    await tick();
+  };
+
+  it("holds for an Owner everything that was on the row, open", async () => {
+    await panel(true);
+    for (const said of ["2 Metrics, 1 dashboard", "Nobody provides 2 of its numbers yet.", "Installed 1 Nov 2026 by Ada. License: MIT.", "Club board", "Withdrawn from the Marketplace: Broken."]) expect(host.textContent).toContain(said);
+    for (const name of ["Open dashboard: Sports club", "Read its guide: Sports club", "Choose who provides them: Sports club", "Choose parts yourself", "Add a team",
+      "Fill with made-up numbers", "Its page", "Version 1.6.0 on the Marketplace…", "Update Sports club from a file…", "Report this Starter Kit, Sports club, on the Marketplace (opens a new tab)", "Uninstall Sports club…"]) expect(offered()).toContain(name);
+  });
+
+  it("gives a Member nothing that changes the Workspace", async () => {
+    await panel(false);
+    for (const gone of ["Choose parts yourself", "Add a team", "Uninstall Sports club…", "Open dashboard: Sports club"]) expect(offered()).not.toContain(gone);
+    expect(offered()).toContain("Read its guide: Sports club");
+  });
+
+  it("says once, in full, that an uploaded file was not checked", async () => {
+    await panel(false, { ...pack, source: "upload", signed: false } as ShownPack);
+    expect(host.textContent!.split("The Marketplace did not check it.")).toHaveLength(2);
   });
 });
 

@@ -15,9 +15,15 @@ import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@zif
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
 import { installationSettingsView } from "@ziffr/core/installation-settings";
 import { installationNeeds } from "@ziffr/core/installation-needs";
+import { updateNotice } from "@ziffr/core/update-check";
+import { UpdateCommand } from "@/components/update-notice";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
 import { ClaimForm } from "./claim";
+import { MarketplaceNotice } from "./marketplace-notice";
+import { MARKETPLACE_CONNECTION_WORDS, marketplaceConnectionView, marketplaceSwitchFixed } from "@ziffr/core/marketplace-connection";
+import { marketplaceConfig } from "@ziffr/core/marketplace";
+import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { DesktopOnly } from "@/components/desktop-only";
 
 const LINK = "underline underline-offset-2";
@@ -58,7 +64,9 @@ export default async function InstallationPage() {
     // Where a second factor is required, nothing of the panel is drawn without a verified code (spec 0084 B3).
     if (adminMfaSetting() === "required" && (secondFactorState(actor.assurance, "required") !== "ok" || (await secondFactorStatus(actor)).lockedUntil)) redirect(SECOND_FACTOR_PATH);
     const version = ziffrVersion();
-    const [health, view, days, wants] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor)]);
+    const [health, view, days, wants, market] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor), marketplaceConnectionView(actor)]);
+    // The same notice as in the menu, shown here for as long as this Installation is behind.
+    const update = await updateNotice(actor).catch(() => null);
     // What needs the people who run this Installation, from what Ziffr records anyway; each links to the exact field.
     const needs: { key: string; words: string; href: string }[] = [];
     const mail = view.sections.find((s) => s.id === "mail");
@@ -83,6 +91,15 @@ export default async function InstallationPage() {
         <LegacyAnchor targets={targets} />
         {!(await atAdminAddress()) && <DesktopOnly path="/installation" />}
         <div className="layout-reading space-y-10 text-sm">
+          {market.noticeDue && <MarketplaceNotice words={MARKETPLACE_CONNECTION_WORDS} on={market.on} waiting={market.waiting} fixed={market.fixed} />}
+          {update?.admin && (
+            <section aria-labelledby="update-heading" className="space-y-2">
+              <h2 id="update-heading" className="text-lg font-medium">Update available</h2>
+              <p>Ziffr {update.latest} is available (you have {update.running}). To update, run this on the computer where Ziffr is installed:</p>
+              <UpdateCommand {...update.admin} />
+              <p><a href={update.notesUrl} target="_blank" rel="noreferrer" className={LINK}>What&apos;s new</a></p>
+            </section>
+          )}
           <section aria-labelledby="needs-heading" className="space-y-3">
             <h2 id="needs-heading" className="text-lg font-medium">Needs you</h2>
             {needs.length ? (
@@ -126,10 +143,11 @@ export default async function InstallationPage() {
   if (secondFactorState(actor.assurance, adminMfaSetting()) !== "ok") redirect(SECOND_FACTOR_PATH);
   // The code printed at start may be gone from the log: opening this page prints one if none waits.
   await prepareSetupCode({ fresh: false });
+  const [fixed, settings] = await Promise.all([marketplaceSwitchFixed(), settingsInEffect()]);
   return (
     <>
       <PageHeader title="Claim this Installation" keepOnPhone sub="Nobody runs this Ziffr on the page yet. Whoever can read the server's log can become its first Installation Admin." />
-      <ClaimForm />
+      <ClaimForm words={MARKETPLACE_CONNECTION_WORDS} fixed={fixed ? marketplaceConfig(settings).on : null} />
     </>
   );
 }

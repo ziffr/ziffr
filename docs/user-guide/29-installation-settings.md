@@ -14,7 +14,7 @@ A new Ziffr has no Installation Admin. Until it has one, it writes a **setup cod
 1. Sign in to Ziffr.
 2. Open `/installation`, for example `https://ziffr.example.com/installation`.
 3. Copy the setup code from the server log. With Docker, run `docker compose logs app` in the folder of your Ziffr stack (the one with `compose.yml`). If it has left the log, opening the page writes a new one.
-4. Enter it and choose **Claim**.
+4. Enter it and choose **Claim**. Above the button, **Connect to the Marketplace** is switched on; it says what the server sends ([Marketplace](#marketplace)). Switch it off and nothing is sent; nothing is sent before this step is finished either.
 
 The code works once. After it, the page answers "not found" to everyone who is not an Installation Admin. After five wrong codes in an hour, wait an hour.
 
@@ -45,7 +45,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Configure | **Connections** | [Mail](#mail), [replies](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams) |
 | Configure | **Messaging limits** | [Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept) |
 | Configure | [**Announcements**](#announcements) | Lines above every screen |
-| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback) |
+| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback), [Updates](#updates) |
 | Configure | [**License**](#license) | Upload a License |
 | Security | **Administrators** | Add or remove Installation Admins |
 | Security | [**Second factor**](#second-factor) | Authenticator app and sessions |
@@ -264,16 +264,32 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 The small switches below are on the same page.
 
+## Updates
+
+When a newer Ziffr is out, everyone who is signed in sees **Update available** at the bottom of the menu (on a phone, under **More**). It stays until the Installation is updated.
+
+- An Installation Admin sees the version that is out, the version that runs, the command to run on the computer where Ziffr is installed, and **What's new**. The **Overview** page shows the same.
+- Everyone else is asked to ask their administrator.
+- It never shows on View Links, on signed-out pages, in the demo or while presenting.
+
+To find out, the server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. If GitHub cannot be reached, nothing is shown.
+
+It is on unless you set **Updates**, **Check for updates** to **Never** (or the server variable `ZIFFR_UPDATE_CHECK=false`). Hosted ziffr.net has neither the notice nor the setting.
+
 ## Marketplace
 
-The **Marketplace** lists Starter Kits others made. It is off unless you turn it on; without it, Owners and Admins install Starter Kits from a file.
+The **Marketplace** lists Starter Kits others made. A server is connected to it unless you switch that off; without it, Owners and Admins get the Starter Kits that come with Ziffr or install one from a file.
 
-1. Under **Connection**, type `on`.
+1. Under **Connection**, choose **On** or **Off**.
 2. Leave **Marketplace address** empty for Ziffr's own, and save.
+
+The switch at set-up is the same setting. An Installation that was running before the connection became the default sees one notice on this page until it is answered; **Keep it on** records only that you saw it. To stay disconnected, set `ZIFFR_MARKETPLACE=off` before you upgrade.
+
+**The daily message.** While the connection is on and set-up is finished, the server sends the Marketplace one message a day with two things: the Count Number (a random number for this server) and the Ziffr version. The Count Number is made from the Installation ID in a way that cannot be traced back, so it is not linked to a License. The message holds no name, address, person, Workspace or count, and it is how Ziffr's maker learns how many servers run Ziffr. A demo and a test run send none. **What the Marketplace connection sends** on this page shows the Count Number, the last message sent, the last answer and the last failure. Switching the connection off stops it at once.
 
 "Working" means it is on and the address is accepted. An address starts with `https://`, has no user or `?` part and is never inside the server's network unless `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`. With a licence for paid Starter Kits, the Marketplace page lists them under **Starter Kits** with a count.
 
-Only the server asks the Marketplace: for lists, a Starter Kit's file and, daily, newer versions. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
+Only the server asks the Marketplace: for lists, a Starter Kit's file, daily newer versions and the daily message. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
 
 **Anonymous counts** (on unless you set it to off) decides whether the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's publisher and name and which of the three, with no person, Workspace, server identity or Ziffr version. Nothing is sent from the demo or a Practice Workspace, or while the connection is off. See [what the counts are](23-starter-kits.md#anonymous-counts). Every file must carry the Marketplace's signature and passes every check before anyone sees it.
 

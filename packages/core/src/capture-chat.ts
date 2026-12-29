@@ -100,7 +100,9 @@ export function didYouMeanButtons(keptId: string, metricId: number, words: strin
 /** One button below an answer: what it says and what it carries. */
 export type CaptureButton = { label: string; data: string };
 /** One message of an answer. */
-export type CaptureReply = { text: string; buttons: CaptureButton[]; /** A link button to a page in Ziffr, for apps that can show one (Slack); the others carry the address in the text. */ link?: { label: string; url: string } };
+export type CaptureReply = { text: string; buttons: CaptureButton[]; /** A link button to a page in Ziffr, for apps that can show one (Slack); the others carry the address in the text. */ link?: { label: string; url: string };
+  /** A structured form of the same answer for apps that can show one (Slack); `text` stays the plain form for the others and as the fallback. */
+  rich?: { kind: "roundup"; roundup: import("./roundup").Roundup; language: "en" | "de"; site: string } };
 /** What the sender chose already, as a button writes it: the Metric's id and the period's day, empty where not. */
 type Chosen = { metric: string; period: string };
 

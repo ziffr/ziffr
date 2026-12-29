@@ -8,6 +8,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
+- `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
 - `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin with a second factor; no program acts on the server through Ziffr
 - `serverAction` (server-section.ts): the buttons of that section, under the same rule; the server's console records each one
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
@@ -91,6 +92,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplacePicture` (marketplace-pictures.ts): a listed icon or screenshot for the Starter Kit screens in the browser; a program reads the Marketplace itself.
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
 - `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
@@ -473,6 +475,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 
 Settings an Owner or Installation Admin makes at the screen. Programs with a key do not change who runs the Workspace.
 
+- `marketplaceConnectionView` (marketplace-connection.ts): what the Marketplace connection sends, for the Installation Admin; Installation administration, never a key (spec 0070)
+- `finishMarketplaceSetup` (marketplace-connection.ts): the switch at set-up; Installation administration, never a key (spec 0070)
+- `noteMarketplaceNotice` (marketplace-connection.ts): an Installation Admin has seen the notice about the Marketplace connection; never a key (spec 0070)
+- `setMarketplaceConnection` (marketplace-connection.ts): the Installation Admin's Marketplace switch; Installation administration, never a key (spec 0070)
 - `handOverMetric` (metric-owner.ts): handing a Metric to another Member: a person's call at the Metric's page, so a key must not change who owns a Metric
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys

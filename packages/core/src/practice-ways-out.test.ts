@@ -41,6 +41,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/mailbox-client.ts": "reads and deletes mail in the Installation's own Mailbox; it sends nothing and knows no Workspace",
   "packages/core/src/mailbox-poller.ts": "takes a reply only for a reply address of a real Workspace (receiveEmail); its refusals are answered through sendMail with the Workspace, which refuses a Practice Workspace",
   "packages/core/src/kit-signals.ts": "an anonymous count of a Starter Kit to the Marketplace (its id and what happened), only while heldBack(\"marketplace_signal\") lets it go: never from the demo, a Practice Workspace or a Showcase",
+  "packages/core/src/marketplace-connection.ts": "the daily message is the Installation's own, not a Workspace's: the Count Number (derived one-way from the Installation ID) and the version, no data of any Workspace or person; nothing from a demo-only Installation, a CI run or while the connection is off",
   // Slack. A bot is handed out by slackBot alone, and none for a Practice Workspace.
   "packages/core/src/slack-api.ts": "the call itself; every caller below is kept out",
   "packages/core/src/slack-send.ts": "sendSlackDelivery asks heldBack with the very account it sends to",
@@ -77,6 +78,7 @@ const KEPT_BY: Record<string, string> = {
   "packages/core/src/webhook-send.ts": "sendOne asks heldBack with the Webhook's maker",
   "packages/core/src/deck-pdf.ts": "the optional PDF service on the Installation's own internal network: a file a person asks for of a Deck they may see, which a Practice Workspace may; nothing is sent to anyone",
   "packages/core/src/outbound-request.ts": "the request itself; its callers are webhook-send, marketplace and pack-draft-github",
+  "packages/core/src/marketplace-pictures.ts": "fetches a listed picture from the Marketplace, a read a person asks for; nothing of a Workspace is sent",
   "packages/core/src/marketplace.ts": "reads a person asks for, which a Practice Workspace may; no report link is offered there, and the status of a Pack's hand-over is asked only by pack-draft-publish, which refuses a Practice Workspace (marketplace_publish)",
   "packages/core/src/pack-draft-github.ts": "reads a public file a person asks for, which a Practice Workspace may; sends nothing of the Workspace",
   "packages/core/src/usage-server-set-up.ts": "asks only this Installation's own Auth (SUPABASE_URL) which sign-in ways are on, and sends nothing to anyone",

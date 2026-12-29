@@ -884,6 +884,10 @@ _Avoid_: admin panel, control panel, hosting page
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
 _Avoid_: Admin settings, system settings, global config
 
+**Update Notice**:
+What tells the people of a self-hosted Installation that a newer release of Ziffr is out: an **Update available** entry at the bottom of the menu that stays until the Installation is updated. An Installation Admin reads the command that updates it; everyone else is asked to ask their administrator. Ziffr asks GitHub for the newest release at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. Hosted Ziffr shows none, and the Installation Setting **Check for updates** switches it off.
+_Avoid_: Update popup, upgrade banner, update alert, auto-update
+
 **Admin Address**:
 An address of its own that whoever runs the server may give the Installation's panel (`ZIFFR_ADMIN_URL`), such as `https://admin.example.com`, so the network can restrict who reaches it. Where one is set, the panel answers only there, and that address serves only signing in and the panel. A server setting, never on a page. It adds to the check of the Installation Admin and never replaces it.
 _Avoid_: Admin domain, admin subdomain, back office
@@ -954,8 +958,12 @@ A signed file that tells one Installation which Catalogue Entries it has and unt
 _Avoid_: Subscription, key, serial
 
 **Installation ID**:
-A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it.
-_Avoid_: Customer ID, license key
+A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it. It is never sent to the Marketplace.
+_Avoid_: Customer ID, license key, Device ID, tracking ID
+
+**Count Number**:
+The number the daily message to the Marketplace carries so servers can be counted: derived one-way from the Installation ID with a key only this server has, so it cannot be matched to a License.
+_Avoid_: Installation ID (that one a License names), Device ID, tracking ID
 
 **Workspace Allowance**:
 The most Workspaces an Organisation (on a self-hosted Installation: the Installation) may hold. Not a Workspace Limit, which counts Metrics. Lowering it never removes a Workspace; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.

@@ -79,6 +79,8 @@ for _ in $(seq 1 30); do
 done
 [ -n "$settings" ] || { echo "Local Supabase does not answer: check 'supabase status'."; exit 1; }
 eval "$settings"
+# Never the real Marketplace from a check run (spec 0070).
+export ZIFFR_MARKETPLACE_DEFAULT=off
 export SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
 pnpm --filter @ziffr/core test:db
 pnpm --filter @ziffr/web test:db

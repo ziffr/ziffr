@@ -190,7 +190,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `<ZIFFR_SITE_URL>/mcp`, for assistants such as Claude.ai. On by default where `ZIFFR_SITE_URL` is https, off otherwise; `1` turns it on, `0` off. Never in a demo-only Ziffr |
 | `ZIFFR_PAGE_VIEW_SCRIPT`, `ZIFFR_PAGE_VIEW_DOMAIN` | A page view script of your own analytics, and the site's domain there. Off unless the script is set: see [Page view script](#page-view-script) |
 | `ZIFFR_PDF_RENDER_URL`, `ZIFFR_PDF_SECRET` | The optional service that makes PDF files of Decks on the server: its address and a secret of at least 32 characters shared with it. Docker sets both when `COMPOSE_PROFILES=pdf` is set ([PDF files made on the server](https://github.com/ziffr/ziffr/blob/main/docker/README.md#pdf-files-made-on-the-server-optional)). The service reads the secret from `ZIFFR_PDF_SECRET` or the file in `ZIFFR_PDF_SECRET_FILE`, finds its browser or takes `ZIFFR_PDF_BROWSER`, listens on `ZIFFR_PDF_PORT` (`3100`), and gets its files from the `init` step in `ZIFFR_PDF_DIR` |
-| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): off unless `on`. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and sends no Workspace's or person's data. Also under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. Without it, Packs are those that come with Ziffr or installed from a file |
+| `ZIFFR_MARKETPLACE`, `ZIFFR_MARKETPLACE_URL` | The Marketplace connection for [Starter Kits](packs.md): on unless switched off (`on`, `1`, `true`, `yes` or empty mean on, any other value means off), and nothing is sent before set-up is finished. Ziffr's server, never a browser, asks the Marketplace (Ziffr's own unless the URL says otherwise, https only) for Packs, their files and newer versions, and once a day sends the Count Number (a random number for this server) and the Ziffr version; never a Workspace's or person's data. Also switched at set-up and under **Feature access** on the [Installation settings](#installation-settings) page. With it on, the Starter Kits page shows the Marketplace's Packs and no longer offers those that come with Ziffr, which then take their updates from it. With it off, Packs are those that come with Ziffr or installed from a file |
 | `ZIFFR_MARKETPLACE_DEFAULT` | `on` connects to the Marketplace while neither `ZIFFR_MARKETPLACE` nor the Installation settings page says otherwise, so the page can still switch it off. The [developer stack](../../docker/README.md#a-developer-stack) sets it. |
 | `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts, `on` unless set to `off`: with the Marketplace connection on, the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited. See [what your server sends to the Marketplace](#what-your-server-sends-to-the-marketplace). |
 | `ZIFFR_MARKETPLACE_PUBLIC_KEY` | Marketplace Keys Ziffr trusts besides its own, for a Marketplace you run yourself ([your own key](#a-marketplace-key-of-your-own)); never set on a page |
@@ -205,7 +205,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_DEMO` | `0` offers no demo, `1` offers it |
 | `ZIFFR_DEMO_ONLY` | `1` makes this Ziffr a public demo and nothing else: nobody signs in or makes an account, and the sign-in page offers only the demo. Server setting only |
 | `ZIFFR_DEMO_ADDRESS_KEY` | Only where visitors may change the demo (`ZIFFR_DEMO_CHANGES`, in effect only with `ZIFFR_DEMO_ONLY=1`): a secret of at least 32 characters under which changes are counted per network address. See [the public demo](#running-a-public-demo-that-visitors-may-change) |
-| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial, no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox) and no call to any outside address, not even a name lookup. Use it on a Showcase Installation of its own, never beside real Workspaces. The sign-in service must send no mail either: `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set. Server setting only |
+| `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial, no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox), no Marketplace connection and no call to any outside address, not even a name lookup. Use it on a Showcase Installation of its own, never beside real Workspaces. The sign-in service must send no mail either: `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set. Server setting only |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` asks signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub); on for hosted Ziffr |
 | `ZIFFR_FEEDBACK_PER_DAY` | Central version (ziffr.net) only: the most feedback the whole Installation takes in 24 hours, 20 to 100,000 (`200` unless set) |
 | `ZIFFR_ANALYZE_LAYOUT` | `new` shows the new layout of the Analyze screen |
@@ -223,16 +223,17 @@ The console sends the browser to `/console-signin?state=...&code_challenge=...` 
 
 #### What your server sends to the Marketplace
 
-Nothing while the Marketplace connection is off, which is the default. With it on, only your server connects, never a person's browser, and it sends:
+The connection is on unless you switch it off: with `ZIFFR_MARKETPLACE=off` (set it before the first start or an upgrade), with the switch at set-up, or on the Installation settings page. Any value other than `on`, `1`, `true`, `yes` or empty also counts as off. While it is off, and before set-up is finished, nothing is sent. With it on, only your server connects, never a person's browser, and it sends:
 
 | When | What goes out |
 | --- | --- |
 | Someone opens or searches the Starter Kits | The words, filters and tag chosen, and your Ziffr version |
 | A Starter Kit's page, preview or set-up | The kit's publisher and name, and the version; for comments, the page number |
+| Once a day, after set-up is finished | The Count Number (a random number for this server, not linked to a License) and your Ziffr version, to count Installations. Not from a demo or a test run |
 | Once a day | The installed Marketplace Starter Kits (for the whole server, not by Workspace) and your Ziffr version, to learn of newer versions |
 | A Starter Kit is installed, favourited or unfavourited | The kit's publisher and name and which of the three (`ZIFFR_MARKETPLACE_SIGNALS=off` stops this) |
 
-No request carries a person, a Workspace, its data or a server identity. The request with the counts names the program only as `Ziffr`, without a version, and nothing is sent from the demo or a Practice Workspace. As with any connection, the Marketplace sees your server's network address; for the counts it keeps only a scrambled value of it for the current day. Rating, commenting and reporting happen on the Marketplace's own site, under your own account there.
+No request carries a person, a Workspace or its data, and only the daily message carries an identity of the server: the Count Number, derived from the Installation ID in a way that cannot be traced back to it. The request with the counts names the program only as `Ziffr`, without a version, and nothing is sent from the demo or a Practice Workspace. As with any connection, the Marketplace sees your server's network address; for the counts it keeps only a scrambled value of it for the current day. Rating, commenting and reporting happen on the Marketplace's own site, under your own account there.
 
 ### 4. Build and run
 
@@ -377,7 +378,7 @@ A value that is not an address (a path, no `https://`) or that names the same ho
 
 ### A Marketplace key of your own
 
-Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). For a Marketplace you run yourself:
+Ziffr takes a Starter Kit from a Marketplace only with a signed statement about that file by a key it trusts ([Marketplace contract](../reference/marketplace.md)). Ziffr ships the public keys of its own Marketplace. For a Marketplace you run yourself, whose keys are trusted besides them:
 
 1. Name its public keys, each the base64 of the raw 32-byte Ed25519 key, separated by commas, and restart Ziffr:
 
@@ -548,7 +549,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_MARKETPLACE` | Connection | `off` | on lets this server talk to the Marketplace; off, or empty, makes no connection. Starter Kits can always be installed from a file. |
+| `ZIFFR_MARKETPLACE` | Connection | `on`, `off` | On, or empty: once set-up is finished, this server talks to the Marketplace and sends the daily message. Off, or anything else: no connection at all. Starter Kits can always be installed from a file. |
 | `ZIFFR_MARKETPLACE_URL` | Marketplace address | `https://marketplace.ziffr.net` | Where the Marketplace is; empty: Ziffr's own. https only, and never inside this server's own network. |
 | `ZIFFR_MARKETPLACE_SIGNALS` | Anonymous counts | `on`, `off` | While the connection is on, this server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's name and which of these, nothing about a person, a Workspace or this server. Off sends none. Empty: on. |
 
@@ -630,6 +631,12 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_EXPORT_KEEP_HOURS` | Hours the files are kept | `48` | 1 to 720. How long the files of one Export Run stay here to be fetched; then they are removed. |
 | `ZIFFR_EXPORT_MAX_MB` | Largest file, in MB | `50` | 1 to 500. A larger file is not written. Larger files need more memory and disk. |
 | `ZIFFR_EXPORT_PRIVATE_HOSTS` | Private hosts a destination may name | `minio.internal,sftp.internal` | Exact host names, separated by commas, that are inside this server's network and may still receive files. Every other address inside it is refused. List only names your own DNS answers. Empty: none. |
+
+**Updates**
+
+| Setting | On the page | Example or choices | What it does |
+| --- | --- | --- | --- |
+| `ZIFFR_UPDATE_CHECK` | Check for updates | `true`, `false` | On unless you switch it off. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. |
 
 **Demo**
 
@@ -881,6 +888,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 | `ZIFFR_TRIAL_DAYS_DEFAULT` | the app | The default of `ZIFFR_TRIAL_DAYS`. Read only with `ZIFFR_CLOUD_KEY` set; without it, a value here makes no Workspace at all, as `ZIFFR_TRIAL_DAYS` does | Optional, hosted Ziffr only |
 | `ZIFFR_TRIAL_LIMIT_ASSISTANTS_DEFAULT`, `ZIFFR_TRIAL_LIMIT_FEEDS_DEFAULT` | the app | The defaults of two Trial Limits. The other limits have a `_DEFAULT` of their own in the same way | Optional, hosted Ziffr only |
 | `ZIFFR_TRIAL_CLEANUP` | the scheduler | `0` stops the hourly call that ends trials and deletes their data after the grace days | On |
+| `ZIFFR_INSTALL_KIND` | the app | Which command the **Update available** notice gives an Installation Admin: `developer`, `partner-starter`, or anything else for a server install. `dev-stack.sh` writes it | Unset: a server install (`sh update.sh`) |
 | `ZIFFR_OWN_POWERPOINT` | the app | Filling your own PowerPoint. `off` hides its screens and refuses uploads; a Workspace also needs a plan that includes it. Read at start. With Docker, set it in the settings file | Unset: on |
 | `ZIFFR_DEMO_RESET` | the scheduler | `0` stops the demo's reset job: the nightly seed (03:30 UTC) and, where visitors may change the demo, the 15-minute reset | On |
 | `ZIFFR_SETTINGS_FILE` | the Docker entrypoint | The file in the `keys` volume that holds one service's settings. Docker sets it for each service; the entrypoint reads that file and keeps any setting the service was given directly | Set by `compose.yml`; leave it alone |
@@ -902,7 +910,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 <!-- current-release -->
 
-**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr never calls home to tell you. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
+**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr also tells you itself: at most once a day the server asks `https://github.com/ziffr/ziffr/releases/latest`, and shows **Update available** in the menu when a newer release is out ([Updates](../user-guide/29-installation-settings.md#updates)). GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. Switch it off with the Installation Setting **Check for updates** or `ZIFFR_UPDATE_CHECK=false`, which also silences the notice of the scripts in a developer stack and at the end of `install.sh`. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
 **Upgrade with Docker:** run `sh update.sh` in the folder of `compose.yml`; it backs up first. `docker compose pull` alone does not update Ziffr, because `compose.yml` names the version and changes between releases. How to get the script and what it does: [docker/README.md](../../docker/README.md#upgrading).
 
