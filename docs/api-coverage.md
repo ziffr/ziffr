@@ -650,6 +650,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `importArchiveForOperator` (organisation-import.ts): internal helper of `operatorImportOrganisation`; checks the fresh Installation Admin itself, never reached on its own
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
+- `endTrial` (installation-workspaces.ts): Installation administration at the screen; a key never ends a trial (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
 - `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
