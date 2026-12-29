@@ -15,7 +15,7 @@ type Flow = { file: string; text: string };
 export type PackDraftFlows = { flows: ShownFlow[]; values: OwnValue[]; confirmed: boolean; fingerprint: string };
 
 // Raised whenever the review lists more than before, so a confirmation given for less no longer counts.
-const REVIEW_VERSION = 2;
+const REVIEW_VERSION = 3;
 const mark = (flows: Flow[]) => createHash("sha256").update(JSON.stringify([REVIEW_VERSION, ...flows.map(({ file, text }) => [file, text])])).digest("hex");
 // Flows an earlier release kept go through today's cleaning before anything lists or publishes them.
 const tidied = (flows: Flow[]) => flows.map(({ file, text }) => ({ file, text: cleanFlow(text).text }));

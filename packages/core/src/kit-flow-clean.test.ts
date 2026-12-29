@@ -109,3 +109,21 @@ describe("everything an author could have typed, outside Edit Fields too", () =>
     expect(withValues("a.json", flow[0].text, new Map([[values[2].id, "false"]]))).toContain('"flag":false');
   });
 });
+
+describe("what the review does not show", () => {
+  it("builds the connections anew and drops the time zone", () => {
+    const raw = JSON.stringify({ settings: { timezone: "Europe/Berlin", executionOrder: "v1" }, nodes: [{ name: "A" }, { name: "B" }], connections: {
+      A: { main: [null, [{ node: "B", type: "main", index: 0, note: "Jane" }, { node: "Jane Smith", type: "main", index: 0 }, { node: "B", type: "Jane", index: 0 }]], "Jane Doe": [] },
+      "Old step of Jane": { main: [[{ node: "B", type: "main", index: 0 }]] },
+    } });
+    const { text } = cleanFlow(raw);
+    expect(JSON.parse(text)).toMatchObject({ settings: { executionOrder: "v1" }, connections: { A: { main: [[], [{ node: "B", type: "main", index: 0 }]] } } });
+    expect(text).not.toMatch(/Jane|Berlin/);
+    expect(cleanFlow(text).text).toBe(text);
+  });
+
+  it("lists references that carry a quoted name", () => {
+    for (const typed of ['={{ $json["Bonus Jane Smith"] }}', "={{ $('Jane Smith').item.json.a }}"]) expect(listed(step({ text: typed }))).toContain(typed);
+    expect(listed(step({ text: "={{ $json.a[0] }}" }))).toEqual(["Figures", "Call"]);
+  });
+});

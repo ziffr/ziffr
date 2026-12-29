@@ -51,7 +51,9 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
     for (const [key, words] of [["pinData", "Pinned test data"], ["staticData", "Data n8n saved while the flow ran"], ["meta", "Details of your n8n"], ["id", "The flow’s id in your n8n"], ["versionId", "The flow’s version id"], ["shared", "Who the flow is shared with"], ["tags", "Your n8n tags"]] as const) drop(flow, key, words);
     if (isObj(flow.settings)) for (const key of ["errorWorkflow", "callerIds"]) drop(flow.settings, key, "Links to other flows in your n8n");
     if (typeof flow.name === "string") flow.name = cleanText(flow.name, "the name of the flow", "the flow", removed);
-    renameNodes(flow, flow.nodes, removed);
+    if (isObj(flow.settings)) drop(flow.settings, "timezone", "Your time zone");
+    const renamed = renameNodes(flow.nodes, removed);
+    if (flow.connections !== undefined) flow.connections = connectionsOf(flow.connections, flow.nodes, renamed);
     for (const node of flow.nodes) {
       if (!isObj(node)) continue;
       const name = typeof node.name === "string" ? node.name.slice(0, 80) : "A node";
@@ -78,8 +80,8 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
   return { text: JSON.stringify(flow), removed: [...removed] };
 }
 
-// A step's name holding a key or a private value is replaced, in the connections too.
-function renameNodes(flow: Obj, nodes: unknown[], removed: Set<string>) {
+// A step's name holding a key or a private value is replaced; answers old and new, for the connections.
+function renameNodes(nodes: unknown[], removed: Set<string>): Map<string, string> {
   const renamed = new Map<string, string>();
   for (const [i, node] of nodes.entries()) {
     if (!isObj(node) || typeof node.name !== "string" || !isPrivate(node.name)) continue;
@@ -87,13 +89,32 @@ function renameNodes(flow: Obj, nodes: unknown[], removed: Set<string>) {
     node.name = `Step ${i + 1}`;
     removed.add(`A private value in the name of step ${i + 1}`);
   }
-  if (!renamed.size || !isObj(flow.connections)) return;
-  const follow = (v: unknown, depth: number): unknown =>
-    depth > 8 ? v
-    : Array.isArray(v) ? v.map((x) => follow(x, depth + 1))
-    : isObj(v) ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "node" && typeof x === "string" ? (renamed.get(x) ?? x) : follow(x, depth + 1)]))
-    : v;
-  flow.connections = Object.fromEntries(Object.entries(flow.connections).map(([from, to]) => [renamed.get(from) ?? from, follow(to, 0)]));
+  return renamed;
+}
+
+// The review never lists the connections, so they are built anew from what n8n writes there: nothing but the names of
+// steps in this flow, connection types and input numbers. Empty outputs stay, as their place says which output it is.
+const LINK = /^(?:main|ai_[A-Za-z]{1,30})$/;
+function connectionsOf(connections: unknown, nodes: unknown[], renamed: Map<string, string>): Obj {
+  const names = new Set(nodes.flatMap((n) => (isObj(n) && typeof n.name === "string" ? [n.name] : [])));
+  const step = (name: unknown) => {
+    if (typeof name !== "string") return undefined;
+    const now = renamed.get(name) ?? name;
+    return names.has(now) ? now : undefined;
+  };
+  const target = (t: unknown) => {
+    const node = isObj(t) ? step(t.node) : undefined;
+    if (!node || !isObj(t) || typeof t.type !== "string" || !LINK.test(t.type)) return [];
+    const index = Number.isInteger(t.index) && (t.index as number) >= 0 && (t.index as number) < 1000 ? (t.index as number) : 0;
+    return [{ node, type: t.type, index }];
+  };
+  return Object.fromEntries(Object.entries(isObj(connections) ? connections : {}).flatMap(([from, types]) => {
+    const source = step(from);
+    if (!source || !isObj(types)) return [];
+    const outputs = Object.entries(types).flatMap(([type, list]) =>
+      LINK.test(type) && Array.isArray(list) ? [[type, list.map((o) => (Array.isArray(o) ? o.flatMap(target) : []))] as const] : []);
+    return [[source, Object.fromEntries(outputs)]];
+  }));
 }
 
 const isPrivate = (text: string) => text.search(ZIFFR_KEY) >= 0 || refusedIn(text, "flow").length > 0;
@@ -269,10 +290,14 @@ function places(flow: unknown): Place[] {
 
 const idOf = (file: string, path: Place["path"]) => `${file}#${JSON.stringify(path)}`;
 
-/** What the author wrote into these flows: not expressions that only refer to something, not blanks to fill in. */
+// Nothing to confirm: a blank, or references by plain names only. A quoted name, as in $json["Jane Smith"], is the
+// author's own words.
+const nothingOwn = (v: unknown) => typeof v === "string" && BLANK.test(v) && !/['"]/.test(v);
+
+/** What the author wrote into these flows: not expressions that only refer to something by a plain name, not blanks to fill in. */
 export function ownValues(flows: { file: string; text: string }[]): OwnValue[] {
   return flows.flatMap(({ file, text }) => places(JSON.parse(text))
-    .filter(({ at, key }) => at[key] !== null && !(typeof at[key] === "string" && BLANK.test(at[key] as string)))
+    .filter(({ at, key }) => at[key] !== null && !nothingOwn(at[key]))
     .map(({ node, path, field, at, key, fixed }) => ({ id: idOf(file, path), file, node, field, value: typeof at[key] === "string" ? (at[key] as string) : JSON.stringify(at[key]), ...(fixed ? { fixed } : {}) })));
 }
 

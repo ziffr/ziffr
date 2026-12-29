@@ -2,7 +2,7 @@
 // The Feed and the n8n workflow of a Pack Draft, on "What's in it" (spec 0142; GLOSSARY: Pack Draft, Feed): a Feed is
 // taken with the Automation Template its numbers come with, and the file n8n exports is uploaded, cleaned on the server,
 // listed with what was removed, and the values its author wrote into it are replaced or confirmed before publishing.
-import { useId, useState, useTransition } from "react";
+import { useEffect, useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { FEED_TEMPLATE_LABELS } from "@ziffr/pack/comes-from";
 import type { PackDraftFeed } from "@ziffr/core/pack-draft-feed";
@@ -85,12 +85,37 @@ function byStep(values: PackDraftFlows["values"]) {
   return [...groups];
 }
 
+const NOT_KEPT = "You have changes that are not kept yet";
+
+/** While there are such changes: asks before the page is left, and does not let the publish step open. */
+function useHoldWhile(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const before = (e: BeforeUnloadEvent) => e.preventDefault();
+    const click = (e: MouseEvent) => {
+      const link = (e.target as Element).closest?.("a[href]");
+      const href = link?.getAttribute("href");
+      if (!href || href.startsWith("#") || link?.getAttribute("target") === "_blank") return;
+      const stay = /\/publish(?:\/|$)/.test(href)
+        ? (window.alert(`${NOT_KEPT}. Choose “Confirm and keep” before you publish.`), true)
+        : !window.confirm(`${NOT_KEPT}. Leave without keeping them?`);
+      if (stay) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener("beforeunload", before);
+    document.addEventListener("click", click, true);
+    return () => { window.removeEventListener("beforeunload", before); document.removeEventListener("click", click, true); };
+  }, [dirty]);
+}
+
 /** The workflows kept with the draft, the upload, and the author's own values. */
 function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }) {
   const base = useId();
   const [removed, setRemoved] = useState<{ file: string; removed: string[] }[]>([]);
   const [values, setValues] = useState<Record<string, string>>({});
   const { pending, run, problem, setProblem } = useChange();
+  const changed = Object.fromEntries(kept.values.flatMap((v) => (values[v.id] !== undefined && values[v.id] !== v.value ? [[v.id, values[v.id]]] : [])));
+  const dirty = Object.keys(changed).length > 0;
+  useHoldWhile(dirty);
   const upload = (files: File[]) => {
     setRemoved([]);
     if (!files.length) return;
@@ -141,8 +166,8 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
               ))}
             </fieldset>
           ))}
-          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values, kept.fingerprint)); setValues({}); })}>Confirm and keep</Button>
-          <p role="status">{kept.confirmed ? "Confirmed." : "Not confirmed yet: the Starter Kit cannot be published until you do."}</p>
+          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, changed, kept.fingerprint)); setValues({}); })}>Confirm and keep</Button>
+          <p role="status">{dirty ? `${NOT_KEPT}. Choose “Confirm and keep” before you publish.` : kept.confirmed ? "Confirmed." : "Not confirmed yet: the Starter Kit cannot be published until you do."}</p>
         </div>
       )}
     </section>
