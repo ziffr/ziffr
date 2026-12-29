@@ -627,7 +627,7 @@ describe("a State set of one value with a Breakdown (spec 0110)", () => {
   const send = async (feed: FeedActor, items: FeedItem[]) => (await submitFeedObservations(feed, items, quiet()))[0];
 
   it("is kept sealed; the same again is unchanged, a changed Breakdown with the same value is a change, a newer set replaces both", async () => {
-    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "last" });
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "last" });
     expect((await send(feed, one(m.slug, 9, [["North", 5], ["South", 4]]))).status).toBe("recorded");
     const first = await parts(w, m.id);
     expect(first.rows).toEqual([["North", 5], ["South", 4]]);
@@ -638,8 +638,9 @@ describe("a State set of one value with a Breakdown (spec 0110)", () => {
     expect((await send(feed, one(m.slug, 9, [["North", 6], ["South", 3]]))).status).toBe("recorded");
     expect((await parts(w, m.id)).rows).toEqual([["North", 6], ["South", 3]]);
     expect(await figure(w, m.id)).toBe(9);
-    // A value with a Breakdown cannot be undone, as for any value.
-    await expect(undoValue(w.actor(owner), { metric: m.slug, period })).rejects.toThrow(/Breakdown/);
+    // Neither recording can be undone (here already as an import; record_value refuses a value with a Breakdown too).
+    const { data: kept } = await db().from("value_recordings").select("refusal").eq("metric_id", m.id).eq("period_start", period);
+    expect((kept ?? []).map((r) => r.refusal)).toEqual(["imported", "imported"]);
     // A newer set without one takes the rows away.
     expect((await send(feed, set(m.slug, [11]))).status).toBe("recorded");
     expect((await parts(w, m.id)).rows).toEqual([]);
