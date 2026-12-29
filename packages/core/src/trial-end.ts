@@ -407,6 +407,33 @@ export async function endTrialNow(actor: Actor): Promise<{ accountKept: boolean 
   return { accountKept: (count ?? 0) > 0 };
 }
 
+/** Ends one trial for an Installation Admin (spec 0084 ticket B9), whose right and whose step in the database the caller
+ * has settled: its end lies a moment ahead. Where the end deletes, the Owner is told the day first, while a message still
+ * leaves the Workspace, and so are the people who would lose their account with it (`membersTold` says they heard
+ * already). Then it ends as any trial does. Answers the day it is deleted, or null where trials are kept. */
+export async function endRunningTrialFor(workspaceId: string, membersTold: boolean): Promise<{ deletedAt: string | null }> {
+  const settings = await settingsInEffectStrict();
+  let deletedAt: string | null = null;
+  if (trialThen(settings) !== "keep") {
+    const now = new Date();
+    const { data } = await db().from("workspaces").select("trial_grace_days").eq("id", workspaceId).single();
+    const days = (data?.trial_grace_days as number | null) ?? daysSetting("ZIFFR_TRIAL_GRACE_DAYS", settings);
+    deletedAt = new Date(now.getTime() + days * DAY).toISOString();
+    try {
+      const owner = await ownerOf(workspaceId);
+      if (owner) await deliverNotice(workspaceId, { recipientId: owner, senderId: null, subject: "Your Ziffr trial ends today", text: trialEndsWords(now.toISOString(), deletedAt), link: "/settings/export" });
+      if (!membersTold) await tellMembersWhoWouldGo(workspaceId, deletedAt);
+    } catch (e) {
+      // The ending is decided; a notice that could not be made never keeps the trial running.
+      console.error(`Notices for the ended trial ${workspaceId} could not be sent: ${(e as Error).message}`);
+    }
+  }
+  const { error } = await db().from("workspaces").update({ trial_ends_at: new Date().toISOString() }).eq("id", workspaceId).gt("trial_ends_at", new Date().toISOString());
+  if (error) throw new Error("The trial is ending: it ends within a few minutes.");
+  await closeEndedTrials();
+  return { deletedAt };
+}
+
 /** A trial's Metrics and values as CSV, for its Owner to keep: one row per value, oldest first per Metric. Every
  * field is quoted, and one that starts like a formula gets a leading apostrophe, so a spreadsheet never runs it.
  * Values are written in the workspace's Number Style, without group marks and as precise as stored, and the fields

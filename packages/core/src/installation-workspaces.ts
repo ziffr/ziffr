@@ -6,10 +6,12 @@ import { Forbidden } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { closedByAdmin } from "./installation-workspace-closing";
+import { endRunningTrialFor } from "./trial-end";
+import { typedNameMatches } from "./installation-typed-name";
 import { actingAdmin, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { DAY_MS, daysSetting, hostedByCloud } from "./installation-days";
 import { ADMIN_ACTIONS_PER_HOUR, knownFilters, noRoles, panelPage, type PanelPage, type RoleCounts } from "./installation-users";
-import { settingsInEffect } from "./settings-in-effect";
+import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { trialThen } from "./trials";
 import { syncDefaultLimit } from "./workspace-limits";
@@ -142,4 +144,34 @@ export async function extendTrial(actor: InstallationActor, workspaceId: string,
   const endsAt = new Date(row.ends_at).toISOString();
   await recordAudit(workspaceId, actor.personId, { kind: "workspace.trial_extended", object: { type: "workspace", id: workspaceId }, details: { days: n, ends_on: endsAt.slice(0, 10), by: "installation_admin" } });
   return { endsAt };
+}
+
+/** What the database may answer instead of ending a trial. */
+const NOT_ENDED: Record<string, string> = {
+  limit: REFUSED.limit,
+  not_running: "Only a trial that is still running can be ended.",
+  plan: "This Workspace holds a plan, so it cannot be ended here.",
+};
+
+/** Ends a running trial now: the trial's ordinary end (spec 0040), so where trials are not kept it closes at once and is
+ * deleted after the grace days. Asks for a fresh second-factor code and the Workspace's name typed. The Installation's
+ * audit and the Workspace's Audit Log record it. Answers the day it is deleted, null where trials are kept. */
+export async function endTrial(actor: InstallationActor, workspaceId: unknown, typedName: unknown): Promise<{ deletedAt: string | null }> {
+  const me = await actingAdmin(actor, { fresh: true });
+  if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
+  // Fail closed: with the settings unreadable nobody knows what the end would do, so nothing is changed.
+  const grace = daysSetting("ZIFFR_TRIAL_GRACE_DAYS", await settingsInEffectStrict());
+  const found = (await installationWorkspaces(actor, { workspaceId })).rows[0];
+  if (!found) throw new Forbidden();
+  if (!(await typedNameMatches(actor, found.name, typedName, "workspace"))) throw new Error("Type the Workspace's name exactly as it is shown.");
+  const { data, error } = await db().rpc("installation_end_trial", {
+    p_actor: actor.personId, p_actor_on_server: me.onServer, p_actor_name: me.name, p_workspace: workspaceId, p_grace_days: grace, p_limit: ADMIN_ACTIONS_PER_HOUR,
+  });
+  if (error) throw new Error("The trial could not be ended. Try again.");
+  const row = (data as { result: string; members_told: boolean }[] | null)?.[0];
+  if (row?.result === "forbidden" || row?.result === "gone") throw new Forbidden();
+  if (row?.result !== "ok") throw new Error(NOT_ENDED[row?.result ?? ""] ?? "The trial could not be ended. Try again.");
+  // Recorded before the end runs, so the Workspace's own log has the line whatever happens next.
+  await recordAudit(workspaceId, actor.personId, { kind: "workspace.trial_ended", object: { type: "workspace", id: workspaceId }, details: { by: "installation_admin" } });
+  return endRunningTrialFor(workspaceId, row.members_told);
 }

@@ -6,14 +6,16 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { InstallationWorkspace } from "@ziffr/core/installation-workspaces";
-import { closeWorkspace, extendTrial, reopenWorkspace } from "@/app/installation-actions";
+import { closeWorkspace, endWorkspaceTrial, extendTrial, reopenWorkspace } from "@/app/installation-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { LimitForm } from "../workspace-limits";
 
 /** The actions the Workspace allows, each a button that opens its small form. */
 export function WorkspaceActions({ workspace: w, pinned, maxDays }: { workspace: InstallationWorkspace; pinned: boolean; maxDays: number }) {
-  const [open, setOpen] = useState<"limit" | "trial" | "close" | null>(null);
+  // A running trial without a plan of Ziffr Cloud's; the core refuses the rest too.
+  const endable = w.kind === "trial" && w.setBy !== "cloud" && !w.closedByAdmin;
+  const [open, setOpen] = useState<"limit" | "trial" | "end" | "close" | null>(null);
   const [pending, start] = useTransition();
   const router = useRouter();
   return (
@@ -21,10 +23,12 @@ export function WorkspaceActions({ workspace: w, pinned, maxDays }: { workspace:
       <div className="flex flex-wrap gap-2">
         {!pinned && <Button type="button" variant="outline" size="sm" aria-expanded={open === "limit"} onClick={() => setOpen(open === "limit" ? null : "limit")}>Change limit</Button>}
         {w.extendable && <Button type="button" variant="outline" size="sm" aria-expanded={open === "trial"} onClick={() => setOpen(open === "trial" ? null : "trial")}>Give more days</Button>}
+        {endable && <Button type="button" variant="outline" size="sm" aria-expanded={open === "end"} onClick={() => setOpen(open === "end" ? null : "end")}>End trial now</Button>}
       </div>
       {open === "limit" && !pinned && <LimitForm row={w} onSaved={() => setOpen(null)} />}
       {open === "trial" && w.extendable && <ExtendForm workspace={w} maxDays={maxDays} onDone={() => setOpen(null)} />}
-      {pinned && !w.extendable && <p className="text-muted-foreground">Nothing can be changed here: Workspace Limits are set by Ziffr Cloud, and this is no running trial.</p>}
+      {open === "end" && endable && <EndTrialForm workspace={w} onDone={() => setOpen(null)} />}
+      {pinned && !w.extendable && !endable && <p className="text-muted-foreground">Nothing can be changed here: Workspace Limits are set by Ziffr Cloud, and this is no running trial.</p>}
       <div className="flex flex-wrap gap-2 border-t border-border pt-3">
         {w.closedByAdmin
           ? <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => start(async () => {
@@ -69,6 +73,22 @@ function CloseForm({ workspace: w, onDone }: { workspace: InstallationWorkspace;
       </label>
       <Button type="submit" size="sm" disabled={pending || !contact.trim()}>{pending ? "Closing…" : "Close the Workspace"}</Button>
       <p className="max-w-[62ch] text-xs text-muted-foreground">Nobody can sign in to it, and its links, mail, Feeds and Webhooks stop. Everything in it is kept, and you can reopen it.</p>
+    </form>
+  );
+}
+
+/** Ending a running trial now: the name typed, since it cannot be taken back. */
+function EndTrialForm({ workspace: w, onDone }: { workspace: InstallationWorkspace; onDone: () => void }) {
+  const [name, setName] = useState("");
+  const { pending, onSubmit } = useFormAction(() => endWorkspaceTrial(w.workspaceId, name), onDone);
+  return (
+    <form className="space-y-2" onSubmit={onSubmit}>
+      <label className="block text-xs">
+        <span className="mb-1 block">Type the name to confirm: {w.name}</span>
+        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={300} autoComplete="off" className="max-w-sm" />
+      </label>
+      <Button type="submit" size="sm" variant="destructive" disabled={pending || name.trim() !== w.name.trim()}>{pending ? "Ending…" : "End the trial"}</Button>
+      <p className="max-w-[62ch] text-xs text-muted-foreground">The trial ends as it would on its last day, and cannot be given more days afterwards. Where trials are not kept, the Workspace closes, its keys and links stop, its Owner is told, and it is deleted after the grace days.</p>
     </form>
   );
 }
