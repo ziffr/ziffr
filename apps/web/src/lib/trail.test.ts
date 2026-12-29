@@ -9,6 +9,10 @@ const nav: Nav = {
 const words = (p: string, names?: Record<string, string>) => trailFor(p, names).map((s) => s.label).join(" > ");
 
 describe("trailFor", () => {
+  it("puts a Starter Kit's page right under the list, by its own name", () => {
+    expect(words("/settings/starter-kits/kit/ziffr/sales", { "/settings/starter-kits/kit/ziffr/sales": "Sales" })).toMatch(/Starter Kits > Sales$/);
+  });
+
   it("has none on the root page", () => expect(trailFor("/")).toEqual([]));
   it("starts at the root and keeps every step, linking the ones that are pages", () => {
     expect(words("/metrics/new/from-file")).toBe("Ziffr > Metrics > New metric > From a file");

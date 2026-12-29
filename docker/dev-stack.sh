@@ -8,7 +8,7 @@
 #   sh dev-stack.sh ziffr.example.com n8n.example.com  the same on a server of your own, with https
 #   sh dev-stack.sh finish                             do what was skipped, and connect the Workspace to the helper
 #   sh dev-stack.sh automations FOLDER...              load the automations (*.json) of folders of your own
-#   sh dev-stack.sh remove                             delete this stack and all its data, after a typed yes
+#   sh dev-stack.sh remove                             delete this stack and its data, after a typed yes (backups apart)
 #
 # The password is never stored: only its bcrypt hash goes into the settings file (ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH).
 # The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else. What Docker
@@ -192,6 +192,27 @@ remember() { # name value
     && mv -f "$dir/setup-answers.new" "$dir/setup-answers"
 }
 
+# --- Releases ----------------------------------------------------------------------------------------------------------
+
+# The newest released Ziffr as "1.2.3", or nothing when it cannot be asked. One request to GitHub, nothing sent with it.
+latest_release() {
+  { curl -s -I -m 3 -o /dev/null -w '%{redirect_url}' https://github.com/ziffr/ziffr/releases/latest 2> /dev/null || true; } \
+    | sed -n 's|^https://github\.com/ziffr/ziffr/releases/tag/v\([0-9]\{1,4\}\.[0-9]\{1,4\}\.[0-9]\{1,4\}\)$|\1|p'
+}
+# True when release $1 is newer than release $2.
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
+# The release compose.yml starts, or nothing for a build that is no release.
+installed_release() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)} *$|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1; }
+# Says when there is a newer Ziffr than this script installs. Silent offline, and with ZIFFR_UPDATE_CHECK=false.
+update_notice() {
+  [ -z "$source_checkout" ] || return 0
+  ! grep -qE '^ZIFFR_UPDATE_CHECK=.?false' "$dir/.env" || return 0
+  latest=$(latest_release)
+  [ -n "$latest" ] && newer "$latest" "$ZIFFR_VERSION" || return 0
+  lines "" "Ziffr $latest is available (you have $ZIFFR_VERSION). To update:" \
+    "  curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh"
+}
+
 # --- Starter Kits -------------------------------------------------------------------------------------------------------
 
 # Ziffr's Marketplace Keys, public: what a kit's signature is checked with, until the image ships them itself.
@@ -237,7 +258,10 @@ intro() {
     "n8n is not part of Ziffr. It is made by another company and" \
     "you use it under their terms. It is free for your own" \
     "company's internal use and for personal, non-commercial use." \
-    "You may not offer it to others as a service. Their terms:" \
+    "You may not offer it to others as a service. Ziffr gives you" \
+    "no rights to n8n; following its terms is your part." \
+    "n8n can change them at any time: check the current ones," \
+    "and that your use complies:" \
     "  https://docs.n8n.io/sustainable-use-license/" \
     ""
   if [ -n "$domain" ]; then say "Five steps:"; else say "Four steps:"; fi
@@ -514,7 +538,7 @@ make_key() {
 # --- Remove ------------------------------------------------------------------------------------------------------------
 
 # The files this script and the installer put into the folder. Anything else there is the person's own and stays.
-own_files=".env .env.new compose.yml compose.yml.download compose.override.yml install.sh stack-helper stack-helper.mjs setup.log setup-answers setup-answers.new assistant-settings.json .status .err"
+own_files=".env.new compose.yml compose.yml.download compose.yml.previous compose.yml.update-new update.sh .update-in-progress compose.override.yml install.sh stack-helper stack-helper.mjs setup.log setup-answers setup-answers.new assistant-settings.json .status .err"
 
 # Takes this stack's target out of the stack helper's settings, with a job of dev-stack.mjs in the running app, or in a
 # container of its image when the stack is not running.
@@ -551,12 +575,17 @@ down_stack() {
   docker compose "$@" down -v --remove-orphans
 }
 remove_stack() {
-  interactive || fail "Removing deletes all data and needs a typed yes. Run it at a terminal."
-  lines "" "This deletes this developer stack and all its data: every" "number, every automation and every saved login. It cannot be" \
-    "undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings"
+  interactive || fail "Removing deletes the stack's data and needs a typed yes. Run it at a terminal."
+  lines "" "This deletes this developer stack and its data: every number," "every automation and every saved login. It cannot be undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings"
   [ -z "$(ls -A "$work" 2> /dev/null)" ] || lines "Automations saved as files in its automations folder are kept."
   lines ""
-  yes_no "Delete all of it?" || stopped
+  yes_no "Delete the stack?" || stopped
+  # update.sh's backups hold the database and the keys, so they go only on their own yes.
+  drop_backups=""
+  if [ -d "$dir/backups" ]; then
+    lines "" "Backups of this stack, with your data and keys, are in:" "    $(tilde "$dir/backups")"
+    if yes_no "Delete these backups too?"; then drop_backups=1; fi
+  fi
   entries=""
   if command -v claude > /dev/null 2>&1; then
     ! claude_mine ziffr-dev "$url/mcp" || entries="$entries ziffr-dev"
@@ -586,12 +615,19 @@ remove_stack() {
   # Not to be cut in two: without .env a later "remove" would no longer know this folder.
   trap '' INT TERM
   for f in $own_files; do rm -f "$dir/$f"; done
+  # What update.sh leaves when it is cut off: folders.
+  rm -rf "$dir/.update.lock"
+  for f in "$dir"/.update.??????; do [ ! -d "$f" ] || rm -rf "$f"; done
+  [ -z "$drop_backups" ] || rm -rf "$dir/backups"
+  # Last: without it a later "remove" would not know this folder.
+  rm -f "$dir/.env"
   # Only an empty one goes: what is in it may be the only copy of the person's work.
   rmdir "$work" 2> /dev/null || true
   if rmdir "$dir" 2> /dev/null; then done_line "Folder removed"
   else
     [ ! -d "$work" ] || lines "  Your automations are kept in:" "    $(tilde "$work")"
-    [ -z "$(ls -A "$dir" | grep -vx automations)" ] || lines "  Files of your own are left in:" "    $(tilde "$dir")"
+    [ ! -d "$dir/backups" ] || lines "  Backups with your data and keys are kept in:" "    $(tilde "$dir/backups")"
+    [ -z "$(ls -A "$dir" | grep -vxE 'automations|backups')" ] || lines "  Files of your own are left in:" "    $(tilde "$dir")"
   fi
   [ ! -d "$helper_home/backups/$target" ] || lines "  Backups the stack helper made are kept in:" "    $(tilde "$helper_home/backups/$target")"
   lines "" "Removed."
@@ -768,6 +804,10 @@ fi
 # On every start: the folder and the settings file are the owner's alone, whatever was done to them since.
 chmod 700 "$dir"
 chmod 600 "$dir/.env"
+# So that the app names this script when a newer Ziffr is out.
+[ "$command" != start ] || has_setting ZIFFR_INSTALL_KIND \
+  || { (umask 077; { awk 1 "$dir/.env"; say "ZIFFR_INSTALL_KIND=developer"; } > "$dir/.env.new") && mv -f "$dir/.env.new" "$dir/.env"; } \
+  || die "The settings could not be written." "Check that the disk has space, then run: sh dev-stack.sh"
 [ "$command" != start ] || starter_kit_settings || die "The settings could not be written." "Check that the disk has space, then run: sh dev-stack.sh"
 # The settings file decides, not what this shell happens to have.
 unset ZIFFR_HTTP_PORT ZIFFR_HTTPS_PORT ZIFFR_MAIL_PORT ZIFFR_AUTOMATION_PORT ZIFFR_AUTOMATION_HOOKS_PORT ZIFFR_AUTOMATION_PUBLIC ZIFFR_AUTOMATION_OWNER ZIFFR_AUTOMATION_EDITOR_URL ZIFFR_AUTOMATION_WEBHOOK_URL COMPOSE_PROJECT_NAME COMPOSE_PROFILES COMPOSE_FILE COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE ZIFFR_DOMAIN ZIFFR_AUTOMATION_DOMAIN ZIFFR_SMTP_URL ZIFFR_MAIL_FROM ZIFFR_ORGANISATION_NAME ZIFFR_IMAGE ZIFFR_REMOTE_MCP ZIFFR_AUTOMATION_MCP ZIFFR_AUTOMATION_OWNER_EMAIL ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH
@@ -793,7 +833,28 @@ if [ "$command" = remove ]; then
   exit 0
 fi
 
-if [ "$command" = start ]; then
+# A stack that is there already: never back to an older release, and backed up before it moves to a newer one.
+keep_newer=""
+if [ "$command" = start ] && [ -z "$new_install" ] && [ -z "$source_checkout" ] && [ -z "$(setting ZIFFR_IMAGE)" ]; then
+  running=$(installed_release)
+  if [ -n "$running" ] && newer "$running" "$ZIFFR_VERSION"; then
+    keep_newer=1
+    lines "This stack runs Ziffr $running, newer than this script ($ZIFFR_VERSION)." "It stays on $running."
+  elif [ -n "$running" ] && newer "$ZIFFR_VERSION" "$running"; then
+    logged curl -fsSL "$RELEASE_URL/update.sh" -o "$dir/update.sh" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+    say "Backing up, then updating from Ziffr $running to $ZIFFR_VERSION. This can take a few minutes."
+    # The backup needs the database, also when the stack is stopped.
+    logged dc up --no-start --no-recreate && logged dc up -d --wait db || die "The database did not start, so nothing was updated." "What happened is in $(tilde "$log")."
+    (cd "$dir" && logged sh update.sh "$ZIFFR_VERSION") \
+      || die "The update did not go through." "What happened is in $(tilde "$log"). Your data is kept."
+    done_line "Backed up (in $(tilde "$dir/backups")) and updated"
+  fi
+fi
+
+if [ -n "$keep_newer" ]; then
+  logged dc up -d --wait || die "Ziffr did not start." "Check that Docker has enough memory and disk space, then run: sh dev-stack.sh"
+  done_line "Ziffr started"
+elif [ "$command" = start ]; then
   installer="$here/install.sh"
   if [ -z "$source_checkout" ] || [ ! -f "$installer" ]; then
     installer="$dir/install.sh"
@@ -1016,5 +1077,6 @@ if [ -n "$connected" ]; then
   lines "" "Try saying to Claude:" "  \"Which ready-made automations are there, and which one fits" "  our CRM?\""
 fi
 lines "" "Later:" "  sh dev-stack.sh          start again" "  sh dev-stack.sh finish   redo anything you skipped" \
-  "  sh dev-stack.sh remove   delete it all"
+  "  sh dev-stack.sh remove   delete the stack"
+[ "$command" != start ] || update_notice
 rule "$heavy"

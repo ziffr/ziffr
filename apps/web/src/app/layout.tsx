@@ -29,6 +29,7 @@ import { hostedByCloud } from "@ziffr/core/installation-days";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { whatThisZiffrOffers } from "@ziffr/core/what-works-here";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
+import { updateNotice } from "@ziffr/core/update-check";
 import { hasServerSection } from "@ziffr/core/server-section";
 import { trialStatus } from "@ziffr/core/trial-end";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
@@ -108,6 +109,12 @@ export const dynamic = "force-dynamic";
 /** Whether the menu offers the Server section: never in the demo, and never where the server has no console. */
 const serverSectionShown = async (demo: boolean, person: string | null | undefined) => !demo && !!person && (await hasServerSection({ personId: person }).catch(() => false));
 
+/** A newer Ziffr for a self-hosted Installation (GLOSSARY: Update Notice): signed-in people only, never a demo or
+ * Showcase visit. Only an Installation Admin is sent the command; nothing of a Workspace is read. */
+function updateNoticeShown(person: string | null | undefined, demo: unknown, visit: unknown) {
+  return person && !demo && !visit ? updateNotice({ personId: person }).catch(() => null) : null;
+}
+
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // A View Link page, and a Recipient's page (/r), get the page and nothing of the app around it.
   if ((await headers()).get("x-ziffr-view-link") === "1") {
@@ -174,7 +181,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   // The count is the number of things Home lists (no page fails over a badge: 0 where it cannot be read). Not awaited: the
   // shell and the page paint first and the badge fills in when the read finishes (the read is shared with Home's own).
   const due = waitingForYouOnce(actor).then((w) => w.count, () => 0);
-  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase, serverSection] = await Promise.all([
+  const [profiles, practice, trial, overLimit, upgrade, installationAdmin, pinned, dashboardsHref, offersTrials, installationLines, workspaceLines, appearance, collapsed, demoOn, settings, roles, plan, brand, organisationRequests, organisationNames, practiceMaking, showcase, serverSection, update] = await Promise.all([
     // The demo's Viewing as picker offers all its made-up people, also while viewing as its Guest.
     demo ? getPeopleIn(workspaceId) : shown,
     // A Practice Workspace (spec 0063) says so on every page; nothing of the Setup Guide or feedback is offered there.
@@ -214,6 +221,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     showcaseShell(visit),
     // The Server section in the menu: only on a managed server, for an Owner or Admin; the page checks again.
     serverSectionShown(demo, person),
+    updateNoticeShown(person, demo, visit),
   ]);
   // What the trial has used of its limits (spec 0040): Owners and Admins only, counts of this Workspace alone.
   const noSetup = { applies: false, shown: false, done: 0, total: 0, next: null };
@@ -289,7 +297,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <PrefsScope visit={visitPrefs}>
         <PackOffers may={mayAddPack(actor)}>
         {/* What the menus list, not who may see what (phone-block.ts): the same reading of the request as the notice, so the first paint is right. */}
-        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, organisationRequests, importOffered())} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null}>
+        <AppShell phoneBlock={{ on: phoneBlockOn(process.env.ZIFFR_PHONE_BLOCK), phone: isPhone(asks.get("sec-ch-ua-mobile"), asks.get("user-agent")) }} workspace={workspaceTree(role, packs)} settings={settingsGroups(role, packs, organisationRequests, importOffered())} pinned={pinned} due={due} dashboardsHref={dashboardsHref ?? undefined} guide={guideHref()} account={accountOf} demo={demoControls} people={demo ? { profiles: profiles.filter((p) => !p.contact), current: viewer } : undefined} collapsed={collapsed} setup={{ applies: setup.applies, shown: setup.shown, continueHref: firstSteps ? `${FIRST_STEPS_PATH}?step=${firstSteps.next}` : null }} banners={<>{demoNote}{banners}</>} upgrade={upgrade} brand={brand ? { name: brand.name, logo: brand.logo } : null} update={update}>
           {trial?.ended ? (role === "owner" || role === "admin" ? <TrialEnded deletedAt={trial.deletedAt} cancelled={trial.cancelled} isOwner={role === "owner"} only={workspaces.length <= 1} workspaceExport={role === "owner" ? await workspaceExportState(actor, { sessionStartedAt: await sessionStartedAt() }).catch(() => null) : null} /> : <TrialEndedForMembers owner={trial.ownerName} cancelled={trial.cancelled} />) : children}
         </AppShell>
         </PackOffers>

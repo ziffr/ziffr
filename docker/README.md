@@ -35,6 +35,8 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 
 ## A developer stack
 
+This stack includes n8n, which is not part of Ziffr and has its own terms: read [Automation](#automation-optional) first.
+
 For building automations against a Ziffr of your own, one command sets up Ziffr, Automation with its MCP server and a mail inbox on this machine only:
 
 ```sh
@@ -61,7 +63,7 @@ In the browser you then sign in to Ziffr, become the administrator at `/installa
 
 So that you can make, try and publish Starter Kits, the stack has Starter Kit drafts switched on, which another installation has not. Like every installation it is connected to the Marketplace, so **your server talks to `marketplace.ziffr.net`** (what it sends: [Starter Kits](../docs/user-guide/23-starter-kits.md#from-the-marketplace)). It also gets Ziffr's public Marketplace Keys, which are not a secret. A run of `sh dev-stack.sh` adds what the settings file (in the stack's folder) does not name yet, also to an existing stack, and keeps what it does. To switch the Marketplace off, use **Installation settings → Marketplace**, or set `ZIFFR_MARKETPLACE=off` in that file; for drafts set `ZIFFR_PACK_DRAFTS=0`. Then run `sh dev-stack.sh` again.
 
-To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted (all data), needs a typed `yes`, and then removes the containers, the volumes, the folder, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
+To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted, needs a typed `yes`, and then removes the containers, the volumes, the folder's set-up files, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. The backups made before an update (`backups` in the folder, with your data and keys) are deleted only on a `yes` of their own. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
 
 ### Developer stack or compose install?
 
@@ -239,7 +241,11 @@ To switch it off, remove the line, run `docker compose up -d --remove-orphans` a
 
 ## Automation (optional)
 
-Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it. It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
+Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io).
+
+> **n8n is not part of Ziffr.** Automation is n8n, which another company makes. Ziffr only sets it up beside itself, for your convenience; Docker downloads it from n8n's own registry. Ziffr's license does not cover it and gives you no rights to it. You use it under n8n's terms, its [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/), and following them is your responsibility. In short, at the time of writing (December 2026): it is free for your own organisation's internal business use and for personal, non-commercial use; you may not sell it or offer it to others as a service; some features need a paid licence from n8n. Their text counts, not this summary. n8n can change its terms at any time: check the current ones on n8n's site, and that your use complies, before you switch it on and after upgrades.
+
+It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
 
 To switch it on, add to your settings file and run `docker compose up -d`:
 
@@ -378,6 +384,10 @@ Upgrade it with Ziffr: each release of `compose.yml` names the n8n version it wa
 To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker compose --profile automation rm -sf automation automation-gate automation-ca` and `docker compose up -d`. The volume is kept; if you want it gone, run `docker compose rm -f init` (the first step holds it too) and then `docker volume rm ziffr_automation-data`.
 
 ## Upgrading
+
+**Update available.** A signed-in person sees this entry in the menu once a newer release is out, and an Installation Admin finds the command there. The server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. **Check for updates** in Installation settings, or `ZIFFR_UPDATE_CHECK=false`, switches it off.
+
+**A developer stack** is updated by running its one command again: `curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh`. It backs up into the `backups` folder first (with `update.sh`), keeps your data, and never moves a stack back to an older release.
 
 **`docker compose pull` alone does not update Ziffr.** `compose.yml` names the version it starts, and it changes between releases. Use `update.sh`, in the folder of `compose.yml`:
 

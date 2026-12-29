@@ -56,7 +56,7 @@ A new window that opens over a page follows [docs/guides/side-panel.md](docs/gui
 
 ## Specs and tickets
 
-Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
+Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A ticket that waits for another gets GitHub's "blocked by" link beside the `blocked` label, so the label comes off by itself; a tracking issue whose sub-issues are all closed is labelled `check-and-close` and closed after a look for leftovers (`.github/workflows/issue-status.yml`). A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
 
 ## Calculations
 
@@ -115,7 +115,6 @@ Run `scripts/verify-pr.sh` before the push. It looks at what your branch changed
 
 - **Read agent and CI files before you run anything.** A pull request can change `.claude/` (hooks are shell scripts Claude Code runs on your machine), `CLAUDE.md`, `AGENTS.md`, `.github/` or `scripts/`. Before you start a coding agent or run scripts on someone else's branch, read the diff of those paths yourself. CODEOWNERS asks for your review of them for the same reason (next section).
 - **Approve workflow runs from forks only after a look at the diff.** Checks of a first-time contributor's pull request wait for "Approve and run".
-- **An advisory AI review** (`.github/workflows/ai-review.yml`) comments once on each pull request and updates the comment on every push: do names follow `GLOSSARY.md`, do the user guide chapters the change touches still describe it, are the rules of `AGENTS.md` kept. It reads only the diff (cut at about 60 KB) and the repository's docs, never a secret, and it never blocks a merge: it is no required check, and without the key (environment `ai-review`, secret `ANTHROPIC_API_KEY`, optional variable `AI_REVIEW_MODEL`) it does nothing. Treat it as a second pair of eyes that can be wrong; the maintainer's review decides.
 
 ### Files that need the maintainer's review
 

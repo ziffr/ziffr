@@ -56,6 +56,7 @@ export default async function StartUpPage() {
       <ol className="layout-reading space-y-3">
         <Step title="Automation" state={n8n ? "On" : "Off"} done={n8n !== null}>
           {n8n ? <p><a className={link} href={n8n}>Open Automation</a></p> : <p>Automation runs on n8n. To switch it on, add <code>COMPOSE_PROFILES=automation</code> to your settings file and start the stack again.</p>}
+          <p>Automation is n8n, which is not part of Ziffr. You use it under <a className={link} href="https://docs.n8n.io/sustainable-use-license/">n8n&rsquo;s own terms</a>. They can change: check the current ones and that your use complies.</p>
         </Step>
         {n8n && (
           <>

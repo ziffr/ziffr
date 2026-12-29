@@ -120,12 +120,16 @@ const FEATURED = object(
   { description: "Set on a Featured Pack, by the Marketplace’s moderator only. A withdrawn Pack is never featured." },
 );
 
+/** The paths a listing may name a picture by, as the source of a regular expression. */
+export const MARKETPLACE_PICTURE_PATTERN =
+  "^(?:pictures/[1-9][0-9]{0,15}|shots/[a-z0-9-]{1,80}\\.webp|packs/[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}/logo\\?version=[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6})$";
+
 // A picture is named by one of the paths the Marketplace serves it at, under its own address: never a whole address, so
 // a listing cannot send a reader's server anywhere else. Pictures are in no signed file: a reader fetches them as untrusted.
 const PICTURE: Schema = {
   type: "string",
   maxLength: MARKETPLACE_CONTRACT.picturePath,
-  pattern: "^(?:pictures/[1-9][0-9]{0,15}|shots/[a-z0-9-]{1,80}\\.webp|packs/[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}/logo\\?version=[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6})$",
+  pattern: MARKETPLACE_PICTURE_PATTERN,
   description: "A path under the Marketplace’s address: “pictures/…”, “shots/….webp” or a Pack’s logo. A reader accepts PNG, JPEG and WebP only, judged by content, and limits size and number.",
 };
 const SCREENSHOT = object(

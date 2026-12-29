@@ -175,6 +175,10 @@ On hosted Ziffr, the Billing Owner of a Workspace sees a small box at the foot o
 
 On a trial the box takes the place of the trial's line above the page: on a wide screen that line comes back only to say that one of the trial's limits is reached, and **Try it**, **Download your values** and **Workspace Export** are on the [Plan](25-workspace-settings.md#plan) page. On a phone, where the box is inside **More**, the short line stays.
 
+## Update available
+
+On a Ziffr your company runs itself, **Update available** shows at the bottom of the menu (above **Help**; on a phone under **More**) when a newer version is out. Choose it to see **What's new**. An Installation Admin also gets the command that updates; everyone else is asked to ask their administrator. It stays until Ziffr is updated. ziffr.net never shows it.
+
 ## The Setup Guide
 
 The **Setup Guide** is one short list of steps for an Owner, Admin or Member (not a Guest):
