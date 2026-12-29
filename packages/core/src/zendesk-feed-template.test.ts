@@ -125,6 +125,10 @@ describe("zendesk-feed", () => {
       return got.figures!.skipped[0].why;
     };
     expect(await why([hours("h", "overwrite")], 2)).toContain("average");
+    // Hours that would be refused are not fetched: ticket texts come with them.
+    for (const [metric, mode] of [[hours("h", "overwrite"), "state"], [hours("h"), "events"]] as const) {
+      expect((await go([metric], working(() => 2), {}, found(2, () => 60), mode)).nodes["Reply pages"].map((i) => i.json.idle)).toEqual([true]);
+    }
     expect(await why([hours("h")], 2, undefined, "events")).toContain("state");
     expect(await why([hours("h")], 3, found(2, () => 60))).toContain("counted 3");
     expect(await why([hours("h")], 2, (p) => ({ ...found(2, () => 60)(p), metric_sets: [] }))).toContain("no reply times");

@@ -234,7 +234,7 @@
       "reads": "Support numbers, read only: tickets opened and solved, open now, high or urgent ones open now, tickets rated good and bad, and the average hours to the first reply, for everyone or one group, for any ended period of a Metric: day, week, month, quarter or year.",
       "needs": "A Zendesk admin account used for this, and an OAuth client (confidential) made by it, with the scope read.",
       "usesFeedSchedule": true,
-      "hash": "ac5d5489c2bc",
+      "hash": "b45b778ea893",
       "tried": null
     },
     {
