@@ -201,7 +201,7 @@ async function sealTexts(cipher: WorkspaceCipher, workspaceId: string, table: Op
     const { data, error } = await db().rpc("seal_pack_draft", {
       p_workspace: workspaceId, p_id: key, p_was: document, p_document: set.document ?? document,
       p_name_was: read("name"), p_name: kept("name"), p_address_was: read("github_address"), p_address: kept("github_address"),
-      p_publishing_was: read("publishing"), p_publishing: kept("publishing"), p_status_was: read("publish_status"), p_status: kept("publish_status"),
+      p_publishing_was: read("publishing"), p_publishing: kept("publishing"), p_status_was: read("publish_status"), p_status: kept("publish_status"), p_flows_was: read("flows"), p_flows: kept("flows"),
     });
     if (error) return "error";
     return data === true ? (plainRow ? "sealed" : "moved") : "changed";

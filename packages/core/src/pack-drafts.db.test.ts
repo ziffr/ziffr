@@ -137,7 +137,7 @@ describe("a creator's own Pack Draft", () => {
     expect([...new Set(checks.map((r) => r.url.searchParams.get("limit")))]).toEqual(["5"]);
     for (const row of await rows(w.id)) expect([isSealed(row.document as string), isSealed(row.name as string)]).toEqual([true, true]);
     const { data: progress } = await db().from("workspace_seal_progress").select("column_name, unopenable, done_at").eq("workspace_id", w.id).eq("table_name", "pack_drafts").order("column_name").throwOnError();
-    expect(progress!.map((p) => [p.column_name, p.unopenable, p.done_at !== null])).toEqual([["document", 0, true], ["github_address", 0, true], ["name", 0, true], ["publish_status", 0, true], ["publishing", 0, true]]);
+    expect(progress!.map((p) => [p.column_name, p.unopenable, p.done_at !== null])).toEqual([["document", 0, true], ["flows", 0, true], ["github_address", 0, true], ["name", 0, true], ["publish_status", 0, true], ["publishing", 0, true]]);
   });
 });
 

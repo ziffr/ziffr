@@ -4,7 +4,7 @@
 // and a short note. Numbers Ziffr calculates are not asked: the formula says it. The core checks every answer.
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
-import { COMES_FROM_BY, COMES_FROM_LIMITS, type PackComesFrom } from "@ziffr/pack/comes-from";
+import { COMES_FROM_BY, COMES_FROM_LIMITS, FEED_TEMPLATE_LABELS, type PackComesFrom } from "@ziffr/pack/comes-from";
 import type { Description } from "./describe";
 import { NativeSelect } from "@/components/ui/native-select";
 
@@ -14,7 +14,7 @@ export type NumberState = Pick<Description, "numbers" | "comesFrom" | "numberPro
 const SAYS: Record<PackComesFrom["by"], string> = { person: "Ask a person", system: "Another system sends it", target: "Set once as a target" };
 
 /** One field set for each number of the file; draws nothing when the file has none. */
-export function PackNumberFields<S extends NumberState>({ state, setState }: { state: S; setState: React.Dispatch<React.SetStateAction<S>> }) {
+export function PackNumberFields<S extends NumberState>({ state, setState, templates }: { state: S; setState: React.Dispatch<React.SetStateAction<S>>; /** The Automation Template per number, offered where the caller keeps one. */ templates?: { chosen: Record<string, string>; choose: (ref: string, template: string) => void } }) {
   const base = useId();
   if (!state.numbers.length) return null;
   const answer = (ref: string, patch: Partial<PackComesFrom>) => setState((s) => ({
@@ -39,6 +39,12 @@ export function PackNumberFields<S extends NumberState>({ state, setState }: { s
               {COMES_FROM_BY.map((by) => <option key={by} value={by}>{SAYS[by]}</option>)}
             </NativeSelect>
             {said.by === "system" && <Input aria-label={`Kind of system that sends ${n.name}`} placeholder="Kind of system, such as CRM" maxLength={COMES_FROM_LIMITS.system} value={said.system ?? ""} onChange={(e) => answer(n.ref, { system: e.target.value })} />}
+            {said.by === "system" && templates && (
+              <NativeSelect aria-label={`Automation Template that delivers ${n.name}`} value={templates.chosen[n.ref] ?? ""} onChange={(e) => templates.choose(n.ref, e.target.value)} className="w-full">
+                <option value="">No Automation Template</option>
+                {Object.entries(FEED_TEMPLATE_LABELS).map(([template, label]) => <option key={template} value={template}>{label}</option>)}
+              </NativeSelect>
+            )}
             <Input aria-label={`Note on where ${n.name} comes from`} placeholder="Note (optional), such as where to find it" maxLength={COMES_FROM_LIMITS.note} value={said.note ?? ""} onChange={(e) => answer(n.ref, { note: e.target.value })} />
             {problem && <p id={`${id}-problem`} role="alert" className="text-xs text-destructive">{problem.message}</p>}
           </fieldset>
