@@ -281,7 +281,7 @@ describe("fail closed on hidden marks and spacing", () => {
     expect(checkProposedNumbers({ ...ctx("Revenue 5, Negative reviews 3"), metrics: named }, [{ metric: "revenue", value: 5 }, { metric: "bad", value: 3 }]).ok).toBe(true);
   });
   it("refuses a scale behind a currency (#3309)", () => {
-    for (const m of ["5 EUR Mio", "5 € mln", "5 USD k", "5€ Mio", "5 EUR millón", "5 miljoen", "5 EUR duizend", "5 mila", "5 miles de euros", "5 hundred", "5 EUR Mi\u00ado"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
+    for (const m of ["5 EUR Mio", "5 € mln", "5 USD k", "5€ Mio", "5 EUR millón", "5 miljoen", "5 EUR duizend", "5 mila", "5 miles de euros", "5 EUR miles de euros", "5 hundred", "5 EUR Mi\u00ado"]) expect(rev(`Revenue ${m}`, 5).ok).toBe(false);
     expect(rev("Revenue 5 EUR Mio", 5)).toMatchObject({ reason: "scale_unsupported" });
     expect(rev("Revenue 5 miles", 5).ok).toBe(true);
   });

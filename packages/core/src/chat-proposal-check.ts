@@ -355,10 +355,12 @@ function tokensOf(ctx: NumberCheckContext, text: string): { tokens: Token[]; saw
     const base: Token = { from: n.from, to: n.to + (percent ? percent[0].length : 0), text: text.slice(n.from, n.to + (percent ? percent[0].length : 0)).trim(), state: "ok", value: n.value, percent: Boolean(percent), scaled: /k$/iu.test(n.text) };
     const shape = shapeOf(text, n.from, base.to, ctx.metrics);
     // A scale behind a currency ("5 EUR Mio"), which the text right after the number does not show.
-    const behind = wordAfterCurrency(work, base.to) ?? "";
+    // Read from that word on: some scale words are known only with what follows ("miles de").
+    const fromWord = (rest: string) => { const w = wordAfterCurrency(rest, 0); return w === null ? "" : rest.slice(rest.indexOf(w)); };
+    const behind = fromWord(work.slice(base.to));
     // And behind the number's unit ("5pcs Mio", "5 pcs k"), which hides the scale from both looks above.
     const pastUnit = shape.unitEnd === undefined ? "" : work.slice(shape.unitEnd);
-    const scaleAfterUnit = UNSUPPORTED_SCALE.test(pastUnit) || UNSUPPORTED_SCALE.test(wordAfterCurrency(pastUnit, 0) ?? "");
+    const scaleAfterUnit = UNSUPPORTED_SCALE.test(pastUnit) || UNSUPPORTED_SCALE.test(fromWord(pastUnit));
     if (new RegExp("[^\\S ]|[\\u0000-\\u001f\\u007f-\\u009f]", "u").test(ctx.message.slice(n.from, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (hidden.some((h) => h >= n.from - 1 && h <= gapEnd(work, n.to))) tokens.push({ ...base, state: "unreadable" });
     else if (/^\+/u.test(n.text) || shape.state !== "ok") tokens.push({ ...base, state: shape.state === "dash" ? "dash" : "unreadable" });
