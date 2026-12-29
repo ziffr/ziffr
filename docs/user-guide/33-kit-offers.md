@@ -24,12 +24,14 @@ An offered file is one the Marketplace did not check, and you are asked to confi
 
 ## Flows that come with a kit
 
+A Starter Kit from the Marketplace can bring flows too.
+
 A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the addresses it calls, reads from and sends to. **Look at this flow before you accept it** lists what a person should check: every send to anywhere but Ziffr, a copy by mail, chat message or file, code, an answer to whoever calls the flow, a kind of step Ziffr does not know, and an address that is only decided while the flow runs (“cannot tell”). A list with nothing in it does not mean that a flow is harmless. A flow that may run code also carries a warning. Ziffr also warns of a flow that reads your n8n server's environment variables or stored secrets (they can hold passwords and keys), and says when others can start a flow through a web address, and whether that address asks for authentication. These notes are automatic and cannot catch everything: accept flows only from someone you trust, and read a flow before you switch it on. Read them before you accept: accepting the kit accepts its flows.
 
 Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The repository's release job can put the accepted flows into your n8n, switched off. You add the sign-ins in n8n and switch each flow on yourself. The job uses an n8n key that you keep in your repository; Ziffr never gets it. A flow that you changed or switched on is left as it is, and the job says so. The set-up is in [Starter Kit repositories](../guides/packs.md#flows). You can also download each flow under **Flows you accepted** and import it in n8n by hand.
 
 ## A kit with its own Workspaces
 
-An offered Starter Kit can create several new Workspaces. Before you accept it, Ziffr shows the Workspaces, who fills each role and what would be shared. Where the kit carries flows, you also confirm them there. See [Starter Kits](23-starter-kits.md).
+An offered Starter Kit can create several new Workspaces. Before you accept it, Ziffr shows the Workspaces, who fills each role and what would be shared. Where the kit carries flows, you also confirm them there; they are then listed under **Kit offers** in the first of the new Workspaces. See [Starter Kits](23-starter-kits.md).
 
 A priced Starter Kit, or an update that adds or changes a price, is accepted only after you tick **I have read the price and the free trial.** under its price and trial days.

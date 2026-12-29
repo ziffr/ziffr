@@ -13,7 +13,7 @@ A new Ziffr has no Installation Admin. Until it has one, it writes a **setup cod
 
 1. Sign in to Ziffr.
 2. Open `/installation`, for example `https://ziffr.example.com/installation`.
-3. Copy the setup code from the server log. With Docker, run `docker compose logs app` in the folder of your Ziffr stack (the one with `compose.yml`). If it has left the log, opening the page writes a new one.
+3. Copy the setup code from the server log. With Docker, run `docker compose logs app` in the folder of your Ziffr stack (the one with `compose.yml`; a developer stack: `~/ziffr-dev`). If it has left the log, opening the page writes a new one.
 4. Enter it and choose **Claim**. Above the button, **Connect to the Marketplace** is switched on; it says what the server sends ([Marketplace](#marketplace)). Switch it off and nothing is sent; nothing is sent before this step is finished either.
 
 The code works once. After it, the page answers "not found" to everyone who is not an Installation Admin. After five wrong codes in an hour, wait an hour.

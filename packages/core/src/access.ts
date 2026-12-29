@@ -218,7 +218,8 @@ function readDashboards(ws: string, strict: boolean) {
 }
 
 /** A deck with the viewer's role on it. */
-export type DeckAccess = { id: number; name: string; owner_id: string; updated_at: string; role: "owner" | ShareRole };
+/** `archived_at` set: an Archived Deck, which lists leave out; access is unchanged. */
+export type DeckAccess = { id: number; name: string; owner_id: string; updated_at: string; archived_at: string | null; role: "owner" | ShareRole };
 
 /** Decks of the current workspace the viewer owns or that were shared with them (directly or through a Group).
  * `shares` saves reading them again when the caller already has them. */
@@ -232,13 +233,13 @@ export async function visibleDecks(ws: string, viewer: string, shares?: Expanded
   // A locked Starter Kit's Decks are closed to everyone (kit-lock.ts).
   const roles = new Map([...allDeckRoles].filter(([id]) => includeLocked || !locked.deck.has(id)));
   // Newest first; the id breaks a tie so the order is the same on every read.
-  return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, role: roles.get(d.id)! }));
+  return decks.filter((d) => roles.has(d.id)).sort((a, b) => (a.updated_at < b.updated_at ? 1 : a.updated_at > b.updated_at ? -1 : a.id - b.id)).map((d) => ({ id: d.id, name: d.name, owner_id: d.owner_id, updated_at: d.updated_at, archived_at: d.archived_at, role: roles.get(d.id)! }));
 }
 
 // Read page by page in id order (unique and never changed by an edit, so no page repeats or skips a deck while it is read;
 // updated_at would move a deck between pages), then newest first in memory; `strict`: a failed page throws.
 function readDecks(ws: string, strict: boolean) {
-  return allRows<{ id: number; name: string; owner_id: string; updated_at: string; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; });
+  return allRows<{ id: number; name: string; owner_id: string; updated_at: string; archived_at: string | null; workspace_id: string }>((from, to) => { const q = db().from("decks").select("id, name, owner_id, updated_at, archived_at, workspace_id").eq("workspace_id", ws).order("id").range(from, to); return strict ? mustRead(q, STRICT_WORDS) : q; });
 }
 
 /** Every Token of a workspace with what decides whether a Stand-in's is still valid. */

@@ -12,7 +12,7 @@ export const SCOPE_HINT: Partial<Record<Scope, string>> = {
   "shares:confirm": "With Members, Guests and Groups of the Workspace, where “Assistants act after a yes” is on.",
   "figures:send": "To people who may already see them.",
   "addresses:new": "Needs one of the sharing or sending permissions too. If an assistant is tricked and nobody stops it within 5 minutes, it can send the figures of up to 10 Metrics per message to up to 5 new addresses a day (a View Link or Deck can carry more) and give up to 20 Shares in the Workspace.",
-  "workspace:write": "for everyone in the Workspace; an assistant changes only its name, time, numbers and look; Owners and Admins only; never ticked at first",
+  "workspace:write": "for everyone in the Workspace; an assistant changes only its name, time, numbers and look, and can make Hierarchies and add and end their items; Owners and Admins only; never ticked at first",
   "decks:write": "makes and changes decks of yours and can delete one for good; it cannot change or delete a deck other people can see; also needs Read dashboards, Read metrics or Read decks for what it copies or reads; a deck it made or changed is mailed only once you send or save it yourself; never ticked at first",
   "analyses:write": "saves, changes and deletes your own saved analyses; an Owner's or Admin's assistant can also add an Analysis Recipe for everyone; never ticked at first",
   "promotions:propose": "it compares two of your Workspaces; you apply the Promotion in Ziffr yourself. Needs Read decks too, in both Workspaces",

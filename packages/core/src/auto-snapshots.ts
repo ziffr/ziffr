@@ -52,11 +52,11 @@ export async function setAutoSnapshots(actor: Actor, dashboardId: number, settin
 }
 
 /** Takes the Snapshots that are due in one workspace on one day (yyyy-mm-dd, in its own time zone). Never in the
- * demo. A dashboard whose Snapshot fails is skipped and the others go on. Returns how many were taken and failed. */
+ * demo, never of an Archived Dashboard. A dashboard whose Snapshot fails is skipped and the others go on. Returns how many were taken and failed. */
 export async function takeDueSnapshots(workspaceId: string, today: string, effects: AutoSnapshotEffects = effectsOfCore): Promise<{ taken: number; failed: number }> {
   // Visitors share the demo; its Snapshots come with its reset (demo-snapshots.ts), never from the clock.
   if (workspaceId === DEMO_WORKSPACE_ID) return { taken: 0, failed: 0 };
-  const { data: dashboards } = await db().from("dashboards").select("id, name, owner_id, snapshot_every, snapshot_wait_days").eq("workspace_id", workspaceId).not("snapshot_every", "is", null).order("id");
+  const { data: dashboards } = await db().from("dashboards").select("id, name, owner_id, snapshot_every, snapshot_wait_days").eq("workspace_id", workspaceId).not("snapshot_every", "is", null).is("archived_at", null).order("id");
   let taken = 0;
   let failed = 0;
   const yearStart = await yearStartOf(workspaceId);

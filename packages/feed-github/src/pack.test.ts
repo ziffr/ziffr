@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { METRICS } from "./index.js";
 
-type Entry = { key: string; comesFrom?: { by: string }; metric: { name: string; period: string; sources?: string[] } };
+type Entry = { key: string; comesFrom?: { by: string }; metric: { name: string; description?: string; calculationNote?: string; period: string; sources?: string[] } };
 const pack = JSON.parse(readFileSync(new URL("../../../packs/github-repository.pack.json", import.meta.url), "utf8")) as {
   contents: { metrics: Entry[]; dashboards: { template: { slots: { suggests: string }[] } }[]; decks: { template: { slots: { suggests: string }[] } }[]; workflows: unknown[] };
   setUp: { next: { text: string; copy?: string; link?: string }[] };
@@ -14,10 +14,21 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 const template = readFileSync(new URL("../templates/ziffr-github-feed.yml", import.meta.url), "utf8");
 
 describe("the GitHub repository Pack", () => {
-  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts", () => {
-    const wanted = Object.values(METRICS).filter((m) => m.slug !== METRICS.dependencyAlerts.slug).map((m) => m.slug);
+  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts or CI checkouts", () => {
+    // CI checkouts is added by hand: it only helps beside the traffic figures, with a calculated Metric.
+    const optional: string[] = [METRICS.dependencyAlerts.slug, METRICS.ciCheckouts.slug];
+    const wanted = Object.values(METRICS).filter((m) => !optional.includes(m.slug)).map((m) => m.slug);
     expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.sort());
     expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).sort());
+  });
+
+  it("says for every Metric what is counted and how it is calculated", () => {
+    for (const { key, metric } of pack.contents.metrics) {
+      expect(metric.description?.length, key).toBeGreaterThan(10);
+      // The note names the sender; the generic sentence alone would say nothing about the figure.
+      expect(metric.calculationNote?.length, key).toBeGreaterThan(200);
+      expect(metric.calculationNote?.length, key).toBeLessThanOrEqual(1000);
+    }
   });
 
   it("takes every number from the Feed: sent by a system, through the API Source, nobody asked", () => {

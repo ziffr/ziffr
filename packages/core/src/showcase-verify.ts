@@ -7,6 +7,7 @@ import { expectedOutside } from "./allowed-range";
 import { isCalculatedOverOffered, type ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
+import { deckMetricIds } from "./visibility";
 import { compareShowcase, type NotCompared, type SideDashboard, type SideDeck, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { otherNamesFrom } from "./other-names";
@@ -133,7 +134,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     dashboards.push({ name: r.dashboard.name, owner: dashboardOwner(r.dashboard.name), widgets: ordered.map(({ wd }) => ({ view: wd.view, metrics: wd.slots.map((s) => nameOf.get(r.slots[s]![0]!) ?? r.slots[s]![0]!) })) });
   });
   const deckOwner = (i: number): string | null => { const o = c.decks[i]?.owner; return o ? email.get(o) ?? null : null; };
-  const decks: SideDeck[] = c.records.flatMap((r) => (r.kind === "deck" ? [{ name: r.deck.name, slides: r.deck.slides.map((sl) => sl.shapes.flatMap((sh) => (sh.shape === "widget" ? [nameOf.get(r.slots[sh.slots[0]!]![0]!) ?? "?"] : []))) }] : [])).map((d, i) => ({ ...d, owner: deckOwner(i) }));
+  // A built deck is one Ziffr makes about the Metrics filling its Slots; its slides are Ziffr's own, so the Metrics are compared, not the file's slides.
+  const decks: SideDeck[] = c.records.flatMap((r) => (r.kind === "deck" ? [{ name: r.deck.name, metrics: [...new Set(r.slots.flat().map((l) => nameOf.get(l) ?? l))].sort() }] : [])).map((d, i) => ({ ...d, owner: deckOwner(i) }));
   const deckAt = new Map(c.records.flatMap((r) => (r.kind === "deck" ? [[r.id, r.deck.name] as const] : [])));
   // A dashboard's id in `shares` is its position in the file's list, as the compiler labels it.
   const dashboardAt = new Map(c.records.flatMap((r) => (r.kind === "dashboard" ? [[r.id, r.dashboard.name] as const] : [])));
@@ -153,8 +155,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       else if (target.kind === "deck") {
         const dn = deckAt.get(`deck-${target.index}`)!;
         seen.decks.add(dn);
-        // A built deck's slides are laid out on its first opening, so until then sharing it shows its recipients no Metric
-        // (the core reckons Metric access from the opened document): only the deck itself is seen.
+        // Sharing a deck shows its recipients the Metrics on it.
+        for (const m of decks.find((d) => d.name === dn)?.metrics ?? []) seen.metrics.add(m);
       } else {
         const dname = dashboardAt.get(`dashboard-${target.index}`)!;
         seen.dashboards.add(dname);
@@ -170,7 +172,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     // The owner sees a Metric, and so does a person it asks for values (a submitter).
     for (const m of metrics) if (m.owner === e || m.submitters?.includes(e)) mine.add(m.name);
     const mineDecks = new Set(sharedWith.get(e)!.decks);
-    for (const d of decks) if (d.owner === e) mineDecks.add(d.name);
+    for (const d of decks) if (d.owner === e) { mineDecks.add(d.name); for (const m of d.metrics) mine.add(m); }
     const mineDashboards = new Set(sharedWith.get(e)!.dashboards);
     for (const d of dashboards) if (d.owner === e) mineDashboards.add(d.name);
     seen[e] = { metrics: [...mine], dashboards: [...mineDashboards], decks: [...mineDecks] };
@@ -248,7 +250,7 @@ async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { 
 /** The live side of one stored Workspace. */
 async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[], foreign: Map<number, string>): Promise<SideWorkspace> {
   const id = row.id as string;
-  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, deckTemplates, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
+  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
@@ -265,8 +267,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     readTags(id),
     readLinks(id),
     read<Row[]>(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", id).range(0, 49999), "The submitters"),
-    read<Row[]>(db().from("decks").select("id, name, owner_id, document").eq("workspace_id", id).order("id"), "The decks"),
-    read<Row[]>(db().from("team_templates").select("id, body").eq("workspace_id", id).eq("kind", "deck"), "The Deck Templates"),
+    read<Row[]>(db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", id).order("id"), "The decks"),
     read<Row[]>(db().from("pack_installs").select("id, pack_id, version, source").eq("workspace_id", id).order("id"), "The Pack installs"),
     read<Row[]>(db().from("feeds").select("person_id, name").eq("workspace_id", id).is("deleted_at", null).order("name"), "The Feeds"),
     read<Row[]>(db().from("team_templates").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack templates"),
@@ -281,13 +282,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   const metricName = new Map(metrics.map((m) => [m.id, m.name] as const));
   const dashboardName = new Map(dashboards.map((d) => [d.id as number, d.name as string]));
   const deckName = new Map(deckRows.map((d) => [d.id as number, d.name as string]));
-  // A deck's slides are laid out on its first opening: until then it is its Deck Template's slides and the Metrics filling the Slots.
-  const sideDecks: SideDeck[] = deckRows.map((d) => {
-    const seed = ((d.document ?? {}) as { importSeed?: { template?: number; fills?: number[][] } }).importSeed;
-    const body = deckTemplates.find((t) => t.id === seed?.template)?.body as { slides?: { shapes?: { widget?: { metricSlots?: number[] } }[] }[] } | undefined;
-    const slides = (body?.slides ?? []).map((sl) => (sl.shapes ?? []).flatMap((sh) => (sh.widget ? [metricName.get(seed?.fills?.[sh.widget.metricSlots?.[0] ?? -1]?.[0] ?? -1) ?? "?"] : [])));
-    return { name: String(d.name), owner: emailOf.get(d.owner_id as string) ?? null, slides };
-  });
+  const sideDecks: SideDeck[] = deckRows.map((d) => ({ name: String(d.name), owner: emailOf.get(d.owner_id as string) ?? null, metrics: [...new Set(deckMetricIds(d.document, d.made).map((m) => metricName.get(m) ?? `#${m}`))].sort() }));
 
   // The file's Metric ids in a stored formula: `{slug}` was written for `{id}`; the other way round is what the file says.
   const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));

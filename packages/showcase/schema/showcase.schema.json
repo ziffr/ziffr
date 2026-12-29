@@ -1107,6 +1107,7 @@
                         "prs-merged",
                         "prs-open",
                         "prs-opened",
+                        "public-copies",
                         "qualified-leads",
                         "quota",
                         "receivables-overdue",

@@ -3,6 +3,7 @@
 // it added, what it needs, what needs attention and every action. The lists show it as a card (installed-card.tsx).
 // Which actions a person has is decided by what the page was given, and each is checked again where it is done. Everything in a Pack is shown
 // as text; its only links are its listing's, shown as plain links that tell the site nothing.
+import { KitTags } from "./kit-tags";
 import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
@@ -70,6 +71,7 @@ export function InstalledPanel({ pack: p, manages, card, includedUpdate, marketp
         <Publisher author={p.author} logo={p.logo} id={p.packId} signed={p.signed} fromMarketplace={p.source === "marketplace"} included={p.source === "included"} reviewed={p.reviewed} />
         {p.summary && <p>{p.summary}</p>}
         <KitFacts kit={p.about} />
+        <KitTags tags={p.tags} />
         <p className="text-xs text-muted-foreground">{p.about.priced ? "Paid" : "Free"}</p>
         {withdrawn !== null && (
           <p className="flex items-start gap-2 rounded-[var(--radius-control)] border border-destructive/40 p-2.5"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> <span className="min-w-0 break-words"><span className="font-medium">Withdrawn from the Marketplace:</span> {withdrawn} What you installed stays as it is.</span></p>

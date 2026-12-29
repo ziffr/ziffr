@@ -158,6 +158,16 @@ describe("automatic Snapshots", () => {
     expect(await takeDueSnapshots("d3e00000-0000-4000-8000-000000000001", "2026-11-01", effects)).toEqual({ taken: 0, failed: 0 });
   });
 
+  it("take none of an Archived Dashboard, until it is brought back", async () => {
+    const { w, owner, dash } = await setup();
+    await setAutoSnapshots(owner, dash, { every: "month", waitDays: 0 });
+    await db().from("dashboards").update({ archived_at: new Date().toISOString() }).eq("id", dash);
+    const { effects } = fakeNotices();
+    expect(await takeDueSnapshots(w.id, "2026-11-01", effects)).toEqual({ taken: 0, failed: 0 });
+    await db().from("dashboards").update({ archived_at: null }).eq("id", dash);
+    expect(await takeDueSnapshots(w.id, "2026-11-01", effects)).toEqual({ taken: 1, failed: 0 });
+  });
+
   it("count it as failed, and go on with the others, when the owner may not take it", async () => {
     const { w, owner, dash } = await setup();
     // Pia owns a dashboard set to Snapshots, then becomes a Guest: a Guest may not take one, so hers is counted failed (an owner always sees every Metric on their own, #2949).

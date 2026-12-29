@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
@@ -51,6 +51,7 @@
       }
     ]
   },
+  "tags": ["customers", "weekly"],
   "contents": {
     "metrics": [
       {

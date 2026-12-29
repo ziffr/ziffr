@@ -95,7 +95,7 @@ If you later lose the right to edit an input, the calculated Metric shows no val
 | Problem | What to do |
 | --- | --- |
 | "My colleague cannot see my Metric" | Being a Member grants nothing. Open the Metric, choose **Share** and give them, or a Group they are in, a role |
-| "They still see it after I removed the Share" | Another way is open: they own or submit it, or it is on a dashboard or deck shared with them, or a Group they are in still has a Share. Check **Who can see this** on the dashboard and the Metric's Share. If the dashboard or deck is one you cannot see, the Share window tells the Metric Owner and offers **Take it off dashboards and decks I can't see** |
+| "They still see it after I removed the Share" | Another way is open: they own or submit it, or it is on a dashboard or deck shared with them, or a Group they are in still has a Share. Check **Who can see this** on the dashboard and on the Metric (the Metric Owner or a Workspace Owner can), and the Metric's Share. If the dashboard or deck is one you cannot see, the Share window tells the Metric Owner and offers **Take it off dashboards and decks I can't see** |
 | "I cannot pick a Metric for my calculation" | You may only use Metrics you own or edit. Ask the owner to make you an Editor |
 | "A colleague sees a Metric I did not mean to show" | It is on a dashboard or deck shared with them. Take it off, or change the Share of the dashboard |
 

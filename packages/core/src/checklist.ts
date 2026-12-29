@@ -61,12 +61,29 @@ export async function checklistPausedWhy(actor: Pick<Actor, "workspaceId" | "per
   const { data: used } = await db().from("workflow_step_runs").select("id").eq("workflow_id", workflowId).eq("workspace_id", actor.workspaceId).eq("kind", "paused").limit(1);
   if (!used?.length) return null;
   const { data: m } = await db().from("metrics").select("period, formula, archived_at").eq("workspace_id", actor.workspaceId).eq("workflow_id", workflowId);
-  return new Set((m ?? []).filter((x) => !x.formula && !x.archived_at).map((x) => x.period)).size === 0 ? "none" : "mixed";
+  // The row of an earlier run stays until the next one; only what the Metrics say now counts.
+  const spans = new Set((m ?? []).filter((x) => !x.formula && !x.archived_at).map((x) => x.period)).size;
+  return spans === 0 ? "none" : spans === 1 ? null : "mixed";
+}
+
+/** Notes that a Workflow's steps wait, and says whether its owner is to be told now: once, and never of a Workflow that
+ * has no Metric and has never run a step (such as one a Starter Kit just made). That note has a claim of its own, so
+ * the page shows the wait and mixed periods are still told later. */
+export async function claimPauseNote(ws: string, workflowId: number, why: "none" | "mixed"): Promise<boolean> {
+  let quiet = false;
+  if (why === "none") {
+    const { data, error } = await db().from("workflow_step_runs").select("id").eq("workflow_id", workflowId).eq("workspace_id", ws).neq("kind", "paused").limit(1);
+    if (error) throw new Error("The Workflow's steps could not be read.");
+    quiet = !data?.length;
+  }
+  const { data, error } = await db().rpc("claim_workflow_step", { p_workspace: ws, p_workflow: workflowId, p_step: quiet ? `${PAUSE_STEP}_none` : PAUSE_STEP, p_period: PAUSE_DAY, p_kind: "paused" });
+  if (error) throw new Error("The step could not be claimed.");
+  return data !== null && !quiet;
 }
 
 /** Claims a step of a Workflow for a period: the claim's id for the one call that may send, null for every other. */
 async function claim(ws: string, workflowId: number, step: string, period: string): Promise<number | null> {
-  const { data, error } = await db().rpc("claim_workflow_step", { p_workspace: ws, p_workflow: workflowId, p_step: step, p_period: period, p_kind: step === PAUSE_STEP ? "paused" : "checklist" });
+  const { data, error } = await db().rpc("claim_workflow_step", { p_workspace: ws, p_workflow: workflowId, p_step: step, p_period: period, p_kind: "checklist" });
   if (error) throw new Error("The step could not be claimed.");
   return (data as number | null) ?? null;
 }
@@ -81,7 +98,7 @@ export async function runChecklistItems(ws: string, wf: Workflow, metrics: Metri
   const when = workflowPeriod(metrics.filter((m) => (m as Metric & { workflow_id?: number | null }).workflow_id === wf.id), asOf, yearStart);
   if (!when.ok) {
     // Told once, until it resumes: the note's claim stays while the Metrics disagree and goes when they agree again.
-    if ((await claim(ws, wf.id, PAUSE_STEP, PAUSE_DAY)) !== null) {
+    if (await claimPauseNote(ws, wf.id, when.why)) {
       await deliverNotice(ws, { recipientId: wf.owner_id, senderId: null, subject: `${wf.name}: its checklist waits`, text: `The checklist items of the Workflow ${wf.name} wait: ${when.why === "none" ? "it asks for no Metric" : "its Metrics do not all have the same period"}. They go on when its Metrics agree on a period.` + `\n\n${NEEDS_COMPUTER}`, link: `/workflows?id=${wf.id}` });
     }
     return [`${wf.name}: checklist waits`];

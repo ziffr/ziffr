@@ -46,11 +46,11 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 1. In Snowflake make a **user and a role** that may use one warehouse and has `SELECT` on the tables the query reads, and nothing else.
 2. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 3. Make the Metrics (monthly). This file fills `metric-slug`.
-4. In n8n choose **Workflows, Import from file** and pick `snowflake-feed.json`.
+4. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `snowflake-feed.json`.
 5. Open **Your query** and write your query. It returns a column `metric` (one of `metric-slug`) and a column `value` and a column `period` (the period's first day).
 6. Add the credential **Snowflake** in n8n (account, database, warehouse, user and its login, role) and choose it in **Your query**.
 7. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-8. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow.
+8. Press **Execute workflow** once. In Ziffr the Metrics `metric-slug` show the values, from "Feed". Then activate the workflow (newer n8n: **Publish**).
 9. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:

@@ -630,6 +630,30 @@
           },
           "description": "Keys taken out of use, each a ziffr.key-revocation/1 statement signed by the reserve key."
         },
+        "flows": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string",
+                "maxLength": 85,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}[.]json$"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 524288
+              }
+            },
+            "required": [
+              "file",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The automation flows the file lists (ziffr.pack/9), each with its exact text. Each text's SHA-256 is the one the file lists, so the signature covers it."
+        },
         "partner": {
           "type": "string",
           "maxLength": 80,
@@ -690,6 +714,30 @@
             ]
           },
           "description": "Keys taken out of use, each a ziffr.key-revocation/1 statement signed by the reserve key."
+        },
+        "flows": {
+          "type": "array",
+          "maxItems": 30,
+          "items": {
+            "type": "object",
+            "properties": {
+              "file": {
+                "type": "string",
+                "maxLength": 85,
+                "pattern": "^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}[.]json$"
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 524288
+              }
+            },
+            "required": [
+              "file",
+              "text"
+            ],
+            "additionalProperties": false
+          },
+          "description": "The automation flows the file lists (ziffr.pack/9), each with its exact text. Each text's SHA-256 is the one the file lists, so the signature covers it."
         }
       },
       "required": [
@@ -1085,6 +1133,13 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{43}$",
           "description": "43 characters of base64url: 32 random bytes"
+        },
+        "flows": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5597867,
+          "pattern": "^[A-Za-z0-9_-]+$",
+          "description": "Only for a file that lists flows (ziffr.pack/9): a JSON array of {file, text}, in UTF-8, in base64url without padding."
         }
       },
       "required": [

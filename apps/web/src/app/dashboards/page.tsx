@@ -26,13 +26,15 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   // does not wait for the templates, people and pins the list below would draw.
   const [dashboards, chosen] = await Promise.all([switchableDashboardsOnce(actor), chosenHomeIdOnce(actor)]);
   // Only a dashboard the person chose and may still open: the list is what opens without one. The core's list holds only what they may open.
-  const home = dashboards.find((d) => d.id === chosen) ?? null;
+  // Archived Dashboards are not listed; they still open by address.
+  const open = dashboards.filter((d) => !d.archived_at);
+  const home = open.find((d) => d.id === chosen) ?? null;
   if (home && !all) redirect(`/dashboards/${home.id}`);
   // One extra read for every card's wireframe and widget count, only for the dashboards listed (the ones the person may open).
   const [people, choices, numberStyle, demo, pinnedList, layouts] = await Promise.all([getProfileMap(), dashboardTemplateChoices(actor), getNumberStyle(), isDemo(), pinnedDashboardsOnce(actor), dashboardLayouts(actor, dashboards.map((d) => d.id), dashboards)]);
   const pinned = new Set(pinnedList.map((d) => d.id));
-  const mine = dashboards.filter((d) => d.role === "owner");
-  const shared = dashboards.filter((d) => d.role !== "owner");
+  const mine = open.filter((d) => d.role === "owner");
+  const shared = open.filter((d) => d.role !== "owner");
   const card = (d: DashboardAccess) => {
     const layout = layouts.get(d.id);
     const count = layout?.widgetCount ?? 0;
@@ -62,7 +64,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
           <NewDashboardButton templates={choices.templates} metrics={choices.metrics} tags={choices.tags} numberStyle={numberStyle} />
         )}
       </PageHeader>
-      {!dashboards.length ? (
+      {!open.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <LayoutDashboard aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No dashboards yet" : "Nothing has been shared with you yet"}</p>

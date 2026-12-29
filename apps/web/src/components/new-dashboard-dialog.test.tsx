@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
 
 const calls = vi.hoisted(() => ({ offer: vi.fn(), draw: vi.fn(), empty: vi.fn(async () => 7), template: vi.fn(async () => 8), push: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }), usePathname: () => "/dashboards" }));
 vi.mock("sonner", () => ({ toast: { error() {} } }));
 vi.mock("@/app/canvas-actions", () => ({ createDashboardNamed: calls.empty }));
 vi.mock("@/app/dashboard-template-actions", () => ({ createFromDashboardTemplate: calls.template }));
@@ -18,6 +18,7 @@ vi.mock("./preview", () => ({ DashboardTemplatePreview: () => null }));
 vi.mock("./template-browser", () => ({ WhenVisible: () => null }));
 import { marketplaceSetUpPath, packSetUpPath } from "@/app/use-pack/paths";
 import { PackOffers } from "./from-a-pack";
+import { SlideOverProvider } from "./slide-over-host";
 import { NewDashboardButton, NewDashboardDialog } from "./new-dashboard-dialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -27,18 +28,18 @@ const listed = (n: number) => ({ id: `ziffr/pack-${n}`, version: "1.0.0", name: 
 const drawing = (dashboard: boolean, needsOwner = false) => ({ line: null, dashboard, needsOwner, picture: null });
 
 let host: HTMLElement; let root: Root;
-const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 80)); });
 const show = async ({ may = true, metrics = [{ id: 1, name: "Revenue" }] } = {}) => {
-  await act(async () => { root.render(<PackOffers may={may}><NewDashboardDialog open onOpenChange={() => {}} templates={templates} metrics={metrics} numberStyle={"1,234.5"} /></PackOffers>); });
+  await act(async () => { root.render(<PackOffers may={may}><SlideOverProvider><NewDashboardDialog open onOpenChange={() => {}} templates={templates} metrics={metrics} numberStyle={"1,234.5"} /></SlideOverProvider></PackOffers>); });
   await tick();
 };
-const box = () => document.querySelector<HTMLElement>("[data-slot=dialog-content]")!;
+const box = () => document.querySelector<HTMLElement>("[data-slide-over]")!;
 const text = () => box().textContent!;
 const radios = (name: string) => [...box().querySelectorAll<HTMLInputElement>(`input[type=radio][name=${name}]`)];
 const click = async (el: HTMLElement) => { await act(async () => { el.click(); }); await tick(); };
 const choose = (way: string) => click(box().querySelector<HTMLInputElement>(`input[name=way][value=${way}]`)!);
 const primary = () => box().querySelector<HTMLButtonElement>("button[type=submit]")!;
-const nameField = () => box().querySelector<HTMLInputElement>("[data-slot=dialog-footer] input");
+const nameField = () => box().querySelector<HTMLInputElement>("[data-slot=panel-footer] input");
 async function type(value: string) {
   await act(async () => {
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(nameField(), value);
@@ -71,7 +72,7 @@ describe("the New dashboard window", () => {
   });
 
   it.each([["template" as const, "template"], [undefined, "empty"]])("opened by a button that starts with %s, it has %s chosen", async (startWith, way) => {
-    await act(async () => { root.render(<PackOffers may><NewDashboardButton templates={templates} metrics={[{ id: 1, name: "Revenue" }]} numberStyle={"1,234.5"} startWith={startWith} label="Open" /></PackOffers>); });
+    await act(async () => { root.render(<PackOffers may><SlideOverProvider><NewDashboardButton templates={templates} metrics={[{ id: 1, name: "Revenue" }]} numberStyle={"1,234.5"} startWith={startWith} label="Open" /></SlideOverProvider></PackOffers>); });
     await click(host.querySelector("button")!);
     expect(radios("way").find((r) => r.checked)!.value).toBe(way);
     expect(radios("template")).toHaveLength(way === "template" ? 1 : 0);

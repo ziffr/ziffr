@@ -171,9 +171,9 @@ export type MetricRecord = { kind: "metric"; id: string; lineage?: string; key: 
  * opened it to people who do not see every one of them; an import leaves it closed. */
 export type TotalRecord = { kind: "total"; metric: string; targets: "own" | "parts"; open: boolean; parts: { metric: string; first: string; last?: string }[] };
 /** A dashboard: a Dashboard Template file whose Slots are filled with these Metrics, its own Font Set and its Metric Set. */
-export type DashboardRecord = { kind: "dashboard"; id: string; lineage?: string; dashboard: DashboardTemplateFile; slots: string[][]; fontSet?: string; metricSet?: string[] };
+export type DashboardRecord = { kind: "dashboard"; id: string; lineage?: string; dashboard: DashboardTemplateFile; slots: string[][]; fontSet?: string; metricSet?: string[]; /** The dashboard is archived; left out when it is not. */ archived?: boolean };
 /** A deck: a Deck Template file whose Slots are filled with these Metrics, its Theme and its own Font Set. */
-export type DeckRecord = { kind: "deck"; id: string; lineage?: string; deck: DeckTemplateFile; slots: string[][]; theme?: string; fontSet?: string };
+export type DeckRecord = { kind: "deck"; id: string; lineage?: string; deck: DeckTemplateFile; slots: string[][]; theme?: string; fontSet?: string; /** The deck is archived; left out when it is not. */ archived?: boolean };
 /** A Workflow: a Workflow Template file and the Metrics it asks for. */
 export type WorkflowRecord = { kind: "workflow"; id: string; lineage?: string; workflow: WorkflowTemplateFile; metrics: string[];
   /** The Workflow's own asking schedule (its Prompt rule, spec 0111): an hour of the Workspace's day and the days; left out when it runs with the Workspace's daily run. Version 4. */
@@ -232,6 +232,7 @@ const PERIOD_START = { type: "string", maxLength: 10, pattern: "^[0-9]{4}-[0-9]{
 const INSTANT = { type: "string", maxLength: 24, pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{1,3})?Z$", description: "A moment in UTC, as YYYY-MM-DDTHH:MM:SSZ." } satisfies Schema;
 /** A Font Set (GLOSSARY: Font Set) by its key. Any key of this shape passes, so that a file with a set added later is
  * still read: an import keeps a key only when it lists it. */
+const archivedField = (what: string): Schema => ({ type: "boolean", description: `The ${what} is archived: left out of lists and pickers, and brought back at any time. Left out when it is not. A file with this field is read by a Ziffr that knows archived dashboards and decks.` });
 const fontSetKey = (whose: string): Schema => ({ type: "string", maxLength: 40, pattern: "^[a-z][a-z0-9-]{0,39}$", description: `${whose}, by its key; left out, none. An import leaves out a key it does not know. A file with this field is read by a Ziffr that knows Font Sets.` });
 const record = (kind: WorkspaceExportKind, description: string, properties: Record<string, Schema>, required: string[]): Schema =>
   obj({ kind: { const: kind, description: "Which record this line is." }, ...properties }, ["kind", ...required], description);
@@ -373,8 +374,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       open: { type: "boolean", description: "Whether its owner showed it to people who do not see every Metric it adds up. An import leaves it closed." },
       parts: { type: "array", minItems: 0, maxItems: L.totalParts, items: obj({ metric: ref("a Metric it adds up"), first: PERIOD_START, last: PERIOD_START }, ["metric", "first"]), description: "The Metrics it adds up, each with the first period it counts in and, once it has left, the last." },
     }, ["metric", "targets", "open", "parts"]),
-    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), lineage: LINEAGE, dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set"), metricSet: { ...refs("the Metrics of the dashboard's Metric Set, in order; left out, none. A file with this field is read by a Ziffr that knows Metric Sets", METRIC_SET_MAX, 1) } }, ["id", "dashboard", "slots"]),
-    record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), lineage: LINEAGE, deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with"), fontSet: fontSetKey("The deck's own Font Set") }, ["id", "deck", "slots"]),
+    record("dashboard", "A dashboard, as a ziffr.dashboard-template/1 document and the Metrics that fill its Slots.", { id: id("this dashboard"), lineage: LINEAGE, dashboard: { type: "object", description: "A ziffr.dashboard-template/1 document, checked by its own schema." }, slots, fontSet: fontSetKey("The dashboard's own Font Set"), metricSet: { ...refs("the Metrics of the dashboard's Metric Set, in order; left out, none. A file with this field is read by a Ziffr that knows Metric Sets", METRIC_SET_MAX, 1) }, archived: archivedField("dashboard") }, ["id", "dashboard", "slots"]),
+    record("deck", "A deck, as a ziffr.deck-template/1 document, the Metrics that fill its Slots and its Theme.", { id: id("this deck"), lineage: LINEAGE, deck: { type: "object", description: "A ziffr.deck-template/1 document, checked by its own schema." }, slots, theme: ref("the Theme it starts with"), fontSet: fontSetKey("The deck's own Font Set"), archived: archivedField("deck") }, ["id", "deck", "slots"]),
     record("workflow", "A Workflow, as a ziffr.workflow-template/1 document and the Metrics it asks for.", { id: id("this Workflow"), lineage: LINEAGE, workflow: { type: "object", description: "A ziffr.workflow-template/1 document, checked by its own schema." }, metrics: refs("the Metrics it asks for", L.workflowMetrics, 1),
       asking: obj({
         hour: { oneOf: [{ type: "integer", minimum: 0, maximum: 23 }, { type: "null" }], description: "The whole hour of the Workspace's day it asks at; null: at the Workspace's run hour." } as Schema,

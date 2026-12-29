@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { share } from "./sharing";
 import { submitValue, type SubmissionEffects } from "./submissions";
+import { readForReplacing, replaceValue } from "./replace-value";
 import { approve, judgeUnapproved, onValue, sendBack } from "./workflow-engine";
 import { deleteWorkflow, saveWorkflow, setMetricWorkflow } from "./workflows";
 import { workspace } from "./test/db-fixtures";
@@ -50,6 +51,19 @@ describe("a value on a Metric whose Workflow has an Approval", () => {
     expect(await s.counted()).toBe(1);
     // A new value for the published period is held again.
     await s.send("8");
+    expect(await s.state()).toMatchObject({ state: "submitted", rejected: true, unapproved: true });
+    expect(await s.counted()).toBe(0);
+  });
+
+  it("is held again by a Correction", async () => {
+    const s = await held();
+    await s.send("7");
+    await onValue(s.m.id, s.period, s.ed);
+    const [t] = await s.open();
+    await approve(s.w.id, t.id, s.ada);
+    const { data } = await db().from("observations").select("id").eq("metric_id", s.m.id).eq("period_start", s.period).single();
+    const place = { workspaceId: s.w.id, metricId: s.m.id, period: s.period };
+    await replaceValue(place, (await readForReplacing(place, Number(data!.id)))!, 9, false);
     expect(await s.state()).toMatchObject({ state: "submitted", rejected: true, unapproved: true });
     expect(await s.counted()).toBe(0);
   });

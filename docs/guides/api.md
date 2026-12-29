@@ -472,6 +472,16 @@ An invite link (`POST /api/v1/invitations/links`, with `role` `member` or `guest
 
 (Business) `GET /api/v1/hierarchies` lists the Hierarchies and items you may open. `GET /api/v1/hierarchies/items/{itemId}` answers with that item and the items directly below it for one `number` and `period`: the added-up figure, the item's own figure, the target and how many figures are in. Both need **Read metrics** and show what you see in the app; an item you may not see is 404. Each row names its cell's slug in `metric`: send a value with `POST /api/v1/observations` (you must be named under **Who submits** on the cell), or let a [Feed](feeds.md#into-a-hierarchy) do it.
 
+An Owner's or Admin's key can also write them:
+
+| Call | Scope | What it does |
+| --- | --- | --- |
+| `POST /api/v1/hierarchies` | Change the workspace | A tree file (`name`, `from`, `file`: CSV with Item, Parent, Owner email). Without `previewKey` nothing is written and you get the preview; send it again with the `previewKey` to make it |
+| `GET /api/v1/hierarchies/{hierarchyId}` | Read metrics | The definition: items with where they sat by month, numbers with their settings, and the `version` |
+| `POST /api/v1/hierarchies/{hierarchyId}/changes` | Change the workspace | One `change`: `add_item`, `move_item`, `end_item`, `add_number`, `edit_number`, `remove_number`, `restore_number`, `set_roll_up` or `set_tell_leads` |
+
+A key makes at most 300 such writes in 24 hours. Who sees an item (Item Access) is given in the app only. Moving an item changes who sees it and everything below it, because access on the items above flows down: `move_item` also needs **Share and answer access requests** (`shares:write`), and an assistant cannot do it. Also, an assistant cannot remove a number (that takes it off every item), and it can turn the message to leads off, not on.
+
 ## Scheduled Exports
 
 A program fetches the files of a [Scheduled Export](scheduled-exports.md) with a key that has **Fetch a Scheduled Export** (`exports:read`). The key names **one** export. Only an Owner or Admin makes it, it holds no other scope, assistants never get it, and it stops working when its creator is no longer one or the export is deleted.

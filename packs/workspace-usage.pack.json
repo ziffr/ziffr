@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/workspace-usage",
   "name": "Workspace usage",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "summary": "Your own Workspace's usage as Metrics, with a dashboard: views of dashboards, decks and Metrics, values by Source, and what goes unused. Counts only, never who looked. For Owners and Admins.",
   "author": {
     "name": "Ziffr"
@@ -53,6 +53,7 @@
       }
     ]
   },
+  "tags": ["usage"],
   "contents": {
     "metrics": [
       {

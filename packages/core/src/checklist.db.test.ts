@@ -8,6 +8,7 @@ import { CHECKLIST_ITEMS_PER_WORKFLOW, CHECKLIST_TEXT_MAX } from "./alert-limits
 import { db } from "./db";
 import { setMyQuietHours } from "./quiet-hours";
 import { listTellSubscriptions, setTellStopped } from "./tell";
+import { checklistPausedWhy } from "./checklist";
 import { runWorkflows } from "./workflow-engine";
 import { saveWorkflow, WorkflowRefused } from "./workflows";
 import { archivedMetricHolds } from "./internal/delivery-send";
@@ -148,10 +149,27 @@ describe("an item for information", () => {
     expect(await messages(w, ann)).toHaveLength(0);
     const { data: notes } = await db().from("deliveries").select("id, kind").eq("workspace_id", w.id).eq("recipient_id", sara).eq("kind", "notice");
     expect(notes).toHaveLength(1);
+    expect(await checklistPausedWhy(w.actor(sara), flow)).toBe("mixed");
     await db().from("metrics").update({ archived_at: new Date().toISOString() }).eq("id", quarterly.id);
+    // The note of the last run is still there; the page goes by what the Metrics say now.
+    expect(await checklistPausedWhy(w.actor(sara), flow)).toBeNull();
     await runWorkflows(w.id, "2026-04-03", sara);
     expect(await messages(w, ann)).toHaveLength(1);
     expect((await stepRuns(flow)).map((r) => r.kind)).toEqual(["checklist"]);
+  });
+
+  it("says nothing of a Workflow that never had a Metric, and still tells of periods that differ later", async () => {
+    const w = await ws();
+    const sara = await w.person("owner", { email: address("sara") });
+    const flow = await saveWorkflow(w.actor(sara), null, "Month-end close", { dueWorkingDays: 2, steps: [item({ people: [sara] }), { type: "publish", lock: true }] });
+    const notes = async () => (await db().from("deliveries").select("id").eq("workspace_id", w.id).eq("recipient_id", sara).eq("kind", "notice")).data!.length;
+    expect(await runWorkflows(w.id, "2026-04-01", sara)).toContain("Month-end close: checklist waits");
+    expect(await notes()).toBe(0);
+    expect(await checklistPausedWhy(w.actor(sara), flow)).toBe("none");
+    await w.metric(sara, { name: "Revenue", period: "month", workflow_id: flow });
+    await w.metric(sara, { name: "NPS", period: "quarter", workflow_id: flow });
+    await runWorkflows(w.id, "2026-04-02", sara);
+    expect(await notes()).toBe(1);
   });
 
   it("does not use up the period while it names nobody", async () => {

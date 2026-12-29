@@ -163,6 +163,10 @@ _Avoid_: Label, category, folder, hashtag, keyword
 A Metric kept with its description, values and history that asks for nothing and takes no values, shown only under Archived. It does not count towards the Workspace Limit; bringing it back counts again. Not a Snapshot, which keeps what a dashboard showed; that is why "archive" belongs to Metrics and a Snapshot is never called an archived copy.
 _Avoid_: Deleted metric, inactive metric; for a Metric left out of lists but still in use, see Hidden Metric
 
+**Archived Dashboard**:
+A Dashboard or Deck left out of lists, still opening by its address and View Links. It takes and sends no Snapshot by itself.
+_Avoid_: Deleted or hidden dashboard
+
 **Hidden Metric**:
 A Metric with the switch Hide from lists on. It is left out of the places where people choose something to look at (the main Metrics list, Search, the pickers for widgets, decks, analyses and Alerts, the lists programs read, automatic Heads-ups and Takeaways, the Offer picker), and still takes values, keeps its Workflow and history, counts towards the Workspace Limit, and can be an input of a Derived Metric. Only the Metric Owner and the Workspace Owners set the switch, and they still see it in the list under Hidden. It is a display setting, never a permission: it shows no more and no less than Shares and Groups allow, so it cannot be switched on while the Metric is shared, drawn on a dashboard or deck, or offered. A Derived Metric over a Hidden Metric is listed and shared by its own rules. Not an Archived Metric, which takes no values and asks for nothing.
 _Avoid_: Private metric, secret metric, helper metric, inactive metric

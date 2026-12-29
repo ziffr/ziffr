@@ -187,6 +187,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   list_actions: "MCP only: Tasks and Questions are colleagues' free text, which the chat never passes to a model (spec 0119).",
   list_alerts: "not in chat yet",
   list_invitations: "MCP only: names invited people and their addresses for the assistant that invites after a yes (spec 0134).",
+  get_hierarchy: "MCP only: a definition with the names of items and owners, for carrying a Hierarchy to another Workspace; the chat is read only and speaks for one.",
   list_dashboards: "not in chat yet",
   list_decks: "not in chat yet",
   get_deck_definition: "MCP only: names a deck's slides for changing it; the chat changes no deck.",

@@ -20,7 +20,7 @@ export default async function GalleryPage({ searchParams }: { searchParams: Prom
       <GalleryScreen
         data={data}
         metricId={opened?.id ?? null}
-        dashboards={dashboards.filter((d) => d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
+        dashboards={dashboards.filter((d) => !d.archived_at && d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
         canCreate={can(actor, "create")}
         demo={demo}
       />
