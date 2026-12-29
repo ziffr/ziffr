@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { batchRead } from "./batch-reads";
 import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
 import { getMetrics, heldPeriods } from "./workspace-data";
@@ -221,7 +222,21 @@ function forecastNote(arriving: NoteArriving | undefined): { words: string | nul
 /** The Workspace a message is meant for, or null when it is closed; throws when there is none or it cannot be read (fails closed). */
 async function openIntakeWorkspace(workspaceId: string | undefined): Promise<string | null> {
   if (!workspaceId) throw new Error("Intake needs the workspace the message is meant for.");
-  return (await workspaceClosed(workspaceId)) ? null : workspaceId;
+  return (await batchRead(`closed:${workspaceId}`, () => workspaceClosed(workspaceId))) ? null : workspaceId;
+}
+
+/** What every value of a Workspace is checked against: its people with their ways in, its Tokens and its Metrics, opened. Shared by the values of one batch (batch-reads.ts). */
+async function intakeRows(workspaceId: string) {
+  const [profiles, { data: tokens }, { data: metricRows }] = await Promise.all([
+    peopleIn(workspaceId, { contactDetails: true }),
+    db().from("tokens").select("*").eq("workspace_id", workspaceId),
+    db().from("metrics").select("*").eq("workspace_id", workspaceId),
+  ]);
+  const opened = await openRows("metrics", workspaceId, metricRows);
+  const metrics = opened.map(normalizeMetric) as Metric[];
+  // Other Names stay in the core: they only decide which of the sender's own Metrics a message names.
+  const otherNames = new Map(opened.map((r) => [Number(r.id), otherNamesFrom(r.other_names)]));
+  return { profiles, tokens: (tokens ?? []) as Token[], metrics, otherNames };
 }
 
 async function takeValue(input: SubmissionInput, effects: SubmissionEffects, provenSenderId: string | undefined, preview: boolean, record: Recording, captured?: Captured): Promise<SubmissionResult> {
@@ -251,7 +266,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // Everything is looked up inside one workspace only, so a message can never land in another one.
   const byToken = input.source === "web_form" || input.source === "api";
   if (byToken) {
-    const { data: t } = await db().from("tokens").select("workspace_id").eq("code", input.sender).maybeSingle();
+    const t = await batchRead(`token:${input.sender}`, async () => (await db().from("tokens").select("workspace_id").eq("code", input.sender).maybeSingle()).data);
     if (!t) return log({ ok: false, outcome: "rejected_no_token", detail: "This form link doesn’t match any Token." });
     workspaceId = t.workspace_id;
   }
@@ -260,16 +275,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (open === null) return { outcome: "rejected_no_token", detail: "This form link doesn’t match any Token.", ok: false };
   workspaceId = open;
   // Members and Contacts of that workspace (GLOSSARY: Contact): both submit, Contacts without a login.
-  const [profiles, { data: tokens }, { data: metricRows }] = await Promise.all([
-    peopleIn(workspaceId, { contactDetails: true }),
-    db().from("tokens").select("*").eq("workspace_id", workspaceId),
-    db().from("metrics").select("*").eq("workspace_id", workspaceId),
-  ]);
-  const opened = await openRows("metrics", workspaceId, metricRows);
-  const metrics = opened.map(normalizeMetric) as Metric[];
-  // Other Names stay in the core: they only decide which of the sender's own Metrics a message names.
-  const otherNames = new Map(opened.map((r) => [Number(r.id), otherNamesFrom(r.other_names)]));
-  const live = (tokens ?? []).filter((t) => tokenValid(t, tokens ?? []));
+  const { profiles, tokens, metrics, otherNames } = await batchRead(`intake:${workspaceId}`, () => intakeRows(open));
+  const live = tokens.filter((t) => tokenValid(t, tokens));
   const metricById = Object.fromEntries(metrics.map((m) => [m.id, m]));
   const found = await findSender(input, workspaceId, provenSenderId, profiles, live);
   if ("refused" in found) return log({ ok: false, ...found.refused });
@@ -349,12 +356,13 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
 
   // A condensed period takes no more values, as if locked for good, and no proposal either: the originals are gone
   // (spec 0033). It is refused with the day it was condensed, whatever the Source.
-  const condensedDay = await condensedOn(workspaceId, metric.id, period);
+  // Both are only read, so together: a Feed's batch counts every round trip.
+  const [condensedDay, locked] = await Promise.all([condensedOn(workspaceId, metric.id, period), isLocked(metric.id, period)]);
   if (condensedDay) return log({ ...base, ok: false, outcome: "rejected_period_condensed", detail: condensedRefusal(condensedDay) });
 
   // A locked period takes no more values: a late one becomes a proposal for the metric owner (GLOSSARY: Lock).
   // A State set that meets a Lock (one that landed after the Feed's own check) is only answered: no proposal, no notification, nothing written.
-  if (await isLocked(metric.id, period)) return log({ ...base, ...(await lateValue({ stateSet: stateRecordings.has(record), ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
+  if (locked) return log({ ...base, ...(await lateValue({ stateSet: stateRecordings.has(record), ws: workspaceId, metric, period, value, rows: breakdown?.rows, note: noteOf(input, senderId), mayAsk: mayAskNote(input, workspaceId, pasted !== null), senderName: sender?.name, senderId, preview, fv, when, notify: effects.notifyCorrection }, { filled: Boolean(filled || ownerFill), source: input.source, token, prompt, admit: { bulk: [feed, pasted], link: [byLink, token.code] } })) });
 
   // A Stand-in's answer to a Prompt sent in someone's place is the submitter's value, entered by the Stand-in; asked after
   // the Lock, so a late one is still proposed as a Correction, as any late value is.
@@ -378,11 +386,13 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // The daily limits on values (value-admission.ts), counted last, after the Lock, Stand-in, fill-in and In-period Aggregation
   // checks, so a value refused for another reason uses up no count. A Feed's and a paste's values keep their own limits
   // and count apart (bulk); a form link has its own limit as well. A preview records nothing and is not counted.
-  const limited = await admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] });
-  if (limited) return log({ ...base, ok: false, ...limited });
   // A Guest is never told a number nobody has vouched for: when the period waits for approval or was rejected, the answer
   // does not name the value there (AGENTS.md rule 3, ticket #2595). Read before the write, which may change the state.
-  const hideEarlier = await earlierStaysUnsaid(workspaceId, metric, period, filled, senderId);
+  const [limited, hideEarlier] = await Promise.all([
+    admitStage(preview, { ws: workspaceId, bulk: [feed, pasted], senderId, link: [byLink, token.code] }),
+    earlierStaysUnsaid(workspaceId, metric, period, filled, senderId),
+  ]);
+  if (limited) return log({ ...base, ok: false, ...limited });
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const ahead = aheadNote(forecast, input, [filled, submitterId]);
   const write = writerFor(forecast, preview, record, ahead.words);
@@ -447,7 +457,7 @@ async function findSender(input: SubmissionInput, ws: string, provenSenderId: st
     let feed: Profile | null = null;
     // A Feed is nobody's colleague, so it is not among the people above; only a program reaches it, by its key.
     if (!sender && input.source === "api") {
-      feed = await liveFeed(ws, t.submitter_id);
+      feed = await batchRead(`live-feed:${ws}:${t.submitter_id}`, () => liveFeed(ws, t.submitter_id));
       sender = feed ?? undefined;
     }
     // A link of someone who is no longer a member or Contact here records nothing.

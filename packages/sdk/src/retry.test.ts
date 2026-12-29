@@ -108,3 +108,29 @@ describe("retry when Ziffr cannot be reached", () => {
     expect(times).toHaveLength(1);
   });
 });
+
+describe("a call whose first try is still running", () => {
+  const running = () => json(409, { error: { code: "in_progress", message: "still running" } }, { "retry-after": "5" });
+  const post = (z: Ziffr) => (z as unknown as Raw).request("POST", "/x", undefined, { a: 1 }, "key-1");
+
+  it("is asked again with the same key until it is answered, past maxRetries", async () => {
+    const { ziffr, times } = client([...Array.from({ length: 20 }, running), ok()]);
+    const p = post(ziffr);
+    await vi.runAllTimersAsync();
+    await expect(p).resolves.toBeDefined();
+    expect(times).toHaveLength(21);
+    expect(gaps(times).every((g) => g === 5000)).toBe(true);
+  });
+  it("is given up after 10 minutes, and at once with maxRetries 0 or for another 409", async () => {
+    const long = client(Array.from({ length: 500 }, running));
+    const p = expect(post(long.ziffr)).rejects.toMatchObject({ status: 409, code: "in_progress" });
+    await vi.runAllTimersAsync();
+    await p;
+    expect(long.times).toHaveLength(121);
+    const off = client([running()], { maxRetries: 0 });
+    await expect(post(off.ziffr)).rejects.toMatchObject({ code: "in_progress" });
+    const other = client([json(409, { error: { code: "idempotency_conflict", message: "no" } })]);
+    await expect(post(other.ziffr)).rejects.toMatchObject({ code: "idempotency_conflict" });
+    expect(other.times).toHaveLength(1);
+  });
+});

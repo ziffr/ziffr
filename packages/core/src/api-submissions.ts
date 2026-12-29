@@ -2,6 +2,7 @@
 // submits through its creator's own Token and the same submitValue as a form or Slack, so a program meets every rule a
 // person meets; the value names the key, and the key may undo it (GLOSSARY: Undo). Idempotency keys and the daily limit
 // on values live here too, in Postgres.
+import { withBatchReads } from "./batch-reads";
 import { KIT_LOCKED } from "./kit-lock";
 import { createHash, randomUUID } from "node:crypto";
 import { assertScope, Forbidden, Refused, type Actor, type KeyActor, type FeedActor } from "./actor";
@@ -200,6 +201,11 @@ const CODE = { locked: "locked", period_condensed: "period_condensed", raw_allow
  * Visibility: nothing is added up or compared across the values, and a Metric the creator does not see answers as one
  * that does not exist. */
 export async function submitObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<ApiItemResult>, via?: ChatSource): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
+  // The values share their settings reads (batch-reads.ts), so a long call answers before a proxy gives up.
+  return withBatchReads(() => recordObservations(actor, items, effects, progress, via));
+}
+
+async function recordObservations(actor: Actor | KeyActor, items: ApiValueItem[], effects: SubmissionEffects, progress?: BatchProgress<ApiItemResult>, via?: ChatSource): Promise<{ results: ApiItemResult[]; untouched: boolean }> {
   assertScope(actor, "values:submit");
   if (!Array.isArray(items) || !items.length || items.length > VALUES_PER_CALL) throw new Refused(`Send 1 to ${VALUES_PER_CALL} values in one call.`);
   // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
@@ -379,6 +385,8 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
     resumed = true;
   }
   let recorded = done.length;
+  // When this call last proved it still holds the key: a progress write that was accepted.
+  let heardAt = 0;
   const run: BatchRun = {
     done, resumed, claimed,
     claimValues: (count) => claimForBatch(actor as KeyActor, idem, owner, count),
@@ -388,15 +396,19 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
       // Not ours any more (taken over, or out of order): stop before taking another item.
       if (!ok) throw new LostBatch();
       recorded += 1;
+      heardAt = Date.now();
     },
     recordMany: async (results) => {
       const { data: ok, error: e } = await db().rpc("append_idempotency_progress_many", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_results: results });
       if (e) throw new Error("The progress of the batch could not be stored.");
       if (!ok) throw new LostBatch();
       recorded += results.length;
+      heardAt = Date.now();
     },
     // Asked before each item: a call another has taken over stops here, so at most the item in hand can be written twice.
+    // Right after an accepted progress write there is nothing to ask: nobody takes a key over before BATCH_STALE_SECONDS.
     alive: async () => {
+      if (Date.now() - heardAt < (BATCH_STALE_SECONDS * 1000) / 4) return;
       const { data: row } = await db().from("api_idempotency").select("owner").eq("key_id", keyId).eq("idempotency_key", idem).is("status", null).maybeSingle();
       if (!row || row.owner !== owner) throw new LostBatch();
     },

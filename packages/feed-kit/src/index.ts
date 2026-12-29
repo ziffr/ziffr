@@ -4,7 +4,7 @@
 // in batches. It keeps no state: the periods Ziffr already has are the state, so a run is safe to repeat. Secrets for
 // the other system stay where the Feed runs; nothing but values and Breakdowns is sent to Ziffr.
 import { createHash } from "node:crypto";
-import { FEED_BATCH_MAX, Ziffr, type BreakdownRow, type FeedItem, type FeedItemResult, type FeedMetric } from "@ziffr/sdk";
+import { Ziffr, type BreakdownRow, type FeedItem, type FeedItemResult, type FeedMetric } from "@ziffr/sdk";
 import { periodEnd, recentPeriods, type Period } from "./periods.js";
 
 export { periodEnd, periodStart, recentPeriods, shiftPeriod, type Period } from "./periods.js";
@@ -82,6 +82,9 @@ export type RunReport = {
   counts: { recorded: number; imported: number; awaitingApproval: number; locked: number; refused: number };
 };
 
+/** How many past values go in one call: well under the API's so each call answers long before a proxy gives up. */
+const BATCH = 100;
+
 /** Runs a Feed once: for each of its Metrics, the current period and any of the `backfill` periods before it that
  * have no value yet are fetched and recorded. A source with `settle` gets no current period, only empty settled ones.
  * A failing fetch is reported and stops nothing else. Batches carry an
@@ -93,7 +96,8 @@ export async function runFeed(feed: FeedDefinition, options: RunOptions = {}): P
   const listed = new Map<string, FeedMetric>();
   for await (const m of client.feed.metrics()) listed.set(m.slug, m);
   const unknown = Object.keys(feed.metrics).filter((s) => !listed.has(s));
-  for (const s of unknown) log(`${s}: Ziffr does not list this Metric for the Feed (choose the Feed on the Metric's Description tab, and keep its API Source on).`);
+  // Said once: choosing only some of a sender's numbers is the usual case, not a fault.
+  if (unknown.length) log(`Not chosen for this Feed, so not sent: ${unknown.join(", ")}. To send one, choose the Feed on the Metric's Description tab and keep its API Source on.`);
 
   // What to fetch: the current period always (its value may still change), earlier ones only while they are empty.
   // With `settle`, the newest periods are left out altogether, and a few settled ones are looked at without `backfill`.
@@ -136,7 +140,7 @@ export async function runFeed(feed: FeedDefinition, options: RunOptions = {}): P
     const isCurrent = (i: FeedItem) => i.period === listed.get(i.metric)?.current;
     const past = items.filter((i) => !isCurrent(i));
     const batches = [
-      ...Array.from({ length: Math.ceil(past.length / FEED_BATCH_MAX) }, (_, n) => past.slice(n * FEED_BATCH_MAX, (n + 1) * FEED_BATCH_MAX)),
+      ...Array.from({ length: Math.ceil(past.length / BATCH) }, (_, n) => past.slice(n * BATCH, (n + 1) * BATCH)),
       ...items.filter(isCurrent).map((i) => [i]),
     ];
     for (const batch of batches) {

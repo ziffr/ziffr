@@ -89,14 +89,17 @@ describe("runFeed", () => {
   });
   it("reports a failing fetch, a period without a value and a Metric Ziffr does not list, and stops nothing", async () => {
     const ziffr = fakeZiffr([metric(), metric({ slug: "deals", period: "week", current: "2026-11-09" })]);
+    const lines: string[] = [];
     const report = await runFeed(defineFeed({ name: "CRM", metrics: {
+      cash: { fetch: () => 1 },
       revenue: { fetch: () => { throw new Error("CRM is down"); } },
       deals: { fetch: () => null },
       leads: { fetch: () => 1 },
-    } }), { client: ziffr });
+    } }), { client: ziffr, log: (l) => lines.push(l) });
+    expect(lines.filter((l) => l.startsWith("Not chosen"))).toEqual([expect.stringContaining("cash, leads.")]);
     expect(report.failed).toEqual([{ metric: "revenue", period: "2026-11-01", error: "CRM is down" }]);
     expect(report.skipped).toEqual([{ metric: "deals", period: "2026-11-09" }]);
-    expect(report.unknown).toEqual(["leads"]);
+    expect(report.unknown).toEqual(["cash", "leads"]);
     expect(report.items).toEqual([]);
   });
   it("refuses a value that is not a number, and a Feed without a name or Metrics", async () => {
@@ -107,10 +110,10 @@ describe("runFeed", () => {
     expect(() => defineFeed({ name: "CRM", metrics: {} })).toThrow();
     expect(() => defineFeed({ name: "CRM", metrics: { "Not A Slug": { fetch: () => 1 } } })).toThrow();
   });
-  it("sends more than 500 past values in batches of 500, and the current value alone", async () => {
+  it("sends past values in batches of 100, and the current value alone", async () => {
     const ziffr = fakeZiffr([metric({ period: "day", current: "2026-11-15" })]);
-    await runFeed(defineFeed({ name: "CRM", metrics: { revenue: { fetch: () => 1 } } }), { client: ziffr, backfill: 700 });
-    expect(ziffr.sent.map((s) => s.items.length)).toEqual([500, 200, 1]);
+    await runFeed(defineFeed({ name: "CRM", metrics: { revenue: { fetch: () => 1 } } }), { client: ziffr, backfill: 250 });
+    expect(ziffr.sent.map((s) => s.items.length)).toEqual([100, 100, 50, 1]);
   });
 });
 
