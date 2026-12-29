@@ -32,16 +32,16 @@ export async function declineOffer(id: string) {
 export async function downloadKitFlow(offerId: string, file: string) { return attempt(async () => downloadFlow(await currentActor(), offerId, file)); }
 /** What "Connect n8n" asks before the click; nothing is made. */
 export async function planConnect(offerId: string, file: string) { return attempt(async () => planKitConnect(await currentActor(), String(offerId), String(file))); }
-/** Makes the Feed, its key and the filled flow. The key is in this answer only, never in the flow, a URL or stored as text. */
-export async function connectFlow(input: { offerId: string; file: string; metrics: Record<string, number>; feedId: string; feedName: string }) {
+/** Makes the Feed and key, or the Webhook, and the filled flow. Key and secret are in this answer only, never in the flow. */
+export async function connectFlow(input: { offerId: string; file: string; metrics: Record<string, number>; feedName: string; n8nAddress: string; webhookId: string }) {
   return attempt(async () => {
     // Without ZIFFR_SITE_URL the address would be this computer's: a file for another machine would send its key there.
     if (!process.env.ZIFFR_SITE_URL && process.env.NODE_ENV === "production") throw new Error("Set ZIFFR_SITE_URL (this Ziffr's public address) first.");
     const done = await connectKitFlow(await currentActor(), SITE_URL, {
-      offerId: String(input?.offerId), file: String(input?.file), feedId: input?.feedId ? String(input.feedId) : null, feedName: String(input?.feedName ?? ""),
+      offerId: String(input?.offerId), file: String(input?.file), feedName: String(input?.feedName ?? ""), n8nAddress: String(input?.n8nAddress ?? "").slice(0, 2000), webhookId: String(input?.webhookId ?? ""),
       metrics: Object.fromEntries(Object.entries(input?.metrics ?? {}).slice(0, 20).map(([k, v]) => [k, Number(v)])),
     }, N8N_REACHES_ZIFFR);
-    revalidatePath("/connectors/coming-in/feeds");
+    revalidatePath("/", "layout");
     return done;
   });
 }

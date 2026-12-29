@@ -22,7 +22,7 @@ export function AcceptedFlows({ kits }: { kits: { offerId: string; name: string;
   const download = (flow: Accepted) => run(() => downloadKitFlow(flow.offerId, flow.file), undefined, (found) => save(found.file, found.text, "application/json"));
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">“Connect n8n” makes a Feed and its key and gives you the flow with Ziffr’s address and your Metric filled in, switched off. You put the key into a login in n8n. A release job of your repository can also install these flows, without a key; Download gives the flow as the Starter Kit brought it.</p>
+      <p className="text-sm text-muted-foreground">“Connect n8n” gives you the flow with Ziffr’s address filled in, switched off. For a flow that sends values it makes a new Feed and its key, which you put into a login in n8n; for a task or export flow, a Webhook. A release job of your repository can also install these flows, without a key; Download gives the flow as the Starter Kit brought it.</p>
       {kits.map((k) => (
         <div key={k.offerId} className="space-y-2">
           <p className="break-words text-sm font-medium">{k.name} <span className="fig font-normal text-muted-foreground">{k.version}</span></p>

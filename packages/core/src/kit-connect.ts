@@ -1,18 +1,20 @@
-// "Connect n8n" for a flow of an accepted Starter Kit (spec 0142; GLOSSARY: Starter Kit, Feed, Feed Key): on an Owner's or
-// Admin's click it makes the Feed and its key and hands back the flow filled in. The key is returned this once, inside the
-// file and beside it; Ziffr keeps only its hash, and it is never written to a log, an audit event or a URL.
+// "Connect n8n" for a flow of an accepted Starter Kit (spec 0142; GLOSSARY: Starter Kit, Feed, Feed Key, Webhook): on an
+// Owner's or Admin's click it makes what the flow signs in with and hands back the flow filled in. A flow that sends values
+// gets a new Feed and its key, never an existing Feed: its key would reach that Feed's other Metrics too. A task or export
+// flow gets a Webhook. Key and signing secret are returned this once, beside the file and never in it, a log or a URL.
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
-import { assertManagesFeeds, listFeeds } from "./feeds";
+import { assertManagesFeeds } from "./feeds";
 import { feedSetupMetricChoices } from "./feed-setup";
 import { assertSiteAddress, checkedMetrics, feedFor } from "./feed-template-download";
-import { fillKitFlow, metricSlots, type KitFlowFile, type Todo } from "./kit-connect-fill";
+import { checkKitFlow, fillKitFlow, metricSlots, webhookEvents, webhookUse, type KitFlowFile, type Todo } from "./kit-connect-fill";
 import { downloadFlow, listAcceptedFlows } from "./kit-flows";
 import { createMetric } from "./metrics";
 import { metricCatalog } from "./page-data";
 import type { CatalogMetric } from "./types";
+import { createWebhook, listWebhooks } from "./webhooks";
 
 /** What the "Connect n8n" step asks before the click. */
 export type KitConnectPlan = {
@@ -21,8 +23,16 @@ export type KitConnectPlan = {
   /** The Metrics the person may choose, the Starter Kit's own first. A negative id is a Metric of the kit that is not made
    * yet (its Metric Catalog entry): connecting makes it. */
   metrics: { id: number; name: string; fromKit: boolean; isNew?: boolean }[];
-  feeds: { id: string; name: string }[];
+  /** Null for a flow that sends values. Else it needs a Webhook: "sends" makes one, "reports" takes one already made. */
+  webhook: "sends" | "reports" | null;
+  webhooks: { id: string; name: string }[];
 };
+
+/** What connecting hands back, shown this once. */
+export type KitConnection = { file: string; text: string; todo: Todo[] } & (
+  | { kind: "feed"; key: { secret: string; expiresOn: string }; feed: { id: string; name: string }; credential: { name: string; host: string } }
+  | { kind: "webhook"; webhook: { id: string; secret: string | null } }
+);
 
 /**
  * What this kit brought to this Workspace: the Metrics an install made or took up (ids only, filtered by what the person may
@@ -57,30 +67,57 @@ async function acceptedFlow(actor: Actor, offerId: string, file: string) {
   const kit = (await listAcceptedFlows(actor)).find((k) => k.offerId === offerId);
   const flow = JSON.parse(text) as KitFlowFile;
   if (!kit || !Array.isArray(flow?.nodes) || flow.nodes.some((n) => !n || typeof n !== "object")) throw new Error("That flow cannot be connected.");
+  checkKitFlow(flow);
   return { kit, flow };
 }
+
+/** A name from the kit that Ziffr gives to what it makes, only when it is plain words. */
+const plainName = (...names: unknown[]) => names.map((n) => String(n ?? "").trim()).find((n) => /^[\w .-]{1,40}$/.test(n)) ?? "Starter Kit";
 
 /** What connecting one accepted flow would ask (Owners and Admins); nothing is made. */
 export async function planKitConnect(actor: Actor, offerId: string, file: string): Promise<KitConnectPlan> {
   assertManagesFeeds(actor);
   const { kit, flow } = await acceptedFlow(actor, offerId, file);
-  const [choices, own, feeds] = await Promise.all([feedSetupMetricChoices(actor), kitMetrics(actor, kit.packId), listFeeds(actor)]);
+  const webhook = webhookUse(flow);
+  if (webhook) return { slots: [], metrics: [], webhook, webhooks: webhook === "reports" ? (await listWebhooks(actor)).map((w) => ({ id: w.id, name: w.name })) : [] };
+  const [choices, own] = await Promise.all([feedSetupMetricChoices(actor), kitMetrics(actor, kit.packId)]);
   const metrics = [
     ...choices.map((m) => ({ ...m, fromKit: own.made.has(m.id) })),
     ...own.unmade.map((c) => ({ id: -Number(c.id), name: c.name, fromKit: true, isNew: true })),
   ].sort((a, b) => Number(b.fromKit) - Number(a.fromKit));
-  return { slots: metricSlots(flow), metrics, feeds: feeds.map((f) => ({ id: f.id, name: f.name })) };
+  return { slots: metricSlots(flow), metrics, webhook: null, webhooks: [] };
 }
 
 /**
- * Makes the Feed (or takes an existing one), a new Feed Key and the filled flow (Owners and Admins). Everything is checked
- * before anything is made. `n8nReaches` is where n8n finds this Ziffr. `metrics` holds a Metric id for each slot.
+ * Makes what the flow signs in with and hands back the filled flow (Owners and Admins). Everything is checked before anything
+ * is made. `n8nReaches` is where n8n finds this Ziffr. A Feed flow takes `metrics`, a Metric id for each slot; a Webhook flow
+ * takes `n8nAddress` (where Ziffr reaches n8n, to make the Webhook) or `webhookId` (one already made).
  */
-export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics: Record<string, number>; feedId?: string | null; feedName?: string }, n8nReaches: string = siteUrl): Promise<{ file: string; text: string; key: { secret: string; expiresOn: string }; feed: { id: string; name: string }; todo: Todo[]; credential: { name: string; host: string } }> {
+export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics?: Record<string, number>; feedName?: string; n8nAddress?: string; webhookId?: string }, n8nReaches: string = siteUrl): Promise<KitConnection> {
   assertManagesFeeds(actor);
   assertSiteAddress(siteUrl);
   assertSiteAddress(n8nReaches);
   const { kit, flow } = await acceptedFlow(actor, input.offerId, input.file);
+  const use = webhookUse(flow);
+  if (use) {
+    const path = `ziffr-${randomUUID()}`;
+    let webhook: { id: string; secret: string | null };
+    if (use === "sends") {
+      const base = String(input.n8nAddress ?? "").trim().replace(/\/+$/, "");
+      if (!/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(base)) throw new Error("Give your n8n\u2019s address, such as https://n8n.example.com.");
+      webhook = await createWebhook(actor, { name: `n8n: ${plainName(flow.name, kit.name)}`, url: `${base}/webhook/${path}`, events: webhookEvents(flow) });
+    } else {
+      const found = (await listWebhooks(actor)).find((w) => w.id === input.webhookId);
+      if (!found) throw new Error("Choose the Webhook of the flow that brings the Tasks. Connect that one first if there is none.");
+      webhook = { id: found.id, secret: null };
+    }
+    const filled = fillKitFlow(flow, { address: n8nReaches, webhook, path: () => path });
+    // The template's own placeholder path is replaced too, so the step answers at the address the Webhook holds.
+    for (const n of filled.flow.nodes) if (use === "sends" && n.type === "n8n-nodes-base.webhook") n.parameters!.path = path;
+    return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, todo: filled.todo };
+  }
+  // A flow with no step that sends to a Feed would get a key for nothing.
+  if (!fillKitFlow(flow, { address: n8nReaches, path: () => "x" }).slotted) throw new Error("Ziffr found no step in this flow that sends to a Feed, so it makes no key. Download the flow and set it up by hand.");
   const slots = metricSlots(flow);
   const chosen = slots.map((s) => Number(input.metrics && Object.hasOwn(input.metrics, s) ? input.metrics[s] : NaN));
   // A negative choice is one of the kit's Metrics that is not made yet. Everything is checked before the first is made.
@@ -104,12 +141,12 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
   }
   const picked = chosen.map((id) => fresh.get(id) ?? id);
   const metrics = await checkedMetrics(actor, [...new Set(picked)]);
-  const name = String(flow.name ?? kit.name).trim().slice(0, 100) || "Starter Kit";
-  const made = await feedFor(actor, siteUrl, { metrics: metrics.map((m) => m.id), feed: input.feedId ? { id: String(input.feedId) } : { name: String(input.feedName ?? "") }, makeKey: true }, name, `n8n: ${name}`.slice(0, 120), null, metrics);
+  const name = plainName(flow.name, kit.name);
+  const made = await feedFor(actor, siteUrl, { metrics: metrics.map((m) => m.id), feed: { name: String(input.feedName ?? "") }, makeKey: true }, name, `n8n: ${name}`, null, metrics);
   const slugs = Object.fromEntries(slots.map((s, i) => [s, metrics.find((m) => m.id === picked[i])!.slug]));
-  // A new name each time, so no login that already exists is picked up by it.
-  const credential = `Ziffr key ${made.feed.name.slice(0, 60)} ${randomUUID().slice(0, 8)}`;
+  // A new name each time, so no login that already exists is picked up by it; no words of the kit's maker are in it.
+  const credential = `Ziffr key ${randomUUID().slice(0, 8)}`;
   const filled = fillKitFlow(flow, { address: n8nReaches, slugs, credential, path: () => randomUUID() });
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: made.feed.id, name: made.feed.name }, details: { template: `kit:${kit.packId}`, tool: "n8n", metrics: metrics.length, key: true } });
-  return { file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", key: made.key!, feed: made.feed, todo: filled.todo, credential: { name: credential, host: new URL(n8nReaches).hostname } };
+  return { kind: "feed", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", key: made.key!, feed: made.feed, todo: filled.todo, credential: { name: credential, host: new URL(n8nReaches).hostname } };
 }

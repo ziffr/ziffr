@@ -32,14 +32,21 @@ Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The reposi
 
 ## Connect n8n
 
-After you added a Starter Kit that brings a flow, the last screen of the set-up and the kit's page point to **Flows you accepted** on **Kit offers**. Press **Connect n8n** on a flow, choose the Metric it records into (the kit's own Metrics come first and are preselected; one you have not added yet is added to your Workspace, with the flow as its source) and a Feed (or name a new one), and press **Make the Feed and key**. Only an Owner or Admin can do this. Ziffr then
+After you added a Starter Kit that brings a flow, the last screen of the set-up and the kit's page point to **Flows you accepted** on **Kit offers**. Press **Connect n8n** on a flow. Only an Owner or Admin can do this. What you are asked depends on the flow.
 
-- makes the Feed, if you asked for a new one, and a new Feed Key that ends after a year,
+**A flow that sends values.** Choose the Metric it records into (the kit's own Metrics come first and are preselected; one you have not added yet is added to your Workspace, with the flow as its source), name the new Feed, and press **Make the Feed and key**. Ziffr always makes a new Feed, because a Feed Key reaches everything its Feed reaches. Ziffr then
+
+- makes the Feed and a Feed Key that ends after a year,
 - downloads the flow with Ziffr's address and your Metric filled in, switched off. The key is **not** in the file,
-- shows the key once. Ziffr cannot show it again: connect again to get a new one,
-- lists **Still to do in n8n**: every value it could not fill, such as the sign-in of your own system, and what to do with each. The same list, without the key, is in the **Start here** note in the flow.
+- shows the key once, with the steps to save it as a login in n8n. Paste it only into that login, never into a step. Ziffr names the steps that take this login; choose it in no other,
+- lists **Still to do in n8n**: every value it could not fill, such as the sign-in of your own system. The same list, without the key, is in the **Start here** note in the flow. A step that only starts the flow from outside and still needs your own login is switched off, so that the rest runs.
 
 Then, in n8n (names as in n8n 3; older versions differ a little): create a **Header Auth** credential with the name Ziffr shows you, header name `Authorization` and the value Ziffr shows you (`Bearer` and the key). Set **Allowed HTTP Request Domains** to **Specific Domains** and type your Ziffr's address under **Allowed Domains**. In a new workflow, open the **…** menu, choose **Import JSON** (**Import from File** in older versions) and pick the flow, choose that credential in each step that calls Ziffr (and in no other step), finish the list, run the flow once and switch it on with **Publish** (older versions have an **Active** switch). On the steps that call Ziffr, Ziffr writes its own address out and keeps only the settings they need; a proxy, paging and unchecked certificates are removed. **Download** still gives the flow exactly as the Starter Kit brought it, with its blanks.
+
+**A task or export flow** (Ziffr's own [templates](../automations/README.md)). Give your n8n's address and press **Make the Webhook**. Ziffr makes the [Webhook](../guides/webhooks.md), fills its id into the flow and shows its signing secret once; paste it only into **secret** in the step **Settings**. For the flow that reports back, choose that Webhook and paste the same secret. No Feed or Feed Key is made.
+
+Ziffr does not connect a flow that has a kind of step it does not know (such as one that runs another workflow or a command), two steps of one name, or no step that sends to a Feed. A flow that needs a signing secret is connected only when it is one of Ziffr's own, unchanged. The author's notes are removed from the connected copy.
+
 
 ## A kit with its own Workspaces
 

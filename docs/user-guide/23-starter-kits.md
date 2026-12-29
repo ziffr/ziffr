@@ -544,7 +544,7 @@ A Starter Kit may also list one to five steps to finish outside Ziffr, in `setUp
 
 ## A kit that brings a flow
 
-A Starter Kit can bring a flow for n8n. When you add it, the last screen of the set-up and the kit's page point to **Connect n8n**, under **Flows you accepted** on [Kit offers](33-kit-offers.md#connect-n8n). One click there makes the Feed and its key and gives you the flow filled in, switched off.
+A Starter Kit can bring a flow for n8n. When you add it, the last screen of the set-up and the kit's page point to **Connect n8n**, under **Flows you accepted** on [Kit offers](33-kit-offers.md#connect-n8n). There Ziffr makes what the flow uses, a new Feed and its key or a Webhook, and gives you the flow filled in, switched off.
 
 ## Offers from a kit's own repository
 
