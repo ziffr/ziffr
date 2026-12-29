@@ -92,9 +92,8 @@ A **View Link** shows one dashboard to someone outside the team, such as a board
 2. Type who it is **For**, such as "Advisory board, Q4".
 3. Set **Works until** (30 days from today unless changed, at most 90 days).
 4. Under **Shows**, keep **Live numbers, until the link ends** or choose a shown [Snapshot](#snapshots).
-5. Tick **Show names** only for an internal link.
-6. Tick **Show notes** to include notes.
-7. Press **Make link and copy it**.
+5. Tick **Show names** only for an internal link; **Show notes** adds notes.
+6. Press **Make link and copy it**.
 
 The link is on your clipboard. The list below shows each link's name, "Live numbers" or "Frozen numbers", and until when it works. Ziffr keeps only a scrambled form, so it shows the address once. If you lose it, press **Revoke** and make a new one.
 
