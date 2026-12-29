@@ -31,7 +31,7 @@ async function setup() {
   return { w, sara, ben, orders, deck, key };
 }
 /** An older deck of `owner` with one slide about one Metric. */
-async function oldDeck(ws: string, owner: number, metric: number): Promise<number> {
+async function oldDeck(ws: string, owner: string, metric: number): Promise<number> {
   const records = [
     { id: "shape:a", typeName: "shape", type: "frame", parentId: "page:page", x: 0, y: 0, props: { name: "Orders" }, meta: {} },
     { id: "shape:aw", typeName: "shape", type: "ziffr-widget", parentId: "shape:a", x: 0, y: 1, props: { metricIds: [metric], settings: "{}", template: "line" }, meta: {} },
