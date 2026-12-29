@@ -9,7 +9,7 @@
       // The workflows' own JavaScript (n8n Code nodes), read as text by scripts/automation-templates/generate.mjs.
       "ignore": ["scripts/automation-templates/{code,helpers}/*.js"],
       // scripts/code-health.mjs runs each package's own ESLint, from inside that package.
-      "ignoreBinaries": ["eslint"]
+      "ignoreBinaries": ["eslint", "ssh-keygen"]
     },
     "packages/core": {
       // Stryker loads the mutation test config by the name in stryker.config.mjs, which knip does not follow.

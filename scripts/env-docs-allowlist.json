@@ -1,4 +1,7 @@
 {
+  "ZIFFR_IMAGE_DIGEST": "Set by release.yml for scripts/release-files.mjs: the digest the released compose.yml pins; not set by an operator.",
+  "ZIFFR_RELEASE_BASE": "Set by dev-stack.sh for install.sh (and by tests): where the release's files are; not set by an operator.",
+  "ZIFFR_RELEASE_KEY": "Written into the released install scripts by scripts/release-files.mjs; not set by an operator.",
   "ZIFFR_AUTOMATION_DATA_DIR": "Tests only: where docker/init.mjs looks for the bundled Automation's database.",
   "ZIFFR_AUTOMATION_DIR": "Tests only: where docker/init.mjs writes the bundled Automation's settings.",
   "ZIFFR_AUTOMATION_WEBHOOK_URL": "Set by the operator for a tunnel or own proxy (docker/README.md); docker/init.mjs hands the app the public address it worked out.",

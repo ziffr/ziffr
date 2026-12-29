@@ -37,6 +37,8 @@ x-ziffr: &ziffr
 # alone: a service that is broken into finds no other service's secrets. Whenever init runs again with changed
 # settings, the services that read its files start again with them (depends_on … restart: true).
 
+# Images of others are pinned by digest. To move one, change tag and digest together: the digest is the one
+# `docker buildx imagetools inspect <image>:<tag>` prints.
 services:
   # Makes the keys the first time and writes every service's settings, on every start (docker/init.mjs). Runs as
   # root to hand each file to its service's user.
@@ -73,7 +75,7 @@ services:
     restart: "no"
 
   db:
-    image: public.ecr.aws/supabase/postgres:17.6.1.165
+    image: public.ecr.aws/supabase/postgres:17.6.1.165@sha256:28f0e16a019e648089fc1a6d333549a55548f6019c15ae4bd7cd58b989027518
     depends_on: { init: { condition: service_completed_successfully, restart: true } }
     # The image's entrypoint starts as root, reads the password, and runs Postgres as its own user. jit off: PostgreSQL's
     # compiler costs memory in every connection, and Ziffr's queries are too short to gain from it (docker/README.md,
@@ -85,7 +87,7 @@ services:
     restart: unless-stopped
 
   auth:
-    image: public.ecr.aws/supabase/gotrue:v2.196.0
+    image: public.ecr.aws/supabase/gotrue:v2.196.0@sha256:c0c25187a6b835e65a6f6e6c6b39d090e832d40e6de5186f2c038e0411944232
     user: "1002:1002"
     depends_on:
       init: { condition: service_completed_successfully, restart: true }
@@ -130,7 +132,7 @@ services:
     restart: unless-stopped
 
   rest:
-    image: public.ecr.aws/supabase/postgrest:v16.1
+    image: public.ecr.aws/supabase/postgrest:v16.1@sha256:5922bde07147b82b1c9d8f749e48c1e5b99ebb233f3888bb7ab65f07cf4ac82d
     user: "1003:1003"
     depends_on:
       init: { condition: service_completed_successfully, restart: true }
@@ -216,7 +218,7 @@ services:
   # a volume.
   pdf:
     profiles: [pdf]
-    image: mcr.microsoft.com/playwright:v1.65.0-noble
+    image: mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe
     user: "1005:1005"
     command: [node, /pdf/pdf-render.mjs]
     environment:
@@ -253,7 +255,7 @@ services:
   # encrypts its credentials, into a volume only it reads. Its workflows and credentials are in one volume.
   automation:
     profiles: [automation]
-    image: docker.n8n.io/n8nio/n8n:3.7.6
+    image: docker.n8n.io/n8nio/n8n:3.7.6@sha256:159f0a34add1ebc16dfc788997f2c2d7efafc505527ce735564245520df7d7b4
     user: "1000:1000"
     entrypoint: [/bin/sh, -c, ". /ziffr/automation.env && exec /docker-entrypoint.sh"]
     volumes: ["automation-data:/home/node/.n8n", "automation-conf:/ziffr:ro", "ca:/ca:ro"]
@@ -373,7 +375,7 @@ services:
   # which then trust it besides the usual ones. Does nothing otherwise.
   automation-ca:
     profiles: [automation]
-    image: caddy:2.10.2-alpine
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     command:
       - /bin/sh
       - -c
@@ -415,7 +417,7 @@ services:
   # Reachable from outside, and knows no keys: only the address to serve. A domain gets HTTPS from Let's Encrypt;
   # without one, plain HTTP for any host name.
   proxy:
-    image: caddy:2.10.2-alpine
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
     depends_on: { init: { condition: service_completed_successfully } }
     environment:
       ZIFFR_SITE_ADDRESS: ${ZIFFR_DOMAIN:-:80}
@@ -441,7 +443,7 @@ services:
   # http://localhost:8025. Only this machine reaches it, but anyone with a shell on it can read the links there: on a
   # server, set a mail server before anyone else signs in (init warns until then).
   mail:
-    image: public.ecr.aws/supabase/mailpit:v1.30.2
+    image: public.ecr.aws/supabase/mailpit:v1.30.2@sha256:37a38e48e9338cd7e89dfeb487f37b02ebfcd9cb23111bed2d345e79d37d6dd6
     ports: ["127.0.0.1:${ZIFFR_MAIL_PORT:-8025}:8025"]
     restart: unless-stopped
 
