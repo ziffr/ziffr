@@ -407,7 +407,7 @@ The owner can:
 1. Type a name under **Version name**, such as "Board pack Q4, final", and choose **Save**, or choose **Name** on an older Version.
 2. Choose **Restore** on an older Version. It is added as a new Version, so nothing is lost.
 
-Versions keep the description only. Restoring never changes values; replaced values are kept separately. **Who can see this** in the **⋯** menu lists who sees the Metric.
+Versions keep the description only. Restoring never changes values; replaced values are kept separately. For the Metric Owner and the Workspace Owners, **Who can see this** in the **⋯** menu lists who has access to the Metric.
 
 ## Retention
 

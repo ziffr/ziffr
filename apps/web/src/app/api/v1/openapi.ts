@@ -635,7 +635,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "get", path: "/shares", scope: "shares:write", query: S.sharesQuery, ok: { status: 200, name: "Audience", schema: S.Audience },
     summary: "Who can see a Metric, dashboard or deck",
-    description: "Who can see a Metric (by slug), dashboard or deck (by number id) the key's creator sees, and why: owner, shared as Viewer or Editor, through a Group, on a dashboard or deck. People by id and name only. When the creator owns it, the open requests for access are listed too (answer them with POST /shares/requests/{id}). Only a program's own Access Key may hold this scope: an assistant connected through OAuth or MCP never gets it and is refused, and there is no MCP tool for it, so text in a Thread cannot talk an assistant into widening who sees what.",
+    description: "Who can see a Metric (by slug), dashboard or deck (by number id) the key's creator sees, and why: owner, shared as Viewer or Editor, through a Group, on a dashboard or deck. For a Metric, only when the creator is its Metric Owner or a Workspace Owner (otherwise refused), only people with access are listed, and Guests and people with an Alert are marked. People by id and name only. When the creator owns it, the open requests for access are listed too (answer them with POST /shares/requests/{id}). Only a program's own Access Key may hold this scope: an assistant connected through OAuth or MCP never gets it and is refused, and there is no MCP tool for it, so text in a Thread cannot talk an assistant into widening who sees what.",
     errors: [
       { status: 404, description: "Or the Metric, dashboard or deck is not one the key's creator sees; the answer is the same whether it exists or not." },
     ],

@@ -253,3 +253,13 @@ describe("the implicit Organisation, the demo and Practice Workspaces hold no pl
     expect(token.organisation).toBeUndefined();
   });
 });
+
+describe("a change of Plan in the Organisation Log", () => {
+  const logged = async (org: string) => (await db().from("organisation_log").select("actor_id, details").eq("organisation_id", org).eq("kind", "Plan changed").order("id").throwOnError()).data!;
+  it("writes one line when the Plan changes and none for the same push again", async () => {
+    const org = await orgOf((await ws()).id);
+    await setCloudFeatureOrganisation(caller, org, { size, overrides: [] });
+    await setCloudFeatureOrganisation(caller, org, { size, overrides: [] });
+    expect(await logged(org)).toMatchObject([{ actor_id: null, details: { plan: size, paid: false } }]);
+  });
+});

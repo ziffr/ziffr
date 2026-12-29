@@ -10,6 +10,7 @@ import { Forbidden, type Actor } from "./actor";
 import { recordServiceEvent, assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { cloudEnabled, CloudConflict, CloudNotFound, type CloudCaller } from "./cloud-api";
 import { db } from "./db";
+import { writeOrganisationLog } from "./organisation-log";
 import { billingAtOrganisationOn } from "./billing-at-organisation";
 import { billingOwnerOf } from "./billing-owner";
 import { effectiveBillingOwnerOf } from "./organisation-billing";
@@ -508,6 +509,8 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   const managedBy = managedByInput(input.managedBy);
   await refuseImplicitOrganisation(organisationId, "This Organisation cannot hold a plan.");
   const id = await knownOrganisation(organisationId);
+  // What the Organisation had, so a change of Plan gets its line in the Organisation Log.
+  const before = await getCloudFeatureOrganisation(caller, id);
   // Whether a Plan was paid before this push, so a Plan that ends can be told to the Organisation's Admins (organisation-billing-mail.ts).
   const wasPaying = (await db().rpc("organisation_is_paying", { p_organisation: id })).data === true;
   const { error } = await db().rpc("feature_access_set_organisation_catalogue", {
@@ -537,7 +540,20 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   await (await import("./guest-allowance")).refreshGuestAllowance(id);
   // Cloud mails the Billing Owner; the other Organisation Admins hear from here, once per problem. Never throws.
   await (await import("./organisation-billing-mail")).tellAdminsAboutPlan(id, wasPaying);
-  return getCloudFeatureOrganisation(caller, id);
+  const after = await getCloudFeatureOrganisation(caller, id);
+  await logPlanChange(before, after);
+  return after;
+}
+
+/** Writes the Organisation Log's "Plan changed" lines (spec 0114a): one for the Plan itself, one for a coming change. A push
+ * that changes neither writes nothing. Ziffr Cloud names no person, so the line has none. */
+async function logPlanChange(before: CloudFeatureOrganisation, after: CloudFeatureOrganisation): Promise<void> {
+  const line = { organisationId: after.organisation, kind: "Plan changed" as const, actorId: null };
+  if (before.size !== after.size || before.paidPlan !== after.paidPlan) await writeOrganisationLog({ ...line, details: { plan: after.size, paid: after.paidPlan } });
+  const [was, is] = [before.scheduled, after.scheduled];
+  if (is && (was?.on !== is.on || was?.size !== is.size)) await writeOrganisationLog({ ...line, details: { coming_plan: is.size, coming_on: is.on.slice(0, 10) } });
+  // A scheduled change that simply came true is the line above; one that was taken back changed nothing else.
+  else if (was && !is && before.size === after.size && before.paidPlan === after.paidPlan) await writeOrganisationLog({ ...line, details: { withdrawn: true } });
 }
 
 /** What Ziffr Cloud set for one Organisation; CloudNotFound for one this Installation does not hold. */
