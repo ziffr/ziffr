@@ -31,10 +31,10 @@ export type DemoTableWords = {
 export const DEMO_WORDS_COLUMNS: Readonly<Record<string, DemoTableWords>> = {
   // A seeded dashboard keeps its Theme too (`theme_id`): a Theme changes how everyone sees it (ticket 9). A seeded dashboard
   // or deck keeps its Font Set for the same reason (spec 0078).
-  dashboards: { words: ["name", "intro"], kept: ["theme_id", "font_set"], other: ["owner_id", "kind", "snapshot_every"], keepRows: true },
+  dashboards: { words: ["name", "intro"], kept: ["theme_id", "font_set"], other: ["owner_id", "kind", "snapshot_every", "archived_at"], keepRows: true },
   // A widget's settings hold a Finding's words (SETTING_WORDS) and the widget a free layout started from (`canvasSeed`).
   widgets: { words: ["title", "settings"], wordKeys: { settings: DEMO_SETTING_WORD_KEYS }, other: ["owner_id", "template", "metric_ids"] },
-  decks: { words: ["name", "footer"], kept: ["font_set"], other: ["owner_id", "document", "made"], keepRows: true },
+  decks: { words: ["name", "footer"], kept: ["font_set"], other: ["owner_id", "document", "made", "archived_at"], keepRows: true },
   metrics: {
     words: ["name", "description", "calculation_note", "other_names", "unit", "scale"],
     kept: ["slug", "archived_at", "archived_by"],

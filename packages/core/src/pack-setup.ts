@@ -36,6 +36,7 @@ import { tagNamesOf, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
 import { peopleIn } from "./submissions";
 import { LimitReached } from "./workspace-limits";
+import { joinPeriodWorkflows } from "./period-workflows";
 import { buildSetup, placeMaps, SETUP_METRICS_MAX, tickedShares, unsubscribedNote, withSlugs, type Blueprint, type BuiltLine, type PackSetupInput, type PlannedMetric, type PlannedWorkflow, type ProposedShare } from "./pack-setup-build";
 import { PACK_POSITION_LIMITS } from "@ziffr/pack/pack-positions";
 import { entryInputs, entryTotal, isComputed, makeTotal } from "./pack-setup-totals";
@@ -63,7 +64,7 @@ export type PackSetupOptions = {
   entries: SetupEntry[];
   dashboards: { key: string; name: string; slots: Pick<Slot, "label" | "multiple" | "suggests">[]; repeat: string | null }[];
   /** `approvers`: how many are picked beside Positions; 0 where the Pack's Positions name them. */
-  workflows: { key: string; name: string; approvers: number; repeat: string | null }[];
+  workflows: { key: string; name: string; approvers: number; repeat: string | null; /** It has an Approve step that daily numbers never reach. */ skipsDaily: boolean }[];
   /** Whether the Pack names Positions or Repeats: the form then asks who fills them and shows the plan. */
   positions: boolean;
   repeats: { key: string; name: string; max: number }[];
@@ -153,7 +154,7 @@ export async function packSetupOptions(actor: Actor, installId: number): Promise
     overview: p.overview,
     entries: [...p.entries.values()].map((e) => ({ key: e.pack_key, name: e.name, period: e.period, unit: e.unit, derived: isComputed(e), total: entryTotal(e) !== null, inputs: entryInputs(e, formulaInputs), tags: tagNamesOf(e.tags, TAGS_PER_ENTRY), repeat: places.metrics.get(e.pack_key)?.per ?? null, asksPosition: Boolean(places.metrics.get(e.pack_key)?.submitters), comesFrom: numbers.get(e.pack_key) ?? null })),
     dashboards: [...p.dashboards.values()].map((t) => ({ key: t.pack_key, name: t.name, slots: (t.slots ?? []).map((s) => ({ label: s.label, multiple: s.multiple, ...(s.suggests ? { suggests: s.suggests } : {}) })), repeat: places.dashboards.get(t.pack_key)?.per ?? null })),
-    workflows: [...p.workflows.values()].map((t) => ({ key: t.pack_key, name: t.name, approvers: places.workflows.get(t.pack_key)?.steps.some((s) => s.by) ? 0 : approversWanted(t.body as WorkflowTemplateBody), repeat: places.workflows.get(t.pack_key)?.per ?? null })),
+    workflows: [...p.workflows.values()].map((t) => ({ key: t.pack_key, name: t.name, approvers: places.workflows.get(t.pack_key)?.steps.some((s) => s.by) ? 0 : approversWanted(t.body as WorkflowTemplateBody), repeat: places.workflows.get(t.pack_key)?.per ?? null, skipsDaily: ["approve", "send_snapshot"].every((type) => (t.body as WorkflowTemplateBody).steps.some((s) => s.type === type)) })),
     positions: places.positions.size > 0 || places.repeats.size > 0,
     repeats: [...places.repeats.values()].map((r) => ({ key: r.key, name: r.name, max: Math.min(r.max ?? PACK_POSITION_LIMITS.lines, PACK_POSITION_LIMITS.lines) })),
     // Members only, by name: Approvers must be members; Submitters may be Contacts too, but the set-up asks the
@@ -429,6 +430,11 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
     const staffing = [...unstaffed, ...todo, ...reused.filter((r) => !r.archived).map((r) => r.planned)];
     // A guided set-up sends nothing, whatever the input says.
     await addPeople(actor, staffing, b.feed, !guided && input?.askNow === true, record!, done);
+    // Daily numbers stay off a Workflow that sends a Snapshot; those somebody submits follow their period's own, so
+    // that they are still asked. The guided set-up does the same when its step ends.
+    if (!guided && b.workflows.some((w) => w.config.steps.some((s) => s.type === "send_snapshot"))) {
+      await joinPeriodWorkflows(actor, staffing.filter((m) => !isComputed(m.entry) && m.entry.period === "day" && !m.workflow && m.submitters.length > 0).map((m) => done.metrics.get(m.plan)!.id));
+    }
     await guided?.record.staffed(staffing.map((m) => done.metrics.get(m.plan)!.id));
     if (done.metrics.size < b.metrics.length) {
       await record!.keep(done.messages);

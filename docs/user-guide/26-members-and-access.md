@@ -78,7 +78,7 @@ Owners also see **Workspace Export**, **Import a Workspace** and Plan settings. 
 
 ### Guests
 
-A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone". **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Theme's Version history is not open to them.
+A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone". On a dashboard, **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in); a Metric does not offer it to them, and search finds only themselves. A Theme's Version history is not open to them.
 
 A Guest's lists show no buttons for what they cannot do (no **New metric**, **Paste values**, **New deck** or **Create dashboard**). An empty list says "Nothing has been shared with you yet" and "Ask whoever invited you."
 
@@ -175,6 +175,8 @@ Only an Owner of a fund on the Portfolio Plan sees **Anonymous views** here (or 
 4. Click a row to open the thing.
 
 A row names what the thing is, who owns it, who it is shared with ("Only the owner", "3 people", "View Link") and when it last changed. A dashboard with no change on record says when it was created. A Finding with no title is named by its first written words, such as its headline or kicker, without filling Placeholders; only one with no written words reads **Untitled**. If you do not see every Metric in a Finding, only its title is used, as its words are hidden on the dashboard too. Its Findings, Snapshots and View Links sit under it: the first two show, the rest open with a line such as "3 more: 2 Snapshots, 1 Finding". Search also looks in the names of these parts, and a part that matches brings its row with it. A part opens its own page. Each row and part has a plain icon for its kind, and the kind's name as a small coloured label (Dashboard blue, Deck violet, Deck Template grey, Finding amber, Snapshot teal, View Link plum). The word says the kind, so the colour is never needed to tell them apart. Rows are newest change first, 50 to a page.
+
+Owners and Admins tick dashboards and decks and click **Archive** (with **Undo**) or **Bring back**; a "Private items" line does the same for all of one person's. Only an Owner archives an Owner's. An archived one stays here, marked **Archived**, and leaves lists, pickers, search and Home; its address and View Links still work. An archived dashboard takes no Snapshot by itself and no Workflow sends one of it. When all of a person's things are archived, they get one message with the number and a link to Content. **Everything of one person** lists the others who own something. A Member brings back their own.
 
 ### Who sees what in Content
 

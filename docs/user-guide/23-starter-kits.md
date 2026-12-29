@@ -98,7 +98,7 @@ Some Starter Kits end with steps you do outside Ziffr, such as adding a workflow
 
 1. Open the link, which is written out in full and opens only when you click it.
 2. Use **Copy** for a text to paste elsewhere. Ziffr never runs or sends it.
-3. Where the Starter Kit gets numbers from a system, an Owner or Admin can press **Create my Feed Key**. It makes one Feed and key with your own permission, and shows the key once in a field of its own. The key is not saved in the Starter Kit. There is one such Feed per installed Starter Kit: opening the step again names the Feed instead of making another. If you no longer have it, make a new one under **Connections → Coming in → Feeds**.
+3. Where the Starter Kit gets numbers from a system, an Owner or Admin can press **Create my Feed Key**. It makes one Feed and key with your own permission, and shows the key once in a field of its own. The key is not saved in the Starter Kit. There is one such Feed per installed Starter Kit: opening the step again names the Feed instead of making another. If you no longer have it, make a new one under **Connections → Coming in → Feeds**. Where a Metric was waiting for someone to provide it, connecting a Feed can put it on the Starter Kit's Workflow. Ziffr then names the Workflow, and the Approvers there can see the Metric's values. A Feed proposal says so before you confirm.
 
 Ziffr fills in your Workspace's name and the address numbers are sent to. The preview shows these steps before anything is installed, and names any web address in a text to copy that is not your own Ziffr. On a dashboard, an empty view of a Metric this Feed fills reads **Waiting for the first run** to Owners and Admins until the first value arrives.
 
@@ -160,6 +160,8 @@ When a newer Ziffr brings a newer version of a Starter Kit you installed, it sho
 ## From the Marketplace
 
 While the Marketplace connection is on, which it is unless an Installation Admin or the server [switched it off](29-installation-settings.md#marketplace), **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
+
+**Flows.** A Starter Kit can bring [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), shown before you add it.
 
 For a partner's Starter Kit you see the tick **Send my name and email address to …** as you add it, so the partner can contact you. It is not ticked for you. A free Starter Kit is added either way. A priced one is added only with the tick, and so is an update that puts a price on a free one. Only your name, email address, which Starter Kit and, for a priced one, the day the trial ends are sent. A Practice Workspace and a Showcase send nothing, so the tick is not there and a priced Starter Kit is added without it. A file you upload and a Kit Offer do not ask. A Starter Kit of several Workspaces shows who published it, whether a moderator looked at it and a link to report it, as a single one does.
 
@@ -264,7 +266,7 @@ To pick each part yourself instead of being asked question by question, use **Ch
 | **Make me the Submitter of their values** | Makes you the Submitter of the Metrics that take values. Sends nothing. Untick it to add people later under **Who submits** |
 | **Values come from the Feed** | When the Workspace has a Feed (only Feeds of this Workspace): that Feed becomes the Submitter, the API Source is turned on and nobody is asked, so a program such as the [Usage Feed](../guides/usage.md) fills them |
 | **Dashboard** | One Dashboard Template, or none. A Slot is filled by the Metric made from its suggested entry; if you do not make that entry, you pick one of your Metrics |
-| **Workflow** | One Workflow Template, or none. Pick its Approvers, who are members. The Metrics that take values follow it. In a Workspace of one you are the Approver |
+| **Workflow** | One Workflow Template, or none. Pick its Approvers, who are members. The Metrics that take values follow it (daily ones do not follow a Workflow that sends a Snapshot, so nobody approves those). In a Workspace of one you are the Approver |
 | **Send the first requests now** | Starts unticked and says how many messages go to whom: one per Metric and Submitter, for the period that ended last. Unticked, the Workflow asks at its next run, [for periods not already overdue](13-workflows.md). For example, "13 messages to you". The result page says how many went out, and names Metrics nothing asks for. A first run sent this way is not asked a second time. Without a Workflow nothing asks by itself: use **Ask me now** on a Metric |
 | **How many Metrics it makes** | For example "Makes 18 Metrics: 20 of 50 left in the Small plan afterwards." Over the plan but within its room, it says by how many and that the 14 days over the limit start. If it does not fit, **Set up** waits: untick entries, archive Metrics or follow **See plans** to [Plan and usage](25-workspace-settings.md#plan-and-usage). Which limit is too small is named, as [below](#when-a-starter-kit-does-not-fit). A limit with no Plan name, such as a trial's 25 or one set by the Installation Admin, is called "the limit" |
 | **Set up** | Makes it all. If anything cannot be made, nothing is made and you are told why |
@@ -440,7 +442,7 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
-3. There, choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
+3. There, if your Starter Kit comes with [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), choose their files under **Automation flows for n8n (optional)**. Ziffr checks them and shows what people will see before they accept. They go with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later. Then choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.

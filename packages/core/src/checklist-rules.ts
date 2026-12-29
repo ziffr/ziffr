@@ -27,6 +27,10 @@ export function workflowPeriod(metrics: Pick<Metric, "period" | "formula" | "arc
   return { ok: true, period: workingPeriod(asOf, spans[0], yearStart), span: spans[0] };
 }
 
+/** Whether a Metric of this period may join a Workflow a Starter Kit made with these steps: a Snapshot covers a week or
+ * longer and waits while periods differ, so daily numbers stay off a Workflow that sends one. */
+export const takesKitPeriod = (steps: { type: string }[], period: Metric["period"]): boolean => period !== "day" || !steps.some((s) => s.type === "send_snapshot");
+
 /** Whether a viewer may read an item's words: its Workflow's owner, anyone it is sent to or given to, and otherwise
  * everyone but a Guest; an item that names a `readGroup` is read by that Group's people only. */
 export function mayReadItem(item: ChecklistItem, viewer: { id: string; role: string; groupIds: number[] }, ownerId: string): boolean {

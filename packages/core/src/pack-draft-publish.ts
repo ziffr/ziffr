@@ -2,7 +2,7 @@
 // the file, the creator's browser hands it to the Marketplace's own window, and the window answers with a Status Key.
 // Visibility: every operation is the draft's creator's alone, and refused in the demo and in a Practice Workspace
 // (publishing is a way out of it), and while the Marketplace connection is off. What leaves: the prepared file, this
-// Installation's address and a nonce, by the person's own browser; afterwards this server sends the Status Key, and
+// Installation's address, a nonce and the automation flows the creator attached, by the person's own browser; afterwards this server sends the Status Key, and
 // nothing else, to the Marketplace's status address. A Status Key comes in once and never goes back to a browser. The
 // Marketplace's answers are untrusted: held to the contract and to the file that was handed over, and display only.
 import { checkHandOverStatus, packSha256, type HandOverStatus } from "@ziffr/pack/marketplace";
@@ -10,9 +10,11 @@ import { HAND_OVER_LIMITS, newToken, packNaming, UNCHOSEN_HANDLE } from "@ziffr/
 import { type Actor, Refused } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
+import { attachedFlows, shownFlows, type ShownFlow } from "./kit-flow-files";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
-import { MADE_FOR_SINCE, NEXT_SINCE } from "@ziffr/pack";
+import { FLOWS_SINCE, MADE_FOR_SINCE, NEXT_SINCE, PACK_FORMAT_9 } from "@ziffr/pack";
+import { flowRef, type CarriedFlow } from "@ziffr/pack/carried-flows";
 import { ANY_SINCE, classificationProblem } from "@ziffr/pack/audience";
 import { PLAIN } from "@ziffr/pack/file-text";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
@@ -74,15 +76,18 @@ function noteOf(typed: unknown): string | undefined {
 /** The file a draft is handed over as. Ziffr sets what the person types nowhere: the id (`unpublished/<name>` before
  * the first publish), the version, the lowest format the content fits and the lowest Ziffr that reads it (never lower
  * than the file already asks for). Everything else stays as it is in the draft, except What's New: only the note typed
- * for this version goes in, so one the draft's file already carries is never sent again, and a first version has none. */
-export function preparedPackFile(draft: Doc, published?: PackPublished, whatsNew?: string): { file: string; id: string; version: string } {
+ * for this version goes in, so one the draft's file already carries is never sent again, and a first version has none.
+ * The same holds for automation flows: the file lists exactly the ones that travel with this Hand-over. */
+export function preparedPackFile(draft: Doc, published?: PackPublished, whatsNew?: string, flows: CarriedFlow[] = []): { file: string; id: string; version: string } {
   const note = published ? noteOf(whatsNew) : undefined;
-  const doc = { ...draft } as Doc & { whatsNew?: string };
+  const doc = { ...draft } as Doc & { whatsNew?: string; flows?: unknown };
   if (note) doc.whatsNew = note;
   else delete doc.whatsNew;
+  if (flows.length) doc.flows = flows.map(flowRef);
+  else delete doc.flows;
   const id = published?.id ?? `${UNCHOSEN_HANDLE}/${slugOf(doc.name)}`;
   const version = nextPackVersion(published, partsOf(doc));
-  for (const [format, since] of FORMATS) {
+  for (const [format, since] of flows.length ? [[PACK_FORMAT_9, FLOWS_SINCE] as const] : FORMATS) {
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
     if (doc.audience?.any && versionBelow(least, ANY_SINCE)) least = ANY_SINCE;
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
@@ -123,12 +128,26 @@ export async function packWasPublished(actor: Actor, id: string): Promise<boolea
   return (await readPublishing(actor, id)).publishing.published !== undefined;
 }
 
-/** What the browser submits: the Marketplace's address for the form, the file and a fresh nonce. */
-export type PackHandOver = { address: string; file: string; nonce: string; id: string; version: string };
+/** What the browser submits: the Marketplace's address for the form, the file, a fresh nonce and the attached flows
+ * as the file lists them (the creator's own files, back to the creator only). */
+export type PackHandOver = { address: string; file: string; nonce: string; id: string; version: string; flows: CarriedFlow[] };
+
+/** What the creator is shown of the flows `{"name.json": text}` they attach to their own draft, before anything
+ * leaves. Refused as the publish itself would refuse them; nothing is kept. */
+export async function checkPackFlows(actor: Actor, id: string, flows: unknown): Promise<ShownFlow[]> {
+  await assertMayPublish(actor);
+  await readPackDraft(actor, id);
+  return shownFlows(await refusedFlows(flows));
+}
+
+const refusedFlows = (input: unknown) => attachedFlows(input).catch((e: unknown) => {
+  throw new Refused(e instanceof Error ? e.message : "The flows cannot be read.");
+});
 
 /** Prepares one Hand-over of the actor's own draft: refused while the draft has problems. Each one is written to the
- * Audit Log before the file leaves the server. */
-export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: string): Promise<PackHandOver> {
+ * Audit Log before the file leaves the server. `flows` are the automation flows to publish with it, `{"name.json": text}`,
+ * untrusted; they are not kept in the draft. */
+export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: string, flows?: unknown): Promise<PackHandOver> {
   const address = await assertMayPublish(actor);
   // A version published since it was last asked decides the next one. A Marketplace that cannot be asked stops nothing:
   // its own checks refuse a version it already holds.
@@ -144,14 +163,15 @@ export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: s
   // Whom it is for is answered before anything leaves (spec 0140); installing an older file never asks this.
   const unanswered = classificationProblem(doc.audience);
   if (unanswered) throw new Refused(unanswered);
-  const { file, id: packId, version } = preparedPackFile(doc, publishing.published, whatsNew);
+  const carried = (await refusedFlows(flows)).map(({ file, text }) => ({ file, text }));
+  const { file, id: packId, version } = preparedPackFile(doc, publishing.published, whatsNew, carried);
   const checked = checkPack(file);
   if (!checked.ok) throw new Refused(`This draft cannot be published as it is. ${checked.problems[0].path}: ${checked.problems[0].message}`);
   if (Buffer.byteLength(file, "utf8") > HAND_OVER_LIMITS.fileBytes) throw new Refused("This Starter Kit is larger than the Marketplace takes.");
-  await auditOrRefuse(actor, { kind: "pack.handed_over", object: { type: "pack", id: packId, name: doc.name }, details: { version, marketplace: address.origin } });
+  await auditOrRefuse(actor, { kind: "pack.handed_over", object: { type: "pack", id: packId, name: doc.name }, details: { version, marketplace: address.origin, ...(carried.length ? { flows: carried.length } : {}) } });
   const nonce = newToken();
   await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, pending: { nonce, file } } }));
-  return { address: address.href, file, nonce, id: packId, version };
+  return { address: address.href, file, nonce, id: packId, version, flows: carried };
 }
 
 /** Keeps the Status Key the Marketplace's window gave for the Hand-over with this nonce, which this draft prepared.

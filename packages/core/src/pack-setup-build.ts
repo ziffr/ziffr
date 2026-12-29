@@ -26,7 +26,8 @@ import { addingTo, additionsFor, NO_ADDITIONS, type Additions, type AddingTo } f
 import { entryInputs, entryTotal, isComputed, orderTotals } from "./pack-setup-totals";
 import { whyNot, type PersonKind, type Place } from "./pack-setup-who";
 import { START_PROVIDERS_MAX } from "./pack-start-steps";
-import type { Metric, ShareRole, WorkflowConfig, WorkflowStep, WorkflowTemplateBody } from "./types";
+import { takesKitPeriod } from "./checklist-rules";
+import type { Metric, Period, ShareRole, WorkflowConfig, WorkflowStep, WorkflowTemplateBody } from "./types";
 
 /** A Dashboard Template to make, with the Metrics picked for the Slots no entry fills, by Slot. */
 export type PackDashboardPick = { key: string; name?: string; fills?: (number[] | null)[] };
@@ -415,7 +416,10 @@ function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkf
   const byPlace = new Map<string, PlannedMetric>();
   const perOf = (key: string) => f.places.metrics.get(key)?.per;
   const at = (key: string, line: BuiltLine | null) => `${key} ${line ? f.lines.indexOf(line) : ""}`;
-  const flowFor = (line: BuiltLine | null) => (line && workflows.find((w) => w.line === line)) || workflows.find((w) => !w.line) || null;
+  const flowFor = (line: BuiltLine | null, period: Period) => {
+    const flow = (line && workflows.find((w) => w.line === line)) || workflows.find((w) => !w.line) || null;
+    return flow && takesKitPeriod(flow.config.steps, period) ? flow : null;
+  };
   // Adding a line makes nothing outside it: the Metrics made before stand for their entries.
   for (const entry of to ? entries.filter((e) => perOf(e.pack_key) === undefined) : []) {
     const m = to!.given.get(entry.pack_key);
@@ -438,7 +442,7 @@ function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkf
         // Someone else's Stand-in all the same.
         if (submitters.length === 1) standIn = null;
       }
-      const laid: PlannedMetric = { plan: -(metrics.length + 1), entry, line, name, submitters, standIn, workflow: plain ? flowFor(line) : null, elsewhere, left };
+      const laid: PlannedMetric = { plan: -(metrics.length + 1), entry, line, name, submitters, standIn, workflow: plain ? flowFor(line, entry.period as Period) : null, elsewhere, left };
       const m = guided && plain ? guidedMetric(laid) : laid;
       metrics.push(m);
       byPlace.set(at(entry.pack_key, line), m);

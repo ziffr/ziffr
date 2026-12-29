@@ -8,6 +8,7 @@
 // every id again.
 import { PLAIN, textPasses } from "@ziffr/pack/file-text";
 import type { PackAskEvery } from "@ziffr/pack/set-up";
+import { DAILY_NOT_APPROVED } from "./pack-join-words";
 import { askFits, needsRole, START_PROVIDERS_MAX, startSelection, startSteps, type StartChoices, type StartDeclarations, type StartMetric, type StartPerson, type StartRoom, type StartSlot, type StartStep, type StartWorkflow } from "./pack-start-steps";
 import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { whyNot, type PersonKind, type Place } from "./pack-setup-who";
@@ -376,6 +377,8 @@ export function planStart(d: StartDeclarations, room: StartRoom, choices: StartC
     return mine.length ? [{ person: ref, metrics: mine }] : [];
   });
   plannedShares(p, metrics);
+  const approved = plan.workflows.some((w) => w.approvers.length && selection.workflows.some((x) => x.key === w.key && x.sendsSnapshot));
+  if (approved && metrics.some((m) => m.entry.period === "day" && m.entry.takesValues)) plan.notes.push(DAILY_NOT_APPROVED);
   plannedTargets(p, choices.numbers ?? []);
   if (room.trial && plan.invite.length > room.trial.places) plan.notes.push(`Your trial has ${room.trial.places === 1 ? "1 place" : `${room.trial.places} places`} for people: ${room.trial.places} of these ${plan.invite.length} can be invited.`);
   plan.people = [...p.people.values()];

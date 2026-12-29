@@ -77,6 +77,8 @@ The report lists the items sent, Ziffr's result for each, the periods that had n
 - **One failure stops nothing else.** A fetch that throws is reported and the rest are sent. The command exits with 1 when a fetch failed or Ziffr refused a value, so your scheduler notices.
 - **Your secrets stay with you.** Only values and Breakdowns (and the notes you return) go to Ziffr. Keep the other system's credentials in the environment where the Feed runs.
 
+A source may also set `settle: n`, for figures that are not final at once: the current period and the n − 1 before it are then neither fetched nor sent. The newest settled periods (`lookBack`, 3 unless set) are filled where they are empty, even without `--backfill`. A period that has a value is never fetched again.
+
 ## Limits
 
 | Limit | Amount (counted over all of a Feed's keys) |

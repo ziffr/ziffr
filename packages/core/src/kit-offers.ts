@@ -5,6 +5,7 @@ import { installSolution, isSolutionFile, previewSolution, type SolutionChoices,
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
+import { forgetPackFlows } from "./pack-flows";
 import { assertManages, installPackReport, previewPack, type PackPreview } from "./packs";
 import { readPackUpdate, updatePack, type UpdatePlan } from "./pack-updates";
 
@@ -105,6 +106,8 @@ export async function acceptKitOffer(actor: Actor, offerId: unknown, confirmed: 
   }
   await db().from("kit_offers").update({ file: null }).eq("id", offer.id);
   await audit(actor, { kind: "kit_offer.accepted", object: { type: "pack", id: offer.id, name: offer.name }, details: { pack: offer.pack_id, version: offer.version, key: senderName(offer) } });
+  // The offer's flows now count, not those an earlier install from the Marketplace kept.
+  await forgetPackFlows(actor, offer.pack_id);
   return { installId: id };
 }
 

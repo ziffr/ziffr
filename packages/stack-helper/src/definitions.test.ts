@@ -105,7 +105,8 @@ async function ziffr(data: Record<string, unknown>, written: string[], bodies: s
     req.on("data", (c) => (body += c)).on("end", () => body && bodies.push(`${req.method} ${(req.url ?? "").replace("/api/v1", "")} ${body}`));
     if (req.method !== "GET") written.push(`${req.method} ${path}`);
     res.setHeader("content-type", "application/json");
-    const found = data[path];
+    // A key with its query wins: one endpoint answers per widget.
+    const found = data[(req.url ?? "").replace("/api/v1", "")] ?? data[path];
     if (found === 404) res.statusCode = 404;
     res.end(JSON.stringify(found === 404 ? { error: "not found" } : found ?? { items: [], next_cursor: null }));
   });
@@ -265,5 +266,86 @@ describe("what a move must not do", () => {
     keepSafeguards({}, { polarity: "higher" }, patch, "m", notes, true);
     expect(patch).toEqual({});
     expect(notes[0]!.why).toContain("direction");
+  });
+});
+
+describe("Widget settings and Templates", () => {
+  const metric = (slug: string) => ({ slug, name: "Revenue", workflow: null, formula: null, kind: "number", tags: [], sources: [], derived: false });
+  const widget = (id: number, view: string, metrics: string[], x = 0) => ({ id, view, title: null, metrics, x, y: 0, w: 4, h: 4 });
+  const side = (slug: string, widgets: ReturnType<typeof widget>[], settings: unknown[], more: Record<string, unknown> = {}) => Object.fromEntries([
+    ["/themes", { themes: [] }], ["/view-designs", { view_designs: [] }], ["/metrics", { items: [metric(slug)], next_cursor: null }], [`/metrics/${slug}`, metric(slug)],
+    ["/dashboards", { items: [{ id: "d", name: "Board" }], next_cursor: null }], ["/dashboards/d", { id: "d", name: "Board", widgets }],
+    ...widgets.map((w, i) => [`/dashboards/d/widget-settings?widget=${w.id}`, settings[i]]),
+    ...Object.entries(more),
+  ]);
+  const run = async (source: object, dest: object) => {
+    const written: string[] = [];
+    const bodies: string[] = [];
+    const [from, to] = [await ziffr(source as never, []), await ziffr(dest as never, written, bodies)];
+    const folder = mkdtempSync(join(tmpdir(), "defs-"));
+    const settings = { home: folder, folder, targets: new Map([["dev", { name: "dev", ziffrUrl: from, ziffrApiKey: "a" }], ["live", { name: "live", ziffrUrl: to, ziffrApiKey: "b" }]]) };
+    const asked: Question[] = [];
+    const answer = await applyDefinitions({ settings, ask: async (q) => (asked.push(q), true) }, "dev", "live");
+    const sent = (start: string) => bodies.filter((b) => b.startsWith(start)).map((b) => JSON.parse(b.slice(b.indexOf("{"))));
+    return { answer, text: asked[0]?.lines.join("\n") ?? "", written: written.filter((w) => !w.includes("/setups/check")), sent, notes: JSON.stringify(answer.not_written) };
+  };
+
+  it("adds a widget with its settings and the destination's Metric, and names what stays in Ziffr", async () => {
+    const source = side("rev", [widget(1, "number", ["rev"]), widget(2, "story", ["rev"], 4)], [{ settings: { window: 6, showTarget: true }, leftOut: ["sectionWords"] }, { settings: {}, leftOut: ["panels"] }]);
+    const out = await run(source, side("sales", [], [], { "/dashboards/d/widget-settings": { id: 9 } }));
+    expect(out.sent("POST /dashboards/d/widget-settings")).toEqual([{ view: "number", metrics: ["sales"], settings: { window: 6, showTarget: true } }]);
+    expect(out.written).toContain("PATCH /dashboards/d/widgets/9");
+    expect(out.notes).toContain("not moved: sectionWords");
+    expect(out.notes).toContain("it is not made there");
+  });
+
+  it("changes only the settings that differ, and removes the ones that went away", async () => {
+    const source = side("rev", [widget(1, "number", ["rev"])], [{ settings: { window: 6 }, leftOut: [] }]);
+    const out = await run(source, side("rev", [widget(5, "number", ["rev"])], [{ settings: { window: 12, rows: 3 }, leftOut: [] }]));
+    expect(out.sent("POST /dashboards/d/widget-settings")).toEqual([{ widget: 5, settings: { window: 6, rows: null } }]);
+  });
+
+  it("does not overwrite settings of a widget whose settings cannot be read there", async () => {
+    const source = side("rev", [widget(1, "number", ["rev"])], [{ settings: { window: 6 }, leftOut: [] }]);
+    const out = await run(source, side("rev", [widget(5, "number", ["rev"])], [404]));
+    expect(out.written).toEqual([]);
+  });
+
+  const list = (...items: object[]) => ({ items });
+  const entry = (id: number, kind: string, name: string, mine = true) => ({ id, kind, name, mine });
+  const file = (n: number) => ({ format: "f", name: "T", n });
+
+  it("adds and changes Templates, and tells what a file does not carry", async () => {
+    const source = side("rev", [], [], {
+      "/templates/files": list(entry(1, "dashboard", "Board"), entry(2, "deck", "Deck")),
+      "/templates/files/1": { file: file(1), leftOut: ["Its Fonts."] },
+      "/templates/files/2": { file: file(2), leftOut: [] },
+      "/workflow-templates/files": list(entry(3, "workflow", "Flow")),
+      "/workflow-templates/files/3": { file: file(3), leftOut: [] },
+    });
+    const out = await run(source, side("rev", [], [], { "/templates/files": list(entry(7, "deck", "deck")), "/templates/files/7": { file: file(0), leftOut: ["Its Theme: x"] } }));
+    expect(out.written).toEqual(["POST /templates/files", "POST /templates/files", "POST /workflow-templates/files"]);
+    expect(out.text).toContain("changed: deck template Deck");
+    expect(out.text).toContain("Not in its file, so not moved: Its Fonts.");
+  });
+
+  it("never adds a second Template of another person's name, nor takes pictures away from one", async () => {
+    const source = side("rev", [], [], {
+      "/templates/files": list(entry(1, "widget", "Theirs"), entry(2, "deck", "Deck"), entry(4, "widget", "Closed")),
+      "/templates/files/1": { file: file(1), leftOut: [] },
+      "/templates/files/2": { file: file(2), leftOut: [] },
+      "/templates/files/4": 404,
+    });
+    const dest = side("rev", [], [], {
+      "/templates/files": list(entry(7, "widget", "Theirs", false), entry(8, "deck", "Deck")),
+      "/templates/files/7": { file: file(9), leftOut: [] },
+      "/templates/files/8": { file: file(9), leftOut: ["Pictures, drawings and other shapes a template file cannot hold."] },
+    });
+    const out = await run(source, dest);
+    expect(out.written).toEqual([]);
+    const answer = JSON.stringify(out.answer);
+    expect(answer).toContain("someone else's");
+    expect(answer).toContain("writing would take it away");
+    expect(answer).toContain("could not be read on the source");
   });
 });

@@ -11,6 +11,7 @@ import { handOverMetric } from "./metric-owner";
 import { readOfferedMetrics } from "./offered-metrics";
 import { metricDeletionWords } from "./metric-delete";
 import { endLostOffers, listOfferTargets, listOffersOfMetric, makeOffer, withdrawOffer } from "./offers";
+import { whoCanSee } from "./sharing";
 import { forgetWorkspaceKey } from "./workspace-keys";
 import { auditRowsOf, opened, organisationIdOf, workspace } from "./test/db-fixtures";
 
@@ -70,6 +71,16 @@ async function setup() {
     read: async (metric: number) => (await readOfferedMetrics({ personId: reader, workspaceId: t1, role: "member" }, [metric], "member"))[metric] ?? null,
   };
 }
+
+describe("who has access, for an offered Metric", () => {
+  it("names the target Workspace and nobody in it", async () => {
+    const s = await setup();
+    await makeOffer(s.ownerActor, { metricId: s.m1.id, targetWorkspaceId: s.t1 });
+    const seen = await whoCanSee(s.ownerActor, "metric", s.m1.id);
+    expect(seen.offeredTo).toEqual(["Company"]);
+    expect(seen.people.map((p) => p.person)).not.toContain(s.reader);
+  });
+});
 
 describe("makeOffer: who may", () => {
   it("lets the Metric Owner offer, with the switch for going beyond members off, and records it in both logs", async () => {

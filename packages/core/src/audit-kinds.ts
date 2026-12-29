@@ -128,6 +128,8 @@ export const AUDIT_KINDS = {
   "dashboard.auto_snapshots_set": "changed the automatic Snapshots of the dashboard",
   "content.handed_over": "handed over a dashboard or deck",
   "content.view_links_created": "made View Links from Content",
+  "content.archived": "archived a dashboard or deck",
+  "content.unarchived": "brought back a dashboard or deck",
   "content.deleted": "deleted a deck or deck template from Content",
   "metric.created": "created the Metric",
   "metrics.created_from_file": "made Metrics from a Metric File",

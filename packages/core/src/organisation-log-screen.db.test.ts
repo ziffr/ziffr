@@ -116,6 +116,14 @@ describe("organisationLog", () => {
     expect(e.text).toContain("a former person");
   });
 
+  it("words a change of Plan, a coming one and a withdrawn one", () => {
+    const say = (more: object) => wordOrganisationLogLine({ kind: "Plan changed", actor: null, subject: null, workspace: null, ...more });
+    expect(say({ plan: "Team", paid: true })).toBe("The Plan is now Team.");
+    expect(say({ comingPlan: "Team", comingOn: "3 March 2027" })).toBe("The Plan changes to Team on 3 March 2027.");
+    expect(say({ comingOn: "3 March 2027" })).toBe("The Plan ends on 3 March 2027.");
+    expect(say({ withdrawn: true })).toBe("The coming change of the Plan was withdrawn.");
+  });
+
   it("words every kind", () => {
     for (const kind of ORGANISATION_LOG_KINDS) expect(wordOrganisationLogLine({ kind, actor: "Anna", subject: "Ben", workspace: null })).toMatch(/\.$/);
   });
