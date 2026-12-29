@@ -26,7 +26,7 @@ import { opened, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { visibleMetricIdsFrom } from "@ziffr/core/visibility";
 import { getMetrics } from "@ziffr/core/workspace-data";
 import { addItem, createHierarchy, getHierarchy, moveItem, previewHierarchy } from "./hierarchies";
-import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, listRemovedNumbers, removeItemAccess, removeNumber, restoreNumber } from "./numbers";
+import { attachNumber, editNumber, giveItemAccess, listItemAccess, listNumbers, listRemovedNumbers, removeItemAccess, removeNumber, restoreNumber, setTellLeads } from "./numbers";
 
 vi.mock("@ziffr/core/combined-switch", () => ({ combinedPromptsOn: () => true }));
 
@@ -405,5 +405,30 @@ describe("changing and removing a number", () => {
     await removeNumber(owner, input);
     await attachNumber(owner, { hierarchyId: hierarchy, name: "Turnover", rule: "own" });
     await expect(restoreNumber(owner, input)).rejects.toThrow("already a number");
+  });
+
+  it("leaves the message to leads off after a removal, a restore and a change to or from an own figure", async () => {
+    const { id: numberId } = await attachNumber(owner, { hierarchyId: hierarchy, name: "Leads message", rule: "added_up" });
+    const at = { hierarchyId: hierarchy, numberId };
+    const row = async () => (await db().from("hierarchy_numbers").select("tell_leads").eq("id", numberId).single().throwOnError()).data!.tell_leads;
+    const on = () => db().from("hierarchy_numbers").update({ tell_leads: true }).eq("id", numberId).throwOnError();
+    const edit = (rule: string) => editNumber(owner, { ...at, name: "Leads message", rule, unit: "", period: "month" });
+
+    await setTellLeads(owner, { ...at, on: true });
+    await edit("added_up");
+    expect(await row()).toBe(true);
+    await edit("own");
+    expect(await row()).toBe(false);
+    // A number stored with it on while its figure is its own stays off when added up again.
+    await on();
+    await edit("added_up");
+    expect(await row()).toBe(false);
+    await on();
+    await removeNumber(owner, at);
+    expect(await row()).toBe(false);
+    await on();
+    await restoreNumber(owner, at);
+    expect(await row()).toBe(false);
+    await removeNumber(owner, at);
   });
 });
