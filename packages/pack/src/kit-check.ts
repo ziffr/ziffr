@@ -51,6 +51,10 @@ const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
 const URL_RUN = /https?:[\\/]*[^\s"'`?#{}]*/gi;
+// An expression that only reads a value held elsewhere.
+const PURE_REF = new RegExp(String.raw`^\s*${REF}\s*$`);
+// The same settings in a JSON text too broken or too filled with expressions to parse.
+const ADDRESS_IN_TEXT = /"ziffr(?:base)?(?:url|address)"\s*:\s*"((?:[^"\\]|\\.){0,2000})"/gi;
 // Longer than any real host: not worth parsing, and not Ziffr's.
 const LONGEST_HOST = 300;
 // A Settings value named for Ziffr's address.
@@ -76,12 +80,18 @@ function parsed(address: string): URL | null {
 /** Whether a text calls Ziffr's API on a written host that is not ziffr.net. The text is untrusted: one pass cuts out
  * the addresses, and each is then parsed. A value that is one address also loses its tabs and line breaks, as the call does. */
 function callsOwnZiffr(text: string): boolean {
-  const read = /^=?https?:[^ ]*$/i.test(text) ? text.replace(/[\t\r\n]/g, "") : text;
+  // Read as written, and without tabs and line breaks, which a call drops.
+  const bare = text.replace(/[\t\r\n]/g, "");
+  return (bare === text ? [text] : [text, bare]).some(callsOwnZiffrIn);
+}
+
+function callsOwnZiffrIn(read: string): boolean {
   return [...read.matchAll(URL_RUN)].some(([run]) => {
     const long = run.replace(/^https?:[\\/]*/i, "").split(/[\\/]/)[0]!.length > LONGEST_HOST;
-    const url = long ? null : parsed(run);
-    if (!long && (!url || isZiffrNet(url.hostname))) return false;
-    const path = (url ? url.pathname : run).replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).toLowerCase().replace(/[\\/]+/g, "/");
+    if (long) return true;
+    const url = parsed(run);
+    if (!url || isZiffrNet(url.hostname)) return false;
+    const path = url.pathname.replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).toLowerCase().replace(/[\\/]+/g, "/");
     for (let at = path.indexOf("/api/v1"); at >= 0; at = path.indexOf("/api/v1", at + 1)) {
       const after = path.slice(at + "/api/v1".length, at + "/api/v1".length + 40);
       if (/[\w.-]/.test(after.charAt(0))) continue;
@@ -100,7 +110,8 @@ function foreignAddress(value: string): boolean {
   const head = written.split("{{")[0]!;
   // An address quoted inside an expression is written just as much.
   if (head !== written && [...written.matchAll(URL_RUN)].some(([run]) => !isZiffrNet(parsed(run)?.hostname ?? "ziffr.net"))) return true;
-  if (/^(?:https?:[\\/]*)?$/i.test(head)) return false;
+  // The whole host worked out: only a value read from elsewhere, with nothing written into the expression.
+  if (/^(?:https?:[\\/]*)?$/i.test(head)) return [...written.matchAll(/\{\{(.*?)\}\}/g)].some(([, inside]) => !PURE_REF.test(inside!));
   if (head !== written && !/[\\/?#]/.test(head.replace(/^https?:[\\/]*/i, ""))) return true;
   if (head.length > LONGEST_HOST) return true;
   const url = parsed(/^https?:/i.test(head) ? head : `https://${head}`);
@@ -116,6 +127,7 @@ function holdsOwnAddress(node: unknown): boolean {
     if (key === "jsonOutput" && typeof value === "string") {
       const inner = parseJson(value.replace(/^=/, ""), { maxBytes: KIT_LIMITS.flowBytes, maxDepth: KIT_LIMITS.flowDepth });
       if (inner.ok) value = inner.value;
+      else found ||= [...value.matchAll(ADDRESS_IN_TEXT)].some((m) => foreignAddress(m[1]!));
     }
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const o = value as Record<string, unknown>;

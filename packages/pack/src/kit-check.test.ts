@@ -153,7 +153,7 @@ describe("the kit check", () => {
     expect(refused({ assignments: { assignments: [pair] } })).toContain("Ziffr address written into it");
   });
 
-  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}"])("refuses a setting that still names another host: %s", (value) => {
+  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}", "={{ 'ziffr.acme' + '.dev' }}"])("refuses a setting that still names another host: %s", (value) => {
     expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).toContain("Ziffr address written into it");
   });
 
@@ -167,6 +167,10 @@ describe("the kit check", () => {
 
   it("reads an address setting inside a Set node's JSON", () => {
     expect(refused({ jsonOutput: JSON.stringify({ ziffrUrl: "https://ziffr.acme.dev" }) })).toContain("Ziffr address written into it");
+  });
+
+  it("reads an address setting in JSON that does not parse", () => {
+    expect(refused({ jsonOutput: '={ "n": {{ $json.n }}, "ziffrUrl": "https://ziffr.acme.dev" }' })).toContain("Ziffr address written into it");
   });
 
   it("finds an IP address at the end of a sentence", () => {
