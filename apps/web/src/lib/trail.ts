@@ -10,6 +10,7 @@ const WORDS: Record<string, string> = {
   new: "New metric",
   "from-file": "From a file",
   "from-starter-kit": "From a Starter Kit",
+  "connect-github": "Connect GitHub",
   "starter-kits": "Starter Kits",
   "your-webhooks": "Your webhooks",
   "own-powerpoint": "Own PowerPoint",
