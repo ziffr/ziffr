@@ -411,7 +411,7 @@ If `update.sh` says the signature is not Ziffr's after the signing key was chang
 
 ### Signing releases (maintainers)
 
-GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository secret `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While that file or the secret is missing, releases are not signed and their scripts check nothing.
+GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While that file or the secret is missing, releases are not signed and their scripts check nothing.
 
 ## Backups
 

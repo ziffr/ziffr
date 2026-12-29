@@ -286,7 +286,7 @@ jobs:
           VERSION: ${{ needs.tag.outputs.version }}
           ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
           # Without a signer the scripts must not carry the public key: they would refuse the unsigned release.
-          SIGNING: ${{ secrets.ZIFFR_SIGNER_URL != '' }}
+          SIGNING: ${{ vars.ZIFFR_SIGNER_URL != '' }}
         run: |
           signers=none
           [ "$SIGNING" != true ] || signers=docker/release-signers
@@ -319,10 +319,10 @@ jobs:
         env:
           JSON: ${{ needs.files.outputs.json }}
           VERSION: ${{ needs.tag.outputs.version }}
-          SIGNER_URL: ${{ secrets.ZIFFR_SIGNER_URL }}
+          SIGNER_URL: ${{ vars.ZIFFR_SIGNER_URL }}
         run: |
           if [ -z "$JSON" ]; then
-            echo "::warning::This release is not signed: docker/release-signers or the secret ZIFFR_SIGNER_URL is missing."
+            echo "::warning::This release is not signed: docker/release-signers or the variable ZIFFR_SIGNER_URL is missing."
             exit 0
           fi
           case "$SIGNER_URL" in https://*) ;; *) echo "ZIFFR_SIGNER_URL is not an https address." >&2; exit 1 ;; esac
@@ -365,7 +365,7 @@ jobs:
           SIGNED_JSON: ${{ needs.files.outputs.json }}
           ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
           SIG: ${{ needs.sign.outputs.sig }}
-          SIGNING: ${{ secrets.ZIFFR_SIGNER_URL != '' }}
+          SIGNING: ${{ vars.ZIFFR_SIGNER_URL != '' }}
         run: |
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           signers=none
