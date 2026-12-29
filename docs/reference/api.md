@@ -5637,7 +5637,7 @@ The decks Ziffr made that the key's creator may open.
 
 `POST /decks` · scope `decks:write`
 
-Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belongs to the key's creator alone.
+Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belongs to the key's creator alone. From a dashboard, widget or Snapshot it also needs `dashboards:read`; from a deck or Deck Template, `metrics:read`. No key mails a deck a key made or changed until its person saves it in Ziffr.
 
 **Body** (JSON)
 
@@ -5666,7 +5666,7 @@ Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belon
 
 `GET /decks/{id}/definition` · scope `decks:write`
 
-The design and the slides as a change names them, for the deck's owner and editors.
+The design and the slides as a change names them, for the deck's owner and editors. Also needs `decks:read`.
 
 **Parameters**
 
@@ -5706,7 +5706,7 @@ The design and the slides as a change names them, for the deck's owner and edito
 
 `PATCH /decks/{id}` · scope `decks:write`
 
-One kind of change a call. A deck others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is refused to an assistant; a program's key also needs `shares:write`.
+One kind of change a call. Adding a Widget or Snapshot also needs `dashboards:read`, switching a slide's notes on `metrics:read`. A changed deck is mailed by no key until its person saves it in Ziffr. A deck others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is refused to an assistant; a program's key also needs `shares:write`.
 
 **Parameters**
 
