@@ -1,20 +1,17 @@
 // Streams a Workspace Export as a download (GLOSSARY: Workspace Export): shared by the Export page and the page of a
-// Closed Workspace. The core checks who asks and when they signed in, and records it; nothing is cached or stored.
+// Closed Workspace. The core checks who asks and records it; nothing is cached or stored.
 import { Forbidden, type Actor } from "@ziffr/core/actor";
-import { exportWorkspace, SignInTooOld, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem, type ExportSelection } from "@ziffr/core/workspace-export";
-import { SITE_URL } from "@/lib/sign-in";
-import { sessionStartedAt } from "@/lib/session-start";
+import { exportWorkspace, WorkspaceExportBusy, WorkspaceExportLimit, WorkspaceExportProblem, type ExportSelection } from "@ziffr/core/workspace-export";
 
 /** Headers of every answer of a download route. */
 export const NO_STORE = { "cache-control": "no-store, private" };
 
-/** The file as a response. `back` is the page a person who signed in too long ago is sent to. */
-export async function exportResponse(req: Request, actor: Actor, back: string, selection?: ExportSelection): Promise<Response> {
+/** The file as a response. */
+export async function exportResponse(req: Request, actor: Actor, selection?: ExportSelection): Promise<Response> {
   let file: Awaited<ReturnType<typeof exportWorkspace>>;
   try {
-    file = await exportWorkspace(actor, { sessionStartedAt: await sessionStartedAt(), signal: req.signal, selection });
+    file = await exportWorkspace(actor, { signal: req.signal, selection });
   } catch (e) {
-    if (e instanceof SignInTooOld) return Response.redirect(`${SITE_URL}${back}`, 303);
     if (e instanceof Forbidden) return new Response("Not found", { status: 404, headers: NO_STORE });
     if (e instanceof WorkspaceExportLimit) return new Response(e.message, { status: 429, headers: { ...NO_STORE, "retry-after": "3600", "content-type": "text/plain; charset=utf-8" } });
     throw e;

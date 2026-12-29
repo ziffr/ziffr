@@ -1,5 +1,7 @@
 # 0066 The Installation's panel: Users, Workspaces, Health and an address of its own
 
+> **2026-12-29:** a second factor for Installation Admins was added by spec 0084 and removed again by the owner.
+
 **Status:** done.
 
 ## Problem Statement
