@@ -22,7 +22,7 @@ Make the Feed with **New Feed** at [app.ziffr.net/connectors/coming-in/feeds](ht
 2. In Ziffr the Feed must stay on **State** (the default for a new Feed): Ziffr then keeps the newest figures.
 3. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 4. Make sure the Metrics are **quarterly** (the two of the year yearly), with the unit of your home currency and the in-period aggregation **Last**.
-5. In n8n choose **Workflows, Import from file** and pick `attio-forecast-feed.json`.
+5. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `attio-forecast-feed.json`.
 6. Open the **Settings** node: `homeCurrency`, your time zone, `closeDateAttribute` if you have one, and the attributes of your deals that hold the commit flag and the worst and best case.
 7. Open the **Stages** node and write your won, lost and open stage titles exactly as Attio shows them, emoji included.
 8. In n8n add a credential of the type **Header Auth** named `Attio API Key`: name `Authorization`, value the word `Bearer`, a space and your Attio key. Choose it in **Read stages**, **Read won deals**, **Read lost deals** and **Read open deals**.
