@@ -9,7 +9,7 @@ async function recordRead(people: Parameters<Parameters<typeof test>[2]>[0]["peo
   const { admin } = people;
   await expect(admin.getByRole("cell", { name: month })).toBeVisible();
   await people.shot("read");
-  await admin.getByRole("button", { name: "Record 2 values" }).click();
+  await admin.getByRole("button", { name: "Yes, send these" }).click();
   await expect(admin.getByRole("button", { name: /Paste more/ })).toBeVisible();
 }
 

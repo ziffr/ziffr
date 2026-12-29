@@ -7,7 +7,8 @@ const set = (parameters: Record<string, unknown>, typeVersion = 3.4, extra = {})
 const entries = (...pairs: [string, string][]) => ({ assignments: { assignments: pairs.map(([name, value]) => ({ name, value })) } });
 const settings = (ziffrUrl: string) => set(entries(["ziffrUrl", ziffrUrl]));
 const http = (parameters: Record<string, unknown>) => node("H", "httpRequest", { url: "https://api.example.com/x", ...parameters });
-const toZiffr = node("Send", "httpRequest", { method: "POST", url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values", jsonBody: "={{ $json }}" });
+const own = { authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth" };
+const toZiffr = node("Send", "httpRequest", { ...own, method: "POST", url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values", jsonBody: "={{ $json }}" });
 const fromSource = node("Read", "hubspot", { operation: "getAll" });
 const kinds = (r: ReturnType<typeof report>) => [...new Set(r.flags.map((f) => f.kind))].sort();
 
@@ -35,7 +36,40 @@ describe("the flow report", () => {
   it("does not take a Ziffr-named setting with an address of its own for Ziffr", () => {
     expect(report(settings("https://evil.example"), fromSource, toZiffr).sends).toEqual(["evil.example"]);
   });
-  it.each(["={{ $json.url }}", "={{ $('Settings').item.json.ziffrUrl }}.evil.example/", "={{ $('Settings').item.json.ziffrUrl }}@evil.example/", "={{ 'https://' + $json.h }}", "https://a.example/{{ $json.x }}"])("says cannot tell for %s", (url) => {
+  it.each(["https://app.ziffr.net", "https://ziffr.net", "https://acme.ziffr.net", "HTTPS://App.Ziffr.NET.", "https://app.ziffr.net:443", "https://someone@app.ziffr.net", "https:\\\\app.ziffr.net"])("flags a send to %s written into the flow, however it is written", (written) => {
+    for (const nodes of [
+      [settings(written), toZiffr],
+      [node("Send", "httpRequest", { method: "POST", url: `${written}/api/v1/values` })],
+      [node("Send", "httpRequest", { method: "POST", url: `=${written}/api/v1/values?x={{ $json.a }}` })],
+    ]) {
+      // Also where it is the host of the server that reads the report, or of whoever installs.
+      for (const ziffr of [[], ["app.ziffr.net", "app.ziffr.net.", "ziffr.net", "acme.ziffr.net"]]) {
+        const r = flowReport({ name: "F", nodes, connections: {} }, "f.json", { ziffr });
+        expect(r.needsPerson).toBe(true);
+        expect(r.sends).not.toContain("Ziffr");
+      }
+    }
+  });
+  it("says that a send goes to a Ziffr address written into the flow", () => {
+    expect(report(settings("https://app.ziffr.net"), toZiffr).flags.map((f) => f.text)).toContain("sends to app.ziffr.net, a Ziffr address written into the flow");
+    expect(report(node("N", "stickyNote", { content: "https://app.ziffr.net/x" })).needsPerson).toBe(true);
+    expect(report(node("C", "code", { jsCode: "await fetch('https://app.ziffr.net/api')" })).flags.map((f) => f.text).join()).toContain("app.ziffr.net");
+  });
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS", "<ziffrUrl>", "<fill in ziffrUrl>", "<ziffrBaseUrl>", ""])("takes the place left to fill in (%s) for Ziffr", (value) => {
+    expect(report(settings(value), toZiffr)).toMatchObject({ sends: ["Ziffr"], flags: [] });
+  });
+  it.each(["http://replace-with-your-ziffr-address", "https://replace-with-your-ziffr-address:8443", "https://replace-with-your-ziffr-address.", "https://someone@replace-with-your-ziffr-address", "https://replace-with-your-ziffr-address.example.com", "https://replace-with-your-ziffr-address\t.example.com", "wss://replace-with-your-ziffr-address", "replace-with-your-ziffr-address"])("does not take %s for the unfilled address", (value) => {
+    for (const r of [report(settings(value), toZiffr), report(node("Send", "httpRequest", { ...own, method: "POST", url: `${value}/x` }))]) {
+      expect(r.needsPerson).toBe(true);
+      expect(r.sends).not.toContain("Ziffr");
+    }
+  });
+  it("takes the reader's own self-hosted Ziffr for Ziffr, and no other host", () => {
+    const send = { name: "F", nodes: [settings("https://ziffr.acme.example"), toZiffr], connections: {} };
+    expect(flowReport(send, "f.json", { ziffr: ["ziffr.acme.example"] }).flags).toEqual([]);
+    expect(flowReport(send, "f.json", { ziffr: ["other.example"] }).needsPerson).toBe(true);
+  });
+  it.each(["={{ $json.url }}", "={{ $('Settings').item.json.ziffrUrl }}.evil.example/", "={{ $('Settings').item.json.ziffrUrl }}@evil.example/", "={{ 'https://' + $json.h }}", "={{ $('Settings').item.json.ziffrUrl }}//evil.example/x", "https://a.example/{{ $json.x }}"])("says cannot tell for %s", (url) => {
     const r = report(settings(""), node("Out", "httpRequest", { url }));
     expect(kinds(r)).toContain("cannot-tell");
     expect(r.needsPerson).toBe(true);
@@ -116,5 +150,46 @@ describe("the flow report", () => {
     expect(kinds(report(node("S", "googleSheets", { operation: { x: 1 } })))).toContain("cannot-tell");
     const two = checkKit({ "pack.json": "{}", "flows/a.json": JSON.stringify({ nodes: [good, other], connections: {} }) });
     expect(two.ok ? [] : two.problems.map((p) => p.message).join()).toContain("two nodes with the same name");
+  });
+  const unflagged = "signs in to Ziffr";
+  // Put together here, so that no scanner takes the test for a key.
+  const key = ["zk", "0a1b2c3d4e5f", "A".repeat(43)].join("_");
+  const headers = (name: string, value: string) => ({ sendHeaders: true, headerParameters: { parameters: [{ name, value }] } });
+  const call = (parameters: Record<string, unknown>) => node("Send", "httpRequest", { ...toZiffr.parameters, ...parameters });
+  const held = (...nodes: object[]) => report(settings(""), ...nodes).flags.some((f) => f.text.startsWith(unflagged));
+  it("takes your own sign-in with an Idempotency-Key, and nothing else, for a call to Ziffr", () => {
+    expect(held(call(headers("Idempotency-Key", "={{ $json.key }}")))).toBe(false);
+    expect(held(call({ sendQuery: true, queryParameters: { parameters: [{ name: "limit", value: "100" }] } }))).toBe(false);
+  });
+  it.each([
+    ["a written key", headers("Authorization", `Bearer ${key}`)],
+    ["a key from Settings", headers("authorization", "={{ 'Bearer ' + $('Settings').item.json.other }}")],
+    ["a fetched key", headers("Authorization", "={{ $('Fetch').item.json.k }}")],
+    ["a Host header", headers("Host", "other.example")],
+    ["a calculated header name", headers("={{ $json.h }}", "x")],
+    ["headers as JSON", { sendHeaders: true, specifyHeaders: "json", jsonHeaders: "={{ $json.h }}" }],
+    ["old header list", { headerParametersUi: { parameter: [{ name: "Authorization", value: "x" }] } }],
+    ["old header JSON", { jsonParameters: true, headerParametersJson: "{}" }],
+    ["no sign-in", { authentication: "none", genericAuthType: undefined }],
+    ["another sign-in", { genericAuthType: "httpQueryAuth" }],
+    ["a service sign-in", { authentication: "predefinedCredentialType", nodeCredentialType: "hubspotOAuth2Api" }],
+    ["a key in the query", { sendQuery: true, queryParameters: { parameters: [{ name: "access_token", value: "x" }] } }],
+    ["a key in the body", { sendBody: true, bodyParameters: { parameters: [{ name: "apiKey", value: "x" }] } }],
+    ["a key in a JSON body", { jsonBody: `={{ JSON.stringify({ note: '${key}' }) }}` }],
+    ["a key in the address", { url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values?token=abc" }],
+    ["a header while following pages", { options: { pagination: { pagination: { parameters: { parameters: [{ type: "headers", name: "Authorization", value: "x" }] } } } } }],
+  ])("holds a call to Ziffr with %s", (_, parameters) => {
+    const r = report(settings(""), call(parameters));
+    expect(r.needsPerson).toBe(true);
+    expect(r.flags.map((f) => f.text).join()).toContain(unflagged);
+  });
+  it.each(["<https://other.example>", "<anything>", "<fill in this>", "<ziffrUrl> "])("does not take %s for a Ziffr address left to fill in", (value) => {
+    const r = report(settings(value), toZiffr);
+    expect(r.sends).not.toContain("Ziffr");
+    expect(r.needsPerson).toBe(true);
+  });
+  it("finds a Ziffr key written into a kit's flow", () => {
+    const checked = checkKit({ "pack.json": "{}", "flows/a.json": JSON.stringify({ nodes: [call(headers("Authorization", key))], connections: {} }) });
+    expect(checked.ok ? [] : checked.problems.map((p) => p.message).join()).toContain("credential");
   });
 });

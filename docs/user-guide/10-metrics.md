@@ -147,7 +147,7 @@ Each line has the Metric, its unit, the period, the period's first day, the valu
 
 **On a phone** (under 640 px) each Metric is a card: name, latest value large, change, period and how often. A line appears only when something is off: such as "Too high", **Due today**, "Due 7 Dec" or **Late**. Filters and **Sort** are in a **Filters** sheet; a number on the button counts the filters that are on. The whole card is one tap. **Paste values** is made for a computer; where the phone block is on, a phone says it needs a larger screen.
 
-With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Create from a file** and **Start from a Starter Kit**.
+With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Create from a file**, **Add numbers from Excel** (drop a workbook with a Ziffr tab, see [Adding values](11-adding-values.md#add-your-numbers-from-excel)) and **Start from a Starter Kit**.
 
 **Above the list** you find **Create metric**: **Singular** (a number people report), **Calculated** (worked out from other Metrics) and **Import** (many from a file, for Owners and Admins). On a phone only the icons show. Owners and Admins, and anyone with access to an item, also find **Hierarchies** there (see [Hierarchies](15-hierarchies.md)).
 If your fund has shown your company where it stands among its other companies, a card **Where you stand among peers** sits above the list: your own number, your place in one of four steps and, from 7 companies, a rounded middle. It names no other company and shows none of their numbers; if it cannot be shown safely it says only "Not available". How it is made is in [Offered Metrics](16-offered-metrics.md#where-a-company-stands-without-naming-anyone).
@@ -763,7 +763,7 @@ Put a Rating on a Dashboard as a Goal tile.
 The tile shows the title, Owner, latest Step with a coloured dot (green good end, red the other, orange between; the name is always written), the Scale with the ends named, the first sentence of the latest note and a small trend. It holds one Rating. Number views can't hold a Rating.
 
 - It works on Dashboards, decks and Snapshots. A View Link shows only the Step and its colour, plus the note's first sentence if **Show notes** is ticked.
-- A Snapshot and a frozen View Link keep the Step, label and note as they were when made; only **Delete for good** empties the words there. A View Link with **Show notes** off sends no note, and a Snapshot for an earlier period shows no later note.
+- A Snapshot and a frozen View Link keep the Step and label as they were when made. A Snapshot opened in Ziffr keeps the note too, until **Delete for good** empties it. A View Link to a copy shows the note only while it still stands: remove the note to take its words off a link (correcting it does not change the copy). A View Link with **Show notes** off sends no note, and a Snapshot for an earlier period shows no later note.
 - A Goal tile is left out when a Dashboard is saved as a template.
 
 ## Analyzing a Metric
