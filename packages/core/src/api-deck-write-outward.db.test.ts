@@ -6,10 +6,13 @@ import type { KeyActor } from "./actor";
 import { createDeckWithKey, deckDefinitionWithKey } from "./api-deck-write";
 import { readDeckWithKey } from "./api-decks";
 import { createDerivedMetric } from "./derived-metrics";
+import { recomputeCalculatedMetric } from "./calculated-values";
+import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { makeDeckAgain } from "./deck-write";
+import { makeDeckAgain, makeMadeDeckFromSnapshot } from "./deck-write";
 import { readDeck } from "./deck-read";
 import { assertSeesForCopy } from "./offered-copies";
+import { showSnapshot, takeSnapshot } from "./snapshots";
 import { must, offeredSetup } from "./test/offered-fixtures";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
@@ -54,5 +57,26 @@ describe("decks and numbers closed to programs", () => {
     const stored = (await must(db().from("decks").select("document").eq("id", id).single()))!.document;
     expect(JSON.stringify(stored)).not.toContain(`[${made.id}]`);
     expect((stored as { slides: { metrics: number[] }[] }).slides.flatMap((x) => x.metrics)).not.toContain(made.id);
+  });
+
+  it("cuts such a calculation from a Snapshot slide for a key, and leaves it for the person", async () => {
+    const s = await offeredSetup(cleanups);
+    await s.offer({ allow_calculations: true, beyond_members: false });
+    const made = await createDerivedMetric(s.mine, { name: "Doubled", formula: `{offered:${s.metric.id}} * 2` });
+    await recomputeCalculatedMetric(made.id);
+    const board = await createDashboard(s.mine, "Numbers");
+    await placeWidget(s.mine, board, { type: "spec", template: "number", metricIds: [s.own.id] });
+    await placeWidget(s.mine, board, { type: "spec", template: "number", metricIds: [made.id] });
+    const snap = await takeSnapshot(s.mine, board, { kind: "month", start: "2026-01-01" });
+    await showSnapshot(s.mine, snap);
+    const deck = await makeMadeDeckFromSnapshot(s.mine, snap);
+    const { secret } = await createAccessKey(s.mine, { name: "Assistant", scopes: ["decks:read"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+    const key = (await actorForSecret(secret)) as KeyActor;
+
+    expect(JSON.stringify((await readDeck(s.mine, deck, { forFile: true })).kept)).toContain(made.slug);
+    const { read } = await readDeckWithKey(key, deck);
+    expect(JSON.stringify(read)).not.toContain(made.slug);
+    expect(JSON.stringify(read)).not.toContain("Doubled");
+    expect(Object.keys(read.kept ?? {})).toHaveLength(1);
   });
 });
