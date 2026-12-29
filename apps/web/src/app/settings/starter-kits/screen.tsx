@@ -24,8 +24,8 @@ import type { ExportOptions } from "@ziffr/core/pack-export";
 import { ExportPack } from "./export";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import type { PackCard } from "@ziffr/core/pack-after-card";
-import { InstalledRow, type ShownPack } from "./installed";
-import { Solutions } from "./solutions";
+import type { ShownPack } from "./installed";
+import { InstalledCard, KIT_GRID, SolutionCard } from "./installed-card";
 import type { InstalledSolution } from "@ziffr/core/solutions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
@@ -85,11 +85,14 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   // Kits this Workspace's viewer made: what one of their drafts was published as.
   const ours = new Set((drafts ?? []).flatMap((d) => (d.publish ? [d.publish.id] : [])));
   const installedKits = withOfferedSystems(installed.map((p) => ({ ...p.about, id: p.packId, name: p.name, installed: true, ours: ours.has(p.packId), pack: p })));
+  // A card takes a listing's picture only for a kit Ziffr itself got from the Marketplace, never for a file that names
+  // a listed kit's id.
+  const listingOf = (p: ShownPack) => (p.source === "marketplace" && marketplace?.reachable ? marketplace.packs.find((l) => l.id === p.packId) : undefined);
   const rows = (kits: typeof installedKits, label: string) => kits.length > 0 && (
-    <ul aria-label={label} className="space-y-3">
+    <ul aria-label={label} className={KIT_GRID}>
       {kits.map(({ pack: p }) => (
-        <InstalledRow key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} includedUpdate={newer(p)} marketplaceUpdates={offered(p)}
-          withdrawn={gone(p)} report={reports.find((r) => r.installId === p.id)?.address ?? null} viewer={viewer} practice={practice} heart={heart(p.packId, p.name)} />
+        <InstalledCard key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} update={Boolean(newer(p) || offered(p).length)}
+          withdrawn={gone(p) !== null} listing={listingOf(p)} heart={heart(p.packId, p.name)} />
       ))}
     </ul>
   );
@@ -97,7 +100,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
   const installedView = (
     <div className="space-y-8">
       {manages && <Offers offers={offers} />}
-      <Solutions solutions={solutions} />
+      {solutions.length > 0 && <ul aria-label="Starter Kits of several Workspaces" className={KIT_GRID}>{solutions.map((s) => <SolutionCard key={s.id} solution={s} />)}</ul>}
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Starter Kits.</p>
         : !installed.length ? !solutions.length && <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under All, or use Import from file." : ""}</p>
           : (

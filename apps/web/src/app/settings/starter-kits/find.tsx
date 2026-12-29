@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
 import { FavouriteHeart, KitLayout, type Browsing } from "./browse";
-import { cardShot, cardTiles, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
+import { cardShot, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
 import { useSeen } from "./use-seen";
 
 /** The pause after the last letter typed before the Marketplace is asked. */
@@ -128,7 +128,6 @@ export function FindPacks({ first, installed, updatable = [], viewer, numberStyl
   // Only the cards that have been in view have a picture, so only their files are asked for.
   const { seen, watch } = useSeen();
   const drawings = useCardDrawings(visible.filter((k) => seen.has(drawingName(k.listing)) && !cardShot(k.listing)).map((k) => k.listing));
-  const tiles = cardTiles(visible.map((k) => drawings[drawingName(k.listing)]));
 
   if (!first.reachable) return <><NotReachable pending={checking} onCheck={() => startChecking(() => router.refresh())} />{unlisted?.(new Set())}</>;
 
@@ -174,7 +173,7 @@ export function FindPacks({ first, installed, updatable = [], viewer, numberStyl
             <ul aria-label="Starter Kits" className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-4">
               {visible.map((k, i) => (
                 <MarketplacePackCard key={k.id} listing={k.listing} kit={k} line={lines[k.id]} because={tab === "all" && !searching ? because.get(k.id) : undefined}
-                  drawing={drawings[drawingName(k.listing)]} tile={tiles[i]} installed={k.installed} update={updatable.includes(k.id)} viewer={viewer} numberStyle={numberStyle}
+                  drawing={drawings[drawingName(k.listing)]} installed={k.installed} update={updatable.includes(k.id)} viewer={viewer} numberStyle={numberStyle}
                   heart={onFavourite && <FavouriteHeart name={k.name} on={favourites.has(k.id)} onToggle={() => onFavourite(k.id)} />} />
               ))}
             </ul>

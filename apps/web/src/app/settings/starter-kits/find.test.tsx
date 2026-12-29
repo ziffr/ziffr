@@ -10,7 +10,6 @@ const spies = vi.hoisted(() => ({ searchPacks: vi.fn(), refresh: vi.fn(), drawn:
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: spies.refresh, push: vi.fn() }) }));
 vi.mock("@/app/pack-actions", () => ({ searchPacks: spies.searchPacks }));
 vi.mock("./marketplace-card", () => ({
-  cardTiles: () => [],
   cardShot: () => undefined,
   drawingName: (l: { id: string; version: string }) => `${l.id}@${l.version}`,
   useCardDrawings: (packs: { id: string }[]) => { spies.drawn(packs.map((p) => p.id)); return {}; },

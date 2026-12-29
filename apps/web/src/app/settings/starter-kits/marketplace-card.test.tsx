@@ -11,7 +11,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits" 
 vi.mock("@/components/preview", () => ({ DashboardTemplatePreview: () => <div data-testid="drawing" />, Preview: () => <div />, PackWidgetPreview: () => <div /> }));
 vi.mock("@/components/pack-numbers", () => ({ PackNumbersView: () => <div>where the numbers come from</div> }));
 import { aboutListing } from "@ziffr/core/kit-browse";
-import { cardTiles, MarketplacePackCard } from "./marketplace-card";
+import { MarketplacePackCard } from "./marketplace-card";
 import { MarketplacePackView } from "./marketplace-pack";
 
 const listing = (over: Partial<MarketplaceListing> = {}): MarketplaceListing => ({ id: "someone/forecast", name: "Forecast", summary: "A weekly call.", author: "Someone", license: "MIT", version: "3.1.4", ...over });
@@ -52,16 +52,18 @@ describe("a Marketplace Starter Kit's card", () => {
   });
 });
 
-describe("the tile on each card", () => {
-  const drawing = (...widgets: [view: string, name: string][]) => ({
-    line: null, dashboard: true, needsOwner: false,
-    picture: { sample: { pack: null, metrics: widgets.map(([, name]) => ({ key: name, name })) }, slots: widgets.map(([, name]) => ({ label: name, multiple: false, suggests: name })), body: { widgets: widgets.map(([view], i) => ({ view, metricSlots: [i] })) } },
-  }) as unknown as Parameters<typeof cardTiles>[0][number];
+describe("a card's picture", () => {
+  const of = (l: MarketplaceListing) => new DOMParser().parseFromString(card(l, null), "text/html").body;
+  const icon = "/packs/someone/forecast/icon";
 
-  it("takes one with a line chart, and a Metric no earlier card shows where the drawing has one", () => {
-    expect(cardTiles([drawing(["gauge", "Margin"], ["number", "Revenue"])])).toEqual([1]);
-    expect(cardTiles([drawing(["number", "Revenue"]), drawing(["number", "Revenue"], ["gauge", "Margin"]), drawing(["number", "Revenue"])])).toEqual([0, 1, 0]);
-    expect(cardTiles([null, undefined])).toEqual([0, 0]);
+  it("is the screenshot, else a box of the same size with the logo, else the mark", () => {
+    expect(of(listing({ icon, screenshots: [{ path: "/packs/someone/forecast/screenshot/1" }] })).querySelector("[data-no-shot]")).toBeNull();
+    const logo = of(listing({ icon })).querySelector("[data-no-shot]")!;
+    expect(logo.className).toContain("h-[140px]");
+    expect(logo.querySelector("img")!.getAttribute("src")).toContain("icon");
+    const mark = of(listing()).querySelector("[data-no-shot]")!;
+    expect(mark.querySelector("img")).toBeNull();
+    expect(mark.querySelector("svg")).not.toBeNull();
   });
 });
 

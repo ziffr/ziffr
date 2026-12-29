@@ -30,7 +30,7 @@ import { useBoxSize } from "@/views/use-box-size";
 import { Publisher } from "./pack-logo";
 import { PackPeopleList } from "./pack-people";
 import { KitCounts, valueLabel } from "./browse";
-import { InstalledMark, ListedPicture, PublisherName, RatingWords } from "./marketplace-card";
+import { InstalledMark, ListedPicture, NoShot, PublisherName, RatingWords } from "./marketplace-card";
 import { aboutListing } from "@ziffr/core/kit-browse";
 import { Comments } from "./comments";
 import type { ShownTerms } from "@ziffr/core/kit-lock";
@@ -154,7 +154,10 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
         </div>
         {have}
       </div>
-      {Boolean(listing.screenshots?.length) && (
+      {!listing.screenshots?.length ? (
+        <NoShot className="my-6 aspect-[8/5] h-[200px] max-w-full rounded-xl border border-border sm:h-[300px]"
+          logo={listing.icon && <ListedPicture path={listing.icon} alt="" className={cn("size-24 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} />} />
+      ) : (
         <ul aria-label="Screenshots" tabIndex={0} className="my-6 flex gap-3 overflow-x-auto pb-2">
           {listing.screenshots!.map((s) => (
             <li key={s.path} className="shrink-0">

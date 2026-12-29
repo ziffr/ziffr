@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/settings/starter-kits/k
 vi.mock("@/app/pack-actions", () => ({ installFromTheMarketplace: spies.install, installSolutionFromTheMarketplace: vi.fn(), favouriteStarterKit: vi.fn() }));
 vi.mock("./marketplace-pack", () => ({ MarketplacePackView: (props: unknown) => { spies.view(props); return null; } }));
 vi.mock("./after-install", () => ({ useAfterInstall: () => vi.fn() }));
-vi.mock("./installed", () => ({ InstalledRow: () => null }));
+vi.mock("./installed", () => ({ InstalledPanel: () => null }));
 vi.mock("./marketplace-card", () => ({ ListedPicture: () => null }));
 import { KitPage } from "./kit-page";
 

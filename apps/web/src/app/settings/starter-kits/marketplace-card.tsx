@@ -1,8 +1,8 @@
 "use client";
 // A Marketplace Starter Kit as a card (specs 0072, 0140 and 0143; GLOSSARY: Marketplace, Starter Kit, New creator,
 // Sample Data), looking as on the Marketplace: screenshot, logo, name, publisher with its mark, three lines, rating and
-// price, and whether the Workspace has it. A kit without pictures shows one Metric's tile drawn with Sample Data, else
-// its logo. The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
+// price, and whether the Workspace has it. A kit without a screenshot shows a quiet box of the same size with its
+// logo, else the mark. The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
 // come from this server, never from the Marketplace's address.
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { packSample } from "@ziffr/core/pack-sample";
 import { drawMarketplacePacks } from "@/app/pack-actions";
 import { DashboardTemplatePreview } from "@/components/preview";
 import { unwrap } from "@/lib/action-error";
+import { Wordmark } from "@/components/wordmark";
 import { useBoxSize } from "@/views/use-box-size";
 import { cn } from "@/lib/utils";
 
@@ -97,66 +98,41 @@ class PlainWhenBroken extends Component<{ children: React.ReactNode }, { broken:
   render() { return this.state.broken ? null : this.props.children; }
 }
 
-/** The views of a card's drawing that have a line chart already; the number tile is made from one of these first. */
-const LINED = ["number", "line"];
-
-/** The widget of each card's drawing that its one tile is made from, in the order of the cards: one with a line chart
- * first, and a Metric no earlier card shows where the drawing has one. */
-export function cardTiles(drawings: (PackCardDrawing | null | undefined)[]): number[] {
-  const shown = new Set<string>();
-  return drawings.map((drawing) => {
-    const picture = drawing?.picture;
-    if (!picture) return 0;
-    const named = picture.body.widgets.map((w, i) => {
-      const slot = picture.slots[w.metricSlots[0]!];
-      return { i, lined: LINED.includes(w.view), name: picture.sample.metrics.find((m) => m.key === slot?.suggests)?.name ?? slot?.label ?? "" };
-    }).sort((a, b) => Number(b.lined) - Number(a.lined));
-    const tile = named.find((t) => !shown.has(t.name)) ?? named[0];
-    if (!tile) return 0;
-    shown.add(tile.name);
-    return tile.i;
-  });
-}
-
-function Picture({ picture, viewer, numberStyle, width, tile }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number; /** One Metric's whole tile, made from this widget; left out, the drawing as it is. */ tile?: number }) {
+function Picture({ picture, viewer, numberStyle, width }: { picture: NonNullable<PackCardDrawing["picture"]>; viewer: string; numberStyle: NumberStyle; width: number }) {
   const sample = useMemo(() => {
     const s = packSample(picture.sample.pack, picture.sample.metrics);
     return { ...s, data: { ...s.data, metrics: s.data.metrics.map((m) => (m.unit && COUNTED.test(m.unit) ? { ...m, unit: "" } : m)) } };
   }, [picture.sample]);
-  // One tile: the widget's first Metric as the number tile a dashboard shows, with its target and both Comparisons. Laid
-  // out at the card's width with words at their usual size (`stacked`), so nothing of it is scaled away or cut off. Three
-  // and a half rows (206 px, the box below) leave the chart its room where the footer wraps to three lines.
-  const template = useMemo(() => {
-    const w = tile === undefined ? undefined : picture.body.widgets[tile];
-    if (!w) return picture;
-    const settings = { ...w.settings, compare: ["prev" as const, "yoy" as const], compareTarget: true };
-    return { slots: picture.slots, body: { widgets: [{ ...w, view: "number" as const, metricSlots: w.metricSlots.slice(0, 1), title: w.view === "number" ? w.title : null, settings, x: 0, y: 0, w: 12, h: 3.5 }] } };
-  }, [picture, tile]);
-  return <DashboardTemplatePreview template={template} viewer={viewer} numberStyle={numberStyle} pack={sample} width={width} columns={4} stacked={tile === undefined ? undefined : 1} unmarked />;
+  return <DashboardTemplatePreview template={picture} viewer={viewer} numberStyle={numberStyle} pack={sample} width={width} columns={4} unmarked />;
 }
 
-function CardPicture({ drawing, viewer, numberStyle, tile }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; tile?: number }) {
+function CardPicture({ drawing, viewer, numberStyle }: { drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle }) {
   const [box, { w }] = useBoxSize<HTMLDivElement>();
   // The room is held while the picture is on its way, so a card does not jump when it arrives.
   if (drawing !== undefined && !drawing?.picture) return null;
   return (
-    <div
-      // A card's tile is narrow: a large amount shrinks so its unit stays beside it. The tile's headline figure is found
-      // by its own size class, so that the Views draw as before everywhere.
-      className="border-b border-border bg-[var(--muted)] p-2 [&_span[class*=text-3xl]]:text-[length:min(var(--text-3xl),15cqw)] [&_span[class*=text-3xl]]:whitespace-nowrap"
-      data-card-picture
-    >
-      <div ref={box} className={cn("mx-auto flex w-full items-center justify-center overflow-hidden", tile !== undefined ? "h-51.5" : "aspect-[2/1] max-w-[15rem] sm:max-w-[18rem]")}>
-        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} tile={tile} />}
+    <div className="border-b border-border bg-[var(--muted)] p-2" data-card-picture>
+      <div ref={box} className="mx-auto flex aspect-[2/1] w-full max-w-[15rem] items-center justify-center overflow-hidden sm:max-w-[18rem]">
+        {drawing?.picture && w > 0 && <Picture picture={drawing.picture} viewer={viewer} numberStyle={numberStyle} width={w} />}
       </div>
     </div>
   );
 }
 
-/** The picture on a Pack's card, drawn with Sample Data: its room while the drawing is on its way (`undefined`),
- * nothing for a Pack without one or a drawing that cannot be drawn. */
-export function PackCardPicture({ name, drawing, viewer, numberStyle, tile }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle; /** Only one Metric's tile (`cardTiles`), for the cards of Find a Starter Kit. */ tile?: number }) {
-  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} /></PlainWhenBroken>;
+/** The picture of a Pack in the New dashboard dialog, drawn with Sample Data: its room while the drawing is on its way
+ * (`undefined`), nothing for a Pack without one or a drawing that cannot be drawn. */
+export function PackCardPicture({ name, drawing, viewer, numberStyle }: { name: string; drawing: PackCardDrawing | null | undefined; viewer: string; numberStyle: NumberStyle }) {
+  return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>;
+}
+
+/** What stands where a screenshot would, at the same size: a quiet box with the kit's logo, else the mark. */
+export function NoShot({ logo, className }: { logo: React.ReactNode; className?: string }) {
+  return <div data-no-shot className={cn("grid place-items-center overflow-hidden bg-muted", className)}>{logo || <Wordmark markOnly className="size-12 opacity-35 grayscale" />}</div>;
+}
+
+/** What a card shows at its top: the screenshot, else the box in its place. */
+export function CardCover({ shot, logo }: { shot?: string; logo: React.ReactNode }) {
+  return <ListedPicture path={shot} alt="" className="h-[140px] w-full border-b border-border bg-muted object-cover object-left-top" fallback={<NoShot logo={logo} className="h-[140px] border-b border-border" />} />;
 }
 
 // How a card answers the pointer and the keyboard: an edge and a deeper shadow, nothing that moves (a card or button that
@@ -169,7 +145,7 @@ export const CARD_LIT = "outline-1 outline-transparent transition-[box-shadow,ou
 export const InstalledMark = () => <span className="flex shrink-0 items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-normal"><Check aria-hidden className="size-3" /> Installed</span>;
 
 /** One Marketplace Pack as a card; the whole card leads to its page. */
-export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, tile = 0, installed, update, viewer, numberStyle }: {
+export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, because, installed, update, viewer, numberStyle }: {
   listing: MarketplaceListing; installed: boolean;
   /** The Marketplace has a newer version of the installed kit. */
   update?: boolean;
@@ -180,20 +156,15 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
   /** The Favourite button. */
   heart?: React.ReactNode;
   drawing: PackCardDrawing | null | undefined;
-  /** Which widget of the drawing the picture is made from (`cardTiles`). */
-  tile?: number;
   /** Why the Pack is suggested for this Workspace, in words. */
   because?: string;
   viewer: string; numberStyle: NumberStyle;
 }) {
   const shot = cardShot(l);
-  const drawn = <PackCardPicture name={drawingName(l)} drawing={drawing} viewer={viewer} numberStyle={numberStyle} tile={tile} />;
-  const logo = l.icon && <div className="grid h-[140px] place-items-center border-b border-border bg-muted"><ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} /></div>;
-  // A drawing that is on its way, or there, goes first; a kit that has neither shows its logo.
-  const without = drawing !== undefined && !drawing?.picture ? logo || null : drawn;
+  const logo = l.icon ? <ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} fallback={<Wordmark markOnly className="size-12 opacity-35 grayscale" />} /> : null;
   return (
     <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
-      <ListedPicture path={shot?.path} alt="" className="h-[140px] w-full border-b border-border bg-muted object-cover object-left-top" fallback={without} />
+      <CardCover shot={shot?.path} logo={logo} />
       <div className="flex items-start gap-2.5 px-4 pt-3.5 pb-0.5">
         {l.icon && shot && <ListedPicture path={l.icon} alt="" className={cn("size-10 shrink-0 rounded-lg border border-border object-contain p-1", PICTURE_GROUND)} />}
         <div className="min-w-0 flex-1">

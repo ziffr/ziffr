@@ -20,7 +20,7 @@ import { Button } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import { useAfterInstall } from "./after-install";
 import { FavouriteHeart } from "./browse";
-import { InstalledRow, type ShownPack } from "./installed";
+import { InstalledPanel, type ShownPack } from "./installed";
 import { MarketplacePackView } from "./marketplace-pack";
 import { ListedPicture } from "./marketplace-card";
 import { PartnerContact } from "./partner-offer";
@@ -57,7 +57,7 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
   const have = installed && (
     <ul aria-label="In this Workspace" className="space-y-3">
       {installs.map(({ pack, card, updates, withdrawn, report }) => (
-        <InstalledRow key={pack.id} pack={pack} manages card={card} includedUpdate={null} marketplaceUpdates={updates} withdrawn={withdrawn} report={report} viewer={viewer} practice={practice} />
+        <InstalledPanel key={pack.id} pack={pack} manages card={card} includedUpdate={null} marketplaceUpdates={updates} withdrawn={withdrawn} report={report} viewer={viewer} practice={practice} />
       ))}
     </ul>
   );

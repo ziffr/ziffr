@@ -6,12 +6,13 @@ import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { getProfileMap } from "@/lib/data";
 import { listInstalledPacks } from "@ziffr/core/packs";
-import { findPacks, marketplaceConfig, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, searchMarketplace } from "@ziffr/core/marketplace";
+import { marketplaceConfig, marketplaceOn, marketplaceReportLinks, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack } from "@ziffr/core/marketplace";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import { offersMadeUpNumbers } from "@ziffr/core/practice-fill";
 import { packCards } from "@ziffr/core/pack-after-card";
 import { listKitFavourites } from "@ziffr/core/kit-favourites";
+import { findListing } from "../../../listing";
 import { KitPage } from "../../../kit-page";
 
 const PART = /^[a-z0-9][a-z0-9-]{0,59}$/;
@@ -25,10 +26,7 @@ export default async function StarterKitPage({ params, searchParams }: { params:
   if (!PART.test(publisher) || !PART.test(slug)) notFound();
   const id = `${publisher}/${slug}`;
   const q = typeof query?.q === "string" ? query.q.slice(0, 100) : "";
-  // The newest list first; a kit beyond it is found by its name. Listing it is also what lets its pictures be fetched.
-  const newest = await findPacks(actor, "");
-  let listing = newest.reachable ? newest.packs.find((p) => p.id === id) : undefined;
-  if (!listing && newest.reachable) listing = (await searchMarketplace(actor, q || slug.replaceAll("-", " ")).catch(() => [])).find((p) => p.id === id);
+  const listing = await findListing(actor, id, q || slug.replaceAll("-", " "));
   if (!listing) notFound();
   const [read, installed, numberStyle, people, updates, reports, withdrawn, practice, after, favourites, settings] = await Promise.all([
     readMarketplacePack(actor, id, listing.version), listInstalledPacks(actor), numberStyleOf(actor.workspaceId), getProfileMap(),

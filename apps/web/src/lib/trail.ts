@@ -106,11 +106,14 @@ export function trailFor(pathname: string, names: Record<string, string> = {}, n
     // A Starter Kit's page stands right under the list: "kit" and the publisher in its address are no pages.
     const kit = segments[0] === "settings" && segments[1] === "starter-kits" && segments[2] === "kit" && segments.length === 5;
     if (kit && (i === 2 || i === 3)) return;
+    // The same for an installed kit's page: "installed" is no page, and its name is told by the page.
+    const own = segments[0] === "settings" && segments[1] === "starter-kits" && segments[2] === "installed" && segments.length === 4;
+    if (own && i === 2) return;
     const upTo = segments.slice(0, i + 1);
     const address = `/${upTo.join("/")}`;
     const last = i === segments.length - 1;
     // A page with a fixed address has a fixed name: a layout above it (Connections) tells its own title for every address below, which must not rename the page. Only a name taken from the address (a deck, a Metric) is told by the page.
-    const label = AT[address] ?? (isNamed(upTo) || (kit && last) ? (names[address] ?? (last ? "…" : "Details")) : (WORDS[segment] ?? humanise(segment)));
+    const label = AT[address] ?? (isNamed(upTo) || ((kit || own) && last) ? (names[address] ?? (last ? "…" : "Details")) : (WORDS[segment] ?? humanise(segment)));
     steps.push({ label, href: last || !isPage(upTo) ? null : address });
   });
   // The page that is open is the end of the trail and never a link, even where the sidebar row is the page itself.
