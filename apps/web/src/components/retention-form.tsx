@@ -160,11 +160,11 @@ const savedToast = (startsOn: string | null | undefined) =>
   toast.success(startsOn ? `It starts on ${dayWords(startsOn)}` : "Saved", { description: startsOn ? "Until then you can cancel it here. Nothing is changed before." : undefined });
 
 // The panel's content for turning a Metric's Retention on: the counts it was opened with, and the typed name before anything is deleted.
-function ConfirmMetricRetention({ metricId, name, setting, counts, onDone }: { metricId: number; name: string; setting: Retention; counts: RetentionPreview; onDone: () => void }) {
+function ConfirmMetricRetention({ metricId, name, setting, counts, runner, onDone }: { runner: ReturnType<typeof useRunner>; metricId: number; name: string; setting: Retention; counts: RetentionPreview; onDone: () => void }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const typedId = useId();
-  const { busy, run } = useRunner();
+  const { busy, run } = runner;
   const needsName = setting.then === "delete";
   const save = () => run(() => setMetricRetention(metricId, setting, counts.fingerprint, typed), "Not saved", (r) => {
     onDone();
@@ -190,11 +190,11 @@ function ConfirmMetricRetention({ metricId, name, setting, counts, onDone }: { m
 }
 
 // The same for Apply to existing Metrics.
-function ConfirmApplyRetention({ setting, counts, onDone }: { setting: Retention | null; counts: WorkspaceRetentionPreview; onDone: () => void }) {
+function ConfirmApplyRetention({ setting, counts, runner, onDone }: { runner: ReturnType<typeof useRunner>; setting: Retention | null; counts: WorkspaceRetentionPreview; onDone: () => void }) {
   const router = useRouter();
   const [typed, setTyped] = useState("");
   const typedId = useId();
-  const { busy, run } = useRunner();
+  const { busy, run } = runner;
   const deleting = setting?.then === "delete";
   const apply = () => run(() => applyRetentionToAll(setting, counts.fingerprint, typed), "Not applied", (r) => {
     onDone();
@@ -232,6 +232,8 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
   const [preview, setPreview] = useState<{ for: string; counts: RetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
   const { busy, run } = useRunner();
+  // Kept here, not in the panel: closing and reopening it must not send a second confirmation while one is on its way.
+  const confirming = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
   const shown = preview && preview.for === key ? preview.counts : null;
@@ -280,7 +282,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
           <div className="flex flex-wrap gap-2">
             {setting && <Button size="sm" variant="outline" disabled={busy} onClick={show}>Show what it would do</Button>}
             {needs ? (
-              <Button size="sm" disabled={busy || !shown || Boolean(shown.problem)} onClick={() => setOpen(true)}>{again ? "Confirm again…" : "Turn on…"}</Button>
+              <Button size="sm" disabled={busy || confirming.busy || !shown || Boolean(shown.problem)} onClick={() => setOpen(true)}>{again ? "Confirm again…" : "Turn on…"}</Button>
             ) : (
               <Button size="sm" disabled={busy || unchanged} onClick={save}>Save</Button>
             )}
@@ -292,7 +294,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       )}
       {open && shown && setting && (
         <SlideOverWindow title={`${setting.then === "delete" ? "Delete old values" : "Condense old values"} of ${name}?`} onClose={() => setOpen(false)}>
-          <ConfirmMetricRetention metricId={metricId} name={name} setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
+          <ConfirmMetricRetention runner={confirming} metricId={metricId} name={name} setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
         </SlideOverWindow>
       )}
     </PageCard>
@@ -307,6 +309,8 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
   const [preview, setPreview] = useState<{ for: string; counts: WorkspaceRetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
   const { busy, run } = useRunner();
+  // Kept here, not in the panel: closing and reopening it must not send a second confirmation while one is on its way.
+  const confirming = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
   const shown = preview && preview.for === key ? preview.counts : null;
@@ -334,7 +338,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
           {shown && (
             <div className="space-y-3 rounded-[var(--radius-control)] border border-[var(--border)] p-3">
               <AllCounts p={shown} />
-              <Button disabled={busy || shown.applies === 0} onClick={() => setOpen(true)}>Turn on for {plural(shown.applies, "Metric")}…</Button>
+              <Button disabled={busy || confirming.busy || shown.applies === 0} onClick={() => setOpen(true)}>Turn on for {plural(shown.applies, "Metric")}…</Button>
             </div>
           )}
         </>
@@ -343,7 +347,7 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
       )}
       {open && shown && (
         <SlideOverWindow title={`Apply to ${plural(shown.applies, "Metric")}?`} onClose={() => setOpen(false)}>
-          <ConfirmApplyRetention setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
+          <ConfirmApplyRetention runner={confirming} setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
         </SlideOverWindow>
       )}
     </SettingsSection>
