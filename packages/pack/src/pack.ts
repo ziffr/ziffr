@@ -57,13 +57,21 @@ export const PACK_FORMAT_7 = "ziffr.pack/7";
 export const TOTAL_LISTS_SINCE = "0.52";
 /** The format with a price, Partner Links and several Workspaces (the file only: installing several comes later). */
 export const PACK_FORMAT_8 = "ziffr.pack/8";
+/** ziffr.pack/8 plus the list of the automation flows that travel beside the file (spec 0142). */
+export const PACK_FORMAT_9 = "ziffr.pack/9";
+/** The first Ziffr that reads a list of flows. */
+export const FLOWS_SINCE = "0.59";
+/** The limits of the flows a Starter Kit lists: how many, bytes of one and of all together, and the shape of a name. */
+export const PACK_FLOW_LIMITS = { flows: 30, fileBytes: 524_288, totalBytes: 2 * 1024 * 1024, name: "^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}[.]json$" } as const;
+/** One flow a Starter Kit lists: its file name and the SHA-256 of its exact text, which travels beside the file. */
+export type PackFlowRef = { file: string; sha256: string };
 /** The first Ziffr that reads ziffr.pack/8. */
 export const SOLUTIONS_SINCE = "0.53";
 /** The oldest Ziffr that reads `whatsNew` (GLOSSARY: Version Note): an older one refuses the field as unknown, so a Pack
  * that uses it states at least this `ziffr` minimum. */
 export const WHATS_NEW_SINCE = "0.56";
 /** Every Pack format this Ziffr reads. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8] as const;
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, PACK_FORMAT_9] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
@@ -131,6 +139,8 @@ export type Pack = {
   repeats?: PackRepeat[];
   /** Hierarchies to set up, from ziffr.pack/7 on (spec 0131). */
   hierarchies?: PackHierarchy[];
+  /** /9: the automation flows that travel beside the file, each with the SHA-256 of its text (spec 0142). */
+  flows?: PackFlowRef[];
   /** /2: the Packs whose items this one carries. */
   basedOn?: PackSource[];
   /** /2: what the creator tells people about it (GLOSSARY: Pack Guide). */
@@ -386,6 +396,21 @@ function packSchema8(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/8. */
 export const PACK_8_SCHEMA: Schema = packSchema8(PACK_7_SCHEMA);
 
+function packSchema9(base: Schema): Schema {
+  const ref: Schema = { type: "object", properties: { file: { type: "string", maxLength: 85, pattern: PACK_FLOW_LIMITS.name, description: "The flow's file name, as under flows/ in the Starter Kit's folder." }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$", description: "The SHA-256 of the flow's exact text in UTF-8, in hex." } }, required: ["file", "sha256"], additionalProperties: false };
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-9.json",
+    title: "Ziffr Pack (ziffr.pack/9)",
+    description: `A Pack as ziffr.pack/8 which also lists the automation flows that travel beside it, so that the file's signature covers them. It states “ziffr”, at least “>=${FLOWS_SINCE}”.`,
+    properties: { ...base.properties, format: { const: PACK_FORMAT_9, description: "The format and its version." }, flows: { type: "array", minItems: 1, maxItems: PACK_FLOW_LIMITS.flows, items: ref, description: "The flows that travel beside the file, each once." } },
+    required: [...(base.required ?? []), "flows"],
+  };
+}
+
+/** The JSON Schema of ziffr.pack/9. */
+export const PACK_9_SCHEMA: Schema = packSchema9(PACK_8_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -412,7 +437,7 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA, [PACK_FORMAT_8]: PACK_8_SCHEMA };
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA, [PACK_FORMAT_8]: PACK_8_SCHEMA, [PACK_FORMAT_9]: PACK_9_SCHEMA };
   const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
@@ -459,7 +484,12 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     const why = logoProblem(p.logo, PACK_LOGO_MAX_BYTES);
     if (why) at("logo", why);
   }
-  if (p.format === PACK_FORMAT_8) {
+  if (p.format === PACK_FORMAT_9) {
+    if (p.ziffr === undefined || versionBelow(p.ziffr, FLOWS_SINCE)) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_9} needs the field “ziffr”, at least “>=${FLOWS_SINCE}”: an older Ziffr does not read it.`);
+    const names = new Set<string>();
+    (p.flows ?? []).forEach((f, i) => (names.has(f.file.toLowerCase()) ? at(`flows[${i}].file`, "is listed twice.") : names.add(f.file.toLowerCase())));
+  }
+  if (p.format === PACK_FORMAT_8 || p.format === PACK_FORMAT_9) {
     if (p.ziffr === undefined || versionBelow(p.ziffr, SOLUTIONS_SINCE)) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_8} needs the field “ziffr”, at least “>=${SOLUTIONS_SINCE}”: an older Ziffr does not read it.`);
     checkOffer(p, at);
     if (p.workspaces) return severalWorkspaces(p, lines, ziffr, at);

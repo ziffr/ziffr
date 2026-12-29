@@ -8,7 +8,7 @@
 // text is ever made up from the Workspace, so no name or address of a person enters a file through these fields unless
 // the person types it.
 import type { PackAskEvery } from "@ziffr/pack/set-up";
-import { checkPackValue, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, type Pack } from "./pack";
+import { checkPackValue, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, PACK_FORMAT_9, type Pack } from "./pack";
 
 /** What the person wrote under "Set-up questions". Positions and Repeats are named by their key in the Pack, a number
  * asked by what was picked for it ("metric:12" or "catalog:7"); a number that is listed here is asked. */
@@ -89,8 +89,8 @@ export function withSetUp(pack: Pack, picked: ReadonlyMap<string, string>, input
   if (!used) return { pack, used, fields };
   return {
     pack: {
-      // A later format stays what it is.
-      ...pack, format: pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 ? pack.format : PACK_FORMAT_3,
+      // A later format stays what it is; /9 goes back to /8, since no flows travel with this file.
+      ...pack, flows: undefined, format: pack.format === PACK_FORMAT_9 ? PACK_FORMAT_8 : pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 ? pack.format : PACK_FORMAT_3,
       ...(setUp ? { setUp } : {}), ...(positions ? { positions } : {}), ...(repeats ? { repeats } : {}),
       contents: { ...pack.contents, ...(metrics ? { metrics } : {}) },
     },
