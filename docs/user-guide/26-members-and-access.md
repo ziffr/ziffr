@@ -188,9 +188,9 @@ Owners and Admins tick dashboards and decks and click **Make View Links…**. Th
 
 Owners and Admins tick live View Links, click **Revoke View Links…** and confirm. Up to 50 stop working at once, and any that could not be revoked are named. Revoking cannot be undone; make a new link instead. With no View Link ticked the button is not shown.
 
-### Archiving
+### Archive and bring back
 
-Archiving takes a dashboard or deck out of the lists, pickers, search and Home without deleting anything. Its address and View Links work as before.
+An archived dashboard or deck is out of the lists, pickers, search and Home, and nothing is deleted. Its address and View Links work as before.
 
 1. As an Owner or Admin, tick dashboards and decks and click **Archive**. Click **Undo** to take it straight back.
 2. An archived row stays in Content, marked **Archived**. Tick it and click **Bring back**. A Member has a **Bring back** button on their own.
