@@ -33,6 +33,16 @@ describe("a deck Ziffr made, drawn for the screen", () => {
     expect(JSON.stringify(drawMadeDeck(read([theme]), "2027-01-01"))).toContain("1 January 2027");
   });
 
+  it("writes the cover's period in the first Metric's rhythm, whatever other rhythms the deck mixes", () => {
+    const shown = read([theme]);
+    const metric = (id: number, period: string) => ({ id, slug: `m${id}`, name: `M${id}`, period, formula: null, total: null, sources: ["manual"], unit: "", unit_position: "after", decimals: 0, description: "", calculation_note: "" }) as unknown as Metric;
+    const slides = [slide("cover"), { ...slide("definitions"), metrics: [1, 2] }];
+    const data = { ...shown.data, metrics: [metric(1, "month"), metric(2, "week")], series: { m1: [{ period: "2026-10-01", value: 1 }], m2: [{ period: "2026-11-23", value: 1 }] } } as unknown as ReadDeck["data"];
+    const words = JSON.stringify(drawMadeDeck({ ...shown, data, deck: { ...shown.deck, description: { ...shown.deck.description, slides } } }, "2026-12-02"));
+    expect(words).toContain("October 2026");
+    expect(words).not.toContain("November 2026");
+  });
+
   it("draws nothing when the Workspace has no Theme", () => {
     expect(drawMadeDeck(read([]), "2026-11-30")).toBeNull();
   });
