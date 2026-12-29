@@ -18,9 +18,11 @@ export async function workspaceClosed(workspaceId: string): Promise<boolean> {
 
 /** The Workspaces of one person that are closed, with the words to show: the person's own memberships only, so a
  * member reads nothing but the name of a Workspace they belong to and whom to ask. */
-export async function closedWorkspacesOf(personId: string): Promise<{ id: string; name: string; contact: string }[]> {
-  const { data, error } = await db().from("memberships").select("workspaces!inner(id, name, closed_by_admin_at, closed_contact)").eq("user_id", String(personId).slice(0, 64)).not("workspaces.closed_by_admin_at", "is", null);
+export async function closedWorkspacesOf(personId: string): Promise<{ id: string; name: string; contact: string; role: string }[]> {
+  const { data, error } = await db().from("memberships").select("role, workspaces!inner(id, name, closed_by_admin_at, closed_contact)").eq("user_id", String(personId).slice(0, 64)).not("workspaces.closed_by_admin_at", "is", null);
   if (error) throw new Error("Ziffr could not read your Workspaces. Try again in a moment.");
-  return (data ?? []).map((m) => m.workspaces as unknown as { id: string; name: string; closed_contact: string | null })
-    .map((w) => ({ id: w.id, name: w.name, contact: w.closed_contact ?? "the Installation Admin" }));
+  return (data ?? []).map((m) => {
+    const w = m.workspaces as unknown as { id: string; name: string; closed_contact: string | null };
+    return { id: w.id, name: w.name, contact: w.closed_contact ?? "the Installation Admin", role: m.role as string };
+  });
 }

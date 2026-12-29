@@ -418,6 +418,8 @@ The fields open within half a minute, or at once when you close **Record a value
 
 **When you cancel a Plan,** or payment finally fails, the Workspace closes like an ended trial (**This Workspace is closed**): you can take the Export and values. The Owner is emailed the deletion day (a week later), and so are Members whose only Workspace it is. If the Plan is booked again first, Ziffr Cloud can reopen it with its data. Keys, Slack, Telegram and Calendar connections stay stopped; open questions and tasks stay closed.
 
+**When an Installation Admin closes a Workspace,** members read **This Workspace is closed** and whom to ask; nothing is deleted. Owners and Admins can sign in and download the values they may see (CSV), Owners also the Workspace Export. Owners are emailed on closing and reopening.
+
 ## Plan
 
 **Plan and billing**, in the menu under your name (on a phone in **More**), shows the Workspace's Plan, usage, who pays and each Workspace you pay for with its number of Metrics. Owners and Admins see it; the demo has none; a self-hosted Ziffr shows it only where there is a Metric limit. A bought Plan names the most Workspaces, people and Guests, and the shared number of Metrics (the Billing Owner sees how many are used). A booked change reads **Changes to** a Plan **on** a day, or **Ends on** a day. A failed payment is at the top with the day by which to update the card.

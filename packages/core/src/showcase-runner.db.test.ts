@@ -16,7 +16,7 @@ import { createAccessKey } from "./access-keys";
 import { addWorkspaceToConnection } from "./assistant-connections";
 import { createCaptureAddress } from "./capture-address";
 import { createFeedKey } from "./feeds";
-import { organisationBoughtPlan } from "./plan-status";
+import { boughtPlanOf, organisationBoughtPlan } from "./plan-status";
 import { createViewLink } from "./view-links";
 import { createWebhook } from "./webhooks";
 import { runRunner } from "./showcase-cli";
@@ -174,6 +174,18 @@ describe("the Showcase Runner", () => {
     await teardownShowcase(admin, ID);
   });
 
+  it("leaves an unchanged membership alone, and refuses one changed into another person or an Owner", async () => {
+    await applyShowcase(admin, ID, file, ctx);
+    const w = (await ids(ID))[0]!;
+    const members = (await must(db().from("memberships").select("user_id, role").eq("workspace_id", w.id).neq("role", "owner"))) as { user_id: string; role: string }[];
+    const m = members[0]!;
+    const change = (patch: Record<string, unknown>) => db().from("memberships").update(patch).eq("workspace_id", w.id).eq("user_id", m.user_id);
+    expect((await change({ role: m.role })).error).toBeNull();
+    expect((await change({ role: "owner" })).error?.code).toBe("ZF4P2");
+    expect((await change({ user_id: `t-${randomUUID()}` })).error?.code).toBe("ZF4P2");
+    await teardownShowcase(admin, ID);
+  });
+
   it("refuses to build over a Workspace another run is still building, and takes a long-stale one as abandoned", async () => {
     await applyShowcase(admin, ID, file, ctx);
     const target = (await ids(ID)).find((r) => r.showcase_slug === "alder-software")!;
@@ -294,7 +306,13 @@ describe("the Showcase Runner", () => {
       // A Showcase Workspace behaves as a Practice one does for the plan: none is shown.
       const before = process.env.ZIFFR_CLOUD_KEY;
       process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
-      try { expect(await organisationBoughtPlan(owner)).toBeNull(); } finally { if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before; }
+      try {
+        // Even with a bought plan on its Organisation, which would show for any other Workspace there.
+        const org = ((await db().from("workspaces").select("organisation_id").eq("id", ws).single()).data as { organisation_id: string }).organisation_id;
+        expect((await db().from("organisations").update({ paid_plan: true, implicit: false }).eq("id", org)).error).toBeNull();
+        expect(await boughtPlanOf(org, false)).not.toBeNull();
+        expect(await organisationBoughtPlan(owner)).toBeNull();
+      } finally { if (before === undefined) delete process.env.ZIFFR_CLOUD_KEY; else process.env.ZIFFR_CLOUD_KEY = before; }
       await teardownShowcase(admin, ID);
     });
 

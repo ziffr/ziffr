@@ -115,6 +115,7 @@ const OUTSIDE: readonly string[] = [
   "auth-actions:sendSignInLink",
   "auth-actions:signInAsInvited",
   "auth-actions:verifySignInCode",
+  "auth-actions:signInAgainForClosed",
   "auth-actions:signInAgainForExport",
   "auth-actions:signInAgainForMyData",
   "auth-actions:signInAgainForSecondFactor",

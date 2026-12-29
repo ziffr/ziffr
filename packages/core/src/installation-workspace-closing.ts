@@ -4,6 +4,8 @@
 import { Forbidden } from "./actor";
 import { actingAdmin, type InstallationActor } from "./installation-admins";
 import { db } from "./db";
+import type { MailTransport } from "./mail";
+import { mailWorkspaceClosed, mailWorkspaceReopened } from "./workspace-closing-mail";
 import { ADMIN_ACTIONS_PER_HOUR } from "./installation-users";
 import { DEMO_WORKSPACE_ID } from "./team";
 
@@ -39,14 +41,16 @@ async function change(actor: InstallationActor, workspaceId: unknown, args: { op
 }
 
 /** Closes a Workspace: nobody signs in to it and nothing acts for it, its data stays. `contact` is whom its members are
- * told to ask. Never the demo or a Practice Workspace. */
-export async function closeWorkspace(actor: InstallationActor, workspaceId: unknown, contact: unknown): Promise<void> {
+ * told to ask; its Owners get an email. Never the demo or a Practice Workspace. */
+export async function closeWorkspace(actor: InstallationActor, workspaceId: unknown, contact: unknown, transport?: MailTransport): Promise<void> {
   await change(actor, workspaceId, { op: "close", contact });
+  await mailWorkspaceClosed(workspaceId as string, transport);
 }
 
-/** Opens a closed Workspace again: access, links, mail, Feeds and Webhooks work as before. */
-export async function reopenWorkspace(actor: InstallationActor, workspaceId: unknown): Promise<void> {
+/** Opens a closed Workspace again: access, links, mail, Feeds and Webhooks work as before; its Owners get an email. */
+export async function reopenWorkspace(actor: InstallationActor, workspaceId: unknown, transport?: MailTransport): Promise<void> {
   await change(actor, workspaceId, { op: "reopen" });
+  await mailWorkspaceReopened(workspaceId as string, transport);
 }
 
 /** The Workspaces among these ids that an Installation Admin closed, with whom their members are told to ask: a fact the list adds to each row. */

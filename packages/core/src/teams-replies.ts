@@ -18,7 +18,7 @@ import { routeReply, type RepliedDelivery, type RouteOutcome } from "./reply-rou
 import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
-import { routeWords } from "./chat-router";
+import { languageOf, routeWords, thanksReply } from "./chat-router";
 import { cancelWaitingTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, sendersOf as teamsSendersOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger } from "./teams-explain";
@@ -237,7 +237,7 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   // the fixed reply) where a Workspace takes words unasked, and else they are said not to be understood.
   if (event.own && !/\p{Nd}/u.test(event.text)) {
     if (await takeUnaskedTeams(request, event, links, activityKey, effects)) return;
-    return hint(request, event, activityKey, links, TEAMS_NOT_UNDERSTOOD);
+    return hint(request, event, activityKey, links, routed.step === 2 && routed.command === "thanks" ? thanksReply(languageOf(event.text)) : TEAMS_NOT_UNDERSTOOD);
   }
   const found = PLAIN_NUMBER.test(event.text) ? await onlyOpen(links) : null;
   if (!found || !(await itsOwn(found.delivery, event)) || (await personBlockedIn(found.delivery.recipient_id, found.delivery.workspace_id))) {
