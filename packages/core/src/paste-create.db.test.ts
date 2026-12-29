@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { getMetrics } from "./workspace-data";
 import { sendPaste, type PasteSent } from "./paste-create";
+import { createViewLink } from "./view-links";
 import { deliverPrompt } from "./deliveries";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
@@ -49,6 +50,17 @@ describe("sending a paste with new numbers", () => {
     expect(await metricsOn(second.dashboardId!)).toBe(1);
     const third = sent(await sendPaste(actor, { text: paste("Headcount"), create: [{ name: "Headcount", period: "month" }] }, quiet()));
     expect(third.dashboardId).toBe(second.dashboardId);
+  });
+
+  it("does not put a number on a dashboard a View Link opens", async () => {
+    const w = await ws();
+    const actor = await w.actor(await w.person("owner"), "owner");
+    const first = sent(await sendPaste(actor, { text: paste("Cash in bank"), create: [{ name: "Cash in bank", period: "month" }] }, quiet()));
+    const expires = new Date(Date.now() + 10 * 86_400_000).toISOString().slice(0, 10);
+    await createViewLink(actor, "dashboard", first.dashboardId!, { label: "", expires, frozen: false });
+    const second = sent(await sendPaste(actor, { text: paste("Open orders"), create: [{ name: "Open orders", period: "month" }] }, quiet()));
+    expect(second.dashboardId).not.toBe(first.dashboardId);
+    expect(await metricsOn(first.dashboardId!)).toBe(1);
   });
 
   it("refuses a Guest, who may not create", async () => {
