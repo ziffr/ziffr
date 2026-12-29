@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { METRICS } from "./index.js";
 
-type Entry = { key: string; comesFrom?: { by: string }; metric: { name: string; period: string; sources?: string[] } };
+type Entry = { key: string; comesFrom?: { by: string }; metric: { name: string; description?: string; calculationNote?: string; period: string; sources?: string[] } };
 const pack = JSON.parse(readFileSync(new URL("../../../packs/github-repository.pack.json", import.meta.url), "utf8")) as {
   contents: { metrics: Entry[]; dashboards: { template: { slots: { suggests: string }[] } }[]; decks: { template: { slots: { suggests: string }[] } }[]; workflows: unknown[] };
   setUp: { next: { text: string; copy?: string; link?: string }[] };
@@ -20,6 +20,15 @@ describe("the GitHub repository Pack", () => {
     const wanted = Object.values(METRICS).filter((m) => !optional.includes(m.slug)).map((m) => m.slug);
     expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.sort());
     expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).sort());
+  });
+
+  it("says for every Metric what is counted and how it is calculated", () => {
+    for (const { key, metric } of pack.contents.metrics) {
+      expect(metric.description?.length, key).toBeGreaterThan(10);
+      // The note names the sender; the generic sentence alone would say nothing about the figure.
+      expect(metric.calculationNote?.length, key).toBeGreaterThan(200);
+      expect(metric.calculationNote?.length, key).toBeLessThanOrEqual(1000);
+    }
   });
 
   it("takes every number from the Feed: sent by a system, through the API Source, nobody asked", () => {

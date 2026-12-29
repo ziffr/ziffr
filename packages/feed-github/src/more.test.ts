@@ -199,7 +199,7 @@ describe("CI checkouts", () => {
       const token = init.headers.authorization;
       seen.push({ url, token });
       const status = refuse(token) ? 403 : 200;
-      const body = url.includes("/jobs?") ? { jobs: [{ run_id: 1, steps: [step("Run actions/checkout@v4")] }] } : { workflow_runs: Array.from({ length: Math.min(100, runs - 100 * (Number(url.split("&page=")[1]) - 1)) }, (_, i) => ({ id: i + 1 })) };
+      const body = url.includes("/jobs?") ? { jobs: [{ run_id: Number(url.split("/runs/")[1].split("/")[0]), steps: [step("Run actions/checkout@v4")] }] } : { workflow_runs: Array.from({ length: Math.min(100, runs - 100 * (Number(url.split("&page=")[1]) - 1)) }, (_, i) => ({ id: 100 * (Number(url.split("&page=")[1]) - 1) + i + 1 })) };
       return { ok: status < 400, status, json: async () => body };
     };
     return { fetcher, seen };
@@ -225,6 +225,17 @@ describe("CI checkouts", () => {
     expect(await counted(fetcher, "", lines)).toBeNull();
     expect(seen).toHaveLength(500);
     expect(lines[0]).toContain("500");
+  });
+
+  it("counts two busy days, 1,500 calls, with the traffic token, and stops at 2,000", async () => {
+    const { fetcher, seen } = actions(() => false, 750);
+    const lines: string[] = [];
+    const { checkouts } = githubExtras(githubCaller(settings("tt"), { fetcher }), settings("tt"), { log: (l) => lines.push(l) });
+    expect([await checkouts!(day), await checkouts!("2026-12-07")]).toEqual([750, 750]);
+    expect(seen.length).toBeGreaterThan(1500);
+    expect(await checkouts!("2026-12-06")).toBeNull();
+    expect(seen).toHaveLength(2000);
+    expect(lines.join()).toContain("2000");
   });
 
   it("counts only the last finished days", async () => {

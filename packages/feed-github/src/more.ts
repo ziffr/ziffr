@@ -133,8 +133,10 @@ export type Extras = {
 
 /** How many finished days back the checkouts are counted. */
 const CHECKOUT_DAYS = 3;
-/** Most GitHub calls one run spends on checkouts: a call per workflow run, so a busy day would use up the limit. */
-const MAX_CHECKOUT_CALLS = 500;
+/** Most GitHub calls one run spends on checkouts with the traffic token (5,000 an hour): a call per workflow run, plus pages. */
+const MAX_CHECKOUT_CALLS = 2000;
+/** The same with only the job's token (1,000 an hour), which leaves room for the other figures. */
+const MAX_JOB_TOKEN_CHECKOUT_CALLS = 500;
 
 /** The Metrics for traffic, code, issues and pull requests, from loaders that read GitHub at most once each. */
 export function extraMetrics(extras: Extras): Record<string, MetricSource> {
@@ -500,7 +502,9 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
   let ownToken = Boolean(settings.trafficToken);
   async function actions(path: string): Promise<unknown> {
     const spend = () => {
-      if (++checkoutCalls > MAX_CHECKOUT_CALLS) throw new Error(`This run's ${MAX_CHECKOUT_CALLS} calls for checkouts are used up.`);
+      // The token in use decides, so a refused traffic token leaves the job's lower cap.
+      const cap = ownToken ? MAX_CHECKOUT_CALLS : MAX_JOB_TOKEN_CHECKOUT_CALLS;
+      if (++checkoutCalls > cap) throw new Error(`This run's ${cap} calls for checkouts are used up.`);
     };
     if (ownToken) {
       spend();
