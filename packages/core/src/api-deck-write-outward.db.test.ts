@@ -2,7 +2,7 @@
 // Access Key): neither the Offered Metric nor a calculation over it that programs may not read, although the creator sees both.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
-import type { KeyActor } from "./actor";
+import { Forbidden, type KeyActor } from "./actor";
 import { createDeckWithKey, deckDefinitionWithKey } from "./api-deck-write";
 import { readDeckWithKey } from "./api-decks";
 import { createDerivedMetric } from "./derived-metrics";
@@ -103,13 +103,15 @@ describe("decks and numbers closed to programs", () => {
     })());
     const template = await saveDeckTemplate(s.mine, { deckId: plain, name: "One number", description: "", labels: [], choices: {} });
     const before = await count();
-    await expect(createDeckWithKey(key, { from: "dashboard", dashboard_id: board })).rejects.toThrow();
-    await expect(createDeckWithKey(key, { from: "widget", widget_id: widget })).rejects.toThrow();
-    await expect(createDeckWithKey(key, { from: "template", template_id: template, fills: [[made.slug]] })).rejects.toThrow();
+    await expect(createDeckWithKey(key, { from: "dashboard", dashboard_id: board })).rejects.toThrow("you cannot see");
+    await expect(createDeckWithKey(key, { from: "widget", widget_id: widget })).rejects.toBeInstanceOf(Forbidden);
+    await expect(createDeckWithKey(key, { from: "template", template_id: template, fills: [[made.slug]] })).rejects.toBeInstanceOf(Forbidden);
     expect(await count()).toBe(before);
+    // The same key and template with a number programs may read: the refusals above are about the Metric, not the key.
+    await createDeckWithKey(key, { from: "template", template_id: template, fills: [[s.own.slug]] });
 
     await saveToPool(s.mine, { type: "spec", template: "line", metricIds: [made.id] }, "Mine");
-    await expect(saveAnalysisWithKey(key, { name: "x", method: "forecast", slots: { metric: [made.slug] } })).rejects.toThrow();
+    await expect(saveAnalysisWithKey(key, { name: "x", method: "forecast", slots: { metric: [made.slug] } })).rejects.toBeInstanceOf(Forbidden);
     expect(JSON.stringify(await listSavedAnalysesWithKey(key))).not.toContain(made.slug);
   });
 });
