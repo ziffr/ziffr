@@ -10,10 +10,13 @@ import * as pending from "@ziffr/core/invitation-shares";
 import * as takeOff from "@ziffr/core/take-off";
 import { attempt } from "@/lib/action-result";
 import type { ObjectType } from "@ziffr/core/access";
+import { releaseRecipientsOfMetric } from "@ziffr/ee-release-lists";
 
-/** Who can see it and why; the owner also gets open requests. */
+/** Who can see it and why; the owner also gets open requests. For a Metric also the outside Recipients of Release Lists (the core decides who may ask). */
 export async function whoCanSee(type: ObjectType, id: number) {
-  return sharing.whoCanSee(await currentActor(), type, Number(id));
+  const actor = await currentActor();
+  const data = await sharing.whoCanSee(actor, type, Number(id));
+  return { ...data, recipients: type === "metric" ? await releaseRecipientsOfMetric(actor, Number(id)) : null };
 }
 
 /** The ways people have access to a Metric, dashboard or deck, for the Share panel: what the person asking may know (the core decides). `only` names the people to look at. */

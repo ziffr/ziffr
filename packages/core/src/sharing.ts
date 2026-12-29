@@ -6,12 +6,13 @@ import { cellsAmong } from "./hierarchy-access";
 import { recheckHeldPeriods } from "./range-hold";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { db } from "./db";
+import { allRows, mustRead } from "./workspace-data";
 import { assertOutsidersMayReceive } from "./derived-offered";
 import { track } from "./analytics";
 import { openOne } from "./sealed-columns";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { assertSeesMetricsOrOffered, notOwn, offeredTiles } from "./offered-dashboards";
-import { audience, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType } from "./access";
+import { audience, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, type ObjectType, type Audience } from "./access";
 import { deckMetricIds } from "./visibility";
 import { widgetMetricIds } from "./widget-metrics";
 import { getMetrics } from "./workspace-data";
@@ -218,17 +219,49 @@ export async function shareWithGroup(actor: Actor, type: ObjectType, id: number,
   await auditShare(actor, type, obj, (was?.[0]?.role as ShareRole | undefined) ?? null, role, { to_type: "group", to_id: groupId, to_name: g.name as string });
 }
 
-/** Who can see something and why; only for people who see it themselves. The owner also gets open requests. */
+/** Whether the actor may read who has access to a Metric: they see it, and are its Metric Owner or a Workspace Owner. The
+ * Workspace Role is read from the membership, never taken from the caller. */
+export async function maySeeMetricAccess(actor: Actor, metricId: number): Promise<boolean> {
+  if (!Number.isSafeInteger(metricId) || !(await canSee(actor, "metric", metricId))) return false;
+  const [metric, me] = await Promise.all([
+    db().from("metrics").select("owner_id").eq("workspace_id", actor.workspaceId).eq("id", metricId).maybeSingle(),
+    db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle(),
+  ]);
+  if (metric.error || me.error) throw new Error("Access could not be read. Try again.");
+  return !!metric.data && !!me.data && (metric.data.owner_id === actor.personId || me.data.role === "owner");
+}
+
+/** What only a Metric's list adds: who of the people with access is a Guest or gets an Alert (only people with access are
+ * listed), and the Workspaces it is offered to, by name only: never a person of another Workspace. */
+async function metricAccessExtras(actor: Actor, id: number, people: Audience) {
+  const ws = actor.workspaceId;
+  const [guests, alerts, offers] = await Promise.all([
+    allRows<{ user_id: string }>((from, to) => mustRead(db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "guest").order("user_id").range(from, to), "Access could not be read. Try again.")),
+    // Alerts on this Workspace's own Metric only: an Alert on an offered number belongs to the other Workspace (source_workspace_id).
+    allRows<{ person_id: string }>((from, to) => mustRead(db().from("alerts").select("person_id").eq("workspace_id", ws).eq("metric_id", id).is("source_workspace_id", null).is("paused", null).eq("paused_by_person", false).order("id").range(from, to), "Access could not be read. Try again.")),
+    import("./offers").then((m) => m.listOffersOfMetric(actor, id)),
+  ]);
+  const guest = new Set(guests.map((g) => g.user_id));
+  const alerted = new Set(alerts.map((a) => a.person_id));
+  return {
+    people: people.filter((p) => p.how.length).map((p) => ({ person: p.person, how: [...(guest.has(p.person) ? ["Guest"] : []), ...p.how, ...(alerted.has(p.person) ? ["gets an Alert"] : [])] })),
+    offeredTo: [...new Set(offers.filter((o) => o.state !== "ended").map((o) => (o.state === "paused" ? `${o.targetName} (paused)` : o.targetName)))],
+  };
+}
+
+/** Who can see something and why; only for people who see it themselves, and for a Metric only for its Metric Owner and the
+ * Workspace Owners. The owner also gets open requests. */
 export async function whoCanSee(actor: Actor, type: ObjectType, id: number) {
   assertType(type);
-  if (!(await canSee(actor, type, id))) throw new Forbidden();
+  if (!(await (type === "metric" ? maySeeMetricAccess(actor, id) : canSee(actor, type, id)))) throw new Forbidden();
   const a = await audience(actor.workspaceId, type, id, actor.personId, actor.role);
   if (!a) throw new Forbidden();
   const isOwner = a.owner === actor.personId;
   const requests = isOwner
     ? (await db().from("access_requests").select("id, requester_id, created_at").eq("workspace_id", actor.workspaceId).eq("object_type", type).eq("object_id", id).eq("status", "open").order("id")).data ?? []
     : [];
-  return { ...a, isOwner, requests };
+  const extras = type === "metric" ? await metricAccessExtras(actor, id, a.people) : { people: a.people, offeredTo: [] as string[] };
+  return { owner: a.owner, ...extras, isOwner, requests };
 }
 
 /** Asks the owner for access to something in the actor's workspace; the owner hears about it. Returns what happened. */

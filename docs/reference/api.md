@@ -4426,7 +4426,7 @@ Makes a Group in the workspace; Owners and Admins only, as in the app. Up to 40 
 
 `GET /shares` · scope `shares:write`
 
-Who can see a Metric (by slug), dashboard or deck (by number id) the key's creator sees, and why: owner, shared as Viewer or Editor, through a Group, on a dashboard or deck. People by id and name only. When the creator owns it, the open requests for access are listed too (answer them with POST /shares/requests/{id}). Only a program's own Access Key may hold this scope: an assistant connected through OAuth or MCP never gets it and is refused, and there is no MCP tool for it, so text in a Thread cannot talk an assistant into widening who sees what.
+Who can see a Metric (by slug), dashboard or deck (by number id) the key's creator sees, and why: owner, shared as Viewer or Editor, through a Group, on a dashboard or deck. For a Metric, only when the creator is its Metric Owner or a Workspace Owner (otherwise refused), only people with access are listed, and Guests and people with an Alert are marked. People by id and name only. When the creator owns it, the open requests for access are listed too (answer them with POST /shares/requests/{id}). Only a program's own Access Key may hold this scope: an assistant connected through OAuth or MCP never gets it and is refused, and there is no MCP tool for it, so text in a Thread cannot talk an assistant into widening who sees what.
 
 **Parameters**
 
