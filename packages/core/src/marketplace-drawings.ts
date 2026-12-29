@@ -9,6 +9,7 @@
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
 import type { Actor } from "./actor";
 import { marketplaceSettings, marketplaceConfig, noLongerHeld, signedFile } from "./marketplace";
+import { fetchBudget } from "./marketplace-budget";
 import { forgetListed, wasListed } from "./marketplace-listed";
 import { checkPack, type Pack } from "./pack";
 import { drawingOf, startFromPack, type PackStartDrawing } from "./pack-start";
@@ -83,13 +84,8 @@ type Kept = { drawing: PackCardDrawing; packId: string; key: string; bytes: numb
 const kept = new Map<string, Kept>();
 const failed = new Map<string, number>();
 const underWay = new Map<string, Promise<Kept | null>>();
-const waiting: (() => void)[] = [];
-let running = 0;
+const budget = fetchBudget(MARKETPLACE_DRAWINGS);
 let bytes = 0;
-// One hour's fetches, of all and by Workspace. Only an allowed fetch adds a Workspace, so it holds at most
-// `fetchesAnHour` of them, and the whole of it starts afresh with the next hour.
-const freshHour = (from: number) => ({ from, fetches: 0, by: new Map<string, number>() });
-let hour = freshHour(0);
 
 /** Forgets every kept drawing, listed version, failure and count; for tests. */
 export function forgetMarketplaceDrawings(): void {
@@ -97,7 +93,7 @@ export function forgetMarketplaceDrawings(): void {
   failed.clear();
   underWay.clear();
   bytes = 0;
-  hour = freshHour(0);
+  budget.reset();
   forgetListed();
 }
 
@@ -124,33 +120,6 @@ function remember(name: string): void {
   failed.delete(name);
   failed.set(name, Date.now() + MARKETPLACE_DRAWINGS.failedMs);
   if (failed.size > MARKETPLACE_DRAWINGS.kept) failed.delete(failed.keys().next().value!);
-}
-
-const queueFull = () => running >= MARKETPLACE_DRAWINGS.atOnce && waiting.length >= MARKETPLACE_DRAWINGS.waiting;
-
-// Runs `work` when one of the few places is free. Asked only while the queue is not full.
-async function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  if (running < MARKETPLACE_DRAWINGS.atOnce) running++;
-  else await new Promise<void>((go) => waiting.push(go));
-  try {
-    return await work();
-  } finally {
-    // The place passes straight to the next one waiting.
-    const next = waiting.shift();
-    if (next) next();
-    else running--;
-  }
-}
-
-// Counts one fetch against the Workspace that asks first, or refuses it.
-function mayFetch(workspaceId: string): boolean {
-  const now = Date.now();
-  if (now - hour.from >= 60 * 60 * 1000) hour = freshHour(now);
-  const own = hour.by.get(workspaceId) ?? 0;
-  if (hour.fetches >= MARKETPLACE_DRAWINGS.fetchesAnHour || own >= MARKETPLACE_DRAWINGS.fetchesAWorkspace) return false;
-  hour.fetches++;
-  hour.by.set(workspaceId, own + 1);
-  return true;
 }
 
 async function fetched(name: string, packId: string, version: string): Promise<Kept | null> {
@@ -185,8 +154,8 @@ async function one(from: string, marketplace: string, workspaceId: string, asked
   let going = underWay.get(name);
   if (!going) {
     // Decided before anything waits, so a refusal here is never another Workspace's answer.
-    if (!wasListed(marketplace, packId, version) || queueFull() || !mayFetch(workspaceId)) return null;
-    going = inTurn(() => fetched(name, packId, version)).finally(() => underWay.delete(name));
+    if (!wasListed(marketplace, packId, version) || budget.queueFull() || !budget.mayFetch(workspaceId)) return null;
+    going = budget.inTurn(() => fetched(name, packId, version)).finally(() => underWay.delete(name));
     underWay.set(name, going);
   }
   return going;

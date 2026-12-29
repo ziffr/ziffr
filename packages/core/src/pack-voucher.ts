@@ -13,12 +13,13 @@ export function packVoucher(p: { id: string; author?: string; signed: boolean; f
   if (p.signed && p.included === true) return { vouched: true, picture: "ziffr", lines: ["From Ziffr."] };
   // The Marketplace signs a file only for the account that owns the handle, so the handle is real.
   const published = p.signed && p.fromMarketplace;
-  if (published && handle === "ziffr") return { vouched: true, picture: "ziffr", lines: ["From Ziffr, through the Marketplace."] };
+  // The Marketplace's own words (spec 0059): the last sentence goes only when the Signed Statement says a moderator looked.
+  const note = `Published through the Marketplace as @${handle}. Checked by program.${p.reviewed === true ? "" : " No person reviewed it."}`;
+  if (published && handle === "ziffr") return { vouched: true, picture: "ziffr", lines: [note] };
   // Whoever only says they are Ziffr gets no picture: their file's logo could be a copy of Ziffr's mark.
   const picture = !p.hasLogo || handle === "ziffr" || /ziffr/i.test(p.author ?? "") ? "none" : "file";
   if (published) {
-    // The words for a checked-by-program version, unless the Signed Statement says a moderator looked (spec 0059).
-    return { vouched: true, picture, lines: [p.reviewed === true ? `Published through the Marketplace as @${handle}. Checked by program.` : `Published directly by @${handle} and checked automatically.`] };
+    return { vouched: true, picture, lines: [note] };
   }
   const came = p.sentBy ? `Sent by ${p.sentBy}.` : "Uploaded file.";
   const lines = [`${came} The Marketplace did not check it. Its ${picture === "file" ? "name and logo are" : "name is"} what the file says about itself.`, `Its id is ${p.id}, as the file writes it; only the Marketplace can prove a handle.`];

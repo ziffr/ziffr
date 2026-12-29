@@ -5,6 +5,9 @@
 import { packVoucher } from "@ziffr/core/pack-voucher";
 import { Wordmark } from "@/components/wordmark";
 
+/** The white ground a listed picture keeps in every look, as its maker drew it on. */
+export const PICTURE_GROUND = "bg-white";
+
 /** The logo in its box, 48 pixels high and 160 wide at most, with the words for people who cannot see it. */
 export function PackLogo({ src, author, label }: { src: string | null; author: string; label?: string }) {
   if (!src) return null;
