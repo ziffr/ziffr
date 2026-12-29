@@ -1,6 +1,6 @@
 // The Workspace Export as the Owner, against the real database (spec 0040, ticket 8; GLOSSARY: Workspace Export):
 // a round trip of awkward data through the file's own reader, that no secret and no id is in the file, who may export and
-// after which sign-in, what is left out and said, and what the Audit Log keeps. The writer's and the reader's own
+// what is left out and said, and what the Audit Log keeps. The writer's and the reader's own
 // behaviour is tested in workspace-export-file.test.ts and in @ziffr/pack.
 import { createClient } from "@supabase/supabase-js";
 import { randomUUID } from "node:crypto";
@@ -29,7 +29,7 @@ import { saveTheme, setDefaultFontSet } from "./workspace-themes";
 import { saveWorkflow } from "./workflows";
 import { createWebhook } from "./webhooks";
 import { WorkspaceExportBusy } from "./workspace-export-file";
-import { exportWorkspace, previewWorkspaceExport, SIGN_IN_WINDOW_MS, SignInTooOld, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit, workspaceExportState } from "./workspace-export";
+import { exportWorkspace, previewWorkspaceExport, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { importStatus, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
@@ -54,7 +54,7 @@ afterEach(async () => {
 const quiet: MetricEffects = { recordCreated: async () => {}, promptSubmitter: async () => false };
 const ODD = "R&D @ home 🚀 https://x.example/a?b=c {not a placeholder}";
 
-/** A person with a real sign-in, as the Workspace's Owner has: signed in just now, unless `signIn` is false. */
+/** A person with a real sign-in, as the Workspace's Owner has: signed in, unless `signIn` is false. */
 async function account(personId: string, signIn = true) {
   const email = `auth-${randomUUID().slice(0, 8)}@example.test`;
   const password = `pw-${randomUUID()}`;
@@ -404,13 +404,12 @@ describe("a deck Ziffr makes", () => {
   });
 });
 
-describe("who may download, and after which sign-in", () => {
+describe("who may download", () => {
   it("is for the Owner only: an Admin, a Member, a Guest, a key and the demo are refused", async () => {
     const s = await base();
     for (const [who, role] of [[s.admin, "admin"], [s.member, "member"]] as const) {
       await expect(exportWorkspace(s.actor(who, role))).rejects.toBeInstanceOf(Forbidden);
       await expect(previewWorkspaceExport(s.actor(who, role))).rejects.toBeInstanceOf(Forbidden);
-      await expect(workspaceExportState(s.actor(who, role))).rejects.toBeInstanceOf(Forbidden);
     }
     await expect(exportWorkspace({ ...s.as, role: "guest" })).rejects.toBeInstanceOf(Forbidden);
     await expect(exportWorkspace({ ...s.as, key: { id: 1, scopes: ["metrics:read"] } } as never)).rejects.toBeInstanceOf(Forbidden);
@@ -418,26 +417,6 @@ describe("who may download, and after which sign-in", () => {
     // An Owner who is an Owner only in the actor the caller made up: the membership decides.
     await expect(exportWorkspace({ ...s.as, personId: s.admin })).rejects.toBeInstanceOf(Forbidden);
     expect(await auditRowsOf(s.id, "export.workspace")).toEqual([]);
-  });
-
-  it("needs a sign-in from the last 10 minutes: asked of the sign-in service, so a stale or missing one is refused", async () => {
-    const s = await base();
-    expect(await workspaceExportState(s.as)).toEqual({ signedInRecently: true });
-    await expect(exportWorkspace(s.as, { now: new Date(Date.now() + SIGN_IN_WINDOW_MS + 60_000) })).rejects.toBeInstanceOf(SignInTooOld);
-    await expect(exportWorkspace(s.as, { now: new Date(Date.now() + SIGN_IN_WINDOW_MS - 60_000) })).resolves.toBeTruthy();
-    // An Owner who never signed in (an account made by an administrator), and one with no account at all.
-    const never = await s.person("owner", { email: `n-${randomUUID().slice(0, 6)}@example.com` });
-    await account(never, false);
-    await expect(exportWorkspace(s.actor(never, "owner"))).rejects.toBeInstanceOf(SignInTooOld);
-    const nobody = await s.person("owner");
-    await expect(exportWorkspace(s.actor(nobody, "owner"))).rejects.toBeInstanceOf(SignInTooOld);
-    expect(await workspaceExportState(s.actor(never, "owner"))).toEqual({ signedInRecently: false });
-  });
-
-  it("asks that this session was signed in recently too, not only the account", async () => {
-    const s = await base();
-    await expect(exportWorkspace(s.as, { sessionStartedAt: new Date(Date.now() - SIGN_IN_WINDOW_MS - 60_000) })).rejects.toBeInstanceOf(SignInTooOld);
-    await expect(exportWorkspace(s.as, { sessionStartedAt: new Date() })).resolves.toBeTruthy();
   });
 
   it("lets one export of a Workspace run at a time, however many arrive together", async () => {
@@ -474,25 +453,6 @@ describe("who may download, and after which sign-in", () => {
     const s = await base();
     for (let i = 0; i < WORKSPACE_EXPORTS_PER_HOUR; i++) await download(s.as);
     await expect(exportWorkspace(s.as)).rejects.toBeInstanceOf(WorkspaceExportLimit);
-  });
-});
-
-describe("what the sign-in service dates", () => {
-  it("does not move the account's last sign-in or the session's authentication time when a token is refreshed", async () => {
-    const email = `refresh-${randomUUID().slice(0, 8)}@example.test`;
-    const password = `pw-${randomUUID()}`;
-    const { data } = await db().auth.admin.createUser({ email, password, email_confirm: true });
-    cleanups.push(async () => { await db().auth.admin.deleteUser(data.user!.id); });
-    const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
-    const first = (await client.auth.signInWithPassword({ email, password })).data.session!;
-    const stamp = (token: string) => (JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()) as { amr: { timestamp: number }[] }).amr.map((a) => a.timestamp);
-    const lastSignIn = async () => (await db().auth.admin.getUserById(data.user!.id)).data.user!.last_sign_in_at;
-    const before = await lastSignIn();
-    await new Promise((r) => setTimeout(r, 2200));
-    const refreshed = (await client.auth.refreshSession({ refresh_token: first.refresh_token })).data.session!;
-    expect(refreshed.access_token).not.toBe(first.access_token);
-    expect(stamp(refreshed.access_token)).toEqual(stamp(first.access_token));
-    expect(await lastSignIn()).toBe(before);
   });
 });
 

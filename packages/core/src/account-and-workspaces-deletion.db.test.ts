@@ -36,7 +36,7 @@ async function signsIn(personId: string) {
   const password = `pw-${randomUUID()}`;
   const { data, error } = await db().auth.admin.createUser({ email, password, email_confirm: true });
   if (error) throw error;
-  // A real sign-in, so the "last 10 minutes" rule of the download is met honestly.
+  // A real sign-in: the download is only for someone who has an account.
   const client = createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
   const { error: e2 } = await client.auth.signInWithPassword({ email, password });
   if (e2) throw e2;
@@ -325,7 +325,6 @@ describe("fix round 1", () => {
 });
 
 describe("download what you own", () => {
-  const recently = { sessionStartedAt: new Date() };
   async function closing(prepare: (w: Awaited<ReturnType<typeof ws>>, me: string) => Promise<void>) {
     const a = await admin(); const w = await ws(); const me = await w.person("owner"); const u = await signsIn(me);
     await prepare(w, me);
@@ -339,11 +338,11 @@ describe("download what you own", () => {
       mine = await w.metric(mem, { name: "My visits" }); theirs = await w.metric(me, { name: "Boss revenue" });
       await db().from("observations").insert([{ metric_id: mine.id, workspace_id: w.id, period_start: "2026-01-01", value: 5, submitter_id: mem, source: "web_form" }, { metric_id: theirs.id, workspace_id: w.id, period_start: "2026-01-01", value: 9, submitter_id: me, source: "web_form" }]).throwOnError();
     });
-    const json = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently);
+    const json = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id });
     expect(json.body).toMatch(/My visits/); expect(json.body).not.toMatch(/Boss revenue/);
-    const csv = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: mine.id }, recently);
+    const csv = await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: mine.id });
     expect(csv.body).toMatch(/"2026-01-01","5"/);
-    await expect(downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: theirs.id }, recently)).rejects.toThrow();
+    await expect(downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: theirs.id })).rejects.toThrow();
   });
   it("names a Metric a Guest sent a value to but cannot see as 'A Metric'", async () => {
     let mem = ""; let hidden = { id: 0 };
@@ -352,30 +351,29 @@ describe("download what you own", () => {
       hidden = await w.metric(me, { name: "Hidden boss revenue" });
       await db().from("observations").insert({ metric_id: hidden.id, workspace_id: w.id, period_start: "2026-01-01", value: 7, submitter_id: mem, source: "web_form" }).throwOnError();
     });
-    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id }, recently)).body);
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id })).body);
     expect(JSON.stringify(file)).not.toMatch(/Hidden boss revenue/);
     expect(file.yourValues.map((v: { metric: string }) => v.metric)).toEqual(["A Metric"]);
   });
-  it("gives a Guest only their own values, refuses a stranger and an old sign-in, and limits to three an hour", async () => {
+  it("gives a Guest only their own values, refuses a stranger, and limits to three an hour", async () => {
     let g = ""; let m = { id: 0 };
     const { w } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); m = await w.metric(me, { name: "Boss revenue" });
       await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 3, submitter_id: g, source: "web_form" }, { metric_id: m.id, workspace_id: w.id, period_start: "2026-02-01", value: 4, submitter_id: me, source: "web_form" }]).throwOnError();
     });
     const stranger = await (await ws("Elsewhere")).person("member"); await signsIn(stranger);
-    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).body);
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id })).body);
     expect(file.metrics).toEqual([]); expect(file.yourValues).toHaveLength(1);
-    await expect(downloadOwnedInWorkspace({ personId: stranger }, { workspaceId: w.id }, recently)).rejects.toThrow();
-    await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, { sessionStartedAt: new Date(Date.now() - 3_600_000) })).rejects.toThrow(/Sign in again/);
-    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
-    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently);
-    await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).rejects.toThrow(/times in the last hour/);
+    await expect(downloadOwnedInWorkspace({ personId: stranger }, { workspaceId: w.id })).rejects.toThrow();
+    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id });
+    await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id });
+    await expect(downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id })).rejects.toThrow(/times in the last hour/);
   });
   it("leaves a figure made from several values out of a Guest's own values", async () => {
     let g = "";
     const { w } = await closing(async (w, me) => { g = await w.person("guest"); await signsIn(g); const m = await w.metric(me, { in_period_aggregation: "average" });
       await db().from("observations").insert({ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: 6, submitter_id: g, source: "web_form" }).throwOnError();
     });
-    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id }, recently)).body);
+    const file = JSON.parse((await downloadOwnedInWorkspace({ personId: g }, { workspaceId: w.id })).body);
     expect(file.yourValues).toEqual([]);
   });
   it("keeps numbers as numbers in the CSV, neutralises text that looks like a formula, and refuses a file over the cap", async () => {
@@ -385,7 +383,7 @@ describe("download what you own", () => {
       await db().from("observations").insert([{ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", value: -5, submitter_id: mem, source: "web_form" }]).throwOnError();
       await db().from("value_notes").insert({ metric_id: m.id, workspace_id: w.id, period_start: "2026-01-01", kind: "note", words: "=HYPERLINK(1)" }).then(() => undefined, () => undefined);
     });
-    const csv = (await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: m.id }, recently)).body;
+    const csv = (await downloadOwnedInWorkspace({ personId: mem }, { workspaceId: w.id, metricId: m.id })).body;
     expect(csv).toMatch(/"2026-01-01","-5"/);
     expect(csv).not.toMatch(/"'-5"/);
     expect(OWNED_VALUES_PER_FILE).toBe(200_000);

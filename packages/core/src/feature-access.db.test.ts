@@ -5,7 +5,7 @@ import { CloudNotFound } from "./cloud-api";
 import { db } from "./db";
 import { accountFeatureAccess, assertFeature, cloudFeatureAccess, FeatureUnavailable, featureAccess, featureAccessOverview, featureAccessStatus, FREE_CATALOGUE_VERSION, InvalidFeatureInput, UnknownFeatureKey, payerOf, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { Forbidden } from "./actor";
-import { AAL2, workspace } from "./test/db-fixtures";
+import { workspace } from "./test/db-fixtures";
 
 // A key made at run time: nothing here looks like a secret, and the value is never read as one.
 const KEY = "k".repeat(40);
@@ -108,7 +108,7 @@ describe("feature access", () => {
     await expect(setCloudFeatureSize(caller, { size, catalogue: 0, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
     await expect(setCloudFeatureSize(caller, { size, catalogue: 1.5, values: {} })).rejects.toBeInstanceOf(InvalidFeatureInput);
     await expect(setCloudFeatureSize(caller, { size, catalogue: 2, values: { seats: 1 } })).rejects.toBeInstanceOf(UnknownFeatureKey);
-    const status = await featureAccessStatus({ personId: admin, assurance: AAL2 });
+    const status = await featureAccessStatus({ personId: admin });
     expect(status.freeCatalogueVersion).toBe(FREE_CATALOGUE_VERSION);
     expect(status.appliedCatalogueVersion).toBeGreaterThanOrEqual(41);
     expect(status.grants).toContainEqual({ key: "workspaces", value: 3, until: null, source: "cloud", catalogue: 41 });
@@ -117,7 +117,7 @@ describe("feature access", () => {
     await setCloudFeatureSize(caller, { size, values: { workspaces: 3 } });
     const page = await cloudFeatureAccess(caller, { limit: 100 });
     expect(page.sizes[size]).toEqual({ workspaces: 3 });
-    const after = await featureAccessStatus({ personId: admin, assurance: AAL2 });
+    const after = await featureAccessStatus({ personId: admin });
     expect(after.grants).toContainEqual({ key: "workspaces", value: 3, until: null, source: "cloud", catalogue: null });
   });
 
@@ -129,12 +129,10 @@ describe("feature access", () => {
     await db().from("installation_admins").insert({ person_id: admin });
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", admin); });
     await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
-    // Hosted, an Installation Admin at aal1 is refused: the second factor is required wherever ZIFFR_CLOUD_KEY is set.
-    await expect(featureAccessOverview({ personId: admin, assurance: { level: "aal1", hasFactor: true, lastVerifiedAt: null } })).rejects.toThrow(/second factor/);
-    const rows = await featureAccessOverview({ personId: admin, assurance: AAL2 });
+    const rows = await featureAccessOverview({ personId: admin });
     expect(rows.map((r) => r.key).sort()).toEqual(["analyses_paid", "analysis_recipes", "ask_with_own_key", "goals_ratings", "guests", "hierarchies", "kit_tools", "metric_pool", "organisation_admin", "own_powerpoint", "peer_standing_peers", "people", "promotion", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(rows.find((r) => r.key === "release_lists")).toMatchObject({ source: "cloud", overrides: [{ value: true, reason: "Pilot", ended: false }] });
     delete process.env.ZIFFR_CLOUD_KEY;
-    expect((await featureAccessOverview({ personId: admin, assurance: AAL2 })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);
+    expect((await featureAccessOverview({ personId: admin })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);
   });
 });

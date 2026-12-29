@@ -16,7 +16,7 @@ import { importArchiveForOperator, previewArchiveForOperator } from "./organisat
 import { claimUpload } from "./workspace-import";
 import { operatorImportOrganisation, operatorImportWorkspace, previewOperatorImport, previewOperatorOrganisationImport } from "./operator-import";
 import { exportOrganisation, organisationExportState } from "./organisation-export";
-import { exportWorkspace, previewWorkspaceExport, workspaceExportState } from "./workspace-export";
+import { exportWorkspace, previewWorkspaceExport,  } from "./workspace-export";
 
 vi.setConfig({ testTimeout: 300_000, hookTimeout: 120_000 });
 const saved = { key: process.env.ZIFFR_CLOUD_KEY, secrets: process.env.ZIFFR_SECRETS_KEY };
@@ -109,23 +109,19 @@ describe("operator import of a Workspace", () => {
     await expect(operatorImportWorkspace(op, c.person, await fileOf(records), "x")).rejects.toThrow(/Set the customer's Plan first/);
   });
 
-  it("refuses an Owner, a person who is no Installation Admin, and a stale sign-in", async () => {
-    const op = await operator();
+  it("refuses an Owner, and a person who is no Installation Admin", async () => {
+    await operator();
     const c = await customer();
     const records = wsFile(`Nope ${randomUUID().slice(0, 8)}`, c.email);
     await expect(operatorImportWorkspace({ personId: c.person }, c.person, await fileOf(records), "x")).rejects.toThrow();
-    await expect(operatorImportWorkspace({ personId: c.person, assurance: op.assurance }, c.person, await fileOf(records), "x")).rejects.toThrow();
-    const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 9 * 3600_000).toISOString() } };
-    await expect(operatorImportWorkspace(stale, c.person, await fileOf(records), "x")).rejects.toThrow();
     expect(await workspacesNamed(records[0].kind === "header" ? records[0].workspace.name : "")).toEqual([]);
   });
 
-  it("refuses the internal helpers called directly without a fresh Installation Admin", async () => {
-    const op = await operator();
+  it("refuses the internal helpers called directly without an Installation Admin", async () => {
+    await operator();
     const c = await customer();
-    const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 9 * 3600_000).toISOString() } };
     const target = (who: InstallationActor) => ({ operator: who, metricLimit: null, importerAddress: null, check: async () => {} });
-    for (const who of [{ personId: c.person } as InstallationActor, stale]) {
+    for (const who of [{ personId: c.person } as InstallationActor]) {
       await expect(previewArchiveForOperator(who, c.person, "/nonexistent.zip", target(who))).rejects.toThrow();
       await expect(importArchiveForOperator(who, c.person, "/nonexistent.zip", "x", target(who))).rejects.toThrow();
       await expect(claimUpload(c.person, who)).rejects.toThrow();
@@ -157,7 +153,7 @@ describe("operator import of a Workspace", () => {
     const asOperator = { personId: op.personId, workspaceId: result.workspaceId, role: "owner" as const };
     await expect(exportWorkspace(asOperator)).rejects.toThrow();
     await expect(previewWorkspaceExport(asOperator)).rejects.toThrow();
-    await expect(workspaceExportState(asOperator)).rejects.toThrow();
+    await expect(previewWorkspaceExport(asOperator)).rejects.toThrow();
     await expect(exportOrganisation({ personId: op.personId }, c.org)).rejects.toThrow();
     expect(await organisationExportState({ personId: op.personId, workspaceId: result.workspaceId, role: "owner" })).toBeNull();
   });

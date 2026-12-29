@@ -1,5 +1,7 @@
 # 0040 Trials for teams, only on hosted Ziffr, with Trial Limits that are numbers
 
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
+
 **Status:** in progress. **Ticket:** #670 (the owner's decisions, 2026-11-22); the tracking issue is #670 and its sub-issues are labelled `spec:0040`. The owner reviewed the proposals on 2026-11-22 and accepted them as recorded under Decisions.
 
 ## Problem Statement

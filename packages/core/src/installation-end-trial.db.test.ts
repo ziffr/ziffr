@@ -1,5 +1,5 @@
 // Ending a running trial by an Installation Admin against the real database (GLOSSARY: Trial Workspace, Installation
-// Admin; spec 0084 ticket B9): only Installation Admins with a fresh code and the typed name, only a running trial
+// Admin; spec 0084 ticket B9): only Installation Admins with the typed name, only a running trial
 // without a plan, and the end is the trial's ordinary one.
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -41,12 +41,9 @@ describe("ending a trial now", () => {
     expect((await row(w.id)).trial_closed_at).toBeNull();
   });
 
-  it("refuses a wrong name, a session without a fresh second factor, and a Workspace that is no running trial", async () => {
+  it("refuses a wrong name, and a Workspace that is no running trial", async () => {
     const w = await trial("Careful");
     await expect(endTrial(admin.actor, w.id, "Carefull")).rejects.toThrow(/name/);
-    vi.stubEnv("ZIFFR_ADMIN_MFA", "required");
-    await expect(endTrial({ personId: admin.actor.personId }, w.id, "Careful")).rejects.toThrow();
-    vi.unstubAllEnvs();
     const over = await trial("Over", -1);
     await expect(endTrial(admin.actor, over.id, "Over")).rejects.toThrow(/still running/);
     const plain = await workspace("Plain"); cleanups.push(plain.cleanup);

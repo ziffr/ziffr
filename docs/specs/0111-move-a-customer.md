@@ -1,5 +1,7 @@
 # 0111 Move a customer between Installations
 
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
+
 **Status:** accepted 2026-12-12 (the owner answered every question that blocked building; see [Questions and answers](#questions-and-answers)). **Tracking issue:** #2622 (Move a customer: export and import at three layers). Nothing is built. No security review yet; the tickets marked Opus below are the review list.
 
 Owner yes, 2026-12-11: the purpose is **moving a customer from one Installation to another**. It is not a backup.

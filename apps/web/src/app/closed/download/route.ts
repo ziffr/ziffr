@@ -1,5 +1,5 @@
 // POST /closed/download (GLOSSARY: Closed Workspace; spec 0084 decision 4): what an Owner or Admin may still take out of a
-// closed Workspace. `kind=export` is the Workspace Export (Owner only, after a recent sign-in), `kind=values` the values
+// closed Workspace. `kind=export` is the Workspace Export (Owner only), `kind=values` the values
 // as CSV (the Metrics that person sees). The core checks membership, role and that the Workspace is closed.
 import { Forbidden } from "@ziffr/core/actor";
 import { closedWorkspaceActor } from "@ziffr/core/workspace-closed-download";
@@ -25,7 +25,7 @@ export async function POST(req: Request) {
   try {
     const form = new URLSearchParams(new TextDecoder().decode(await readCappedBody(req, 1024)));
     const actor = await closedWorkspaceActor(personId, form.get("workspace"));
-    if (form.get("kind") === "export") return await exportResponse(req, actor, "/closed");
+    if (form.get("kind") === "export") return await exportResponse(req, actor);
     return new Response(csvFile(await workspaceValuesCsv(actor)), { headers: { ...NO_STORE, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="ziffr-values.csv"', "x-content-type-options": "nosniff" } });
   } catch (e) {
     if (e instanceof Forbidden) return notFound();
