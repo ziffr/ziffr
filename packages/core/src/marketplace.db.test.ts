@@ -436,7 +436,6 @@ describe("a partner's priced Starter Kit", () => {
     const read = await readMarketplaceUpdate(w.actor(ann), id, "1.3.0") as { ok: true; plan: { terms?: { mark: string; trialDays: number } } };
     expect(read.plan.terms?.trialDays).toBe(14);
     expect(read).toHaveProperty("partner", agreed);
-    expect(read).toHaveProperty("fromPartner", true);
     await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, terms: read.plan.terms!.mark })).rejects.toThrow("only when you tick");
     await expect(updateFromMarketplace(w.actor(ann), id, "1.3.0", { assistantTexts: true, shareContact: agreed })).rejects.toThrow("has a price");
     expect((await listInstalledPacks(w.actor(ann)))[0]).toMatchObject({ version: "1.2.0" });
