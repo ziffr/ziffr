@@ -43,7 +43,7 @@ async function setup() {
   const note = (await periodValueNotes(owner, rating.id, "2026-10-01"))!.current[0];
   const snap = await takeSnapshot(owner, dash, { kind: "month", start: "2026-10-01" }, today);
   await showSnapshot(owner, snap);
-  const token = await createViewLink(owner, "dashboard", dash, { label: "Frozen", expires: inDays(10), frozen: true });
+  const token = await createViewLink(owner, "dashboard", dash, { label: "Frozen", expires: inDays(10), frozen: true, showNotes: true });
   return { w, sara, ann, code, owner, rating, dash, note, snap, token };
 }
 
@@ -155,7 +155,7 @@ describe.each([["without ZIFFR_SECRETS_KEY", undefined], ["with ZIFFR_SECRETS_KE
     // The note is erased (marked, not yet scrubbed) and a copy that holds its words was just written.
     await db().from("value_notes").update({ words: null, erased_at: new Date().toISOString() }).eq("workspace_id", t.w.id).eq("id", t.note.id);
     vi.spyOn(db(), "rpc").mockImplementation((async () => ({ data: null, error: { message: "down", code: "XX000" } })) as never);
-    await expect(scrubErasedGoalWords(t.w.id, { [t.rating.id]: { note: "Secret words here.", period: "2026-10-01", noteId: t.note.id } }, { table: "dashboard_snapshots", id: t.snap })).rejects.toThrow();
+    await expect(scrubErasedGoalWords(t.w.id, { goals: { [t.rating.id]: { note: "Secret words here.", period: "2026-10-01", noteId: t.note.id } } }, { table: "dashboard_snapshots", id: t.snap })).rejects.toThrow();
     expect((await db().from("dashboard_snapshots").select("id").eq("id", t.snap)).data).toEqual([]);
   });
 });
