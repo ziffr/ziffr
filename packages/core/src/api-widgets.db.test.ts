@@ -96,6 +96,23 @@ describe("a widget's settings through a key", () => {
     await expect(updateDashboardWithKey(k, board, { name: "Monthly" })).resolves.toMatchObject({ name: "Monthly" });
   });
 
+  it("leaves turning on automatic Snapshots and their interval to a person or a program, in one call or several", async () => {
+    const { board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const call = { assistant: true };
+    const refused = "does not turn on automatic Snapshots";
+    const stored = () => must(db().from("dashboards").select("name, snapshot_every").eq("id", board).single());
+    await expect(updateDashboardWithKey(k, board, { name: "Hi", snapshot_every: "month" }, call)).rejects.toThrow(refused);
+    expect(await stored()).toMatchObject({ name: "Weekly", snapshot_every: null });
+    await updateDashboardWithKey(k, board, { snapshot_every: "month" });
+    await expect(updateDashboardWithKey(k, board, { snapshot_every: "quarter" }, call)).rejects.toThrow(refused);
+    await expect(updateDashboardWithKey(k, board, { snapshot_every: "month", snapshot_wait_days: 3 }, call)).resolves.toMatchObject({ snapshot_every: "month" });
+    await updateDashboardWithKey(k, board, { snapshot_every: null }, call);
+    await updateDashboardWithKey(k, board, { name: "Hi" }, call);
+    await expect(updateDashboardWithKey(k, board, { snapshot_every: "month" }, call)).rejects.toThrow(refused);
+    expect(await stored()).toMatchObject({ name: "Hi", snapshot_every: null });
+  });
+
   it("neither reads nor changes a widget over a number the key may not read", async () => {
     await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
     cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS"); });

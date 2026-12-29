@@ -426,6 +426,9 @@ export async function updateDashboardWithKey(actor: KeyActor, dashboardId: numbe
     const role = snapshots || theme !== undefined || input.font_set !== undefined ? await dashboardRole(creator, d.id) : null;
     if (snapshots && role !== "owner") throw new Forbidden("Only the dashboard's owner sets its automatic Snapshots.");
     if ((theme !== undefined || input.font_set !== undefined) && role !== "owner" && role !== "editor") throw new Forbidden("Only the dashboard's owner and Editors change its look.");
+    // An assistant may stop automatic Snapshots, never start them or change how often: that is what shows the dashboard outside.
+    if (now && input.snapshot_every && input.snapshot_every !== now.snapshot_every && (await isAssistants(actor, call.assistant)))
+      throw new Unusable("An assistant does not turn on automatic Snapshots or change how often they are taken. Do that in Ziffr.");
     // First, as the strictest (owner only).
     if (now) await auditedAsActor(actor, () => setAutoSnapshots(creator, d.id, { every: input.snapshot_every === undefined ? now.snapshot_every : input.snapshot_every, waitDays: input.snapshot_wait_days ?? now.snapshot_wait_days }));
     if (input.name !== undefined || input.intro !== undefined) await saveDashboardText(creator, d.id, { name: input.name, intro: input.intro === undefined ? undefined : String(input.intro).slice(0, MAX_INTRO) });

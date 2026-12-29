@@ -1041,7 +1041,7 @@ export const UpdateDashboard = z.object({
   intro: z.string().max(4000).optional(),
   theme: z.string().max(60).nullable().optional().describe("A Theme of the Workspace by name; null follows the team default."),
   font_set: z.string().max(40).nullable().optional().describe("A Font Set's key; null follows the team default."),
-  snapshot_every: z.enum(["week", "month", "quarter", "half", "year"]).nullable().optional().describe("How often a Snapshot is taken by itself; null never. Only the dashboard's owner."),
+  snapshot_every: z.enum(["week", "month", "quarter", "half", "year"]).nullable().optional().describe("How often a Snapshot is taken by itself; null never. Only the dashboard's owner. An assistant can only send null or the value already set."),
   snapshot_wait_days: z.number().int().min(0).max(60).optional().describe("Days to wait after the period before taking it."),
 }).strict();
 

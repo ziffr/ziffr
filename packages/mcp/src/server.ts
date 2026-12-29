@@ -2167,7 +2167,7 @@ export function createServer(ziffr: Ziffr, options: { workspaces?: WorkspaceHook
 
   server.registerTool("update_dashboard", {
     title: "Change a dashboard's name, introduction or look",
-    description: "Changes a dashboard's name, its introduction (shown above it and first when it is read top to bottom; write it as a draft the user will finish), its Theme (by name, list_themes), its Font Set or how often a Snapshot is taken by itself (only its owner). null follows the team default or turns Snapshots off. Only when the user asks, and only on the dashboard they name.",
+    description: "Changes a dashboard's name, its introduction (shown above it and first when it is read top to bottom; write it as a draft the user will finish), its Theme (by name, list_themes), its Font Set or how often a Snapshot is taken by itself (only its owner). null follows the team default or turns Snapshots off. An assistant can turn Snapshots off, but not turn them on or change how often: the user does that in Ziffr. Only when the user asks, and only on the dashboard they name.",
     inputSchema: {
       dashboard_id: id, name: z.string().trim().min(1).max(120).optional(), intro: z.string().max(4000).optional(),
       theme: z.string().max(60).nullable().optional(), font_set: z.string().max(40).nullable().optional(),

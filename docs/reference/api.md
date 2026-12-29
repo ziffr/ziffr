@@ -5168,7 +5168,7 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 
 `PATCH /dashboards/{id}` · scope `dashboards:write`
 
-Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner).
+Changes its name, the introduction shown above it and first in its Read view, its Theme, Font Set and automatic Snapshots (those only its owner). An assistant can turn them off, but not turn them on or change how often.
 
 **Parameters**
 
@@ -5184,7 +5184,7 @@ Changes its name, the introduction shown above it and first in its Read view, it
 | `intro` | string, at most 4000 characters | no |  |
 | `theme` | string, at most 60 characters or null | no | A Theme of the Workspace by name; null follows the team default. |
 | `font_set` | string, at most 40 characters or null | no | A Font Set's key; null follows the team default. |
-| `snapshot_every` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | How often a Snapshot is taken by itself; null never. Only the dashboard's owner. |
+| `snapshot_every` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` or null | no | How often a Snapshot is taken by itself; null never. Only the dashboard's owner. An assistant can only send null or the value already set. |
 | `snapshot_wait_days` | integer, 0 to 60 | no | Days to wait after the period before taking it. |
 
 **Answer** (200)
