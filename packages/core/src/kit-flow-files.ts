@@ -2,6 +2,7 @@
 // with an offer. Security: untrusted input. The names are held to the kit check's pattern, the sizes to
 // its limits, and every flow passes the same check as in the kit's folder: no credential, secret or private address.
 import { checkKit, flowHash, flowPayload, flowReport, flowSummary, KIT_LIMITS, type FlowReport, type FlowSummary } from "@ziffr/pack";
+import { flowProblem } from "@ziffr/pack/kit-check";
 
 /** The most bytes all flows of one kit may have together. */
 const MAX_FLOW_BYTES = 2 * 1024 * 1024;
@@ -13,6 +14,28 @@ export type ShownFlow = FlowSummary & { file: string; hash: string; report: Flow
 
 /** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
 export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
+  const files = flowEntries(input);
+  if (!files) return null;
+  const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
+  if (!checked.ok) {
+    const p = checked.problems[0];
+    throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
+  }
+  return reported(files);
+}
+
+/** The flows `{"name.json": text}` a publisher attaches to a Starter Kit, each held to the kit check's flow rules; the
+ * Starter Kit file is checked on its own where it is published. Empty when there are none. */
+export async function attachedFlows(input: unknown): Promise<StoredFlow[]> {
+  const files = flowEntries(input);
+  if (!files) return [];
+  const wrong = flowProblem(files.map(([file, text]) => ({ file, text })));
+  if (wrong) throw new Error(`The flows cannot be taken: ${wrong.file} ${wrong.path ? `${wrong.path} ` : ""}${wrong.message}`);
+  return reported(files);
+}
+
+// The names and sizes, held before anything is parsed.
+function flowEntries(input: unknown): (readonly [string, string])[] | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) throw new Error('"flows" is an object of file name and flow, such as {"weekly.json": …}.');
   const entries = Object.entries(input as Record<string, unknown>);
@@ -31,11 +54,10 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
     return [file, text] as const;
   });
   if (bytes > MAX_FLOW_BYTES) throw new Error(`The flows of a kit may have ${MAX_FLOW_BYTES / 1024 / 1024} MB together.`);
-  const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
-  if (!checked.ok) {
-    const p = checked.problems[0];
-    throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
-  }
+  return files;
+}
+
+async function reported(files: (readonly [string, string])[]): Promise<StoredFlow[]> {
   // A flow whose report cannot be made is refused here, not met by whoever is shown the offer.
   for (const [file, text] of files) {
     try {
