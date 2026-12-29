@@ -919,6 +919,12 @@ describe("every Feed template meets the same contract", () => {
         expect(a).not.toMatch(/\d{4}-\d{2}-\d{2}/);
         expect(a.length).toBeLessThan(100);
       });
+      it("marks a State Feed's key with the run, so 100, 120, 100 within a day is taken each time; an Events Feed's key is the figures alone", async () => {
+        const rows = [{ metric: "ok", value: 100 }];
+        const key = async (mode: string, id: string) => String((await runNode(wf, "Shape values", { items: [{ json: { rows } }], nodes: { "What is filled": [{ json: { ...overview([]), update_mode: mode } }] }, execution: id }))[0].json.key);
+        expect(await key("state", "1")).not.toBe(await key("state", "3"));
+        expect(await key("events", "1")).toBe(await key("events", "3"));
+      });
       it("refuses a row Ziffr would refuse, whatever the source said", async () => {
         const rows = [{ metric: "ok", value: 1 }, { metric: "Not A Slug", value: 1 }, { metric: "x", value: "12%" }, { metric: "y", value: 1, period: "October" }, { metric: "ok", value: 2 }, { metric: "z", value: Infinity }];
         const out = (await runNode(wf, "Shape values", { items: [{ json: { rows } }], nodes: { "What is filled": [{ json: overview([]) }] } }))[0].json;
@@ -933,7 +939,7 @@ describe("every Feed template meets the same contract", () => {
       it("is the shared part, word for word, in the node that shapes and sends", () => {
         const finish = (name: string) => String(load(name).nodes.find((n) => n.name === "Shape values")!.parameters.jsCode).replace(/const key = '[a-z0-9-]+-'/, "const key = 'SYSTEM-'");
         // The Attio template differs by two lines on purpose: it sends no Value Note, and it sends a past period again (a State Feed replaces what changed).
-        const same = (text: string) => text.replace(/const note = false &&/, "const note = true &&").replace(/ \+ '-' \+ \$execution\.id;/, ";").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
+        const same = (text: string) => text.replace(/const note = false &&/, "const note = true &&").replace(/  return true; \/\/ State Feed[^\n]*\n/, "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n");
         expect(same(finish(t.file))).toBe(finish("google-sheets-feed.json"));
       });
       it("is wired in one order: schedule, settings, what is filled, the source, figures, shape, send, check", () => {
@@ -975,7 +981,7 @@ class FakeDate extends Date {
 }
 
 /** Runs one Code node the way n8n does: as an async function with the helpers n8n gives it. */
-async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; state?: Param; raw?: string }) {
+async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]; nodes?: Record<string, { json: Param }[]>; state?: Param; raw?: string; execution?: string }) {
   const code = (wf.nodes.find((n) => n.name === name)!.parameters.jsCode) as string;
   // The sheet templates look into the Settings node for cell lines; a test that names none has none.
   const nodes: Record<string, { json: Param }[]> = { Settings: [{ json: {} }], ...o.nodes };
@@ -983,7 +989,7 @@ async function runNode(wf: Workflow, name: string, o: { items: { json: Param }[]
     $input: { first: () => o.items[0], all: () => o.items },
     $: (n: string) => ({ first: () => nodes[n][0], all: () => nodes[n] }),
     $getWorkflowStaticData: () => o.state ?? {},
-    $execution: { id: "42" },
+    $execution: { id: o.execution ?? "42" },
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     require: (m: string) => { if (m !== "crypto") throw new Error(`module ${m}`); return require("node:crypto"); },
     Buffer, Date: FakeDate, JSON, Object, Math, Set, Number, String, RegExp, Array,

@@ -273,12 +273,7 @@ const finishFor = (system, sendPast = false) => {
   // changes nothing in Ziffr, a changed one replaces it, a locked period answers "locked" (a proposed correction). So no past period is held back here.
   const held = "  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n";
   if (!text.includes(held)) throw new Error("feed-finish.js changed: the filter of filled past periods was not found");
-  const keyLine = "const key = '@@SYSTEM@@-' + h.toString(36) + '-' + send.length;";
-  const withKey = text.includes(keyLine.replace("@@SYSTEM@@", system)) ? keyLine.replace("@@SYSTEM@@", system) : null;
-  if (!withKey) throw new Error("feed-finish.js changed: the key line was not found");
-  // A State Feed's key also holds the run: figures that return to an earlier set (a deal deleted again) must not be answered from Ziffr's memory of the key (24 hours).
-  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n")
-    .replace(withKey, withKey.replace("send.length;", "send.length + '-' + $execution.id;"));
+  return text.replace(held, "  return true; // State Feed: earlier periods are sent again, Ziffr ignores identical values and replaces changed ones\n");
 };
 /** What the source nodes of the figure-making kind share: the Settings' slugs and the month that has just ended. */
 /** "What is filled" never fails on a status (#3574): a refused key stays an item that holds Ziffr's error, and the next Code node says it in plain words (code/feed-refusal.js). */
