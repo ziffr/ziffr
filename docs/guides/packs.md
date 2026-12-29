@@ -727,7 +727,7 @@ You built a Workspace and its automations on your own [developer stack](../../pa
 
 ### Flows
 
-A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and [flow report](#the-flow-report) before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. These are reading aids, not proof.
+A Kit Offer may carry the flows of the folder, by file name: `{"pack": …, "flows": {"weekly.json": …}}`. The server checks them as `check-kit` does, keeps only what would be installed (the nodes, connections and settings; at most 30 flows of 512 KiB each) and shows each one's name, node types and [flow report](#the-flow-report) before anybody accepts. It warns of a flow that reads the server's environment variables or stored secrets, that can be, or may be, started from outside (and whether it is seen to ask for authentication; a community node or a service's trigger counts as open), or that may run code. A Code node of an unchanged Ziffr Automation Template (the code byte for byte, typeVersion 2, nothing on the node but its id, name, position, parameters and notes) is not warned about. These are reading aids, not proof.
 
 ![Picture of the Kit offers page where a waiting offer lists its flow with node types, addresses and warnings.](images/kit-offer-accept.webp)
 
@@ -739,7 +739,7 @@ For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads fro
 - a call to Ziffr that does anything but sign in with your own n8n credential (header auth) and add an `Idempotency-Key` header
 - a service's sign-in used with an address that is not seen to be that service's, and an address named in a node that the lines do not cover
 - data that can be copied out by mail, chat message or file
-- code, a database query written in the flow, or access to environment variables or stored secrets
+- code, a database query written in the flow, or access to environment variables or stored secrets. The code of an unchanged Code node from a Ziffr Automation Template is not listed (byte for byte, typeVersion 2, nothing on the node but its id, name, position, parameters and notes; `scripts/generate-ziffr-template-code.mjs` keeps the list, run it after a template changes)
 - an answer to whoever calls the flow's web address
 - **cannot tell**: an address or an action that is calculated or built while the flow runs
 - a node of a kind it does not know, such as a community node

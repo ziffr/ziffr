@@ -2,6 +2,7 @@
 // a person is shown before accepting it, and the hashes by which a changed one is recognised. Pure: no Node, no network.
 // Security: the flow is untrusted. Only the listed fields are installed, never a credential, and what is shown is read from
 // exactly those fields. Run it on a flow the kit check (kit-check.ts) has passed.
+import { isZiffrCode } from "./ziffr-code.js";
 
 /** The fields of a node that are installed. A credential is never among them. */
 const NODE = ["id", "name", "webhookId", "disabled", "notesInFlow", "notes", "type", "typeVersion", "executeOnce", "alwaysOutputData", "retryOnFail", "maxTries", "waitBetweenTries", "continueOnFail", "onError", "position", "parameters"] as const;
@@ -125,8 +126,9 @@ export const reachesEnvironment = (value: unknown): boolean =>
   : !!value && typeof value === "object" && Object.values(value).some(reachesEnvironment);
 /** Whether a node holds code or runs a command. */
 export const holdsCode = (node: Record<string, unknown>) => node.type === "n8n-nodes-base.executeCommand" || hasCodeField(node.parameters);
-/** Holds code, or is of a kind that is not known not to run any: a community node or one that is not listed. */
-const mayRunCode = (node: Record<string, unknown>) => !NO_CODE.has(String(node.type)) || holdsCode(node);
+/** Holds code, or is of a kind that is not known not to run any: a community node or one that is not listed. Ziffr's
+ * own Code nodes, unchanged, are not counted: what they do is known. */
+const mayRunCode = (node: Record<string, unknown>) => !isZiffrCode(node) && (!NO_CODE.has(String(node.type)) || holdsCode(node));
 
 // The literal values that mean "authentication is asked for". Anything else, an expression among them, is open.
 const WEBHOOK_AUTH = ["basicAuth", "headerAuth", "jwtAuth"];
@@ -159,7 +161,8 @@ export function webEntry(node: Record<string, unknown>): { open: boolean } | nul
 /** What a person is shown before accepting a flow. */
 export function flowSummary(flow: unknown, file: string): FlowSummary {
   const p = flowPayload(flow, file);
-  const nodes = p.nodes.map(nodeHosts);
+  // Addresses written in Ziffr's own code are links and examples; that code calls nobody.
+  const nodes = p.nodes.filter((n) => !isZiffrCode(n)).map(nodeHosts);
   const web = p.nodes.flatMap((n) => webEntry(n) ?? []);
   const nodeTypes = [...new Set(p.nodes.map((n) => clean(n.type, 200) || "unknown"))].sort();
   return {

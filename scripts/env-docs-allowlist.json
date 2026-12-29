@@ -1,4 +1,6 @@
 {
+  "ZIFFR_SITE": "Written into the workflow file of a connected GitHub repository and read only there; not set by an operator.",
+  "ZIFFR_AUDIENCE": "Written into the workflow file of a connected GitHub repository and read only there; not set by an operator.",
   "ZIFFR_IMAGE_DIGEST": "Set by release.yml for scripts/release-files.mjs: the digest the released compose.yml pins; not set by an operator.",
   "ZIFFR_RELEASE_BASE": "Set by dev-stack.sh for install.sh (and by tests): where the release's files are; not set by an operator.",
   "ZIFFR_RELEASE_KEY": "Written into the released install scripts by scripts/release-files.mjs; not set by an operator.",

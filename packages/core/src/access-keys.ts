@@ -16,6 +16,7 @@ import { personBlockedIn } from "./user-block";
 import { assertSeesMetrics } from "./sharing";
 import { audit } from "./audit-log";
 import { isPracticeWorkspace, isShowcaseWorkspace, PracticeRefused, SHOWCASE_REFUSED } from "./practice";
+import { actorForGithubPass, GITHUB_PASS_PREFIX } from "./github-connect-token";
 
 const DAY = 86_400_000;
 /** The stored form of a secret: its SHA-256, never the secret (kept with the key store). */
@@ -178,6 +179,8 @@ export async function actorForKey(secret: string): Promise<KeyActor | null> {
  * acts for its Feed while the Feed exists, whoever made the key (a Feed outlives its creator, spec 0012). Null when
  * the secret is unknown, wrong, revoked or ended, or in the demo. */
 export async function actorForSecret(secret: string): Promise<KeyActor | FeedActor | null> {
+  // A connected GitHub repository's pass (spec 0144) acts as its Feed Key and only so.
+  if (String(secret ?? "").startsWith(GITHUB_PASS_PREFIX)) return actorForGithubPass(secret);
   const m = /^zk_([0-9a-f]{12})_[A-Za-z0-9_-]{43}$/.exec(String(secret ?? ""));
   if (!m) return null;
   const { data: k } = await db().from("access_keys").select(KEY_ROW).eq("prefix", m[1]).maybeSingle();

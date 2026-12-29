@@ -337,13 +337,12 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `restoreCells` (hierarchy-cells.ts): brings the cells back when a removed number is, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
-- `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
-- `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
-- `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
-- `githubNotice` (github-connect.ts): the note in the app about visitor numbers that stopped arriving; a program reads the Metrics' values themselves
-- `changeable` (github-connect.ts): a filter the connect pages use; `GET /metrics` already says per Metric what the key may change
 - `sheetConnectState` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
 - `connectSheet` (sheet-connect.ts): the download of the "Connect your Google Sheet" and "Connect your Excel workbook" pages; it makes a Feed Key for the person in the app
+- `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `prepareGithub` (github-connect.ts): finishes the set-up, or allows a revoked repository again, pressed by an Owner or Admin on the "Connect your GitHub repository" page
+- `githubUseBranch` (github-connect.ts): says whether the repository file is added to main or master, pressed by an Owner or Admin on the "Connect your GitHub repository" page
 
 ## app-only: a person's own settings and channels
 

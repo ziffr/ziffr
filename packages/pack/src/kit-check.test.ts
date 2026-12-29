@@ -136,6 +136,47 @@ describe("the kit check", () => {
     expect(refused({ url })).toContain("webhook address");
   });
 
+  it.each([
+    "https://ziffr.acme.dev/api/v1/values",
+    "https://a.ziffr.net:x@ziffr.acme.dev/api/v1/values",
+    "https://ziffr.acme.dev\\@a.ziffr.net/api/v1/values",
+  ])("reads the host an address really calls: %s", (url) => {
+    expect(refused({ url })).toContain("Ziffr address written into it");
+  });
+
+  it.each([
+    { name: "ziffrUrl", value: "https://ziffr.acme.dev" },
+    { value: "https://ziffr.acme.dev", type: "string", name: "ziffrUrl" },
+    { name: "ziffrUrl", value: "https://a.ziffr.net:x@ziffr.acme.dev" },
+    { stringValue: "=https://ziffr.acme.dev", name: "ziffrBaseUrl" },
+  ])("refuses a Ziffr address left in a setting, whatever the field order: %o", (pair) => {
+    expect(refused({ assignments: { assignments: [pair] } })).toContain("Ziffr address written into it");
+  });
+
+  it.each(["=https://ziffr.acme.dev{{ '' }}", "=https://ziffr.acme.dev:{{ 443 }}", "=https://a.ziffr.net{{ '.acme.dev' }}", "ziffr.acme.dev", "ziffr.acme.dev:443", "={{ 'https://ziffr.acme.dev' }}", "={{ 'ziffr.acme' + '.dev' }}", "=https://{{ $json.part }}.acme.dev", "={{ $json.empty }}ziffr.acme.dev", "={{ 'ziffr.acme\u2028.dev' }}", "{{".repeat(20_000)])("refuses a setting that still names another host: %s", (value) => {
+    expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).toContain("Ziffr address written into it");
+  });
+
+  it.each(["", "<fill in ziffrUrl>", "https://<your-ziffr>", "=https://{{ $env.CRM_HOST }}", "={{ $json.address }}", "app.ziffr.net", "=https://app.ziffr.net/{{ $json.path }}"])("takes a setting that names no other host: %s", (value) => {
+    expect(refused({ assignments: { assignments: [{ name: "ziffrUrl", value }] } })).not.toContain("Ziffr address");
+  });
+
+  it.each(["https://ziffr.acme.dev/ap\ti/v1/values", "https://ziffr.acme.dev/%61pi/v1/values", "https:/ziffr.acme.dev/api/v1/values", "https:ziffr.acme.dev/api/v1/values", "https:\\/\\/ziffr.acme.dev\\/api\\/v1\\/values", "https://ziffr.acme.dev//api//%761/values"])("finds an API call however it is spelled: %s", (url) => {
+    expect(refused({ url })).toContain("Ziffr address written into it");
+  });
+
+  it("reads an address setting inside a Set node's JSON", () => {
+    expect(refused({ jsonOutput: JSON.stringify({ ziffrUrl: "https://ziffr.acme.dev" }) })).toContain("Ziffr address written into it");
+  });
+
+  it("reads an address setting in JSON that does not parse", () => {
+    expect(refused({ jsonOutput: '={ "n": {{ $json.n }}, "ziffrUrl": "https://ziffr.acme.dev" }' })).toContain("Ziffr address written into it");
+  });
+
+  it.each(['={ "n": {{ $json.n }}, "ziffrUrl": https://ziffr.acme.dev }', '={ "n": {{ $json.n }}, "ziffr\\u0055rl": "https://ziffr.acme.dev" }'])("refuses an address it cannot read in such JSON: %s", (jsonOutput) => {
+    expect(refused({ jsonOutput })).toContain("Ziffr address written into it");
+  });
+
   it("finds an IP address at the end of a sentence", () => {
     expect(said(checkKit({ ...good, "guide.md": "Our server is 10.1.2.3." }))).toContain("IP address");
   });
@@ -211,6 +252,10 @@ describe("the Ziffr address still to be filled in", () => {
     expect(sent(`https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS${tail}`)).toContain("private machine");
   });
 
+  it.each(["https://replace-with-your-zuora-rest-host.nas.lan/x", "http://replace-with-your-zuora-rest-host", "https://replace-with-your-zuora-rest-host:8443/x", "https://replace-with-your-zuora-host"])("takes Zuora's placeholder only as it is written: %s", (url) => {
+    expect(sent(url)).toContain("private machine");
+  });
+
   // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
   // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
   it("is not what refuses any ready-made automation", () => {
@@ -218,8 +263,7 @@ describe("the Ziffr address still to be filled in", () => {
     const templates = readdirSync(dir).filter((n) => /(?:-feed|-from-ziffr|-to-ziffr)\.json$/.test(n));
     expect(templates.length).toBeGreaterThan(20);
     const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
-    // It holds a second, one-word placeholder of its own, which an export empties.
-    expect(refusedForAddress).toEqual(["zuora-feed.json"]);
+    expect(refusedForAddress).toEqual([]);
     expect(templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("user name or password"))).toEqual([]);
   });
 });

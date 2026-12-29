@@ -104,7 +104,13 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 
 ### The GitHub repository Starter Kit
 
-**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. Write the repository as owner/name (Ziffr creates a Workspace for it), tick the numbers you want within your plan's limit, then copy the Feed Key into GitHub and add the workflow file there. The page changes when the first numbers arrive. Views and clones need a GitHub token of your own; when they stop arriving, Home says to renew it. The steps are in the [GitHub Feed guide](../guides/github-feed.md).
+**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens.
+
+1. Paste your repository's address and press **1 · Add the file on GitHub**.
+2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
+3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
+
+You copy no key and no password. **Choose other numbers** adds more. The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Numbers that live in a spreadsheet
 

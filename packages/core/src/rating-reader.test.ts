@@ -57,7 +57,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/calculated-stop.ts", "packages/core/src/chat-answers.ts", // shows one figure, a Rating as its Step label (shownValue); the rest of its reads are a value_recordings row and an observation's source
    "packages/core/src/calculated-values.ts", "packages/core/src/combined-form.ts", "packages/core/src/condensed-values.ts", "packages/core/src/dashboards.ts",
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
-  "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/github-connect.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
+  "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
   "packages/core/src/held-sending-settings.ts", // only counts and removes made-up rows; reads no value
   "packages/core/src/export-runs.ts", // reads which periods hold made-up values, to leave them out; calculates nothing
   "packages/core/src/home-key-numbers.ts",

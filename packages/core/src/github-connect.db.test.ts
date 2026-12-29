@@ -1,11 +1,20 @@
 // The "Connect your GitHub repository" operations (spec 0144; GLOSSARY: Starter Kit, Workspace, Feed Key) against the
 // local database: the Workspace per repository, only ticked Metrics, the Workspace Limit and who may do it.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { createWorkspace } from "./page-data";
-import { connectRepository, createGithubKey, githubConnectState, githubLinks, onlyMade, parseRepository, setUpGithubNumbers, visitorNotice, GITHUB_PRESELECTED } from "./github-connect";
+import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink, githubUseBranch } from "./github-connect";
 import { workspace } from "./test/db-fixtures";
+import { actorForSecret } from "./access-keys";
+import { revokeFeedKey } from "./feeds";
+import { actorForGithubPass, githubPass, GithubPassLimited } from "./github-connect-token";
+import { resetGithubKeysCache } from "./showcase-oidc-keys";
+import { claims, fakeJwks, makeKey, sign } from "./test/oidc-fixtures";
+
+let site: string | undefined;
+beforeAll(() => { site = process.env.ZIFFR_SITE_URL; process.env.ZIFFR_SITE_URL = "https://ziffr.example.test"; });
+afterAll(() => { if (site === undefined) delete process.env.ZIFFR_SITE_URL; else process.env.ZIFFR_SITE_URL = site; });
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -19,19 +28,7 @@ describe("parseRepository", () => {
   it("takes owner/name and a github.com address, and nothing else", () => {
     expect(parseRepository(" https://github.com/acme/webshop.git/ ")).toBe("acme/webshop");
     for (const bad of ["acme", "acme/web shop", "acme/x/y", "acme/..", "a'b/c", "acme/x?y=1", 7]) expect(parseRepository(bad)).toBeNull();
-    expect(githubLinks("acme/webshop", null).token).toContain("target_name=acme&expires_in=365&administration=read");
-  });
-});
-
-describe("visitorNotice", () => {
-  const now = Date.now();
-  const day = 86_400_000;
-  it("says add when visitor numbers never arrived, renew when they stopped, else nothing", () => {
-    expect(visitorNotice([{ key: "stars", created: now, latest: now }], now)).toBeNull();
-    expect(visitorNotice([{ key: "stars", created: now, latest: now }, { key: "views", created: now, latest: null }], now)).toBe("add");
-    expect(visitorNotice([{ key: "views", created: now, latest: null }], now)).toBeNull();
-    expect(visitorNotice([{ key: "views", created: now, latest: now - 6 * day }], now)).toBe("renew");
-    expect(visitorNotice([{ key: "views", created: now, latest: now - day }], now)).toBeNull();
+    expect(githubLinks("acme/webshop", "x").addOnMaster).toContain("/acme/webshop/new/master?");
   });
 });
 
@@ -47,32 +44,26 @@ describe("onlyMade", () => {
 });
 
 describe("setting up a repository", () => {
-  it("makes only the ticked numbers, with a Feed, dashboards and a key; a later pick adds to them", async () => {
+  it("makes everything at once: the ten numbers, a Feed, dashboards and no secret in the file; a later pick adds", async () => {
     const { actor } = await owner();
     const name = repo();
     await connectRepository(actor, name, true);
-    await setUpGithubNumbers(actor, [...GITHUB_PRESELECTED, "nonsense"]);
     const { data: metrics } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId);
     expect(metrics).toHaveLength(GITHUB_PRESELECTED.length);
     const state = await githubConnectState(actor);
-    expect(state.repository).toBe(name);
-    expect(state.groups.flatMap((g) => g.numbers).filter((n) => n.made)).toHaveLength(10);
-    expect(state.connected).toMatchObject({ visitors: false, arrived: false, notice: null });
+    expect(state).toMatchObject({ repository: name, stopped: false, ran: false, arrived: false, tiles: [] });
     expect((await db().from("dashboards").select("id").eq("workspace_id", actor.workspaceId)).data!.length).toBeGreaterThan(0);
     // Every weekly number made here follows the Kit's Workflow, and no other does.
     const followed = (await db().from("metrics").select("period, workflow_id").eq("workspace_id", actor.workspaceId)).data!;
     expect(followed.filter((x) => (x.period === "week") !== (x.workflow_id !== null))).toEqual([]);
-    expect((await createGithubKey(actor)).length).toBeGreaterThan(20);
-    await setUpGithubNumbers(actor, ["views"]);
-    expect((await githubConnectState(actor)).connected?.visitors).toBe(true);
-  });
-
-  it("hands no key to an Admin who may not change the Feed's Metrics", async () => {
-    const { w, actor } = await owner();
-    await connectRepository(actor, repo(), true);
-    await setUpGithubNumbers(actor, ["stars"]);
-    const admin = w.actor(await w.person("admin"), "admin");
-    await expect(createGithubKey(admin)).rejects.toThrow(/may not change/);
+    const at = new URL(state.links!.add);
+    const link = `${at.origin}${at.pathname}\n${at.searchParams.get("value")}`;
+    expect(link).toContain(`https://github.com/${name}/new/main\n`);
+    expect(link).toContain("id-token: write");
+    expect(link).toContain("env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npx");
+    expect(link).not.toMatch(/secrets\.ZIFFR|zfk_/);
+    await setUpGithubNumbers(actor, ["watchers", "views", "nonsense"]);
+    expect((await githubConnectState(actor)).groups.flatMap((g) => g.numbers).filter((n) => n.made)).toHaveLength(11);
   });
 
   it("is refused to a member, and the same repository finds its Workspace again", async () => {
@@ -93,5 +84,139 @@ describe("setting up a repository", () => {
     const title = `Ownerless ${randomUUID()}`;
     await expect(createWorkspace(randomUUID(), title)).rejects.toThrow();
     expect((await db().from("workspaces").select("id").eq("name", title)).data).toEqual([]);
+  });
+});
+
+describe("a repository signing in with GitHub's token", () => {
+  const signing = makeKey("k1");
+  const stranger = makeKey("k1");
+  const now = Date.now();
+  const deps = () => { resetGithubKeysCache(); return { fetch: fakeJwks([signing]).fetchImpl, now: () => now }; };
+
+  async function connected() {
+    const { actor } = await owner();
+    const name = repo();
+    await connectRepository(actor, name, true);
+    const { data } = await db().from("github_connections").select("audience, key_id").eq("workspace_id", actor.workspaceId).single();
+    const good = (over: Record<string, unknown> = {}) => {
+      const all = claims(now, { aud: data!.audience, repository: name, ...over }) as Record<string, unknown>;
+      return { ...all, job_workflow_ref: over.job_workflow_ref ?? `${all.repository}/.github/workflows/ziffr-github-feed.yml@${all.ref}` };
+    };
+    return { actor, name, keyId: String(data!.key_id), audience: data!.audience as string, good };
+  }
+
+  it("gets a pass that acts as that connection's Feed only", async () => {
+    const c = await connected();
+    const got = await githubPass(sign(signing, c.good({ repository: c.name.toUpperCase() })), deps());
+    expect(got!.expiresIn).toBe(1800);
+    const actor = await actorForSecret(got!.pass);
+    expect(actor).toMatchObject({ feed: true, workspaceId: c.actor.workspaceId, key: { id: c.keyId } });
+    expect((await githubConnectState(c.actor)).ran).toBe(true);
+    // Another Workspace with the same repository name has another audience and gets nothing from this token.
+    const other = await owner();
+    await connectRepository(other.actor, c.name, true);
+    expect((await actorForSecret(got!.pass))!.workspaceId).not.toBe(other.actor.workspaceId);
+    expect((await githubConnectState(other.actor)).ran).toBe(false);
+    // Half an hour later it is over.
+    expect(await actorForGithubPass(got!.pass, now + 31 * 60_000)).toBeNull();
+    expect(await actorForGithubPass("zgh_" + "a".repeat(43))).toBeNull();
+  });
+
+  it("is refused for a wrong audience, repository, issuer, time, signature, algorithm or repository id", async () => {
+    const c = await connected();
+    const bad = [
+      sign(signing, c.good({ aud: "https://ziffr.example.test/github/other" })),
+      sign(signing, c.good({ aud: undefined })),
+      sign(signing, c.good({ repository: "evil/shop" })),
+      sign(signing, c.good({ iss: "https://evil.example.test" })),
+      sign(signing, c.good({ exp: Math.floor(now / 1000) - 600 })),
+      sign(stranger, c.good()),
+      sign(signing, c.good(), { alg: "none" }),
+      "not-a-token",
+      "x".repeat(100_000),
+      7,
+    ];
+    for (const token of bad) expect(await githubPass(token, deps())).toBeNull();
+    expect((await db().from("github_passes").select("jti").eq("workspace_id", c.actor.workspaceId)).data).toEqual([]);
+    // The first accepted token fixes the repository id: a new repository under the old name is refused.
+    expect(await githubPass(sign(signing, c.good()), deps())).not.toBeNull();
+    expect(await githubPass(sign(signing, c.good({ repository_id: "999" })), deps())).toBeNull();
+  });
+
+  it("takes one token once, and nothing after the key is revoked", async () => {
+    const c = await connected();
+    const token = sign(signing, c.good());
+    const first = await githubPass(token, deps());
+    expect(await githubPass(token, deps())).toBeNull();
+    await revokeFeedKey(c.actor, Number(c.keyId));
+    expect(await actorForSecret(first!.pass)).toBeNull();
+    expect(await githubPass(sign(signing, c.good()), deps())).toBeNull();
+    expect((await githubConnectState(c.actor))).toMatchObject({ stopped: true, links: null });
+    // Neither connecting again nor finishing the set-up replaces a revoked key; only allowing it again does.
+    await connectRepository(c.actor, c.name);
+    await prepareGithub(c.actor);
+    expect((await githubConnectState(c.actor)).stopped).toBe(true);
+    await githubUseBranch(c.actor, "master");
+    await prepareGithub(c.actor, { allowAgain: true });
+    expect((await db().from("github_connections").select("branch").eq("workspace_id", c.actor.workspaceId).single()).data!.branch).toBe("main");
+    expect((await githubConnectState(c.actor)).stopped).toBe(false);
+  });
+
+  it("refuses a proof that lives too long, an overlong id and an audience of another shape", async () => {
+    const c = await connected();
+    const soon = Math.floor(Date.now() / 1000) + 26 * 60;
+    for (const bad of [{ exp: soon }, { jti: "j".repeat(129) }, { jti: "a\u0000b" }, { aud: "https://ziffr.example.test/github/\u0000" }]) {
+      expect(await githubPass(sign(signing, c.good(bad)), deps())).toBeNull();
+    }
+  });
+
+  it("stops looking at an address after too many refused tries, and counts no accepted one", async () => {
+    const c = await connected();
+    const address = `192.0.2.${randomUUID()}`;
+    expect(await githubPass(sign(signing, c.good()), { ...deps(), address })).not.toBeNull();
+    for (let i = 0; i < 20; i++) expect(await githubPass("not-a-token", { ...deps(), address })).toBeNull();
+    await expect(githubPass(sign(signing, c.good()), { ...deps(), address })).rejects.toThrow(GithubPassLimited);
+    expect(await githubPass(sign(signing, c.good()), { ...deps(), address: `192.0.2.${randomUUID()}` })).not.toBeNull();
+  });
+
+  it("is refused for another workflow file, repository's workflow, event or branch", async () => {
+    const c = await connected();
+    const file = (path: string, ref = "refs/heads/main", of = c.name) => `${of}/.github/workflows/${path}@${ref}`;
+    const bad = [
+      c.good({ job_workflow_ref: file("other.yml") }),
+      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/main", "evil/lib") }),
+      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/dev") }),
+      c.good({ event_name: "pull_request" }),
+      c.good({ event_name: "pull_request_target" }),
+      c.good({ ref: "refs/heads/dev" }),
+      c.good({ ref: "refs/pull/1/merge", job_workflow_ref: file("ziffr-github-feed.yml") }),
+      c.good({ event_name: "release" }),
+    ];
+    for (const payload of bad) expect(await githubPass(sign(signing, payload), deps())).toBeNull();
+    for (const event_name of ["release", "pull_request"]) {
+      const tag = c.good({ event_name, ref: "refs/tags/v1", ref_type: "tag" });
+      expect(await githubPass(sign(signing, tag), deps())).toBeNull();
+    }
+    for (const event_name of ["schedule", "workflow_dispatch", "push"]) expect(await githubPass(sign(signing, c.good({ event_name })), deps())).not.toBeNull();
+    // master only once a person said so, and then no longer main.
+    expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).toBeNull();
+    await githubUseBranch(c.actor, "master");
+    expect(await githubPass(sign(signing, c.good()), deps())).toBeNull();
+    expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).not.toBeNull();
+    await expect(githubUseBranch(c.actor, "dev")).rejects.toThrow(/main or master/);
+  });
+
+  it("is refused to a blocked person and in a closed Workspace", async () => {
+    const c = await connected();
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toContain("/new/main?");
+    await db().from("workspaces").update({ closed_by_admin_at: new Date().toISOString() }).eq("id", c.actor.workspaceId);
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toBeNull();
+    await expect(connectRepository(c.actor, c.name)).rejects.toThrow(/cannot use/);
+    await db().from("workspaces").update({ closed_by_admin_at: null }).eq("id", c.actor.workspaceId);
+    const { data: ws } = await db().from("workspaces").select("organisation_id").eq("id", c.actor.workspaceId).single();
+    await db().from("organisation_blocks").insert({ organisation_id: ws!.organisation_id, person_id: c.actor.personId, blocked_by: c.actor.personId }).throwOnError();
+    expect(await githubAddLink(c.actor.personId, c.actor.workspaceId)).toBeNull();
+    await expect(connectRepository(c.actor, c.name)).rejects.toThrow(/cannot use/);
+    await db().from("organisation_blocks").delete().eq("person_id", c.actor.personId);
   });
 });
