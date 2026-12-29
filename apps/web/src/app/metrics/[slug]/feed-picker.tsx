@@ -1,6 +1,7 @@
 "use client";
 // Choosing a Feed (GLOSSARY: Feed) as a Metric's Submitter, for its owner and Editors (spec 0012). Choosing one turns
 // the Metric's API Source on; the core checks who may and that the Feed is this workspace's.
+import { joinedWords } from "@ziffr/core/pack-join-words";
 import type { MakeTemplateInfo } from "@ziffr/core/make-blueprint";
 import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
@@ -33,8 +34,9 @@ function CreateFeed({ metricId, period, primary, templates, onTemplate }: { metr
     try {
       const id = unwrap(await createFeed(name)) as string;
       try {
-        unwrap(await addFeedToMetric(metricId, id));
-        toast.success(`${name.trim()} added`, { description: template ? "Now download its template." : "Make its key under Connections, Coming in, Feeds, so it can send." });
+        const joined = unwrap(await addFeedToMetric(metricId, id)) as string | null | undefined;
+        const next = template ? "Now download its template." : "Make its key under Connections, Coming in, Feeds, so it can send.";
+        toast.success(`${name.trim()} added`, joined ? { description: `${next} ${joinedWords([joined], true)}`, duration: 15000 } : { description: next });
         if (template) onTemplate(template, id);
       } catch (err) {
         toast.error("Made, but not added to this Metric", { description: shown(err) });
@@ -88,8 +90,8 @@ function FeedPicker({ metricId, period, choices, make, templates, onTemplate }: 
           </NativeSelect>
           <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {
             try {
-              unwrap(await addFeedToMetric(metricId, feed));
-              toast.success("Feed added", { description: "Its values arrive through the API." });
+              const joined = unwrap(await addFeedToMetric(metricId, feed)) as string | null | undefined;
+              toast.success("Feed added", joined ? { description: `Its values arrive through the API. ${joinedWords([joined], true)}`, duration: 15000 } : { description: "Its values arrive through the API." });
               router.refresh();
             } catch (err) {
               toast.error("Not added", { description: shown(err) });

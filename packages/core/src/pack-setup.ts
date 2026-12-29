@@ -64,7 +64,7 @@ export type PackSetupOptions = {
   entries: SetupEntry[];
   dashboards: { key: string; name: string; slots: Pick<Slot, "label" | "multiple" | "suggests">[]; repeat: string | null }[];
   /** `approvers`: how many are picked beside Positions; 0 where the Pack's Positions name them. */
-  workflows: { key: string; name: string; approvers: number; repeat: string | null }[];
+  workflows: { key: string; name: string; approvers: number; repeat: string | null; /** It has an Approve step that daily numbers never reach. */ skipsDaily: boolean }[];
   /** Whether the Pack names Positions or Repeats: the form then asks who fills them and shows the plan. */
   positions: boolean;
   repeats: { key: string; name: string; max: number }[];
@@ -154,7 +154,7 @@ export async function packSetupOptions(actor: Actor, installId: number): Promise
     overview: p.overview,
     entries: [...p.entries.values()].map((e) => ({ key: e.pack_key, name: e.name, period: e.period, unit: e.unit, derived: isComputed(e), total: entryTotal(e) !== null, inputs: entryInputs(e, formulaInputs), tags: tagNamesOf(e.tags, TAGS_PER_ENTRY), repeat: places.metrics.get(e.pack_key)?.per ?? null, asksPosition: Boolean(places.metrics.get(e.pack_key)?.submitters), comesFrom: numbers.get(e.pack_key) ?? null })),
     dashboards: [...p.dashboards.values()].map((t) => ({ key: t.pack_key, name: t.name, slots: (t.slots ?? []).map((s) => ({ label: s.label, multiple: s.multiple, ...(s.suggests ? { suggests: s.suggests } : {}) })), repeat: places.dashboards.get(t.pack_key)?.per ?? null })),
-    workflows: [...p.workflows.values()].map((t) => ({ key: t.pack_key, name: t.name, approvers: places.workflows.get(t.pack_key)?.steps.some((s) => s.by) ? 0 : approversWanted(t.body as WorkflowTemplateBody), repeat: places.workflows.get(t.pack_key)?.per ?? null })),
+    workflows: [...p.workflows.values()].map((t) => ({ key: t.pack_key, name: t.name, approvers: places.workflows.get(t.pack_key)?.steps.some((s) => s.by) ? 0 : approversWanted(t.body as WorkflowTemplateBody), repeat: places.workflows.get(t.pack_key)?.per ?? null, skipsDaily: ["approve", "send_snapshot"].every((type) => (t.body as WorkflowTemplateBody).steps.some((s) => s.type === type)) })),
     positions: places.positions.size > 0 || places.repeats.size > 0,
     repeats: [...places.repeats.values()].map((r) => ({ key: r.key, name: r.name, max: Math.min(r.max ?? PACK_POSITION_LIMITS.lines, PACK_POSITION_LIMITS.lines) })),
     // Members only, by name: Approvers must be members; Submitters may be Contacts too, but the set-up asks the

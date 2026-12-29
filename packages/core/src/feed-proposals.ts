@@ -4,6 +4,7 @@
 // among the Metrics' Submitters, and the key is made only when the code is claimed, so an unclaimed code leaves no live key.
 // Visibility: an assistant gets ids, statuses and the confirm page's address, never a code, a verifier or a key.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { joinKitWorkflows, kitWorkflowsToJoin } from "./pack-join-workflow";
 import { visibleMetricIds } from "./access";
 import { assertKeysAllowed } from "./access-keys";
 import { type Actor, Forbidden, type KeyActor, Refused } from "./actor";
@@ -75,7 +76,8 @@ export type FeedProposalStatus = { id: number; status: "open" | "confirmed" | "d
 export type FeedProposalView = {
   id: number; status: FeedProposalStatus["status"]; proposedBy: string; workspace: string;
   feed: { isNew: boolean; name: string };
-  metrics: { id: number; name: string; figure: string | null; submitters: string[] }[];
+  /** `joins`: the Workflow confirming would put the Metric on, whose Approvers then see its values, else null. */
+  metrics: { id: number; name: string; figure: string | null; submitters: string[]; joins: string | null }[];
   /** Other Metrics an existing Feed already writes: a new key of it writes them too. */
   alsoWrites: { id: number; name: string }[];
   schedule: string; template: string; sheet: { label: string; value: string }[]; keyExpiresOn: string;
@@ -298,6 +300,9 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
     // Named only to someone who may change it.
     name: await checkedMetrics(actor, [id]).then((m) => m[0].name, () => "A Metric you cannot see"),
   })));
+  // Only a Metric the Feed is not connected to yet joins anything.
+  const connected = new Set((tokens ?? []).filter((t) => row.name === null && String(t.submitter_id) === row.feed_id).map((t) => Number(t.metric_id)));
+  const joins = row.status === "open" && checked ? await kitWorkflowsToJoin(actor, row.items.map((i) => i.metricId).filter((id) => !connected.has(id))) : new Map<number, string>();
   const metricName = new Map((checked?.metrics ?? []).map((m) => [m.id, m.name]));
   const template = feedTemplates().find((t) => t.id === row.template);
   const feedName = row.name ?? checked?.feedName ?? "A Feed";
@@ -316,6 +321,7 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
       figure: template?.figures.find((f) => f.setting === i.figure)?.label ?? null,
       // Names of who submits, to an Owner or Admin who may change it.
       submitters: metricName.has(i.metricId) ? (tokens ?? []).filter((t) => Number(t.metric_id) === i.metricId).map((t) => personName.get(String(t.submitter_id)) ?? "Someone") : [],
+      joins: joins.get(i.metricId) ?? null,
     })),
     alsoWrites, schedule, template: template?.label ?? row.template, sheet, keyExpiresOn: trialEnd && trialEnd < row.key_expires_on ? trialEnd : row.key_expires_on,
     returnPort: row.return_port, expiresAt: row.expires_at, problem,
@@ -353,7 +359,7 @@ const normalCode = (code: string) => code.toUpperCase().replace(/[\s-]/g, "");
 const codeHash = (r: Row, code: string) => sha(`ziffr-feed-claim|${r.id}|${r.workspace_id}|${r.proposer_id}|${r.code_challenge}|${normalCode(code)}`);
 
 /** The code as the person may carry it: to the helper's own address on this machine, or typed. */
-export type FeedCode = { code: string; redirect: string | null; minutes: number };
+export type FeedCode = { code: string; redirect: string | null; minutes: number; /** The Workflows confirming put Metrics on. */ joined?: string[] };
 
 /** Stores a new code over any before it, so the older one stops working. */
 async function issueCode(row: Row): Promise<FeedCode> {
@@ -365,7 +371,7 @@ async function issueCode(row: Row): Promise<FeedCode> {
 }
 
 /** Makes the Feed, its place among the Metrics' Submitters and its schedule, all or nothing. */
-async function makeFeed(actor: Actor, row: Row): Promise<string> {
+async function makeFeed(actor: Actor, row: Row): Promise<{ feedId: string; added: number[] }> {
   const isNew = row.name !== null;
   const schedule = checkedSchedule(row.schedule, row.time_zone);
   // What an existing Feed had, to give back if a step fails.
@@ -377,11 +383,12 @@ async function makeFeed(actor: Actor, row: Row): Promise<string> {
     const { data: had } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId!).is("stands_in_for", null).throwOnError();
     const already = new Set((had ?? []).map((t) => Number(t.metric_id)));
     for (const i of row.items) {
-      await addFeedToMetric(actor, i.metricId, feedId!);
+      // Joined by the caller once every step here has succeeded: a failure below takes the Feed off again.
+      await addFeedToMetric(actor, i.metricId, feedId!, { join: false });
       if (!already.has(i.metricId)) added.push(i.metricId);
     }
     if (schedule) await setFeedSchedule(actor, feedId!, { schedule: schedule.schedule, timeZone: schedule.timeZone });
-    return feedId!;
+    return { feedId: feedId!, added };
   } catch (e) {
     if (isNew && feedId) await deleteFeed(actor, feedId);
     else {
@@ -411,8 +418,9 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
   const { data: taken } = await db().from("feed_proposals").update({ status: "confirmed", decided_at: new Date().toISOString() }).eq("id", row.id).eq("status", "open").select("id").throwOnError();
   if (!taken?.length) throw new Refused("This proposal can no longer be confirmed.");
   let feedId: string;
+  let added: number[];
   try {
-    feedId = await makeFeed(actor, row);
+    ({ feedId, added } = await makeFeed(actor, row));
   } catch (e) {
     await db().from("feed_proposals").update({ status: "open", decided_at: null }).eq("id", row.id);
     throw e;
@@ -420,8 +428,9 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
   // From the view the person confirmed, not read again: a Metric added since then stops the claim.
   const writes = [...row.items.map((i) => i.metricId), ...view.alsoWrites.map((m) => m.id)];
   await db().from("feed_proposals").update({ feed_id: feedId, feed_writes: writes }).eq("id", row.id).throwOnError();
+  const joined = await joinKitWorkflows(actor, added);
   await recordAudit(actor.workspaceId, actor.personId, { kind: "feed_proposal.confirmed", object: { type: "feed_proposal", id: String(row.id), name: view.feed.name }, details: { by: row.proposed_by, metrics: row.items.length } });
-  return issueCode({ ...row, feed_id: feedId });
+  return { ...(await issueCode({ ...row, feed_id: feedId })), joined };
 }
 
 /**

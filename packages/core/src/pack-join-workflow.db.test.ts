@@ -1,11 +1,17 @@
 // The GitHub repository Starter Kit's numbers and its Workflow, against the real database (GLOSSARY: Pack, Feed,
 // Workflow, Metric): nothing waits or mails while nobody provides them, the weekly ones join once a Feed does, and
 // the daily ones stay off.
-import { randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { actorForKey, createAccessKey } from "./access-keys";
+import type { KeyActor } from "./actor";
+import { setSubmittersWithKey } from "./api-metrics";
 import { checklistPausedWhy } from "./checklist";
 import { db } from "./db";
-import { addFeedToMetric, createFeed } from "./feeds";
+import { confirmFeedProposal, feedProposalFingerprint, proposeFeed, viewFeedProposal } from "./feed-proposals";
+import { setFeedSchedule } from "./feed-schedule";
+import { feedTemplates } from "./feed-template-download";
+import { addFeedToMetric, createFeed, createFeedKey } from "./feeds";
 import { installIncludedPack } from "./included-packs";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
 import { makePackFeedKey } from "./pack-set-up-next";
@@ -14,6 +20,16 @@ import { startPackStep, type PackStartResult } from "./pack-start";
 import type { StartChoices } from "./pack-start-steps";
 import { opened, workspace } from "./test/db-fixtures";
 import { runWorkflows } from "./workflow-engine";
+
+// The real functions, so that one test can make the last step of a set-up fail.
+vi.mock("./feeds", async (original) => {
+  const real = await original<typeof import("./feeds")>();
+  return { ...real, createFeedKey: vi.fn(real.createFeedKey) };
+});
+vi.mock("./feed-schedule", async (original) => {
+  const real = await original<typeof import("./feed-schedule")>();
+  return { ...real, setFeedSchedule: vi.fn(real.setFeedSchedule) };
+});
 
 vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
 
@@ -69,8 +85,48 @@ describe("the GitHub repository Starter Kit", () => {
   it("joins the weekly ones when a Feed is connected to each Metric later", async () => {
     const t = await installed();
     const feed = await createFeed(t.by, "GitHub");
-    for (const m of await metricsOf(t.w.id)) await addFeedToMetric(t.by, m.id, feed.id);
+    const names: (string | null)[] = [];
+    for (const m of await metricsOf(t.w.id)) names.push(await addFeedToMetric(t.by, m.id, feed.id));
+    // The person is told which Workflow, for each weekly one.
+    expect(names.filter((n) => n === "Weekly repository snapshot")).toHaveLength(20);
     await expectAsking(t);
+  });
+
+  it("moves nothing when an Access Key that may only edit Metrics connects the Feed", async () => {
+    const t = await installed();
+    const feed = await createFeed(t.by, "GitHub");
+    const made = await createAccessKey(t.by, { name: "Script", scopes: ["metrics:edit"], expiresOn: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+    const key = (await actorForKey(made.secret)) as KeyActor;
+    const weekly = (await db().from("metrics").select("slug").eq("workspace_id", t.w.id).eq("period", "week").limit(1).single().throwOnError()).data!;
+    expect((await setSubmittersWithKey(key, weekly.slug, { add: [feed.id] })).added).toBe(1);
+    expect((await metricsOf(t.w.id)).filter((m) => m.workflow_id === t.flow)).toEqual([]);
+  });
+
+  it("leaves no Metric on the Workflow when the Feed Key cannot be made", async () => {
+    const t = await installed();
+    vi.mocked(createFeedKey).mockRejectedValueOnce(new Error("No key."));
+    await expect(makePackFeedKey(t.by, t.install)).rejects.toThrow("No key.");
+    expect((await metricsOf(t.w.id)).filter((m) => m.workflow_id === t.flow)).toEqual([]);
+  });
+
+  it("says at a Feed proposal which Workflow a confirm joins, and joins only when the whole confirm succeeded", async () => {
+    const t = await installed();
+    const made = await createAccessKey(t.by, { name: "Helper", scopes: ["feeds:propose"], expiresOn: new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10) });
+    const key = (await actorForKey(made.secret)) as KeyActor;
+    const weekly = (await db().from("metrics").select("id, slug").eq("workspace_id", t.w.id).eq("period", "week").limit(1).single().throwOnError()).data!;
+    const template = feedTemplates().find((x) => !x.figures.length && !x.period && !x.sheet)!;
+    const challenge = createHash("sha256").update(randomBytes(48).toString("base64url")).digest("base64url");
+    const p = await proposeFeed(key, { feed: { name: "Proposed" }, metrics: [{ metric: weekly.slug }], template: template.id, codeChallenge: challenge, returnPort: 8765, schedule: { kind: "daily", hour: 6, minute: 0 }, timeZone: "Europe/Berlin" }, "https://ziffr.example.test");
+    const view = await viewFeedProposal(t.by, p.id);
+    expect(view.metrics.map((m) => m.joins)).toEqual(["Weekly repository snapshot"]);
+    const seen = feedProposalFingerprint(view);
+
+    vi.mocked(setFeedSchedule).mockRejectedValueOnce(new Error("No schedule."));
+    await expect(confirmFeedProposal(t.by, p.id, { seen })).rejects.toThrow("No schedule.");
+    expect((await metricsOf(t.w.id)).filter((m) => m.workflow_id === t.flow)).toEqual([]);
+
+    expect((await confirmFeedProposal(t.by, p.id, { seen })).joined).toEqual(["Weekly repository snapshot"]);
+    expect((await metricsOf(t.w.id)).filter((m) => m.workflow_id === t.flow).map((m) => m.id)).toEqual([weekly.id]);
   });
 
   it("keeps the daily ones off the Workflow when people are chosen to provide the numbers", async () => {

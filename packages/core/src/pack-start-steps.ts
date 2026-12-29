@@ -35,7 +35,7 @@ export type StartDashboard = { key: string; name: string; per?: string; viewers?
 export type StartDeck = { key: string; name: string; slots: StartSlot[]; /** Ziffr makes its deck from Slide Types (spec 0069). */ made?: boolean };
 /** A Workflow Template of the Pack: how many Approvers it asks for, the Positions that approve, in order, and the other
  * places Positions take in its steps. */
-export type StartWorkflow = { key: string; name: string; per?: string; approvers: number; approveBy?: string[]; uses?: { position: string; place: Place }[] };
+export type StartWorkflow = { key: string; name: string; per?: string; approvers: number; approveBy?: string[]; /** It sends a Snapshot, so daily numbers do not follow it. */ sendsSnapshot?: boolean; uses?: { position: string; place: Place }[] };
 
 /** What the guided set-up reads of a Pack. Everything a Pack may add for its set-up is optional. */
 export type StartDeclarations = {
