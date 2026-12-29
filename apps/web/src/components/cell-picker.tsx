@@ -52,7 +52,7 @@ export function CellPicker({ picked, onPick }: { picked: Place[]; onPick: (pick:
       {grid && (
         <>
           <p className="text-sm text-muted-foreground">Click each number you want.</p>
-          {/* Only this box scrolls sideways, never the page. */}
+          {/* Only this box scrolls sideways, never the page. A plain table and buttons: a cell is its box, edge to edge. */}
           <div className="max-h-96 max-w-full overflow-auto rounded-[var(--radius-control)] border" tabIndex={0} role="region" aria-label={`Cells of ${grid.name}`}>
             <table className="border-collapse text-sm">
               <thead className="sticky top-0 bg-muted">

@@ -108,9 +108,11 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 
 ## Numbers that live in a spreadsheet
 
-A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. Tick the numbers you want to send, say for each whether it is one cell or a column of dates and a column of values, and add a number if yours is not listed. Only numbers you may change are listed; untick one and save, and the sheet can no longer send it.
+A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. Your numbers are fetched by n8n, a separate tool: n8n Cloud or your company's own.
 
-For a Google Sheet, copy the script into the sheet, copy the key name and key, and run it once; it then sends every day. Running it again keeps what you changed in the sheet's `Ziffr` tab. For Excel, download the workflow and set it up in n8n. The page changes when the first numbers arrive. The pages make no dashboard or deck of their own. The details are in the [spreadsheets guide](../guides/spreadsheets.md).
+Drop a copy of your file on the page. It stays on your computer (for Google Sheets, download it first as .xlsx). Click each number you want. Ziffr takes its name from the row, and you can change it or say it is one you already have; where the first row holds months or dates, the history comes along. Then paste the link of the real file.
+
+Press **Download my workflow** and follow the steps on the page: bring the file into n8n, sign in to Google or Microsoft there, try it and publish it. The file holds your Ziffr key, so keep it to yourself; you can revoke the key on the Feed. The page changes when the first numbers arrive. The pages make no dashboard or deck of their own. The details are in the [spreadsheets guide](../guides/spreadsheets.md).
 
 ## Made-up numbers in a Nordwind Workspace
 

@@ -12,6 +12,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import type { Pick, Place } from "@/lib/cell-pick";
 import { save } from "@/lib/save-file";
@@ -72,7 +73,7 @@ function Numbers({ lines, offered, onChange }: { lines: Line[]; offered: SheetCo
           )}
           {l.history && (
             <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8">
-              <input type="checkbox" className="size-4" checked={!!l.place.values} onChange={(e) => set(l.key, { place: e.target.checked ? { dates: l.history!.dates, values: l.history!.values } : { cell: l.cell } })} />
+              <NativeCheckbox checked={!!l.place.values} onChange={(e) => set(l.key, { place: e.target.checked ? { dates: l.history!.dates, values: l.history!.values } : { cell: l.cell } })} />
               Send the whole row, with its history
             </label>
           )}
@@ -178,7 +179,7 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
               )}
               {made && (
                 <p role="status">
-                  Saved as {made.fileName}{made.keyExpiresOn ? `. Its key works until ${made.keyExpiresOn}` : ""}. <button type="button" className={`underline ${TAP}`} onClick={() => save(made.fileName, made.workflow, "application/json")}>Save it again</button>
+                  Saved as {made.fileName}{made.keyExpiresOn ? `. Its key works until ${made.keyExpiresOn}` : ""}. <Button type="button" variant="link" className={`h-auto p-0 underline ${TAP}`} onClick={() => save(made.fileName, made.workflow, "application/json")}>Save it again</Button>
                 </p>
               )}
             </Step>

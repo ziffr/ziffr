@@ -38,7 +38,7 @@ Nothing is calculated. The number is sent as the cell holds it (a cell that show
 
 ## Google Sheets
 
-The quickest way is the page **Connect your Google Sheet**: say where each number stands and it hands you this script with your cells in it, and your key. An Owner or Admin opens it from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**.
+The quickest way is the page **Connect your Google Sheet**, which works [with n8n](#with-n8n). The script below is the way without n8n: you set it up by hand, with [a Feed of your own](#make-a-feed).
 
 1. In your sheet choose "Extensions", "Apps Script".
 2. Replace what is there with this script. Change `ZIFFR_URL` if your Ziffr has another address, and the lines of `ROWS` to your Metrics and cells.
@@ -176,7 +176,15 @@ function main(workbook: ExcelScript.Workbook): string {
 
 ## With n8n
 
-If you already use n8n, Ziffr writes the workflow for you. For Excel the quickest way is the page **Connect your Excel workbook**: say where each number stands, download the workflow and follow the steps there. An Owner or Admin opens it from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**. You can also open **Connections**, **Coming in**, **Feeds**, choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. You then add your Google or Microsoft sign-in in n8n. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). This way needs no `Ziffr` tab.
+The pages **Connect your Google Sheet** and **Connect your Excel workbook** write a whole n8n workflow for you. An Owner or Admin opens them from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**. You need n8n: n8n Cloud or your company's own, where IT sets up the Google or Microsoft sign-in once.
+
+1. Drop a copy of the file on the page (for Google Sheets: **File**, **Download**, **Microsoft Excel (.xlsx)**). It is read in your browser only. Click the numbers you want; each takes its name from its row, and you can change it. Where the first row holds months or dates, the whole row's history comes along.
+2. Paste the link of the real file, from Google Sheets, Excel, OneDrive or SharePoint.
+3. Press **Download my workflow** and follow the steps on the page.
+
+The file holds your Feed Key, so keep it to yourself. The key can only send these numbers, and you can [revoke it](feeds.md) on the Feed.
+
+You can also build the same workflow from a Feed's page: choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). Neither way needs a `Ziffr` tab.
 
 ## What happens to a number
 
