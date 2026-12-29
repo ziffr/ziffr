@@ -124,6 +124,8 @@ export type Extras = {
   alerts?: () => Promise<number | null>;
   /** Successful checkout steps in the workflow runs started on one day (YYYY-MM-DD). */
   checkouts?: (day: string) => Promise<number | null>;
+  /** How many other public repositories hold commits of this one, as of now. */
+  publicCopies?: () => Promise<number | null>;
   /** The clock, for tests. */
   now?: () => number;
 };
@@ -307,6 +309,8 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     [METRICS.prsOpen.slug]: openAt("pr", pulls),
     [METRICS.prFirstReviewHours.slug]: toFirst(pulls),
     [METRICS.prMergeHours.slug]: toEnd(pulls, "merged"),
+    // Last: its searches count against GitHub's small search limit, and a stop there must not starve the other figures.
+    [METRICS.publicCopies.slug]: nowOnly(async () => (extras.publicCopies ? extras.publicCopies() : null)),
   };
 }
 
@@ -405,6 +409,30 @@ export function countCheckouts(jobs: unknown[]): number {
     }
   }
   return n;
+}
+
+/** The commits searched for copies, as positions in the default branch's list (1 is the newest, `total` the oldest): the
+ * oldest, which a copy of any later time holds, and four newer ones. At most five. */
+export function samplePositions(total: number): number[] {
+  return [...new Set([1, 0.75, 0.5, 0.25, 0.1].map((f) => Math.max(Math.ceil(total * f), 1)))];
+}
+
+/** A repository name made of GitHub's name characters only, so it is safe to print into an Action's log. */
+const FULL_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+
+/** Maps a commit search answer to the repositories in it; null when it is not as expected, incomplete, or has more
+ * matches than the one page read. */
+export function parseCommitSearch(body: unknown): { name: string; fork: boolean; isPrivate: boolean }[] | null {
+  const { items, incomplete_results: incomplete, total_count: total } = rec(body);
+  const all = count(total);
+  if (incomplete !== false || !Array.isArray(items) || items.length > 100 || all === null || all > items.length) return null;
+  const out: { name: string; fork: boolean; isPrivate: boolean }[] = [];
+  for (const item of items) {
+    const r = rec(rec(item).repository);
+    if (typeof r.full_name !== "string" || !FULL_NAME.test(r.full_name) || typeof r.fork !== "boolean" || typeof r.private !== "boolean") return null;
+    out.push({ name: r.full_name, fork: r.fork, isPrivate: r.private });
+  }
+  return out;
 }
 
 /** Maps the languages answer (bytes per language) to Breakdown rows, the biggest first, label cut to 200 characters; null
@@ -611,6 +639,45 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
+  // Commit search knows default branches only. The found names go to the job's log alone; Ziffr gets the number.
+  async function publicCopies(): Promise<number | null> {
+    const unexpected = () => new Error("GitHub's answer is not as expected.");
+    const commitAt = async (position: number) => {
+      const got = await caller.get(`/commits?per_page=1&page=${position}`);
+      const sha = Array.isArray(got.body) ? rec(got.body[0]).sha : null;
+      if (typeof sha !== "string" || !/^[0-9a-f]{40,64}$/.test(sha)) throw unexpected();
+      return { sha, link: got.link };
+    };
+    try {
+      const newest = await commitAt(1);
+      // With one commit per page, the last page's number is the number of commits. No link header: there is one page.
+      let total = 1;
+      if (newest.link) {
+        const last = Number(/[?&]page=(\d{1,8})>; rel="last"/.exec(newest.link)?.[1]);
+        if (!last) throw new Error("GitHub does not say where the oldest commit is.");
+        total = last;
+      }
+      const found = new Map<string, string>();
+      let sawItself = false;
+      for (const position of samplePositions(total)) {
+        const { sha } = position === 1 ? newest : await commitAt(position);
+        const repos = parseCommitSearch((await caller.get(`/search/commits?q=hash:${sha}&per_page=100`, { root: true })).body);
+        if (!repos) throw new Error("GitHub's search answered incompletely, with too many matches or not as expected.");
+        for (const r of repos) {
+          if (r.name.toLowerCase() === settings.repo.toLowerCase()) sawItself = true;
+          else if (!r.fork && !r.isPrivate) found.set(r.name.toLowerCase(), r.name);
+        }
+      }
+      // A public repository that its own commits do not turn up is not indexed: then "none found" says nothing.
+      if (!found.size && !sawItself && rec((await caller.get("")).body).private !== true) throw new Error("GitHub's search does not find this repository's own commits yet.");
+      for (const name of found.values()) log(`Public copy found: ${name}`);
+      return found.size;
+    } catch (e) {
+      log(`Public copies: ${why(e)} Nothing is sent for it.`);
+      return null;
+    }
+  }
+
   // Dependabot alerts: the built-in token cannot read them (it has no Dependabot permission). Only asked when switched on.
   async function alerts(): Promise<number | null> {
     if (!settings.trafficToken) {
@@ -634,5 +701,5 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
-  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, alerts: settings.securityAlerts ? alerts : undefined, now };
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, publicCopies, alerts: settings.securityAlerts ? alerts : undefined, now };
 }

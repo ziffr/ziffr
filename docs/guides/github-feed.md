@@ -6,7 +6,7 @@ The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs 
 
 ## Set it up with the Starter Kit
 
-The Starter Kit creates 31 Metrics, a dashboard, a slide deck and a Workflow. The Free plan holds 10 Metrics, so you need a plan with room for them.
+The Starter Kit creates 32 Metrics, a dashboard, a slide deck and a Workflow. The Free plan holds 10 Metrics, so you need a plan with room for them.
 
 1. Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**.
 2. Under **Who provides these numbers?** choose **Nobody for now** and press **Continue**.
@@ -45,7 +45,7 @@ ZIFFR_GITHUB_FEED_KEY=zk_... ZIFFR_GITHUB_FEED_URL=https://app.ziffr.net ZIFFR_G
 | --- | --- |
 | Downloads, stars, forks, watchers, releases | nothing more |
 | Commits, lines, contributors, issues, pull requests | nothing more; the history reaches back about a year |
-| Builds (workflow runs, deployments), community health, code by language | nothing more; builds reach back as far as GitHub keeps them (90 days normally) |
+| Builds (workflow runs, deployments), community health, code by language, public copies found | nothing more; builds reach back as far as GitHub keeps them (90 days normally) |
 | Views, visitors, clones, top sites, top pages | the token from "Add traffic figures" |
 | Open dependency alerts | the token from "Add traffic figures" with read access to Dependabot alerts added, and the variable `ZIFFR_SECURITY` set to `1` |
 
@@ -102,6 +102,7 @@ Every Metric has a daily period. Downloads, stars, forks and watchers are cumula
 | `github-deployments` | Deployments | deployments created in the week (week) | none | what GitHub still lists |
 | `github-community-health` | Community health score | GitHub's community profile score, 0 to 100, as of now (week) | none | none |
 | `github-code-languages` | Code by language | bytes of code, as of now (week) | per language | none |
+| `github-public-copies` | Public copies found | other public GitHub repositories, not forks, that hold commits of this one, as of now (week) | none | none |
 | `github-open-dependency-alerts` | Open dependency alerts | open Dependabot alerts, as of now (week; **off unless switched on**) | none | none |
 
 The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown labels (release tags and file names, referring sites, page paths) are visible to everyone who sees the Metric, which matters because the Action may run on a private repository: a page path or a referrer can name something private. Leave the two Breakdown Metrics of traffic out when that matters. No figure is kept per person: no names, no logins; active contributors is a count.
@@ -113,6 +114,8 @@ The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown l
 **Code, issues and pull requests are per week.** GitHub counts its weeks from Sunday; the code figures use the Monday-to-Sunday week that holds six of the seven days. GitHub computes code statistics when asked: when it answers "still computing" (202) the Feed waits a few seconds, tries twice more, and then sends nothing for code that run, never zero. Only the 100 most active committers are in GitHub's statistics. The first-answer and first-review medians need one call per item and cover up to the 150 newest; weeks that reach past that stay empty. Issue and pull request history goes back about a year, at most 1,000 items; a week the Feed cannot see completely stays empty. GitHub keeps no history of what was open, so for a past week the open counts are worked back from today's count and the dates of opening and closing; an issue or pull request that was closed and reopened counts as open all along.
 
 **Builds, health and security.** Workflow runs and deployments are read as far back as GitHub still lists them (workflow runs are kept 90 days unless the repository keeps them longer); a week that starts before the oldest entry GitHub lists stays empty, because it may have expired rather than been quiet, and a repository with none listed sends nothing. The median minutes run from a run's start to its last update, so waiting for an approval or a re-run makes it longer. The community score, the languages and the alerts are GitHub's state now: only today's period gets them and they cannot be filled for earlier weeks. The languages are bytes of code as GitHub counts them, with the language names as Breakdown labels.
+
+**Public copies found.** The Feed takes up to five commits of your default branch (the oldest and four newer ones), asks GitHub's commit search for each and counts the other repositories that hold one, forks left out. Only the number goes to Ziffr; the names are printed to the job's log (`Public copy found: owner/name`). In a public repository that log can be read by others. What it does not find: clones, private copies, copies on other hosts, copies with rewritten history (such as a squashed or fresh first commit), copies GitHub has not indexed, and branches other than the default one. A repository you started from, such as an upstream whose history yours contains, is counted too. A copy is not necessarily misuse. In a private repository the expected number is 0; anything found means its code is public somewhere. When GitHub cannot be read, answers incompletely, matches more than 100 repositories for one commit, or does not yet find a public repository's own commits, nothing is sent, never zero.
 
 **Security is off by default.** Open dependency alerts are sent only when you set `ZIFFR_GITHUB_SECURITY=1` (in the workflow file: the variable `ZIFFR_SECURITY`), because a shared dashboard would show them to everyone who sees that Metric, and an open alert is a list of weak spots. Do not create the Metric in a Workspace whose dashboards are shared more widely than the people who should know. It needs the token of your own (`ZIFFR_GITHUB_TRAFFIC_TOKEN`) with read access to Dependabot alerts added (fine-grained), or the `security_events` scope (classic). Checked against GitHub's documentation, not against a live run: the Action's built-in token cannot read dependency alerts, since its permission list has no Dependabot alerts entry (its `security-events: read` covers code scanning alerts only, which this Feed does not read). Without the switch the Feed makes no alert call. With the switch but without a token that may read them, one line says why and nothing is sent, never zero. Over 1,000 open alerts the count would be wrong, so nothing is sent.
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { githubCaller, githubFeed, figuresFrom, METRICS, type Fetcher } from "./index.js";
-import { countCheckouts, extraMetrics, githubExtras, median, parseCode, parseDaily, parseItems, parseTop } from "./more.js";
+import { countCheckouts, extraMetrics, githubExtras, median, parseCode, parseDaily, parseItems, parseTop, samplePositions } from "./more.js";
 
 const NOW = Date.parse("2026-12-09T12:00:00Z");
 const ctx = (period: string, periodEnd: string, current: boolean) => ({ slug: "x", period, periodEnd, current, metric: {} as never });
@@ -204,4 +204,54 @@ describe("CI checkouts", () => {
 it("reads the last days of traffic again, as GitHub finishes them late", () => {
   const metrics = extraMetrics({});
   expect([METRICS.views, METRICS.uniqueVisitors, METRICS.clones, METRICS.uniqueCloners].map((m) => metrics[m.slug].revise)).toEqual([3, 3, 3, 3]);
+});
+
+describe("public copies", () => {
+  const sha = (n: number) => String(n).padStart(40, "0");
+  const repo = (full_name: string, extra: object = {}) => ({ repository: { full_name, fork: false, private: false, ...extra } });
+  const found = (...items: object[]) => ({ body: { total_count: items.length, incomplete_results: false, items } });
+  const commits = (total: number) => ({ body: [{ sha: sha(1) }], headers: (total > 1 ? { link: `<https://api.github.com/x?per_page=1&page=2>; rel="next", <https://api.github.com/x?per_page=1&page=${total}>; rel="last"` } : {}) as Record<string, string> });
+  const ask = (routes: Parameters<typeof answers>[0], lines: string[] = [], urls: string[] = [], current = true) =>
+    feedWith(answers(routes, urls), "", lines).metrics[METRICS.publicCopies.slug].fetch(ctx("2026-12-07", "2026-12-14", current));
+
+  it("searches at most five commits, the oldest among them", () => {
+    expect(samplePositions(2000)).toEqual([2000, 1500, 1000, 500, 200]);
+    expect(samplePositions(1)).toEqual([1]);
+  });
+  it("counts other public repositories once, without forks or itself, and prints their names", async () => {
+    const lines: string[] = [];
+    const urls: string[] = [];
+    const items = found(repo("a/b"), repo("x/copy"), repo("X/Copy"), repo("y/fork", { fork: true }), repo("z/hidden", { private: true }));
+    expect(await ask({ "/search/commits": items, "/commits?": commits(40) }, lines, urls)).toBe(1);
+    expect(urls.filter((u) => u.startsWith("https://api.github.com/search/commits?q=hash:"))).toHaveLength(5);
+    expect(urls.some((u) => u.includes("page=40"))).toBe(true);
+    expect(lines).toEqual(["Public copy found: X/Copy"]);
+  });
+  it("says 0 when only the repository itself is found", async () => {
+    expect(await ask({ "/search/commits": found(repo("a/b")), "/commits?": commits(1) })).toBe(0);
+  });
+  it("says 0 for a private repository that nothing finds, and nothing for a public one", async () => {
+    const routes = (isPrivate: boolean) => ({ "/search/commits": found(), "/commits?": commits(1), "/repos/a/b": { body: { private: isPrivate } } });
+    expect(await ask(routes(true))).toBe(0);
+    expect(await ask(routes(false))).toBeNull();
+  });
+  it("sends nothing for an incomplete, cut, odd or failed answer, and prints no unsafe name", async () => {
+    const bad = [
+      { body: { total_count: 0, incomplete_results: true, items: [] } },
+      { body: { total_count: 101, incomplete_results: false, items: [repo("x/copy")] } },
+      found(repo("x/copy\n::add-mask::y")),
+      found({ repository: { full_name: "x/copy" } }),
+      { status: 403, body: {} },
+    ];
+    for (const answer of bad) {
+      const lines: string[] = [];
+      expect(await ask({ "/search/commits": answer, "/commits?": commits(1) }, lines)).toBeNull();
+      expect(lines.join("")).not.toContain("add-mask");
+    }
+  });
+  it("has no history: a past period reads nothing", async () => {
+    const urls: string[] = [];
+    expect(await ask({}, [], urls, false)).toBeNull();
+    expect(urls).toEqual([]);
+  });
 });

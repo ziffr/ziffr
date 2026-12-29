@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The `ziffr-feed-github` command (spec 0031, GLOSSARY: Feed): `ziffr-feed-github run [--dry-run]` reads a repository's
-// release downloads, stars, forks, watchers, releases, traffic (with a token of the developer's own), code, issues, pull requests, builds, health and, when switched on, dependency alerts and sends them with a Feed Key. Off while the Feed Key is missing: it says
+// release downloads, stars, forks, watchers, releases, traffic (with a token of the developer's own), code, issues, pull requests, builds, health, public copies of its commits and, when switched on, dependency alerts and sends them with a Feed Key. Off while the Feed Key is missing: it says
 // so, sends nothing and exits 0, so a scheduled job stays green. Exits 1 when GitHub could not be read or Ziffr
 // refused a value, so the scheduler notices.
 import { parseArgs, printReport, runAsCommand, runFeed, summary } from "@ziffr/feed-kit";

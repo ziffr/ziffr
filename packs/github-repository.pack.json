@@ -2,7 +2,7 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "summary": "Keeps the record of a GitHub repository: stars, traffic, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
@@ -24,7 +24,7 @@
     "needs": [
       "A GitHub repository you can add one workflow file to",
       "A Feed Key, made for you at the end of set-up",
-      "Room for 31 Metrics (the Free plan holds 10: see the guide)"
+      "Room for 32 Metrics (the Free plan holds 10: see the guide)"
     ],
     "next": [
       {
@@ -59,7 +59,7 @@
         "items": [
           "A GitHub repository you can add a workflow file to.",
           "A **Feed** with a Feed Key in this Workspace: the last screen makes one for you.",
-          "Room for 31 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
+          "Room for 32 Metrics. The Free plan allows ten; the guide for the GitHub Feed names the ten that are the best start."
         ]
       }
     ],
@@ -883,6 +883,32 @@
             "api"
           ]
         }
+      },
+      {
+        "key": "public-copies",
+        "comesFrom": {
+          "by": "system",
+          "system": "GitHub Feed",
+          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
+        },
+        "metric": {
+          "format": "ziffr.metric/2",
+          "name": "GitHub public copies",
+          "description": "Other public GitHub repositories, forks left out, that hold commits of this repository. It finds only public copies on GitHub that GitHub's search has indexed: not clones, private copies, other hosts or rewritten history. A copy is not necessarily misuse.",
+          "calculationNote": "The GitHub Feed searches GitHub for a few commits of your default branch and sends the number; the names are in the job's log only. Only as of now: no history.",
+          "category": "GitHub",
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "target",
+          "unit": "repositories",
+          "unitPosition": "after",
+          "valueFormat": "number",
+          "decimals": 0,
+          "submissionRule": "overwrite",
+          "sources": [
+            "api"
+          ]
+        }
       }
     ],
     "dashboards": [
@@ -1563,7 +1589,7 @@
         "template": {
           "format": "ziffr.dashboard-template/1",
           "name": "GitHub: builds and health",
-          "description": "Workflow runs, how many fail and how long they take, deployments; the community profile score and the code by language.",
+          "description": "Workflow runs, how many fail and how long they take, deployments; the community profile score and the code by language, and public copies found.",
           "slots": [
             {
               "label": "Builds: runs",
@@ -1588,6 +1614,10 @@
             {
               "label": "Health: code by language",
               "suggests": "code-languages"
+            },
+            {
+              "label": "Health: public copies found",
+              "suggests": "public-copies"
             }
           ],
           "widgets": [
@@ -1671,6 +1701,20 @@
               "y": 12,
               "w": 6,
               "h": 6
+            },
+            {
+              "view": "line",
+              "slots": [
+                6
+              ],
+              "title": "Health: public copies found",
+              "x": 0,
+              "y": 18,
+              "w": 6,
+              "h": 6,
+              "settings": {
+                "window": 26
+              }
             }
           ]
         }
