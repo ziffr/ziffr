@@ -2,4 +2,4 @@
 "@ziffr/web": patch
 ---
 
-"Did it work?" now claims no change where a short history cannot rule out that a Metric's ups and downs carry over from one period to the next. Before, a Metric with no change that drifts (carry-over, or a random walk) could be told it changed in up to 1 case in 4 or worse; it is now at most about 1 in 14 in our simulations. The price is that a real change on a short history is found less often.
+"Did it work?" is now careful with short histories: where Ziffr cannot rule out that a Metric just drifts (a good month tends to follow a good month), it claims no change. We would rather say nothing than call a drift a change. Before, such a Metric could be told it changed in 1 case in 4 or worse, now in at most about 1 in 14 in our simulations; the price is that a real change on a short history is found less often.

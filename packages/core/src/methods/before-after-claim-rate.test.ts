@@ -5,8 +5,8 @@
 // (monthly), 1 and 2 (quarterly), 2 and 6 (weekly), 7 (daily); no season and seasons of amplitude 2, 3, 4 and 6, and a trend, noise of 2 on a level
 // of 100. Measured: 0.9 to 5.5 % in every cell, so the ceiling is 6 %, the number the Methods guide and the Takeaway give. A faint season (2 to 4)
 // that the plain line cannot follow and that is too faint to read year on year made a claim in 8 to 20 % of runs before a claim also needed the
-// year-on-year reading to point the same way (`backed`). Where the ups and downs do carry over (a miss that is half the one before: 0.5) a claim is
-// made in 5 to 21 % of runs, the test holds that to 25 % and the guide says "up to about 1 in 4".
+// year-on-year reading to point the same way (`backed`). Where the ups and downs do carry over (0.5, 0.8 or a random walk) a short history
+// gets no claim (`cannotRuleOutCarry`), and the test holds the rate to 7 %, "about 1 case in 14" in the guide. The price is a lower detection rate.
 import { describe, expect, it } from "vitest";
 import type { Span } from "../periods";
 import type { ValueUnit } from "../format";
@@ -95,12 +95,14 @@ describe("a drifting Metric with no change is told it changed no more than about
 
 describe("what the bar costs: a real step is still found, at its own rate", () => {
   // Noise of 2 on a level of 100: a step of 10 % is 5 noises, one of 5 % is 2.5. Measured (1,000 runs, no season): monthly 36 with 6 since 78 and 92 %
-  // for steps of 5 and 10 %, quarterly 16 with 2 since 46 and 82 %, weekly 60 with 2 since 44 and 80 %; with a season of 6 as little as 14 to 65 % for 5 %.
+  // for steps of 5 and 10 %, quarterly 16 with 2 since 35 and 66 %, weekly 60 with 2 since 43 and 78 %; with a season of 6 as little as 6 to 54 % for 5 %.
   it("monthly 36 with 6 since the date, no season: a step of 5 % and of 10 %", () => {
     expect(said("month", 42, 0, 6, 5)).toBeGreaterThanOrEqual(0.75);
     expect(said("month", 42, 0, 6, 10)).toBeGreaterThanOrEqual(0.9);
   });
+  // Issue 2504: no claim where a short history cannot rule out carry-over (`cannotRuleOutCarry`). A real step on a short history is found less
+  // often (80 % before), accepted on purpose: better to say nothing than to call a drift a change. The floor is the rate measured.
   it("quarterly 16 with 2 since the date, no season: a step of 10 %", () => {
-    expect(said("quarter", 18, 0, 2, 10)).toBeGreaterThanOrEqual(0.8);
+    expect(said("quarter", 18, 0, 2, 10)).toBeGreaterThanOrEqual(0.65);
   });
 });

@@ -771,11 +771,14 @@ Functions: `afterDate` in `packages/core/src/methods/before-after.ts`; its Takea
 
 | Values before the date, since | No season, step 5 % | No season, step 10 % | Season of 6, step 5 % | Season of 6, step 10 % |
 |---|---|---|---|---|
-| Monthly 24, 6 since | 63 % | 86 % | 44 % | 85 % |
-| Monthly 36, 6 since | 78 % | 92 % | 65 % | 99 % |
-| Quarterly 12, 1 since | 26 % | 68 % | 14 % | 50 % |
-| Quarterly 16, 2 since | 46 % | 82 % | 30 % | 83 % |
-| Weekly 60, 2 since | 44 % | 80 % | 24 % | 61 % |
+| Monthly 24, 6 since | 53 % | 70 % | 20 % | 36 % |
+| Monthly 36, 6 since | 78 % | 92 % | 54 % | 83 % |
+| Quarterly 12, 1 since | 19 % | 53 % | 6 % | 23 % |
+| Quarterly 16, 2 since | 35 % | 66 % | 12 % | 32 % |
+| Weekly 60, 2 since | 43 % | 78 % | 11 % | 29 % |
+| Daily 15, 7 since | 22 % | 55 % | 7 % | 22 % |
+
+Before a short history had to rule out carry-over, the same cells (same order of columns) were: monthly 24, 63, 86, 44 and 85 %; monthly 36, 78, 92, 65 and 99 %; quarterly 12, 26, 68, 14 and 50 %; quarterly 16, 46, 82, 30 and 83 %; weekly 60, 44, 80, 24 and 61 %. The lower rates are accepted on purpose: Ziffr would rather say nothing than call a drift a change.
 
 Where a season is read year on year the history before the date is used twice, so the bar is higher and a small step is found less often.
 
