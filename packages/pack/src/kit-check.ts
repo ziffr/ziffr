@@ -111,7 +111,12 @@ function foreignAddress(value: string): boolean {
   // An address quoted inside an expression is written just as much.
   if (head !== written && [...written.matchAll(URL_RUN)].some(([run]) => !isZiffrNet(parsed(run)?.hostname ?? "ziffr.net"))) return true;
   // The whole host worked out: only a value read from elsewhere, with nothing written into the expression.
-  if (/^(?:https?:[\\/]*)?$/i.test(head)) return [...written.matchAll(/\{\{(.*?)\}\}/g)].some(([, inside]) => !PURE_REF.test(inside!));
+  if (/^(?:https?:[\\/]*)?$/i.test(head)) {
+    if (head === written) return false;
+    // Nothing of a host may be written behind it either: only a path, a query or a fragment.
+    const behind = written.slice(written.lastIndexOf("}}") + 2);
+    return !/^(?:[\\/?#]|$)/.test(behind) || [...written.matchAll(/\{\{(.*?)\}\}/g)].some(([, inside]) => !PURE_REF.test(inside!));
+  }
   if (head !== written && !/[\\/?#]/.test(head.replace(/^https?:[\\/]*/i, ""))) return true;
   if (head.length > LONGEST_HOST) return true;
   const url = parsed(/^https?:/i.test(head) ? head : `https://${head}`);
