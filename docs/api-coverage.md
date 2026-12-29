@@ -6,7 +6,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 ## app-only: the browser's building tools
 
-Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
+Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), make, change and delete such decks (ticket #3809, scope `decks:write`), save Analyses and Analysis Recipes (ticket #3809, scope `analyses:write`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route presses the person's Send, or adds or removes an Approved Address.
 
 - `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
 - `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin; no program acts on the server through Ziffr
@@ -57,8 +57,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
-- `saveToPool` (dashboards.ts): the dashboard canvas
-- `deleteSavedWidget` (dashboards.ts): the dashboard canvas
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
 - `canvasAdd` (dashboards.ts): the dashboard canvas
@@ -69,23 +67,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
 - `saveDeck` (decks.ts): Deck building
-- `renameDeck` (decks.ts): Deck building
-- `deleteDeck` (decks.ts): Deck building
-- `setDeckFooter` (decks.ts): Deck building
-- `setDeckFontSet` (decks.ts): Deck building
-- `setDeckTheme` (decks.ts): Deck building
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
 - `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
-- `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckAgain` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `readKeptSlides` (deck-kept-slides.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `addSnapshotToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `addWidgetToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromWidget` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
@@ -326,7 +311,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addMetricTags` (tags.ts): the Tags field on the Metric page adds one word; a program sends the whole set with `tags` on create and update (spec 0038)
 - `removeMetricTags` (tags.ts): the Tags field on the Metric page takes one word off; a program sends the whole set with `tags` (spec 0038)
 - `restoreMetricTags` (tags.ts): restoring a Metric's Version in the app puts its Tags back; a program has no Versions to restore
-- `removeViewDesign` (view-designs.ts): View Designs
 - `saveThemeLogo` (workspace-themes.ts): Themes
 - `duplicateTheme` (workspace-themes.ts): Themes
 - `addStandardTheme` (workspace-themes.ts): Themes
@@ -806,7 +790,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `activityView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `workflowsView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `metricExtras` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `savedWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `createOperationsWorkspace` (page-data.ts): only the "Set up Ziffr operations" set-up calls it (the button and the server command); no API or MCP makes an Operations Workspace
 - `setUpOperations` (usage-set-up.ts): the Installation Admin's button that sets up Ziffr operations in their own Workspace; Installation administration, never a key

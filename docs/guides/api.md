@@ -60,7 +60,7 @@ Only in the app: letting assistants act after a yes, anything about Ask Ziffr (o
 
 ## Widget settings
 
-`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story or View Design widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots, and does not turn on automatic Snapshots or change how often they are taken.
+`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story, View Design or pinned analysis widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. A pinned analysis (view `analysis`) travels as `settings.analysis` with `method`, `slots` (lists of slugs) and `settings`; setting it also needs the scope `analyses:write`, and the result kept with it never leaves Ziffr. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots, and does not turn on automatic Snapshots or change how often they are taken.
 
 ## Submitting values
 
@@ -366,13 +366,17 @@ A **Snapshot** keeps a dashboard as it was for one period. Keys read them with *
 
 ### Decks
 
-Decks Ziffr made are read with **Read decks** (`decks:read`, never ticked by default, never for a Guest). No call makes or changes a deck.
+Decks Ziffr made are read with **Read decks** (`decks:read`, never ticked by default, never for a Guest). **Build and delete decks** (`decks:write`, never ticked at first, never for a Guest) makes, changes and deletes them. A new deck is yours alone.
 
 | Call | Scope | What it does |
 | --- | --- | --- |
 | `GET /api/v1/decks` | `decks:read` | The decks you may open. |
 | `GET /api/v1/decks/{id}` | `decks:read` | One deck: headline and words of each slide, with the numbers of now. |
 | `GET /api/v1/decks/{id}/file?format=powerpoint` | `decks:read` | The PowerPoint, base64 in `data`. `format` has no default; `pdf` works only where this Ziffr has the PDF service and answers 422 elsewhere. At most 5 MB, and 20 files a day per person (429). |
+| `POST /api/v1/decks` | `decks:write` | Makes a deck: `from` is `dashboard`, `widget`, `snapshot`, `template` or `deck` (an older deck Ziffr did not make, whose slides are made again). |
+| `GET /api/v1/decks/{id}/definition` | `decks:write` | The design and slides as the change call names them. |
+| `PATCH /api/v1/decks/{id}` | `decks:write` | One kind of change a call: name, Theme, font set, footer, slides and design, a Widget or a Snapshot to add. |
+| `DELETE /api/v1/decks/{id}` | `decks:write` | Deletes a deck you own, which ends its View Links. |
 | `POST /api/v1/deck-mails` | `decks:send` | Prepares a mail: `{ "deck": 12, "format": "powerpoint", "email": "chair@example.com" }`. Sends nothing; the answer says `approved` and gives the `url` of the Send screen. |
 | `POST /api/v1/deck-mails/{id}/send` | `decks:send` | Sends a mail this key prepared, only to an address you approved. Call it only after the person said yes to this deck, format and address; otherwise 422 and they press Send in Ziffr. |
 
@@ -507,7 +511,9 @@ A run lists each file with row count, size and SHA-256. The bytes are the same a
 - Only what you see counts (a Workspace Role grants no Metric). With fewer than 3 people in the Workspace, values, views and Submitters are left out, as are days before the third person joined; until 90 days were counted, so is what is not opened. `withheld` names them.
 - A Workspace's keys may call it 30 times an hour. See the [Usage guide](usage.md).
 
-## Analyses (read only)
+A deck that others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is changed or deleted only by a program that also holds **Share and answer access requests** (`shares:write`); an assistant is refused. `confirm_reveal` says yes to showing new numbers to those people.
+
+## Analyses
 
 A key with **Read metrics** reads **Analyze** for the Metrics you see ([spec 0041](../specs/0041-analysis-in-plain-words.md)):
 
@@ -518,7 +524,17 @@ A key with **Read metrics** reads **Analyze** for the Metrics you see ([spec 004
 | `GET /api/v1/metrics/{slug}/takeaways` | What Ziffr already works out for one Metric |
 | `GET /api/v1/heads-ups` | The Heads-ups, as on the Analyze page |
 
-A Metric you may not see is not found; a Method that cannot run is 422 in words. Twelve questions are included in the Business plan: the list marks them `plan: "Business"`, and on another plan running one is 403 with that sentence, before anything is worked out. Nothing is saved; saving a result as a widget is not in the API. A result can carry `state` (`found`, `nothing` or `too-early`), `sureness` (1 to 3) and a `chart`. Where Ziffr shows it to a person it adds "A help for your judgement, not a fact. Check before you decide." Keep that line with it.
+A Metric you may not see is not found; a Method that cannot run is 422 in words. Twelve questions are included in the Business plan: the list marks them `plan: "Business"`, and on another plan running one is 403 with that sentence, before anything is worked out. Running saves nothing.
+
+**Save and delete analyses** (`analyses:write`, never ticked at first) keeps your own saved analyses and, for Owners and Admins, Analysis Recipes, which everyone in the Workspace uses.
+
+| Call | Scope | What it does |
+| --- | --- | --- |
+| `GET /api/v1/saved-analyses` | `metrics:read` | Your saved analyses over Metrics you see; no results. |
+| `POST /api/v1/saved-analyses`, `PATCH` and `DELETE /api/v1/saved-analyses/{id}` | `analyses:write` | Save, change and delete your own. |
+| `GET /api/v1/analysis-recipes` | `dashboards:read` | The Workspace's Recipes. |
+| `POST /api/v1/analysis-recipes` | `analyses:write` | Add a View Design that holds an `analysis`. A program may replace a Recipe by its name; an assistant only adds. |
+| `DELETE /api/v1/analysis-recipes/{id}` | `analyses:write` | Program keys only. | A result can carry `state` (`found`, `nothing` or `too-early`), `sureness` (1 to 3) and a `chart`. Where Ziffr shows it to a person it adds "A help for your judgement, not a fact. Check before you decide." Keep that line with it.
 
 ## What every answer has in common
 
@@ -585,6 +601,8 @@ Every scope a key can have, generated from the code (`packages/core/src/actor.ts
 | `metrics:edit` | Change metrics | keys and assistants | yes |
 | `dashboards:read` | Read dashboards | keys and assistants | no |
 | `decks:read` | Read decks | keys and assistants | no |
+| `decks:write` | Build and delete decks | keys and assistants | yes |
+| `analyses:write` | Save and delete analyses | keys and assistants | yes |
 | `decks:send` | Send decks | keys and assistants | yes |
 | `dashboards:write` | Build dashboards | keys and assistants | yes |
 | `alerts:write` | Manage alerts | keys and assistants | no |

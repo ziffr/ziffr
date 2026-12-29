@@ -36,7 +36,7 @@ export async function assertSeesForCopy(actor: Actor, ids: number[], opts: { via
   if (!ids.length) return;
   const foreign = await notOwn(actor.workspaceId, ids);
   // A Guest and a key (D1) get the refusal any Metric they may not see gets: the Offer's existence is not told to them.
-  const plain = opts.viaKey === true || actor.key !== undefined || actor.role === "guest";
+  const plain = opts.viaKey === true || actor.viaKey === true || actor.key !== undefined || actor.role === "guest";
   if (foreign.length && plain) throw new Forbidden();
   try {
     await assertSeesMetricsOrOffered(actor, ids);

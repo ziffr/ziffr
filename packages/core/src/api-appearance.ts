@@ -41,7 +41,8 @@ async function themes(ws: string): Promise<StoredTheme[]> {
   return (data ?? []) as StoredTheme[];
 }
 
-const sameName = <T extends { name: string }>(list: T[], name: string): T | undefined => {
+/** The one of that name, ignoring case and outer spaces; refused where several have it. */
+export const sameName = <T extends { name: string }>(list: T[], name: string): T | undefined => {
   const found = list.filter((x) => x.name.trim().toLowerCase() === name.trim().toLowerCase());
   if (found.length > 1) throw new Refused("Several have that name; rename one in Ziffr first.");
   return found[0];

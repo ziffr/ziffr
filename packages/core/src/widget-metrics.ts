@@ -47,3 +47,6 @@ export function layoutShapes(settings: unknown, depth = 0): { template: string; 
     return [{ template: String(r.props?.template), settings: inner }, ...layoutShapes(inner, depth + 1)];
   });
 }
+
+/** The widget templates a saved analysis uses (what "Keep as widget" and a pinned result save, and the statistical views). */
+export const ANALYSIS_TEMPLATES = ["analysis", "forecast", "correlation", "drivers", "matrix"];

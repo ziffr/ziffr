@@ -9,6 +9,7 @@
 // as on the live dashboard; until then they are drafts for the dashboard's owner and Editors who see all they kept.
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
+import { getMetrics } from "./workspace-data";
 import { captureNotes, goalsStillNoted, notesForReader } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { readsAllRatings, settingsWithoutNamers } from "./rating-widget-guard";
@@ -20,7 +21,7 @@ import { recordedWidgets } from "./tag-widgets";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
-import { getCanvasData, peopleFor, visibleDashboards, type DashboardAccess } from "./access";
+import { visibleToPrograms, getCanvasData, peopleFor, visibleDashboards, type DashboardAccess } from "./access";
 import { fontSet, inFontSet } from "./font-sets";
 import { assertSeesKeptMetrics, DELETED_MARK, seenInSnapshots } from "./deleted-metrics";
 import { audit } from "./audit-log";
@@ -610,7 +611,7 @@ export async function shownForReader(actor: Actor, snapshotId: number, opts: { a
   const frozen = row.frozen ? await openedFrozen(actor.workspaceId, row.id, row.frozen) : null;
   if (!frozen) return null;
   const words = await readWords(actor.workspaceId, row);
-  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
+  const seen = await forReader(actor, withWords(inReadingOrder(frozen.widgets), words), keptDay(frozen.data, row), frozen.themeId, actor.viaKey ? [...await visibleToPrograms(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId))] : undefined, opts.asPerson === true ? await offeredKeptFor(actor, frozen.offered, row.taken_at) : undefined);
   // On a slide a Snapshot's quarters keep their months: the Fiscal Year it kept, where it kept one (spec 0061).
   const data = { ...(opts.noGoals ? withoutGoals(seen.data) : seen.data), yearStart: frozen.data.yearStart ?? seen.data.yearStart };
   const missed = keptMissing(frozen.missing);

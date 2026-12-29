@@ -119,7 +119,7 @@ export async function saveDeck(actor: Actor, id: number, document: unknown, opts
 export async function renameDeck(actor: Actor, id: number, name: string) {
   await assertCanEditDeck(actor, id);
   await refuseSeeded(actor, "decks", id);
-  await db().from("decks").update({ name: deckName(actor, name), updated_at: touch() }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  await db().from("decks").update({ name: deckName(actor, name), updated_at: touch(), ...keyWrote(actor) }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);
 }
 
@@ -136,13 +136,17 @@ export async function deleteDeck(actor: Actor, id: number, opts: { manager?: boo
   await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
 }
 
+/** What every write of a deck's content adds when a key or an assistant makes it: the mark that no key mails the deck
+ * (deck-mails.ts), in the same update as the content, and a new revision so no page opened before it takes the mark off. */
+export const keyWrote = (actor: Actor) => (actor.viaKey || actor.key ? { written_by_key: true, updated_at: touch() } : {});
+
 /** The deck's own footer; null uses the Theme's. */
 export async function setDeckFooter(actor: Actor, id: number, footer: string | null) {
   await assertCanEditDeck(actor, id);
   await refuseSeeded(actor, "decks", id);
   const words = footer === null ? null : String(visitorOptionalText(actor, String(footer), "name")).slice(0, 120);
   await ensureBaseline("deck", id, actor.personId);
-  await db().from("decks").update({ footer: words, updated_at: touch() }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  await db().from("decks").update({ footer: words, updated_at: touch(), ...keyWrote(actor) }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);
 }
 
@@ -152,7 +156,7 @@ export async function setDeckTheme(actor: Actor, id: number, themeId: number | n
   await refuseSeeded(actor, "decks", id);
   if (themeId !== null && !(await db().from("themes").select("id").eq("id", themeId).eq("workspace_id", actor.workspaceId).maybeSingle()).data) throw new Forbidden();
   await ensureBaseline("deck", id, actor.personId);
-  await db().from("decks").update({ theme_id: themeId }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  await db().from("decks").update({ theme_id: themeId, ...keyWrote(actor) }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);
 }
 
@@ -162,7 +166,7 @@ export async function setDeckFontSet(actor: Actor, id: number, key: string | nul
   await refuseSeeded(actor, "decks", id);
   if (key !== null && !fontSet(key)) throw new Refused("There is no such Font Set.");
   await ensureBaseline("deck", id, actor.personId);
-  const { error } = await db().from("decks").update({ font_set: key }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  const { error } = await db().from("decks").update({ font_set: key, ...keyWrote(actor) }).eq("id", id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The fonts could not be changed.");
   await recordVersion("deck", id, actor.personId);
 }
