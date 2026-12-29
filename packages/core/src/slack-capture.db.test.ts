@@ -1,7 +1,7 @@
 // Values sent to the Slack app without being asked (spec 0077, ticket #1552), against the database and a fake Slack Web
 // API: who may send one, the answer with Undo and with buttons, that a choice records once, what is never taken, the
 // limit, and the open request the value answers.
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Actor } from "./actor";
 import { CAPTURE_OFF } from "./capture-chat";
@@ -17,7 +17,7 @@ import { setQuickAdd } from "./workspace-settings";
 import { getMetrics } from "./workspace-data";
 import { workspaceToday } from "./workspace-clock";
 import { fakeSlack } from "./test/fake-slack";
-import { valuesOf, workspace } from "./test/db-fixtures";
+import { organisationIdOf, valuesOf, workspace } from "./test/db-fixtures";
 
 
 // Open questions (spec 0119): the plan, the key and the Installation switch are mocked on; the loop is a fake that records its calls.
@@ -118,6 +118,21 @@ describe("a change waiting for a plain yes (spec 0119)", () => {
     await keep();
     await send(s.bot, s.ann, "yes");
     expect(await pendingChange(s.actor, "slack")).not.toBeNull();
+  });
+});
+
+describe("thanks repeated without end (ticket #3259)", () => {
+  it.each([1, 2])("fall silent beyond the quiet limit, with %i Workspaces", async (workspaces) => {
+    const s = await setup();
+    if (workspaces === 2) {
+      const b = randomUUID();
+      await db().from("workspaces").insert({ id: b, name: "Beta", organisation_id: await organisationIdOf(s.w.id), slack_used_at: new Date().toISOString() }).throwOnError();
+      cleanups.push(async () => { await db().from("workspaces").delete().eq("id", b); });
+      await db().from("memberships").insert({ workspace_id: b, user_id: s.ann.person, role: "member" }).throwOnError();
+      await db().from("slack_links").insert({ workspace_id: b, person_id: s.ann.person, team_id: s.bot.teamId, slack_user_id: s.ann.user, matched_by: "code" }).throwOnError();
+    }
+    for (let i = 0; i < 14; i++) expect(["hint", "limited"]).toContain(await send(s.bot, s.ann, "thanks"));
+    expect(said(s.ann.channel).map((m) => m.text)).toEqual(Array(10).fill("You are welcome."));
   });
 });
 

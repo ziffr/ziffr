@@ -170,4 +170,8 @@ describe("a request for a new Metric", () => {
     expect(createMetricReply("en", "")).toContain("nothing was recorded");
     expect(createMetricReply("en", "")).toContain("MCP");
   });
+
+  it("points at the MCP guide where the docs site serves it (ticket #3259)", () => {
+    for (const l of ["en", "de"] as const) for (const said of [createMetricReply(l, ""), cannotAnswerHere(l)]) expect(said).toContain("https://docs.ziffr.net/mcp/guide/");
+  });
 });
