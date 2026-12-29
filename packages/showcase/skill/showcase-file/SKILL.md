@@ -136,7 +136,7 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - connector kinds: email, slack, teams, spreadsheet-link, crm-feed
 - schedules: daily, weekly, monthly, quarterly
 - packs: ziffr/agency, ziffr/board-meeting, ziffr/customer-support, ziffr/finance, ziffr/fulfilment, ziffr/github-repository, ziffr/online-shop, ziffr/people, ziffr/saas-metrics, ziffr/sales-forecast, ziffr/sales, ziffr/sports-club, ziffr/subscription-billing, ziffr/workspace-usage, ziffr/ziffr-operations
-- metric catalog keys: absence-rate, active-contributors, active-subscriptions, amount-invoiced, aov, api-calls, arpa, arr, attendance, attrition-rate, average-deal, backlog, ... (all 170: `showcase vocabulary` or the `showcase_vocabulary` tool)
+- metric catalog keys: absence-rate, active-contributors, active-subscriptions, amount-invoiced, aov, api-calls, arpa, arr, attendance, attrition-rate, average-deal, backlog, ... (all 164: `showcase vocabulary` or the `showcase_vocabulary` tool)
 - dashboard templates: agency-monthly, finance-monthly, forecast-weekly, github-builds-health, github-code-issues-pull-requests, github-overview, github-popularity-traffic-releases, operations-weekly, people-monthly, saas-monthly, sales-monthly, season-overview, shop-weekly, subscription-billing-monthly, support-weekly, workspace-usage, ziffr-operations
 - deck templates: board-meeting-slides, forecast-meeting-deck, forecast-meeting-slides, month-end-report, monthly-business-review, monthly-people-report, monthly-report, monthly-sales-review, quarterly-board, repository-review, season-report, weekly-operations-review, weekly-service-review, weekly-trading-review
 - workflow templates: reminders, approval, monthly-close
