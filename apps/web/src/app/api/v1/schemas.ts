@@ -831,7 +831,7 @@ const FeedItem = z.object({
 });
 
 /** POST /api/v1/feed/observations takes this. */
-export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole, and a call holds at most 2,000 sets.") }).strict();
+export const FeedBatch = z.object({ items: z.array(FeedItem).min(1).max(20000).describe("1 to 500 values (a Feed that updates as events), each taken or refused on its own; up to 20,000 for a Feed that updates as state, where the items of one Metric and period are one set, taken or refused whole, and a call holds at most 2,000 sets."), trigger: z.enum(["schedule", "change"]).optional().describe("What started this call: your schedule, or a change in the source. Shown on the Feed; it changes nothing else.") }).strict();
 
 /** What became of one item, in the order sent. Its words never hold an earlier value: a Feed may not read values. */
 const FeedItemResult = z.object({
