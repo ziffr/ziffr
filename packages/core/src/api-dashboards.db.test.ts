@@ -1,6 +1,8 @@
 // Dashboards built by programs, against the real database (spec 0014; spec 0013): the scopes, the creator's role and
 // rights, what a key may see and send, Versions that name the key, and the daily limits.
 import { afterEach, describe, expect, it } from "vitest";
+import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { actorForKey, createAccessKey } from "./access-keys";
 import {
@@ -207,12 +209,38 @@ describe("templates and limits", () => {
   it("counts a Template renamed or deleted and a Theme's pictures among the day's changes", async () => {
     const w = await ws(); const ben = await w.person("member");
     const { id, key } = await keyFor(w, ben);
-    const calls = [["PATCH", "templates/files/1"], ["DELETE", "templates/files/1"], ["PATCH", "workflow-templates/files/1"], ["DELETE", "workflow-templates/files/1"], ["POST", "themes/1/pictures"]] as const;
+    const calls = [["PATCH", "templates/files/1"], ["DELETE", "templates/files/1"], ["PATCH", "workflow-templates/files/1"], ["DELETE", "workflow-templates/files/1"], ["POST", "themes/1/pictures"], ["POST", "dashboards/1/snapshots"]] as const;
     await logCalls(id, CHANGES_PER_DAY - calls.length, { method: "POST", route: "/api/v1/dashboards/1/widgets", status: 200 });
     for (const [method, path] of calls) {
       expect(await admitBuild(key, "change")).toEqual({ ok: true });
       await logCalls(id, 1, { method, route: `/api/v1/${path}`, status: 200 });
     }
     expect(await admitBuild(key, "change")).toMatchObject({ ok: false });
+  });
+  it("counts every route that runs through build()", async () => {
+    const w = await ws(); const ben = await w.person("member");
+    const root = fileURLToPath(new URL("../../../apps/web/src/app/api/v1/", import.meta.url));
+    const routes: { method: string; route: string; what: "create" | "change" }[] = [];
+    let builds = 0;
+    for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).filter((f) => f.endsWith("route.ts"))) {
+      const source = readFileSync(root + file, "utf8");
+      builds += source.match(/\bbuild\(/g)?.length ?? 0;
+      const parts = source.split(/^export const (GET|POST|PUT|PATCH|DELETE)\b/m);
+      for (let i = 1; i < parts.length; i += 2) {
+        const what = /\bbuild\(actor, req, "(create|change)"/.exec(parts[i + 1])?.[1] as "create" | "change" | undefined;
+        if (what) routes.push({ method: parts[i], route: `/api/v1/${file.replace(/\/?route\.ts$/, "").replace(/\[\w+\]/g, "1")}`, what });
+      }
+    }
+    expect(routes.length).toBe(builds); // a build() call this test cannot read would go unchecked
+    for (const what of ["create", "change"] as const) {
+      const { id, key } = await keyFor(w, ben);
+      const max = what === "create" ? DASHBOARDS_PER_DAY : CHANGES_PER_DAY;
+      await logCalls(id, max - 1, { method: "POST", route: what === "create" ? "/api/v1/dashboards" : "/api/v1/dashboards/1/widgets", status: 200 });
+      for (const r of routes.filter((r) => r.what === what)) {
+        await logCalls(id, 1, { method: r.method, route: r.route, status: 207 });
+        expect({ ...r, ok: (await admitBuild(key, what)).ok }).toEqual({ ...r, ok: false });
+        await db().from("access_log").delete().eq("key_id", id).eq("status", 207);
+      }
+    }
   });
 });
