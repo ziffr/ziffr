@@ -311,7 +311,9 @@ async function tilesOf(actor: Actor, metrics: Awaited<ReturnType<typeof fed>>): 
   const all = await Promise.all([...metrics].sort((a, b) => rank(a.key) - rank(b.key)).map(async (m) => {
     const page = await listObservations(actor, m.slug, { from, limit: 500 }).catch((e) => { if (e instanceof Forbidden) return null; throw e; });
     const last = page?.items.at(-1);
-    return last ? { name: LABELS[m.key] ?? m.name, value: formatValue(m, last.value, style) } : null;
+    // The label already names what is counted; a unit word would repeat it and break a narrow tile.
+    const shown = m.unit === "%" ? m : { ...m, unit: "" };
+    return last ? { name: LABELS[m.key] ?? m.name, value: formatValue(shown, last.value, style) } : null;
   }));
   return all.filter((t): t is GithubTile => t !== null).slice(0, 4);
 }
