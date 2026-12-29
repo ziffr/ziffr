@@ -192,6 +192,14 @@ describe("the Ziffr address still to be filled in", () => {
     expect(said(checkKit({ ...good, "guide.md": "See https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS" }))).toContain("real web address");
   });
 
+  it.each(["const u = 'https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS';", "(https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)."])("is taken where it ends: %s", (url) => {
+    expect(sent(url)).toBe("");
+  });
+
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS'@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS]x@nas"])("is not taken when the address reads on to another host: %s", (url) => {
+    expect(sent(url)).toContain("private machine");
+  });
+
   // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
   // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
   it("is not what refuses any ready-made automation", () => {
@@ -199,7 +207,40 @@ describe("the Ziffr address still to be filled in", () => {
     const templates = readdirSync(dir).filter((n) => /(?:-feed|-from-ziffr|-to-ziffr)\.json$/.test(n));
     expect(templates.length).toBeGreaterThan(20);
     const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
-    // These two hold a second, one-word placeholder or address of their own.
-    expect(refusedForAddress).toEqual(["zoho-forecast-feed.json", "zuora-feed.json"]);
+    // It holds a second, one-word placeholder of its own, which an export empties.
+    expect(refusedForAddress).toEqual(["zuora-feed.json"]);
+  });
+});
+
+describe("code that reads like something private", () => {
+  const code = (jsCode: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { jsCode } }) }));
+
+  it.each([
+    "const d = due + 'T00:00:00.0000000';",
+    "throw new Error('12/05/2026 is 5 December, or day-first (12/05/2026 is 12 May)');",
+    "new Date(Date.parse(day + 'T00:00:00Z') + 86400000)",
+    "such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.",
+  ])("passes: %s", (text) => {
+    expect(code(text)).toBe("");
+  });
+
+  it.each([
+    ["call 00 49 170 1234567", "phone number"],
+    ["at 00:00:00.0000000 ring", "phone number"],
+    ["T00:00:00 0170 1234567", "phone number"],
+    ["030/1234/5678", "phone number"],
+    ["12/05/2026 0170 1234567", "phone number"],
+    ["call + 86400000", "phone number"],
+    ["(CN) + 86400000 1234", "phone number"],
+    ["(mobile) +49 170 1234567", "phone number"],
+    ["see https://nas, then", "private machine"],
+    ["see https://nas.local, then", "private machine"],
+    ["see http://printer, then", "private machine"],
+  ])("still refuses: %s", (text, why) => {
+    expect(code(text)).toContain(why);
+  });
+
+  it("keeps a date with slashes refused outside a flow as before", () => {
+    expect(said(checkKit({ ...good, "guide.md": "12/05/2026" }))).toContain("phone number");
   });
 });
