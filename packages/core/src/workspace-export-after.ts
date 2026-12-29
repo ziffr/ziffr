@@ -18,6 +18,7 @@ import { readableActions } from "./access";
 import { wordsShown } from "./value-note-store";
 import { noteThreadsForFile } from "./value-notes";
 import { keptRests, listSnapshots, openSnapshot } from "./snapshots";
+import { restsOnTotal } from "./totals";
 import { listMyAlerts } from "./alerts";
 import { storedRetention } from "./retention-words";
 import type { Actor } from "./actor";
@@ -258,6 +259,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   async function* snapshots(): AsyncGenerator<After> {
     let lostSnapshots = 0;
     let cutFigures = 0;
+    let unlisted = 0;
     for (const [dashboardId, label] of dashboardLabel) {
       let list;
       try { list = await listSnapshots(actor, dashboardId); } catch { continue; }
@@ -266,25 +268,28 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
         try {
           const open = await openSnapshot(actor, s.id, { noGoals: true, forExport: true });
           const figures: { metric: string; period: string; value: number; rests?: number[] }[] = [];
-          // What the Totals rested on when it was taken (server only until here): only the figures written, and only where every Total
-          // and every Metric counted is in the file. A figure without it is left out by the import.
+          // What the Totals rested on when it was taken (server only until here). Fails closed: a figure that rested on a Total is
+          // written only with the whole list, every Total and every Metric counted being in the file; else it is left out.
           const kept = await keptRests(ws, s.id);
+          const fromTotals = new Set([...open.data.metrics.filter(restsOnTotal).map((m) => m.id), ...Object.keys(kept ?? {}).map(Number)]);
           const rests: { total: string; parts: string[] }[] = [];
           const position = new Map<string, number>();
-          const restOf = (id: number | undefined, period: string): number[] | undefined => {
-            const on = id === undefined ? undefined : kept?.[id]?.[period];
-            if (!on?.length) return undefined;
-            const out: number[] = [];
-            for (const r of on) {
+          /** The positions in `rests` of what one figure rested on; null when that cannot be said in full. */
+          const restOf = (id: number, period: string): number[] | null => {
+            const on = kept?.[id]?.[period];
+            if (!on?.length || on.length > L.restsPerFigure) return null;
+            const entries = on.map((r) => {
               const total = metricLabel.get(r.total);
               const parts = r.parts.map((n) => metricLabel.get(n));
-              if (!total || !parts.length || parts.some((x) => !x)) return undefined;
-              const entry = { total, parts: parts as string[] };
+              return total && parts.length && parts.every((x) => x) ? { total, parts: parts as string[] } : null;
+            });
+            if (!entries.every((e) => e !== null)) return null;
+            const out = entries.map((entry) => {
               const key = JSON.stringify(entry);
-              if (!position.has(key)) position.set(key, rests.push(entry) - 1);
-              out.push(position.get(key)!);
-            }
-            return out;
+              if (!position.has(key)) position.set(key, rests.push(entry!) - 1);
+              return position.get(key)!;
+            });
+            return rests.length > L.snapshotFigures ? null : [...new Set(out)];
           };
           const idOf = new Map(open.data.metrics.map((m) => [m.slug, m.id]));
           for (const [key, points] of Object.entries(open.data.series)) {
@@ -295,7 +300,11 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
               const period = day(p.period);
               if (!period || typeof p.value !== "number" || !Number.isFinite(p.value) || Math.abs(p.value) > L.magnitude) continue;
               if (figures.length >= L.snapshotFigures) { cutFigures++; break; }
-              const on = restOf(idOf.get(key), p.period);
+              const id = idOf.get(key);
+              // A series of a Metric the Snapshot does not describe: what it rested on is unknown, so it stays behind.
+              const needs = id === undefined || fromTotals.has(id);
+              const on = needs && id !== undefined ? restOf(id, p.period) : null;
+              if (needs && !on) { unlisted++; continue; }
               figures.push({ metric, period, value: Number(p.value.toFixed(L.decimals)), ...(on ? { rests: on } : {}) });
             }
           }
@@ -306,7 +315,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
           if (!start || !end || !takenAt || !words || end < start) { lostSnapshots++; continue; }
           const name = line(open.name, L.name);
           const intro = line(open.intro, L.threadText);
-          made = { kind: "snapshot", dashboard: label, label: words, start, end, takenAt, shown: s.shownAt !== null, ...(name ? { name } : {}), ...(intro ? { intro } : {}), ...(rests.length ? { rests } : {}), figures };
+          made = { kind: "snapshot", dashboard: label, label: words, start, end, takenAt, shown: s.shownAt !== null, ...(name ? { name } : {}), ...(intro ? { intro } : {}), ...(rests.length ? { rests: rests.slice(0, L.snapshotFigures) } : {}), figures };
         } catch {
           lostSnapshots++;
         }
@@ -314,6 +323,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
       }
     }
     if (lostSnapshots) skip("Snapshots", `${lostSnapshots} Snapshot${lostSnapshots === 1 ? "" : "s"}`, "Left out: could not be opened, or its words or period do not fit the file.");
+    if (unlisted) skip("Snapshots", `${unlisted} number${unlisted === 1 ? "" : "s"} of Snapshots`, "Left out: what it added up cannot be listed in full in the file.");
     if (cutFigures) skip("Snapshots", "long Snapshots", `Only the first ${L.snapshotFigures} numbers of a Snapshot are in the file.`);
   };
 

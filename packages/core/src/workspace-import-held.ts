@@ -96,6 +96,9 @@ export async function writeDecision(actor: Actor, r: Of<"decision">, metric: Mad
 /** How many figures of Snapshots an Import holds in memory at most: the file's own limits multiply to far more. */
 export const MAX_HELD_FIGURES = 1_000_000;
 
+/** What one Snapshot holds, counted against MAX_HELD_FIGURES: its figures, what each names as rested on, and the lists named. */
+const weightOf = (r: Of<"snapshot">): number => r.figures.reduce((n, f) => n + 1 + (f.rests?.length ?? 0), 0) + (r.rests ?? []).reduce((n, e) => n + e.parts.length, 0);
+
 /** What waits for the end of the file: open Approvals (they need the values, Locks and Allowed ranges) and Snapshots (their
  * Targets, and newest first). Bounded: one Approval per period, and only the newest Snapshots a dashboard may keep. Decided
  * Approvals rest on nothing but their Metric, so they are written as they are read (`writeDecision`). */
@@ -115,12 +118,12 @@ export class Held {
     const list = this.snapshots.get(r.dashboard) ?? [];
     this.snapshots.set(r.dashboard, list);
     list.push(r);
-    this.figures += r.figures.length;
+    this.figures += weightOf(r);
     // Over the dashboard's limit, or over what is held in all: the oldest of this dashboard goes.
     while (list.length && (list.length > most || this.figures > budget)) {
       const oldest = list.reduce((a, b) => (b.takenAt < a.takenAt ? b : a));
       list.splice(list.indexOf(oldest), 1);
-      this.figures -= oldest.figures.length;
+      this.figures -= weightOf(oldest);
       tally.snapshotsLeftOut++;
     }
   }

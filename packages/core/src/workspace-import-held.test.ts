@@ -16,6 +16,13 @@ describe("what an Import holds for later", () => {
     await held.snapshot(snapshot("2026-06-04T00:00:00Z", 5), tally, 6);
     expect(tally.snapshotsLeftOut).toBe(2);
   });
+  it("counts what figures name as rested on towards what is held in all", async () => {
+    const held = new Held();
+    const tally = emptyTally();
+    const r = snapshot("2026-06-01T00:00:00Z", 1);
+    await held.snapshot({ ...r, rests: [{ total: "t", parts: ["a", "b", "c"] }], figures: [{ ...r.figures[0], rests: [0] }] }, tally, 4);
+    expect(tally.snapshotsLeftOut).toBe(1);
+  });
   it("holds one Approval per Metric and period", () => {
     const held = new Held();
     const r = { kind: "approval" as const, metric: "m1", period: "2026-05-01", text: "Approve", at: "2026-06-01T00:00:00Z" };

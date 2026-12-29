@@ -70,19 +70,34 @@ export async function writeSnapshots(actor: Actor, records: Snapshot[], dashboar
     // names a Metric this Import did not make, is left out; so is one with a list for a Metric that rests on no Total here.
     const rests: Rests = {};
     const fromTotals = new Set(cut.metrics.filter(restsOnTotal).map((m) => m.id));
+    // Each entry of the list is worked out once and shared by the figures that name it.
+    const entries = (r.rests ?? []).map((entry) => {
+      const total = metricOf(entry.total)?.id;
+      const parts = entry.parts.map((label) => metricOf(label)?.id);
+      if (total === undefined || !parts.length || parts.some((id) => id === undefined)) return null;
+      const on = { total, parts: parts as number[] };
+      return { on, size: JSON.stringify(on).length + 1 };
+    });
     const restOf = (at: number[] | undefined) => {
-      const on = at?.map((n) => {
-        const entry = r.rests?.[n];
-        const total = entry ? metricOf(entry.total)?.id : undefined;
-        const parts = entry?.parts.map((label) => metricOf(label)?.id);
-        return total !== undefined && parts?.length && parts.every((id) => id !== undefined) ? { total, parts: parts as number[] } : null;
-      });
-      return on?.length && on.every(Boolean) ? (on as { total: number; parts: number[] }[]) : null;
+      const on = at?.map((n) => entries[n]);
+      return on?.length && on.every(Boolean) ? (on as NonNullable<(typeof entries)[number]>[]) : null;
     };
+    // Every figure stores its own copy of the list: a small file can name a long entry very often, so the stored size is summed
+    // before anything is built, and a Snapshot over the budget is left out.
+    const room = Math.min(MAX_FROZEN, budget - stored);
+    let expanded = 0;
+    for (const f of figures) {
+      if (fromTotals.has(f.id)) for (const e of restOf(f.rests) ?? []) expanded += e.size;
+      if (expanded > room) break;
+    }
+    if (expanded > room) {
+      tally.snapshotsLeftOut++;
+      continue;
+    }
     const given = figures.filter((f) => {
       if (!fromTotals.has(f.id) && !f.rests) return true;
       const on = fromTotals.has(f.id) ? restOf(f.rests) : null;
-      if (on) (rests[f.id] ??= {})[f.period] = on;
+      if (on) (rests[f.id] ??= {})[f.period] = on.map((e) => e.on);
       else tally.figuresLeftOut++;
       return Boolean(on);
     });

@@ -1424,7 +1424,7 @@
               },
               "rests": {
                 "type": "array",
-                "maxItems": 5000,
+                "maxItems": 64,
                 "items": {
                   "type": "integer",
                   "minimum": 0,

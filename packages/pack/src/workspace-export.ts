@@ -82,6 +82,8 @@ export const WORKSPACE_EXPORT_LIMITS = {
   threadText: 2000,
   threadMessages: 200,
   snapshotFigures: 5_000,
+  /** The most entries of `rests` one figure names: the Totals one formula reads. */
+  restsPerFigure: 64,
   name: 120,
   id: 64,
   email: 254,
@@ -429,7 +431,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       dashboard: ref("the dashboard"), label: { ...appText(L.name), minLength: 1 }, start: PERIOD_START, end: PERIOD_START, takenAt: INSTANT, shown: { type: "boolean", description: "Whether it is shown (not a draft)." },
       name: { ...appText(L.name), minLength: 1, description: "The dashboard's name then." }, intro: appText(L.threadText, "The introduction written after it was taken, on one line."),
       rests: { type: "array", maxItems: L.snapshotFigures, items: obj({ total: ref("the Total"), parts: { type: "array", maxItems: 2 * L.totalParts, items: ref("a Metric it counted") } }, ["total", "parts"]), description: "What figures of Totals rested on. Version 10." },
-      figures: { type: "array", maxItems: L.snapshotFigures, items: obj({ metric: ref("the Metric"), period: PERIOD_START, value: number("The value it kept."), rests: { type: "array", maxItems: L.snapshotFigures, items: { type: "integer", minimum: 0, maximum: L.snapshotFigures - 1 } } }, ["metric", "period", "value"]), description: "The values it kept of the Metrics of the file." },
+      figures: { type: "array", maxItems: L.snapshotFigures, items: obj({ metric: ref("the Metric"), period: PERIOD_START, value: number("The value it kept."), rests: { type: "array", maxItems: L.restsPerFigure, items: { type: "integer", minimum: 0, maximum: L.snapshotFigures - 1 } } }, ["metric", "period", "value"]), description: "The values it kept of the Metrics of the file." },
     }, ["dashboard", "label", "start", "end", "takenAt", "shown", "figures"]),
     record("alert", "One of the exporting Owner's own Alerts on a Metric of the file; never another person's. No Webhook travels. A file with such a record is version 4.", {
       metric: ref("the Metric"), person: ref("the Owner whose Alert it is"),
@@ -812,7 +814,7 @@ export class WorkspaceExportChecker {
       case "retention":
       case "contact":
       case "standin":
-        return this.afterRecord(r, at, known);
+        return this.afterRecord(r, at, known, distinct);
       case "target": {
         const m = this.metricOf(r.metric, "metric", at);
         this.period(r.period, "period", m, at);
@@ -854,7 +856,7 @@ export class WorkspaceExportChecker {
   }
 
   /** The records of version 4: the file says so in its header, and every name is of a record listed before. */
-  private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void) {
+  private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void, distinct: (path: string, list: string[], what: string) => void) {
     if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_AFTER_FORMAT)) at("kind", `A file with a “${r.kind}” record is ${WORKSPACE_EXPORT_AFTER_FORMAT}, and its header says so.`);
     const periodOf = (label: string | undefined, text: string, path: string) => {
       const m = label === undefined ? undefined : this.metrics.get(label);
@@ -899,8 +901,10 @@ export class WorkspaceExportChecker {
         if (r.rests) held("rests");
         r.rests?.forEach((x, i) => {
           for (const [n, label] of [x.total, ...x.parts].entries()) if (!this.metrics.has(label)) at(`rests[${i}]${n ? ".parts" : ".total"}`, `names “${label}”, which is no metric listed before this record.`);
+          distinct(`rests[${i}].parts`, x.parts, "Metric");
         });
         r.figures.forEach((f, i) => {
+          if (f.rests) distinct(`figures[${i}].rests`, f.rests.map(String), "position");
           if (f.rests?.some((n) => !r.rests?.[n])) at(`figures[${i}].rests`, "names a position that is not in `rests`.");
           if (!this.metrics.has(f.metric)) at(`figures[${i}].metric`, `names “${f.metric}”, which is no metric listed before this record.`);
           else this.period(f.period, `figures[${i}].period`, this.metrics.get(f.metric), at);

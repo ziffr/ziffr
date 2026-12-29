@@ -75,7 +75,11 @@ async function load(person: string, bytes: Buffer) {
 const named = async (ws: string) => (await openRows("metrics", ws, (await db().from("metrics").select("*").eq("workspace_id", ws)).data ?? [])) as { id: number; name: string; slug: string }[];
 
 // A database fault at the one write that holds a value back, switched on by a test.
-const fault = vi.hoisted(() => ({ hold: false }));
+const fault = vi.hoisted(() => ({ hold: false, noRests: false }));
+vi.mock("./snapshots", async (orig) => {
+  const real = await orig<typeof import("./snapshots")>();
+  return { ...real, keptRests: async (...a: Parameters<typeof real.keptRests>) => (fault.noRests ? undefined : real.keptRests(...a)) };
+});
 vi.mock("./workflow-engine", async (orig) => {
   const real = await orig<typeof import("./workflow-engine")>();
   return { ...real, setState: async (...a: Parameters<typeof real.setState>) => (fault.hold ? { error: { message: "no connection" } } : real.setState(...a)) };
@@ -250,6 +254,14 @@ describe("moving what rests on the values", () => {
       const V = { personId: viewer, workspaceId: ws, role: "member" } as Actor;
       return { N, snap, id, total: (await openSnapshot(V, snap.id)).data.series[slug] ?? [], mine: (await openSnapshot(N, snap.id)).data.series[slug] ?? [], status };
     };
+    // Where the list of what a Total added up cannot be given in full, the Total's figure is not written at all.
+    await account(owner);
+    fault.noRests = true;
+    const without = await download(O).finally(() => (fault.noRests = false));
+    const figuresOf = (f: typeof file) => (f.records.find((r) => r.kind === "snapshot") as { figures: { value: number }[] }).figures.map((x) => x.value);
+    expect(figuresOf(file)).toContain(17);
+    expect(figuresOf(without)).toEqual([10]);
+
     const moved = await open(file.bytes);
     expect(moved.mine.map((p) => p.value)).toEqual([17]);
     expect(moved.total).toHaveLength(0);
@@ -273,5 +285,18 @@ describe("moving what rests on the values", () => {
     expect(await write([record("2025-03-01", "2025-03-31")], 100)).toMatchObject({ snapshots: 0, snapshotsLeftOut: 1 });
     expect(await write([record("1950-01-01", "1950-01-31")])).toMatchObject({ snapshots: 0, snapshotsLeftOut: 1 });
     expect(await write([record("2025-03-01", "2025-03-31")])).toMatchObject({ snapshots: 1, snapshotsLeftOut: 0 });
+
+    // A list named by many figures is stored once for each: the sum is judged before anything is built.
+    const names: Record<string, string> = { t: "Commit", a: "Commit Ana", e: "Commit Eva" };
+    const resting = async (at: number[] | undefined, budget?: number) => {
+      const tally = emptyTally();
+      const figures = Array.from({ length: 50 }, () => ({ metric: "t", period: "2025-04-01", value: 1, ...(at ? { rests: at } : {}) }));
+      const r = { ...record("2025-04-01", "2025-04-30"), rests: [{ total: "t", parts: ["a", "e"] }, { total: "t", parts: ["gone"] }], figures };
+      await writeSnapshots(older.N, [r], () => dash.id as number, (l) => (names[l] ? { id: older.id(names[l]) } : undefined), tally, budget);
+      return tally;
+    };
+    expect(await resting([0], 1500)).toMatchObject({ snapshots: 0, snapshotsLeftOut: 1, figuresLeftOut: 0 });
+    for (const at of [undefined, [1]]) expect(await resting(at)).toMatchObject({ snapshots: 0, figuresLeftOut: 50 });
+    expect(await resting([0])).toMatchObject({ snapshots: 1, figuresLeftOut: 0 });
   });
 });
