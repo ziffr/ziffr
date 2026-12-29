@@ -300,7 +300,6 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-actions:installIncludedPackFile",
     "settings/usage/actions:setUpUsageFigures",
     "pack-actions:installPack",
-    "pack-actions:readFromMarketplace",
     "pack-actions:readKitComments",
     "pack-actions:readIncludedPackFile",
     "pack-actions:readIncludedUpdatePlan",
