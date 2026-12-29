@@ -34,6 +34,10 @@ describe("releaseRecipientsOfMetric", () => {
 
     expect(await releaseRecipientsOfMetric(w.actor(owner), metric.id)).toEqual({ named: [{ email: "a@example.com", list: "Customers", current: true }], others: 0 });
     expect(await releaseRecipientsOfMetric(w.actor(second), metric.id)).toEqual({ named: [], others: 1 });
+    // The same address on both Owners' lists is still counted as the other's: adding a guessed address confirms nothing.
+    const theirs = await createReleaseList(w.actor(second), { name: "Partners", metricId: metric.id });
+    await recipient(w.id, theirs.id, "a@example.com", "active");
+    expect((await releaseRecipientsOfMetric(w.actor(owner), metric.id)).others).toBe(1);
     await expect(releaseRecipientsOfMetric(w.actor(viewer, "owner"), metric.id)).rejects.toBeInstanceOf(Forbidden);
   });
 });

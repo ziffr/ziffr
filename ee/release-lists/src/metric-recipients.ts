@@ -55,7 +55,7 @@ export async function releaseRecipientsOfMetric(actor: Actor, metricId: number):
   ]);
   const listName = new Map(names.map((l) => [l.id as string, typeof l.name === "string" ? l.name : ""]));
   const named = own.map((r, i) => ({ email: typeof emails[i].email === "string" ? (emails[i].email as string) : "", list: listName.get(r.list.id) ?? "", current: r.current })).sort((a, b) => a.email.localeCompare(b.email) || a.list.localeCompare(b.list));
-  const ownHashes = new Set(own.map((r) => r.row.exact_hash as string));
-  const others = new Set(reached.filter((r) => !mine(r.list)).map((r) => r.row.exact_hash as string).filter((h) => !ownHashes.has(h))).size;
+  // The actor's own addresses are not taken out: a number that dropped would confirm a guessed address on another Owner's list.
+  const others = new Set(reached.filter((r) => !mine(r.list)).map((r) => r.row.exact_hash as string)).size;
   return { named, others };
 }

@@ -3,7 +3,7 @@
 // (and the Billing Owner's account until then), an Organisation this Installation does not hold is never written, an Organisation
 // Admin has no way in, and nothing returned names a Workspace's content.
 import { randomUUID } from "node:crypto";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Actor } from "./actor";
 import { CloudConflict, CloudNotFound, handover } from "./cloud-api";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -17,6 +17,13 @@ import { visibleMetricIds } from "./access";
 import { listOrganisationWorkspaces, organisationActor } from "./organisations";
 import { workspace } from "./test/db-fixtures";
 import { getMetrics } from "./workspace-data";
+import { writeOrganisationLog } from "./organisation-log";
+
+// The real writer, wrapped so one test can make it fail.
+vi.mock("./organisation-log", async (actual) => {
+  const real = await actual<typeof import("./organisation-log")>();
+  return { ...real, writeOrganisationLog: vi.fn(real.writeOrganisationLog) };
+});
 
 const KEY = "k".repeat(40);
 const caller = { cloud: true } as const;
@@ -261,5 +268,13 @@ describe("a change of Plan in the Organisation Log", () => {
     await setCloudFeatureOrganisation(caller, org, { size, overrides: [] });
     await setCloudFeatureOrganisation(caller, org, { size, overrides: [] });
     expect(await logged(org)).toMatchObject([{ actor_id: null, details: { plan: size, paid: false } }]);
+  });
+  it("keeps the saved Plan and tells the server log when the line cannot be written", async () => {
+    const org = await orgOf((await ws()).id);
+    const said = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(writeOrganisationLog).mockRejectedValueOnce(new Error("The Organisation Log could not be written."));
+    await expect(setCloudFeatureOrganisation(caller, org, { size, overrides: [] })).resolves.toMatchObject({ size });
+    expect(said).toHaveBeenCalledWith(expect.stringContaining("was not written"), org);
+    said.mockRestore();
   });
 });

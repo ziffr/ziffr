@@ -541,7 +541,12 @@ export async function setCloudFeatureOrganisation(caller: CloudCaller, organisat
   // Cloud mails the Billing Owner; the other Organisation Admins hear from here, once per problem. Never throws.
   await (await import("./organisation-billing-mail")).tellAdminsAboutPlan(id, wasPaying);
   const after = await getCloudFeatureOrganisation(caller, id);
-  await logPlanChange(before, after);
+  // The Plan is saved by now, so a lost log line must not fail the push (a repeat of it would write no line either).
+  try {
+    await logPlanChange(before, after);
+  } catch {
+    console.error("Organisation Log: a change of Plan was not written for Organisation", id);
+  }
   return after;
 }
 
