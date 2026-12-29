@@ -11,7 +11,7 @@
 // address only: the file cannot carry a chat link or a phone number, and none is read here.
 import { db } from "./db";
 import type { Actor } from "./actor";
-import { addEntry, cleanNote, saidOfAtWrite, NOTES_PER_PERIOD } from "./value-note-store";
+import { addEntry, cleanNote, saidOfAtWrite, NOTES_PER_PERIOD, NOTE_MAX } from "./value-note-store";
 import { openRows } from "./sealed-columns";
 import { lockPeriod } from "./workflows";
 import { addContact } from "./team";
@@ -56,8 +56,11 @@ export async function writeNote(actor: Actor, r: Of<"note">, metricId: number | 
   const room = NOTES_PER_PERIOD - (count ?? 0);
   // Each version's words as written, then who wrote them as a quoted name: the note is filed under the Owner who imports.
   const versions = [...(r.history ?? []), { text: r.text, by: r.by, at: r.at }].flatMap((v) => {
-    const clean = cleanNote(`${v.text} (written by ${nameOf(v.by)}, ${v.at.slice(0, 10)})`, "cut");
-    return "problem" in clean ? [] : [clean.words];
+    const clean = cleanNote(v.text, "cut");
+    if ("problem" in clean) return [];
+    // The words give way, never the name: they are shortened to leave room for it.
+    const written = ` (written by ${nameOf(v.by)}, ${v.at.slice(0, 10)})`;
+    return [`${[...clean.words].slice(0, NOTE_MAX - [...written].length).join("").trimEnd()}${written}`];
   });
   if (room <= 0 || !versions.length) return void tally.notesLeftOut++;
   const saidOf = await saidOfAtWrite(actor.workspaceId, metricId, r.period, said);

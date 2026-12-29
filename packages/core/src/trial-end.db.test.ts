@@ -11,6 +11,7 @@ import { closeEndedTrials, deleteExpiredTrials, endTrialNow, remindEndingTrials,
 import { forgetStoredSettings } from "./settings-in-effect";
 import { deleteWorkspaceWith } from "./unused-workspaces";
 import { keepTrial } from "./trials";
+import { addEntry } from "./value-note-store";
 import { hostedInstallation, opened, organisationIdOf, workspace } from "./test/db-fixtures";
 import { setNumberStyle } from "./workspace-settings";
 import { destroyWorkspaceKeys, ensureWorkspaceKey, forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
@@ -226,6 +227,20 @@ describe("a trial's values as CSV", () => {
     expect(lines[1]).toContain(`"'=HYPERLINK(""x"")"`);
     expect(lines[1]).toContain('"2026-09-01","3"');
     await expect(trialValuesCsv(t.actor(await t.person("member"), "member"))).rejects.toBeInstanceOf(Forbidden);
+  });
+
+  it("writes notes only of the Metrics the Owner may see; the values of the others stay in", async () => {
+    const t = await trial(48);
+    const other = await t.person("member");
+    for (const [name, owner, value] of [["Mine", t.owner, 3], ["Theirs", other, 4]] as const) {
+      const m = await t.metric(owner, { name });
+      const about = await t.value(m.id, "2026-09-01", value, owner);
+      await addEntry(t.id, { metric_id: m.id, period_start: "2026-09-01", note_id: null, kind: "written", observation_id: about, words: `${name} note`, said_of: value, author_id: owner, source: "web_form", added_later: false });
+    }
+    const csv = await trialValuesCsv(t.ownerActor);
+    expect(csv).toContain('"Mine note"');
+    expect(csv).toContain('"2026-09-01","4"');
+    expect(csv).not.toContain("Theirs note");
   });
 
   it("leaves out made-up values", async () => {
