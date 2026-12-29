@@ -39,13 +39,15 @@ import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pac
 import { themeToFile } from "./theme-file";
 import { validateAppLook } from "./app-look";
 import { offerRecords } from "./workspace-export-offers";
-import { afterRecords, AFTER_LINE_BUDGET } from "./workspace-export-after";
+import { afterRecords, hasNoteHistory, AFTER_LINE_BUDGET } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
 import { assertCanEditDashboard } from "./dashboards";
+import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
+import { METRIC_FILE_FORMAT_5 } from "@ziffr/pack";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
@@ -399,9 +401,11 @@ async function metricRecords(c: Ctx): Promise<void> {
     // A Rating carries its kind and Scale in format /4; an older Ziffr refuses that file with "this Ziffr reads ..." (spec 0122).
     const scale = m.kind === "rating" ? scaleOf(m.scale) : null;
     if (m.kind === "rating" && !scale) { skip("Metric", name, "Left out: its Scale cannot be read."); continue; }
+    // When to ask for a note (spec 0064), the setting only; a computed number asks for none.
+    const ask = !formula && !m.total && isAskNote(m.ask_note) && m.ask_note !== ASK_NOTE_DEFAULT ? m.ask_note : null;
     const file: MetricFile = {
       // The newer format only for a Metric that has a Calculation Note, so an older Ziffr reads every other (spec 0060).
-      format: scale ? "ziffr.metric/4" : note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(scale ? { kind: "rating" as const, scale } : {}), ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
+      format: ask ? "ziffr.metric/5" : scale ? "ziffr.metric/4" : note ? "ziffr.metric/2" : "ziffr.metric/1", name, ...(ask ? { askForNote: ask } : {}), ...(scale ? { kind: "rating" as const, scale } : {}), ...(description ? { description } : {}), ...(note ? { calculationNote: note } : {}), period: m.period, aggregation: m.aggregation, polarity: m.polarity,
       ...(unit ? { unit } : {}), unitPosition: m.unit_position, valueFormat: m.format, decimals: m.decimals, submissionRule: choiceOf(m as { submission_rule: PeriodChoice; in_period_aggregation?: string | null }),
       ...(m.target_min !== null && m.target_min !== undefined ? { targetMin: Number(m.target_min) } : {}), ...(m.target_max !== null && m.target_max !== undefined ? { targetMax: Number(m.target_max) } : {}),
       ...(m.attainment_method ? { attainmentMethod: m.attainment_method } : {}),
@@ -787,6 +791,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => r.kind === "app_look")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_LOOKS_FORMAT;
   // And priced kits only by a Ziffr that keeps their lock: an older one would leave it open.
   if (records.some((r) => r.kind === "kit")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_KITS_FORMAT;
+  // And when a Metric asks for a note, or a note's earlier words, only by a Ziffr that keeps both (spec 0064).
+  if (records.some((r) => r.kind === "metric" && r.metric.format === METRIC_FILE_FORMAT_5) || (!everything && (await hasNoteHistory(ws, [...metricLabel.keys()])))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_NOTES_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }

@@ -651,6 +651,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `importArchiveForOperator` (organisation-import.ts): internal helper of `operatorImportOrganisation`; checks the fresh Installation Admin itself, never reached on its own
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
+- `endTrial` (installation-workspaces.ts): Installation administration at the screen; a key never ends a trial (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
 - `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
 - `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
@@ -708,6 +709,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
 - `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
+- `noteThreadsForFile` (value-notes.ts): the same notes with their earlier words, never removed or erased ones, called only by the Workspace Export
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built

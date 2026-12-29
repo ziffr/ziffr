@@ -24,13 +24,13 @@ export default async function LibraryPage() {
   const manages = !demo && writes;
   return (
     <>
-      <PageHeader title="Library" sub="What you build with: View Designs, Analysis Recipes and the Playground to write them. Placing a design on a dashboard still happens in the widget picker.">
+      <PageHeader title="Library" sub="What you build with: View Designs (ways of drawing a Metric, written as files), Analysis Recipes, and the Playground, where you write one and see it drawn. Placing a design on a dashboard still happens in the widget picker.">
         <ViewDesignGuideLink />
       </PageHeader>
       <div className="space-y-10">
         <section aria-labelledby="library-designs">
           <h2 id="library-designs" className="mb-1 text-base font-medium">View Designs</h2>
-          <p className="mb-4 text-sm text-muted-foreground">Views written as files. Export one as a starting point, change it, and bring it back. A design holds no code: Ziffr checks it and draws it with its own renderer.</p>
+          <p className="mb-4 text-sm text-muted-foreground">A View is how a Metric is drawn, such as a line or bars; a View Design is a View written as a file. Export one as a starting point, change it, and bring it back. A design holds no code: Ziffr checks it and draws it with its own renderer.</p>
           <DesignsScreen designs={designs.map((d) => ({ id: d.id, name: d.name, body: d.body }))} manages={manages} demo={demo} viewer={actor.personId} numberStyle={numberStyle} />
         </section>
         <RecipesSection writes={writes} />

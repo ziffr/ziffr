@@ -4,7 +4,7 @@
 // SECURITY: a job with no person acting. Writes go to marked Practice Workspaces only, and what is written is the fixed headings and
 // places of practice-section-places.ts.
 import { db } from "./db";
-import { PRACTICE_SECTION_PLACES } from "./practice-section-places";
+import { PRACTICE_EARLIER_PLACES, PRACTICE_SECTION_PLACES } from "./practice-section-places";
 import { insertSealed, openRows } from "./sealed-columns";
 import { allRows, mustRead } from "./workspace-data";
 
@@ -43,11 +43,15 @@ async function changedSince(dashboardId: number, made: number): Promise<boolean>
 
 /** Gives one copy's dashboard its Sections and card places, if its cards are exactly the expected ones and nobody changed it. */
 async function place(workspaceId: string, made: number, copy: Board): Promise<boolean> {
-  const want = Object.hasOwn(PRACTICE_SECTION_PLACES, copy.name) ? PRACTICE_SECTION_PLACES[copy.name] : undefined;
-  if (!want || copy.cards.some((c) => c.template === "section")) return false;
-  const cards = want.cards.map(([template, metric, x, y, w, h]) => ({ key: `${template} ${metric}`, x, y, w, h }));
+  if (copy.cards.some((c) => c.template === "section")) return false;
   const keys = (list: { key: string }[]) => JSON.stringify(list.map((c) => c.key).sort());
-  if (keys(cards) !== keys(copy.cards) || (await changedSince(copy.id, made))) return false;
+  // Today's cards or, in an older copy, the earlier ones: whichever the dashboard holds exactly.
+  const match = [PRACTICE_SECTION_PLACES, PRACTICE_EARLIER_PLACES]
+    .flatMap((places) => (Object.hasOwn(places, copy.name) ? [places[copy.name]!] : []))
+    .map((want) => ({ want, cards: want.cards.map(([template, metric, x, y, w, h]) => ({ key: `${template} ${metric}`, x, y, w, h })) }))
+    .find((m) => keys(m.cards) === keys(copy.cards));
+  if (!match || (await changedSince(copy.id, made))) return false;
+  const { want, cards } = match;
   const free = [...copy.cards];
   for (const c of cards) {
     const [own] = free.splice(free.findIndex((f) => f.key === c.key), 1);

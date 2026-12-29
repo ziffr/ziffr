@@ -25,6 +25,8 @@ import { workspaceAppLook } from "./app-look-choice";
 import { beginImport, claimUpload, importLimits, importStatus, ImportProblem, Labels, previewWorkspaceImport, startWorkspaceImport, STALE_SECONDS, touchUpload } from "./workspace-import";
 import { acceptInvitation, inviteEveryone, invitationFor, openInvitations, setHeldRole } from "./invitations";
 import { workspace } from "./test/db-fixtures";
+import { NOTE_MAX, noteEntries } from "./value-note-store";
+import { writeNote } from "./workspace-import-after";
 
 const cleanups: (() => Promise<void>)[] = [];
 const made: string[] = [];
@@ -286,6 +288,24 @@ describe("a file that names Font Sets", () => {
     expect((await db().from("workspaces").select("font_set").eq("id", ws).single()).data!.font_set).toBeNull();
     expect((await db().from("dashboards").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBeNull();
     expect((await db().from("decks").select("font_set").eq("workspace_id", ws).single()).data!.font_set).toBe("inter");
+  });
+});
+
+describe("a long imported note", () => {
+  it("is shortened to keep who wrote it", async () => {
+    const w = await workspace();
+    try {
+      const owner = await w.person("owner");
+      const m = await w.metric(owner);
+      await w.value(m.id, "2026-09-01", 3, owner);
+      const tally = { notes: 0, notesLeftOut: 0, unknownReferences: 0 } as Parameters<typeof writeNote>[3];
+      await writeNote(w.actor(owner), { kind: "note", metric: "m", period: "2026-09-01", text: "x".repeat(NOTE_MAX), by: "Ada", at: "2026-09-02T08:00:00Z" } as Parameters<typeof writeNote>[1], m.id, tally);
+      const [note] = await noteEntries(w.id, m.id);
+      expect(note!.words).toHaveLength(NOTE_MAX);
+      expect(note!.words!.endsWith("x (written by Ada, 2026-09-02)")).toBe(true);
+    } finally {
+      await w.cleanup();
+    }
   });
 });
 

@@ -5,6 +5,7 @@ import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { listable } from "./hidden-filter";
 import { inUse } from "./metric-row";
 import { assertSettingsDesigns } from "./widget-designs";
+import { isVarianceColumns } from "./variance-table";
 import { db } from "./db";
 import { fontSet } from "./font-sets";
 import { insertSealed } from "./sealed-columns";
@@ -105,6 +106,8 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
   const widgets = await visitorTemplateWidgets(actor, fromDashboardTemplate(t.body, fills.slice(0, t.slots.length), tagFills));
   // A template keeps its widgets' View Designs: checked again as they become widgets (spec 0024).
   for (const w of widgets) assertSettingsDesigns(w.settings);
+  // A file may repeat a column, which the widget form never does: refused as there.
+  for (const w of widgets) if (w.settings?.varianceColumns !== undefined && !isVarianceColumns(w.settings.varianceColumns)) throw new Error("A Variance table shows the Target, the variance and the period before, each once.");
   const drawn = widgets.flatMap((w) => widgetMetricIds(w.metric_ids, w.settings));
   await assertSeesMetrics(actor, drawn);
   // Made from a template, a Pack, an import or the API: a Rating fills no Slot until the Goal tile exists.

@@ -1092,7 +1092,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     const made = await createMetric(actor, {
       name: f.name, description: f.description ?? "", calculationNote: f.calculationNote,
       // A name the app would refuse is left out, so an import never fails on one.
-      otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, period: f.period,
+      otherNames: (r.otherNames ?? []).filter((n) => "names" in cleanOtherNames([n])), unit: f.unit ?? "", unitPosition: f.unitPosition, format: f.valueFormat, decimals: f.decimals, askNote: f.askForNote, period: f.period,
       submissionRule: f.submissionRule, polarity: f.polarity, aggregation: f.aggregation, targetMin: dropMin ? null : f.targetMin ?? null, targetMax: dropMax ? null : f.targetMax ?? null,
       attainmentMethod: f.attainmentMethod ?? null,
       // A Rating (spec 0122) goes through createMetric, which holds the plan's gate and reads the Scale in full.

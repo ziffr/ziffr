@@ -212,6 +212,7 @@ export const AUDIT_KINDS = {
   "workspace.closed_cancelled": "closed the Workspace because its plan was cancelled",
   "workspace.reopened": "opened the Workspace again after its plan was cancelled",
   "workspace.trial_extended": "gave the trial more days in",
+  "workspace.trial_ended": "ended the trial of",
   "workspace.key_changed": "changed the Workspace Key",
   "workspace.practice_filled": "filled Metrics of their Nordwind Workspace with made-up numbers in",
   "workspace.practice_way_on": "switched on, in their Nordwind Workspace, sending to themself by",

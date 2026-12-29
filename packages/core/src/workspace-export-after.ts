@@ -15,7 +15,7 @@ import { allRows } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
 import { readableActions } from "./access";
 import { wordsShown } from "./value-note-store";
-import { standingNoteThreads } from "./value-notes";
+import { noteThreadsForFile } from "./value-notes";
 import { listSnapshots, openSnapshot } from "./snapshots";
 import { listMyAlerts } from "./alerts";
 import { storedRetention } from "./retention-words";
@@ -68,6 +68,21 @@ async function* pagesOf<T>(page: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
+/** Whether any note of these Metrics has earlier words to carry (a corrected or replaced one that was not removed or deleted):
+ * the header must say version 9 before the notes are read. Ids and kinds only, no words. */
+export async function hasNoteHistory(ws: string, metricIds: number[]): Promise<boolean> {
+  if (!metricIds.length) return false;
+  const past = new Set<number>(), gone = new Set<number>();
+  for await (const rows of pagesOf<Row>((from, to) => db().from("value_notes").select("id, note_id, kind, replaced_at, erased_at").eq("workspace_id", ws).in("metric_id", metricIds).is("proposal", null).order("id").range(from, to))) {
+    for (const r of rows) {
+      const thread = Number(r.note_id ?? r.id);
+      if (r.kind === "removed" || r.erased_at !== null) gone.add(thread);
+      else if (r.kind === "corrected" || r.replaced_at !== null) past.add(thread);
+    }
+  }
+  return [...past].some((t) => !gone.has(t));
+}
+
 /** The records of version 4 for this Owner, in the order of the format, one at a time as they are read; none for none. */
 export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   const { actor, metricLabel, personLabel, dashboardLabel, slugLabel, skip } = i;
@@ -87,23 +102,29 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   // A person is named only when they are in the file or are a Contact of it; one who has left is no name, as the screen says "A former member".
   const nameOf = (p: unknown) => (p && personLabel.has(String(p)) ? known.get(String(p)) ?? null : null);
 
-  // Value Notes: the words as they stand now, never the history. A removed, deleted or replaced note stays behind.
+  // Value Notes: the words as they stand now and their earlier words. A removed or deleted note stays behind, whole.
   async function* notes(): AsyncGenerator<After> {
     let cutNotes = 0;
     for (const [id, label] of metricLabel) {
       // The same sight rule as the screen: a value the Owner sees, still there, and a calculated Metric whose inputs are not withheld.
-      const threads = (await standingNoteThreads(actor, id)).reverse();
-      await names(threads.map((t) => t.latest.author_id));
+      const threads = (await noteThreadsForFile(actor, id)).reverse();
+      await names(threads.flatMap((t) => t.entries.map((e) => e.author_id)));
       for (const t of threads) {
         const words = line(wordsShown(t.latest, t), L.noteText);
         const period = day(t.first.period_start);
         const at = instant(t.latest.created_at);
         if (!words || !period || !at) { cutNotes++; continue; }
         const by = nameOf(t.latest.author_id);
-        yield { kind: "note", metric: label, period, text: words, ...(by ? { by } : {}), at };
+        const history = t.entries.filter((e) => e.id !== t.latest.id && e.kind !== "removed").flatMap((e) => {
+          const text = line(wordsShown(e, t), L.noteText);
+          const when = instant(e.created_at);
+          const who = nameOf(e.author_id);
+          return text && when ? [{ text, ...(who ? { by: who } : {}), at: when }] : [];
+        }).slice(-49);
+        yield { kind: "note", metric: label, period, text: words, ...(by ? { by } : {}), at, ...(t.replaced ? { replaced: true } : {}), ...(history.length ? { history } : {}) };
       }
     }
-    if (cutNotes) skip("Value Notes", `${cutNotes} note${cutNotes === 1 ? "" : "s"}`, "Left out: empty or longer than the file holds. The older versions of a note stay behind.");
+    if (cutNotes) skip("Value Notes", `${cutNotes} note${cutNotes === 1 ? "" : "s"}`, "Left out: empty or longer than the file holds.");
   }
 
   // Locks: a locked period takes no more values.

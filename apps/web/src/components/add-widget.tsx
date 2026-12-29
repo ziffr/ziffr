@@ -471,7 +471,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
             picture: () => <DesignPicture design={d} data={data} reflow={phone} />,
           }))}
         </ul>
-      ))}
+      ), "A View Design is your own way of drawing a Metric, written as a file.")}
     </div>
   );
 }
