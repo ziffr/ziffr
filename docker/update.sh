@@ -26,7 +26,9 @@ say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr update: %s\n' "$*" >&2; exit 1; }
 
 # The release version a compose file starts, empty when it names none (main's copy).
-file_version() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)}.*|\1|p' "$1" | head -n 1; }
+file_version() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)[@}].*|\1|p' "$1" | head -n 1; }
+# The image a compose file starts for that release, with its digest when the file pins one.
+file_image() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-\(ghcr\.io/ziffr/ziffr:[^}]*\)}.*|\1|p' "$1" | head -n 1; }
 n8n_version() { sed -n 's|^ *image: *docker\.n8n\.io/n8nio/n8n:\([0-9.]*\) *$|\1|p' "$1" | head -n 1; }
 # True when version $1 is newer than version $2.
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
@@ -34,7 +36,7 @@ newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n
 running_version() {
   id=$(docker compose ps -a -q app 2> /dev/null | head -n 1)
   [ -n "$id" ] || return 0
-  docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null | sed -n 's|^ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p'
+  docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null | sed -n 's|^ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)\(@sha256:[0-9a-f]*\)\{0,1\}$|\1|p'
 }
 
 # An https source stays https, redirects included.
@@ -349,7 +351,7 @@ main() {
     exit 0
   fi
   # ZIFFR_IMAGE or an override that names another image would keep that image whatever compose.yml says.
-  docker compose config --images 2> /dev/null | grep -qx "ghcr.io/ziffr/ziffr:$in_file" ||
+  docker compose config --images 2> /dev/null | grep -qxF "$(file_image compose.yml)" ||
     fail "Your settings name another Ziffr image than compose.yml does (ZIFFR_IMAGE, or compose.override.yml). Change that first; update.sh handles the release images only."
 
   signed_release "$RELEASES/download/v$target" "$tmp" "$target" || fail "Nothing was changed."

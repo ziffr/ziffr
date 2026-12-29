@@ -3,6 +3,7 @@
 // release's version written in, so `releases/latest/download/compose.yml` starts exactly that image. restore.sh names no version and is attached as it is, so an operator restores with
 // the script of the release they run, not whatever main holds now. The copies on
 // main name a placeholder and are never changed by a release.
+// With ZIFFR_IMAGE_DIGEST set, compose.yml pins the image to that digest.
 // Once docker/release-signers holds the public key, the scripts carry that key and check what
 // they download, and release.json names each file's SHA-256 for release.yml to sign.
 // Usage: node scripts/release-files.mjs 0.12.0 <folder> [signers file]
@@ -10,7 +11,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
-import { releaseKey, setDockerVersion, setReleaseKey } from "./release-lib.mjs";
+import { pinImage, releaseKey, setDockerVersion, setReleaseKey } from "./release-lib.mjs";
 
 const [version, out, signers = "docker/release-signers"] = process.argv.slice(2);
 if (!out) throw new Error("Give the version and the folder to write to.");
@@ -18,6 +19,8 @@ mkdirSync(out, { recursive: true });
 const key = existsSync(signers) ? releaseKey(readFileSync(signers, "utf8")) : "";
 for (const file of ["docker/compose.yml", "docker/install.sh", "docker/dev-stack.sh", "docker/update.sh"]) {
   let text = setDockerVersion(readFileSync(file, "utf8"), version);
+  const digest = process.env.ZIFFR_IMAGE_DIGEST;
+  if (digest && file.endsWith("compose.yml")) text = pinImage(text, version, digest);
   if (key && file.endsWith(".sh")) text = setReleaseKey(text, key);
   writeFileSync(join(out, basename(file)), text, { mode: 0o644 });
 }

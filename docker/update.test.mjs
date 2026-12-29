@@ -27,7 +27,7 @@ services:
 // The state of each service is what `up` left behind.
 const fakeDocker = `#!/bin/sh
 printf '%s\\n' "$*" >> "$STATE/calls"
-version() { sed -n 's|.*ghcr\\.io/ziffr/ziffr:\\([0-9.]*\\)}.*|\\1|p' compose.yml; }
+version() { sed -n 's|.*ghcr\\.io/ziffr/ziffr:\\([0-9.]*\\)[@}].*|\\1|p' compose.yml | head -n 1; }
 interrupt() { [ "$1" != "\${FAKE_INTERRUPT:-none}" ] || { kill -TERM "$PPID"; exit 1; }; }
 case "$*" in
   "compose version") ;;

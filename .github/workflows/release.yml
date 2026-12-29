@@ -223,6 +223,8 @@ jobs:
       packages: write
     env:
       VERSION: ${{ needs.tag.outputs.version }}
+    outputs:
+      digest: ${{ steps.digest.outputs.digest }} # of the multi-platform image, which the released compose.yml pins
     steps:
       - name: Only the owner, only from main
         env:
@@ -256,10 +258,16 @@ jobs:
           # shellcheck disable=SC2086
           docker buildx imagetools create $tags $refs
           docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION"
+      - id: digest
+        name: The digest of the tagged image
+        run: |
+          digest=$(docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No digest for the image."; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   # Made once the image is pushed, so "Latest" and its compose file never point to an image that is not there yet.
   files:
-    needs: tag
+    needs: [tag, image-tags]
     if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -276,6 +284,7 @@ jobs:
       - id: write
         env:
           VERSION: ${{ needs.tag.outputs.version }}
+          ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
           # Without a signer the scripts must not carry the public key: they would refuse the unsigned release.
           SIGNING: ${{ secrets.ZIFFR_SIGNER_URL != '' }}
         run: |
@@ -354,6 +363,7 @@ jobs:
           # Through the environment, never into the script: the notes are text pull requests wrote.
           NOTES: ${{ needs.tag.outputs.notes }}
           SIGNED_JSON: ${{ needs.files.outputs.json }}
+          ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
           SIG: ${{ needs.sign.outputs.sig }}
           SIGNING: ${{ secrets.ZIFFR_SIGNER_URL != '' }}
         run: |

@@ -396,6 +396,8 @@ By hand it is the same steps: back up, download the release's `compose.yml` (`ht
 
 ## Checking downloads
 
+A release's `compose.yml` names the Ziffr image by version and digest, so a tag pushed again changes nothing that starts.
+
 A release is signed: its `release.json` names the version and the SHA-256 of `compose.yml`, `install.sh`, `dev-stack.sh`, `restore.sh` and `update.sh`, and `release.json.sig` is its signature. Once a release is signed, its `install.sh`, `dev-stack.sh` and `update.sh` check what they download against it and stop when something does not match. They need `ssh-keygen` from OpenSSH 8.2 or newer; on a machine without it, `ZIFFR_SKIP_VERIFY=1` goes on without the check. A compose file from an address you set in `ZIFFR_COMPOSE_URL` is not checked. Releases made before signing began carry no `release.json`, and their scripts check nothing.
 
 The script you start yourself is not checked by itself. To check it by hand, download it with `release.json` and `release.json.sig` of the same release, take `docker/release-signers` from the repository, and run:

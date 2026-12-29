@@ -61,3 +61,19 @@ test("the signing job uses no action, downloads nothing and no job holds a key",
   assert.doesNotMatch(job, /\buses:|\bwget\b|\bgh |\bnpm\b|\bnode\b|git clone/);
   assert.doesNotMatch(workflow, /SIGNING_KEY/);
 });
+
+test("the released compose.yml pins the image by digest, and update.sh still reads its version", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ziffr-pin-"));
+  const digest = `sha256:${"a".repeat(64)}`;
+  execFileSync(process.execPath, ["scripts/release-files.mjs", "9.8.7", dir, "none"], { env: { ...process.env, ZIFFR_IMAGE_DIGEST: digest } });
+  const compose = join(dir, "compose.yml");
+  assert.match(readFileSync(compose, "utf8"), new RegExp(`ZIFFR_IMAGE:-ghcr\\.io/ziffr/ziffr:9\\.8\\.7@${digest}\\}`));
+  const script = readFileSync("docker/update.sh", "utf8");
+  const read = (name) => execFileSync("sh", ["-c", `${script.match(new RegExp(`^${name}\\(\\).*$`, "m"))[0]}\n${name} "$1"`, "sh", compose], { encoding: "utf8" }).trim();
+  assert.equal(read("file_version"), "9.8.7");
+  assert.equal(read("file_image"), `ghcr.io/ziffr/ziffr:9.8.7@${digest}`);
+  // What the update.sh of releases before the pin looks for.
+  const before = execFileSync("sed", ["-n", "s|^ *image: *\\${ZIFFR_IMAGE:-ghcr\\.io/ziffr/ziffr:\\([0-9]*\\.[0-9]*\\.[0-9]*\\)}.*|\\1|p", compose], { encoding: "utf8" });
+  assert.equal(before.trim(), "9.8.7");
+  rmSync(dir, { recursive: true, force: true });
+});
