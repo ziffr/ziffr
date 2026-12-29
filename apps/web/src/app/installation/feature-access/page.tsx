@@ -2,6 +2,7 @@
 // this Installation has, and where each key's value comes from: every feature on (no Ziffr Cloud), or what Ziffr Cloud
 // pushed for each plan and for single accounts. Installation Admins only; names of accounts are the ones the Users page shows.
 import { featureAccessOverview, featureAccessStatus } from "@ziffr/core/feature-access";
+import { marketplaceConnectionView } from "@ziffr/core/marketplace-connection";
 import { panelPageActor } from "@/lib/installation";
 import { PanelShell } from "../panel-nav";
 import { SettingsBody } from "../settings-body";
@@ -10,7 +11,8 @@ const show = (v: boolean | number) => (typeof v === "boolean" ? (v ? "On" : "Off
 
 export default async function FeatureAccessPage() {
   const actor = await panelPageActor("/installation/feature-access");
-  const [rows, status] = await Promise.all([featureAccessOverview(actor), featureAccessStatus(actor)]);
+  const [rows, status, market] = await Promise.all([featureAccessOverview(actor), featureAccessStatus(actor), marketplaceConnectionView(actor)]);
+  const when = (at: string | null) => (at ? `${at.slice(0, 16).replace("T", " ")} UTC` : "never");
   return (
     <PanelShell current="feature-access" title="Feature access" sub="Which features that are not in every plan this Ziffr offers, and where each one's value comes from. Only Installation Admins see this page.">
       <p className="mb-4 layout-reading text-sm">
@@ -45,8 +47,18 @@ export default async function FeatureAccessPage() {
         ))}
       </ul>
       <div className="mt-12">
-        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback", "exports"]} />
+        <SettingsBody actor={actor} ids={["slides", "marketplace", "bots", "demo", "tips", "feedback", "exports", "updates"]} />
       </div>
+      <section aria-labelledby="marketplace-state" className="mt-8 layout-reading space-y-2 text-sm">
+        <h2 id="marketplace-state" className="text-lg font-medium">What the Marketplace connection sends</h2>
+        <p>The connection is {market.waiting ? "on, but nothing is sent until set-up is finished. After that, this server sends once a day the random number below and the Ziffr version" : market.on ? "on. Once a day this server sends the random number below and the Ziffr version" : "off. While it is on, this server sends once a day the random number below and the Ziffr version"}, so that servers running Ziffr can be counted.</p>
+        <p>Count Number: <code className="break-all">{market.countNumber}</code></p>
+        <p className="text-muted-foreground">It is made from the Installation ID and cannot be traced back to it, so it is not linked to a License.</p>
+        <p>Last message sent: {when(market.sentAt)}{market.sentText && <code className="mt-1 block break-all">{market.sentText}</code>}</p>
+        <p>The Marketplace last answered: {when(market.answeredAt)}</p>
+        {market.failedAt && <p>Last failure: {when(market.failedAt)}. {market.failure}</p>}
+        {market.problem && <p role="alert" className="text-destructive">{market.problem}</p>}
+      </section>
     </PanelShell>
   );
 }

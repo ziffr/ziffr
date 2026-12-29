@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
 import { STARTER_THEME } from "./standard-themes";
+import { setCloudOrganisationPool } from "./organisation-pool";
 import { checkSetup } from "./setup-check";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace } from "./test/db-fixtures";
+import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -183,6 +184,18 @@ describe("checkSetup", () => {
     expect(said).toContain("Filed Gil cannot be Deputy.");
     expect(said).toContain("Two lines of Site are for Filed Cleo: each line is another person.");
     expect(JSON.stringify(res)).not.toMatch(new RegExp(`guest ${guestId.slice(2, 6)}|Contact ${contactId.slice(2, 6)}|${guestId}|${contactId}`, "i"));
+  });
+
+  it("says nothing of what is left of the Metric Pool to a key", async () => {
+    const unhost = await hostedInstallation();
+    const s = await space();
+    cleanups.push(unhost); // after the Workspace is gone: the flag cannot go before.
+    await setCloudOrganisationPool({ keyId: "test" } as never, await organisationIdOf(s.id), 1);
+    const file = { format: "ziffr.setup/1", metrics: [{ key: "a", name: "A" }, { key: "b", name: "B" }] };
+    // The person may count the Pool and is told; their key is answered as anyone else.
+    expect((await checkSetup(s.by, file)).limits.map((l) => l.path)).toEqual(["metrics"]);
+    const by: KeyActor = { ...s.by, key: { id: randomUUID(), scopes: ["metrics:read"] } };
+    expect((await checkSetup(by, file)).limits).toEqual([]);
   });
 
   it("matches no address for a key: known and unknown answer alike", async () => {

@@ -6,8 +6,13 @@
 #            builds the image with that version, tries it with docker/compose.yml and the fresh-install test
 #            (docker/e2e-test.sh), then pushes it by digest with no tag;
 #   image-tags  only when both platforms passed: makes X.Y.Z, X.Y and latest from the two digests;
+#   files    writes the release's files and, once docker/release-signers holds a public key and the repository variable
+#            ZIFFR_SIGNER_URL is set, release.json (version, commit, SHA-256 of each file); one without the other fails;
+#   sign     sends release.json to the signing program at that address, proving who asks with the job's OIDC token
+#            (audience ziffr-signer, environment `release-signing`). GitHub holds no signing key. No checkout, no action,
+#            nothing downloaded;
 #   release  makes the GitHub release, marked Latest, from those notes, with the compose file and installer of the
-#            version, and refreshes the Preview;
+#            version (and release.json with its signature), and refreshes the Preview;
 #   pack     builds and packs the npm packages at that version, with no way to publish;
 #   packages publishes them to npm with provenance, in the environment `release` (npm's trusted publishing).
 # main takes nothing without its required checks (check, core-db, numbers), so the release runs none of them again;
@@ -175,6 +180,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # The tests ran with compose.yml's digests taken out (stack-images); the push builds the checkout as tried.
+      - run: git checkout -- docker/compose.yml
       # The same build again, from this builder's own cache of the first one (a minute or so), pushed by its digest and by no
       # tag: nothing can pull it until "image-tags" names it. It also writes the layer cache for the next release; if that
       # fails, the release goes on.
@@ -218,6 +225,8 @@ jobs:
       packages: write
     env:
       VERSION: ${{ needs.tag.outputs.version }}
+    outputs:
+      digest: ${{ steps.create.outputs.digest }} # of the multi-platform image, which the released compose.yml pins
     steps:
       - name: Only the owner, only from main
         env:
@@ -241,6 +250,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Tag both digests
+        id: create
         # `X.Y` and `latest` only while this is the newest release: an old run's job started again must not move them back.
         run: |
           [ "$(ls "$RUNNER_TEMP/digests" | wc -l)" = 2 ] || { echo "::error::Expected one digest per platform."; ls "$RUNNER_TEMP/digests"; exit 1; }
@@ -249,12 +259,94 @@ jobs:
           [ "$newest" = "$VERSION" ] && tags="$tags -t ghcr.io/ziffr/ziffr:${VERSION%.*} -t ghcr.io/ziffr/ziffr:latest"
           refs=$(for d in "$RUNNER_TEMP"/digests/*; do printf 'ghcr.io/ziffr/ziffr@sha256:%s ' "$(basename "$d")"; done)
           # shellcheck disable=SC2086
-          docker buildx imagetools create $tags $refs
+          docker buildx imagetools create --metadata-file "$RUNNER_TEMP/create.json" $tags $refs
           docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION"
+          # The digest of what this step made, not of what the tag names by now.
+          digest=$(jq -r '."containerimage.descriptor".digest' "$RUNNER_TEMP/create.json")
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No digest for the image."; exit 1; }
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
   # Made once the image is pushed, so "Latest" and its compose file never point to an image that is not there yet.
-  release:
+  files:
     needs: [tag, image-tags]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      json: ${{ steps.write.outputs.json }} # base64 of release.json, empty while releases are not signed
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - id: write
+        env:
+          VERSION: ${{ needs.tag.outputs.version }}
+          ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
+          # Signed or not at all: with both the signer's address and the public key, or with neither. One without the other
+          # would publish unsigned by mistake, so it fails here.
+          SIGNING: ${{ vars.ZIFFR_SIGNER_URL != '' }}
+        run: |
+          signers=none
+          [ ! -f docker/release-signers ] || signers=docker/release-signers
+          if { [ "$SIGNING" = true ] && [ "$signers" = none ]; } || { [ "$SIGNING" != true ] && [ "$signers" != none ]; }; then
+            echo "::error::Set both the variable ZIFFR_SIGNER_URL and docker/release-signers, or neither."
+            exit 1
+          fi
+          node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files" "$signers"
+          json=""
+          [ ! -f "$RUNNER_TEMP/files/release.json" ] || json=$(base64 -w0 "$RUNNER_TEMP/files/release.json")
+          echo "json=$json" >> "$GITHUB_OUTPUT"
+
+  # Its OIDC token is what the signing program trusts, so it runs nothing but the runner's own tools: add no `uses:` and no
+  # download.
+  sign:
+    needs: [tag, files]
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release-signing
+    permissions:
+      id-token: write
+    outputs:
+      sig: ${{ steps.sign.outputs.sig }}
+    steps:
+      - name: Only the owner, only from main
+        env:
+          ACTOR: ${{ github.triggering_actor }}
+          OWNER: ${{ github.repository_owner }}
+        run: '[ "$ACTOR" = "$OWNER" ] && [ "$GITHUB_REF" = refs/heads/main ]'
+      - id: sign
+        name: Have release.json signed
+        shell: bash
+        env:
+          JSON: ${{ needs.files.outputs.json }}
+          VERSION: ${{ needs.tag.outputs.version }}
+          SIGNER_URL: ${{ vars.ZIFFR_SIGNER_URL }}
+        run: |
+          if [ -z "$JSON" ]; then
+            echo "::warning::This release is not signed: there is no docker/release-signers and no variable ZIFFR_SIGNER_URL."
+            exit 0
+          fi
+          case "$SIGNER_URL" in https://*) ;; *) echo "ZIFFR_SIGNER_URL is not an https address." >&2; exit 1 ;; esac
+          dir=$(mktemp -d)
+          printf '%s' "$JSON" | base64 -d > "$dir/release.json"
+          grep -qx "  \"version\": \"$VERSION\"," "$dir/release.json"
+          grep -qx "  \"commit\": \"$GITHUB_SHA\"," "$dir/release.json"
+          token=$(printf 'Authorization: bearer %s' "$ACTIONS_ID_TOKEN_REQUEST_TOKEN" |
+            curl -fsS --proto '=https' -H @- "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=ziffr-signer" | jq -er .value)
+          echo "::add-mask::$token"
+          printf 'Authorization: Bearer %s' "$token" |
+            curl -fsS --proto '=https' --max-time 60 -H @- -H 'Content-Type: application/octet-stream' \
+              --data-binary @"$dir/release.json" -o "$dir/release.json.sig" "${SIGNER_URL%/}/v1/sign/release"
+          grep -qx -- '-----BEGIN SSH SIGNATURE-----' "$dir/release.json.sig"
+          echo "sig=$(base64 -w0 "$dir/release.json.sig")" >> "$GITHUB_OUTPUT"
+
+  release:
+    needs: [tag, image-tags, files, sign]
     if: github.triggering_actor == github.repository_owner
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -276,16 +368,30 @@ jobs:
         env:
           # Through the environment, never into the script: the notes are text pull requests wrote.
           NOTES: ${{ needs.tag.outputs.notes }}
+          SIGNED_JSON: ${{ needs.files.outputs.json }}
+          ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
+          SIG: ${{ needs.sign.outputs.sig }}
         run: |
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
-          node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files"
+          signers=none
+          [ -z "$SIGNED_JSON" ] || signers=docker/release-signers
+          node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files" "$signers"
+          # A signed release is published only when the files written here are the ones that were signed, and the committed
+          # public key accepts the signature.
+          if [ -n "$SIGNED_JSON" ]; then
+            printf '%s' "$SIGNED_JSON" | base64 -d | cmp - "$RUNNER_TEMP/files/release.json"
+            printf '%s' "$SIG" | base64 -d > "$RUNNER_TEMP/files/release.json.sig"
+            ssh-keygen -Y verify -f docker/release-signers -I ziffr-release -n ziffr-release \
+              -s "$RUNNER_TEMP/files/release.json.sig" < "$RUNNER_TEMP/files/release.json"
+          fi
       # Made as a draft with its files, then published: a published release is never changed afterwards, so its
-      # install.sh, compose.yml and restore.sh stay what this run made (and the repository can make releases immutable).
+      # install.sh, compose.yml, restore.sh and update.sh stay what this run made (and the repository can make releases immutable).
       - name: GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh" "$RUNNER_TEMP/files/dev-stack.sh" "$RUNNER_TEMP/files/restore.sh")
+          files=("$RUNNER_TEMP/files/compose.yml" "$RUNNER_TEMP/files/install.sh" "$RUNNER_TEMP/files/dev-stack.sh" "$RUNNER_TEMP/files/restore.sh" "$RUNNER_TEMP/files/update.sh")
+          [ ! -f "$RUNNER_TEMP/files/release.json" ] || files+=("$RUNNER_TEMP/files/release.json" "$RUNNER_TEMP/files/release.json.sig")
           draft=$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || echo none)
           case "$draft" in
             none) gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --draft --title "Ziffr $VERSION" --notes-file "$RUNNER_TEMP/notes.md" "${files[@]}" ;;

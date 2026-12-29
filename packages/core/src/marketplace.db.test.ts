@@ -4,7 +4,7 @@
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { checkMarketplaceVersions, findPacks, installFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
+import { checkMarketplaceVersions, findPacks, installFromMarketplace, installLookedAtFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
@@ -110,6 +110,15 @@ describe("the Marketplace connection", () => {
   const PACK_ID = "ziffr/saas-metrics";
   /** One daily question, answered with this. */
   const ask = async (answer: object) => { answers["POST /v1/updates"] = () => ({ status: 200, body: JSON.stringify({ updates: [], ...answer }) }); await checkMarketplaceVersions(true); };
+
+  it("installs from a set-up page only the file the page showed", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const { mark } = await marketplacePackToStart(w.actor(ann), PACK_ID, "1.2.0");
+    const add = (fileMark?: string) => installLookedAtFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true, fileMark });
+    await expect(add()).rejects.toThrow("not the one you looked at");
+    await expect(add("0".repeat(64))).rejects.toThrow("not the one you looked at");
+    expect(await add(mark)).toBeGreaterThan(0);
+  });
 
   it("keeps what a signed statement says was withdrawn, tells the Workspaces that installed it, and removes nothing", async () => {
     const w = await ws(); const ann = await w.person("owner"); const mia = await w.person("member"); const gus = await w.person("guest");
@@ -267,7 +276,7 @@ describe("the Marketplace connection", () => {
       ["another version, rightly signed", () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }), "another Starter Kit"],
       ["too big", () => ({ status: 200, body: "", tooBig: true }), "more than Ziffr takes"],
       ["not JSON", () => ({ status: 200, body: "<html>" }), "cannot read"],
-      ["an error", () => ({ status: 500, body: "{}" }), "cannot be reached"],
+      ["an error", () => ({ status: 500, body: "{}" }), "not reachable"],
     ];
     for (const [name, answer, message] of cases) {
       answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = answer;
@@ -516,7 +525,10 @@ describe("a partner's priced Starter Kit", () => {
     // A Marketplace that names a partner the statement does not is not believed.
     for (const change of [{}, { partner: "Another Firm" }]) {
       answers[at] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(PRICED, change), partner: "Acme Consulting" }) });
-      expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+      const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+      expect(read).not.toHaveProperty("partner");
+      // Only the signed statement marks a partner: the answer's own word does not.
+      expect("fromPartner" in read).toBe("partner" in change);
       await expect(installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) })).rejects.toThrow("does not say who publishes");
     }
     expect(await listInstalledPacks(w.actor(ann))).toHaveLength(0);
@@ -535,7 +547,10 @@ describe("a partner's priced Starter Kit", () => {
     serve();
     const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
     const ann = await w.person("owner", { id: w.practiceFor! });
-    expect(await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0")).not.toHaveProperty("partner");
+    const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0");
+    expect(read).not.toHaveProperty("partner");
+    // Nobody is offered a lead, and the signed statement's partner is still marked as one.
+    expect(read).toHaveProperty("fromPartner", true);
     await installFromMarketplace(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { assistantTexts: true, shareContact: agreed, terms: await mark(w.actor(ann)) });
     expect(leads()).toEqual([]);
   });

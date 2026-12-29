@@ -1,5 +1,6 @@
 // The Node half of the start hook (spec 0025, ticket #196; GLOSSARY: Installation Admin): prints the setup code, and
 // says what is wrong with settings only whoever reads the server's log can fix.
+import { marketplaceStartLine } from "@ziffr/core/marketplace-connection";
 import { after } from "next/server";
 import { registerChatLater } from "@ziffr/core/ask-chat";
 import { prepareSetupCode } from "@ziffr/core/installation-admins";
@@ -69,4 +70,9 @@ export async function refreshTrialLimits(): Promise<void> {
  * else there); fire-and-forget, never stops the server from starting. */
 export function sweepExportLeftovers(): void {
   void sweepSpools().catch(() => {});
+}
+
+/** Says at start that the Marketplace connection is on and how to turn it off (spec 0070); fire-and-forget. */
+export function announceMarketplaceConnection(): void {
+  void marketplaceStartLine().then((line) => line && console.info(line)).catch(() => {});
 }

@@ -6,7 +6,7 @@ It is an [Automation Template](../../GLOSSARY.md): a file you import into your o
 
 <!-- tried:start n8n/airtable (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
-An earlier version was tried on 2026-12-11 against a real Airtable base through n8n's Airtable node (reading half only). This version has not been. 8 records, German field names, a currency and a date field and an empty result were read, with the sending step replaced by a node that returned what it would send; the values read were the values in the table. The sending half, with a real Ziffr Feed Key, was not tried.
+An earlier version was tried on 2026-12-28 against a real Airtable test base, through n8n into a test Ziffr (next.ziffr.net). This version has not been. The whole flow ran: it read from the source and sent to Ziffr.
 
 <!-- tried:end -->
 
@@ -64,7 +64,7 @@ On the first run, watch for:
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
-- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Running it again is safe: the same figures are not recorded a second time, so nothing is counted twice.
 - If the run stops at **Read the table**, the token has no access to that base or the ids are wrong.
 
 <!-- steps:end -->

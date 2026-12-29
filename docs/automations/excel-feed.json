@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Microsoft Excel to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and where the figures are (the workbook, its sheet and the table).\n2. Add the credentials: Microsoft Excel on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
+        "content": "Microsoft Excel to Ziffr: values\n\nWhat it does: reads numbers from your file and sends them to Ziffr. Nothing is calculated. Each value is exactly what stands in the cell (a cell showing 12 % is stored as 0.12, and 0.12 is sent). Need a sum, a difference or a percentage? Put a formula in your sheet and point at that cell.\n\nSet up\n1. Settings node: your Ziffr address and the workbook id.\n2. Add the Microsoft Excel credential on Read the table and Read the cells, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nTwo ways to read. With no line below, it reads a table: an Excel table with the columns metric (the slug), value and, if you like, period (fill in sheetName and tableName). With such a line in the Settings node, it reads single cells on any tab.\n\nHow to change it (all in the Settings node, Add Field, type String)\n- Add a number: name cell:monthly-revenue, value Summary!F17 (a tab name with spaces: 'P&L 2026'!C4). It is the figure of the current period.\n- Move a cell: change the value of its line.\n- Add history: two lines instead of the cell: line. dates:monthly-revenue = Plan!B3:M3 and values:monthly-revenue = Plan!B7:M7 (one row or column each, same length). A date cell, Jan 2026 or 2026-01 each work. Two dates in one period: neither is sent.\n- Add a Metric later: create it in Ziffr, add this Feed under Who submits, then add its line. The part after cell: is the Metric's slug, the last part of its address in Ziffr.\n\nAn empty cell, text or an error such as #REF! is left out and named in the run (Check the answers, skippedRows). It is never sent as 0. Running twice records nothing twice.\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
         "width": 460,
-        "height": 340
+        "height": 900
       },
       "id": "f753d4ec-325e-5b01-a189-7a1467424f07",
       "name": "Read me",
@@ -13,7 +13,7 @@
       "typeVersion": 1,
       "position": [
         -60,
-        -420
+        -980
       ]
     },
     {
@@ -150,7 +150,7 @@
       "type": "n8n-nodes-base.microsoftExcel",
       "typeVersion": 2.2,
       "position": [
-        660,
+        880,
         300
       ],
       "credentials": {
@@ -161,27 +161,27 @@
     },
     {
       "parameters": {
-        "jsCode": "// Microsoft Excel -> Ziffr (spec 0043), the part that is about the source: the rows of one Excel table become plain rows\n// { row, metric, value, period }. The table has the columns metric (the Metric's slug), value (a plain number) and,\n// optionally, period (the period's first day). Header names are read without regard to capitals or spaces around them.\n// Excel keeps a date as a number of days since 30 December 1899 (a cell that shows 2026-10-01 holds 46296): that number\n// is turned into the day it stands for, in UTC; text that is already a day is left as it is. Nothing else is copied out\n// of a row. The checks, and what is sent, are in the node after this one.\nconst lower = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).trim().toLowerCase(), v]));\nconst SERIAL = /^\\d{1,7}(\\.\\d+)?$/;\nconst asDay = (p) => {\n  if (typeof p === 'number' || (typeof p === 'string' && SERIAL.test(p.trim()))) {\n    const days = Math.floor(Number(p));\n    // 1 is 1900-01-01; 60 is Excel's imaginary 1900-02-29; the day count below is right from 1900-03-01 on, which is all a period needs.\n    if (days < 61 || days > 2958465) return String(p);\n    return new Date(Date.UTC(1899, 11, 30) + days * 86400000).toISOString().slice(0, 10);\n  }\n  return p;\n};\nconst rows = $input.all().map((item, n) => {\n  const r = lower(item.json);\n  return { row: n + 2, metric: r.metric, value: r.value, period: asDay(r.period) };\n});\nreturn [{ json: { rows, none: 'No row holds a Metric slug and a number: the table has the columns metric, value and, if you like, period.' } }];\n"
+        "jsCode": "// Microsoft Excel -> Ziffr (spec 0043), the part that is about the source: the rows of one Excel table become plain rows\n// { row, metric, value, period }. The table has the columns metric (the Metric's slug), value (a plain number) and,\n// optionally, period (the period's first day). Header names are read without regard to capitals or spaces around them.\n// Excel keeps a date as a number of days since 30 December 1899 (a cell that shows 2026-10-01 holds 46296): that number\n// is turned into the day it stands for, in UTC; text that is already a day is left as it is. Nothing else is copied out\n// of a row. The checks, and what is sent, are in the node after this one.\n// With cell lines in the Settings node: a \"cell:\" line gives the figure of the Metric's current period; \"dates:\" and \"values:\"\n// give one figure per period. A cell that is empty, holds text or an error is skipped and named, never sent as 0.\nconst settings = $('Settings').first().json;\nif (Object.keys(settings).some((k) => ['cell', 'dates', 'values'].includes(k.split(':')[0]) && k.includes(':') && String(settings[k]).trim() !== '')) {\n// The cell lines of the Settings node. Per Metric either \"cell:<slug>\" (one cell, the current period), or \"dates:<slug>\" and\n// \"values:<slug>\" (two ranges of the same length, one period each), written like Summary!F17 or 'P&L 2026'!B7:M7.\n// Read by the same rules Ziffr uses when it writes the file (a test holds the two together).\nconst MAX_CELLS = 366;\nfunction parseRef(typed) {\n  const m = /^(?:'((?:[^']|'')+)'|([^'!=][^'!]*))!\\$?([A-Za-z]{1,3})\\$?([1-9]\\d{0,6})(?::\\$?([A-Za-z]{1,3})\\$?([1-9]\\d{0,6}))?$/.exec(String(typed).trim());\n  if (!m) return null;\n  const tab = (m[1] !== undefined ? m[1].replace(/''/g, \"'\") : m[2]).trim();\n  if (!tab || tab.length > 100 || tab.startsWith('=') || tab.includes('{{') || /[\\u0000-\\u001f\\u007f-\\u009f\\[\\]*?:\\/\\\\]/.test(tab)) return null;\n  const column = (letters) => [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);\n  const from = { c: column(m[3]), r: Number(m[4]), a: m[3].toUpperCase() + m[4] };\n  const to = m[5] === undefined ? from : { c: column(m[5]), r: Number(m[6]), a: m[5].toUpperCase() + m[6] };\n  if ([from, to].some((p) => p.c > 16384 || p.r > 1048576)) return null;\n  // One row or one column, written from its first cell to its last.\n  if (to.c < from.c || to.r < from.r || (to.c > from.c && to.r > from.r)) return null;\n  const size = to.c - from.c + to.r - from.r + 1;\n  if (size > MAX_CELLS) return null;\n  return { tab, range: from.a === to.a ? from.a : from.a + ':' + to.a, size, across: to.r === from.r, c: from.c, r: from.r };\n}\nfunction cellLines(settings) {\n  const given = new Map();\n  for (const [key, v] of Object.entries(settings)) {\n    const colon = key.indexOf(':');\n    const kind = key.slice(0, colon);\n    if (!['cell', 'dates', 'values'].includes(kind) || String(v).trim() === '') continue;\n    const slug = key.slice(colon + 1).trim();\n    given.set(slug, { ...given.get(slug), [kind]: String(v).trim().slice(0, 150) });\n  }\n  const lines = [];\n  for (const [slug, g] of given) {\n    if (g.cell !== undefined) {\n      const ref = parseRef(g.cell);\n      lines.push({ slug, typed: g.cell, refs: [ref], why: !ref || ref.size !== 1 ? 'this is not one cell such as Summary!F17' : null });\n    }\n    if (g.dates !== undefined || g.values !== undefined) {\n      const refs = [parseRef(g.dates ?? ''), parseRef(g.values ?? '')];\n      let why = null;\n      if (!refs[0] || !refs[1]) why = 'give dates: and values: each as one row or column of at most ' + MAX_CELLS + ' cells, such as Plan!B3:M3';\n      else if (refs[0].size !== refs[1].size) why = 'the dates (' + refs[0].size + ' cells) and the values (' + refs[1].size + ' cells) are not the same length';\n      lines.push({ slug, history: true, typed: g.values ?? g.dates, refs, why });\n    }\n  }\n  return lines;\n}\n  const overview = $('What is filled').first().json;\n  const listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\n  const metrics = new Map(listed.map((m) => [m.slug, m]));\n  // One answer per range of the lines that can be read, in the order \"List the cells\" asked for them.\n  const answers = $input.all();\n  const rows = [];\n  const skipped = [];\n  let n = 0;\n  const day = (ms) => new Date(ms).toISOString().slice(0, 10);\n  const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];\n  const GERMAN = { 'mär': 'mar', 'mae': 'mar', mai: 'may', okt: 'oct', dez: 'dec' };\n  const of = (y, m, d) => {\n    const made = new Date(Date.UTC(y, m - 1, d));\n    return y >= 1990 && y <= 2200 && made.getUTCMonth() === m - 1 && made.getUTCDate() === d ? day(made.getTime()) : null;\n  };\n  // A date cell arrives as a serial number; a heading such as \"Jan 2026\" or \"2026-01\" as text.\n  const dateOf = (v, period) => {\n    if (typeof v === 'number') {\n      if (period === 'year' && Number.isInteger(v) && v >= 1990 && v <= 2100) return of(v, 1, 1);\n      return v >= 30000 && v <= 110000 ? day(Date.UTC(1899, 11, 30) + Math.floor(v) * 86400000) : null;\n    }\n    const t = String(v).trim().toLowerCase();\n    let m = /^(\\d{4})-(\\d{1,2})(?:-(\\d{1,2}))?$/.exec(t);\n    if (m) return of(Number(m[1]), Number(m[2]), Number(m[3] || 1));\n    m = /^(\\d{1,2})\\.(\\d{1,2})\\.(\\d{4})$/.exec(t);\n    if (m) return of(Number(m[3]), Number(m[2]), Number(m[1]));\n    m = /^([a-zä]{3,9})\\.?[ -]+(\\d{4})$/.exec(t);\n    if (!m) return null;\n    const name = m[1].slice(0, 3);\n    const month = MONTHS.indexOf(GERMAN[name] || name) + 1;\n    return month ? of(Number(m[2]), month, 1) : null;\n  };\n  // The first day of the Metric's period that holds the date, in step with the current period (so a Fiscal Year is kept).\n  const startOf = (date, period, current) => {\n    const d = new Date(date + 'T00:00:00Z');\n    const c = new Date(current + 'T00:00:00Z');\n    if (period === 'day') return date;\n    if (period === 'week') return day(c.getTime() + Math.floor((d - c) / 604800000) * 604800000);\n    const size = { month: 1, quarter: 3, year: 12 }[period] || 1;\n    const months = (d.getUTCFullYear() - c.getUTCFullYear()) * 12 + d.getUTCMonth() - c.getUTCMonth();\n    return day(Date.UTC(c.getUTCFullYear(), c.getUTCMonth() + Math.floor(months / size) * size, 1));\n  };\n  const at = (answer, ref, i) => {\n    const body = answer.body || {};\n    const pick = (grid) => (grid ? (ref.across ? grid[0] && grid[0][i] : grid[i] && grid[i][0]) : undefined);\n    const value = pick(body.values);\n    const type = pick(body.valueTypes);\n    return { value: value === null ? undefined : value, isError: type === 'Error' };\n  };\n  const address = (ref, i) => {\n    let c = ref.c + (ref.across ? i : 0);\n    let letters = '';\n    for (; c > 0; c = Math.floor((c - 1) / 26)) letters = String.fromCharCode(65 + ((c - 1) % 26)) + letters;\n    return (/^[\\p{L}\\p{N}_]+$/u.test(ref.tab) ? ref.tab : \"'\" + ref.tab.replace(/'/g, \"''\") + \"'\") + '!' + letters + (ref.r + (ref.across ? 0 : i));\n  };\n  for (const l of cellLines(settings)) {\n    const metric = metrics.get(l.slug);\n    const name = metric ? metric.name : l.slug;\n    const skip = (why, where) => skipped.push({ row: where || l.typed, metric: name, why });\n    if (l.why) { skip(l.why); continue; }\n    const got = l.refs.map(() => (answers[n++] || {}).json || {});\n    // Without the overview every line would look unknown: \"Shape values\" then says what Ziffr answered.\n    if (!listed.length) continue;\n    if (!metric) { skip('this Feed fills no Metric with this slug'); continue; }\n    const statuses = got.map((a) => a.statusCode);\n    if (statuses.some((s) => s === 401 || s === 403)) throw new Error('Microsoft Excel refused the sign-in or the file. Check the credential on \"Read the cells\" and that this account can open the file. No figure was sent.');\n    const down = statuses.findIndex((s) => s !== 200 && s !== 400 && s !== 404);\n    if (down >= 0) throw new Error('Microsoft Excel did not answer (' + (statuses[down] || 'no answer') + '). No figure was sent; the next run tries again.');\n    if (statuses.some((s) => s !== 200)) { skip('Microsoft Excel found no such file, tab or cell'); continue; }\n    const ref = l.refs[l.refs.length - 1];\n    for (let i = 0; i < ref.size; i++) {\n      const where = address(ref, i);\n      const { value, isError } = at(got[got.length - 1], ref, i);\n      const empty = value === undefined || value === '';\n      let period = metric.current;\n      if (l.history) {\n        const head = at(got[0], l.refs[0], i);\n        const noDate = head.value === undefined || head.value === '';\n        if (noDate && empty) continue;\n        const date = noDate || head.isError ? null : dateOf(head.value, metric.period);\n        if (!date) { skip('no date in ' + address(l.refs[0], i), where); continue; }\n        period = startOf(date, metric.period, metric.current);\n        if (period > metric.current) { skip('the period ' + period + ' is in the future', where); continue; }\n      }\n      if (isError) { skip('the cell holds an error (' + String(value).split(' ')[0].slice(0, 12) + ')', where); continue; }\n      if (empty) { skip('the cell is empty', where); continue; }\n      if (typeof value !== 'number' || !Number.isFinite(value) || Math.abs(value) >= 1e21) { skip('the cell holds text, not a number', where); continue; }\n      // A very small number is written out digit for digit (1e-7 as 0.0000001): the value stays exactly the cell's.\n      const e = /^(-?)(\\d)(?:\\.(\\d+))?e-(\\d+)$/.exec(String(value));\n      const plain = e ? e[1] + '0.' + '0'.repeat(e[4] - 1) + e[2] + (e[3] || '') : String(value);\n      rows.push({ metric: l.slug, value: plain, period, row: where });\n    }\n  }\n  // Nothing is added up or chosen: cells that fall in the same period of one Metric are all left out and named.\n  const count = new Map();\n  for (const r of rows) count.set(r.metric + ' ' + r.period, (count.get(r.metric + ' ' + r.period) || 0) + 1);\n  const single = rows.filter((r) => {\n    if (count.get(r.metric + ' ' + r.period) === 1) return true;\n    const metric = metrics.get(r.metric);\n    skipped.push({ row: r.row, metric: metric.name, why: 'more than one cell falls in the period ' + r.period + ', and nothing is added up: none is sent' });\n    return false;\n  });\n  const none = 'No figure to send from the cells: ' + skipped.slice(0, 20).map((s) => s.metric + ' (' + s.row + '): ' + s.why).join('; ');\n  return [{ json: { rows: single, skipped, none } }];\n}\nconst lower = (row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [String(k).trim().toLowerCase(), v]));\nconst SERIAL = /^\\d{1,7}(\\.\\d+)?$/;\nconst asDay = (p) => {\n  if (typeof p === 'number' || (typeof p === 'string' && SERIAL.test(p.trim()))) {\n    const days = Math.floor(Number(p));\n    // 1 is 1900-01-01; 60 is Excel's imaginary 1900-02-29; the day count below is right from 1900-03-01 on, which is all a period needs.\n    if (days < 61 || days > 2958465) return String(p);\n    return new Date(Date.UTC(1899, 11, 30) + days * 86400000).toISOString().slice(0, 10);\n  }\n  return p;\n};\nconst rows = $input.all().map((item, n) => {\n  const r = lower(item.json);\n  return { row: n + 2, metric: r.metric, value: r.value, period: asDay(r.period) };\n});\nreturn [{ json: { rows, none: 'No row holds a Metric slug and a number: the table has the columns metric, value and, if you like, period.' } }];\n"
       },
       "id": "5873412e-dab5-599f-bd79-80790e943c58",
       "name": "Figures",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        880,
+        1100,
         300
       ]
     },
     {
       "parameters": {
-        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures alone, so a retried run records nothing twice.\n// Only { metric, period, value, note } leaves: no other field of a row is read.\n// Ziffr's answer to \"What is filled\", read before anything else (#3574): the node never fails on a status, so a refused key arrives as an item\n// that holds Ziffr's error, and is said here in plain words instead of looking like a Feed without Metrics.\nfunction checkFeedAnswer(pages) {\n  for (const p of pages) {\n    const e = p && typeof p === 'object' ? p.error : undefined;\n    if (e === undefined || e === null) continue;\n    const code = typeof e === 'object' ? String(e.code ?? '') : '';\n    const message = String(typeof e === 'object' ? (e.message ?? code) : e).slice(0, 300);\n    if (code === 'unauthorized' || code === 'forbidden' || /\\b40[13]\\b/.test(message)) {\n      throw new Error('Ziffr refused the key: ' + message.replace(/\\.?$/, '.') + ' Check the Feed Key in the credential \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) and the address in Settings; \"Check my setup\" on the Feed in Ziffr says whether the key is one of its keys. No figure was sent.');\n    }\n    throw new Error('Ziffr did not hand over the Feed\\'s Metrics' + (code ? ' (' + code + ')' : '') + ': ' + message.replace(/\\.?$/, '.') + ' No figure was sent.');\n  }\n  if (!pages.some((p) => p && typeof p === 'object' && p.metrics && Array.isArray(p.metrics.items))) {\n    throw new Error('Ziffr did not answer with the Feed\\'s Metrics. Check the address in Settings (the one you open Ziffr at) and the Feed Key; \"Check my setup\" on the Feed in Ziffr tells which. No figure was sent.');\n  }\n}\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\ncheckFeedAnswer([overview]);\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  // A Value Note (such as a late snapshot's \"Approximate: filed 4 days late ...\") goes with the value, at most 1,000 characters.\n  const note = true && typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';\n  items.push({ metric, ...(period === '' ? {} : { period }), value: Number(raw), ...(note !== '' ? { note } : {}) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst key = 'excel-' + h.toString(36) + '-' + send.length;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
+        "jsCode": "// Shape values (spec 0043): the one node every Feed template shares. The source node before it hands over plain rows\n// { metric, value, period?, row? } and nothing else; this node is what makes them safe to send, whatever the source is:\n//  - each row is checked as Ziffr would check it (a Metric slug, a plain number, a period written as a day), a row that fails is\n//    skipped and said so, the same Metric and period twice is skipped, and at most 500 are sent;\n//  - Ziffr is asked which periods already hold a value (the node \"What is filled\", GET /api/v1/feed, as @ziffr/feed-kit does) and a\n//    past period that has one is not sent again, so a rerun, a manual run or a later run never overwrites, adds to or doubles what\n//    is there, whatever the Metric's Submission Rule; the current period is always sent, since its value may still change;\n//  - the key is made from the figures, so a retried call records nothing twice. For a State Feed it also holds the run: an identical\n//    set writes nothing there anyway, and figures that go back to an earlier set within 24 hours (100, 120, 100) must be taken, not\n//    answered from Ziffr's memory of the key. A Feed that keeps every value (Events) is keyed by the figures alone, so a second run\n//    of the same figures is not recorded again.\n// Only { metric, period, value, note } leaves: no other field of a row is read.\n// Ziffr's answer to \"What is filled\", read before anything else (#3574): the node never fails on a status, so a refused key arrives as an item\n// that holds Ziffr's error, and is said here in plain words instead of looking like a Feed without Metrics.\nfunction checkFeedAnswer(pages) {\n  for (const p of pages) {\n    const e = p && typeof p === 'object' ? p.error : undefined;\n    if (e === undefined || e === null) continue;\n    const code = typeof e === 'object' ? String(e.code ?? '') : '';\n    const message = String(typeof e === 'object' ? (e.message ?? code) : e).slice(0, 300);\n    if (code === 'unauthorized' || code === 'forbidden' || /\\b40[13]\\b/.test(message)) {\n      throw new Error('Ziffr refused the key: ' + message.replace(/\\.?$/, '.') + ' Check the Feed Key in the credential \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) and the address in Settings; \"Check my setup\" on the Feed in Ziffr says whether the key is one of its keys. No figure was sent.');\n    }\n    throw new Error('Ziffr did not hand over the Feed\\'s Metrics' + (code ? ' (' + code + ')' : '') + ': ' + message.replace(/\\.?$/, '.') + ' No figure was sent.');\n  }\n  if (!pages.some((p) => p && typeof p === 'object' && p.metrics && Array.isArray(p.metrics.items))) {\n    throw new Error('Ziffr did not answer with the Feed\\'s Metrics. Check the address in Settings (the one you open Ziffr at) and the Feed Key; \"Check my setup\" on the Feed in Ziffr tells which. No figure was sent.');\n  }\n}\nconst SLUG = /^[a-z0-9][a-z0-9-]{0,99}$/;\nconst DAY = /^\\d{4}-\\d{2}-\\d{2}$/;\nconst NUMBER = /^-?\\d+(\\.\\d+)?$/;\nconst MAX_ITEMS = 500;\nconst given = $input.first().json;\nconst rows = Array.isArray(given.rows) ? given.rows : [];\nconst skipped = Array.isArray(given.skipped) ? [...given.skipped] : [];\nconst overview = $('What is filled').first().json;\ncheckFeedAnswer([overview]);\nconst listed = overview && overview.metrics && Array.isArray(overview.metrics.items) ? overview.metrics.items : [];\nif (overview && overview.metrics && overview.metrics.next) throw new Error('This Feed submits to more than 100 Metrics; this template reads that many at most (use a second Feed for the rest). No figure was sent.');\nconst metricOf = new Map(listed.map((m) => [m.slug, m]));\nconst items = [];\nconst seen = new Set();\nrows.forEach((r, n) => {\n  const row = r.row ?? n + 1;\n  const metric = String(r.metric ?? '').trim();\n  const raw = typeof r.value === 'number' ? String(r.value) : String(r.value ?? '').trim();\n  const period = String(r.period ?? '').trim();\n  if (metric === '' && raw === '' && period === '') return;\n  if (!SLUG.test(metric)) { skipped.push({ row, why: 'the metric is not a Metric slug' }); return; }\n  if (!NUMBER.test(raw)) { skipped.push({ row, metric, why: 'the value is not a plain number' }); return; }\n  if (period !== '' && !DAY.test(period)) { skipped.push({ row, metric, why: 'the period is not a day written YYYY-MM-DD' }); return; }\n  // A row without a period is for the Metric's current period, so it counts as that period when looking for doubles.\n  const known = metricOf.get(metric);\n  if (known && period !== '' && period > known.current) { skipped.push({ row, metric, why: 'the period is in the future, which Ziffr does not take' }); return; }\n  const at = metric + '/' + (period !== '' ? period : (known && known.current) || '');\n  if (seen.has(at)) { skipped.push({ row, metric, why: 'the same Metric and period appear twice' }); return; }\n  seen.add(at);\n  if (items.length >= MAX_ITEMS) { skipped.push({ row, metric, why: 'more than ' + MAX_ITEMS + ' rows' }); return; }\n  // A Value Note (such as a late snapshot's \"Approximate: filed 4 days late ...\") goes with the value, at most 1,000 characters.\n  const note = true && typeof r.note === 'string' ? r.note.trim().slice(0, 1000) : '';\n  items.push({ metric, ...(period === '' ? {} : { period }), value: Number(raw), ...(note !== '' ? { note } : {}) });\n});\nif (items.length === 0) throw new Error(String(given.none || 'No figure to send: nothing holds a Metric slug and a number.'));\n\nconst send = items.filter((i) => {\n  const m = metricOf.get(i.metric);\n  return !(m && i.period && i.period !== m.current && Array.isArray(m.filled) && m.filled.includes(i.period));\n});\nconst settled = items.length - send.length;\nif (send.length === 0) return [];\n\nlet h = 5381;\nconst body = JSON.stringify(send);\nfor (let i = 0; i < body.length; i++) h = ((h * 33) ^ body.charCodeAt(i)) >>> 0;\nconst run = overview && overview.update_mode === 'state' ? '-' + $execution.id : '';\nconst key = 'excel-' + h.toString(36) + '-' + send.length + run;\nreturn [{ json: { items: send, skipped, settled, key } }];\n"
       },
       "id": "9a2d52a8-3039-51bd-ac8b-49c4544d422e",
       "name": "Shape values",
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1100,
+        1320,
         300
       ]
     },
@@ -225,7 +225,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1320,
+        1540,
         300
       ],
       "credentials": {
@@ -244,7 +244,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1540,
+        1760,
         300
       ]
     },
@@ -353,7 +353,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.2,
       "position": [
-        1760,
+        1980,
         300
       ]
     },
@@ -366,7 +366,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2200,
         200
       ]
     },
@@ -379,7 +379,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1980,
+        2200,
         440
       ]
     },
@@ -410,7 +410,7 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1980,
+        2200,
         680
       ],
       "credentials": {
@@ -431,13 +431,13 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        1760,
+        1980,
         500
       ]
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address and your file. To read single cells, add one line per number here: cell:<Metric slug> = Summary!F17. The Read me says how.",
         "width": 210,
         "height": 190
       },
@@ -467,8 +467,8 @@
     },
     {
       "parameters": {
-        "content": "What it reads\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).\n\nCredential: Microsoft Excel.",
-        "width": 430,
+        "content": "What it reads\n\nTable or cells? picks the way.\nNo cell lines: the rows of one Excel table.\nWith cell lines: List the cells and Read the cells, below.\nSame Microsoft sign-in for both.",
+        "width": 650,
         "height": 190
       },
       "id": "290b8706-49df-5b4f-9111-020fa7f6ab16",
@@ -491,7 +491,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1090,
+        1310,
         80
       ]
     },
@@ -506,7 +506,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1310,
+        1530,
         80
       ]
     },
@@ -521,8 +521,108 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1970,
+        2190,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a29a39a1-4b8c-5ae9-b435-504461f652be",
+              "leftValue": "={{ Object.entries($('Settings').first().json).some(([k, v]) => ['cell:', 'dates:', 'values:'].some((p) => k.startsWith(p)) && String(v).trim() !== '') }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "false",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b21feebe-afff-57c2-85ac-d0ce71413c63",
+      "name": "Table or cells?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// List the cells: one request per cell or range of the Settings node. The address is built here from checked parts only.\nconst settings = $('Settings').first().json;\n// The cell lines of the Settings node. Per Metric either \"cell:<slug>\" (one cell, the current period), or \"dates:<slug>\" and\n// \"values:<slug>\" (two ranges of the same length, one period each), written like Summary!F17 or 'P&L 2026'!B7:M7.\n// Read by the same rules Ziffr uses when it writes the file (a test holds the two together).\nconst MAX_CELLS = 366;\nfunction parseRef(typed) {\n  const m = /^(?:'((?:[^']|'')+)'|([^'!=][^'!]*))!\\$?([A-Za-z]{1,3})\\$?([1-9]\\d{0,6})(?::\\$?([A-Za-z]{1,3})\\$?([1-9]\\d{0,6}))?$/.exec(String(typed).trim());\n  if (!m) return null;\n  const tab = (m[1] !== undefined ? m[1].replace(/''/g, \"'\") : m[2]).trim();\n  if (!tab || tab.length > 100 || tab.startsWith('=') || tab.includes('{{') || /[\\u0000-\\u001f\\u007f-\\u009f\\[\\]*?:\\/\\\\]/.test(tab)) return null;\n  const column = (letters) => [...letters.toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0);\n  const from = { c: column(m[3]), r: Number(m[4]), a: m[3].toUpperCase() + m[4] };\n  const to = m[5] === undefined ? from : { c: column(m[5]), r: Number(m[6]), a: m[5].toUpperCase() + m[6] };\n  if ([from, to].some((p) => p.c > 16384 || p.r > 1048576)) return null;\n  // One row or one column, written from its first cell to its last.\n  if (to.c < from.c || to.r < from.r || (to.c > from.c && to.r > from.r)) return null;\n  const size = to.c - from.c + to.r - from.r + 1;\n  if (size > MAX_CELLS) return null;\n  return { tab, range: from.a === to.a ? from.a : from.a + ':' + to.a, size, across: to.r === from.r, c: from.c, r: from.r };\n}\nfunction cellLines(settings) {\n  const given = new Map();\n  for (const [key, v] of Object.entries(settings)) {\n    const colon = key.indexOf(':');\n    const kind = key.slice(0, colon);\n    if (!['cell', 'dates', 'values'].includes(kind) || String(v).trim() === '') continue;\n    const slug = key.slice(colon + 1).trim();\n    given.set(slug, { ...given.get(slug), [kind]: String(v).trim().slice(0, 150) });\n  }\n  const lines = [];\n  for (const [slug, g] of given) {\n    if (g.cell !== undefined) {\n      const ref = parseRef(g.cell);\n      lines.push({ slug, typed: g.cell, refs: [ref], why: !ref || ref.size !== 1 ? 'this is not one cell such as Summary!F17' : null });\n    }\n    if (g.dates !== undefined || g.values !== undefined) {\n      const refs = [parseRef(g.dates ?? ''), parseRef(g.values ?? '')];\n      let why = null;\n      if (!refs[0] || !refs[1]) why = 'give dates: and values: each as one row or column of at most ' + MAX_CELLS + ' cells, such as Plan!B3:M3';\n      else if (refs[0].size !== refs[1].size) why = 'the dates (' + refs[0].size + ' cells) and the values (' + refs[1].size + ' cells) are not the same length';\n      lines.push({ slug, history: true, typed: g.values ?? g.dates, refs, why });\n    }\n  }\n  return lines;\n}\nconst lines = cellLines(settings);\nconst good = lines.filter((l) => !l.why);\nif (!good.length) throw new Error('None of the cell lines in the Settings node can be read. ' + lines.map((l) => l.slug + ': ' + l.why).join('; '));\nlet file = String(settings.workbookId ?? '').trim();\nconst link = /\\/spreadsheets\\/(?:u\\/\\d+\\/)?d\\/([A-Za-z0-9_-]+)/.exec(file);\nif (link) file = link[1];\nif (file.startsWith('REPLACE-') || !/^[A-Za-z0-9!_-]{10,200}$/.test(file)) throw new Error('Fill in workbookId in the Settings node.');\nreturn good.flatMap((l) => l.refs.map((ref) => {\n  const tab = ref.tab.replace(/'/g, \"''\");\n  return { json: { slug: l.slug, url: 'https://graph.microsoft.com/v1.0/me/drive/items/' + encodeURIComponent(file) + \"/workbook/worksheets('\" + encodeURIComponent(tab) + \"')/range(address='\" + ref.range + \"')\" } };\n}));\n"
+      },
+      "id": "81e716ed-1f21-5afb-8529-4045e0650416",
+      "name": "List the cells",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.url }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftExcelOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1100
+            }
+          }
+        }
+      },
+      "id": "10261105-b177-548f-a24f-27c3caf07cbb",
+      "name": "Read the cells",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        640
+      ],
+      "credentials": {
+        "microsoftExcelOAuth2Api": {
+          "name": "Microsoft Excel account"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "content": "Single cells\n\nList the cells turns each cell: line, or dates: and values: pair, of the Settings node into one request. Read the cells fetches the computed value (not the formula). Figures hands it on unchanged.\n\nNothing to edit here: add or move a number in the Settings node.",
+        "width": 460,
+        "height": 190
+      },
+      "id": "942c8e5a-bdb8-5788-8d40-f0aef41e1e0b",
+      "name": "Note cells",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        660,
+        800
       ]
     },
     {
@@ -648,7 +748,25 @@
       "main": [
         [
           {
+            "node": "Table or cells?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Table or cells?": {
+      "main": [
+        [
+          {
             "node": "Read the table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "List the cells",
             "type": "main",
             "index": 0
           }
@@ -758,6 +876,28 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the cells": {
+      "main": [
+        [
+          {
+            "node": "Read the cells",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the cells": {
+      "main": [
+        [
+          {
+            "node": "Figures",
             "type": "main",
             "index": 0
           }

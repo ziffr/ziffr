@@ -38,7 +38,7 @@ export const SECTIONS: readonly DigestSection[] = [
     ["docs/guides/mcp.md", 5000], ["docs/guides/email.md", 3000], ["docs/guides/slack.md", 3000], ["docs/guides/teams.md", 3000],
     ["docs/guides/telegram.md", 2000], ["docs/guides/whatsapp.md", 2000], ["docs/guides/webhooks.md", 3000], ["docs/guides/github-feed.md", 2500]] },
   { title: "Ready-made connections (automations)", lead: "One entry per system Ziffr has a ready-made connection for.", files: [
-    ["docs/automations/README.md", 3000], ["docs/automations/slack.md", 1500], ["docs/automations/asana.md", 1500], ["docs/automations/planner.md", 1500],
+    ["docs/automations/README.md", 3000], ["docs/automations/asana.md", 1500], ["docs/automations/planner.md", 1500],
     ["docs/automations/todoist.md", 1500], ["docs/automations/google-tasks.md", 1500], ["docs/automations/microsoft-todo.md", 1500],
     ["docs/automations/hubspot-feed.md", 1800], ["docs/automations/stripe-feed.md", 1800], ["docs/automations/google-sheets-feed.md", 1800],
     ["docs/automations/excel-feed.md", 1800], ["docs/automations/bigquery-feed.md", 1800], ["docs/automations/snowflake-feed.md", 1800],

@@ -37,6 +37,7 @@ const BROWSER = via("runs in the browser and calls Ziffr itself, never an addres
 
 const KEPT_BY: Record<string, How> = {
   // The locks: each asks the switch before anything is built or sent.
+  "packages/core/src/update-check.ts": lock("availableUpdate returns before the question to GitHub"),
   "packages/core/src/mail.ts": lock("mailEnabled is false, so a Delivery starts in the Outbox and sendMail says email is not set up; the SMTP transport refuses too"),
   "packages/core/src/slack-api.ts": lock("callSlack refuses before the request"),
   "packages/core/src/telegram-api.ts": lock("callTelegram refuses before the request"),
@@ -62,6 +63,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/template-steps-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up' (the person copies the steps from the screen instead)"),
   "packages/core/src/onboarding-reminders.ts": via("sendMail only, and only when mailEnabled: refused as 'Email is not set up'"),
+  "packages/core/src/workspace-closing-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up'"),
   "packages/core/src/welcome-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/trial-summary.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-and-workspaces-deletion.ts": via("sendMail only: refused as 'Email is not set up'"),
@@ -105,7 +107,9 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/whatsapp-templates.ts": via("only through callGraph, which refuses"),
   "packages/core/src/webhook-send.ts": via("sendOne asks heldBack, true here; outboundRequest rejects"),
   "packages/core/src/kit-signals.ts": via("an anonymous Starter Kit count, not sent here (heldBack is true); the request would be outboundRequest, which rejects"),
+  "packages/core/src/marketplace-pictures.ts": via("every request is outboundRequest, which rejects: no picture is fetched on this Installation"),
   "packages/core/src/marketplace.ts": via("every request is outboundRequest, which rejects: no Marketplace, no Pack file, no report link on this Installation"),
+  "packages/core/src/marketplace-connection.ts": via("the daily message: the connection counts as off here (marketplaceConfig), so none is built; the request would be outboundRequest, which rejects"),
   "packages/core/src/pack-draft-github.ts": via("the one request is outboundRequest, which rejects"),
   "packages/core/src/analytics.ts": lock("track() returns before the capture request on a Showcase-only Installation"),
   "ee/release-lists/src/publisher-domain.ts": lock("the DNS TXT lookup refuses before it asks a name server"),

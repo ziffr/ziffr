@@ -106,3 +106,27 @@ export function setDockerVersion(text, version) {
   if (out === text) throw new Error("No version to set in this file.");
   return out;
 }
+
+/** The released compose.yml with the image pinned to `digest`: a tag pushed again then changes nothing that starts. The
+ * version stays readable at the end of the file in the old form, which the update.sh of earlier releases looks for. */
+export function pinImage(text, version, digest) {
+  if (!/^sha256:[0-9a-f]{64}$/.test(digest)) throw new Error(`${digest} is not an image digest.`);
+  const image = `ghcr.io/ziffr/ziffr:${version}`;
+  const out = text.replaceAll(`\${ZIFFR_IMAGE:-${image}}`, `\${ZIFFR_IMAGE:-${image}@${digest}}`);
+  if (out === text) throw new Error("No image to pin in this file.");
+  return `${out}\n# The release this file starts, for the update.sh of earlier releases. Compose ignores it.\nx-ziffr-release:\n  image: \${ZIFFR_IMAGE:-${image}}\n`;
+}
+
+/** The public key of an allowed-signers file one line naming ziffr-release: "ssh-ed25519 AAAA...". Throws on
+ * anything else, so a broken file cannot ship a release that goes unsigned. */
+export function releaseKey(signers) {
+  const key = signers.match(/^ziffr-release (ssh-ed25519 [A-Za-z0-9+/]+={0,2})\n?$/)?.[1];
+  if (!key) throw new Error("docker/release-signers is not the one line `ziffr-release ssh-ed25519 …`.");
+  return key;
+}
+
+/** A released script with the public key it checks its downloads against. Throws if the script has no line for it. */
+export function setReleaseKey(text, key) {
+  if (!/^ZIFFR_RELEASE_KEY=""$/m.test(text)) throw new Error("No ZIFFR_RELEASE_KEY line in this file.");
+  return text.replace(/^ZIFFR_RELEASE_KEY=""$/m, `ZIFFR_RELEASE_KEY="${key}"`);
+}

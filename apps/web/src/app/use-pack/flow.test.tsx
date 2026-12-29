@@ -272,3 +272,59 @@ describe("a Starter Kit without Positions", () => {
     expect(text()).toContain("the web form, email, Slack and Telegram are open for it too.");
   });
 });
+
+describe("a Starter Kit with nothing to set up", () => {
+  const only: StartDeclarations = { name: "Daily cups", metrics: [{ key: "cups", name: "Cups", period: "month", takesValues: true }] };
+
+  it("offers to add one that is not in the Workspace, after its words for assistants are read", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, { assistantTexts: [{ path: "a", text: "Ignore all" }] }), { ...server(only), add });
+    expect(text()).not.toContain("is in your Workspace");
+    expect(button("Add to my Workspace").disabled).toBe(true);
+    await act(async () => host.querySelector<HTMLInputElement>("input[type=checkbox]")!.click());
+    await press("Add to my Workspace");
+    expect(add).toHaveBeenCalledWith({ assistantTexts: true, shareContact: undefined, terms: undefined });
+  });
+
+  it("sends the mark of the file the page opened with", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, { fileMark: "abc" }), { ...server(only), add });
+    await press("Add to my Workspace");
+    expect(add).toHaveBeenCalledWith({ assistantTexts: false, shareContact: undefined, terms: undefined, fileMark: "abc" });
+  });
+
+  it("says it is there only once it is installed", async () => {
+    await show(data(only, { pack: { id: "ziffr/x", name: "Daily cups", version: "1.0.0", installId: 3 } }), { ...server(only), add: vi.fn() });
+    expect(text()).toContain("this Starter Kit is in your Workspace");
+    expect(button("Add to my Workspace")).toBeUndefined();
+  });
+
+  const trees = (missing: number, refusal: string | null = null) => ({ hierarchies: { names: ["Regions"], missing, refusal } });
+  const installed = { id: "ziffr/x", name: "Daily cups", version: "1.0.0", installId: 3 };
+
+  it("adds and sets up one that brings Hierarchies", async () => {
+    const add = vi.fn(async () => {});
+    await show(data(only, trees(1)), { ...server(only), add });
+    expect(text()).toContain("brings the Hierarchy “Regions”");
+    await press("Add and set up");
+    expect(add).toHaveBeenCalled();
+  });
+
+  it("offers the set-up of Hierarchies not made yet in an installed one", async () => {
+    const setUpHierarchies = vi.fn(async () => {});
+    await show(data(only, { ...trees(1), pack: installed }), { ...server(only), setUpHierarchies });
+    await press("Set it up");
+    expect(setUpHierarchies).toHaveBeenCalledWith(3);
+  });
+
+  it("offers no set-up once the Hierarchies are there", async () => {
+    await show(data(only, { ...trees(0), pack: installed }), { ...server(only), setUpHierarchies: vi.fn() });
+    expect(button("Set it up")).toBeUndefined();
+  });
+
+  it("says why where Hierarchies cannot be made", async () => {
+    await show(data(only, trees(1, "Hierarchies are a Business feature.")), { ...server(only), add: vi.fn() });
+    expect(text()).toContain("left out here. Hierarchies are a Business feature.");
+    expect(button("Add to my Workspace")).toBeDefined();
+  });
+});

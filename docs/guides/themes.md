@@ -6,7 +6,7 @@ You need to be an Owner or Admin to add, change or import a Theme.
 
 ## Make a Theme from a standard one
 
-Ziffr delivers eight: Ziffr Light, Ziffr Dark, Quiet, Tokyo, Paris, Oslo, Print and Survey.
+Ziffr delivers five: Ziffr Light, Ziffr Dark, Quiet, Oslo and Print.
 
 1. Open [Appearance](https://app.ziffr.net/settings/appearance#app-content) on the tab **Content**.
 2. Under **Standard App Content**, pick one and look at it on real Widgets.

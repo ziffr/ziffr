@@ -24,6 +24,8 @@ if ((!env.SUPABASE_ANON_KEY && !env.NEXT_PUBLIC_SUPABASE_ANON_KEY) || missing) {
     );
   }
 }
+// Development runs with the Marketplace connection off (spec 0070); the server's own setting or the page still turn it on.
+env.ZIFFR_MARKETPLACE_DEFAULT ??= "off";
 const [cmd, ...args] = process.argv.slice(2);
 const child = spawn(cmd, args, { stdio: "inherit", env });
 child.on("exit", (code) => process.exit(code ?? 1));

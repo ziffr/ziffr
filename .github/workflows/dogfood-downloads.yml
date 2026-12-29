@@ -1,4 +1,5 @@
-# Dogfood (ticket #436): once a day, the release downloads, stars, forks, watchers and releases published of this repository go as values into the
+# Dogfood (ticket #436): once a day, the figures of this repository that the GitHub Feed reads (release downloads, stars,
+# forks, watchers, releases, code and contributors, issues, pull requests, builds and health) go as values into the
 # Workspace on app.ziffr.net, through the GitHub Feed (packages/feed-github, docs/guides/github-feed.md). Without the
 # repository secret ZIFFR_DOGFOOD_FEED_KEY the job says so and succeeds. Reads only public GitHub data; the Feed Key
 # is the one secret and goes only to app.ziffr.net.
@@ -29,6 +30,8 @@ jobs:
           # The repository is the one this job runs in (GITHUB_REPOSITORY, set by GitHub).
           # Only lifts GitHub's rate limit for the runner; the job's token has read access to this repository.
           GITHUB_TOKEN: ${{ github.token }}
+          # Optional: a read-only token of the owner's, for views and clones only (docs/guides/github-feed.md).
+          ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}
         run: |
           if [ -z "$ZIFFR_GITHUB_FEED_KEY" ]; then
             echo "The secret ZIFFR_DOGFOOD_FEED_KEY is not set, so nothing is sent. See docs/guides/github-feed.md."

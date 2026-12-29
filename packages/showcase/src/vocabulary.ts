@@ -34,10 +34,10 @@ export const POLARITIES = ["higher", "lower", "target"] as const;
 export const UNITS = ["number", "currency", "percent", "days", "months", "hours", "multiple", "people"] as const;
 /** The Workspace Roles a made-up person may have. */
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
-/** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`; WhatsApp is not here, the app stores no such value yet). */
-export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "import"] as const;
+/** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`). */
+export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp", "import"] as const;
 /** The channels a Prompt may have been answered by in the history (the app's `prompts.answered_source`, no `import`). */
-export const ANSWER_SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams"] as const;
+export const ANSWER_SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp"] as const;
 /** Ready-made Workflows a file may choose (widening B). */
 export const WORKFLOW_TEMPLATES = ["reminders", "approval", "monthly-close"] as const;
 /** What each Workflow template is, for the vocabulary and the guide. */
@@ -67,7 +67,7 @@ export const WIDGET_VIEWS = TEMPLATE_VIEWS.filter((v) => v !== "design" && v !==
  * declared widget here, so they are not named. */
 export const OFFERED_WIDGET_VIEWS = ["number", "line", "bars", "gauge", "table", "progress", "slope", "heatmap", "pareto", "story"] as const;
 /** The Themes Ziffr delivers, which a Showcase's Theme may start from. */
-export const STANDARD_THEMES = ["ziffr-light", "ziffr-dark", "tokyo", "paris", "oslo", "print", "survey"] as const;
+export const STANDARD_THEMES = ["ziffr-light", "ziffr-dark", "quiet", "oslo", "print"] as const;
 /** The Font Sets Ziffr delivers (three fonts at once). */
 export const FONT_SETS = ["plex", "franklin", "inter", "editorial", "office", "classic", "survey", "front-page"] as const;
 /** The five ways a Workspace may be reached or fed, named as intent only. */

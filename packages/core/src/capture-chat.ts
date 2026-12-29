@@ -19,7 +19,8 @@ import { awayAmong, pressAway } from "./chat-away";
 import type { AwayRange } from "./away";
 import { candidatesOf, captureValue, capturedWords, contextOf, figuresOf, type CapturedPart } from "./capture";
 import { takeCaptureTurn } from "./capture-limit";
-import { languageOf } from "./chat-router";
+import { helpText } from "./chat-answers";
+import { languageOf, routeWords, thanksReply } from "./chat-router";
 import { chatWish, howToSay } from "./chat-say";
 import { captureAnswer } from "./capture-words";
 import { formatExact } from "./format";
@@ -100,7 +101,9 @@ export function didYouMeanButtons(keptId: string, metricId: number, words: strin
 /** One button below an answer: what it says and what it carries. */
 export type CaptureButton = { label: string; data: string };
 /** One message of an answer. */
-export type CaptureReply = { text: string; buttons: CaptureButton[]; /** A link button to a page in Ziffr, for apps that can show one (Slack); the others carry the address in the text. */ link?: { label: string; url: string } };
+export type CaptureReply = { text: string; buttons: CaptureButton[]; /** A link button to a page in Ziffr, for apps that can show one (Slack); the others carry the address in the text. */ link?: { label: string; url: string };
+  /** A structured form of the same answer for apps that can show one (Slack); `text` stays the plain form for the others and as the fallback. */
+  rich?: { kind: "roundup"; roundup: import("./roundup").Roundup; language: "en" | "de"; site: string } };
 /** What the sender chose already, as a button writes it: the Metric's id and the period's day, empty where not. */
 type Chosen = { metric: string; period: string };
 
@@ -244,6 +247,15 @@ export async function pressKept(
   }
 }
 
+/** The fixed answer to thanks, a greeting or a call for help, or null for anything else. None of them is a value, so it
+ * takes no capture turn and needs no choice of Workspace; it names nothing of any Workspace. */
+export function smallTalkReply(chat: CaptureChat, text: string): string | null {
+  const routed = routeWords(chat, text, false);
+  if (routed.step !== 2) return null;
+  if (routed.command === "thanks") return thanksReply(languageOf(text));
+  return routed.command === "greeting" || routed.command === "help" ? helpText(languageOf(text)) : null;
+}
+
 /** How a chat names an account that may stand for several people, one for each Workspace. */
 export type CaptureFrom = {
   chat: CaptureChat;
@@ -281,16 +293,23 @@ export async function takeAmong(
   const open = senders.filter((_, i) => on[i]);
   if (!open.length) return null;
   const plainly = (actor: Actor, said: string) => say(actor, [{ text: said, buttons: [] }]);
+  const talk = smallTalkReply(chat, text);
   if (open.length > 1) {
     if (await quiet()) return { outcome: "limited", workspaceId: null };
     for (const a of open) if (!(await mayAnswer(a.workspaceId, chat, destination))) return { outcome: "ignored", workspaceId: null };
-    await plainly(open[0], from.several);
+    await plainly(open[0], talk ?? from.several);
+    // "hint" also for small talk: the quiet limit of a chat app counts that outcome, so repeats end in silence.
     return { outcome: "hint", workspaceId: null };
   }
   const [actor] = open;
   const at = (outcome: CaptureTaken["outcome"]) => ({ outcome, workspaceId: actor.workspaceId });
   const no = await captureBarred(actor, chat, destination);
   if (no) return at(no);
+  if (talk) {
+    if (await quiet()) return at("limited");
+    await plainly(actor, talk);
+    return at("hint");
+  }
   if (!(await takeCaptureTurn(actor, chat))) {
     if (!(await quiet())) await plainly(actor, CAPTURE_LIMITED);
     return at("limited");

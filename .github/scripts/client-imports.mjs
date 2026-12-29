@@ -11,6 +11,8 @@ const PURE = new Set([
   "themes", "font-sets", "tokens","types", "slide-element", "slide-figures", "slide-text", "typed-words", "snapshot-parts", "pack", "pack-ranking", "pack-voucher", "metric-file", "theme-file", "dashboard-template-file", "deck-template-file", "workflow-template-file", "file-text", "assistant-words", "assistant-backfill-prompt", "visibility", "role-words", "widget-metrics", "widget-list", "widget-templates", "workflow-rules", "workspace-profile", "n8n-workflow", "units",
   "channel-test-words", "approval-question", "undo-groups", "demo-words", "sealed-labels", "retention-rules", "retention-words", "alert-rules", "alert-limits", "asking-schedule", "schedule-calendar", "quiet-rules", "prompt-route",
   "kit-browse",
+  // The words for a limit that is too small for a Starter Kit: pure, given only numbers the person may see.
+  "limit-words",
   "connectors/index", "connectors/types", "connectors/email", "connectors/slack", "connectors/tickets", "connectors/whatsapp", "whatsapp-cost-notice",
   "feedback-rules", "offered-export-words", "workspace-import-selection","demo-reset-line", "announcement-rules", "activating-words",
   "desktop-screens", "first-steps-screens", "calculation-note", "other-names", "ask-note", "total-rules", "pack-start-steps", "pack-start-plan", "pack-setup-who", "solution-shares", "dashboard-pack-limits",

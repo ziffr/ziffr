@@ -99,4 +99,10 @@ describe("server section", () => {
     expect(await serverPage(me(), "status", undefined, env)).toEqual({ refused: "unreachable" });
     expect(await serverPage(me(), "status", undefined, { ...env, ZIFFR_CONSOLE_SOCKET: join(folder, "gone.sock") })).toEqual({ refused: "unreachable" });
   });
+
+  it("reads a refused login only for a system that has one stored", async () => {
+    reply = { status: 200, body: JSON.stringify({ views: ["connect"], data: { systems: [{ id: "a", connected: true, refused: true }, { id: "b", connected: false, refused: true }, { id: "c", connected: true }] } }) };
+    const page = await serverPage(me(), "connect", undefined, env);
+    expect(page).toMatchObject({ data: { systems: [{ refused: true }, { connected: false, refused: false }, { connected: true, refused: false }] } });
+  });
 });

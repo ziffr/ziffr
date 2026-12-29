@@ -44,6 +44,7 @@ export default async function StartUpPage() {
   const owner = process.env.ZIFFR_STARTUP_N8N_ACCOUNT === "1";
   const n8nMcp = process.env.ZIFFR_STARTUP_N8N_MCP === "1";
   const n8n = AUTOMATION_URL;
+  const hooksPort = process.env.ZIFFR_AUTOMATION_HOOKS_PORT || "5680";
   const hooks = AUTOMATION_WEBHOOK_URL;
   const assistant = [
     ziffrMcp && `claude mcp add --scope user --transport http ziffr-dev ${ziffrMcp}`,
@@ -55,6 +56,7 @@ export default async function StartUpPage() {
       <ol className="layout-reading space-y-3">
         <Step title="Automation" state={n8n ? "On" : "Off"} done={n8n !== null}>
           {n8n ? <p><a className={link} href={n8n}>Open Automation</a></p> : <p>Automation runs on n8n. To switch it on, add <code>COMPOSE_PROFILES=automation</code> to your settings file and start the stack again.</p>}
+          <p>Automation is n8n, which is not part of Ziffr. You use it under <a className={link} href="https://docs.n8n.io/sustainable-use-license/">n8n&rsquo;s own terms</a>. They can change: check the current ones and that your use complies.</p>
         </Step>
         {n8n && (
           <>
@@ -71,14 +73,27 @@ export default async function StartUpPage() {
         </Step>
         {n8n && (
           <Step title="n8n API key" state="Ziffr cannot see this" done={null}>
-            <p>The stack helper needs one. The developer installer makes it after you agree; otherwise make it yourself. It is full control of your Automation, so give it an end date. Ziffr never takes or stores it.</p>
+            <p>The stack helper needs one. The developer installer makes it after you agree and asks how long it should work; otherwise make it yourself. It is full control of your Automation, so give it an end date. Ziffr never takes or stores it.</p>
             <p><a className={link} href={`${n8n}/settings/api`}>Make a key in Automation</a></p>
           </Step>
         )}
         {(assistant || helper) && (
           <Step title="Your assistant and the stack helper" state="Ziffr cannot see this" done={null}>
             {assistant && <><p>For Claude Code (other assistants take the same addresses):</p><Copyable text={assistant} what="the assistant commands" /></>}
-            {helper && <><p>The stack helper&apos;s settings, a file only you can read (<code>~/.ziffr-stack-helper/settings.json</code>, mode 600). Paste your key over the placeholder.</p><Copyable text={helper} what="the stack helper settings" /></>}
+            {helper && (
+              <>
+                <p>If you used the developer installer, add the stack helper too (change the folder if you chose another with <code>ZIFFR_DIR</code>):</p>
+                <Copyable text="claude mcp add --scope user ziffr-stack -- ~/ziffr-dev/stack-helper mcp" what="the stack helper command" />
+                <p>If the installer made the key, the stack helper&apos;s settings are already written: leave <code>~/.ziffr-stack-helper/settings.json</code> alone.</p>
+                <details>
+                  <summary className="flex min-h-11 cursor-pointer items-center underline underline-offset-4 md:min-h-0">I made the key myself</summary>
+                  <div className="space-y-2">
+                    <p>Put these settings into that file, readable by you only (mode 600), with your key in place of the placeholder. If the file exists, change only the key.</p>
+                    <Copyable text={helper} what="the stack helper settings" />
+                  </div>
+                </details>
+              </>
+            )}
           </Step>
         )}
         <Step title="Workspace id" state={workspaces.length ? "Ready" : "No Workspace yet"} done={workspaces.length > 0}>
@@ -102,10 +117,10 @@ export default async function StartUpPage() {
               {hooks ? <><p>Source systems call addresses that begin with this.</p><Copyable text={hooks} what="the webhook address" /></> : <p>Other systems cannot reach this stack. A tunnel or a domain gives them an address.</p>}
             </Step>
             <Step title="Tunnel or domain" state={hooks ? "Public address set" : "None"} done={hooks ? true : null}>
-              <p>{hooks ? "Ziffr knows the address but does not test whether it is reachable." : <>Only needed to receive webhooks from outside. Point a tunnel (ngrok or another) at the hooks port, 5680 unless you changed it, set <code>ZIFFR_AUTOMATION_WEBHOOK_URL</code> to the tunnel&apos;s address and start the stack again. Never point it at Automation&apos;s editor.</>}</p>
+              <p>{hooks ? "Ziffr knows the address but does not test whether it is reachable." : <>Only needed to receive webhooks from outside. Point a tunnel (ngrok or another) at the hooks port, {hooksPort}, set <code>ZIFFR_AUTOMATION_WEBHOOK_URL</code> to the tunnel&apos;s address and start the stack again. Never point it at Automation&apos;s editor.</>}</p>
             </Step>
             <Step title="Test call" state="Try it" done={null}>
-              <p>In Automation, make a workflow with a Webhook step, switch it on, and call its address:</p>
+              <p>In Automation, make an automation with a Webhook step, press Publish, and call its address:</p>
               <Copyable text={`curl -X POST ${(hooks || n8n).replace(/\/$/, "")}/webhook/YOUR-PATH`} what="the test call" />
               <p>Automation lists the run.</p>
             </Step>

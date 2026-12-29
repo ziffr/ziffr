@@ -19,7 +19,8 @@ import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
-import { FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
+import { canonicalRows, FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
+import type { BreakdownInput } from "./record-value";
 import { aggregationOf } from "./record-value";
 import { foldInto } from "./raw-fold";
 import { latestForecast, withdrawForecasts } from "./forecast-values";
@@ -465,7 +466,7 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) { await add({ metric: slug, period: named, status: "refused", code: "not_a_number", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "A value is a finite number." }); continue; }
     const value = Number(raw.value);
     const hasNote = raw.note !== undefined && raw.note !== null;
-    const breakdown = (Array.isArray(raw.breakdown) ? raw.breakdown : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
+    const breakdown = batchBreakdown(raw.breakdown);
     const period = named ?? periodStart(day, target.metric.period, await yearStartFor(feed.workspaceId, target.metric.period));
     const r = await submitValue({
       source: "api", sender: target.token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id) || undefined, import: true,
@@ -489,7 +490,12 @@ type Target = { metric: Metric; token: string };
 const STORE_AFTER_RESULTS = 500;
 const STORE_AFTER_MS = 10_000;
 
-type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; breakdown: boolean; /** The notes sent on the set's items, untrusted. */ notes: unknown[] };
+type SetGroup = { slug: string; named: string | null; target: Target | undefined; values: number[]; empty: boolean; bad: boolean; items: number; breakdown: BreakdownInput[]; /** The notes sent on the set's items, untrusted. */ notes: unknown[] };
+
+/** An item's Breakdown as it is taken from a batch: only label, value and parent, cut to the lengths and rows a Feed may send. Untrusted input. */
+function batchBreakdown(rows: FeedItem["breakdown"]): BreakdownInput[] {
+  return (Array.isArray(rows) ? rows : []).slice(0, 500).map((r) => ({ label: Array.from(String(r?.label ?? "")).slice(0, 200).join(""), value: Number(r?.value), ...(typeof r?.parent === "string" ? { parent: Array.from(r.parent).slice(0, 200).join("") } : {}) }));
+}
 
 /** A State Feed's call (spec 0110, ticket 7): the items of one Metric and period are one set, the Feed's whole answer for that period, and each
  * set is one write that replaces the Feed's earlier set, or nothing when it is the same set (compared by value, in the core: a keyed fingerprint,
@@ -499,8 +505,9 @@ async function submitState(feed: FeedActor, items: FeedItem[], mine: Map<string,
   const groups = new Map<string, SetGroup>();
   const keyOf = feedSetKey;
   for (const raw of items) {
-    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, breakdown: false, notes: [] };
-    if (Array.isArray(raw?.breakdown) && raw.breakdown.length) g.breakdown = true;
+    const g = groups.get(keyOf(raw)) ?? { slug: String(raw?.metric ?? ""), named: raw?.period ? String(raw.period) : null, target: mine.get(String(raw?.metric ?? "")), values: [], empty: false, bad: false, items: 0, breakdown: [], notes: [] };
+    g.items++;
+    if (Array.isArray(raw?.breakdown) && raw.breakdown.length) g.breakdown = batchBreakdown(raw.breakdown);
     if (raw?.note !== undefined && raw.note !== null) g.notes.push(raw.note);
     if (raw?.empty === true) g.empty = true;
     else if (typeof raw?.value === "number" && Number.isFinite(raw.value)) g.values.push(raw.value);
@@ -554,6 +561,7 @@ async function forecastSetAnswer(feed: FeedActor, g: SetGroup, metric: Metric, p
   }
   const aggregation = await aggregationOf(metric.id);
   if (!own || !aggregation || own.value !== figureOfWithSummary(aggregation, foldInto(null, g.values), [])) return null;
+  if (own.unreadable.breakdown || canonicalRows(own.breakdown ?? []) !== canonicalRows(g.breakdown)) return null;
   return said("unchanged", "The set is the one this Feed sent before.");
 }
 
@@ -571,11 +579,11 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   if (!g.target) return refuse("not_found", "This Feed does not submit values to that Metric.");
   const { metric, token } = g.target;
   const period = g.named ?? periodStart(day, metric.period, await yearStartFor(feed.workspaceId, metric.period));
-  if (g.breakdown) return refuse("breakdown_not_allowed", "A State set holds numbers only; a breakdown is not kept, so the set was not taken and the earlier set stays.");
+  if (g.breakdown.length && g.items > 1) return refuse("breakdown_not_allowed", "A State set of several values takes no Breakdown, because their Breakdowns cannot be merged: send one value with its Breakdown. The set was not taken and the earlier set stays.");
   if (g.bad) return refuse("not_a_number", "A value is a finite number; the set was not taken and the earlier set stays.");
-  if (g.empty && g.values.length) return refuse("empty_with_values", "A set is either empty or holds values, not both; the earlier set stays.");
+  if (g.empty && (g.values.length || g.breakdown.length)) return refuse("empty_with_values", "A set is either empty or holds values, not both; the earlier set stays.");
   if (!g.empty && !g.values.length) return refuse("empty_set", "A set of no values is refused; send empty: true to say the period is empty.");
-  const fingerprints = g.empty ? [] : await setFingerprints(feed.workspaceId, g.values);
+  const fingerprints = g.empty ? [] : await setFingerprints(feed.workspaceId, g.values, g.breakdown);
   const ahead = metric.accepts_future && period > periodStart(day, metric.period, await yearStartFor(feed.workspaceId, metric.period));
   if (ahead) { const answered = await forecastSetAnswer(feed, g, metric, period); if (answered) return answered; }
   // The same set, or nothing to remove: nothing is written, so no history, Approval, Workflow run or notification follows. "The same set" is the Feed's
@@ -613,12 +621,12 @@ async function takeSet(feed: FeedActor, g: SetGroup, day: string, effects: Submi
   const wish: ReplaceWish = { wins, afterPerson: last !== null };
   const r = await submitFeedSet({
     source: "api", sender: token, workspaceId: feed.workspaceId, accessKeyId: Number(feed.key.id), import: true,
-    text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: [] }, period: g.named ?? undefined,
+    text: JSON.stringify({ set: g.values.length, period }).slice(0, 200), value: { value, breakdown: g.breakdown }, period: g.named ?? undefined,
     // A note goes on the set's value like on any value (Value Notes, spec 0064); an empty set takes none.
     valueNote: g.empty ? undefined : setNote(g.notes),
   }, feedSetRecording(feed.feedId, summary ? { fingerprint: fingerprints[0], summary } : null, wish), effects);
   if (r.outcome === "proposed_locked") return { metric: g.slug, period, status: "locked", detail: "The period is locked; the set was not taken and nothing was proposed." };
-  if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" || r.outcome === "rejected_not_replaceable" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
+  if (!r.ok) return refuse(r.outcome.replace(/^rejected_/, ""), r.outcome === "rejected_rate_limited" || r.outcome === "rejected_not_replaceable" || r.outcome === "rejected_breakdown" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the set.");
   if (wish.replaced) await tellOwnersFeedReplaced(feed.workspaceId, feed.feedId, metric.name, period);
   const { data: state } = await db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).maybeSingle();
   const waiting = state?.state === "approval";

@@ -2,7 +2,7 @@
 
 With an Automation Template you connect Ziffr to another tool without writing code: you import a ready file into n8n or Make. Use one when your numbers already live in another system, or when you want Ziffr's messages in your task list or chat.
 
-The self-install can run the tool for you: [Automation](../../docker/README.md#automation-optional), which runs on n8n. A template downloaded from that Ziffr already carries an address it can reach.
+The self-install can run the tool for you: [Automation](../../docker/README.md#automation-optional), which runs on n8n. n8n is not part of Ziffr, and you use it under [its own terms](https://docs.n8n.io/sustainable-use-license/). They can change: check the current ones and that your use complies. A template downloaded from that Ziffr already carries an address it can reach.
 
 ## Set up a Feed in Ziffr
 
@@ -45,7 +45,7 @@ If you change the schedule later, download the file again and import it: the sch
 
 ## Templates that work with tasks and messages
 
-[Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Planner](planner.md), [Asana](asana.md), [Todoist](todoist.md), [Slack](slack.md). The messages they use are described in the [Webhooks guide](../guides/webhooks.md).
+[Microsoft To Do](microsoft-todo.md), [Google Tasks](google-tasks.md), [Planner](planner.md), [Asana](asana.md), [Todoist](todoist.md). Slack needs no template: Ziffr's own Slack app sends Tasks with a Done button (see [Slack in detail](../user-guide/06-connecting.md#slack-in-detail)). The messages they use are described in the [Webhooks guide](../guides/webhooks.md).
 
 To fetch a Scheduled Export as soon as it is ready, see [Scheduled Exports](exports.md).
 

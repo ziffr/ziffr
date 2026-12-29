@@ -13,6 +13,7 @@ import { readUninstallPlan, readUpdate, takeOffer, uninstall, updatePack } from 
 import { PACK_LIMITS, UNSIGNED_WARNING } from "@ziffr/core/pack";
 import type { OfferedItem, UninstallPlan, UpdateItem, UpdatePlan } from "@ziffr/core/pack-updates";
 import { LogoChange } from "./pack-logo";
+import { WhatsNew } from "./marketplace";
 import { PartnerPrice } from "./partner-offer";
 import type { Problem } from "@ziffr/core/json-check";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -77,6 +78,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
           <DialogContent size="lg">
             <DialogTitle>Update {plan.name} from {plan.from} to {plan.to}</DialogTitle>
             <DialogDescription>What you changed stays as you made it; the new version is offered beside it. Nothing made from the Starter Kit, such as Metrics or dashboards, changes.</DialogDescription>
+            <WhatsNew text={plan.whatsNew} />
             <LogoChange logo={plan.logo} author={plan.author} />
             {!!plan.looksLeftOut?.length && <ul className="rounded-[var(--radius-control)] bg-muted p-2.5 text-sm [overflow-wrap:anywhere]">{plan.looksLeftOut.map((l, i) => <li key={i}>App Look not added, {l.name}: {l.reason}</li>)}</ul>}
             {plan.major && <p className="flex gap-2 rounded-[var(--radius-control)] bg-muted p-2.5 text-sm"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" /> A new major version: it may change how things look or work.</p>}
@@ -99,6 +101,7 @@ export function PackActions({ installId, name, children }: { installId: number; 
                 ))}
               </TableBody>
             </Table>
+            {plan.leftOut && <p className="text-sm">Left out here: {plan.leftOut.join(", ")}. {plan.leftOutWhy}</p>}
             {!plan.blocked && plan.terms && <PartnerPrice terms={plan.terms} checked={okTerms} onChange={setOkTerms} />}
             {plan.blocked ? <p role="alert" className="text-sm font-medium">{plan.blocked}</p> : (
               <div className="space-y-2 text-sm">

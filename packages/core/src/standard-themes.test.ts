@@ -1,8 +1,10 @@
-// The standard Themes (GLOSSARY: Standard Theme): contrast and colour-blind checks, computed for every one.
+// The standard Themes (GLOSSARY: Standard Theme) and the Themes of the Themes Starter Kit: contrast and colour-blind
+// checks, computed for every one.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { addedStandardTheme, STANDARD_THEMES, standardTheme } from "./standard-themes";
 import { cleanSlides, cleanTokens } from "./theme-tokens";
-import { checkThemeFileValue, themeFileText, themeToFile } from "./theme-file";
+import { checkThemeFileValue, themeFileText, themeFromFile, themeToFile } from "./theme-file";
 
 const lin = (c: number) => { const v = c / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; };
 const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
@@ -26,8 +28,12 @@ const apart = (a: string, b: string, kind: keyof typeof SIM) => {
   return Math.hypot(...p.map((v, i) => v - q[i]));
 };
 
-// Both variants of every Standard Theme (#583): as designed, and the dark variant laid over it where there is one.
-const VARIANTS = STANDARD_THEMES.flatMap((t) => [[t.name, t, t.tokens] as const, ...(t.tokens.dark ? [[`${t.name} (dark variant)`, t, { ...t.tokens, ...t.tokens.dark }] as const] : [])]);
+// The Themes of the Starter Kit in packs/marketplace-themes (not bundled into the app), held to the same checks.
+const kit = JSON.parse(readFileSync(new URL("../../../packs/marketplace-themes/themes.pack.json", import.meta.url), "utf8"));
+const KIT_THEMES = (kit.contents.themes as { theme: Parameters<typeof themeFromFile>[0] }[]).map((t) => themeFromFile(t.theme));
+
+// Both variants of every such Theme (#583): as designed, and the dark variant laid over it where there is one.
+const VARIANTS = [...STANDARD_THEMES, ...KIT_THEMES].flatMap((t) => [[t.name, t, t.tokens] as const, ...(t.tokens.dark ? [[`${t.name} (dark variant)`, t, { ...t.tokens, ...t.tokens.dark }] as const] : [])]);
 
 describe.each(VARIANTS)("%s", (_n, t, k) => {
   it("keeps text and values readable on cards and behind them (WCAG AA, 4.5:1)", () => {
@@ -50,27 +56,27 @@ describe.each(VARIANTS)("%s", (_n, t, k) => {
 });
 
 describe("the list", () => {
-  it("has eight Themes with different keys and names, found by key", () => {
-    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Quiet", "Tokyo", "Paris", "Oslo", "Print", "Survey"]);
-    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(8);
-    expect(standardTheme("tokyo")?.name).toBe("Tokyo");
+  it("has five Themes with different keys and names, found by key", () => {
+    expect(STANDARD_THEMES.map((t) => t.name)).toEqual(["Ziffr Light", "Ziffr Dark", "Quiet", "Oslo", "Print"]);
+    expect(new Set(STANDARD_THEMES.map((t) => t.key)).size).toBe(5);
+    expect(standardTheme("oslo")?.name).toBe("Oslo");
     expect(standardTheme("nope")).toBeUndefined();
     expect(standardTheme({})).toBeUndefined();
   });
 });
 
 describe("a standard Theme the Workspace has already", () => {
-  const paris = standardTheme("paris")!;
-  const other = standardTheme("oslo")!.tokens;
+  const oslo = standardTheme("oslo")!;
+  const other = standardTheme("print")!.tokens;
   it("is the one with its name, even when it was changed since", () => {
-    expect(addedStandardTheme(paris, [{ name: "Paris", tokens: other }])?.name).toBe("Paris");
+    expect(addedStandardTheme(oslo, [{ name: "Oslo", tokens: other }])?.name).toBe("Oslo");
   });
   it("is a renamed copy with the same tokens, whatever order the keys are kept in", () => {
-    const tokens = Object.fromEntries(Object.entries(paris.tokens).reverse()) as typeof paris.tokens;
-    expect(addedStandardTheme(paris, [{ name: "Board", tokens }])?.name).toBe("Board");
+    const tokens = Object.fromEntries(Object.entries(oslo.tokens).reverse()) as typeof oslo.tokens;
+    expect(addedStandardTheme(oslo, [{ name: "Board", tokens }])?.name).toBe("Board");
   });
   it("is none for any other Theme", () => {
-    expect(addedStandardTheme(paris, [{ name: "Board", tokens: { ...paris.tokens, accent: "#000000" } }])).toBeUndefined();
+    expect(addedStandardTheme(oslo, [{ name: "Board", tokens: { ...oslo.tokens, accent: "#000000" } }])).toBeUndefined();
   });
 });
 

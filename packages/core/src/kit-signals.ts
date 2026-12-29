@@ -9,10 +9,9 @@ import { MARKETPLACE_CONTRACT, MARKETPLACE_SIGNALS_PATH, type MarketplaceSignal 
 import type { Actor } from "./actor";
 import { db } from "./db";
 import { bundledPacks } from "./included-packs";
-import { marketplaceConfig, marketplaceTransport } from "./marketplace";
+import { marketplaceConfig, marketplaceSettings, marketplaceTransport } from "./marketplace";
 import { wasListedId } from "./marketplace-listed";
 import { heldBack } from "./practice";
-import { settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How long a Signal may take before it is given up. */
@@ -39,8 +38,8 @@ async function listedKit(actor: Actor, marketplace: string, kitId: string): Prom
 export async function signalKit(actor: Actor, kitId: string, signal: MarketplaceSignal["signal"]): Promise<boolean> {
   try {
     if (actor.workspaceId === DEMO_WORKSPACE_ID || typeof kitId !== "string" || !KIT_ID.test(kitId)) return false;
-    // Strict: if the stored settings cannot be read, an Admin's "off" is unknown, so nothing is sent.
-    const env = await settingsInEffectStrict();
+    // Off until set-up is finished, and where the stored settings cannot be read, so an Admin's "off" holds.
+    const env = await marketplaceSettings();
     const { on, url } = marketplaceConfig(env);
     if (!on || !url || !signalsOn(env)) return false;
     if (await heldBack(actor.workspaceId, "marketplace_signal")) return false;

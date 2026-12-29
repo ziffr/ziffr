@@ -4,7 +4,7 @@ Thank you for helping. This page says how we work; `CLAUDE.md` says the same for
 
 ## Where to start
 
-- **Try it first:** the demo ("Try the demo" on the login page) shows every part of Ziffr with made-up data. The README says how to run it locally.
+- **Try it first:** the demo ("Try the demo" on the login page) shows every part of Ziffr with made-up data. To run your own code, see [Running it](#running-it).
 - **Pick an issue:** issues labelled [`good first issue`](https://github.com/ziffr/ziffr/labels/good%20first%20issue) are small and self-contained, and say how to check they are done. Comment on one before you start, so two people don't do the same work.
 - **Ask:** questions and half-formed ideas go to [Discussions](https://github.com/ziffr/ziffr/discussions); bugs and concrete proposals go to issues.
 
@@ -56,7 +56,7 @@ A new window that opens over a page follows [docs/guides/side-panel.md](docs/gui
 
 ## Specs and tickets
 
-Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
+Work bigger than one pull request starts with a spec in `docs/specs/` and is split into tickets: GitHub issues that are sub-issues of the spec's tracking issue. A pull request for a ticket closes it (`Closes #123`), so progress shows itself. A ticket that waits for another gets GitHub's "blocked by" link beside the `blocked` label, so the label comes off by itself; a tracking issue whose sub-issues are all closed is labelled `check-and-close` and closed after a look for leftovers (`.github/workflows/issue-status.yml`). A small fix, such as a typo, a doc correction or an obvious bug, needs no ticket. Details: [docs/specs/README.md](docs/specs/README.md).
 
 ## Calculations
 
@@ -102,6 +102,7 @@ Run `scripts/verify-pr.sh` before the push. It looks at what your branch changed
 - One concern per pull request; small is better.
 - Fill in the template: what and why, screenshots for UI, tests, migrations, security impact, docs.
 - Migrations are add-only: never edit a migration that is already merged. Two pull requests can pick the same version, so run `pnpm precheck` (or `.github/scripts/migrations-unique-version.sh`) after every rebase and give yours a free, later version if it clashes.
+- A migration that removes something an earlier release uses (a table, a column, a function) first raises the Minimum Version: `select public.raise_minimum_app_version('X.Y.Z');`, with the release it ships in. An older self-hosted release then no longer starts on that database. `scripts/minimum-version.test.mjs` checks dropped and renamed tables and columns; functions and changed meanings are yours to check.
 - A new table with a `workspace_id` gets the demo's guard in the same migration: `select attach_demo_guard('my_table');`. The demo is read-only (#271), and `demo-read-only.db.test.ts` names any table without it.
 - A new core operation that changes data is reached by the REST API, or is listed in `docs/api-coverage.md` with the reason it is not; `api-coverage.test.ts` fails otherwise (#432).
 - Typecheck, lint, tests and the docs checks must pass; the CLA must be signed.
@@ -114,7 +115,6 @@ Run `scripts/verify-pr.sh` before the push. It looks at what your branch changed
 
 - **Read agent and CI files before you run anything.** A pull request can change `.claude/` (hooks are shell scripts Claude Code runs on your machine), `CLAUDE.md`, `AGENTS.md`, `.github/` or `scripts/`. Before you start a coding agent or run scripts on someone else's branch, read the diff of those paths yourself. CODEOWNERS asks for your review of them for the same reason (next section).
 - **Approve workflow runs from forks only after a look at the diff.** Checks of a first-time contributor's pull request wait for "Approve and run".
-- **An advisory AI review** (`.github/workflows/ai-review.yml`) comments once on each pull request and updates the comment on every push: do names follow `GLOSSARY.md`, do the user guide chapters the change touches still describe it, are the rules of `AGENTS.md` kept. It reads only the diff (cut at about 60 KB) and the repository's docs, never a secret, and it never blocks a merge: it is no required check, and without the key (environment `ai-review`, secret `ANTHROPIC_API_KEY`, optional variable `AI_REVIEW_MODEL`) it does nothing. Treat it as a second pair of eyes that can be wrong; the maintainer's review decides.
 
 ### Files that need the maintainer's review
 
@@ -154,4 +154,28 @@ Publishing needs no token: each package has trusted publishing set up on npmjs.c
 
 ## Running it
 
-See the README. Never commit `.env.local` or any secret; ask in the issue if you need a key.
+To change Ziffr you need:
+
+- A clone of this repository (or of your fork).
+- Node 22 or newer.
+- pnpm 10, which `corepack enable` provides (on Node 25 and newer, run `npm install -g corepack` first).
+- Docker, running.
+- The Supabase CLI, version 2.116.0, as CI uses. It is a dev dependency, so `pnpm install` brings it (`pnpm exec supabase` runs it).
+
+```sh skip="starts the whole development setup"
+pnpm install
+pnpm prototype          # local Supabase (ports 554xx) and your code on http://localhost:3000
+pnpm prototype:reset    # wipe the local database and re-seed the demo
+pnpm prototype:stop     # stop local Supabase
+pnpm typecheck && pnpm lint && pnpm test
+pnpm --filter @ziffr/core test:db   # needs the local Supabase
+pnpm precheck           # the quick pull-request checks, before every push
+```
+
+To have Ziffr's own mail land in the local test inbox at http://127.0.0.1:55424, copy `.env.example` to `.env.local` and set `ZIFFR_SMTP_URL=smtp://127.0.0.1:55425` and `ZIFFR_MAIL_FROM`.
+
+[AGENTS.md](AGENTS.md) has the rules for coding agents, `docs/specs/` says what was built and why, `docs/adr/` holds the decisions, and [the threat model](docs/security/threat-model.md) says who may see what.
+
+The [developer stack](docker/README.md#a-developer-stack) is something else: it runs the released version of Ziffr, not your code.
+
+Never commit `.env.local` or any secret; ask in the issue if you need a key.

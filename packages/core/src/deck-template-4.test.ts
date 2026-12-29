@@ -54,13 +54,13 @@ describe("ziffr.deck-template/4", () => {
   it("needs a Pack that says it needs Ziffr 0.23", () => {
     // Without the audience, whose "any" asks for a later Ziffr of its own (spec 0140).
     const pack23 = Object.fromEntries(Object.entries(salesForecast).filter(([field]) => field !== "audience"));
-    const older = checkAll({ ...pack23, ziffr: ">=0.21" }, new Map(), "0.54.0");
+    const older = checkAll({ ...pack23, ziffr: ">=0.21" }, new Map(), "0.55.0");
     expect(older.ok ? [] : older.problems.map((p) => p.path)).toEqual(["ziffr"]);
-    expect(checkAll(salesForecast, new Map(), "0.54.0").ok).toBe(true);
+    expect(checkAll(salesForecast, new Map(), "0.55.0").ok).toBe(true);
   });
 
   const formats = () => {
-    const res = checkPack(JSON.stringify(salesForecast), "0.54.0");
+    const res = checkPack(JSON.stringify(salesForecast), "0.55.0");
     return res.ok ? res.pack.contents.decks?.map((d) => d.template.format) : res.problems;
   };
 

@@ -275,7 +275,7 @@ describe("the deck slides in a browser", () => {
   });
 
   it.runIf(FIRST)("scales to the width it is given and breaks the same lines", async () => {
-    const input = realistic("column", "paris");
+    const input = realistic("column", "oslo");
     const drawing = drawDeck(input, TYPES);
     const slide = drawing.slides[1]!;
     const rows = () => page.evaluate(() => [...document.querySelectorAll("[data-kind='text']")].map((el) => { const range = document.createRange(); range.selectNodeContents(el); return range.getClientRects().length; }));
@@ -318,7 +318,7 @@ describe("the deck slides in a browser", () => {
     mkdirSync(PICTURES!, { recursive: true });
     await page.setViewportSize({ width: 1280, height: 720 });
     for (const design of DESIGNS) {
-      for (const theme of ["ziffr-light", "paris", "tokyo", "oslo", "franklin", "print", "faint", "survey", "frontpage", "newsprint"]) {
+      for (const theme of ["ziffr-light", "ziffr-dark", "quiet", "oslo", "franklin", "print", "faint", "geologica", "frontpage", "newsprint"]) {
         const input = realistic(design, theme);
         const drawing = drawDeck(input, TYPES);
         for (const [i, slide] of drawing.slides.entries()) {
@@ -326,7 +326,7 @@ describe("the deck slides in a browser", () => {
           await page.locator("[data-canvas]").screenshot({ path: path.join(PICTURES!, `${design}_${theme}_${String(i + 1).padStart(2, "0")}_${slide.type}.png`) });
         }
       }
-      for (const theme of ["ziffr-light", "tokyo"]) {
+      for (const theme of ["ziffr-light", "ziffr-dark"]) {
         for (const [n, deck] of sampleDecks().entries()) {
           const input = realistic(design, theme, deck);
           const drawing = drawDeck(input, TYPES);

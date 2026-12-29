@@ -1,7 +1,7 @@
 <!-- part: Run your Workspace -->
 <!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/**, apps/web/src/app/server/** -->
 <!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
-# Installation settings
+# The Installation admin app
 
 Here you run one Ziffr for others: connect mail and chat apps, look after people and Workspaces, and keep it healthy. You need this if you are an **Installation Admin** of a Ziffr for a team, a club or a company; if someone else runs your Ziffr, skip this chapter.
 
@@ -13,8 +13,8 @@ A new Ziffr has no Installation Admin. Until it has one, it writes a **setup cod
 
 1. Sign in to Ziffr.
 2. Open `/installation`, for example `https://ziffr.example.com/installation`.
-3. Copy the setup code from the server log. With Docker, `docker compose logs app` shows it. If it has left the log, opening the page writes a new one.
-4. Enter it and choose **Claim**.
+3. Copy the setup code from the server log. With Docker, run `docker compose logs app` in the folder of your Ziffr stack (the one with `compose.yml`). If it has left the log, opening the page writes a new one.
+4. Enter it and choose **Claim**. Above the button, **Connect to the Marketplace** is switched on; it says what the server sends ([Marketplace](#marketplace)). Switch it off and nothing is sent; nothing is sent before this step is finished either.
 
 The code works once. After it, the page answers "not found" to everyone who is not an Installation Admin. After five wrong codes in an hour, wait an hour.
 
@@ -45,7 +45,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Configure | **Connections** | [Mail](#mail), [replies](#replies-by-email), [Telegram](#telegram), [Slack](#slack), [Teams](#microsoft-teams) |
 | Configure | **Messaging limits** | [Sending limits](#sending-limits) and [how long logs are kept](#how-long-logs-are-kept) |
 | Configure | [**Announcements**](#announcements) | Lines above every screen |
-| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback) |
+| Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback), [Updates](#updates) |
 | Configure | [**License**](#license) | Upload a License |
 | Security | **Administrators** | Add or remove Installation Admins |
 | Security | [**Second factor**](#second-factor) | Authenticator app and sessions |
@@ -56,13 +56,13 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 
 The [review queue for **Feedback**](#feedback) exists only in the central version (ziffr.net).
 
-**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health).
+**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health). With `ZIFFR_DOGFOOD_DASHBOARD_URL` set on the server, **Numbers** also links to your dogfood dashboard.
 
 Old links such as `/installation#mail` still work. With the phone block on, a phone says "This page needs a larger screen." on these pages.
 
 ### Start-up
 
-A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper, your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
+A checklist for the first days: Automation and its owner account, the two MCP servers, the n8n API key (with a link to where you make it; Ziffr never takes or stores it), connecting your assistant and the stack helper (with the command that adds the stack helper; a settings file the developer installer wrote is left as it is), your Workspace id with a copy button, the webhook address, the tunnel or domain, and a test call. Each step shows whether it is done where Ziffr can know that. No secret is shown. It lists only Workspaces you belong to.
 
 ### Settings set on the server
 
@@ -248,7 +248,7 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 **Give more days** sends the trial reminders again and restores the shortened end dates of the trial's Access Keys and View Links. Open invitations keep their own last day. An ended trial cannot be given days. The Workspace's Audit Log records it.
 
-**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. A closed Workspace is not deleted for being unused.
+**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. Owners get an email on closing and reopening. A closed Workspace is not deleted for being unused.
 
 ## Deletions
 
@@ -264,16 +264,32 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 The small switches below are on the same page.
 
+## Updates
+
+When a newer Ziffr is out, everyone who is signed in sees **Update available** at the bottom of the menu (on a phone, under **More**). It stays until the Installation is updated.
+
+- An Installation Admin sees the version that is out, the version that runs, the command to run on the computer where Ziffr is installed, and **What's new**. The **Overview** page shows the same.
+- Everyone else is asked to ask their administrator.
+- It never shows on View Links, on signed-out pages, in the demo or while presenting.
+
+To find out, the server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. If GitHub cannot be reached, nothing is shown.
+
+It is on unless you set **Updates**, **Check for updates** to **Never** (or the server variable `ZIFFR_UPDATE_CHECK=false`). Hosted ziffr.net has neither the notice nor the setting.
+
 ## Marketplace
 
-The **Marketplace** lists Starter Kits others made. It is off unless you turn it on; without it, Owners and Admins install Starter Kits from a file.
+The **Marketplace** lists Starter Kits others made. A server is connected to it unless you switch that off; without it, Owners and Admins get the Starter Kits that come with Ziffr or install one from a file.
 
-1. Under **Connection**, type `on`.
+1. Under **Connection**, choose **On** or **Off**.
 2. Leave **Marketplace address** empty for Ziffr's own, and save.
+
+The switch at set-up is the same setting. An Installation that was running before the connection became the default sees one notice on this page until it is answered; **Keep it on** records only that you saw it. To stay disconnected, set `ZIFFR_MARKETPLACE=off` before you upgrade.
+
+**The daily message.** While the connection is on and set-up is finished, the server sends the Marketplace one message a day with two things: the Count Number (a random number for this server) and the Ziffr version. The Count Number is made from the Installation ID in a way that cannot be traced back, so it is not linked to a License. The message holds no name, address, person, Workspace or count, and it is how Ziffr's maker learns how many servers run Ziffr. A demo and a test run send none. **What the Marketplace connection sends** on this page shows the Count Number, the last message sent, the last answer and the last failure. Switching the connection off stops it at once.
 
 "Working" means it is on and the address is accepted. An address starts with `https://`, has no user or `?` part and is never inside the server's network unless `ZIFFR_ALLOW_PRIVATE_MARKETPLACE=1`. With a licence for paid Starter Kits, the Marketplace page lists them under **Starter Kits** with a count.
 
-Only the server asks the Marketplace: for lists, a Starter Kit's file and, daily, newer versions. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
+Only the server asks the Marketplace: for lists, a Starter Kit's file, daily newer versions and the daily message. It sends a search, a kit's id and version, the list of installed Marketplace kits (not by Workspace) and Ziffr's version, and never a Workspace's or person's data. It also reads a kit's comments.
 
 **Anonymous counts** (on unless you set it to off) decides whether the server tells the Marketplace that a Starter Kit was installed, favourited or unfavourited: the kit's publisher and name and which of the three, with no person, Workspace, server identity or Ziffr version. Nothing is sent from the demo or a Practice Workspace, or while the connection is off. See [what the counts are](23-starter-kits.md#anonymous-counts). Every file must carry the Marketplace's signature and passes every check before anyone sees it.
 
@@ -573,10 +589,10 @@ You never see a Metric's name or value, a note, comment, dashboard or deck conte
 
 ## The Server section
 
-On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. You need a second-factor code from the last 8 hours.
+On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. The Workspace for Ziffr operations does not count: an administrator who has only that one chooses **New workspace** in the Workspace switcher first. You need a second-factor code from the last 8 hours.
 
 - **Status**: what runs on the server, disk space, the last backup and the Ziffr version. You can restart n8n here. Times in this section are shown in your Workspace's time zone.
-- **Connect**: add or replace the login of each system your automations read. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
+- **Connect**: add or replace the login of each system your automations read. Each system says **connected**, **refused** (a login is saved, but its last test was refused) or **not connected**. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.
 - **Logs**: what the services wrote, with secrets and addresses blacked out. Each look is recorded.
 - **Backups**: see them, start one, or ask for a restore.
 - **Updates and export**: choose when updates are installed, or ask for an export of your data.

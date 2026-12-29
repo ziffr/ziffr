@@ -11,6 +11,7 @@ import { handOverFields, isHandOverOrigin, newToken, readStatusKeyMessage } from
 import type { PackDraftStatus } from "@ziffr/core/pack-draft-status";
 import { checkDraftStatus, keepDraftStatusKey, prepareDraftHandOver } from "@/app/pack-draft-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { LONG_BUTTON, stepPath } from "../../../../draft-steps";
@@ -28,7 +29,8 @@ const ASK_TIMES = 230;
 const WITH_DETAILS: PackDraftStatus["state"][] = ["held", "refused", "waiting-for-release", "published"];
 
 /** The button of the tab a draft is handed over from, and what happened afterwards. */
-export function SendPack({ id }: { id: string }) {
+export function SendPack({ id, update = false }: { id: string; /** A version is listed already, so this one may say What's New. */ update?: boolean }) {
+  const [whatsNew, setWhatsNew] = useState("");
   // Whether the Marketplace takes a Hand-over from this address; known only in the browser.
   const sendable = useSyncExternalStore(never, () => isHandOverOrigin(window.location.origin), () => true);
   const [at, setAt] = useState<SendAt>("ready");
@@ -78,7 +80,7 @@ export function SendPack({ id }: { id: string }) {
     setUnasked(null);
     setAt("preparing");
     try {
-      const prepared = unwrap(await prepareDraftHandOver(id));
+      const prepared = unwrap(await prepareDraftHandOver(id, update ? whatsNew : undefined));
       // Closed while the file was prepared: posting now would open another window, whose answer nobody listens for.
       if (marketplaceWindow.closed) return setAt("ready");
       const fields = handOverFields(prepared.file, window.location.origin, prepared.nonce);
@@ -163,6 +165,13 @@ export function SendPack({ id }: { id: string }) {
       {problem && <p role="alert" className="font-medium text-destructive">{problem}</p>}
       {says.button ? (
         <div className="space-y-2">
+          {update && (
+            <div className="space-y-1">
+              <label htmlFor="whats-new" className="block font-medium">What’s new in this version (optional)</label>
+              <Textarea id="whats-new" value={whatsNew} onChange={(e) => setWhatsNew(e.target.value)} maxLength={500} rows={3} disabled={at === "preparing"} className="text-base md:text-sm" />
+              <p className="text-muted-foreground">A short note helps people decide to update. They see it before they accept. Plain text, no web addresses. A version with a note needs Ziffr 0.56 or later.</p>
+            </div>
+          )}
           <Button onClick={send} disabled={at === "preparing"} className={LONG_BUTTON}>{at === "preparing" ? "Preparing the file" : again ? "Open the Marketplace window again" : "Open the Marketplace window"}</Button>
           <p className="text-muted-foreground">No window appeared? Your browser may have blocked it. Allow pop-ups for this site, then press the button again.</p>
         </div>

@@ -96,6 +96,7 @@ const CASES: Record<string, Case> = {
   "auth-actions:sendSignInLink": { outside: "signing in, not the demo Workspace" },
   "auth-actions:verifySignInCode": { outside: "signing in, not the demo Workspace" },
   "auth-actions:signInWith": { outside: "signing in, not the demo Workspace" },
+  "auth-actions:signInAgainForClosed": { outside: "signs the Owner out to sign in again before the download of a closed Workspace; the demo is never closed" },
   "auth-actions:signInAgainForExport": { outside: "signs the Owner out to sign in again before a Workspace Export; the demo cannot be exported" },
   "person-move-actions:previewPersonMoveAction": { outside: "checks a Person Move file of the signed-in person; the demo has no account of its own and refuses" },
   "person-move-actions:importPersonMoveAction": { outside: "reads a Person Move file into the signed-in person's account; the demo has no account of its own and refuses" },
@@ -146,6 +147,7 @@ const CASES: Record<string, Case> = {
   "use-pack/actions:savePackNumbers": { outside: "sets targets in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:sendPackNumber": { outside: "records the first number of an Owner after a set-up; the core refuses a demo actor; switched off" },
   "use-pack/actions:checkPackStart": { outside: "reads what a guided Pack set-up would make; the core refuses a demo actor; switched off" },
+  "use-pack/actions:setUpHierarchies": { outside: "makes a Starter Kit's Hierarchies in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "use-pack/actions:takePackStartStep": { outside: "sets a Pack up in a Workspace of one's own; the core refuses a demo actor; switched off" },
   "r/recipient-actions:askForLink": { outside: "a Recipient of a real Owner asks for a sign-in link; the demo has none and the core finds no invitation" },
   "r/recipient-actions:redeemLink": { outside: "a Recipient of a real Owner signs in; the demo has none" },
@@ -359,6 +361,8 @@ const CASES: Record<string, Case> = {
   "server/actions:askCall": { outside: "the server the Installation runs on, not the demo Workspace" },
   "installation-license-actions:uploadLicense": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:claimInstallation": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:noteMarketplaceNotice": { outside: "the Installation, not the demo Workspace" },
+  "installation-actions:setMarketplaceConnection": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:startSecondFactor": { outside: "the Installation, not the demo Workspace" },
   "second-factor-actions:giveSecondFactorCode": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:addInstallationAdmin": { outside: "the Installation, not the demo Workspace" },
@@ -475,10 +479,10 @@ const CASES: Record<string, Case> = {
   "pack-actions:searchPacks": { blocked: () => ["saas"] },
   "pack-actions:offerDashboardPacks": { blocked: () => [] },
   "pack-actions:drawMarketplacePacks": { blocked: () => [[{ packId: "ziffr/saas-metrics", version: "1.0.0" }]] },
-  "pack-actions:readFromMarketplace": { blocked: () => ["ziffr/saas-metrics", "1.0.0"] },
   "pack-actions:readKitComments": { blocked: () => ["ziffr/saas-metrics", 1] },
   "pack-actions:installSolutionFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", {}] },
   "pack-actions:installFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true }] },
+  "pack-actions:addLookedAtFromTheMarketplace": { nothing: "the Marketplace connection is off here, so nothing is fetched to install", blocked: () => ["ziffr/saas-metrics", "1.0.0", { assistantTexts: true, fileMark: "0".repeat(64) }] },
   "pack-actions:readMarketplaceUpdatePlan": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0"] },
   "pack-actions:updateFromTheMarketplace": { nothing: "the demo has no Pack installed to update", blocked: () => [1, "1.0.0", { assistantTexts: true }] },
   "pack-actions:readIncludedPackFile": { blocked: () => ["ziffr/sales"] },
@@ -692,7 +696,7 @@ const CASES: Record<string, Case> = {
   "theme-actions:saveTheme": { open: (i) => [i.theme, "Renamed theme", i.themeTokens, i.themeSlides] },
   "theme-actions:saveThemeLogo": { open: (i) => [i.theme, null, null] },
   "theme-actions:duplicateTheme": { open: (i) => [i.theme] },
-  "theme-actions:addStandardTheme": { open: () => ["tokyo"] },
+  "theme-actions:addStandardTheme": { open: () => ["oslo"] },
   "theme-actions:newTheme": { open: () => [] },
   "theme-actions:importTheme": { blocked: () => [JSON.stringify(themeToFile("Our look", STANDARD_THEMES[0].tokens, STANDARD_THEMES[0].slides))] },
   "theme-actions:themeLogoSource": { reads: (i) => [i.theme] },
@@ -900,7 +904,7 @@ describe("with the setting in effect, a visit", () => {
     await ok("theme-actions:saveThemeLogo", theme, null, null);
     await ok("theme-actions:setDashboardTheme", dash, theme);
     await ok("theme-actions:setDashboardFontSet", dash, "editorial");
-    await ok("theme-actions:addStandardTheme", "tokyo");
+    await ok("theme-actions:addStandardTheme", "oslo");
     await ok("theme-actions:newTheme");
     await ok("theme-actions:deleteTheme", theme);
     await ok("canvas-actions:removeWidget", await demoLatestId("widgets", { dashboard_id: dash }));

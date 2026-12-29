@@ -2,7 +2,7 @@
 // nothing else, opened without an opener. The Marketplace's window may navigate only this tab. It keeps the app's
 // referrer policy (strict-origin-when-cross-origin), so the form's Origin header is this Installation's, and the app
 // sets no Content-Security-Policy form-action that would have to name the Marketplace.
-import { packPublishing, PACK_PUBLISH_OFF } from "@ziffr/core/pack-draft-publish";
+import { packPublishing, packWasPublished, PACK_PUBLISH_OFF } from "@ziffr/core/pack-draft-publish";
 import { readPackDraft } from "@ziffr/core/pack-drafts";
 import { draftViewer, DraftFrame, DraftRefused, readOrSay } from "../../frame";
 import { SendPack } from "./send-pack";
@@ -16,7 +16,7 @@ export default async function PackDraftSendPage({ params }: { params: Promise<{ 
   const publishing = await packPublishing(actor);
   return (
     <DraftFrame id={draft.id} name="Publish to the Marketplace" step={5} says={SAYS} stay>
-      {publishing === "on" ? <SendPack id={draft.id} /> : <p className="text-sm">{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out." : PACK_PUBLISH_OFF}</p>}
+      {publishing === "on" ? <SendPack id={draft.id} update={await packWasPublished(actor, draft.id)} /> : <p className="text-sm">{publishing === "practice" ? "This is a Nordwind Workspace, which sends nothing out." : PACK_PUBLISH_OFF}</p>}
     </DraftFrame>
   );
 }

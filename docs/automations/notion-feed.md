@@ -6,7 +6,7 @@ It is an [Automation Template](../../GLOSSARY.md): a file you import into your o
 
 <!-- tried:start n8n/notion (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
-Not yet tried against a real account. It is tested against recorded answers only.
+An earlier version was tried on 2026-12-28 against a Notion test account, through n8n into a test Ziffr (next.ziffr.net). This version has not been. The whole flow ran: it read from the source and sent to Ziffr.
 
 <!-- tried:end -->
 
@@ -51,7 +51,7 @@ On the first run, watch for:
 - The run ends green and **Send to Ziffr** shows one result for each figure.
 - In Ziffr each Metric shows its value, with the source "Feed".
 - An answer 401 means the Feed Key is wrong, ended or revoked. An answer `not_found` or `source` means the Feed is not a Submitter of that Metric: check **Who submits**.
-- Running it again is safe: the same figures go out with the same key, so nothing is counted twice.
+- Running it again is safe: the same figures are not recorded a second time, so nothing is counted twice.
 - An error saying the database cannot be found means it is not shared with the integration yet.
 
 <!-- steps:end -->

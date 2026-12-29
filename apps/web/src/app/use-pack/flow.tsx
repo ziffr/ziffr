@@ -6,6 +6,7 @@
 // runs the same screens and writes nothing: it takes no step, keeps no answer and leaves the page's address and history
 // alone. Someone who saw the preview on the way (`?from=`) starts at the first question; from First Steps the ways back
 // and on lead there. `from` only picks among fixed screens. It decides nothing: the server checks every answer again.
+import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -30,7 +31,7 @@ import type { StepActions } from "./next-steps";
 import { dropDraft, keepDraft, loadDraft } from "./draft";
 import { LinesScreen } from "./lines";
 import { NumbersScreen, type Unit } from "./numbers";
-import { PreviewScreen } from "./preview";
+import { PreviewScreen, type AddConfirmed } from "./preview";
 import { ProvidersScreen } from "./providers";
 import { SettingUp } from "./run";
 import { SourceScreen } from "./source";
@@ -53,6 +54,10 @@ export type PackFlowData = {
 
 /** What the screens can ask the server to do. */
 export type PackFlowActions = {
+  /** Adds a Pack that is not installed yet and has nothing to set up. */
+  add?: (confirmed: AddConfirmed) => Promise<void>;
+  /** Makes the Hierarchies of an installed Pack that has nothing else to set up. */
+  setUpHierarchies?: (installId: number) => Promise<void>;
   /** What the answers would make, without writing anything. */
   check: (choices: StartChoices) => Promise<StartPlan | ActionError>;
   /** One step of the set-up. A try never takes one. */
@@ -238,7 +243,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":
-        return <PreviewScreen step={preview} view={data.view} drawing={data.drawing} drawn={preview.draws?.kind === "dashboard" ? preview.draws.key : undefined} viewer={data.viewer} numberStyle={numberStyle} blocked={options.blocked} unfinished={options.unfinished?.made ?? null} onUse={next} exit={tryOut?.onClose ?? home} />;
+        return <PreviewScreen button={ONE_BUTTON_PACKS[options.pack.id]?.button} step={preview} view={data.view} drawing={data.drawing} drawn={preview.draws?.kind === "dashboard" ? preview.draws.key : undefined} viewer={data.viewer} numberStyle={numberStyle} blocked={options.blocked} limitHelp={options.limitHelp} unfinished={options.unfinished?.made ?? null} onUse={next} hierarchies={options.hierarchies} setUp={options.pack.installId !== null && actions.setUpHierarchies ? () => actions.setUpHierarchies!(options.pack.installId!) : undefined} add={options.pack.installId === null && actions.add ? { confirms: options, run: (c) => actions.add!(lookedAt ? { ...c, fileMark: lookedAt } : c) } : undefined} exit={tryOut?.onClose ?? home} />;
       case "lines": return <LinesScreen key={keys[at]} step={step} {...shared} {...everyone} />;
       case "who": return <WhoScreen key={keys[at]} step={step} {...shared} {...everyone} />;
       case "providers": return <ProvidersScreen step={step} {...shared} {...everyone} />;

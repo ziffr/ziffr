@@ -1,7 +1,7 @@
 #!/bin/sh
 # Ziffr's installer (spec 0015, docker/README.md): asks for a folder, the domain and the mail server, downloads
-# Ziffr's compose.yml into the folder, writes .env next to it and starts Ziffr. It downloads nothing else and runs
-# nothing else it downloads. Run it again in the same folder and it keeps the .env there.
+# Ziffr's compose.yml and update.sh into the folder, writes .env next to it and starts Ziffr. It downloads nothing else and
+# runs nothing else it downloads. Run it again in the same folder and it keeps the .env there.
 #
 #   curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | sh
 #
@@ -15,10 +15,42 @@ set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
 ZIFFR_VERSION=0.0.0-dev
-COMPOSE_URL="${ZIFFR_COMPOSE_URL:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}/compose.yml}"
+# The public key of Ziffr's releases, written here by the same step; empty while releases are not signed.
+ZIFFR_RELEASE_KEY=""
+# Where this version's files and its signed release.json are; the developer stack passes its own.
+RELEASE_BASE="${ZIFFR_RELEASE_BASE:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}}"
+COMPOSE_URL="${ZIFFR_COMPOSE_URL:-$RELEASE_BASE/compose.yml}"
+UPDATE_URL="${ZIFFR_UPDATE_URL:-$RELEASE_BASE/update.sh}"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr installer: %s\n' "$*" >&2; exit 1; }
+
+# --- Signed releases ----------------------------------------------------------------------------------------------------
+# With ZIFFR_RELEASE_KEY set, what is downloaded must be what the release's signed release.json names. The same functions are
+# in install.sh, dev-stack.sh and update.sh.
+checking() { [ -n "$ZIFFR_RELEASE_KEY" ] && [ -z "${ZIFFR_SKIP_VERIFY:-}" ]; }
+# Puts the release.json of release $3, from the address $1, into folder $2 once its signature is good. Says why not.
+signed_release() {
+  [ -n "$ZIFFR_RELEASE_KEY" ] || return 0
+  if ! checking; then echo "WARNING: ZIFFR_SKIP_VERIFY is set, so the downloads of Ziffr $3 are not checked." >&2; return 0; fi
+  command -v ssh-keygen > /dev/null 2>&1 ||
+    { echo "ssh-keygen (OpenSSH 8.2 or newer) is needed to check the downloads. Install it, or set ZIFFR_SKIP_VERIFY=1 to go without the check." >&2; return 1; }
+  printf 'ziffr-release %s\n' "$ZIFFR_RELEASE_KEY" > "$2/release-signers"
+  { curl -fsSL "$1/release.json" -o "$2/release.json" && curl -fsSL "$1/release.json.sig" -o "$2/release.json.sig"; } ||
+    { echo "Could not download the signed release.json of Ziffr $3." >&2; return 1; }
+  ssh-keygen -Y verify -f "$2/release-signers" -I ziffr-release -n ziffr-release -s "$2/release.json.sig" < "$2/release.json" > /dev/null 2>&1 ||
+    { echo "The signature of Ziffr $3 is not Ziffr's (or ssh-keygen is older than OpenSSH 8.2), so nothing of it is used." >&2; return 1; }
+  grep -qx "  \"version\": \"$3\"," "$2/release.json" ||
+    { echo "The signed release.json is not that of Ziffr $3, so nothing of it is used." >&2; return 1; }
+}
+# True when file $3 is the file $2 of the release whose release.json is in folder $1.
+checked() {
+  checking || return 0
+  want=$(sed -n "s/^    \"$2\": \"\([0-9a-f]\{64\}\)\",\{0,1\}\$/\1/p" "$1/release.json")
+  got=$(if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$3"; else shasum -a 256 < "$3"; fi)
+  [ -n "$want" ] && [ "${got%% *}" = "$want" ] ||
+    { echo "$2 is not the file Ziffr's signed release names, so it is not used." >&2; return 1; }
+}
 
 # Asks on the terminal even when this script itself arrives on standard input (curl … | sh).
 ask() { # question default -> answer
@@ -104,7 +136,7 @@ mkdir -p "$dir"
 cd "$dir"
 
 if [ -f .env ]; then
-  say "Keeping the settings in $(pwd)/.env."
+  [ -n "${ZIFFR_DEV_STACK:-}" ] || say "Keeping the settings in $(pwd)/.env."
 else
   domain=$(ask "Domain, pointed at this machine (empty for http://localhost)" "${ZIFFR_DOMAIN:-}")
   case "$domain" in
@@ -147,11 +179,16 @@ else
   esac
   automation=""
   automation_domain=""
+  say "Automation is n8n. n8n is not part of Ziffr: another company makes it, and Ziffr sets it up for your convenience."
+  say "You use it under n8n's own terms, and following them is your responsibility. It is free for your own organisation's"
+  say "internal use and for personal, non-commercial use; you may not sell it or offer it to others as a service."
+  say "n8n can change its terms at any time. Check the current ones, and that your use complies:"
+  say "  https://docs.n8n.io/sustainable-use-license/"
   case "$(ask "Also run Automation, to build flows that send values to Ziffr and receive its events? (y/N)" "${ZIFFR_AUTOMATION:-n}")" in
     y | Y | yes | 1) automation=1 ;;
   esac
   if [ -n "$automation" ]; then
-    say "Automation runs on n8n, under n8n's own licence (the Sustainable Use License): you run it for your own organisation."
+    say "You chose Automation: you run n8n under its Sustainable Use License."
     if [ -n "$domain" ]; then
       automation_domain=$(ask "Name for Automation, also pointed at this machine" "${ZIFFR_AUTOMATION_DOMAIN:-automation.${domain}}")
       case "$automation_domain" in
@@ -195,14 +232,37 @@ else
   say "Wrote $(pwd)/.env."
 fi
 
+signed=$(mktemp -d)
+signed_release "$RELEASE_BASE" "$signed" "$ZIFFR_VERSION" || fail "Ziffr was not installed."
 curl -fsSL "$COMPOSE_URL" -o compose.yml.download || fail "Could not download ${COMPOSE_URL}."
+# An address you chose yourself is yours to vouch for.
+if [ "$COMPOSE_URL" = "$RELEASE_BASE/compose.yml" ]; then
+  checked "$signed" compose.yml compose.yml.download || { rm -rf compose.yml.download "$signed"; fail "Ziffr was not installed."; }
+elif checking; then
+  say "compose.yml comes from ZIFFR_COMPOSE_URL, so its signature is not checked."
+fi
 mv compose.yml.download compose.yml
-say "Wrote $(pwd)/compose.yml."
+[ -n "${ZIFFR_DEV_STACK:-}" ] || say "Wrote $(pwd)/compose.yml."
+
+# The script that updates this Installation later (docker/README.md, "Upgrading"). A source checkout has no release to
+# take it from; a failed download does not stop the install.
+if [ "$ZIFFR_VERSION" != 0.0.0-dev ] || [ -n "${ZIFFR_UPDATE_URL:-}" ]; then
+  if curl -fsSL "$UPDATE_URL" -o update.sh.download; then
+    [ "$UPDATE_URL" != "$RELEASE_BASE/update.sh" ] || checked "$signed" update.sh update.sh.download ||
+      { rm -rf update.sh.download "$signed"; fail "Ziffr was not started."; }
+    mv update.sh.download update.sh
+  else
+    rm -f update.sh.download
+    say "Could not download update.sh; docker/README.md, \"Upgrading\", says how to get it."
+  fi
+fi
+
+rm -rf "$signed"
 
 # Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
 # standard input, never as an argument.
 if [ -n "$automation_password" ]; then
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' compose.yml)
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\(@sha256:[0-9a-f]*\)\{0,1\}\) *$|\1|p' compose.yml)
   [ -n "$image" ] || fail "compose.yml names no n8n image."
   hash=$(printf '%s' "$automation_password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not prepare the Automation owner account."
   {
@@ -234,14 +294,18 @@ fi
 url=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_SITE_URL"' 2> /dev/null || true)
 say ""
 say "Ziffr is running at ${url:-http://localhost}."
-say "Sign in with your email address; the first workspace you create is yours."
-if ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
+# dev-stack.sh gives its own steps, in one order.
+[ -n "${ZIFFR_DEV_STACK:-}" ] || say "Sign in with your email address; the first workspace you create is yours."
+if [ -z "${ZIFFR_DEV_STACK:-}" ] && ! grep -q '^ZIFFR_SMTP_URL=.' .env; then
   # Asked of Compose: ZIFFR_MAIL_PORT may come from the settings file or from the shell.
   mail=$(docker compose port mail 8025 2> /dev/null || true)
   mail=${mail##*:}
   say "No mail server is set: sign-in links land in Mailpit, at http://localhost:${mail:-8025} on this machine."
 fi
-if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
+if [ -n "${ZIFFR_DEV_STACK:-}" ]; then
+  # dev-stack.sh gives the addresses and what is left; n8n's licence is still said.
+  say "Automation runs on n8n, under n8n's own licence."
+elif grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   flows=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_URL"' 2> /dev/null || true)
   say ""
   say "Automation (it runs on n8n, under n8n's licence) is at ${flows:-http://localhost:5678}."
@@ -256,16 +320,31 @@ if grep -q '^COMPOSE_PROFILES=.*automation' .env; then
   else
     say "First step: open it on this machine (from elsewhere over an SSH tunnel) and create the owner account."
   fi
-  # dev-stack.sh does these steps itself and says what is left.
-  if [ -z "${ZIFFR_DEV_STACK:-}" ]; then
+  say ""
+  say "To let your assistant build automations (optional), after that first step:"
+  say "  1. In Automation, open Settings, then n8n API, and create a key with an end date (for example 30 days)."
+  say "  2. Put the key only into your assistant's settings on your own computer: never into a chat, a repository or Ziffr."
+  say "  3. Know what you give away: the key is full control of this n8n, its stored sign-ins included in what it can run."
+  say "     Delete it on the same page to take it back."
+  grep -q '^ZIFFR_AUTOMATION_MCP=on' .env || say "  n8n's MCP server is off: add ZIFFR_AUTOMATION_MCP=on to .env and run docker compose up -d."
+  say "  How to connect it, and what it can then do: docker/README.md, \"Let your assistant build automations\"."
+fi
+docs="Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"
+if [ -n "${ZIFFR_DEV_STACK:-}" ]; then say "$docs"; else say "Settings: $(pwd)/.env. $docs"; fi
+
+# The newest released Ziffr as "1.2.3", or nothing when it cannot be asked. One request to GitHub, nothing sent with it.
+latest_release() {
+  { curl -s -I -m 3 -o /dev/null -w '%{redirect_url}' https://github.com/ziffr/ziffr/releases/latest 2> /dev/null || true; } \
+    | sed -n 's|^https://github\.com/ziffr/ziffr/releases/tag/v\([0-9]\{1,4\}\.[0-9]\{1,4\}\.[0-9]\{1,4\}\)$|\1|p'
+}
+# True when release $1 is newer than release $2.
+newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
+# Says when there is a newer Ziffr than this installer brings. Silent offline, with ZIFFR_UPDATE_CHECK=false, and in a
+# developer stack, whose own script says it.
+if [ "$ZIFFR_VERSION" != 0.0.0-dev ] && [ -z "${ZIFFR_DEV_STACK:-}" ] && ! grep -qE '^ZIFFR_UPDATE_CHECK=.?false' .env; then
+  latest=$(latest_release)
+  if [ -n "$latest" ] && newer "$latest" "$ZIFFR_VERSION"; then
     say ""
-    say "To let your assistant build automations (optional), after that first step:"
-    say "  1. In Automation, open Settings, then n8n API, and create a key with an end date (for example 30 days)."
-    say "  2. Put the key only into your assistant's settings on your own computer: never into a chat, a repository or Ziffr."
-    say "  3. Know what you give away: the key is full control of this n8n, its stored sign-ins included in what it can run."
-    say "     Delete it on the same page to take it back."
-    grep -q '^ZIFFR_AUTOMATION_MCP=on' .env || say "  n8n's MCP server is off: add ZIFFR_AUTOMATION_MCP=on to .env and run docker compose up -d."
-    say "  How to connect it, and what it can then do: docker/README.md, \"Let your assistant build automations\"."
+    say "Ziffr $latest is available (you have $ZIFFR_VERSION). To update, run here: sh update.sh"
   fi
 fi
-say "Settings: $(pwd)/.env. Upgrades and backups: https://github.com/ziffr/ziffr/blob/v${ZIFFR_VERSION}/docker/README.md"

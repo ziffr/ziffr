@@ -106,7 +106,7 @@ Ziffr's own Starter Kits, in [`packs/`](../../packs/README.md), are complete exa
 | `listing` | `homepage` and `support`, `https` addresses. | 200 characters each |
 | `contents` | The items, by kind: `metrics`, `dashboards`, `views`, `analyses`, `themes`, `decks`, `workflows` and, in `/4`, `widgets`. At least one item. Required. | 200 items, 50 of a kind |
 
-The optional fields `tags`, `madeFor`, `audience`, `logo` and `feeds` have their own sections below.
+The optional fields `whatsNew`, `tags`, `madeFor`, `audience`, `logo` and `feeds` have their own sections below.
 
 An older Ziffr says "needs Ziffr 0.12 or later" and installs nothing. A build that is not a release (a development app, the image of `main`, one you built yourself) takes any minimum of its major version, since it is newer than the releases.
 
@@ -246,6 +246,17 @@ A Starter Kit may carry Starter Kit Tags, words people can find it by, with an o
 ```
 
 Give 1 to 5, each 2 to 24 characters: letters of any language, digits, spaces and hyphens, with a letter or digit first and last and no two spaces in a row. None may repeat another, whatever its capitals. An older Ziffr refuses the field as unknown, so a Starter Kit with tags states a `ziffr` minimum of 0.22 or later. Starter Kit Tags are not the Tags a Workspace puts on its Metrics.
+
+## What's new
+
+A version may say what changed in it, with an optional `whatsNew`, in every format:
+
+```json
+"ziffr": ">=0.56",
+"whatsNew": "Adds weekly churn and a second Dashboard."
+```
+
+It is plain text on one line of at most 500 characters, without markup or web addresses, and needs a `ziffr` minimum of 0.56 or later. Ziffr shows it before an update is accepted. When you publish an update from a draft, you type it on the last step and Ziffr writes both fields; a `whatsNew` the draft's file already carries is dropped, so an old note is never sent again. A Starter Kit made from a Workspace has none.
 
 ## Made for
 
@@ -657,6 +668,7 @@ Ziffr checks a Starter Kit in full on its server before it shows or installs any
 - a Rating Metric;
 - more than 10 `feeds`, a template named twice, or `fills` naming a Derived Metric;
 - `tags` that are more than 5, too short or long, with other characters, the same twice or without a `ziffr` minimum of 0.22;
+- a `whatsNew` with markup or a web address, over 500 characters or without a `ziffr` minimum of 0.56;
 - a `madeFor` with anything but `desktop` and `phone`, one twice, none at all or without a `ziffr` minimum of 0.22;
 - an `audience` with a key outside Ziffr's lists, a key twice, an empty part, a part Ziffr does not know or no `ziffr` minimum beside it;
 - a field Ziffr does not know, or one given twice. A field called `__proto__` is read as an unknown field, never as anything else;
@@ -762,7 +774,7 @@ A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a 
 
 ## Publishing
 
-Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, apart from registered partners ([From your developer stack to a Starter Kit](#from-your-developer-stack-to-a-starter-kit)). To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
+Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
 
 ## Related
 

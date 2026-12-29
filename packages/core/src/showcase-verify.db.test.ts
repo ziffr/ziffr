@@ -62,6 +62,14 @@ describe("Showcase verify", () => {
     expect(await snapshot()).toBe(before);
   });
 
+  it("runs `showcase verify` through the command: exit 0 and every line of the report", async () => {
+    const email = `${admin.personId}@example.invalid`;
+    await must(db().from("profiles").update({ email }).eq("id", admin.personId));
+    const cmd = await runRunner(["verify", folder, "--as", email, "--id", ID, "--today", "2026-12-09"]);
+    expect(cmd.out.at(-1)).toBe("The live Showcase equals the file.");
+    expect(cmd.code).toBe(0);
+  });
+
   it("refuses unless the switch is on and for anyone but an Installation Admin", async () => {
     await expect(verifyShowcase({ personId: "t-nobody" }, ID, file, ctx)).rejects.toThrow(/Installation Admins/);
     await must(db().from("installation_settings").upsert({ name: "ZIFFR_SHOWCASES", value: "false" }));

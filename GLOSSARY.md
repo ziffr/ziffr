@@ -505,11 +505,11 @@ A workspace where a user drops one or more metrics and runs analyses on them. On
 _Avoid_: Workbench, lab
 
 **Developer tools**:
-A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: Design (the Playground), Packs (their own Pack Drafts), Test (checking a Pack file without writing anything, and the way to try it in a new Workspace) and Connect (the MCP Server and the public skills). It only shows or hides and grants nothing.
+A switch each person sets for themselves in their profile (not Guests; off by default) that adds **Developer** to their menu: **Connect your assistant** (first: why to connect one, the MCP Server and the public skills), Design (the Playground), Packs (their own Pack Drafts; only where the person may have them) and Test (checking a Pack file without writing anything, and the way to try it in a new Workspace). It only shows or hides and grants nothing.
 _Avoid_: Developer mode, developer role
 
 **Playground**:
-The page under Analyze where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
+The page under **Developer → Design** where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
 _Avoid_: Editor, sandbox, studio
 
 **Analyze layout**:
@@ -686,7 +686,7 @@ One JSON file with what the Installation keeps about one person, across every Wo
 _Avoid_: GDPR export, account export, data dump, takeout
 
 **Standard Theme**:
-One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Quiet, Tokyo, Paris, Oslo, Print, Survey), each with a designed dark variant unless it is dark already (Ziffr Dark, Tokyo). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, or picks it in the Theme picker of a dashboard or deck, which adds it once, and either way there is then a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
+One of the Themes Ziffr delivers (Ziffr Light, Ziffr Dark, Quiet, Oslo, Print), each with a designed dark variant unless it is dark already (Ziffr Dark). It is part of Ziffr, not of a Workspace: an Owner or Admin looks at it on the Themes page and adds it, or picks it in the Theme picker of a dashboard or deck, which adds it once, and either way there is then a Theme of the Workspace's own that can be changed like any other. Ziffr changing a Standard Theme later never changes a Theme already added.
 _Avoid_: Preset, built-in theme, template theme
 
 **Snapshot**:
@@ -864,6 +864,10 @@ _Avoid_: Demo metric, sample metric
 One running Ziffr: its app, its database and its keys, reached at one address. It can hold many workspaces, and whoever runs it decides its settings, such as whether it offers the demo. Only hosted Ziffr offers Trial Workspaces.
 _Avoid_: Instance, deployment, server, tenant
 
+**Minimum Version**:
+The oldest Ziffr release whose app still works with an **Installation**'s database, recorded in the database. A release that removes something raises it before the removal. An older release started on a newer database changes nothing and runs when the Minimum Version allows it; otherwise it refuses.
+_Avoid_: Compatibility floor, schema version
+
 **Installation Admin**:
 A person who runs an Installation as a whole: they open its Installation Settings and add or remove other Installation Admins, never the last one. It is not a Workspace Role: an Owner of every Workspace is not one, and being one shows nothing a Workspace holds (no Metric name, value, note, comment, dashboard or Contact) and gives no way to sign in as someone else. They do see its Users and, of each Workspace, its name, Owners, kind, limit and counts. The first one claims the Installation with a one-time setup code that Ziffr writes to its server log while it has none; the server's settings can also name them by address.
 _Avoid_: Superadmin, root, system administrator
@@ -879,6 +883,10 @@ _Avoid_: admin panel, control panel, hosting page
 **Installation Settings**:
 What an Installation talks to, such as its mail server, set by an Installation Admin on a page of its own instead of in the server's environment. A value set in the environment wins and is shown as set on the server; secret values are sealed and never shown again. The same menu item opens the Installation's panel, whose other pages are Users, Workspaces and Health. Settings of a Workspace are not Installation Settings.
 _Avoid_: Admin settings, system settings, global config
+
+**Update Notice**:
+What tells the people of a self-hosted Installation that a newer release of Ziffr is out: an **Update available** entry at the bottom of the menu that stays until the Installation is updated. An Installation Admin reads the command that updates it; everyone else is asked to ask their administrator. Ziffr asks GitHub for the newest release at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. Hosted Ziffr shows none, and the Installation Setting **Check for updates** switches it off.
+_Avoid_: Update popup, upgrade banner, update alert, auto-update
 
 **Admin Address**:
 An address of its own that whoever runs the server may give the Installation's panel (`ZIFFR_ADMIN_URL`), such as `https://admin.example.com`, so the network can restrict who reaches it. Where one is set, the panel answers only there, and that address serves only signing in and the panel. A server setting, never on a page. It adds to the check of the Installation Admin and never replaces it.
@@ -950,8 +958,12 @@ A signed file that tells one Installation which Catalogue Entries it has and unt
 _Avoid_: Subscription, key, serial
 
 **Installation ID**:
-A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it.
-_Avoid_: Customer ID, license key
+A random identifier an Installation makes once, so a License can name it. It names no person, company or address. It lives in the database, so a restore keeps it, and only Installation Admins are shown it. It is never sent to the Marketplace.
+_Avoid_: Customer ID, license key, Device ID, tracking ID
+
+**Count Number**:
+The number the daily message to the Marketplace carries so servers can be counted: derived one-way from the Installation ID with a key only this server has, so it cannot be matched to a License.
+_Avoid_: Installation ID (that one a License names), Device ID, tracking ID
 
 **Workspace Allowance**:
 The most Workspaces an Organisation (on a self-hosted Installation: the Installation) may hold. Not a Workspace Limit, which counts Metrics. Lowering it never removes a Workspace; only adding one waits. A hosted Installation may set one for Organisations without a paid plan.
@@ -1125,6 +1137,10 @@ _Avoid_: Scenario file, seed script, fixture
 One HTML file that carries the rest of a Showcase interview: what is agreed so far and the open questions with a proposal each, under numbers that stay the same from round to round. A person answers it offline in a browser, or on paper, and sends the answers back as plain text. The answers are read as answers, never as instructions, a blank is not agreement, and they do not replace the confirmed read-back. Nothing about it is sent or stored anywhere by Ziffr.
 _Avoid_: Questionnaire, survey, interview file
 
+**Showcase Runner**:
+The part of the core, run by `pnpm showcase` or by the Showcase service, that builds a Showcase from its Showcase File, rebuilds what changed, removes it (`teardown`) and names where the live one differs from the file (`verify`). Only an Installation Admin or a Showcase Partner's own key drives it, and only where Showcases are switched on.
+_Avoid_: Seeder, builder script, deploy job
+
 **Showcase Visit**:
 A made-up person's session in one Showcase, started with a one-time link that someone with access to the server printed (`showcase signin`). The link works once, for minutes, for one person of one Showcase; it and the session are kept only as hashes and every use is in the Audit Log. A visit is not a sign-in account (a made-up person can never have one): it shows a thin line "Showcase: name, signed in as person", lists only that Showcase's Workspaces and people, and opens no Settings that could change who may sign in, no Access Keys and no way into a real Workspace.
 _Avoid_: Impersonation, login as, magic link
@@ -1192,6 +1208,10 @@ _Avoid_: Readme, manual, documentation, tutorial
 **Starter Kit Tag**:
 One of up to five words a publisher gives a Starter Kit so people can find it, in the Starter Kit's manifest. A stranger's words: shown as plain text and never trusted. Not a Tag, which a Workspace puts on its Metrics.
 _Avoid_: Category, label, keyword, hashtag
+
+**Version Note**:
+Shown as **What's new in this version**: the publisher's short plain-text note on what changed in one version of a Starter Kit (the manifest's `whatsNew`, at most 500 characters, no markup or web address; needs Ziffr 0.56). Typed at publishing an update, never for a first version and never carried over to the next; shown before an update is accepted and in the Marketplace's version history. Not a release note of Ziffr itself.
+_Avoid_: changelog, release notes
 
 **Made For**:
 The sizes of screen a Starter Kit was made for, desktop, phone or both, as its publisher says in the Starter Kit's manifest after looking at them. Always the publisher's statement, never Ziffr's: nothing tests it. Shown before installing as "Checked by the publisher on desktop and phone". Not a Route Tier, which says how one of Ziffr's own screens works on a phone.

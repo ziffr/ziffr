@@ -1,17 +1,20 @@
 // Hierarchies in a Starter Kit against the database (spec 0131; GLOSSARY: Hierarchy, Pack): names and settings go into an
 // exported kit and a draft, Set up makes them for the acting person alone, and a server without ee/ leaves them out.
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { createDashboard, placeWidget } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
-import { unregisterHierarchyKit } from "@ziffr/core/hierarchy-kit-hook";
+import { registerHierarchyKit, unregisterHierarchyKit } from "@ziffr/core/hierarchy-kit-hook";
 import { addToPackDraft, createPackDraftFromWorkspace, packDraftItems } from "@ziffr/core/pack-draft-items";
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
 import { exportOptions, exportPack } from "@ziffr/core/pack-export";
 import { setUpFromPack } from "@ziffr/core/pack-setup";
+import { setUpPackHierarchies, startOptions, startPackStep } from "@ziffr/core/pack-start";
 import { installPackFile } from "@ziffr/core/packs";
 import { DEMO_WORKSPACE_ID } from "@ziffr/core/team";
+import { saveDashboardTemplate } from "@ziffr/core/templates";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { addItem, createHierarchy, getHierarchy, listHierarchies, moveItem, previewHierarchy } from "./hierarchies";
-import { registerStarterKitHierarchies } from "./kit";
+import { hierarchyKitFunctions, registerStarterKitHierarchies } from "./kit";
 import { attachNumber, giveItemAccess } from "./numbers";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -62,6 +65,60 @@ describe("a Hierarchy in a Starter Kit", () => {
     const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual(["Sales"]);
     expect((await setUpFromPack(b.actor, install, { metrics: [], hierarchies: ["hierarchy-1"] })).hierarchies).toEqual([]);
+    expect((await listHierarchies(b.actor)).map((h) => h.name)).toEqual(["Sales"]);
+  });
+
+  it("is offered and made by the guided start where the kit holds nothing else", async () => {
+    const a = await withTree();
+    const { text } = await exportPack(a.actor, MANIFEST, { hierarchies: [a.id] });
+    const b = await ws("kit-tree-only");
+    const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 1, refusal: null });
+    expect(await setUpPackHierarchies(b.actor, install)).toEqual({ made: ["Sales"], byHand: [] });
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 0, refusal: null });
+    // The success is no warning: nothing blocks the page.
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 0, refusal: null });
+    expect((await startOptions(b.actor, { install })).blocked).toBeNull();
+    await expect(setUpPackHierarchies(a.actor, install)).rejects.toThrow();
+  });
+
+  it("stays offered after a run that left Hierarchies missing", async () => {
+    const a = await withTree();
+    const { text } = await exportPack(a.actor, MANIFEST, { hierarchies: [a.id] });
+    const b = await ws("kit-tree-half");
+    const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
+    registerHierarchyKit({ ...hierarchyKitFunctions, create: async () => { throw new Error("The server was busy."); } });
+    expect((await setUpPackHierarchies(b.actor, install)).made).toEqual([]);
+    registerStarterKitHierarchies();
+    const after = await startOptions(b.actor, { install });
+    expect([after.hierarchies?.missing, after.blocked]).toEqual([1, null]);
+    expect((await setUpPackHierarchies(b.actor, install)).made).toEqual(["Sales"]);
+  });
+
+  it("refuses an ended trial", async () => {
+    const a = await withTree();
+    const { text } = await exportPack(a.actor, MANIFEST, { hierarchies: [a.id] });
+    const b = await ws("kit-tree-over");
+    const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", b.w.id).throwOnError();
+    await expect(setUpPackHierarchies(b.actor, install)).rejects.toThrow("This trial has ended");
+    expect(await listHierarchies(b.actor)).toEqual([]);
+  });
+
+  it("is made by the guided set-up of a kit that brings a Dashboard too", async () => {
+    const a = await withTree();
+    await a.w.metric(a.person, { name: "Orders", aggregation: "sum" });
+    const metric = (await exportOptions(a.actor)).metrics.find((m) => m.name === "Orders")!.id;
+    const dashboard = await createDashboard(a.actor, "Board");
+    await placeWidget(a.actor, dashboard, { type: "metric", id: metric });
+    await saveDashboardTemplate(a.actor, { dashboardId: dashboard, name: "Board", description: "One number", labels: ["Orders"] });
+    const template = (await db().from("team_templates").select("id").eq("workspace_id", a.w.id).eq("kind", "dashboard").single().throwOnError()).data.id as number;
+    const { text } = await exportPack(a.actor, MANIFEST, { metrics: [metric], dashboards: [template], hierarchies: [a.id] });
+    const b = await ws("kit-tree-board");
+    const install = await installPackFile(b.actor, text, { unsigned: true, assistantTexts: true });
+    expect((await startOptions(b.actor, { install })).hierarchies).toEqual({ names: ["Sales"], missing: 1, refusal: null });
+    const step = await startPackStep(b.actor, { install }, { providers: [{ who: "me" }] });
+    expect(step.done && step.result.notes).toContain("Made the Hierarchy “Sales”.");
     expect((await listHierarchies(b.actor)).map((h) => h.name)).toEqual(["Sales"]);
   });
 

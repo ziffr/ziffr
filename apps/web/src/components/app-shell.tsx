@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Fragment, Suspense, use, useEffect, useRef, useState, useTransition } from "react";
-import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleHelp, Code2, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow, Server } from "lucide-react";
+import { Activity, BarChart3, CreditCard, Blocks, UserRound, Building2, CalendarClock, ChevronRight, ChevronsUpDown, CircleArrowUp, CircleHelp, Code2, FlaskConical, Hash, House, LayoutDashboard, LogOut, MoreHorizontal, Package, Plug, Plus, Presentation, ScrollText, Search, Settings2, ShieldCheck, Users, Workflow, Server } from "lucide-react";
 import { forGuest } from "@/lib/guest-menu";
 import { AppearanceMenuGroup, PhoneAppearance } from "@/components/appearance-menu";
 import { INSTALLATION, MAIN, SERVER, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
@@ -27,6 +27,8 @@ import { Wordmark } from "@/components/wordmark";
 import { StageMark } from "@/components/stage-mark";
 import { PageTrail, TrailProvider } from "@/components/page-trail";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarHeader, SidebarInset, SidebarItem, SidebarProvider, SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
+import { UpdateDialog, UpdateSidebarItem, UPDATE_LABEL } from "@/components/update-notice";
+import type { UpdateNotice } from "@ziffr/core/update-check";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { signOut } from "@/app/auth-actions";
 import { setViewer } from "@/app/actions";
@@ -111,11 +113,13 @@ export function AppShell(props: React.ComponentProps<typeof Shell> & { phoneBloc
   return <PhoneMenuProvider on={phoneBlock.on} serverPhone={phoneBlock.phone}><Shell {...rest} /></PhoneMenuProvider>;
 }
 
-function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, brand = null, children }: { brand?: { name: string; logo: string | null } | null; workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
+function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHref = "/dashboards", account, guide, demo, people, banners, collapsed, setup = { applies: false, shown: false }, upgrade, brand = null, update = null, children }: { update?: UpdateNotice | null; brand?: { name: string; logo: string | null } | null; workspace: TreeLink[]; settings: { label: string; links: TreeLink[] }[]; pinned: Pinned[]; due: number | Promise<number>; dashboardsHref?: string; account: Account | null; guide: string; demo?: React.ReactNode; people?: { profiles: Profile[]; current: string }; banners?: React.ReactNode; collapsed: boolean; setup?: SetupState; upgrade?: UpgradeOffer | null; children: React.ReactNode }) {
   const path = usePathname();
   const home = useIsHome();
   const { on, go } = usePressed(path);
   const phone = usePhoneMenu();
+  // The update message is opened from the sidebar or from More, and stands outside both.
+  const [updateOpen, setUpdateOpen] = useState(false);
   // Where visitors may change the demo, the pins are this visit's own (demo-visit-prefs.tsx); else what the server sent.
   const pinned: Pinned[] = useShownPins(pinnedByServer);
   // The list beside the person's own pages; a phone with the block on lists only what it reaches (spec 0055).
@@ -159,6 +163,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
           </SidebarContent>
           <SidebarFooter>
             {upgrade && <SidebarUpgradeBox offer={upgrade} />}
+            {update && <UpdateSidebarItem onOpen={() => setUpdateOpen(true)} />}
             <HelpSidebarItem guide={guide} />
             {account?.developer && <SidebarItem render={<Link href="/developer-tools" onClick={() => go("/developer-tools")} />} icon={<Code2 aria-hidden />} label="Developer" active={on("/developer-tools", isOn(path, "/developer-tools"))} />}
             {account && <UserMenu account={account} />}
@@ -202,7 +207,8 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             ) : path.startsWith("/settings/") ? <div className="phone-fields">{children}</div> : children}
           </main>
         </SidebarInset>
-        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} />
+        <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} onUpdate={update ? () => setUpdateOpen(true) : undefined} />
+        {update && <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen} />}
       </SidebarProvider>
       </GuideProvider>
       </TrailProvider>
@@ -454,7 +460,7 @@ function DemoMenu({ people }: { people: { profiles: Profile[]; current: string }
 }
 
 /** The phone's way around: four places and More, which opens everything else from the bottom. */
-function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages, upgrade }: { upgrade?: UpgradeOffer | null; due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
+function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, demoPages, upgrade, onUpdate }: { onUpdate?: () => void; upgrade?: UpgradeOffer | null; due: number | Promise<number>; dashboardsHref: string; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean }) {
   const path = usePathname();
   const home = useIsHome();
   const { on, go } = usePressed(path);
@@ -477,7 +483,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
       <Sheet open={more} onOpenChange={setMore}>
         <SheetContent side="bottom" className="pb-[env(safe-area-inset-bottom)] md:hidden">
           <SheetHeader><SheetTitle>More</SheetTitle></SheetHeader>
-          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} /></div>
+          <div className="px-2 pb-3">{upgrade && <PhoneUpgrade offer={upgrade} className="mb-3" />}<MoreRows pinned={pinned} workspace={workspace} account={account} guide={guide} demoPages={demoPages} onHelp={() => setMore(false)} onUpdate={onUpdate && (() => { setMore(false); onUpdate(); })} /></div>
         </SheetContent>
       </Sheet>
     </>
@@ -487,7 +493,7 @@ function PhoneTabs({ due, dashboardsHref, pinned, workspace, account, guide, dem
 /** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Schedule). Pinned dashboards (#509); "Work" (Decks,
  * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages with Packs among them, Help, which holds the
  * Setup Guide); "You" (Your settings, Plan and billing, Installation settings for admins, Sign out last). Every row has an icon. */
-function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
+function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp, onUpdate }: { onUpdate?: () => void; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
   const openHelp = useOpenHelp(guide);
   const [pages, setPages] = useState(false);
@@ -531,8 +537,8 @@ function MoreRows({ pinned, workspace, account, guide, demoPages, onHelp }: { pi
         )}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
-        {/* Phones open on the Packs tab: the Design editor wants a larger screen. */}
-        {account?.developer && <li><MenuRow render={<Link href="/developer-tools/packs" />} icon={<Code2 aria-hidden />} active={isOn(path, "/developer-tools")}>Developer</MenuRow></li>}
+        {onUpdate && <li><MenuRow icon={<CircleArrowUp aria-hidden />} aria-haspopup="dialog" onClick={onUpdate}>{UPDATE_LABEL}</MenuRow></li>}
+        {account?.developer && <li><MenuRow render={<Link href="/developer-tools" />} icon={<Code2 aria-hidden />} active={isOn(path, "/developer-tools")}>Developer</MenuRow></li>}
       </ul>
       {demoPages && (
         <>

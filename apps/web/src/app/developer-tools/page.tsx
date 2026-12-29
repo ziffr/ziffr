@@ -1,27 +1,46 @@
-// Developer, Design: the Playground (spec 0024; GLOSSARY: Developer tools, Playground, View Design): paste or upload a View Design and see it
-// drawn at once, with Sample Data or with Metrics the person sees. The page sends the visible Metrics without series;
-// a Metric picked for a Slot fetches its own series through the core, so nothing arrives the person may not see.
+// Developer, Connect your assistant (GLOSSARY: Developer tools, MCP Server): the first tab. Why to connect one, how to
+// connect Claude to this Ziffr (the same panel as on Connected assistants), and the public skills to download. What it
+// says the assistant can and cannot do follows the tools of packages/mcp.
 import { redirect } from "next/navigation";
-import { currentActor } from "@/lib/viewer";
+import { McpPanel } from "@/app/settings/assistants/mcp-panel";
 import { isDemo } from "@/lib/auth";
-import { getCanvasData } from "@/lib/access";
+import { mcpUrl, remoteMcpEnabled } from "@/lib/remote-mcp";
+import { SITE_URL } from "@/lib/sign-in";
+import { currentActor } from "@/lib/viewer";
 import { DeveloperHeader } from "./header";
-import { ViewDesignGuideLink } from "@/components/view-design-guide-link";
-import { PlaygroundScreen } from "./screen";
-import { DesktopOnly } from "@/components/desktop-only";
 
-export default async function PlaygroundPage() {
+/** The public skills, each a file in public/skills, their one source. */
+const SKILLS = [
+  ["ziffr-build-a-pack", "Build a Starter Kit", "Write the file with Metrics and dashboards."],
+  ["ziffr-design-a-widget", "Design a widget", "Write a View Design and try it under Design."],
+  ["ziffr-test-a-pack", "Test a Starter Kit safely", "Check the file, then try it in a new Workspace."],
+] as const;
+
+export default async function DeveloperAssistantPage() {
   const actor = await currentActor();
-  // A Guest sees only what is shared with them: the menus offer them no Workspace pages, so the page refuses them too.
   if (actor.role === "guest") redirect("/metrics");
-  const [data, demo] = await Promise.all([getCanvasData(actor.personId, []), isDemo()]);
-  const manages = !demo && (actor.role === "owner" || actor.role === "admin");
+  const demo = await isDemo();
   return (
     <>
-      <DeveloperHeader at="design"><ViewDesignGuideLink /></DeveloperHeader>
-      <p className="mb-4 text-sm text-muted-foreground">Paste or upload a View Design and see it drawn as you type, with Sample Data or your own Metrics. Every mistake is named with its line.</p>
-      <DesktopOnly path="/developer-tools" />
-      <PlaygroundScreen data={data} manages={manages} />
+      <DeveloperHeader at="assistant" />
+      <section aria-labelledby="why" className="max-w-prose space-y-2 text-sm">
+        <h2 id="why" className="text-[length:var(--text-lg)]">Let your assistant do the clicking</h2>
+        <p>Connect Claude or another assistant, then say what you want in your own words, such as “Track our sign-ups every Monday and put them on a dashboard”. It can create Metrics and their schedules, record values, build dashboards and set Alerts. You check the result in Ziffr.</p>
+        <p className="text-muted-foreground">It can do only what you allow when you connect it. It cannot delete a Metric, approve a value or change a deck: you do that in Ziffr.</p>
+      </section>
+      {demo ? <p className="mt-6 text-sm text-muted-foreground">The demo has no connected assistants: they connect only to your own workspaces.</p> : <McpPanel siteUrl={SITE_URL} remote={remoteMcpEnabled() ? mcpUrl() : null} />}
+      <section aria-labelledby="skills" className="stock mt-8 rounded-[var(--radius-card)] p-4 text-sm">
+        <h2 id="skills" className="text-[length:var(--text-lg)]">Skills for Claude</h2>
+        <p className="mt-2 text-muted-foreground">A skill tells Claude how to do one job. In Claude Code, save each file as <code>.claude/skills/&lt;name&gt;/SKILL.md</code>.</p>
+        <ul className="mt-2 divide-y divide-[var(--border)]">
+          {SKILLS.map(([name, title, what]) => (
+            <li key={name} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <span className="min-w-0 flex-1 basis-52"><b className="font-medium">{title}</b><br /><span className="text-muted-foreground">{what} <code className="[overflow-wrap:anywhere]">{name}</code></span></span>
+              <a href={`/skills/${name}/SKILL.md`} download="SKILL.md" className="inline-flex min-h-11 items-center underline underline-offset-2">Download</a>
+            </li>
+          ))}
+        </ul>
+      </section>
     </>
   );
 }

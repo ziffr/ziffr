@@ -28,7 +28,7 @@ export const POST = metricRoute("values:submit", async (actor, req, slug) => {
       return { ...errorBody("rate_limited", `This key submitted ${admitted.limit} values in the last 24 hours; try again in ${admitted.retryAfter} seconds.`), keep: false };
     }
     const r = await submitObservation(actor, slug, input);
-    if (r.ok) return { status: 201, body: SubmissionAnswer.parse({ status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}) }) };
+    if (r.ok) return { status: 201, body: SubmissionAnswer.parse({ status: r.status, period: r.period, value: r.value, detail: r.detail, ...(r.unusual ? { unusual: r.unusual } : {}), ...(r.missing_period ? { missing_period: r.missing_period } : {}), ...(r.note ? { note: r.note } : {}), ...(r.value_note_wanted ? { value_note_wanted: true } : {}) }) };
     // Not stored under the Idempotency-Key: nothing was recorded, and a retry, with a period, is answered afresh.
     if (r.reason === "which_period") return { ...errorBody("which_period", r.detail), keep: false };
     // Nor is a word of another unit than the Metric's Period: the person is asked, and the next try is answered afresh.

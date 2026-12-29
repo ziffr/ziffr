@@ -8,6 +8,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
 
+- `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
 - `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin with a second factor; no program acts on the server through Ziffr
 - `serverAction` (server-section.ts): the buttons of that section, under the same rule; the server's console records each one
 - `describeSelection` (metric-bulk.ts): what the app's Change sheet offers to pick from; a program names the values itself and asks what would happen with `dry_run` (spec 0138)
@@ -91,10 +92,12 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `searchMarketplace` (marketplace.ts): the Marketplace
 - `findPacks` (marketplace.ts): the Marketplace
 - `readMarketplacePack` (marketplace.ts): the Marketplace
+- `marketplacePicture` (marketplace-pictures.ts): a listed icon or screenshot for the Starter Kit screens in the browser; a program reads the Marketplace itself.
 - `marketplaceDrawings` (marketplace-drawings.ts): the Marketplace
 - `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
+- `installLookedAtFromMarketplace` (marketplace.ts): the Marketplace; a person adds the file a set-up page showed
 - `installMarketplaceSolution` (marketplace.ts): the Marketplace; a person installs in the app, no program creates Workspaces from it
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
 - `readMarketplaceUpdate` (marketplace.ts): the Marketplace
@@ -118,6 +121,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
 - `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
+- `packWasPublished` (pack-draft-publish.ts): whether the publish window offers a creator the What's New field; no Access Key reaches a draft
 - `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft
 - `refreshPackStatus` (pack-draft-publish.ts): a creator asks at the Packs page where their draft stands (spec 0073); no Access Key reaches a draft
 - `refreshPackStatuses` (pack-draft-publish.ts): asks about a creator's own drafts as My Packs opens (spec 0073); no Access Key reaches a draft
@@ -171,6 +175,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `claimGuidedRecord` (pack-setup-record.ts): Packs
 - `dropIdleGuided` (pack-setup-record.ts): Packs
 - `startOptions` (pack-start.ts): Packs
+- `setUpPackHierarchies` (pack-start.ts): Packs
 - `startPackStep` (pack-start.ts): Packs
 - `checkStart` (pack-start.ts): Packs
 - `checkStartOf` (pack-start.ts): Packs; the API reaches it only through `checkSetup`, which checks a Set-up File in `POST /api/v1/setups/check` and writes nothing
@@ -216,6 +221,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own
 - `roomFor` (pack-setup-install.ts): Packs
 - `roomNow` (pack-setup-install.ts): Packs
+- `limitHelp` (limit-help.ts): who can change a limit, said on the Starter Kit screens; a program reads the refusal in words
+- `recipesLeftOutWords` (pack-recipes-left-out.ts): Packs
+- `poolShort` (pack-setup-install.ts): Packs
 - `setUpFromPack` (pack-setup.ts): Packs
 - `tagMetricFromEntry` (pack-tags.ts): Packs
 - `tagsLeftOffEntry` (pack-tags.ts): Packs
@@ -467,6 +475,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 
 Settings an Owner or Installation Admin makes at the screen. Programs with a key do not change who runs the Workspace.
 
+- `marketplaceConnectionView` (marketplace-connection.ts): what the Marketplace connection sends, for the Installation Admin; Installation administration, never a key (spec 0070)
+- `finishMarketplaceSetup` (marketplace-connection.ts): the switch at set-up; Installation administration, never a key (spec 0070)
+- `noteMarketplaceNotice` (marketplace-connection.ts): an Installation Admin has seen the notice about the Marketplace connection; never a key (spec 0070)
+- `setMarketplaceConnection` (marketplace-connection.ts): the Installation Admin's Marketplace switch; Installation administration, never a key (spec 0070)
 - `handOverMetric` (metric-owner.ts): handing a Metric to another Member: a person's call at the Metric's page, so a key must not change who owns a Metric
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
@@ -639,6 +651,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
+- `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
+- `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
 - `deleteUserAccount` (installation-account-deletion.ts): Installation administration at the screen, the address typed to confirm; a key never deletes an account (spec 0071)
 - `requestUserAccountDeletion` (installation-account-deletion-request.ts): Installation administration, the address typed to confirm; a key never asks for an account's deletion (spec 0084)
 - `cancelWaitingDeletion` (installation-deletions.ts): Installation administration at the screen; a key never cancels a deletion (spec 0084)
@@ -693,7 +707,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `previewWorkspaceExport` (workspace-export.ts): what the Workspace Export page shows before the download
 - `offerRecords` (workspace-export-offers.ts): the Offers a Workspace Export lists, called only by the export, names only and never a value
 - `standingNoteThreads` (value-notes.ts): the notes of one Metric by the screen's sight rule, called only by the Workspace Export
-- `forecastLines` (value-notes.ts): the waiting line and the note of a forecast for the Metric and period pages of a signed-in person; it answers an Access Key with nothing
 - `sealedAuditRow` (audit-log.ts): prepares a sealed Audit Log event for a database function that writes it with a role change in one transaction (`setRole`)
 - `metricHistory` (dashboards.ts): the history page
 - `dashboardEdition` (dashboard-edition.ts): what a Dashboard Design shows of a dashboard for the person looking (spec 0074, ticket 7); the Front page reads it, and the API for it is not built
@@ -822,10 +835,8 @@ Ticketed. MCP follows where the ticket says so.
 - `closeWorkflowPeriod` (workflows.ts): closing a period, with Workflows for programs, #433
 - `chartNotes` (chart-notes.ts): the marks a chart draws on the screen; Value Notes for programs, #1313
 - `periodValueNotes` (value-notes.ts): Value Notes for programs, #1313
-- `currentValueNotes` (value-notes.ts): Value Notes for programs, #1313
 - `currentValueNotesOfMany` (value-notes.ts): Value Notes for programs, #1313
 - `periodsWithNotes` (value-notes.ts): Value Notes for programs, #1313
-- `writeValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `correctValueNote` (value-notes.ts): Value Notes for programs, #1313
 - `askAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583
 - `answerAboutHeldValue` (held-value-notes.ts): the screen for a held value comes with the allowed range switch-on, #2583

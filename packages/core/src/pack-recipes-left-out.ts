@@ -3,6 +3,7 @@
 // Design with an `analysis`, and a Widget, Dashboard or Deck Template can carry one in its design, so all three are looked at, not only the
 // keys the file lists under `analyses`.
 import type { Actor } from "./actor";
+import { RECIPES_NOT_INCLUDED } from "./analyses-list";
 import { featureAccess } from "./feature-access";
 
 type Named = { key: string; name: string; body: unknown };
@@ -33,4 +34,10 @@ export async function withoutRecipesWhereNotIncluded<S extends { views: (Named &
     // The keys too: an update must not read an installed copy of one of them as "removed from the Pack".
     leftOutKeys: new Set([...outKeys, ...templateKeys]),
   };
+}
+
+/** Why this Workspace's plan leaves Analysis Recipes out, naming the plans that hold them; null where it has them. */
+export async function recipesLeftOutWords(actor: Actor): Promise<string | null> {
+  const on = await featureAccess(actor, "analysis_recipes").then((a) => a.value !== false && a.value !== 0);
+  return on ? null : RECIPES_NOT_INCLUDED;
 }

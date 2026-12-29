@@ -26,6 +26,8 @@ export { isWholeText };
 export const STATEMENT_FORMAT = "ziffr.pack-signature/1";
 /** The format of the statement that withdraws a Pack, or takes a withdrawal back. */
 export const WITHDRAWAL_FORMAT = "ziffr.pack-withdrawal/1";
+/** The format of a downloaded Starter Kit that carries its signature: the file, the statement about it and the signature. */
+export const DOWNLOAD_FORMAT = "ziffr.pack-download/1";
 /** The format of the statement that takes a signing key out of use. */
 export const REVOCATION_FORMAT = "ziffr.key-revocation/1";
 /** The path, under the Marketplace's address, that a Hand-over's status is asked at. */
@@ -39,6 +41,10 @@ export const MARKETPLACE_CONTRACT = {
   /** A version answer carries the file as a JSON text, where escaping can double its bytes, beside a few short fields. */
   versionBytes: (PACK_LIMITS.bytes + 4_096) * 2,
   statementBytes: 4_096,
+  /** Screenshots a listing names, and the characters of a picture's path and of its description. */
+  screenshots: 8,
+  picturePath: 200,
+  pictureAlt: 140,
   results: 50,
   installed: 5_000,
   updates: 500,
@@ -57,6 +63,8 @@ export const MARKETPLACE_CONTRACT = {
   /** A Signal about a Starter Kit, and a page of its Comments: bytes, Comments on a page, Replies to one, and the
    * characters of one (spec 0141). */
   signalRequestBytes: 256,
+  /** The daily message of an Installation: bytes (spec 0070). */
+  installationRequestBytes: 256,
   commentsBytes: 2_097_152,
   comments: 20,
   replies: 20,
@@ -112,6 +120,27 @@ const FEATURED = object(
   { description: "Set on a Featured Pack, by the Marketplace’s moderator only. A withdrawn Pack is never featured." },
 );
 
+/** The paths a listing may name a picture by, as the source of a regular expression. */
+export const MARKETPLACE_PICTURE_PATTERN =
+  "^(?:pictures/[1-9][0-9]{0,15}|shots/[a-z0-9-]{1,80}\\.webp|packs/[a-z0-9][a-z0-9-]{0,38}/[a-z0-9][a-z0-9-]{0,59}/logo\\?version=[0-9]{1,6}\\.[0-9]{1,6}\\.[0-9]{1,6})$";
+
+// A picture is named by one of the paths the Marketplace serves it at, under its own address: never a whole address, so
+// a listing cannot send a reader's server anywhere else. Pictures are in no signed file: a reader fetches them as untrusted.
+const PICTURE: Schema = {
+  type: "string",
+  maxLength: MARKETPLACE_CONTRACT.picturePath,
+  pattern: MARKETPLACE_PICTURE_PATTERN,
+  description: "A path under the Marketplace’s address: “pictures/…”, “shots/….webp” or a Pack’s logo. A reader accepts PNG, JPEG and WebP only, judged by content, and limits size and number.",
+};
+const SCREENSHOT = object(
+  {
+    path: PICTURE,
+    alt: { ...plainText(MARKETPLACE_CONTRACT.pictureAlt), description: "What the picture shows, in words." },
+    phone: { type: "boolean", description: "true for a picture of a phone screen." },
+  },
+  ["path"],
+);
+
 const LISTING = object(
   {
     id: ID_RULE,
@@ -135,6 +164,8 @@ const LISTING = object(
     firstSteps: { type: "boolean", description: "true when First Steps offers the Pack as a ready-made set (spec 0070)." },
     topics: list(LISTED_KEY, MARKETPLACE_CONTRACT.keys, "The First Steps topics a Pack for private use fits (spec 0070). A reader drops those it does not know."),
     featured: FEATURED,
+    icon: { ...PICTURE, description: `The square picture of the Pack. ${PICTURE.description}` },
+    screenshots: list(SCREENSHOT, MARKETPLACE_CONTRACT.screenshots, "Screenshots, the first one for a card."),
     installs: { type: "integer", minimum: 0, description: "How often Ziffr servers said they installed it (spec 0141). Previews and downloads of the file do not count. Absent from an older Marketplace." },
     favourites: { type: "integer", minimum: 0, description: "Favourites of marketplace accounts and of Ziffr servers together." },
     ratingCount: { type: "integer", minimum: 0, description: "Ratings by marketplace accounts; 0 means “No ratings yet”." },
@@ -201,6 +232,10 @@ const STATUS: Schema = {
  * Answers may hold fields a reader does not know (it ignores them); the signed statements, what Ziffr sends, a status
  * answer and what crosses between a page and the Marketplace's window may not. */
 export const MARKETPLACE_SCHEMAS = {
+  installationRequest: titled("Marketplace: POST v1/installations (request)", "The daily message by which Installations are counted: a random number the Installation made and its Ziffr version. No other field is taken.", object({
+    installation: { type: "string", maxLength: 36, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", description: "The Installation ID." },
+    ziffr: { type: "string", maxLength: MARKETPLACE_CONTRACT.key, pattern: "^[0-9]{1,6}[.][0-9]{1,6}[.][0-9]{1,6}$", description: "The Installation’s Ziffr version." },
+  }, ["installation", "ziffr"], { additionalProperties: false })),
   signalRequest: titled("Marketplace: POST v1/signals (request)", "An anonymous Signal from a Ziffr server: a Starter Kit and what happened. Nothing of a person, a Workspace or the server is in it, and no other field is taken.", object({
     kit: ID_RULE,
     signal: { enum: ["installed", "favourited", "unfavourited"], description: "“installed” only for a real install, never a preview." },
@@ -230,6 +265,13 @@ export const MARKETPLACE_SCHEMAS = {
     revocations: REVOCATIONS,
     partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "The partner who published the Pack. Ziffr offers to send them the name and address of the person installing it." },
   }, ["file", "statement", "signature"])),
+  download: titled(`Marketplace: a signed download (${DOWNLOAD_FORMAT})`, "One published version as a file a person downloads and takes to an Installation that cannot reach the Marketplace: the version answer’s file, statement, signature and revocations, under a format of its own. The signature is checked like the version answer’s.", object({
+    format: { const: DOWNLOAD_FORMAT },
+    file: { type: "string", maxLength: PACK_LIMITS.bytes, description: "The Pack file's exact text, at most 1 MiB in UTF-8." },
+    statement: STATEMENT_TEXT,
+    signature: SIGNATURE,
+    revocations: REVOCATIONS,
+  }, ["format", "file", "statement", "signature"], { additionalProperties: false })),
   leadRequest: titled("Marketplace: POST v1/leads (request)", "Sent after an install, only when the person agreed: their name and address, for the partner who published the Pack. Answered 202.", object({
     id: ID_RULE,
     name: { ...plainText(120), minLength: 1 },
@@ -286,6 +328,9 @@ export type MarketplaceListing = {
   audience?: PackAudience; tags?: string[]; madeFor?: PackSize[];
   /** What the signed file holds and works with, whether a partner published it, and when (spec 0140). Filter and label only. */
   contains?: PackContains[]; worksWith?: string[]; partner?: boolean; published?: string; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+  /** The paths of its pictures under the Marketplace's address (spec 0143); absent from an older Marketplace. */
+  icon?: string;
+  screenshots?: ListedScreenshot[];
   /** Counts and the rating (spec 0141); all absent from an older Marketplace. */
   installs?: number;
   favourites?: number;
@@ -295,6 +340,10 @@ export type MarketplaceListing = {
   /** What a partner asks for it; absent is free. Shown, never charged. */
   price?: PackPrice; priceDescription?: string; trialDays?: number;
 };
+/** A screenshot as a listing names it: its path, what it shows, and whether it is of a phone screen. */
+export type ListedScreenshot = { path: string; alt?: string; phone?: boolean };
+/** A signed download of one version (`ziffr.pack-download/1`). */
+export type MarketplaceDownload = { format: typeof DOWNLOAD_FORMAT; file: string; statement: string; signature: string; revocations?: VersionAnswer["revocations"] };
 /** A Featured Pack's place among the featured ones and the moderator's line saying why. */
 export type FeaturedPlace = { rank: number; line: string };
 /** What a search asks for: its words, the asker's version, one value for each filter, one tag and one size of screen. */
@@ -412,7 +461,7 @@ export function marketplaceSearchPath(search: MarketplaceSearch): string {
 /** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
  * keys, malformed tags, unknown sizes of screen, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
  * featured is the reader's to hold over the whole list. */
-export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "contains" | "worksWith" | "partner" | "published" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured" | "installs" | "favourites" | "ratingCount" | "ratingAverage" | "commentCount"> {
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "contains" | "worksWith" | "partner" | "published" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured" | "icon" | "screenshots" | "installs" | "favourites" | "ratingCount" | "ratingAverage" | "commentCount"> {
   const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
   const audience = knownAudience(o.audience);
   const tags = knownPackTags(o.tags);
@@ -422,6 +471,13 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
   const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
   const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
   const description = o.description !== undefined && checkSchema(LISTING.properties!.description!, o.description).length === 0 ? (o.description as string) : null;
+  const icon = o.icon !== undefined && checkSchema(PICTURE, o.icon).length === 0 ? (o.icon as string) : null;
+  const screenshots = (Array.isArray(o.screenshots) ? o.screenshots.slice(0, MARKETPLACE_CONTRACT.keys) : []).flatMap((x: unknown) => {
+    const shot = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
+    if (checkSchema(PICTURE, shot.path).length) return [];
+    const alt = shot.alt !== undefined && checkSchema(SCREENSHOT.properties!.alt!, shot.alt).length === 0 ? (shot.alt as string) : null;
+    return [{ path: shot.path as string, ...(alt ? { alt } : {}), ...(shot.phone === true ? { phone: true } : {}) }];
+  }).slice(0, MARKETPLACE_CONTRACT.screenshots);
   const counts: Pick<MarketplaceListing, "installs" | "favourites" | "ratingCount" | "ratingAverage" | "commentCount"> = {};
   for (const k of ["installs", "favourites", "ratingCount", "commentCount"] as const) if (Number.isSafeInteger(o[k]) && (o[k] as number) >= 0) counts[k] = o[k] as number;
   if (counts.ratingCount && typeof o.ratingAverage === "number" && o.ratingAverage >= 1 && o.ratingAverage <= 5) counts.ratingAverage = o.ratingAverage;
@@ -438,6 +494,8 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
     ...(o.firstSteps === true ? { firstSteps: true } : {}),
     ...(topics.length ? { topics } : {}),
     ...(featured ? { featured: { rank: featured.rank, line: featured.line } } : {}),
+    ...(icon ? { icon } : {}),
+    ...(screenshots.length ? { screenshots } : {}),
   };
 }
 
@@ -447,6 +505,9 @@ export const marketplaceVersionPath = (id: string, version: string): string | nu
 
 /** Where a Ziffr server sends an anonymous Signal. */
 export const MARKETPLACE_SIGNALS_PATH = "v1/signals";
+
+/** Where an Installation sends its daily message (spec 0070). */
+export const MARKETPLACE_INSTALLATIONS_PATH = "v1/installations";
 /** The path of a page of a Starter Kit's Comments, or null when the id is not one. */
 export const marketplaceCommentsPath = (id: string, page = 1): string | null =>
   checkSchema(ID_RULE, id).length || !Number.isInteger(page) || page < 1 || page > 9_999 ? null : `v1/packs/${id}/comments${page > 1 ? `?page=${page}` : ""}`;
@@ -493,7 +554,7 @@ export type MarketplaceReply = { id: number; name: string; byAuthor: boolean; at
 export type MarketplaceComments = { comments: (MarketplaceReply & { replies: MarketplaceReply[] })[]; total: number; more: boolean; writeAt: string };
 
 /** The kinds of answers a service sends, and the requests it receives. */
-export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest" | "leadRequest" | "signalRequest" | "comments";
+export type MarketplaceAnswerKind = "searchRequest" | "packs" | "version" | "updates" | "updatesRequest" | "status" | "statusRequest" | "leadRequest" | "signalRequest" | "installationRequest" | "comments" | "download";
 
 /** The problems of a version answer that a schema cannot say: the file is a free or priced Pack Ziffr installs, and the statement
  * is about it; with trusted keys, also that its signature and every revocation hold. */
@@ -563,7 +624,7 @@ export function checkHandOverStatus(text: string, file: string): { ok: true; val
  * With `keys`, signatures and revocations are verified too. */
 export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind, text: string, keys?: MarketplaceKeys): FormatCheck<T> {
   const c = MARKETPLACE_CONTRACT;
-  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes, leadRequest: c.leadRequestBytes, signalRequest: c.signalRequestBytes, comments: c.commentsBytes }[kind];
+  const maxBytes = { searchRequest: c.searchRequestBytes, packs: c.listBytes, version: c.versionBytes, updates: c.updatesBytes, updatesRequest: c.listBytes, status: c.statusBytes, statusRequest: c.statusRequestBytes, leadRequest: c.leadRequestBytes, signalRequest: c.signalRequestBytes, installationRequest: c.installationRequestBytes, comments: c.commentsBytes, download: c.versionBytes }[kind];
   const parsed = parseJson(text, { maxBytes, maxDepth: 6 });
   if (!parsed.ok) return parsed;
   const problems: Problem[] = checkSchema(MARKETPLACE_SCHEMAS[kind], parsed.value, parsed.lines);
@@ -581,7 +642,7 @@ export function checkMarketplaceAnswer<T = unknown>(kind: MarketplaceAnswerKind,
       if (p.featured && ranks.has(p.featured.rank)) at(`packs[${n}].featured.rank`, `${p.featured.rank} is given to two Starter Kits.`);
       if (p.featured) ranks.add(p.featured.rank);
     });
-  } else if (kind === "version") {
+  } else if (kind === "version" || kind === "download") {
     versionProblems(parsed.value as VersionAnswer, keys, at);
   } else if (kind === "updates") {
     once("updates", value.updates!.map((p) => p.id));

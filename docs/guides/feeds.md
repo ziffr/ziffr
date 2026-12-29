@@ -106,7 +106,7 @@ A number of a [Hierarchy](../user-guide/15-hierarchies.md) (Business) has one **
 
 | Way of updating | What it does |
 |---|---|
-| **State** (every Feed made with **New Feed**) | Each call is the full set for every period it names. The newest set replaces the Feed's earlier one. The same set again answers `unchanged`. Numbers only: no breakdown, no note. |
+| **State** (every Feed made with **New Feed**) | Each call is the full set for every period it names. The newest set replaces the Feed's earlier one. The same set again answers `unchanged`. A set of one value may carry a `breakdown`, which is kept and replaced with it; a set of several values takes none. |
 | **Events** (some older Feeds, and some made by a program or a Pack) | Every value it sends stays. |
 
 - **Feed wins over other channels** (on by default, on the Feed's row): a changed set replaces what a person entered by hand. Off: the person's value stays and the set is refused.
@@ -146,7 +146,7 @@ export default defineFeed({
 ZIFFR_URL=https://ziffr.example.com ZIFFR_FEED_KEY=zk_... npx ziffr-feed run hubspot.feed.mjs --backfill 24 --dry-run
 ```
 
-A Feed that updates as State (every Feed made with **New Feed**) keeps numbers only, so return a number there: a breakdown is refused.
+A Feed that updates as State (every Feed made with **New Feed**) keeps a breakdown when the value is the only one sent for its Metric and period, as with the feed kit. Several values for one Metric and period are one set, and such a set is refused with a breakdown, because their breakdowns cannot be merged.
 
 Each run fetches the current period of every Metric, plus any of the `--backfill N` periods before it that have no value yet, and records them. The run asks Ziffr which period is current, so a Feed in another time zone fetches the same periods Ziffr counts. A repeated run with the same values records nothing twice. `--dry-run` shows what would be sent and sends nothing. The command exits with 1 when a fetch failed or Ziffr refused a value, so cron or a CI job reports it.
 
@@ -264,7 +264,7 @@ There are two kinds of answer, and a program should look at both.
 | `archived` | The Metric is archived. | Restore it, or stop sending. |
 | `derived` | A Derived Metric is computed, never sent. | Send its inputs. |
 | `period_condensed` | The period was condensed by a Retention. | It takes no more values. |
-| `breakdown_not_allowed` | A State Feed sent a breakdown. The earlier set stays. | Send numbers only. |
+| `breakdown_not_allowed` | A State Feed sent several values for one Metric and period, at least one with a breakdown. The earlier set stays. | Send one value with its breakdown, or the values without any. |
 | `no_value` | The value is not a number. | Send a number. |
 
 Two answers that are not refusals: `awaiting_approval` (an Unusual Value, or a Workflow that approves every value: it waits for a person and is not lost) and `locked` (the period is closed; the value went to the Metric's owner as a proposed Correction). `imported: true` marks a past period that had no value, recorded without the Unusual Value check.

@@ -40,8 +40,8 @@ export async function hasServerSection(actor: { personId: string }, env: Env = p
 
 /** A field of a login form, as the console describes it. */
 export type ServerField = { name: string; label: string; secret: boolean; optional: boolean };
-/** A system to connect: connected or not, and how. */
-export type ServerSystem = { id: string; label: string; connected: boolean; call: boolean; where: string; rights: string; fields: ServerField[] };
+/** A system to connect: whether a login is stored, whether its last test was refused, and how. */
+export type ServerSystem = { id: string; label: string; connected: boolean; refused: boolean; call: boolean; where: string; rights: string; fields: ServerField[] };
 /** What one view shows. */
 export type ServerData =
   | { view: "status"; services: { name: string; running: boolean }[]; diskPercent: number; diskFreeGb: number; lastBackup: string; backupFailed: boolean; version: string }
@@ -72,7 +72,7 @@ function read(view: ServerView, raw: unknown): ServerData | null {
       return {
         view, ticket: text(d.ticket, 100), postTo: secure(d.action),
         systems: list(d.systems).map((s) => ({
-          id: text(s.id, 60), label: text(s.label, 80), connected: s.connected === true, call: s.call === true, where: text(s.where), rights: text(s.rights),
+          id: text(s.id, 60), label: text(s.label, 80), connected: s.connected === true, refused: s.connected === true && s.refused === true, call: s.call === true, where: text(s.where), rights: text(s.rights),
           fields: list(s.fields, 20).map((f) => ({ name: text(f.name, 60), label: text(f.label, 120), secret: f.secret === true, optional: f.optional === true })),
         })),
       };

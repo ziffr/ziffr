@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/ziffr-operations",
   "name": "Ziffr operations",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "summary": "The figures of the Usage Feed as Metrics, with a dashboard: people, Workspaces, signups, trials, values by Source, calls and views. For whoever runs a Ziffr Installation.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.54",
+  "ziffr": ">=0.55",
   "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -16,13 +16,12 @@
   "setUp": {
     "line": "The daily figures of your Ziffr Installation. Counts only.",
     "happens": [
-      "A program sends the counts once a day",
+      "You press “Set up Ziffr operations” on the Usage page: no program and no key",
+      "Ziffr fills in the last 30 days where it counted them, then every night",
       "The dashboard shows people, Workspaces, signups, values and calls"
     ],
     "needs": [
-      "An Installation Admin, who makes the Usage Key",
-      "A Feed with a Feed Key in this Workspace",
-      "Room for 36 Metrics"
+      "To be an Installation Admin; it goes into your own Workspace, Your Ziffr"
     ]
   },
   "guide": {
@@ -57,7 +56,7 @@
     "metrics": [
       {
         "key": "workspaces",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces",
@@ -79,7 +78,7 @@
       },
       {
         "key": "workspaces-trial",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces: trial",
@@ -101,7 +100,7 @@
       },
       {
         "key": "workspaces-free",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces: free",
@@ -123,7 +122,7 @@
       },
       {
         "key": "workspaces-paid",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces: paid",
@@ -145,7 +144,7 @@
       },
       {
         "key": "people",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "People",
@@ -167,7 +166,7 @@
       },
       {
         "key": "people-active-7d",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "People: active 7d",
@@ -189,7 +188,7 @@
       },
       {
         "key": "workspaces-active-7d",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces: active 7d",
@@ -211,7 +210,7 @@
       },
       {
         "key": "metrics",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Metrics",
@@ -233,7 +232,7 @@
       },
       {
         "key": "metrics-archived",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Metrics: archived",
@@ -255,7 +254,7 @@
       },
       {
         "key": "dashboards",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Dashboards",
@@ -277,7 +276,7 @@
       },
       {
         "key": "widgets",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Widgets",
@@ -299,7 +298,7 @@
       },
       {
         "key": "decks",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Decks",
@@ -321,7 +320,7 @@
       },
       {
         "key": "workflows",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workflows",
@@ -343,7 +342,7 @@
       },
       {
         "key": "feeds",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Feeds",
@@ -365,7 +364,7 @@
       },
       {
         "key": "packs-installed",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Starter Kits installed",
@@ -387,7 +386,7 @@
       },
       {
         "key": "workspaces-created",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces created",
@@ -409,7 +408,7 @@
       },
       {
         "key": "trials-started",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Trials started",
@@ -431,7 +430,7 @@
       },
       {
         "key": "trials-kept",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Trials kept",
@@ -453,7 +452,7 @@
       },
       {
         "key": "trials-closed",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Trials closed",
@@ -475,7 +474,7 @@
       },
       {
         "key": "sizes-booked",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Sizes booked",
@@ -497,7 +496,7 @@
       },
       {
         "key": "workspaces-deleted",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspaces deleted",
@@ -519,7 +518,7 @@
       },
       {
         "key": "signups",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Signups",
@@ -541,7 +540,7 @@
       },
       {
         "key": "values-web",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: web",
@@ -563,7 +562,7 @@
       },
       {
         "key": "values-email",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: email",
@@ -585,7 +584,7 @@
       },
       {
         "key": "values-slack",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: Slack",
@@ -607,7 +606,7 @@
       },
       {
         "key": "values-telegram",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: Telegram",
@@ -629,7 +628,7 @@
       },
       {
         "key": "values-api",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: API",
@@ -651,7 +650,7 @@
       },
       {
         "key": "values-feed",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: Feed",
@@ -673,7 +672,7 @@
       },
       {
         "key": "values-mcp",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Values: MCP",
@@ -695,7 +694,7 @@
       },
       {
         "key": "api-calls",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "API calls",
@@ -717,7 +716,7 @@
       },
       {
         "key": "feed-calls",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Feed calls",
@@ -739,7 +738,7 @@
       },
       {
         "key": "mcp-calls",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "MCP calls",
@@ -761,7 +760,7 @@
       },
       {
         "key": "emails-sent",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Emails sent",
@@ -783,7 +782,7 @@
       },
       {
         "key": "views-dashboards",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Views: dashboards",
@@ -805,7 +804,7 @@
       },
       {
         "key": "views-decks",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Views: decks",
@@ -827,7 +826,7 @@
       },
       {
         "key": "views-metrics",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Ziffr operations” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Views: metrics",

@@ -28,14 +28,17 @@ import { bundledPacks, installIncludedPack, readIncludedPack } from "./included-
 import { ownerOrAdminHasOwnValue } from "./invite-gate";
 import { mailOn } from "./mail";
 import { marketplaceVersionPath } from "@ziffr/pack/marketplace";
-import { marketplacePackToStart } from "./marketplace";
+import { FILE_CHANGED, marketplacePackToStart } from "./marketplace";
 import { saveSeriesRows } from "./metrics";
 import type { Pack } from "./pack";
 import { installManifest, itemHash, storedItems, type PackPreview, type LooksReport } from "./packs";
 import { listed } from "./pack-places";
-import { setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
+import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
+import { setUpFromPack, setUpStep, wordsForPeople, type GuidedStep, type SetupRun } from "./pack-setup";
 import { setupPeople, unsubscribedNote, type Blueprint, type PackSetupInput, type PlannedMetric, type SetupPerson } from "./pack-setup-build";
-import { assertSetsUp, installedForSetup, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
+import { limitHelp } from "./limit-help";
+import type { LimitHelp } from "./limit-words";
+import { assertSetsUp, installedForSetup, poolShort, roomFor, roomNow, type EntryRow, type TemplateRow } from "./pack-setup-install";
 import { claimGuidedRecord, dropIdleGuided, heldKey, setupStates, stillMade, type GuidedRecord, type MadeThing, type SetupState } from "./pack-setup-record";
 import { entryTotal, isComputed } from "./pack-setup-totals";
 import type { PackSampleEntry } from "./pack-sample";
@@ -84,9 +87,13 @@ export type PackStartOptions = {
   unfinished: { made: string[] } | null;
   /** Why it cannot be set up here, in words, or null. */
   blocked: string | null;
+  /** Set where `blocked` is a limit: the way out of it. */
+  limitHelp?: LimitHelp;
   /** Whether "Set up and ask" may be offered: false in a Practice Workspace and in a Trial Workspace whose invitations are
    * still locked (spec 0080), where the steps stay as they were. */
   asksAtOnce: boolean;
+  /** Where nothing is asked: the Pack's Hierarchies, how many are not made here yet, and why none can be. */
+  hierarchies?: { names: string[]; missing: number; refusal: string | null };
 };
 
 /** What a finished set-up made, who is asked from when, and what is left to do. */
@@ -125,7 +132,6 @@ const AGAIN = "Answer the questions again.";
 const SET_UP = "This Starter Kit is set up here already. Open the Starter Kits page to see it or add to it.";
 const GONE = "This set-up cannot go on from here. Press Try again.";
 const OTHER_SOURCE = "This Workspace has this Starter Kit from another source: open it on the Starter Kits page.";
-const CHANGED = "The Marketplace's file for this Starter Kit is not the one you looked at. Reload this page and look at it again. Nothing was installed.";
 
 // ---- The Pack ----
 
@@ -248,12 +254,13 @@ export async function roomOf(actor: Actor, made: number): Promise<StartRoom> {
   const ws = actor.workspaceId;
   const [room, ends, practice] = await Promise.all([roomNow(actor, START_METRICS_MAX), trialEndsAt(ws), isPracticeWorkspace(ws)]);
   const metrics = room ? room.allowed + made : null;
-  if (!ends) return { metrics, trial: null, practice };
+  const limit = room ? { limit: { facts: room.facts, help: room.help } } : {};
+  if (!ends) return { metrics, trial: null, practice, ...limit };
   const [limits, { data: taken, error }, { count, error: unread }] = await Promise.all([
     trialLimitsInEffect(), db().rpc("trial_people", { p_workspace: ws }), db().from("memberships").select("user_id", { count: "exact", head: true }).eq("workspace_id", ws),
   ]);
   if (error || unread) throw new Error("The trial's places could not be counted.");
-  return { metrics, practice, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
+  return { metrics, practice, ...limit, trial: { metricCap: limits.metrics, places: Math.max(0, limits.people - Number(taken)), others: Math.max(0, (count ?? 0) - 1) } };
 }
 
 /** Why nothing can be added here: a trial that has ended. */
@@ -320,11 +327,20 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
   const made = stands.open ? await stillMade(actor, stands.open.id) : [];
   const [room, people, clock, over] = await Promise.all([roomOf(actor, made.filter((m) => m.kind === "metric").length), setupPeople(actor), workflowSchedule(actor), ended(actor)]);
   const [preview] = startSteps(source.declarations, room);
+  const hierarchies = preview.step === "preview" ? await hierarchiesOf(actor, source.declarations.hierarchies ?? []) : null;
+  // A kit of only Hierarchies has nothing a second run could double (one of the name stays), so an earlier run, whole or
+  // half, never blocks it: what is still missing can be made, and a success is no warning.
+  const earlier = hierarchies && preview.step === "preview" && !preview.setsUp && stands.blocked === SET_UP ? null : stands.blocked;
   const me = people.get(actor.personId);
   if (!me) throw new Forbidden();
+  // Whoever may not count the Metric Pool has none of it in `room`, so the core says here when it is completely full.
+  const unmade = source.declarations.metrics.length - made.filter((m) => m.kind === "metric").length;
+  const short = !source.blocked && !earlier && !over && preview.step === "preview" && !preview.blocked && preview.setsUp && unmade > 0 ? await poolShort(actor, unmade) : null;
+  const tooSmall = preview.step === "preview" && preview.blocked && room.limit ? room.limit.help : short ? await limitHelp(actor) : null;
   return {
     pack: { ...source.pack, installId: source.installId },
     declarations: source.declarations, room,
+    ...(hierarchies ? { hierarchies } : {}),
     me: { id: me.id, name: me.name },
     people: [...people.values()].filter((p) => p.id !== actor.personId).map(pickable),
     assistantTexts: source.assistantTexts,
@@ -333,9 +349,31 @@ async function optionsOf(actor: Actor, source: Source): Promise<PackStartOptions
     ...(source.terms ? { terms: source.terms } : {}),
     clock: { today: clock.today, hour: clock.hour, timeZone: clock.timeZone, runHour: clock.runHour, todayRan: clock.todayRan },
     unfinished: made.length ? { made: madeWords(source.declarations, made) } : null,
-    blocked: source.blocked ?? stands.blocked ?? over ?? (preview.step === "preview" ? preview.blocked : null),
+    blocked: source.blocked ?? earlier ?? over ?? (preview.step === "preview" ? preview.blocked ?? short : null),
+    ...(!source.blocked && !earlier && !over && tooSmall ? { limitHelp: tooSmall } : {}),
     asksAtOnce: await askingOpen(actor),
   };
+}
+
+// Where the Hierarchies of a Pack stand here: how many are still to be made, and why none can be.
+async function hierarchiesOf(actor: Actor, names: string[]): Promise<PackStartOptions["hierarchies"] | null> {
+  if (!names.length) return null;
+  const kit = hierarchyKit();
+  const refusal = kit ? await kit.refusal(actor) : NO_HIERARCHIES;
+  if (refusal) return { names, missing: names.length, refusal };
+  const here = new Set((await kit!.list(actor)).map((h) => h.name.toLowerCase()));
+  return { names, missing: names.filter((n) => !here.has(n.toLowerCase())).length, refusal: null };
+}
+
+/** Sets up an installed Pack that holds only Hierarchies (Owners and Admins): each is made unless one of its name is
+ * there; what was left out comes back in words. */
+export async function setUpPackHierarchies(actor: Actor, installId: number): Promise<{ made: string[]; byHand: string[] }> {
+  assertSetsUp(actor);
+  const over = await ended(actor);
+  if (over) throw new Refused(over);
+  const p = await installedForSetup(actor, Number(installId));
+  const done = await setUpFromPack(actor, p.install.id, { metrics: [], hierarchies: p.hierarchies.map((h) => h.key) });
+  return { made: done.hierarchies, byHand: done.byHand };
 }
 
 // ---- The answers, from a browser ----
@@ -760,7 +798,7 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
   const refused = source.blocked ?? stands.blocked ?? (await ended(actor));
   if (refused) throw new Refused(refused);
   // What is about to be installed is the file the person looked at and confirmed, or nothing is.
-  if (source.fileMark !== null && answers.confirmed?.fileMark !== source.fileMark) throw new Refused(CHANGED);
+  if (source.fileMark !== null && answers.confirmed?.fileMark !== source.fileMark) throw new Refused(FILE_CHANGED);
   const { open } = stands;
   if (run && (!open || run.id !== open.id || run.step !== open.step)) throw new Refused(GONE);
 
@@ -801,7 +839,10 @@ export async function startPackStep(actor: Actor, ref: PackStartRef, choices: St
       return { done: false, run: { id: kept.id, step: kept.step }, made: step.made, of: step.of, ...looks };
     }
     await noteProvidersAsked(actor);
-    return { done: true, result: await resultOf(actor, source, installId, kept.id, answers), ...looks };
+    const result = await resultOf(actor, source, installId, kept.id, answers);
+    const { hierarchies, byHand } = step.result;
+    const said = hierarchies.length ? [`Made the ${hierarchies.length === 1 ? "Hierarchy" : "Hierarchies"} ${listed(hierarchies.map((n) => `“${n}”`))}.`] : [];
+    return { done: true, result: { ...result, notes: [...result.notes, ...said, ...byHand] }, ...looks };
   } catch (e) {
     await kept.stop().catch((again: unknown) => console.error("A guided set-up's record could not be let go:", again));
     throw stopped(e, added, installedNow);

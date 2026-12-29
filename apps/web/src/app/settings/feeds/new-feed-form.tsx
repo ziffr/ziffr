@@ -23,12 +23,16 @@ import type { FeedSchedule } from "@ziffr/core/feed-schedule-rules";
 import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
+import { matching, TickAll } from "@/components/tick-all";
 import { AutomationHere } from "@/components/fill-from-n8n";
 import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
 type TemplateInfo = { id: string; label: string; reads: string; sheet?: boolean };
+
+/** The most Metrics a Feed takes at once: FEED_SETUP_METRICS_MAX in the core, which a browser file cannot import (a template download takes as many). */
+const MOST = 200;
 
 const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri", 5], ["Sat", 6]] as const;
 const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -115,6 +119,10 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [name, setName] = useState("");
   const [kind, setKind] = useState<FeedKind>("tool");
   const [ticked, setTicked] = useState<Record<number, string>>({});
+  const [find, setFind] = useState("");
+  // A program of one’s own names its numbers itself, so its figures sit behind "Advanced".
+  const [advanced, setAdvanced] = useState(false);
+  const showFigures = kind === "tool" || advanced;
   const [sched, setSched] = useState({ kind: "daily" as FeedSchedule["kind"], time: "06:00", every: 2, days: [1] as number[], zone: workspaceZone });
   const [makeKey, setMakeKey] = useState(true);
   const [keyName, setKeyName] = useState("Main key");
@@ -129,12 +137,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
   const [steps, setSteps] = useState<{ automationUrl?: string | null; changeAddress?: string | null; next: TemplateSteps; mail: StepsFor } | null>(null);
   const ids = Object.keys(ticked).map(Number);
   const schedule = scheduleOf(sched);
-  const blocker = !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
+  const blocker = ids.length > MOST ? `A Feed takes ${MOST} Metrics at once: untick ${ids.length - MOST}.` : !name.trim() ? "Name the Feed." : kind === "tool" && !schedule ? "Finish how often it runs." : makeKey && !keyName.trim() ? "Name the key." : null;
   const submit = () => start(async () => {
     try {
       const made = unwrap(await createFeedWithSetup({
         name,
-        metrics: ids.map((metricId) => ({ metricId, figure: ticked[metricId] || null })),
+        metrics: ids.map((metricId) => ({ metricId, figure: (showFigures && ticked[metricId]) || null })),
         schedule: kind === "tool" && schedule ? { schedule, timeZone: sched.zone } : null,
         key: makeKey ? { name: keyName, expiresOn: expires } : null,
       })) as FeedSetupResult;
@@ -190,7 +198,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                       </div>
                       {asks && asking === t.id && (
                         <div className="mt-2 space-y-2">
-                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />
+                          <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} metrics={metrics.filter((m) => made.metricIds.includes(m.id))} />
                           <Button size="sm" className="w-full max-md:h-11" disabled={pending} onClick={() => download(t.id, t.tool)} aria-label={`Download ${t.label} for ${t.group}`}><Download aria-hidden /> Download</Button>
                         </div>
                       )}
@@ -216,13 +224,6 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
       <SettingsSection
         title="New Feed"
         description="Everything on one page: what sends the numbers, which Metrics it may fill and a key. One Save makes it all."
-        footer={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" className="max-md:h-11" disabled={pending || blocker !== null}>{pending ? "Creating…" : "Create Feed"}</Button>
-            {canCancel && <Button type="button" variant="ghost" className="max-md:h-11" disabled={pending} onClick={onClose}>Cancel</Button>}
-            {blocker && <span className="text-sm text-muted-foreground" role="status">{blocker}</span>}
-          </div>
-        }
       >
         <Field>
           <FieldLabel htmlFor="new-feed-name">Name</FieldLabel>
@@ -239,8 +240,15 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
         <fieldset className="min-w-0 space-y-1 text-sm">
           <legend className="mb-1 font-medium">Metrics it may fill (who submits)</legend>
           {metrics.length === 0 ? <p className="text-muted-foreground">You have no Metric to add yet. You can add the Feed to Metrics later under each Metric’s Settings.</p> : (
+            <>
+            <TickAll items={metrics} ticked={ids} find={find} onFind={setFind} findLabel="Find a Metric" max={MOST} onChange={(next) => setTicked((t) => Object.fromEntries(next.map((id) => [id, t[id] ?? ""])))} />
+            {kind === "program" && (
+              <Button type="button" variant="ghost" size="sm" className="min-h-11" aria-expanded={advanced} onClick={() => setAdvanced((v) => !v)}>Advanced: figures</Button>
+            )}
+            {showFigures && <p id="new-feed-figure-help" className="text-muted-foreground">A figure is what the number is called in your other system, such as closed. CRM and similar templates skip a Metric left empty; others need none.</p>}
+            {ids.length >= MOST && metrics.length > MOST && <p className="text-muted-foreground">Add the rest afterwards under each Metric’s Settings.</p>}
             <ul className="space-y-1">
-              {metrics.map((m) => {
+              {matching(metrics, find).map((m) => {
                 const on = m.id in ticked;
                 return (
                   <li key={m.id} className="space-y-1">
@@ -248,18 +256,19 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                       <NativeCheckbox id={`new-feed-metric-${m.id}`} className="size-5" checked={on} onChange={(e) => setTicked((t) => { const n = { ...t }; if (e.target.checked) n[m.id] = ""; else delete n[m.id]; return n; })} />
                       <span className="min-w-0 break-words">{m.name}</span>
                     </label>
-                    {on && (
-                      <Field className="ml-8 min-w-0">
+                    {on && showFigures && (
+                      // Padding, not margin: a Field is as wide as its row, so a margin pushes it past the card.
+                      <Field className="min-w-0 pl-8">
                         <FieldLabel htmlFor={`new-feed-figure-${m.id}`}>Figure for {m.name} (optional)</FieldLabel>
-                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" maxLength={80} className="w-full min-w-0" />
+                        <Input id={`new-feed-figure-${m.id}`} value={ticked[m.id]} onChange={(e) => setTicked((t) => ({ ...t, [m.id]: e.target.value }))} placeholder="e.g. closed or closed:owner=1234567" aria-describedby="new-feed-figure-help" maxLength={80} className="w-full min-w-0" />
                       </Field>
                     )}
                   </li>
                 );
               })}
             </ul>
+            </>
           )}
-          <p className="text-muted-foreground">A figure says which number of the other system this Metric takes. Letters, digits and : = . _ - only.</p>
         </fieldset>
         {kind === "tool" && <ScheduleFields zoneDefault={workspaceZone} value={sched} onChange={setSched} />}
         <fieldset className="space-y-2 text-sm">
@@ -282,6 +291,12 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
           )}
         </fieldset>
       </SettingsSection>
+      {/* Outside the card, which clips: the button stays in reach however long the Metric list is (on a phone, above the tab bar). */}
+      <div className="sticky bottom-0 z-20 mt-2 flex flex-wrap items-center gap-2 border-t border-border bg-background py-3 max-md:bottom-[calc(3.25rem+1px+env(safe-area-inset-bottom))]">
+        <Button type="submit" className="max-md:h-11" disabled={pending || blocker !== null}>{pending ? "Creating…" : "Create Feed"}</Button>
+        {canCancel && <Button type="button" variant="ghost" className="max-md:h-11" disabled={pending} onClick={onClose}>Cancel</Button>}
+        <span className="text-sm text-muted-foreground" role="status">{ids.length === 1 ? "1 Metric ticked." : `${ids.length} Metrics ticked.`}{blocker ? ` ${blocker}` : ""}</span>
+      </div>
     </form>
   );
 }

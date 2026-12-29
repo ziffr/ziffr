@@ -256,6 +256,8 @@ A View Design says which Metrics it takes, what it draws and which Theme colours
 
 ## Playground
 
+The Playground is where you try out a View Design, the small file that says how a widget draws your numbers. Trying changes nothing for anyone: nothing is saved until you download the file or an Owner or Admin adds it to the Workspace.
+
 Owners and Admins open it with **Open the Playground** in the Library, under **Developer → Design** (with Developer tools switched on), or **Write your own method** below the questions.
 
 1. In **Start from**, choose a built-in View or Analysis Recipe (moving average, growth, linear trend, seasonality, unusual periods, correlation, share of a total), or **Upload** a file, or paste one.

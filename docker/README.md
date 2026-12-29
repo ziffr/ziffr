@@ -35,6 +35,8 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 
 ## A developer stack
 
+This stack includes n8n, which is not part of Ziffr and has its own terms: read [Automation](#automation-optional) first.
+
 For building automations against a Ziffr of your own, one command sets up Ziffr, Automation with its MCP server and a mail inbox on this machine only:
 
 ```sh
@@ -43,19 +45,41 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh
 
 From a clone of the repository: `ZIFFR_IMAGE=ziffr:local sh docker/dev-stack.sh`, after building that image (see [Building the image yourself](#building-the-image-yourself)).
 
-It asks for your email address and a password for Automation's owner. The password is not stored: only its hash goes into the settings file. It then asks whether to make an n8n API key for the [stack helper](https://www.npmjs.com/package/@ziffr/stack-helper). That key is full control of your Automation; it ends after 30 days and is written only to `~/.ziffr-stack-helper/settings.json`, readable by you alone. Say no and it tells you how to make one yourself:
+The script leads through it in the terminal, in four steps (five on a server): answer a few questions, install, sign in and become the administrator, connect your assistant. It first says what Ziffr and n8n are and under which licences they come, then asks whether to go on. A yes-or-no question takes only the words `yes`, `no` or `cancel`; there is no default, so Enter asks again. Every question takes `cancel`: before installing nothing is left behind, later what is installed stays, `sh dev-stack.sh` carries on where you left off and `sh dev-stack.sh remove` deletes it. The output of Docker and the installer goes to `setup.log` in the folder (`~/ziffr-dev`), readable by you alone and without passwords, keys, the setup code or sign-in links.
+
+It asks for your email address and, twice, a password for n8n's owner. The password is not stored: only its hash goes into the settings file. It then asks whether your AI assistant may work with n8n, which means making an n8n API key for the [stack helper](https://www.npmjs.com/package/@ziffr/stack-helper). That key is full control of your Automation. It is written only to `~/.ziffr-stack-helper/settings.json`, readable by you alone. After a yes you choose how long it works: 30 days, 90 days, 1 year, or until you delete it (not offered on a server with a domain, where the key also works over the internet). `sh dev-stack.sh finish` asks again about anything you skipped, and also offers a new key when the old one has ended or was deleted. Without a terminal, set `ZIFFR_DEV_API_KEY=yes` and `ZIFFR_DEV_API_KEY_DAYS` to `30`, `90`, `365` or `never`; a `ZIFFR_DEV_API_KEY=yes` left set makes a new key on a later run without a terminal when the old one is missing, ended or deleted. You can also make one yourself:
 
 ```json
 { "targets": { "dev": { "n8nUrl": "http://localhost:5778", "n8nApiKey": "...", "ziffrUrl": "http://localhost:8180", "workspaceId": "..." } } }
 ```
 
-Ziffr's ready-made automations (the templates of this release) are loaded into Automation on every start: switched off, without any sign-in, and open to your assistant through MCP (a flow of your own that says `availableInMCP: false` stays closed). One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. Flows of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh flows FOLDER...`.
+Ziffr's ready-made automations (the templates of this release) are loaded into Automation on every start: switched off (open one, connect it to your system and press **Publish** to use it), without any sign-in, and open to your assistant through MCP (an automation of your own that says `availableInMCP: false` stays closed). One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. Automations of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh automations FOLDER...`.
 
 On a server of your own, give two host names that point at it, with ports 80 and 443 open: `sh dev-stack.sh ziffr.example.com n8n.example.com`. It asks for your mail server as well (without one, sign-in links only reach the server's own inbox), and Automation's owner account is made before its address opens. The addresses are then public. Before you connect an assistant, sign in to `https://n8n.example.com` and, under **Settings → Instance-level MCP**, set **Allowed callback URLs** to **Only trusted URLs** and list your assistant's (for Claude Code `http://localhost/callback`); n8n allows every address until you do. Never approve a request you did not start. Then point the assistant on your own computer at `https://ziffr.example.com/mcp` and `https://n8n.example.com/mcp-server/http`. `ZIFFR_AUTOMATION_PUBLIC` given to the script is kept in its settings file.
 
-The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing is installed from npm. If Claude Code is there, the script offers to add both MCP servers and the helper to it; otherwise it prints what to configure. Allowing your assistant in (the consent screens), signing in to your source systems and a tunnel stay yours.
+The stack helper comes out of the image (`~/ziffr-dev/stack-helper`), so nothing is installed from npm. If Claude Code is there, the script offers to add both MCP servers and the helper to it; the settings for other assistants are saved, without a key, to `~/ziffr-dev/assistant-settings.json`. Allowing your assistant in (the consent screens), signing in to your source systems and a tunnel stay yours.
 
-It waits for your sign-in link and your first Workspace. If you stopped it before, run `sh dev-stack.sh finish`. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
+In the browser you then sign in to Ziffr, become the administrator at `/installation` with the setup code the script shows at a terminal, and create your first Workspace; the script offers to open the first page and ticks each of the three off as you do it. The emailed sign-in link works only in the browser where you entered your address; elsewhere, type the code from the same email. The addresses are `http://localhost:8180` (Ziffr), `:5778` (Automation) and `:8125` (mail); where one of them is taken on the first run, the next free one is used. Choose ports with `ZIFFR_HTTP_PORT` and the like on that run, another folder with `ZIFFR_DIR`. What is left to do is on Ziffr's Start-up page, `/installation/start`.
+
+So that you can make, try and publish Starter Kits, the stack has Starter Kit drafts switched on, which another installation has not. Like every installation it is connected to the Marketplace, so **your server talks to `marketplace.ziffr.net`** (what it sends: [Starter Kits](../docs/user-guide/23-starter-kits.md#from-the-marketplace)). It also gets Ziffr's public Marketplace Keys, which are not a secret. A run of `sh dev-stack.sh` adds what the settings file (in the stack's folder) does not name yet, also to an existing stack, and keeps what it does. To switch the Marketplace off, use **Installation settings → Marketplace**, or set `ZIFFR_MARKETPLACE=off` in that file; for drafts set `ZIFFR_PACK_DRAFTS=0`. Then run `sh dev-stack.sh` again.
+
+To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted, needs a typed `yes`, and then removes the containers, the volumes, the folder's set-up files, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. The backups made before an update (`backups` in the folder, with your data and keys) are deleted only on a `yes` of their own. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
+
+### Developer stack or compose install?
+
+It is the same Ziffr from the same containers. The developer stack is the compose install, already set up for building things. To use Ziffr, take the compose install.
+
+| | Developer stack | Compose install |
+| --- | --- | --- |
+| For | Building flows, Starter Kits or assistant setups | Using Ziffr |
+| Ziffr and its database | The same | The same |
+| Demo | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` | Offered on `localhost`; off on a domain unless `ZIFFR_DEMO=1` |
+| Built-in test inbox (Mailpit) | Yes | Yes |
+| Automation (runs on n8n) | Always on | Optional |
+| Ready-made flows | Loaded for you, switched off | You import them |
+| AI assistant | The script sets it up after your yes | You [set it up](#let-your-assistant-build-automations) |
+| ngrok tunnel | Not offered by the script | [Optional](#a-tunnel-with-ngrok), without a domain |
+| Reached at | `http://localhost:8180`, from this machine only. Or a server of your own with two host names | `http://localhost`, or `https` on your domain |
 
 ## What runs
 
@@ -106,7 +130,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_DOMAIN` | The domain people reach Ziffr at, such as `ziffr.example.com`. Empty: `http://localhost` |
 | `ZIFFR_ORGANISATION_NAME` | What your organisation is called, 1 to 80 characters without line breaks or tabs, in single quotes. The installer asks for it. Empty on a new Installation: "My organisation". Applied only while the organisation still has its first name, so a rename in Ziffr is kept; an Installation that already runs is not renamed |
 | `ZIFFR_SMTP_URL`, `ZIFFR_MAIL_FROM` | Your mail server, as `'smtps://user:password@smtp.example.com:465'`, and the sender, as `'Ziffr <ziffr@example.com>'`, each in single quotes. Used for sign-in links too. Without them, emails go to Mailpit ([email](../docs/guides/email.md)), unless an Installation Admin sets a mail server on the Installation settings page; sign-in links always use these |
-| `ZIFFR_INSTALLATION_ADMINS` | Addresses of the people who run this Installation, separated by commas; they open `/installation` without the setup code from `docker compose logs app` ([Installation settings](../docs/guides/self-hosting.md#installation-settings)) |
+| `ZIFFR_INSTALLATION_ADMINS` | Addresses of the people who run this Installation, separated by commas; they open `/installation` without the setup code from `docker compose logs app`, run in the stack's folder ([Installation settings](../docs/guides/self-hosting.md#installation-settings)) |
 | `ZIFFR_AUTH_PROVIDERS` and `SUPABASE_AUTH_EXTERNAL_*` | Sign-in with Google, Microsoft, GitHub or LinkedIn, as in `.env.example`. The provider's redirect address is `https://<your domain>/auth/v1/callback` |
 | `ZIFFR_DEMO` | Whether visitors can try the demo without an account. On at `http://localhost`, off on a domain unless `ZIFFR_DEMO=1` |
 | `ZIFFR_PAGE_VIEW_SCRIPT`, `ZIFFR_PAGE_VIEW_DOMAIN` | Count page views with your own Plausible-compatible analytics; off unless set ([page view script](../docs/guides/self-hosting.md#page-view-script)) |
@@ -119,7 +143,7 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_DEFAULT_METRICS_LIMIT` | The most Metrics a Workspace may hold unless it has a limit of its own (Archived Metrics not counted); unset means no limit. Also on the Installation settings page |
 | `ZIFFR_DEFAULT_LIMIT_LABEL` | What the default limit is called, such as Standard; at most 30 characters |
 | `ZIFFR_DELETE_UNUSED_AFTER_DAYS` | With a default limit: days without a sign-in or a value after which a Workspace on it is warned, and deleted 14 days later (30 to 3650; unset: never). Also on the Installation settings page |
-| `ZIFFR_MARKETPLACE` | `on` connects to the Marketplace for Starter Kits (spec 0030); off unless set. `ZIFFR_MARKETPLACE_URL` names another Marketplace (https). Also on the Installation settings page |
+| `ZIFFR_MARKETPLACE` | The Marketplace connection for Starter Kits (spec 0030): on unless `off`. While on, the server also sends a daily message with the Installation ID and the Ziffr version (spec 0070). `ZIFFR_MARKETPLACE_URL` names another Marketplace (https). Also switched at set-up and on the Installation settings page |
 | `ZIFFR_DEFAULT_WORKSPACE_ALLOWANCE` | Hosted Installations only: the most Workspaces of an Organisation without a paid plan; unset means no limit |
 | `ZIFFR_DEFAULT_PEOPLE_ALLOWANCE` | Hosted Installations only: the most people (Guests not counted) of an Organisation without a paid plan; unset means no limit |
 | `ZIFFR_DEFAULT_GUEST_ALLOWANCE` | Hosted Installations only: the most Guests of an Organisation without a paid plan; unset means no limit |
@@ -217,7 +241,11 @@ To switch it off, remove the line, run `docker compose up -d --remove-orphans` a
 
 ## Automation (optional)
 
-Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it. It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
+Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io).
+
+> **n8n is not part of Ziffr.** Automation is n8n, which another company makes. Ziffr only sets it up beside itself, for your convenience; Docker downloads it from n8n's own registry. Ziffr's license does not cover it and gives you no rights to it. You use it under n8n's terms, its [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/), and following them is your responsibility. In short, at the time of writing (December 2026): it is free for your own organisation's internal business use and for personal, non-commercial use; you may not sell it or offer it to others as a service; some features need a paid licence from n8n. Their text counts, not this summary. n8n can change its terms at any time: check the current ones on n8n's site, and that your use complies, before you switch it on and after upgrades.
+
+It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
 
 To switch it on, add to your settings file and run `docker compose up -d`:
 
@@ -357,37 +385,82 @@ To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker 
 
 ## Upgrading
 
-1. Find the newest release: [docs.ziffr.net](https://docs.ziffr.net), [version.json](https://docs.ziffr.net/version.json), or the one marked Latest on the [Releases page](https://github.com/ziffr/ziffr/releases/latest). Ziffr never calls home to tell you: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
-2. Read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". The Installation settings page says which release runs.
-3. [Back up](#backups).
-4. Download the new version's `compose.yml`, with your version for `X.Y.Z`, and start again:
+**Update available.** A signed-in person sees this entry in the menu once a newer release is out, and an Installation Admin finds the command there. The server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. **Check for updates** in Installation settings, or `ZIFFR_UPDATE_CHECK=false`, switches it off.
+
+**A developer stack** is updated by running its one command again: `curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh`. It backs up into the `backups` folder first (with `update.sh`), keeps your data, and never moves a stack back to an older release.
+
+**`docker compose pull` alone does not update Ziffr.** `compose.yml` names the version it starts, and it changes between releases. Use `update.sh`, in the folder of `compose.yml`:
 
 ```sh
-curl -fsSL https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml -o compose.yml
-docker compose pull
-docker compose up -d
+sh update.sh --check   # the running and the newest version
+sh update.sh           # update to the newest release
+sh update.sh X.Y.Z     # or to a release you name
 ```
 
-`migrate` applies the new migrations before the new app starts. Migrations only add, so nothing is taken away from the version before.
+The installer puts `update.sh` next to `compose.yml`. An Installation that does not have it gets it with:
+
+```sh
+curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/update.sh
+```
+
+Before you update, read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". Ziffr never calls home to tell you about a new one: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
+
+What `update.sh` does:
+
+1. Takes the new release's own `update.sh`, when it differs, and continues with it.
+2. Names any service that is not healthy already, then [backs up](#backups) the database, the keys and, with Automation on, its data into `backups/<date and time>/`, readable by you alone. It first checks that there is as much free space as the database takes, reads the whole dump back, and gives the folder its final name only when every check has passed. If a backup fails, it stops and changes nothing. Automation stops for a moment.
+3. Downloads the release's `compose.yml`, checks that Docker Compose accepts it with your `compose.override.yml`, and downloads the images.
+4. Keeps the old file as `compose.yml.previous`, starts the new version and waits until it is healthy.
+
+An update is kept when the database was migrated and the app runs the new version and is healthy: a sick optional service, such as the tunnel, is named and does not undo it. A long migration is waited for. If Ziffr itself does not start, the old `compose.yml` is put back and the old version started (`compose.yml.previous` is only gone back to when it is from this update: the file `.update-in-progress` marks one that was cut off). The database is not rolled back: migrations only add, so the version before works with it. Each database records its Minimum Version, the oldest release that still works with it, and an older release's `migrate` step leaves a newer database alone when that allows it. A release from before this rule refuses a newer database; `update.sh` then leaves its `migrate` step out of the restored `compose.yml` and says so, and the next successful update brings it back. It does this only when the database's Minimum Version allows the older release; if it does not, or cannot be read, the older release is not started and the message says so. By hand it is the same: set `command: ["true"]` on the `migrate` service before you start such a release again. Never run `supabase migration repair --status reverted` to make an old release accept the database: the next update would run those migrations again and fail.
+
+If you stop it half way (Ctrl-C, a lost SSH connection), `compose.yml` is whole and checked, and it says whether `docker compose up -d --wait` or running `sh update.sh` again finishes the job. Automation is different: n8n changes its own data and cannot go back, so if a release brought a newer n8n and the update failed, restore its data from the backup.
+
+It never changes your settings file or `compose.override.yml`, and never goes to an older version. `ZIFFR_UPDATE_WAIT` is how many seconds it waits for the new version (900). Old backups stay until you delete them.
+
+By hand it is the same steps: back up, download the release's `compose.yml` (`https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml`) over yours, then `docker compose pull` and `docker compose up -d`. `migrate` applies the new migrations before the new app starts.
+
+## Checking downloads
+
+A release's `compose.yml` names the Ziffr image by version and digest, and the other images by tag and digest, so a tag pushed again changes nothing that starts.
+
+A release is signed: its `release.json` names the version and the SHA-256 of `compose.yml`, `install.sh`, `dev-stack.sh`, `restore.sh` and `update.sh`, and `release.json.sig` is its signature. Once a release is signed, its `install.sh`, `dev-stack.sh` and `update.sh` check what they download against it and stop when something does not match. They need `ssh-keygen` from OpenSSH 8.2 or newer; on a machine without it, `ZIFFR_SKIP_VERIFY=1` goes on without the check. A compose file from an address you set in `ZIFFR_COMPOSE_URL` is not checked. Releases made before signing began carry no `release.json`, and their scripts check nothing.
+
+The script you start yourself is not checked by itself. To check it by hand, download it with `release.json` and `release.json.sig` of the same release, take `docker/release-signers` from the repository, and run:
+
+```sh
+ssh-keygen -Y verify -f release-signers -I ziffr-release -n ziffr-release -s release.json.sig < release.json
+sha256sum install.sh   # must be the value release.json names
+```
+
+If `update.sh` says the signature is not Ziffr's after the signing key was changed, download the newest `update.sh` by hand and run it.
+
+### Signing releases (maintainers)
+
+GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While both that file and the variable are missing, releases are not signed and their scripts check nothing; with only one of them, the release stops.
 
 ## Backups
 
-Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
+`sh update.sh` takes these backups before every update. Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:
 
 ```sh
 docker compose exec -T db pg_dump -U postgres -d postgres --format custom > ziffr-$(date +%F).dump
-docker run --rm -v ziffr_keys:/keys -v "$PWD":/out alpine tar czf /out/ziffr-keys-$(date +%F).tgz -C /keys .
+docker compose exec -T db tar czf - -C /keys . > ziffr-keys-$(date +%F).tgz
 ```
 
 With [Automation](#automation-optional) switched on, back up its volume too, with it stopped for the moment:
 
 ```sh
 docker compose stop automation
-docker run --rm -v ziffr_automation-data:/data -v "$PWD":/out alpine tar czf /out/ziffr-automation-$(date +%F).tgz -C /data .
+docker compose cp automation:/home/node/.n8n/. - | gzip > ziffr-automation-$(date +%F).tgz
 docker compose start automation
 ```
 
-It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it as for the keys below.
+It opens only with the keys of the same Installation (`ziffr_keys`). To put it back on a new machine, before the first start of `automation`: `docker volume create ziffr_automation-data`, then unpack the archive into it:
+
+```sh
+docker run --rm -i --network none -v ziffr_automation-data:/data alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f tar xzf - -C /data < ziffr-automation-2026-12-01.tgz
+```
 
 ### Restoring a backup
 
@@ -397,7 +470,7 @@ Restore into a new install or onto the one you have, from the folder of `compose
 
 ```sh
 docker volume create ziffr_keys
-docker run --rm -v ziffr_keys:/keys -v "$PWD":/in:ro alpine tar xzf /in/ziffr-keys-2026-12-01.tgz -C /keys
+docker run --rm -i --network none -v ziffr_keys:/keys alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f tar xzf - -C /keys < ziffr-keys-2026-12-01.tgz
 docker compose up -d --wait db
 ```
 
@@ -408,10 +481,10 @@ curl -fsSLO https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/restore.sh
 sh restore.sh ziffr-2026-12-01.dump
 ```
 
-3. It stops the app, restores the dump, checks that the sign-in data and the Metrics are back, starts the app again and ends with a plain sentence that says it worked, or what is missing.
+3. A database Ziffr has used is first saved to `ziffr-before-restore-<date and time>.dump` and then emptied (its volume is made anew), so that nothing a newer release added stays behind to stop the next update. The script restores the dump into the empty database, checks that `pg_restore` reported no error, that row level security and its policies are back and that there are as many people and Metrics as the backup holds, and only then starts the app again. It ends with a plain sentence that says it worked, or what is wrong; in that case Ziffr stays stopped and the sentence names the dump of the database as it was.
 4. Sign in and open a Metric you know. Or count: `docker compose exec -T db psql -U postgres -d postgres -Atc "select count(*) from public.metrics"`.
 
-If the database already holds Metrics, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, a file that is not a dump, and a database that is not running.
+If the database already holds Metrics or people, the script stops and changes nothing, because a restore replaces them. Run it again with `--yes` if that is what you want. It also refuses a missing file, and a file that is not a dump or holds no sign-in data or Metrics. It starts the database itself if it is not running. A backup from before anyone signed in restores as well.
 
 **Do not restore as `postgres`.** The script restores as `supabase_admin`, the database's own superuser. As `postgres` it looks as if it worked but silently loses the sign-in data and most tables.
 

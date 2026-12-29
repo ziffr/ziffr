@@ -5,6 +5,14 @@
 
 Here you start your own Workspace, send your first number and find your way around. Read it when you are new, or when you set up a Workspace for your team.
 
+## Where to start
+
+- **Look:** [the demo](https://demo.ziffr.net) needs no account and no installation. For a Workspace of your own, [app.ziffr.net](https://app.ziffr.net) has a 14-day trial.
+- **Build for Ziffr:** one command sets up a [developer stack](../guides/self-hosting.md#developer-stack-or-compose-install) with Docker.
+- **Run it on your own servers:** [Running Ziffr yourself](../guides/self-hosting.md).
+
+The sections below are for when you have a Ziffr to sign in to.
+
 ## Sign in and name your Workspace
 
 1. On the sign-in page, enter your work email.
@@ -166,6 +174,10 @@ What is on the page:
 On hosted Ziffr, the Billing Owner of a Workspace sees a small box at the foot of the menu, above **Help**; on a phone it is the first row under **More**. On a trial it says **Free trial** and how many days are left; on a Workspace without a Plan, on the limit every such Workspace has, it says **Free** and how many of its Metrics are used. **Upgrade** opens the plans inside Ziffr, the ones **Change plan** shows under [Plan and usage](25-workspace-settings.md#plan-and-usage). Nobody else sees the box, and it is gone once the Workspace has a Plan or the Organisation has a paid plan.
 
 On a trial the box takes the place of the trial's line above the page: on a wide screen that line comes back only to say that one of the trial's limits is reached, and **Try it**, **Download your values** and **Workspace Export** are on the [Plan](25-workspace-settings.md#plan) page. On a phone, where the box is inside **More**, the short line stays.
+
+## Update available
+
+On a Ziffr your company runs itself, **Update available** shows at the bottom of the menu (above **Help**; on a phone under **More**) when a newer version is out. Choose it to see **What's new**. An Installation Admin also gets the command that updates; everyone else is asked to ask their administrator. It stays until Ziffr is updated. ziffr.net never shows it.
 
 ## The Setup Guide
 

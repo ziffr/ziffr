@@ -54,7 +54,7 @@ export const FIXED_PAGES = new Set([
   "/organisation/log", "/organisation/people", "/organisation/plan", "/organisation/plan/activating",
   "/organisation/requests", "/paste-values", "/paused", "/phone-notice", "/schedule", "/server", "/settings", "/settings/alerts",
   "/settings/appearance", "/settings/assistants", "/settings/deliveries", "/settings/emails", "/settings/export",
-  "/settings/keys", "/settings/library", "/developer-tools", "/developer-tools/connect", "/developer-tools/packs", "/developer-tools/test", "/settings/organisation-requests",
+  "/settings/keys", "/settings/library", "/developer-tools", "/developer-tools/design", "/developer-tools/packs", "/developer-tools/test", "/settings/organisation-requests",
   "/settings/plan", "/settings/profile", "/settings/promotions", "/settings/schedule", "/settings/size/make-room",
   "/settings/starter-kits", "/settings/starter-kits/new", "/settings/tags", "/settings/usage", "/settings/workspace",
   "/settings/your-webhooks", "/setup", "/sources", "/stories", "/team", "/themes", "/try", "/try/n8n", "/try/start",
@@ -74,7 +74,8 @@ export const MASKED_PAGES = [
   "/metrics/offered/:metric", "/metrics/:metric/:period", "/server/:section", "/settings/starter-kits/drafts/:draft",
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
-  "/settings/starter-kits/drafts/:draft/questions", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
+  "/settings/starter-kits/drafts/:draft/questions", "/settings/starter-kits/installed/:id",
+  "/settings/starter-kits/kit/:publisher/:slug", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
   "/welcome/import/:import", "/workflows/:workflow",
 ];
 

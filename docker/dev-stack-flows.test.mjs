@@ -32,7 +32,7 @@ test("every template is loaded once, switched off, open to MCP and without a sig
 
     const first = run();
     assert.equal(first.status, 0, first.stderr);
-    assert.match(first.stdout, new RegExp(`${workflows} added, switched off; 0 already there`));
+    assert.match(first.stdout, new RegExp(`${workflows} added \\(switched off\\), 0 already there`));
     const added = JSON.parse(readFileSync(`${store}.json`, "utf8"));
     assert.equal(new Set(added.map((f) => f.id)).size, workflows);
     for (const f of added) {
@@ -40,7 +40,7 @@ test("every template is loaded once, switched off, open to MCP and without a sig
       assert.equal(f.settings.availableInMCP, true, f.id);
       for (const node of f.nodes) for (const c of Object.values(node.credentials ?? {})) assert.ok(!c.id, `${f.id} names a stored sign-in`);
     }
-    assert.match(run().stdout, new RegExp(`0 added, switched off; ${workflows} already there`));
+    assert.match(run().stdout, new RegExp(`0 added \\(switched off\\), ${workflows} already there`));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

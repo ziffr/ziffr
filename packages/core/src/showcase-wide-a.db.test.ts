@@ -55,7 +55,7 @@ describe("Showcase File widening A", () => {
     expect(built.verified?.ok).toBe(true);
     const r = await verifyShowcase(admin, ID, file, ctx);
     expect(r.differences).toEqual([]);
-    for (const area of ["Channels", "Targets", "Projections", "Tags", "Other names", "Submitters"]) expect(r.compared[area] ?? 0, area).toBeGreaterThan(0);
+    for (const area of ["Channels", "Targets", "Projections", "Tags", "Other names", "Submitters", "Notes", "Total parts", "Recording days", "Sent by", "Entered by"]) expect(r.compared[area] ?? 0, area).toBeGreaterThan(0);
 
     const ws = (await must(db().from("workspaces").select("id").eq("showcase_id", ID))) as { id: string }[];
     const metrics = await getMetrics(ws[0]!.id);
@@ -99,5 +99,18 @@ describe("Showcase File widening A", () => {
       `workspaces[wide].metrics[Sales].targets[${series.period_start.slice(0, 10)}]`,
       `workspaces[wide].metrics[Sales].values[${obs.period_start.slice(0, 10)}].source`,
     ].sort());
+  });
+
+  it("names a note and a Total's part that were taken away", async () => {
+    await teardownShowcase(admin, ID);
+    await applyShowcase(admin, ID, file, ctx);
+    const ws = ((await must(db().from("workspaces").select("id").eq("showcase_id", ID))) as { id: string }[])[0]!;
+    const metrics = await getMetrics(ws.id);
+    const [total, north] = ["Sales All", "Sales North"].map((n) => metrics.find((m) => m.name === n)!);
+    await must(db().from("total_parts").delete().eq("total_id", total!.id).eq("part_id", north!.id));
+    await must(db().from("value_notes").delete().eq("workspace_id", ws.id));
+    const paths = (await verifyShowcase(admin, ID, file, ctx)).differences.map((d) => d.path);
+    expect(paths).toContain("workspaces[wide].metrics[Sales All].parts");
+    expect(paths.some((p) => p.startsWith("workspaces[wide].metrics[Sales].values[") && p.endsWith("].note"))).toBe(true);
   });
 });

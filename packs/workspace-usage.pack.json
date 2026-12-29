@@ -2,13 +2,13 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/workspace-usage",
   "name": "Workspace usage",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "summary": "Your own Workspace's usage as Metrics, with a dashboard: views of dashboards, decks and Metrics, values by Source, and what goes unused. Counts only, never who looked. For Owners and Admins.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.54",
+  "ziffr": ">=0.55",
   "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -16,13 +16,13 @@
   "setUp": {
     "line": "See how your own Workspace is used. Counts only, never who looked.",
     "happens": [
-      "A program sends your usage counts once a day",
+      "You press “Set up Workspace usage” on the Usage page: no program and no key",
+      "Ziffr fills in the last 30 days where it counted them, then every night",
       "The dashboard shows what is used and what goes unused"
     ],
     "needs": [
-      "Someone who can run the Usage Feed once a day",
-      "A Feed with a Feed Key, which the program sends the counts with",
-      "An Access Key with “Read usage figures” for that program"
+      "To be an Owner or Admin of the Workspace",
+      "Room for 18 Metrics"
     ]
   },
   "guide": {
@@ -57,7 +57,7 @@
     "metrics": [
       {
         "key": "workspace-metrics",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: metrics",
@@ -79,7 +79,7 @@
       },
       {
         "key": "workspace-metrics-without-values",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: metrics without values",
@@ -101,7 +101,7 @@
       },
       {
         "key": "workspace-metrics-not-opened",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: metrics not opened",
@@ -123,7 +123,7 @@
       },
       {
         "key": "workspace-dashboards-not-opened",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: dashboards not opened",
@@ -145,7 +145,7 @@
       },
       {
         "key": "workspace-decks-not-opened",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: decks not opened",
@@ -167,7 +167,7 @@
       },
       {
         "key": "workspace-submitters-without-values",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: submitters without values",
@@ -189,7 +189,7 @@
       },
       {
         "key": "workspace-archive-suggestions",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: archive suggestions",
@@ -211,7 +211,7 @@
       },
       {
         "key": "workspace-values",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values",
@@ -233,7 +233,7 @@
       },
       {
         "key": "workspace-values-web",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values web",
@@ -255,7 +255,7 @@
       },
       {
         "key": "workspace-values-email",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values email",
@@ -277,7 +277,7 @@
       },
       {
         "key": "workspace-values-slack",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values slack",
@@ -299,7 +299,7 @@
       },
       {
         "key": "workspace-values-telegram",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values telegram",
@@ -321,7 +321,7 @@
       },
       {
         "key": "workspace-values-api",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values api",
@@ -343,7 +343,7 @@
       },
       {
         "key": "workspace-values-feed",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values feed",
@@ -365,7 +365,7 @@
       },
       {
         "key": "workspace-values-mcp",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: values mcp",
@@ -387,7 +387,7 @@
       },
       {
         "key": "workspace-views-dashboards",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: views dashboards",
@@ -409,7 +409,7 @@
       },
       {
         "key": "workspace-views-decks",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: views decks",
@@ -431,7 +431,7 @@
       },
       {
         "key": "workspace-views-metrics",
-        "comesFrom": { "by": "system", "system": "Usage Feed", "note": "Ziffr's Usage Feed is the program for this. Someone who runs scheduled jobs sets it up." },
+        "comesFrom": { "by": "system", "system": "Ziffr", "note": "“Set up Workspace usage” on the Usage page fills it. A program of your own is only needed without the button." },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Workspace: views metrics",

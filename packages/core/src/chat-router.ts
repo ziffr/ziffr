@@ -235,8 +235,8 @@ export function asksForNewMetric(text: string, figures: readonly CaptureFigure[]
 /** What chat says to a request for a new Metric: it cannot create one, nothing was recorded, and where to do it. */
 export const createMetricReply = (language: "en" | "de", site: string): string =>
   language === "de"
-    ? `Im Chat kann ich keine neue Metrik anlegen, und ich habe nichts erfasst. Öffne dafür Ziffr und wähle „New metric“: ${site}/metrics/new Oder bitte deinen eigenen Assistenten über MCP, sie anzulegen: https://docs.ziffr.net/guides/mcp/`
-    : `I cannot create a new Metric from chat, and nothing was recorded. To add one, open Ziffr and choose New metric: ${site}/metrics/new Or ask your own assistant over MCP to create it: https://docs.ziffr.net/guides/mcp/`;
+    ? `Im Chat kann ich keine neue Metrik anlegen, und ich habe nichts erfasst. Öffne dafür Ziffr und wähle „New metric“: ${site}/metrics/new Oder bitte deinen eigenen Assistenten über MCP, sie anzulegen: https://docs.ziffr.net/mcp/guide/`
+    : `I cannot create a new Metric from chat, and nothing was recorded. To add one, open Ziffr and choose New metric: ${site}/metrics/new Or ask your own assistant over MCP to create it: https://docs.ziffr.net/mcp/guide/`;
 
 /** Looks for a fixed word or command. */
 function fixedWord(text: string, figures: readonly CaptureFigure[]): Extract<Routed, { step: 2 }> | null {
@@ -339,8 +339,8 @@ export function routeMessage(input: RouteInput): Routed {
 /** The one reply where nothing fits and no step has code yet (spec 0119, rule 5): what works, where to go instead. */
 export function cannotAnswerHere(language: "en" | "de"): string {
   return language === "de"
-    ? "Das kann ich hier nicht beantworten. Das geht: wie läuft es, meine Woche, der Name einer Metrik mit einem Monat, warum sich eine Metrik geändert hat, oder eine Zahl wie Bestellungen 42. Offene Fragen kann dein eigener Assistent über MCP beantworten: https://docs.ziffr.net/guides/mcp/"
-    : "I cannot answer that here. What works: how are we doing, my week, a Metric’s name with a month, why a Metric changed, or a number such as Orders 42. Your own assistant over MCP can answer open questions: https://docs.ziffr.net/guides/mcp/";
+    ? "Das kann ich hier nicht beantworten. Das geht: wie läuft es, meine Woche, der Name einer Metrik mit einem Monat, warum sich eine Metrik geändert hat, oder eine Zahl wie Bestellungen 42. Offene Fragen kann dein eigener Assistent über MCP beantworten: https://docs.ziffr.net/mcp/guide/"
+    : "I cannot answer that here. What works: how are we doing, my week, a Metric’s name with a month, why a Metric changed, or a number such as Orders 42. Your own assistant over MCP can answer open questions: https://docs.ziffr.net/mcp/guide/";
 }
 
 /** The short fixed answer to thanks. */

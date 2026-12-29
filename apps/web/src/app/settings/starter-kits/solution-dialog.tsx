@@ -2,6 +2,7 @@
 // Before a Starter Kit that sets up several Workspaces is installed (GLOSSARY: Kit Solution, Kit Workspace): how many
 // Workspaces will be made, what each one is for, who fills each role, the price words and the titles of its Partner Links.
 // The core checks every choice again; this sends only ids of Members it was given.
+import { LimitWay } from "@/components/limit-way";
 import { PartnerPrice } from "./partner-offer";
 import { Publisher } from "./pack-logo";
 import { ReportLink } from "./preview-view";
@@ -202,6 +203,7 @@ export function SolutionDialog({ preview, from, above, waiting = false, onClose,
         {preview.terms && <PartnerPrice terms={preview.terms} checked={okTerms} onChange={setOkTerms} />}
         {above}
         {preview.blocked && <p role="alert" className="text-sm text-destructive">{preview.blocked}</p>}
+        {preview.limitHelp && <LimitWay help={preview.limitHelp} />}
         <DialogFooter>
           <Button variant="outline" className="max-sm:h-11" disabled={pending} onClick={onClose}>Cancel</Button>
           <Button className="max-sm:h-11" disabled={!ready || waiting || pending} onClick={install}>{pending ? "Creating..." : n === 1 ? "Create the Workspace" : `Create ${n} Workspaces`}</Button>
