@@ -41,7 +41,7 @@ describe("decks and numbers closed to programs", () => {
       { id: `shape:${i}w`, typeName: "shape", type: "ziffr-widget", parentId: `shape:${i}`, x: 0, y: 1, props: { metricIds: [m], settings: "{}", template: "line" }, meta: {} },
     ]);
     const old = (await must(db().from("decks").insert({ name: "Old", owner_id: s.member, workspace_id: s.target, document: { store: Object.fromEntries(records.map((r) => [r.id, r])) } }).select("id").single()))!.id as number;
-    const { secret } = await createAccessKey(s.mine, { name: "Assistant", scopes: ["decks:write", "decks:read"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+    const { secret } = await createAccessKey(s.mine, { name: "Assistant", scopes: ["decks:write", "decks:read", "metrics:read"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
     const key = (await actorForSecret(secret)) as KeyActor;
 
     // The person's own deck holds both.

@@ -1,6 +1,8 @@
 // Saved analyses and Analysis Recipes for a key against the real database (ticket #3809; GLOSSARY: Analysis, Analysis Recipe,
 // Access Key): only "analyses:write" changes them, a person reaches only their own saved analyses over Metrics they see, and
 // an assistant neither changes nor removes a Recipe.
+import { randomUUID } from "node:crypto";
+import { db } from "./db";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type Actor, type KeyActor, type Scope } from "./actor";
@@ -54,6 +56,15 @@ describe("saved analyses for a key", () => {
 
 describe("Analysis Recipes for a key", () => {
   const file = () => designWithRecipe({ format: "ziffr.analysis/1", name: "Margin check", slots: [{ label: "Sales" }], steps: [{ id: "smooth", fn: "movingAverage", of: "slot1", window: 3 }], outputs: [{ step: "smooth", label: "Three-month average", unit: "metric" }] });
+
+  it("refuses a name that several of them have", async () => {
+    const { owner } = await setup();
+    const made = await saveRecipeWithKey(owner, file());
+    const row = (await db().from("view_designs").select("*").eq("id", made.id).single()).data!;
+    delete row.id;
+    expect((await db().from("view_designs").insert({ ...row, name: "MARGIN CHECK ", lineage_id: randomUUID() })).error).toBeNull();
+    await expect(saveRecipeWithKey(owner, file())).rejects.toThrow(/Several have that name/);
+  });
 
   it("is added by an Owner, never by a Member, and not changed or removed by an assistant", async () => {
     const { key, owner } = await setup();

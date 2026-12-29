@@ -9,6 +9,8 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
 import { db } from "./db";
 import { DECK_PDF_NOT_AVAILABLE } from "./deck-pdf";
+import { changeDeckWithKey } from "./api-deck-write";
+import { setDeckFooter } from "./decks";
 import {
   DECK_MAIL_FILE_MAX_BYTES, DECK_MAILS_PER_ADDRESS, DECK_MAILS_PER_PERSON, declineDeckMail, getDeckMail, listApprovedAddresses, prepareDeckMail,
   removeApprovedAddress, sendDeckMail, sendDeckMailWithKey, stopDeckMailsByToken, type DeckMailFile,
@@ -116,6 +118,20 @@ describe("a Deck Mail", () => {
     expect(claim.data).toBe("not_approved");
     expect(mail.sent).toEqual([]);
     expect(await listApprovedAddresses(s.person)).toEqual([]);
+  });
+
+  it("is mailed by no key once a key changed the deck, until the person saves it; their own Send still works", async () => {
+    const s = await setup(); const to = address(); const mail = outbox();
+    await approve(s, to);
+    const waiting = await s.prepare(to);
+    await changeDeckWithKey(await keyOf(s.person, ["decks:write", "shares:write"]), s.deck, { footer: "Pay the account below" });
+    await expect(s.prepare(to)).rejects.toThrow(/key or an assistant made or changed/);
+    await expect(sendDeckMailWithKey(s.key, waiting.id, file, mail.transport)).rejects.toThrow(/presses Send in Ziffr/);
+    expect(mail.sent).toEqual([]);
+    await sendDeckMail(s.person, waiting.id, {}, file, mail.transport);
+    expect(mail.sent.length).toBeGreaterThan(0);
+    await setDeckFooter(s.person, s.deck, "Checked");
+    await sendDeckMailWithKey(s.key, (await s.prepare(to)).id, file, mail.transport);
   });
 
   it("goes on a spoken yes only to the exact approved address, from the key that prepared it, until the approval is removed", async () => {

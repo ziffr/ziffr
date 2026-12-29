@@ -136,6 +136,18 @@ export async function deleteDeck(actor: Actor, id: number, opts: { manager?: boo
   await db().from("decks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
 }
 
+/** Marks a deck a key or an assistant makes or changes: no key mails it until the person saves it (deck-mails.ts). The caller checked the role. */
+export async function markDeckWrittenByKey(actor: Actor, id: number) {
+  const { error } = await db().from("decks").update({ written_by_key: true }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The deck could not be changed. Try again in a moment.");
+}
+
+/** Takes the mark off when the person saves the deck in Ziffr; a write through a key leaves it. The caller checked the role. */
+export async function clearDeckKeyMark(actor: Actor, id: number) {
+  if (actor.viaKey || actor.key) return;
+  await db().from("decks").update({ written_by_key: false }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("written_by_key", true);
+}
+
 /** The deck's own footer; null uses the Theme's. */
 export async function setDeckFooter(actor: Actor, id: number, footer: string | null) {
   await assertCanEditDeck(actor, id);
@@ -144,6 +156,7 @@ export async function setDeckFooter(actor: Actor, id: number, footer: string | n
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ footer: words, updated_at: touch() }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);
+  await clearDeckKeyMark(actor, id);
 }
 
 /** Gives a deck a Theme of the workspace, or null to follow the team default. */
@@ -154,6 +167,7 @@ export async function setDeckTheme(actor: Actor, id: number, themeId: number | n
   await ensureBaseline("deck", id, actor.personId);
   await db().from("decks").update({ theme_id: themeId }).eq("id", id).eq("workspace_id", actor.workspaceId);
   await recordVersion("deck", id, actor.personId);
+  await clearDeckKeyMark(actor, id);
 }
 
 /** Gives a deck a Font Set of its own, or null to follow the team default and then its Theme's fonts. */
@@ -165,4 +179,5 @@ export async function setDeckFontSet(actor: Actor, id: number, key: string | nul
   const { error } = await db().from("decks").update({ font_set: key }).eq("id", id).eq("workspace_id", actor.workspaceId);
   if (error) throw new Error("The fonts could not be changed.");
   await recordVersion("deck", id, actor.personId);
+  await clearDeckKeyMark(actor, id);
 }

@@ -888,17 +888,17 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "post", path: "/decks", scope: "decks:write", body: S.CreateDeck, ok: { status: 201, name: "DeckMade", schema: S.DeckMade },
-    summary: "Make a deck", description: "Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belongs to the key's creator alone.",
+    summary: "Make a deck", description: "Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belongs to the key's creator alone. From a dashboard, widget or Snapshot it also needs `dashboards:read`; from a deck or Deck Template, `metrics:read`. No key mails a deck a key made or changed until its person saves it in Ziffr.",
     errors: [{ status: 422, description: "Nothing to make a deck of, or a part the creator may not use." }],
   },
   {
     method: "get", path: "/decks/{id}/definition", scope: "decks:write", ok: { status: 200, name: "DeckDefinition", schema: S.ApiDeckDefinition },
-    summary: "Read how a deck is built", description: "The design and the slides as a change names them, for the deck's owner and editors.",
+    summary: "Read how a deck is built", description: "The design and the slides as a change names them, for the deck's owner and editors. Also needs `decks:read`.",
     errors: [{ status: 422, description: "A deck made with the old editor." }],
   },
   {
     method: "patch", path: "/decks/{id}", scope: "decks:write", body: S.ChangeDeck, ok: { status: 200, name: "DeckChanged", schema: S.DeckChanged },
-    summary: "Change a deck", description: "One kind of change a call. A deck others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is refused to an assistant; a program's key also needs `shares:write`.",
+    summary: "Change a deck", description: "One kind of change a call. Adding a Widget or Snapshot also needs `dashboards:read`, switching a slide's notes on `metrics:read`. A changed deck is mailed by no key until its person saves it in Ziffr. A deck others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is refused to an assistant; a program's key also needs `shares:write`.",
     errors: [{ status: 403, description: "Others see the deck and the key has no `shares:write`." }, { status: 422, description: "The change is refused, or would show new numbers without `confirm_reveal`." }],
   },
   {

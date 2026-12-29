@@ -3,6 +3,9 @@
 // Visibility: a change to a deck that others can see (shared, invited to, on a View Link, or waiting in a Deck Mail) shows to
 // them, so it is refused to an assistant and needs "shares:write" from a program, as sharing does. A deck made here belongs to
 // the creator alone and holds only Metrics they see.
+// "decks:write" reads nothing by itself: what a call copies or answers also needs the scope that reads it. A deck a key makes
+// or changes is marked, and no key mails a marked deck (deck-mails.ts).
+import type { SectionSlideOptions } from "@ziffr/pack/deck-description";
 import { visibleToPrograms } from "./access";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { isAssistants, type AppearanceCall } from "./api-appearance";
@@ -11,7 +14,7 @@ import { db } from "./db";
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckAgain, makeDeckFromDashboard, makeDeckFromTemplate, makeDeckFromWidget, makeMadeDeckFromSnapshot, saveMadeDeck, writableDeck } from "./deck-write";
-import { deckRole, deleteDeck, renameDeck, setDeckFontSet, setDeckFooter, setDeckTheme } from "./decks";
+import { deckRole, deleteDeck, markDeckWrittenByKey, renameDeck, setDeckFontSet, setDeckFooter, setDeckTheme } from "./decks";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { getMetrics } from "./workspace-data";
 import { withVersionNote } from "./versions";
@@ -83,6 +86,8 @@ async function programMetrics(person: Actor) {
 /** Makes a deck, owned by the key's creator alone. Answers its id and, for a template, what Ziffr says of slides it left out. */
 export async function createDeckWithKey(actor: KeyActor, input: NewDeck): Promise<{ id: number; notes?: unknown[] }> {
   const person = creatorFor(actor);
+  // What the new deck copies must be something the key may read.
+  assertScope(actor, input.from === "template" || input.from === "deck" ? "metrics:read" : "dashboards:read");
   return auditedAsActor(actor, async () => {
     if (input.from === "dashboard") return { id: await makeDeckFromDashboard(person, input.dashboard_id, { name: input.name, leaveOut: input.leave_out }) };
     if (input.from === "widget") return { id: await makeDeckFromWidget(person, input.widget_id) };
@@ -100,7 +105,12 @@ export async function changeDeckWithKey(actor: KeyActor, id: number, patch: Deck
   const person = creatorFor(actor);
   const given = PATCH_KINDS.filter((keys) => keys.some((k) => patch[k] !== undefined));
   if (given.length !== 1) throw new Refused("Change one thing a call: the name, the Theme, the font set, the footer, the slides and design, a Widget to add, or a Snapshot to add.");
+  if (patch.add_widget_id !== undefined || patch.add_snapshot_id !== undefined) assertScope(actor, "dashboards:read");
+  // The notes column puts Value Notes on the slide.
+  if (Array.isArray(patch.slides) && patch.slides.some((s) => (s as { notes?: unknown } | null)?.notes)) assertScope(actor, "metrics:read");
   const shown = await assertMayChange(actor, person, id, call);
+  // Marked before the write, so no mail reads the change from an unmarked deck.
+  await markDeckWrittenByKey(person, id);
   // Only a program that may share says yes for the people who would newly see a number.
   const confirmReveal = shown && patch.confirm_reveal === true;
   await auditedAsActor(actor, () => withVersionNote("Changed through the API", async () => {
@@ -126,15 +136,23 @@ export async function deleteDeckWithKey(actor: KeyActor, id: number, call: Appea
   await auditedAsActor(actor, () => deleteDeck(person, id));
 }
 
+/** A slide's options with the Metrics of a Section's cards and line named by slug, as everywhere else, never by id. */
+function optionsBySlug(options: unknown, slugs: Map<number, string>): Record<string, unknown> {
+  const { cards, line, ...rest } = options as SectionSlideOptions & Record<string, unknown>;
+  const named = <T extends { metrics?: number[] }>(part: T) => (part.metrics ? { ...part, metrics: part.metrics.flatMap((m) => slugs.get(m) ?? []) } : part);
+  return { ...rest, ...(cards ? { cards: cards.map(named) } : {}), ...(line ? { line: named(line) } : {}) };
+}
+
 /** A deck as its change calls name it: the design and each slide's id, type, Metrics (slugs), headline, answers and whether it is hidden. Only slides the creator is sent. */
 export async function deckDefinitionWithKey(actor: KeyActor, id: number) {
   const person = creatorFor(actor);
+  assertScope(actor, "decks:read");
   const { description, sees } = await writableDeck(person, id);
   const slugs = new Map((await programMetrics(person)).map((m) => [m.id, m.slug]));
   return {
     id,
     design: description.design,
     emphasis: description.emphasis,
-    slides: description.slides.filter(sees).map((s) => ({ id: s.id, type: s.type, hidden: s.hidden, headline: s.headline, answers: s.answers.map((a) => ({ question: a.question, text: a.text })), options: s.options as Record<string, unknown>, metrics: s.type === "snapshot" ? [] : s.metrics.flatMap((m) => slugs.get(m) ?? []) })),
+    slides: description.slides.filter(sees).map((s) => ({ id: s.id, type: s.type, hidden: s.hidden, headline: s.headline, answers: s.answers.map((a) => ({ question: a.question, text: a.text })), options: optionsBySlug(s.options, slugs), metrics: s.type === "snapshot" ? [] : s.metrics.flatMap((m) => slugs.get(m) ?? []) })),
   };
 }

@@ -21,7 +21,7 @@ import { snapshotSlides } from "./deck-snapshots";
 import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, NoSlide, type DeckMakingNote } from "./deck-template-slides";
-import { deckName, deckRole, setDeckFontSet, setDeckTheme } from "./decks";
+import { deckName, deckRole, clearDeckKeyMark, setDeckFontSet, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
@@ -108,6 +108,7 @@ export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange,
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
   const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
   await store(actor, id, description, next, undefined, opts.confirmReveal);
+  await clearDeckKeyMark(actor, id);
 }
 
 /** Clear answers: empties the answers on the slides the actor is sent, for the next meeting. The message gives the
@@ -269,7 +270,7 @@ async function insertMadeDeck(actor: Actor, name: string, document: DeckDescript
   await assertNoRatingOnWidget(actor.workspaceId, document.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await chargeVisitorDeckGrowth(actor, document, null);
   await assertDeckOfferedCap(actor.workspaceId, document);
-  const { data, error } = await db().from("decks").insert({ name, document, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
+  const { data, error } = await db().from("decks").insert({ name, document, made: true, written_by_key: Boolean(actor.viaKey), owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The deck could not be created.");
   return data.id;
 }

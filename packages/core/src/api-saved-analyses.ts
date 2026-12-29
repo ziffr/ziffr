@@ -4,7 +4,7 @@
 // see is "not found", and an analysis over one is left out of the list. Only the question is answered, never a kept result.
 import { visibleToPrograms } from "./access";
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
-import { isAssistants, type AppearanceCall } from "./api-appearance";
+import { isAssistants, type AppearanceCall, sameName } from "./api-appearance";
 import { auditedAsActor } from "./audit-log";
 import { changeSavedAnalysis, deleteSavedWidget, saveToPool } from "./dashboards";
 import { ANALYSIS_TEMPLATES } from "./metric-flow-gather";
@@ -96,8 +96,7 @@ export async function saveRecipeWithKey(actor: KeyActor, file: unknown, call: Ap
   const person = writer(actor);
   if (person.role !== "owner" && person.role !== "admin") throw new Forbidden("Only Owners and Admins add Analysis Recipes.");
   if (!(file as { analysis?: unknown } | null)?.analysis) throw new Refused("This file holds no Analysis Recipe (an \"analysis\" block). Save a View Design without one under view-designs.");
-  const name = String((file as { name?: unknown }).name ?? "").trim().toLowerCase();
-  const same = (await listViewDesigns(person)).find((d) => d.name.trim().toLowerCase() === name);
+  const same = sameName(await listViewDesigns(person), String((file as { name?: unknown }).name ?? ""));
   if (same && !same.body.analysis) throw new Refused("A View Design that is not a Recipe already has that name. Use another name.");
   if (same && (await isAssistants(actor, call))) throw new Refused("A Recipe with that name exists, and an assistant does not change one. Use another name, or change it in Ziffr.");
   return auditedAsActor(actor, async () => {

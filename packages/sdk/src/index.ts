@@ -1540,7 +1540,8 @@ export class Ziffr {
   };
 
   /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
-   * slides' words and their PowerPoint or PDF file (decks:read). Making and changing one needs decks:write. */
+   * slides' words and their PowerPoint or PDF file (decks:read). Making and changing one needs decks:write,
+   * and also the scope that reads what is copied or answered. */
   readonly decks = {
     /** Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template; it belongs to the key's creator alone. */
     create: async (input: NewDeck): Promise<{ id: number; url: string; notes?: unknown[] }> => (await this.request<{ id: number; url: string; notes?: unknown[] }>("POST", "/decks", undefined, input)).body,

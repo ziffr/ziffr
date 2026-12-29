@@ -6,6 +6,7 @@ import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, type Actor, type KeyActor, type Scope } from "./actor";
 import { changeDeckWithKey, createDeckWithKey, deckDefinitionWithKey, deleteDeckWithKey } from "./api-deck-write";
 import { db } from "./db";
+import { saveMadeDeck } from "./deck-write";
 import { workspace } from "./test/db-fixtures";
 import { must } from "./test/offered-fixtures";
 
@@ -27,7 +28,7 @@ async function setup() {
   const orders = await w.metric(ben, { name: "Orders" });
   await w.value(orders.id, "2026-01-01", 3);
   const deck = (await must(db().from("decks").insert({ name: "Quarter", made: true, owner_id: ben, workspace_id: w.id, document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide(1, "cover", []), slide(2, "table", [orders.id])] } }).select("id").single()))!.id as number;
-  const key = await keyOf(w.actor(ben, "member"), ["decks:write"]);
+  const key = await keyOf(w.actor(ben, "member"), ["decks:write", "decks:read", "metrics:read", "dashboards:read"]);
   return { w, sara, ben, orders, deck, key };
 }
 /** An older deck of `owner` with one slide about one Metric. */
@@ -68,6 +69,40 @@ describe("changing decks for a key", () => {
     const other = await setup();
     await expect(changeDeckWithKey(other.key, deck, { name: "A" })).rejects.toBeInstanceOf(Forbidden);
     expect(await nameOf(deck)).toBe("Quarter");
+  });
+
+  it("asks for the scope that reads what a call copies or answers", async () => {
+    const { w, ben, deck } = await setup();
+    const writer = await keyOf(w.actor(ben, "member"), ["decks:write"]);
+    for (const input of [{ from: "dashboard", dashboard_id: 1 }, { from: "widget", widget_id: 1 }, { from: "snapshot", snapshot_id: 1 }] as const) {
+      await expect(createDeckWithKey(writer, input)).rejects.toThrow(/dashboards:read/);
+    }
+    await expect(createDeckWithKey(writer, { from: "deck", deck_id: deck })).rejects.toThrow(/metrics:read/);
+    await expect(createDeckWithKey(writer, { from: "template", template_id: 1, fills: [] })).rejects.toThrow(/metrics:read/);
+    await expect(changeDeckWithKey(writer, deck, { add_widget_id: 1 })).rejects.toThrow(/dashboards:read/);
+    await expect(changeDeckWithKey(writer, deck, { add_snapshot_id: 1 })).rejects.toThrow(/dashboards:read/);
+    await expect(changeDeckWithKey(writer, deck, { slides: [{ id: "sl_2", notes: true }] })).rejects.toThrow(/metrics:read/);
+    await expect(deckDefinitionWithKey(writer, deck)).rejects.toThrow(/decks:read/);
+  });
+
+  it("names a Section's Metrics by slug", async () => {
+    const { key, deck, orders } = await setup();
+    const options = { name: "Orders", cards: [{ form: "number", metrics: [orders.id], x: 0, y: 0, w: 3, h: 2 }], line: { show: "metrics", metrics: [orders.id] } };
+    await must(db().from("decks").update({ document: { format: "ziffr.deck/1", design: "band", emphasis: "strong", slides: [slide(1, "cover", []), { ...slide(2, "section", [orders.id]), options }] } }).eq("id", deck));
+    const read = (await deckDefinitionWithKey(key, deck)).slides[1].options as { cards: { metrics: string[] }[]; line: { metrics: string[] } };
+    expect([read.cards[0].metrics, read.line.metrics]).toEqual([[orders.slug], [orders.slug]]);
+  });
+
+  it("marks a deck a key made or changed, until the person saves it", async () => {
+    const { w, ben, key, deck, orders } = await setup();
+    const marked = async (id: number) => (await db().from("decks").select("written_by_key").eq("id", id).single()).data?.written_by_key;
+    expect(await marked(deck)).toBe(false);
+    const { id } = await createDeckWithKey(key, { from: "deck", deck_id: await oldDeck(w.id, ben, orders.id) });
+    expect(await marked(id)).toBe(true);
+    await changeDeckWithKey(key, deck, { footer: "Mine" });
+    expect(await marked(deck)).toBe(true);
+    await saveMadeDeck(w.actor(ben, "member"), deck, { design: "band" });
+    expect(await marked(deck)).toBe(false);
   });
 
   it("keeps an assistant off a shared deck, and asks a program for shares:write", async () => {
