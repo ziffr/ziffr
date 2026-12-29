@@ -76,9 +76,9 @@ const toCondition = (a: PersonMoveAlert): AlertCondition | null => {
 };
 
 /**
- * Builds the person's own Person Move file: checks who asks and when they signed in, counts it against the hourly limit
+ * Builds the person's own Person Move file: checks who asks, counts it against the hourly limit
  * and records in the Installation's audit that it happened (never what was in it), then reads only the person's own
- * rows. Built in memory and never stored. `sessionStartedAt` is the start of the very session asking.
+ * rows. Built in memory and never stored.
  */
 export async function exportPersonMove(me: Myself, options: { now?: Date } = {}): Promise<{ filename: string; text: string }> {
   const { personId, now } = await assertOwnAccount(me, options);

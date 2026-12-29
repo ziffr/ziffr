@@ -126,7 +126,7 @@ const fitsLabel = (s: unknown, max: number): string | null => {
 async function assertOwner(actor: Actor): Promise<void> {
   // A made-up person of a Showcase may be an Owner of its Workspace; a Workspace Export is never theirs to take (spec 0101 decision 36).
   await assertNotMadeUp(actor, "download a Workspace Export");
-  if ((actor as { key?: unknown }).key || actor.role !== "owner" || !can(actor, "billing") || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
+  if ((actor as { key?: unknown }).key || (actor as { viaKey?: unknown }).viaKey || actor.role !== "owner" || !can(actor, "billing") || actor.workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");
   // The role in the actor is what the caller believed a moment ago; the membership is what holds now.
   const { data } = await db().from("memberships").select("role").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   if (data?.role !== "owner") throw new Forbidden("Only the Workspace's Owner downloads a Workspace Export.");

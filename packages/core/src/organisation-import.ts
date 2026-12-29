@@ -327,7 +327,7 @@ async function makeOffers(personId: string, report: OrganisationImportReport, ma
 /** The operator's dry run of an Organisation file for a customer (spec 0111 ticket 8): the Plan check first, then the report. Writes nothing; deletes the archive. Only operator-import.ts calls it. */
 export async function previewArchiveForOperator(operator: InstallationActor, customerId: string, archivePath: string, op: OperatorTarget): Promise<OrganisationImportReport> {
   try {
-    // First of all and by itself, so no future route reaches the import without the fresh Installation Admin check.
+    // First of all and by itself, so no future route reaches the import without the Installation Admin check.
     await assertInstallationAdmin(operator);
     return await withArchive(archivePath, async (read) => (await checkArchive(customerId, read, op)).report);
   } finally {
