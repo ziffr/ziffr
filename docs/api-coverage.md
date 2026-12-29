@@ -329,6 +329,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `restoreCells` (hierarchy-cells.ts): brings back the cells inside bringing back a removed number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
 
 ## app-only: a person's own settings and channels
 
