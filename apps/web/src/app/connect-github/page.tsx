@@ -1,6 +1,7 @@
 // "Connect your GitHub repository" (spec 0144; GLOSSARY: Starter Kit, Workspace, Feed Key): the GitHub repository
 // Starter Kit on one page. Only an Owner or Admin; never in the demo. The browser gets the repository name, the kit's
-// number names, the room as counts and links into GitHub; no value and no key until the person asks for one.
+// number names, the room as counts, links into GitHub and up to four latest values of Metrics the person sees; never a
+// key or a secret.
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { githubConnectState } from "@ziffr/core/github-connect";
@@ -22,8 +23,8 @@ export default async function ConnectGithubPage({ searchParams }: { searchParams
   const state = await githubConnectState(actor);
   return (
     <>
-      <PageHeader title="Connect your GitHub repository" keepOnPhone sub="Three steps. After that your numbers arrive every day by themselves." />
-      <ConnectGithub key={`${actor.workspaceId}-${another}`} workspaceId={actor.workspaceId} state={another ? { ...state, repository: null, connected: null } : state} />
+      <PageHeader title="Connect your GitHub repository" keepOnPhone sub="You press two buttons. After that your numbers arrive every day by themselves." />
+      <ConnectGithub key={`${actor.workspaceId}-${another}`} workspaceId={actor.workspaceId} state={another ? { ...state, repository: null } : state} />
     </>
   );
 }

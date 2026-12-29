@@ -54,7 +54,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/feedback-github.ts": lock("the default fetch refuses; feedback is also refused from a Showcase Workspace when it is written"),
   "apps/web/src/lib/turnstile.ts": lock("the check is closed (false) without a call"),
   "apps/web/src/app/auth-actions.ts": lock("no sign-in link by email and no provider sign-in (that would be a sign-up and a mailed link); a Builder's sign-in is a one-time link"),
-  "packages/core/src/showcase-oidc-keys.ts": allowed("the only allowed way out: one GET of GitHub's key set at a fixed address, with no data, a timeout, a size cap and no redirect; called only through the exchange, which is off unless ZIFFR_SHOWCASE_OIDC is on"),
+  "packages/core/src/showcase-oidc-keys.ts": allowed("the only allowed way out: one GET of GitHub's key set at a fixed address, with no data, a timeout, a size cap and no redirect; called through the exchange, which is off unless ZIFFR_SHOWCASE_OIDC is on, and when a connected GitHub repository sends its own token (spec 0144)"),
   // Callers of a locked call, kept out by it and by heldBack / mayAnswer, which are true / false on this Installation.
   "packages/core/src/organisation-billing-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-deletion-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
@@ -180,10 +180,10 @@ describe("the one allowed way out of a Showcase-only Installation", () => {
     expect(src.match(/https?:\/\/[^\s"'`]+/g)?.filter((u) => u.includes("well-known"))).toEqual(["https://token.actions.githubusercontent.com/.well-known/jwks"]);
     expect(src).toContain('redirect: "error"');
   });
-  it("is imported only by the exchange", () => {
+  it("is imported only by the two that check a GitHub token", () => {
     const users = ["packages/core/src", "apps/web/src", "packages/sdk/src", "packages/mcp/src", "extensions", "ee"].flatMap((d) => sources(join(root, d)))
       .filter((f) => /from\s+["'][^"']*showcase-oidc-keys["']/.test(readFileSync(f, "utf8"))).map((f) => relative(root, f));
-    expect(users).toEqual(["packages/core/src/showcase-oidc.ts"]);
+    expect(users).toEqual(["packages/core/src/github-connect-token.ts", "packages/core/src/showcase-oidc.ts"]);
   });
 });
 
