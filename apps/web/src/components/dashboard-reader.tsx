@@ -5,6 +5,7 @@
 // Grid view's Edit mode. Through a View Link it shows only the cards and their numbers, nothing that calls the server.
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import { WidgetFrame } from "@/components/widget-frame";
+import { WidgetNotes } from "@/components/kept-notes";
 import { WidgetsJudgementLine } from "@/components/judgement-line";
 import { ThemeScope } from "@/components/theme-scope";
 import { themeDrawn } from "@ziffr/core/font-sets";
@@ -43,8 +44,11 @@ export function DashboardReader({ dashboard, widgets, data, readOnly = false, he
         {ordered.map((w) => isSection(w) ? (
           <SectionBar key={w.id} section={w} widgets={widgets} data={data} folded={folded.has(String(w.id))} onFold={() => toggle(w.id)} className="h-auto min-h-11 pb-1" />
         ) : hidden.has(String(w.id)) ? null : (
-          <section key={w.id} aria-label={`Part ${cards.indexOf(w) + 1} of ${cards.length}`} style={w.template === "note" ? undefined : { height: height(w) }}>
-            <WidgetFrame widget={w} data={data} targets={[]} editable={false} readOnly={readOnly} />
+          <section key={w.id} aria-label={`Part ${cards.indexOf(w) + 1} of ${cards.length}`}>
+            <div style={w.template === "note" ? undefined : { height: height(w) }}>
+              <WidgetFrame widget={w} data={data} targets={[]} editable={false} readOnly={readOnly} />
+            </div>
+            <WidgetNotes widget={w} data={data} />
           </section>
         ))}
         </RecipeBudgetProvider>

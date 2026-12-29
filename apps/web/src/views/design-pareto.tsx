@@ -7,11 +7,11 @@
 import { compactValue } from "@ziffr/core/format";
 import { PARETO_REFERENCE, paretoModel } from "@ziffr/core/pareto";
 import type { DesignValues } from "./design-view";
+import { middle } from "./row-fit";
 import { useBoxSize } from "./use-box-size";
 import { useWidgetScale } from "./widget-scale";
 
 const pctText = (x: number) => `${Math.round(x * 100)} %`;
-const short = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
 
 /** The rows of the Metric's latest Breakdown as sorted bars and a cumulative line, or the reason there is nothing to draw. */
 export function ParetoMark({ v }: { v: DesignValues }) {
@@ -78,7 +78,7 @@ function ParetoChart({ model }: { model: Extract<ReturnType<typeof paretoModel>,
                   textAnchor={slanted ? "end" : "middle"}
                   transform={slanted ? `rotate(-35 ${x(i) + 3} ${base + fs + 1})` : undefined}
                 >
-                  {short(b.label, slanted ? 14 : Math.max(5, Math.floor(slot / (0.6 * fs * 0.9))))}
+                  {middle(b.label, slanted ? 14 : Math.max(5, Math.floor(slot / (0.6 * fs * 0.9))))}
                 </text>
               )}
             </g>

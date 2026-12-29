@@ -290,7 +290,7 @@ An assistant such as Claude can read your numbers and, if you allow it, act for 
 
 1. In the assistant, add your Ziffr's address followed by `/mcp` as a connector (the [page](app:/settings/assistants) shows it). In Claude.ai: Settings, Connectors, add a custom connector, then **Connect**.
 2. Ziffr opens **Connect an assistant to Ziffr?**. Check the name it says it is, and where you go back to. Connect only if you just started this from the assistant.
-3. Under **Which Workspaces?** tick up to ten; pick the **Default** it reads from when you name none.
+3. Under **Which Workspaces?** tick up to ten; pick the **Default** it reads from when you name none. A Nordwind Workspace is not listed: assistants cannot reach it.
 4. Under **What may it do there?** only reading is ticked at first. Tick more if you want. Messaging rights are never ticked by **Select all**.
 5. Set **Until** (90 days at first, a year at most) and choose **Connect** (or **Cancel**).
 

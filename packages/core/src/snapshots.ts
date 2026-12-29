@@ -10,6 +10,7 @@
 // Losing access to the dashboard loses its Snapshots; losing a Metric loses it in every Snapshot too. A Metric deleted
 // since stays, marked as deleted, for who saw it when it was deleted (deleted-metrics.ts, spec 0065).
 import { getMetrics } from "./workspace-data";
+import { captureNotes, notesForReader } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { readsAllRatings, settingsWithoutNamers } from "./rating-widget-guard";
 import { readsAllSeen } from "./what-changed-rank";
@@ -268,6 +269,9 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // What a Section's line said was late, among the periods this Snapshot holds.
   cut.late = await lateForSections(ws, widgets, full.metrics.filter((m) => metricIds.includes(m.id)), { until: p.end });
   const rests = await restsNow(ws, cut);
+  // Each note as it is now, for the periods kept, as the taker reads it (spec 0064).
+  const notes = await captureNotes(actor, cut.metrics, cut.series);
+  if (notes) cut.notes = notes;
   const data: KeptData & { offered?: Record<number, OfferedTile> } = { ...cut, ...(rests ? { rests } : {}), ...(offered ? { offered } : {}) };
   // What was missing on the day, as ids only: read from the values as the taker sees them, before anything can arrive.
   const missing = await gatherMissing(ws, {
@@ -299,7 +303,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   if (error?.code === "23505") throw new Refused(`There is a Snapshot of ${p.label} already. Open it, or delete it first.`);
   if (error || !made) throw new Error("The Snapshot could not be taken.");
   await dropInterim(actor, { id: dashboardId, name: dash.name, role: dash.role }, p, replaced, snapshotId, interim, opts.accessKeyId, opts.automatic);
-  await scrubErasedGoalWords(ws, cut.goals, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
+  await scrubErasedGoalWords(ws, cut, { table: "dashboard_snapshots", id: made.id as number }); // a note erased for good while this was being taken
   await audit(actor, { kind: "snapshot.taken", object: { type: "dashboard", id: dashboardId, name: dash.name }, accessKeyId: opts.accessKeyId, details: { snapshot_id: made.id, period: p.label, ...(offered ? { includes_offered: true } : {}), automatic: Boolean(opts.automatic), ...(interim ? { interim: true } : {}), ...(missing.values.length ? { values_missing: missing.values.length } : {}), ...(missing.tasks.length ? { tasks_missing: missing.tasks.length } : {}), ...(opts.accessKeyId ? { via: "api" } : {}), ...(opts.workflowId ? { via: "workflow", workflow_id: opts.workflowId } : {}) } });
   track(actor, "snapshot_taken", { trigger: opts.accessKeyId ? "access_key" : opts.automatic ? "automatic" : "person" });
   return made.id as number;
@@ -527,7 +531,7 @@ export async function keptRests(ws: string, snapshotId: number): Promise<KeptDat
  * title and settings can name it. `hidden` counts the widgets left out. A Guest is shown no one else of the people it
  * kept (the Workspace's, as its taker saw them). A Metric deleted since is given to who saw it when it was deleted,
  * its name marked, and named in `deleted`. */
-export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[], offered?: Record<number, OfferedTile>, forExport = false): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
+export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> & { role?: Actor["role"] }, widgets: Widget[], data: CanvasData, themeId: number | null, allowed?: readonly number[], offered?: Record<number, OfferedTile>, forExport = false, noteOpts: { dropRemoved?: boolean } = {}): Promise<{ widgets: Widget[]; data: CanvasData; hidden: number; deleted: string[] }> {
   const [{ visible: seen, deleted }, yearStart, numberStyle] = await Promise.all([seenInSnapshots(actor.workspaceId, actor.personId), yearStartOf(actor.workspaceId), numberStyleOf(actor.workspaceId)]);
   // A View Link also keeps to the Metrics agreed when it was made.
   // `offered` is what `offeredKeptFor` gave this reader (never passed for a link): its Metrics count as seen, nothing else does.
@@ -555,7 +559,10 @@ export async function forReader(actor: Pick<Actor, "personId" | "workspaceId"> &
   // The words go only to a reader who may see that period's note now (a Guest not one of a value held for approval, nobody one of a value they may not see).
   const seenPeriods = new Map(await Promise.all(Object.entries(shownKept.goals ?? {}).filter(([, g]) => g.note && g.period).map(async ([id, g]) => [id, await periodsSeenBy(actor, Number(id), [g.period as string])] as const)));
   const goals = shownKept.goals ? Object.fromEntries(Object.entries(shownKept.goals).map(([id, e]) => { const g = withoutNoteId(e); return [id, g.note && !seenPeriods.get(id)?.has(g.period as string) ? { ...g, note: null } : hide && g.note ? { ...g, note: hide(g.note) } : g]; })) : undefined;
-  return { widgets: shown, data: { ...shownKept, ...(goals ? { goals } : {}), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
+  // Kept notes are judged like the Goal tile's extract: only for what this reader may see now.
+  const notes = await notesForReader(actor, shownKept.notes, shownKept, noteOpts);
+  delete shownKept.notes;
+  return { widgets: shown, data: { ...shownKept, ...(notes ? { notes } : {}), ...(goals ? { goals } : {}), plan: await analysesPlanOf(actor.workspaceId), /* the plan of now, never the one frozen with the Snapshot */ ...(offered ? { offered } : {}) }, hidden: widgets.length - shown.length, deleted: gone };
 }
 
 /** What a View Link to a Snapshot shows (#178), read from the Snapshot each time it is opened: what it kept and the
