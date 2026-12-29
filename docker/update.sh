@@ -358,6 +358,10 @@ main() {
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
   if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
     say "Ziffr $target is running already. Nothing to do."
+    # Running this again is also how ready-made automations that could not be loaded, or were deleted, come back.
+    if docker compose config --services 2> /dev/null | grep -qx automation; then
+      say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded.")"
+    fi
     exit 0
   fi
   # ZIFFR_IMAGE or an override that names another image would keep that image whatever compose.yml says.
