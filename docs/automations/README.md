@@ -2,7 +2,7 @@
 
 With an Automation Template you connect Ziffr to another tool without writing code: you import a ready file into n8n or Make. Use one when your numbers already live in another system, or when you want Ziffr's messages in your task list or chat.
 
-The self-install can run the tool for you: [Automation](../../docker/README.md#automation-optional), which runs on n8n. A template downloaded from that Ziffr already carries an address it can reach.
+The self-install can run the tool for you: [Automation](../../docker/README.md#automation-optional), which runs on n8n. n8n is not part of Ziffr, and you use it under [its own terms](https://docs.n8n.io/sustainable-use-license/). They can change: check the current ones and that your use complies. A template downloaded from that Ziffr already carries an address it can reach.
 
 ## Set up a Feed in Ziffr
 

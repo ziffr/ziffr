@@ -35,6 +35,8 @@ curl -fsSL https://github.com/ziffr/ziffr/releases/latest/download/install.sh | 
 
 ## A developer stack
 
+This stack includes n8n, which is not part of Ziffr and has its own terms: read [Automation](#automation-optional) first.
+
 For building automations against a Ziffr of your own, one command sets up Ziffr, Automation with its MCP server and a mail inbox on this machine only:
 
 ```sh
@@ -239,7 +241,11 @@ To switch it off, remove the line, run `docker compose up -d --remove-orphans` a
 
 ## Automation (optional)
 
-Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io), under n8n's own [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/): you run it for your own organisation, not as a service for others. Ziffr's license does not cover it. It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
+Automation is an automation tool of your own beside Ziffr, for flows that read numbers from your other systems and send them in, or act on Ziffr's Webhooks. It runs on [n8n](https://n8n.io).
+
+> **n8n is not part of Ziffr.** Automation is n8n, which another company makes. Ziffr only sets it up beside itself, for your convenience; Docker downloads it from n8n's own registry. Ziffr's license does not cover it and gives you no rights to it. You use it under n8n's terms, its [Sustainable Use License](https://docs.n8n.io/sustainable-use-license/), and following them is your responsibility. In short, at the time of writing (December 2026): it is free for your own organisation's internal business use and for personal, non-commercial use; you may not sell it or offer it to others as a service; some features need a paid licence from n8n. Their text counts, not this summary. n8n can change its terms at any time: check the current ones on n8n's site, and that your use complies, before you switch it on and after upgrades.
+
+It cannot be switched on with `ZIFFR_SHOWCASE_ONLY`, because n8n can send anything anywhere.
 
 To switch it on, add to your settings file and run `docker compose up -d`:
 
