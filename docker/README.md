@@ -396,7 +396,7 @@ By hand it is the same steps: back up, download the release's `compose.yml` (`ht
 
 ## Checking downloads
 
-A release's `compose.yml` names the Ziffr image by version and digest, so a tag pushed again changes nothing that starts.
+A release's `compose.yml` names the Ziffr image by version and digest, and the other images by tag and digest, so a tag pushed again changes nothing that starts.
 
 A release is signed: its `release.json` names the version and the SHA-256 of `compose.yml`, `install.sh`, `dev-stack.sh`, `restore.sh` and `update.sh`, and `release.json.sig` is its signature. Once a release is signed, its `install.sh`, `dev-stack.sh` and `update.sh` check what they download against it and stop when something does not match. They need `ssh-keygen` from OpenSSH 8.2 or newer; on a machine without it, `ZIFFR_SKIP_VERIFY=1` goes on without the check. A compose file from an address you set in `ZIFFR_COMPOSE_URL` is not checked. Releases made before signing began carry no `release.json`, and their scripts check nothing.
 
@@ -411,7 +411,7 @@ If `update.sh` says the signature is not Ziffr's after the signing key was chang
 
 ### Signing releases (maintainers)
 
-GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While that file or the secret is missing, releases are not signed and their scripts check nothing.
+GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While both that file and the variable are missing, releases are not signed and their scripts check nothing; with only one of them, the release stops.
 
 ## Backups
 

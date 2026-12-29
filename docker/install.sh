@@ -257,7 +257,7 @@ rm -rf "$signed"
 # Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
 # standard input, never as an argument.
 if [ -n "$automation_password" ]; then
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' compose.yml)
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\(@sha256:[0-9a-f]*\)\{0,1\}\) *$|\1|p' compose.yml)
   [ -n "$image" ] || fail "compose.yml names no n8n image."
   hash=$(printf '%s' "$automation_password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not prepare the Automation owner account."
   {

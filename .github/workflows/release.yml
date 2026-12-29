@@ -6,8 +6,8 @@
 #            builds the image with that version, tries it with docker/compose.yml and the fresh-install test
 #            (docker/e2e-test.sh), then pushes it by digest with no tag;
 #   image-tags  only when both platforms passed: makes X.Y.Z, X.Y and latest from the two digests;
-#   files    writes the release's files and, once docker/release-signers holds a public key and the secret
-#            ZIFFR_SIGNER_URL is set, release.json (version, commit, SHA-256 of each file);
+#   files    writes the release's files and, once docker/release-signers holds a public key and the repository variable
+#            ZIFFR_SIGNER_URL is set, release.json (version, commit, SHA-256 of each file); one without the other fails;
 #   sign     sends release.json to the signing program at that address, proving who asks with the job's OIDC token
 #            (audience ziffr-signer, environment `release-signing`). GitHub holds no signing key. No checkout, no action,
 #            nothing downloaded;
@@ -180,6 +180,8 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # The tests ran with compose.yml's digests taken out (stack-images); the push builds the checkout as tried.
+      - run: git checkout -- docker/compose.yml
       # The same build again, from this builder's own cache of the first one (a minute or so), pushed by its digest and by no
       # tag: nothing can pull it until "image-tags" names it. It also writes the layer cache for the next release; if that
       # fails, the release goes on.
@@ -224,7 +226,7 @@ jobs:
     env:
       VERSION: ${{ needs.tag.outputs.version }}
     outputs:
-      digest: ${{ steps.digest.outputs.digest }} # of the multi-platform image, which the released compose.yml pins
+      digest: ${{ steps.create.outputs.digest }} # of the multi-platform image, which the released compose.yml pins
     steps:
       - name: Only the owner, only from main
         env:
@@ -248,6 +250,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
       - name: Tag both digests
+        id: create
         # `X.Y` and `latest` only while this is the newest release: an old run's job started again must not move them back.
         run: |
           [ "$(ls "$RUNNER_TEMP/digests" | wc -l)" = 2 ] || { echo "::error::Expected one digest per platform."; ls "$RUNNER_TEMP/digests"; exit 1; }
@@ -256,12 +259,10 @@ jobs:
           [ "$newest" = "$VERSION" ] && tags="$tags -t ghcr.io/ziffr/ziffr:${VERSION%.*} -t ghcr.io/ziffr/ziffr:latest"
           refs=$(for d in "$RUNNER_TEMP"/digests/*; do printf 'ghcr.io/ziffr/ziffr@sha256:%s ' "$(basename "$d")"; done)
           # shellcheck disable=SC2086
-          docker buildx imagetools create $tags $refs
+          docker buildx imagetools create --metadata-file "$RUNNER_TEMP/create.json" $tags $refs
           docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION"
-      - id: digest
-        name: The digest of the tagged image
-        run: |
-          digest=$(docker buildx imagetools inspect "ghcr.io/ziffr/ziffr:$VERSION" --format '{{.Manifest.Digest}}')
+          # The digest of what this step made, not of what the tag names by now.
+          digest=$(jq -r '."containerimage.descriptor".digest' "$RUNNER_TEMP/create.json")
           [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "::error::No digest for the image."; exit 1; }
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
 
@@ -285,11 +286,16 @@ jobs:
         env:
           VERSION: ${{ needs.tag.outputs.version }}
           ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
-          # Without a signer the scripts must not carry the public key: they would refuse the unsigned release.
+          # Signed or not at all: with both the signer's address and the public key, or with neither. One without the other
+          # would publish unsigned by mistake, so it fails here.
           SIGNING: ${{ vars.ZIFFR_SIGNER_URL != '' }}
         run: |
           signers=none
-          [ "$SIGNING" != true ] || signers=docker/release-signers
+          [ ! -f docker/release-signers ] || signers=docker/release-signers
+          if { [ "$SIGNING" = true ] && [ "$signers" = none ]; } || { [ "$SIGNING" != true ] && [ "$signers" != none ]; }; then
+            echo "::error::Set both the variable ZIFFR_SIGNER_URL and docker/release-signers, or neither."
+            exit 1
+          fi
           node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files" "$signers"
           json=""
           [ ! -f "$RUNNER_TEMP/files/release.json" ] || json=$(base64 -w0 "$RUNNER_TEMP/files/release.json")
@@ -322,7 +328,7 @@ jobs:
           SIGNER_URL: ${{ vars.ZIFFR_SIGNER_URL }}
         run: |
           if [ -z "$JSON" ]; then
-            echo "::warning::This release is not signed: docker/release-signers or the variable ZIFFR_SIGNER_URL is missing."
+            echo "::warning::This release is not signed: there is no docker/release-signers and no variable ZIFFR_SIGNER_URL."
             exit 0
           fi
           case "$SIGNER_URL" in https://*) ;; *) echo "ZIFFR_SIGNER_URL is not an https address." >&2; exit 1 ;; esac
@@ -365,11 +371,10 @@ jobs:
           SIGNED_JSON: ${{ needs.files.outputs.json }}
           ZIFFR_IMAGE_DIGEST: ${{ needs.image-tags.outputs.digest }}
           SIG: ${{ needs.sign.outputs.sig }}
-          SIGNING: ${{ vars.ZIFFR_SIGNER_URL != '' }}
         run: |
           printf '%s\n' "$NOTES" > "$RUNNER_TEMP/notes.md"
           signers=none
-          [ "$SIGNING" != true ] || signers=docker/release-signers
+          [ -z "$SIGNED_JSON" ] || signers=docker/release-signers
           node scripts/release-files.mjs "$VERSION" "$RUNNER_TEMP/files" "$signers"
           # A signed release is published only when the files written here are the ones that were signed, and the committed
           # public key accepts the signature.

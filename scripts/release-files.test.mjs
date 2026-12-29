@@ -1,8 +1,8 @@
 // The files a release attaches (spec 0015), written for real into an empty folder, as release.yml does.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -76,4 +76,28 @@ test("the released compose.yml pins the image by digest, and update.sh still rea
   const before = execFileSync("sed", ["-n", "s|^ *image: *\\${ZIFFR_IMAGE:-ghcr\\.io/ziffr/ziffr:\\([0-9]*\\.[0-9]*\\.[0-9]*\\)}.*|\\1|p", compose], { encoding: "utf8" });
   assert.equal(before.trim(), "9.8.7");
   rmSync(dir, { recursive: true, force: true });
+});
+
+test("the files job signs with both the signer's address and the public key or neither, and fails with one", () => {
+  const workflow = readFileSync(".github/workflows/release.yml", "utf8");
+  const step = workflow.slice(workflow.indexOf("      - id: write\n"), workflow.indexOf("  # Its OIDC token is what"));
+  const script = step.slice(step.indexOf("run: |\n") + "run: |\n".length).replace(/^ {10}/gm, "");
+  const run = (signing, key) => {
+    const dir = mkdtempSync(join(tmpdir(), "ziffr-files-job-"));
+    mkdirSync(join(dir, "docker"));
+    if (key) writeFileSync(join(dir, "docker/release-signers"), "key\n");
+    // node is replaced: only which signers file the step hands on matters here.
+    const r = spawnSync("bash", ["-ec", `node() { echo "signers=$4"; }\n${script}`], {
+      cwd: dir, encoding: "utf8",
+      env: { PATH: process.env.PATH, SIGNING: String(signing), RUNNER_TEMP: dir, GITHUB_OUTPUT: join(dir, "out"), VERSION: "9.8.7" },
+    });
+    rmSync(dir, { recursive: true, force: true });
+    return r;
+  };
+  assert.match(run(false, false).stdout, /signers=none/);
+  assert.match(run(true, true).stdout, /signers=docker\/release-signers/);
+  for (const r of [run(true, false), run(false, true)]) {
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /or neither/);
+  }
 });

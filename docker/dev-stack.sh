@@ -548,6 +548,18 @@ make_key() {
   key=""
 }
 
+# The image of the app as this stack names it, digest included: from its container, else ZIFFR_IMAGE, else compose.yml.
+# Only a source checkout may end at main's tag: a released copy never runs an image its checked files do not name.
+app_image() {
+  found=""
+  id=$(dc ps -a -q app 2> /dev/null < /dev/null | head -n 1)
+  [ -z "$id" ] || found=$(docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null) || found=""
+  [ -n "$found" ] || found=$(setting ZIFFR_IMAGE)
+  [ -n "$found" ] || found=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
+  [ -n "$found" ] || [ -z "$source_checkout" ] || found=ghcr.io/ziffr/ziffr:main
+  printf '%s' "$found"
+}
+
 # --- Remove ------------------------------------------------------------------------------------------------------------
 
 # The files this script and the installer put into the folder. Anything else there is the person's own and stays.
@@ -562,10 +574,8 @@ drop_helper_entry() {
   if jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ]; then
     new=$(dc exec -T app node -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   else
-    image=$(setting ZIFFR_IMAGE)
-    [ -n "$image" ] || image=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
-    image=${image:-ghcr.io/ziffr/ziffr:main}
-    jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
+    image=$(app_image)
+    [ -z "$image" ] || jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
       && new=$(docker run --rm -i --entrypoint node "$image" -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   fi
   if [ -z "$dropped" ]; then
@@ -730,7 +740,7 @@ if [ -n "$new_install" ]; then
     # An address you chose yourself is not checked.
     logged curl -fsSL "$ZIFFR_COMPOSE_URL" -o "$dir/compose.yml" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
   else release_file compose.yml "$dir/compose.yml"; fi
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\(@sha256:[0-9a-f]*\)\{0,1\}\) *$|\1|p' "$dir/compose.yml")
   [ -n "$image" ] || die "compose.yml names no n8n image." "Delete the folder's compose.yml, then run: sh dev-stack.sh"
   hash=$(printf '%s' "$password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))" 2> "$dir/.err") \
     || { log_errors; die "Your n8n account could not be prepared." "Check that Docker has disk space, then run: sh dev-stack.sh"; }
@@ -878,7 +888,8 @@ fi
 
 # The stack helper, out of the image, so that nothing needs npm. It runs with this machine's Node, else in a container.
 logged dc cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" || die "The stack helper could not be copied." "Run: sh dev-stack.sh"
-image=$(dc images app --format json 2> /dev/null | sed -n 's/.*"Repository":"\([^"]*\)".*"Tag":"\([^"]*\)".*/\1:\2/p' | head -n 1)
+image=$(app_image)
+[ -n "$image" ] || die "The image of Ziffr could not be told, so the stack helper was not set up." "Run: sh dev-stack.sh"
 cat > "$dir/stack-helper" << SH
 #!/bin/sh
 # The stack helper of this developer stack (packages/stack-helper/README.md). Written by dev-stack.sh.
@@ -890,7 +901,7 @@ fi
 mkdir -p "$work"
 exec docker run --rm -i --network host -u "\$(id -u):\$(id -g)" -e ZIFFR_STACK_HELPER_HOME \\
   -v "$helper_home:$helper_home" -v "$work:$work" -v "$dir/stack-helper.mjs:/stack-helper.mjs:ro" \\
-  --entrypoint node "${image:-ghcr.io/ziffr/ziffr:main}" /stack-helper.mjs "\$@"
+  --entrypoint node "$image" /stack-helper.mjs "\$@"
 SH
 chmod 700 "$dir/stack-helper"
 

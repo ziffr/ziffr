@@ -20,7 +20,7 @@ services:
   migrate:
     command: [node, docker/migrate.mjs]
   automation:
-    image: docker.n8n.io/n8nio/n8n:${n8n}
+    image: docker.n8n.io/n8nio/n8n:${n8n}@sha256:${"a".repeat(64)}
 `;
 
 // The running version is kept in a file; `up` moves it to what compose.yml says, unless the test makes that version fail.

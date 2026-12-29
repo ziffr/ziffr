@@ -29,7 +29,7 @@ fail() { printf 'Ziffr update: %s\n' "$*" >&2; exit 1; }
 file_version() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)[@}].*|\1|p' "$1" | head -n 1; }
 # The image a compose file starts for that release, with its digest when the file pins one.
 file_image() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-\(ghcr\.io/ziffr/ziffr:[^}]*\)}.*|\1|p' "$1" | head -n 1; }
-n8n_version() { sed -n 's|^ *image: *docker\.n8n\.io/n8nio/n8n:\([0-9.]*\) *$|\1|p' "$1" | head -n 1; }
+n8n_version() { sed -n 's|^ *image: *docker\.n8n\.io/n8nio/n8n:\([0-9.]*\)\(@sha256:[0-9a-f]*\)\{0,1\} *$|\1|p' "$1" | head -n 1; }
 # True when version $1 is newer than version $2.
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
 # The release version the app's container was made from, empty when there is none.

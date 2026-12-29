@@ -14,6 +14,8 @@ const here = (file) => fileURLToPath(new URL(`./${file}`, import.meta.url));
 const DOCKER = `#!/bin/sh
 case "$*" in
   info) ;;
+  "compose ps -a -q app") echo app-id ;;
+  "inspect -f "*) printf '%s\\n' "\${APP_IMAGE-ghcr.io/ziffr/ziffr:9.8.7@sha256:abc}" ;;
   "compose config --images") printf '%s\\n' here/built registry/missing ;;
   "image inspect here/built") ;;
   "image inspect "*) exit 1 ;;
@@ -117,6 +119,25 @@ test("a source checkout uses the files beside it; a released copy downloads its 
   } finally {
     source.done();
     released.done();
+  }
+});
+
+test("the stack helper runs in the app's own image, digest included; a released copy never falls back to main", () => {
+  const released = stack({ version: "9.8.7" });
+  const unknown = stack({ version: "9.8.7" });
+  try {
+    const r = released.run();
+    assert.equal(r.status, 0, r.stderr);
+    const helper = readFileSync(join(released.dir, "stack-helper"), "utf8");
+    assert.match(helper, /--entrypoint node "ghcr\.io\/ziffr\/ziffr:9\.8\.7@sha256:abc" /);
+    assert.doesNotMatch(helper, /:main/);
+    const stopped = unknown.run({ APP_IMAGE: "" });
+    assert.notEqual(stopped.status, 0);
+    assert.match(stopped.stderr, /image of Ziffr could not be told/);
+    assert.ok(!existsSync(join(unknown.dir, "stack-helper")));
+  } finally {
+    released.done();
+    unknown.done();
   }
 });
 
