@@ -149,9 +149,9 @@ function ViewLinksBody({ type, id, snapshot, leftOut }: { type: "dashboard" | "d
                 const ended = l.revoked || l.expires_at < today;
                 return (
                   <li key={l.id} className="flex flex-wrap items-center gap-2">
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 basis-full sm:basis-auto sm:flex-1">
                       <span className={ended ? "text-muted-foreground line-through" : "font-medium"}>{l.label || "Untitled link"}</span>
-                      <span className="block text-xs text-muted-foreground">{l.snapshotLabel ? `Snapshot of ${l.snapshotLabel}` : l.frozen ? "Frozen numbers" : "Live numbers"},{l.revoked ? "revoked" : `until ${formatDate(l.expires_at)}`}{l.showNames ? ", shows names" : ""}{l.showNotes ? ", shows notes" : ""}</span>
+                      <span className="block text-xs text-muted-foreground">{l.snapshotLabel ? `Snapshot of ${l.snapshotLabel}` : l.frozen ? "Frozen numbers" : "Live numbers"}, {l.revoked ? "revoked" : `until ${formatDate(l.expires_at)}`}{l.showNames ? ", shows names" : ""}{l.showNotes ? ", shows notes" : ""}</span>
                     </span>
                     {!ended && <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { if (told(await setViewLinkNames(l.id, !l.showNames), "Not changed")) return; await load(); toast.success(l.showNames ? "Names hidden" : "Names shown"); })}>{l.showNames ? "Hide names" : "Show names"}</Button>}
                     {!ended && <Button size="sm" variant="ghost" disabled={pending} onClick={() => start(async () => { if (told(await setViewLinkNotes(l.id, !l.showNotes), "Not changed")) return; await load(); toast.success(l.showNotes ? "Notes hidden" : "Notes shown"); })}>{l.showNotes ? "Hide notes" : "Show notes"}</Button>}

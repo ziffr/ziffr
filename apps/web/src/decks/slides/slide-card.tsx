@@ -22,6 +22,9 @@ export type SlideEdit = { hidden: boolean; headline: string; answers: string[]; 
 /** The switch for the notes column a stored slide has; null for a slide without one. */
 export const notesChoice = (slide: Omit<EditedSlide, "id">): boolean | null => (slide.type === "table" ? (slide.options as { notes?: boolean }).notes === true : null);
 
+/** Whether a slide is a table and stays one. A table of more Metrics than a chart slide holds has no chart choices at all. */
+export const staysTable = (type: string, chart: ChartEdit | null): boolean => type === "table" && (chart === null || chart.form === "table");
+
 /** The chart choices of a slide; a null form or periods means Ziffr picks, "table" shows the Metrics in a table. */
 export type ChartEdit = { form: SlideChartForm | "table" | null; target: boolean; periods: number | null };
 
@@ -167,7 +170,7 @@ export function SlideCard({ number, typeName, slide, edit, drawn, look, toolbar,
               <ChartFields chart={edit.chart} columnsOnly={Boolean(part || side !== undefined || rest !== undefined || bridge)} table={canBeTable(slide) || canBeChart(slide)} parts={partForms} onChange={(chart) => onChange({ chart })} />
             </Group>
           )}
-          {slide.type === "table" && edit.chart?.form === "table" && (
+          {staysTable(slide.type, edit.chart) && (
             <label className="inline-flex min-h-11 items-center gap-2 text-sm">
               <Checkbox checked={edit.notes === true} onCheckedChange={(on) => onChange({ notes: on === true })} />
               What is behind it (the newest note of each row)

@@ -28,7 +28,7 @@ import { shown, unwrap } from "@/lib/action-error";
 import { DOWNLOAD_KINDS, useDeckDownload } from "@/decks/file/download-deck";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
 import { DESIGN_WORDS, LookPanel } from "@/decks/slides/look-panel";
-import { chartChoices, notesChoice, type ChartEdit, type SlideEdit } from "@/decks/slides/slide-card";
+import { chartChoices, notesChoice, staysTable, type ChartEdit, type SlideEdit } from "@/decks/slides/slide-card";
 import type { PartForm } from "@ziffr/core/deck-drawing/slides/parts-chart";
 import { SlideEditor } from "@/decks/slides/slide-editor";
 import type { DeckDrawing } from "@ziffr/core/deck-drawing/draw-deck";
@@ -127,7 +127,7 @@ export function MadeDeckPage({ id, name, footer, themeId, themes, canAddThemes, 
     const stored = chartChoices(s);
     const chart = Object.fromEntries(Object.entries(e.chart ?? {}).filter(([key, value]) => value !== stored?.[key as keyof ChartEdit] && !(key === "target" && e.chart?.form === "table")));
     // The notes switch is sent only for a slide that stays a table.
-    const notes = s.type === "table" && e.chart?.form === "table" && e.notes !== notesChoice(s) ? { notes: e.notes === true } : {};
+    const notes = staysTable(s.type, e.chart) && e.notes !== notesChoice(s) ? { notes: e.notes === true } : {};
     return same && !Object.keys(chart).length && !("notes" in notes) ? [] : [{ id: s.id, hidden: e.hidden, headline: e.headline.trim() || null, answers: s.answers.map((a, i) => ({ question: a.question, text: e.answers[i] ?? "" })), ...chart, ...notes }];
   });
   const unsaved = slides.length > 0 || design !== description.design || emphasis !== description.emphasis || deckName.trim() !== name || deckFooter.trim() !== (footer ?? "");
