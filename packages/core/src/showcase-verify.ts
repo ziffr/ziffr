@@ -13,7 +13,7 @@ import { otherNamesFrom } from "./other-names";
 import { openRows } from "./sealed-columns";
 import { openWorkflowRows } from "./workflow-rows";
 import { readLinks, readTags } from "./tag-rows";
-import { getMetrics, getObservations } from "./workspace-data";
+import { allRows, getMetrics, mustRead, openObservations } from "./workspace-data";
 import { bundledPacks } from "./included-packs";
 import { storedItems } from "./packs";
 
@@ -83,6 +83,17 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
   // The import never makes a Guest the owner of a Metric: the Runner's own person keeps it.
   const ownerEmail = (label: string | undefined): string | null => (label !== undefined && roleOf.get(label) !== "guest" ? email.get(label) ?? null : null);
 
+  const facts = new Map<string, { recorded: Record<string, string>; submittedBy: Record<string, string>; enteredBy: Record<string, string> }>();
+  for (const r of c.records) {
+    if (r.kind !== "value") continue;
+    const at = facts.get(r.metric) ?? { recorded: {}, submittedBy: {}, enteredBy: {} };
+    facts.set(r.metric, at);
+    if (r.recordedAt) at.recorded[r.period] = r.recordedAt.slice(0, 10);
+    if (r.submittedBy) at.submittedBy[r.period] = r.submittedBy;
+    if (r.enteredBy) at.enteredBy[r.period] = r.enteredBy;
+  }
+  const stated = (k: string, v: Record<string, string> | undefined) => (v && Object.keys(v).length ? { [k]: v } : {});
+
   const metrics: SideMetric[] = c.metrics.map((m) => {
     const f = metricRecord.get(m.id)!.metric as { decimals?: number; unitPosition?: string; targetMin?: number | null; targetMax?: number | null };
     return {
@@ -94,6 +105,11 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),
       ...(m.tags.length ? { tags: m.tags } : {}),
       ...(m.otherNames.length ? { otherNames: m.otherNames } : {}),
+      ...stated("notes", Object.fromEntries(m.notes.map((n) => [n.period, n.words.trim()]))),
+      ...stated("recorded", facts.get(m.id)?.recorded),
+      ...stated("submittedBy", facts.get(m.id)?.submittedBy),
+      ...stated("enteredBy", facts.get(m.id)?.enteredBy),
+      ...(m.totalOf ? { parts: m.totalOf.map((p) => nameOf.get(p) ?? p) } : {}),
       ...(m.submitters.length ? { submitters: m.submitters.map((p) => email.get(p)!).filter(Boolean) } : {}),
       workflow: c.workflows.find((x) => x.id === c.metricWorkflows.find((y) => y.metric === m.id)?.workflow)?.name ?? null,
     };
@@ -238,7 +254,8 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     getGroups(id, true),
     // A Metric calculated from offered numbers is the Runner's, not the import's: counted under "not compared", not here.
     getMetrics(id).then((ms) => ms.filter((m) => !m.uses_offered_inputs)),
-    getObservations(id),
+    // With the sender's and enterer's names, which only this Installation-Admin comparison of a made-up Workspace keeps.
+    allRows<Row>((from, to) => mustRead<Row>(db().from("observations").select("*").eq("workspace_id", id).order("id").range(from, to), "The values could not be read.")).then((rows) => openObservations(id, rows, true)),
     read<Row[]>(db().from("dashboards").select("id, name, owner_id").eq("workspace_id", id).order("id"), "The dashboards"),
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
     read<Row[]>(db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", id), "The Shares"),
@@ -276,6 +293,10 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   const workflowNames = new Map((await read<Row[]>(db().from("workflows").select("id, name").eq("workspace_id", id), "The Workflows")).map((f) => [f.id as number, String(f.name)]));
   const working = await liveWorking(id, emailOf, metrics);
   const workflowOf = new Map((await read<Row[]>(db().from("metrics").select("id, workflow_id").eq("workspace_id", id), "The Metrics' Workflows")).map((r) => [r.id as number, r.workflow_id as number | null]));
+  const noteRows = await openRows("value_notes", id, await allRows<Row>((from, to) => mustRead<Row>(db().from("value_notes").select("id, metric_id, period_start, words").eq("workspace_id", id).eq("kind", "written").is("note_id", null).is("proposal", null).is("erased_at", null).order("id").range(from, to), "The notes could not be read.")));
+  const partRows = await read<Row[]>(db().from("total_parts").select("total_id, part_id").eq("workspace_id", id), "The Total parts");
+  const byPeriod = (metric: number, word: (o: (typeof observations)[number]) => string | null | undefined): Record<string, string> =>
+    Object.fromEntries(observations.filter((o) => o.metric_id === metric).flatMap((o) => { const w = word(o); return w ? [[String(o.period_start).slice(0, 10), w]] : []; }));
   const sideMetrics: SideMetric[] = metrics.map((m) => ({
     name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
     // A Total's formula is the add-up of its parts, which the file does not write as one.
@@ -291,6 +312,11 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     otherNames: otherNamesFrom(otherNamesOf.get(m.id)),
     submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? "").filter(Boolean),
     workflow: workflowOf.get(m.id) ? workflowNames.get(workflowOf.get(m.id)!) ?? null : null,
+    notes: Object.fromEntries(noteRows.filter((n) => n.metric_id === m.id).map((n) => [String(n.period_start).slice(0, 10), String(n.words ?? "")])),
+    recorded: byPeriod(m.id, (o) => new Date(o.created_at).toISOString().slice(0, 10)),
+    submittedBy: byPeriod(m.id, (o) => o.submitted_by_name),
+    enteredBy: byPeriod(m.id, (o) => o.entered_by_name),
+    parts: partRows.filter((p) => p.total_id === m.id).map((p) => metricName.get(p.part_id as number) ?? `#${p.part_id}`),
   }));
 
   // What each of the file's made-up people sees, as the core answers for that person.
@@ -384,9 +410,6 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
     { what: "Metrics calculated from offered numbers", count: file.workspaces.reduce((n, w) => n + w.metrics.filter(isCalculatedOverOffered).length, 0), why: "built after the Offers and worked out by the job; their values are not compared" },
     { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
-    { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
-    { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },
-    { what: "recording days and who entered a value", count: file.workspaces.reduce((n, w) => n + w.metrics.length, 0), why: "built, not compared" },
   ];
   return compareShowcase(showcase, expected, foundSide, notCompared);
 }

@@ -132,6 +132,16 @@ describe("making and reading", () => {
     expect((await csvOf(latest.secret))[0]![5]).toBe("unmaintained");
     expect((await csvOf(fixed.secret))[0]![5]).toBe("current");
   });
+
+  it("says unmaintained on a latest link once the list's Owner is no longer an Owner of the Workspace", async () => {
+    const s = await setup();
+    const a = await signedIn(s, "a@x.com");
+    const latest = await makeImportLink(a.actor, s.list.id, "latest");
+    const other = await s.w.person("owner");
+    expect(other).not.toBe(s.owner);
+    await db().from("memberships").delete().eq("workspace_id", s.actor.workspaceId).eq("user_id", s.owner).throwOnError();
+    expect((await csvOf(latest.secret))[0]![5]).toBe("unmaintained");
+  });
 });
 
 describe("who may read", () => {
@@ -183,6 +193,14 @@ describe("who may read", () => {
     const a = await signedIn(s, "a@x.com");
     for (let i = 0; i < IMPORT_LINKS_PER_LIST; i++) await makeImportLink(a.actor, s.list.id, "fixed");
     await expect(makeImportLink(a.actor, s.list.id, "fixed")).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("holds the cap when the requests come at once", async () => {
+    const s = await setup();
+    const a = await signedIn(s, "a@x.com");
+    const made = await Promise.allSettled(Array.from({ length: IMPORT_LINKS_PER_LIST + 4 }, () => makeImportLink(a.actor, s.list.id, "fixed")));
+    expect(made.filter((m) => m.status === "fulfilled")).toHaveLength(IMPORT_LINKS_PER_LIST);
+    expect(await listImportLinks(a.actor)).toHaveLength(IMPORT_LINKS_PER_LIST);
   });
 });
 
