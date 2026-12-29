@@ -179,7 +179,7 @@ A **Derived** badge marks a calculated Metric (**Total** if it [adds up a list o
 
 If a Metric is not shared with you, its address says "not found", the same as for a Metric that does not exist. Ask its owner to share it.
 
-The round **i** beside the name (**About** and the name) opens a panel with **How it is defined** and plain sentences: how often it is counted, what a second value does, who sends it and when it is asked for, who sees it, unit and decimals, target, your Alerts and Workflow, or "No target, Alert or Workflow yet" with **Add a target**. Right after you make a Metric it opens by itself as **What you set up**. Who is asked is told to the Metric's owner only.
+The round **i** beside the name (**About** and the name) opens a panel with **How it is defined** and plain sentences: how often it is counted, what a second value does, who sends it and when it is asked for, who sees it, unit and decimals, target, your Alerts and Workflow, or "No target, Alert or Workflow yet" with **Add a target**. Right after you make a Metric it opens by itself as **What you set up**. Who is asked is told to the Metric's owner only. Who else sees it is named only to the Metric Owner and the Workspace Owners; everyone else reads that it is shared with them.
 
 A Metric whose values were partly made up, to try a Workspace out while it [holds what goes out](25-workspace-settings.md#hold-what-goes-out), says so above its figures. These numbers are not real, and an Owner can remove them under **Settings > Workspace**.
 
