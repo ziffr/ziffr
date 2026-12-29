@@ -148,11 +148,16 @@ else
   esac
   automation=""
   automation_domain=""
+  say "Automation is n8n. n8n is not part of Ziffr: another company makes it, and Ziffr sets it up for your convenience."
+  say "You use it under n8n's own terms, and following them is your responsibility. It is free for your own organisation's"
+  say "internal use and for personal, non-commercial use; you may not sell it or offer it to others as a service."
+  say "n8n can change its terms at any time. Check the current ones, and that your use complies:"
+  say "  https://docs.n8n.io/sustainable-use-license/"
   case "$(ask "Also run Automation, to build flows that send values to Ziffr and receive its events? (y/N)" "${ZIFFR_AUTOMATION:-n}")" in
     y | Y | yes | 1) automation=1 ;;
   esac
   if [ -n "$automation" ]; then
-    say "Automation runs on n8n, under n8n's own licence (the Sustainable Use License): you run it for your own organisation."
+    say "You chose Automation: you run n8n under its Sustainable Use License."
     if [ -n "$domain" ]; then
       automation_domain=$(ask "Name for Automation, also pointed at this machine" "${ZIFFR_AUTOMATION_DOMAIN:-automation.${domain}}")
       case "$automation_domain" in

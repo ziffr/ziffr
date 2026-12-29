@@ -237,7 +237,10 @@ intro() {
     "n8n is not part of Ziffr. It is made by another company and" \
     "you use it under their terms. It is free for your own" \
     "company's internal use and for personal, non-commercial use." \
-    "You may not offer it to others as a service. Their terms:" \
+    "You may not offer it to others as a service. Ziffr gives you" \
+    "no rights to n8n; following its terms is your part." \
+    "n8n can change them at any time: check the current ones," \
+    "and that your use complies:" \
     "  https://docs.n8n.io/sustainable-use-license/" \
     ""
   if [ -n "$domain" ]; then say "Five steps:"; else say "Four steps:"; fi

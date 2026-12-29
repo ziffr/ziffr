@@ -31,4 +31,12 @@ Third-party software and assets
   Geologica Project Authors), Bricolage Grotesque (Copyright 2022 The Bricolage
   Grotesque Project Authors) and Newsreader (Copyright 2020 The Newsreader
   Project Authors).
+- n8n is not part of Ziffr and Ziffr does not distribute it. The optional
+  Automation of the Docker self-install (docker/compose.yml) has Docker
+  download it from n8n's own registry, for convenience. It is another
+  company's software under the n8n Sustainable Use License
+  (https://docs.n8n.io/sustainable-use-license/). Ziffr's license does
+  not cover it and grants no rights to it. Whoever runs it is responsible
+  for following its terms. n8n can change them at any time:
+  check the current ones on n8n's site and that your use complies.
 - All npm dependencies keep their own licenses; see `pnpm licenses list`.
