@@ -98,6 +98,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `listIncludedPackCards` (included-pack-cards.ts): the pictures on the cards of Ziffr's own Packs, only for the Packs page
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
+- `keepPackFlows` (pack-flows.ts): the Marketplace; keeps the flows of the Starter Kit a person just added
+- `forgetPackFlows` (pack-flows.ts): a file or a Kit Offer; drops the flows an earlier Marketplace install kept
 - `installLookedAtFromMarketplace` (marketplace.ts): the Marketplace; a person adds the file a set-up page showed
 - `installMarketplaceSolution` (marketplace.ts): the Marketplace; a person installs in the app, no program creates Workspaces from it
 - `marketplacePackToStart` (marketplace.ts): the Marketplace
@@ -121,6 +123,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
+- `checkPackFlows` (pack-draft-publish.ts): checks the flow files a creator chooses on the publish page, for the FlowList shown before the hand-over (spec 0142); stores nothing and no Access Key reaches a draft
 - `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
 - `packWasPublished` (pack-draft-publish.ts): whether the publish window offers a creator the What's New field; no Access Key reaches a draft
 - `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft

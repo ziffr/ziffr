@@ -2,6 +2,7 @@
 // with an offer. Security: untrusted input. The names are held to the kit check's pattern, the sizes to
 // its limits, and every flow passes the same check as in the kit's folder: no credential, secret or private address.
 import { checkKit, flowHash, flowPayload, flowReport, flowSummary, KIT_LIMITS, type FlowReport, type FlowSummary } from "@ziffr/pack";
+import { flowProblem } from "@ziffr/pack/kit-check";
 
 /** The most bytes all flows of one kit may have together. */
 const MAX_FLOW_BYTES = 2 * 1024 * 1024;
@@ -9,10 +10,32 @@ const MAX_FLOW_BYTES = 2 * 1024 * 1024;
 /** One flow as kept: its file name under flows/, the text of exactly what is shown, hashed, installed and downloaded, and its hash. */
 export type StoredFlow = { file: string; text: string; hash: string };
 /** One flow as shown: what it is and does, never its text. */
-export type ShownFlow = FlowSummary & { file: string; report: FlowReport };
+export type ShownFlow = FlowSummary & { file: string; hash: string; report: FlowReport };
 
 /** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
 export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
+  const files = flowEntries(input);
+  if (!files) return null;
+  const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
+  if (!checked.ok) {
+    const p = checked.problems[0];
+    throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
+  }
+  return reported(files);
+}
+
+/** The flows `{"name.json": text}` a publisher attaches to a Starter Kit, each held to the kit check's flow rules; the
+ * Starter Kit file is checked on its own where it is published. Empty when there are none. */
+export async function attachedFlows(input: unknown): Promise<StoredFlow[]> {
+  const files = flowEntries(input);
+  if (!files) return [];
+  const wrong = flowProblem(files.map(([file, text]) => ({ file, text })));
+  if (wrong) throw new Error(`The flows cannot be taken: ${wrong.file} ${wrong.path ? `${wrong.path} ` : ""}${wrong.message}`);
+  return reported(files);
+}
+
+// The names and sizes, held before anything is parsed.
+function flowEntries(input: unknown): (readonly [string, string])[] | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) throw new Error('"flows" is an object of file name and flow, such as {"weekly.json": …}.');
   const entries = Object.entries(input as Record<string, unknown>);
@@ -31,11 +54,10 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
     return [file, text] as const;
   });
   if (bytes > MAX_FLOW_BYTES) throw new Error(`The flows of a kit may have ${MAX_FLOW_BYTES / 1024 / 1024} MB together.`);
-  const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
-  if (!checked.ok) {
-    const p = checked.problems[0];
-    throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
-  }
+  return files;
+}
+
+async function reported(files: (readonly [string, string])[]): Promise<StoredFlow[]> {
   // A flow whose report cannot be made is refused here, not met by whoever is shown the offer.
   for (const [file, text] of files) {
     try {
@@ -44,7 +66,12 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
       throw new Error("A flow cannot be read for its report.");
     }
   }
-  const stored = await Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
+  return storedFlows(files);
+}
+
+/** Checked flows (name and text) as they are kept: what would be installed, hashed, and held to the limits. */
+export async function storedFlows(files: (readonly [string, string])[]): Promise<StoredFlow[]> {
+  const stored = await Promise.all([...files].sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
     // Kept as what would be installed, never as sent: fields that are left out of an install are left out of the download too.
     const kept = flowPayload(JSON.parse(sent), file);
     return { file, text: JSON.stringify(kept), hash: await flowHash(kept, file) };
@@ -56,8 +83,17 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
   return stored;
 }
 
+// The host of this Installation's own address, so that a self-hosted Ziffr is named as Ziffr in a report.
+function ownHosts(): string[] {
+  try {
+    return [new URL(process.env.ZIFFR_SITE_URL ?? "").hostname];
+  } catch {
+    return [];
+  }
+}
+
 /** What a person is shown of kept flows. */
 export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => {
   const flow: unknown = JSON.parse(f.text);
-  return { file: f.file, ...flowSummary(flow, f.file), report: flowReport(flow, f.file) };
+  return { file: f.file, hash: f.hash, ...flowSummary(flow, f.file), report: flowReport(flow, f.file, { ziffr: ownHosts() }) };
 });

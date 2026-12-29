@@ -47,7 +47,7 @@ export function exportToKit(ctx: Context, file: string, kitFolder: string): Answ
   const source = inFolder(ctx.settings.folder, file);
   if ((readJson(source) as Partial<ExportFile> | null)?.[EXPORT_MARK] !== 1) throw new Error(`${source} is not an export of the helper. Export the automation first.`);
   const { incoming } = readAutomation(ctx, file);
-  const { flow, toFill, logins } = kitFlow(incoming);
+  const { flow, toFill, logins } = kitFlow(incoming, [...ctx.settings.targets.values()].map((t) => t.ziffrUrl));
   const path = inFolder(ctx.settings.folder, join(kitFolder, "flows", basename(source)));
   const there = existsSync(path) ? (readJson(path) as Record<string, unknown> | null) : null;
   if (path === source || (there && (there[EXPORT_MARK] !== undefined || !Array.isArray(there.nodes)))) throw new Error(`${path} exists and is not a kit's flow. Name another folder.`);
@@ -147,6 +147,12 @@ function overwriteQuestions(to: string, live: LiveWorkflow, p: Plan, written: st
 
 /** Creates the automation on the target, switched off, or overwrites the one made before (export or template file). */
 export async function applyAutomation(ctx: Context, to: string, file: string): Promise<Answer> {
+  const { incoming } = readAutomation(ctx, file);
+  return { ...(await applyRead(ctx, to, file)), report: flowReportLines(flowReport(incoming, basename(file))) };
+}
+
+/** The writing itself; `applyAutomation` adds the fixed-rule report of the file to its answer. */
+async function applyRead(ctx: Context, to: string, file: string): Promise<Answer> {
   const api = stack(ctx, to);
   const { key, incoming } = readAutomation(ctx, file);
   const links = readLinks(ctx.settings.folder, to);

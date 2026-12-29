@@ -153,6 +153,8 @@ When a newer Ziffr brings a newer version of a Starter Kit you installed, it sho
 
 While the Marketplace connection is on, which it is unless an Installation Admin or the server [switched it off](29-installation-settings.md#marketplace), **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.
 
+**Flows.** A Starter Kit can bring [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), shown before you add it.
+
 For a partner's Starter Kit you see the tick **Send my name and email address to …** as you add it, so the partner can contact you. It is not ticked for you. A free Starter Kit is added either way. A priced one is added only with the tick, and so is an update that puts a price on a free one. Only your name, email address, which Starter Kit and, for a priced one, the day the trial ends are sent. A Practice Workspace and a Showcase send nothing, so the tick is not there and a priced Starter Kit is added without it. A file you upload and a Kit Offer do not ask. A Starter Kit of several Workspaces shows who published it, whether a moderator looked at it and a link to report it, as a single one does.
 
 1. Choose a card or a line to open the Starter Kit's page.
@@ -432,7 +434,7 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
-3. There, choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
+3. There, if your Starter Kit comes with [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), choose their files under **Automation flows for n8n (optional)**. Ziffr checks them and shows what people will see before they accept. They go with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later. Then choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.
