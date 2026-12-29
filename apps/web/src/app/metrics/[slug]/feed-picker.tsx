@@ -36,7 +36,7 @@ function CreateFeed({ metricId, period, primary, templates, onTemplate }: { metr
       try {
         const joined = unwrap(await addFeedToMetric(metricId, id)) as string | null | undefined;
         const next = template ? "Now download its template." : "Make its key under Connections, Coming in, Feeds, so it can send.";
-        toast.success(`${name.trim()} added`, joined ? { description: `${next} ${joinedWords([joined], true)}`, duration: 15000 } : { description: next });
+        toast.success(`${name.trim()} added`, joined ? { description: `${next} ${joinedWords([joined])}`, duration: 15000 } : { description: next });
         if (template) onTemplate(template, id);
       } catch (err) {
         toast.error("Made, but not added to this Metric", { description: shown(err) });
@@ -91,7 +91,7 @@ function FeedPicker({ metricId, period, choices, make, templates, onTemplate }: 
           <Button size="sm" variant="outline" disabled={pending || !feed} onClick={() => start(async () => {
             try {
               const joined = unwrap(await addFeedToMetric(metricId, feed)) as string | null | undefined;
-              toast.success("Feed added", joined ? { description: `Its values arrive through the API. ${joinedWords([joined], true)}`, duration: 15000 } : { description: "Its values arrive through the API." });
+              toast.success("Feed added", joined ? { description: `Its values arrive through the API. ${joinedWords([joined])}`, duration: 15000 } : { description: "Its values arrive through the API." });
               router.refresh();
             } catch (err) {
               toast.error("Not added", { description: shown(err) });

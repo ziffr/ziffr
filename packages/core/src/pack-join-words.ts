@@ -4,10 +4,10 @@
 /** Said wherever a set-up picks Approvers and its Starter Kit has daily numbers, which `takesKitPeriod` keeps off. */
 export const DAILY_NOT_APPROVED = "Daily numbers are not approved.";
 
-/** Said once connecting a Feed has put Metrics on a Workflow, whose Approvers then see them; "" when none was. `one`
- * for a single Metric. */
-export function joinedWords(names: string[], one = false): string {
+/** Said once connecting a Feed has put Metrics on a Workflow, whose Approvers then see them; "" when none was. Fits
+ * one Metric and many. */
+export function joinedWords(names: string[]): string {
   if (!names.length) return "";
-  const flows = names.map((n) => `“${n}”`).join(" and ");
-  return `${one ? "This Metric is" : "Its Metrics are"} now on the ${names.length === 1 ? "Workflow" : "Workflows"} ${flows}. The Approvers there can see ${one ? "its" : "their"} values.`;
+  const one = names.length === 1;
+  return `Added to the ${one ? "Workflow" : "Workflows"} ${names.map((n) => `“${n}”`).join(" and ")}. ${one ? "Its" : "Their"} Approvers can see the values.`;
 }
