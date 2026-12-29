@@ -1,7 +1,7 @@
 <!-- part: Run your Workspace -->
 <!-- screens: apps/web/src/app/installation/**, apps/web/src/app/closed/**, apps/web/src/app/server/** -->
 <!-- covers: packages/core/src/installation-*.ts, packages/core/src/mailbox*.ts; terms: Workspace -->
-# Installation settings
+# The Installation admin app
 
 Here you run one Ziffr for others: connect mail and chat apps, look after people and Workspaces, and keep it healthy. You need this if you are an **Installation Admin** of a Ziffr for a team, a club or a company; if someone else runs your Ziffr, skip this chapter.
 
@@ -248,7 +248,7 @@ It needs a second-factor code verified in this session and waits 7 days. It also
 
 **Give more days** sends the trial reminders again and restores the shortened end dates of the trial's Access Keys and View Links. Open invitations keep their own last day. An ended trial cannot be given days. The Workspace's Audit Log records it.
 
-**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. A closed Workspace is not deleted for being unused.
+**Close** asks you to write whom members should ask. Nobody can sign in, links, mail, Feeds, Webhooks, Workflows, Prompts and Retention stop, and everything is kept. Members read "This Workspace is closed. Ask" and your contact. Owners get an email on closing and reopening. A closed Workspace is not deleted for being unused.
 
 ## Deletions
 

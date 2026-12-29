@@ -18,6 +18,9 @@ import { deleteUserAccount } from "./installation-account-deletion";
 import { closeWorkspace, reopenWorkspace } from "./installation-workspace-closing";
 import { installationWorkspaces } from "./installation-workspaces";
 import { sendingHeldBack } from "./user-block";
+import { workspaceValuesCsv } from "./unused-workspaces";
+import { closedWorkspaceActor } from "./workspace-closed-download";
+import type { MailTransport, OutgoingMail } from "./mail";
 import { CLOSED_HOLDS_BACK, closedWorkspacesOf, workspaceClosed } from "./workspace-closed";
 import { webhookRules } from "./webhook-trial";
 import { installationAdmin, workspace } from "./test/db-fixtures";
@@ -79,7 +82,7 @@ describe("closing a Workspace", () => {
     expect(await actorForKey(secret)).toBeNull();
     expect(await sendingHeldBack(w.id, ben)).toBe(CLOSED_HOLDS_BACK);
     expect((await webhookRules(w.id)).allowed).toBe(false);
-    expect(await closedWorkspacesOf(ben)).toEqual([{ id: w.id, name: expect.any(String), contact: "Dana, dana@example.test" }]);
+    expect(await closedWorkspacesOf(ben)).toEqual([{ id: w.id, name: expect.any(String), contact: "Dana, dana@example.test", role: "member" }]);
     const row = (await installationWorkspaces(admin.actor, { search: "" })).rows.find((r) => r.workspaceId === w.id);
     if (row) expect(row).toMatchObject({ closedByAdmin: true, closedContact: "Dana, dana@example.test" });
     await expect(closeWorkspace(admin.actor, w.id, "Dana")).rejects.toThrow(/closed already/);
@@ -211,5 +214,47 @@ describe("deleting an account", () => {
     expect((await installationEvents(admin.actor, 5)).some((e) => e.kind === "user.deleted")).toBe(true);
     const me = await account(admin.actor.personId);
     await expect(deleteUserAccount(admin.actor, me.userId, me.email)).rejects.toThrow(/your own account/);
+  });
+});
+
+describe("the Owners of a closed Workspace", () => {
+  const sent: OutgoingMail[] = [];
+  const fake: MailTransport = async (mail) => { sent.push(mail); return { messageId: "fake" }; };
+
+  it("are emailed on close and on reopen, and nobody else is", async () => {
+    const saved = { url: process.env.ZIFFR_SMTP_URL, from: process.env.ZIFFR_MAIL_FROM, site: process.env.ZIFFR_SITE_URL };
+    // Mail is on, but every message goes to the fake transport: nothing leaves the machine.
+    Object.assign(process.env, { ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" });
+    try {
+      const w = await ws();
+      const owner = await account(await w.person("owner"));
+      await account(await w.person("member"));
+      sent.length = 0;
+      await closeWorkspace(admin.actor, w.id, "Ada", fake);
+      expect(sent.map((m) => [m.to, m.subject])).toEqual([[owner.email, "Your Ziffr Workspace is closed"]]);
+      expect(sent[0].text).toContain("please ask Ada");
+      expect(sent[0].text).toContain("https://ziffr.example.test/closed");
+      sent.length = 0;
+      await reopenWorkspace(admin.actor, w.id, fake);
+      expect(sent.map((m) => [m.to, m.subject])).toEqual([[owner.email, "Your Ziffr Workspace is open again"]]);
+      // A mail that fails does not undo the close.
+      await closeWorkspace(admin.actor, w.id, "Ada", async () => { throw new Error("down"); });
+      expect(await workspaceClosed(w.id)).toBe(true);
+    } finally {
+      for (const [k, v] of [["ZIFFR_SMTP_URL", saved.url], ["ZIFFR_MAIL_FROM", saved.from], ["ZIFFR_SITE_URL", saved.site]] as const) if (v === undefined) delete process.env[k]; else process.env[k] = v;
+    }
+  });
+
+  it("and Admins download it while it is closed; members, strangers and open Workspaces are refused", async () => {
+    const w = await ws();
+    const owner = await w.person("owner");
+    const adminRole = await w.person("admin");
+    const member = await w.person("member");
+    await expect(closedWorkspaceActor(owner, w.id)).rejects.toThrow(Forbidden);
+    await closeWorkspace(admin.actor, w.id, "Ada");
+    for (const id of [owner, adminRole]) expect(await workspaceValuesCsv(await closedWorkspaceActor(id, w.id))).toContain("metric");
+    await expect(closedWorkspaceActor(member, w.id)).rejects.toThrow(Forbidden);
+    await expect(closedWorkspaceActor(randomUUID(), w.id)).rejects.toThrow(Forbidden);
+    expect((await closedWorkspacesOf(owner)).map((c) => c.role)).toEqual(["owner"]);
   });
 });

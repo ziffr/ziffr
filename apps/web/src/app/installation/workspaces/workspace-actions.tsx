@@ -68,7 +68,7 @@ function CloseForm({ workspace: w, onDone }: { workspace: InstallationWorkspace;
         <Input value={contact} onChange={(e) => setContact(e.target.value)} maxLength={120} placeholder="Name or address" className="max-w-sm" />
       </label>
       <Button type="submit" size="sm" disabled={pending || !contact.trim()}>{pending ? "Closing…" : "Close the Workspace"}</Button>
-      <p className="max-w-[62ch] text-xs text-muted-foreground">Nobody can sign in to it, and its links, mail, Feeds and Webhooks stop. Everything in it is kept, and you can reopen it.</p>
+      <p className="max-w-[62ch] text-xs text-muted-foreground">Nobody can sign in to it, and its links, mail, Feeds and Webhooks stop. Everything in it is kept, and you can reopen it. Its Owners get an email.</p>
     </form>
   );
 }
