@@ -67,7 +67,7 @@ export function Presenter({ name, drawing, start, back, note, actions }: { name:
       }}
     >
       {slideFontsHrefs(drawing.look.fonts).map((href) => <link key={href} rel="stylesheet" href={href} />)}
-      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3">
+      <div className="flex min-h-14 flex-wrap items-center justify-between gap-2 px-3 py-1.5">
         <span className="min-w-0 truncate text-sm text-white/80">{name}</span>
         {note && <span className="ml-auto shrink-0 text-xs text-white/60">{note}</span>}
         {(actions || back || canFill) && (
