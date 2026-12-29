@@ -16,7 +16,7 @@ import { db } from "./db";
 import { recordAudit } from "./audit-log";
 import { deliverEmailNotice } from "./deliveries";
 import { hostedByCloud } from "./installation-days";
-import { assertFreshInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { sendMail } from "./mail";
 import { assertNotMadeUp } from "./made-up-person";
 import { importArchiveForOperator, previewArchiveForOperator, type OperatorTarget, type OrganisationImportReport, type OrganisationImportResult } from "./organisation-import";
@@ -34,7 +34,7 @@ const PLAN_FIRST = "This customer has no paid Plan on hosted Ziffr yet, so nothi
 
 /** Who asks and for whom, checked before the file is looked at: a fresh Installation Admin on hosted Ziffr, an existing customer with a paid Plan. */
 async function targetOf(operator: InstallationActor, customerId: string): Promise<Target> {
-  await assertFreshInstallationAdmin(operator);
+  await assertInstallationAdmin(operator);
   if (!hostedByCloud(process.env)) throw new Forbidden(NOT_HOSTED);
   if (typeof customerId !== "string" || !/^[0-9A-Za-z_-]{1,80}$/.test(customerId)) throw new Refused("Name the customer's account.");
   if (customerId === operator.personId) throw new Refused("An operator cannot import into their own account: the Workspace must belong to the customer.");

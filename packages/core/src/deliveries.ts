@@ -417,6 +417,24 @@ export async function deliverFigures(ws: string, input: { recipientId: string; s
   return deliverPlain(ws, "notice", { ...input, link: "/", figuresMetrics: input.metricIds });
 }
 
+/** The notice that an Installation Admin ends a trial now (spec 0084 B9): by the person's way and, when that did not leave,
+ * by email. It goes beyond the trial's daily message limit, since it is the last message the Workspace can send. Answers
+ * whether one of the two left. */
+export async function deliverEndingNotice(ws: string, input: { recipientId: string; subject: string; text: string; link: string }): Promise<boolean> {
+  const send = async (via?: ConnectorId) => {
+    const id = await deliverPlain(ws, "notice", { ...input, senderId: null, via, beyondTrialLimit: true });
+    if (!id) return { id, sent: false, connector: null };
+    const { data } = await db().from("deliveries").select("mail_state, connector").eq("id", id).maybeSingle();
+    return { id, sent: data?.mail_state === "sent", connector: (data?.connector as string | undefined) ?? null };
+  };
+  const first = await send();
+  if (first.sent || first.connector === "email") return first.sent;
+  const second = await send("email");
+  // Sent by email instead: the first must not leave later as a second copy.
+  if (second.sent && first.id) await db().from("deliveries").update({ mail_state: "outbox", last_error: "Sent by email instead." }).eq("id", first.id).eq("mail_state", "queued");
+  return second.sent;
+}
+
 /** A notice from Ziffr itself by email, whatever the person's Delivery Preference, sent at once when email goes out here
  * (with `queue`, by the deliveries job). Returns the Delivery's id, so the caller can say what became of it. `ref` marks
  * what kind of notice it is (the external reference). */
@@ -492,7 +510,7 @@ export function plainBody(via: ConnectorId, text: string, link: string | null): 
 }
 
 /** One plain message of a kind that is not about an Action: a notice, an Alert, a Heads-up, a Checklist Item, a Filled-in Value or a Test Message. */
-async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; figuresMetrics?: number[]; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number }): Promise<number | null> {
+async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; figuresMetrics?: number[]; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number; /** Takes its slot in the trial's daily message limit before the limit is asked (deliverEndingNotice). */ beyondTrialLimit?: boolean }): Promise<number | null> {
   const via = input.via ?? await connectorFor(ws, input.recipientId, "reply", null);
   // A Guest does not see who else is in the Workspace: a notice's text names no one else to them.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", input.recipientId).maybeSingle();
@@ -511,6 +529,8 @@ async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | 
     heads_up_metric_a: input.headsUpMetrics?.[0] ?? null, heads_up_metric_b: input.headsUpMetrics?.[1] ?? null, heads_up_key: input.headsUpKey ?? null, heads_up_told_id: input.headsUpToldId ?? null,
   }, input.quiet ? "reminder" : kind);
   // An Alert is only queued, for the deliveries job to send: the value that caused it must not wait on the mail server.
+  // The Connector's claim_trial_send answers "ok" for a Delivery that already has its slot.
+  if (input.beyondTrialLimit && d.id && mail_state === "queued") await db().from("trial_sends").insert({ delivery_id: d.id, workspace_id: ws });
   if (!input.queue && !d.held) await sendQueuedNow(d.id, mail_state, via);
   return d.id ?? null;
 }

@@ -5,7 +5,7 @@
 import { installationHref } from "@ziffr/core/admin-address";
 
 /** The pages of the panel. */
-export type PanelPageId = "overview" | "start" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "license" | "administrators" | "second-factor" | "practice" | "keys" | "audit" | "health" | "feedback";
+export type PanelPageId = "overview" | "start" | "users" | "workspaces" | "deletions" | "trials" | "usage" | "connections" | "messaging-limits" | "announcements" | "feature-access" | "license" | "administrators" | "practice" | "keys" | "audit" | "health" | "feedback";
 
 /** A page: its address under the panel, its words in the navigation and the group it sits in. */
 export type PanelPage = { id: PanelPageId; path: string; label: string; group: string | null };
@@ -25,7 +25,6 @@ export const PANEL_PAGES: readonly PanelPage[] = [
   { id: "feature-access", path: "/installation/feature-access", label: "Feature access", group: "Configure" },
   { id: "license", path: "/installation/license", label: "License", group: "Configure" },
   { id: "administrators", path: "/installation/security/administrators", label: "Administrators", group: "Security" },
-  { id: "second-factor", path: "/installation/security/second-factor", label: "Second factor", group: "Security" },
   { id: "keys", path: "/installation/security/keys", label: "Encryption and keys", group: "Security" },
   { id: "practice", path: "/installation/security/practice", label: "Nordwind Workspace", group: "Security" },
   { id: "audit", path: "/installation/audit", label: "Audit", group: null },

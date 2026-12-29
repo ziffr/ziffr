@@ -301,6 +301,16 @@ roll_back() {
   exit 1
 }
 
+# Puts Ziffr's ready-made automations into Automation: switched off, with this Ziffr's address filled in. One that is
+# there already is left as it is, so your changes stay; a later release only adds what is new (dev-stack.mjs, "flows").
+load_flows() {
+  jobs=$(docker compose exec -T app cat /app/docker/dev-stack.mjs < /dev/null) &&
+    address=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_ZIFFR_URL"' < /dev/null) &&
+    docker compose exec -T app tar -C /app/docker/flows -cf - . < /dev/null |
+    docker compose exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' &&
+    docker compose exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows ziffr "" "$address" < /dev/null
+}
+
 main() {
   check=""
   wanted=""
@@ -348,6 +358,10 @@ main() {
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
   if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
     say "Ziffr $target is running already. Nothing to do."
+    # Running this again is also how ready-made automations that could not be loaded, or were deleted, come back.
+    if docker compose config --services 2> /dev/null | grep -qx automation; then
+      say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded.")"
+    fi
     exit 0
   fi
   # ZIFFR_IMAGE or an override that names another image would keep that image whatever compose.yml says.
@@ -406,6 +420,9 @@ main() {
   unwell=$(sick)
   [ -z "$unwell" ] || say "Not healthy: $unwell. Ziffr was updated all the same; see docker compose logs $unwell"
   say "Backup: $(pwd)/$backup. It holds the keys beside the data: keep the two apart, and copy them off this machine."
+  if docker compose config --services 2> /dev/null | grep -qx automation; then
+    say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded. Ziffr was updated all the same.")"
+  fi
   say "What changed: https://github.com/ziffr/ziffr/releases"
 }
 

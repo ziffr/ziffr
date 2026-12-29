@@ -7,7 +7,7 @@ import { Forbidden } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { deliverNotice } from "./deliveries";
-import { assertFreshInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
+import { assertInstallationAdmin, recordInstallationEvent, type InstallationActor } from "./installation-admins";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The database's code for a write refused by the allowance (record_value_checked). */
@@ -46,7 +46,7 @@ export async function tellOwnersAllowanceReached(workspaceId: string): Promise<v
 
 /** Sets one Workspace's allowance, or gives it back to the default (null). Installation Admins only; it shows no Workspace's data. */
 export async function setRawAllowance(actor: InstallationActor, workspaceId: string, allowance: unknown): Promise<void> {
-  await assertFreshInstallationAdmin(actor);
+  await assertInstallationAdmin(actor);
   if (typeof workspaceId !== "string" || !UUID.test(workspaceId) || workspaceId === DEMO_WORKSPACE_ID) throw new Forbidden();
   if (allowance !== null && !(typeof allowance === "number" && Number.isInteger(allowance) && allowance >= RAW_ALLOWANCE_RANGE.min && allowance <= RAW_ALLOWANCE_RANGE.max)) {
     throw new Error(`The allowance is a whole number from ${RAW_ALLOWANCE_RANGE.min} to ${RAW_ALLOWANCE_RANGE.max.toLocaleString("en-US")}.`);
