@@ -56,14 +56,17 @@ describe("a card's picture", () => {
   const of = (l: MarketplaceListing) => new DOMParser().parseFromString(card(l, null), "text/html").body;
   const icon = "/packs/someone/forecast/icon";
 
-  it("is the screenshot, else a box of the same size with the logo, else the mark", () => {
+  it("is the screenshot, else a box of the same size with the logo, else a package icon", () => {
     expect(of(listing({ icon, screenshots: [{ path: "/packs/someone/forecast/screenshot/1" }] })).querySelector("[data-no-shot]")).toBeNull();
     const logo = of(listing({ icon })).querySelector("[data-no-shot]")!;
     expect(logo.className).toContain("h-[140px]");
     expect(logo.querySelector("img")!.getAttribute("src")).toContain("icon");
-    const mark = of(listing()).querySelector("[data-no-shot]")!;
-    expect(mark.querySelector("img")).toBeNull();
-    expect(mark.querySelector("svg")).not.toBeNull();
+    const none = of(listing()).querySelector("[data-no-shot]")!;
+    expect(none.querySelector("img")).toBeNull();
+    expect(none.querySelector("svg")!.getAttribute("class")).toContain("lucide-package");
+    // Ziffr's mark stands only for Ziffr's own kits.
+    const ziffr = of(listing({ id: "ziffr/forecast", author: "Ziffr" })).querySelector("[data-no-shot] svg")!;
+    expect(ziffr.getAttribute("class") ?? "").not.toContain("lucide-package");
   });
 });
 

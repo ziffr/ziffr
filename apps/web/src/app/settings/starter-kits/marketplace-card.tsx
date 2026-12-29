@@ -2,12 +2,12 @@
 // A Marketplace Starter Kit as a card (specs 0072, 0140 and 0143; GLOSSARY: Marketplace, Starter Kit, New creator,
 // Sample Data), looking as on the Marketplace: screenshot, logo, name, publisher with its mark, three lines, rating and
 // price, and whether the Workspace has it. A kit without a screenshot shows a quiet box of the same size with its
-// logo, else the mark. The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
+// logo, else a package icon (Ziffr's mark only for Ziffr's kits). The card leads to the kit's page. The listing is not signed: all of it is shown as text, and its pictures
 // come from this server, never from the Marketplace's address.
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { Component, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Check, Star } from "lucide-react";
+import { Check, Package, Star } from "lucide-react";
 import type { KitAbout } from "@ziffr/core/kit-browse";
 import type { MarketplaceListing } from "@ziffr/core/marketplace";
 import type { PackCardDrawing } from "@ziffr/core/marketplace-drawings";
@@ -125,9 +125,12 @@ export function PackCardPicture({ name, drawing, viewer, numberStyle }: { name: 
   return <PlainWhenBroken key={name}><CardPicture drawing={drawing} viewer={viewer} numberStyle={numberStyle} /></PlainWhenBroken>;
 }
 
-/** What stands where a screenshot would, at the same size: a quiet box with the kit's logo, else the mark. */
+/** Stands for a kit without a logo. Never Ziffr's mark: that would vouch for someone else's kit. */
+const NoLogo = () => <Package aria-hidden className="size-12 opacity-35" />;
+
+/** What stands where a screenshot would, at the same size: a quiet box with the kit's logo, else a package icon. */
 export function NoShot({ logo, className }: { logo: React.ReactNode; className?: string }) {
-  return <div data-no-shot className={cn("grid place-items-center overflow-hidden bg-muted", className)}>{logo || <Wordmark markOnly className="size-12 opacity-35 grayscale" />}</div>;
+  return <div data-no-shot className={cn("grid place-items-center overflow-hidden bg-muted", className)}>{logo || <NoLogo />}</div>;
 }
 
 /** What a card shows at its top: the screenshot, else the box in its place. */
@@ -160,7 +163,8 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
   because?: string;
 }) {
   const shot = cardShot(l);
-  const logo = l.icon ? <ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} fallback={<Wordmark markOnly className="size-12 opacity-35 grayscale" />} /> : null;
+  const none = kit.author === "ziffr" ? <Wordmark markOnly className="size-12 opacity-35 grayscale" /> : <NoLogo />;
+  const logo = l.icon ? <ListedPicture path={l.icon} alt="" className={cn("size-20 rounded-lg border border-border object-contain p-2", PICTURE_GROUND)} fallback={none} /> : none;
   return (
     <li data-kit={drawingName(l)} className={cn("stock group/card relative flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-card)] text-sm", CARD_LIT)}>
       <CardCover shot={shot?.path} logo={logo} />

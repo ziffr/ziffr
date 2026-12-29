@@ -41,7 +41,7 @@ type Props = {
   heart?: React.ReactNode;
 };
 
-// Null where the kit may show no picture of its own: the card then shows the mark.
+// Null where the kit may show no picture of its own: the card then shows the package icon.
 function installedLogo(p: ShownPack) {
   const voucher = packVoucher({ id: p.packId, author: p.author, signed: p.signed, fromMarketplace: p.source === "marketplace", hasLogo: p.logo !== null, included: p.source === "included", reviewed: p.reviewed });
   if (voucher.picture === "ziffr") return <Wordmark markOnly className="size-16" />;
