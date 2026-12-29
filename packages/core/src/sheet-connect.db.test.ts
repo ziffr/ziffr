@@ -21,6 +21,12 @@ const setUp = async () => {
   return { ...w, owner, me: w.actor(owner) };
 };
 const download = (actor: Actor, tool: SheetTool, numbers: unknown, link: string = LINKS[tool]) => connectSheet(actor, tool, numbers, link, "https://ziffr.example.com");
+/** Who sends what, the keys and the Workspace's connections. */
+const stored = async (actor: Actor) => Promise.all([
+  db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", actor.workspaceId).order("metric_id").throwOnError(),
+  db().from("access_keys").select("id, revoked_at").eq("workspace_id", actor.workspaceId).order("id").throwOnError(),
+  db().from("sheet_connections").select("tool, feed_id").eq("workspace_id", actor.workspaceId).order("tool").throwOnError(),
+]).then((all) => all.map((r) => r.data));
 const feeds = async (actor: Actor) => (await db().from("feeds").select("person_id").eq("workspace_id", actor.workspaceId)).data ?? [];
 
 describe("connecting a spreadsheet", () => {
@@ -70,6 +76,32 @@ describe("connecting a spreadsheet", () => {
     const { data } = await db().from("access_keys").select("name, revoked_at").eq("workspace_id", w.me.workspaceId).order("id");
     const name = `Google Sheet page, ${await workspaceToday(w.me.workspaceId)}`;
     expect(data!.map((k) => [k.name, !!k.revoked_at])).toEqual([[name, true], ["By hand", false], [name, false]]);
+  });
+
+  it("changes nothing when the download fails", async () => {
+    const w = await setUp();
+    const revenue = Number((await w.metric(w.owner, { name: "Revenue" })).id);
+    const odd = Number((await w.metric(w.owner, { name: "Odd" })).id);
+    const { feedId } = await download(w.me, "google", [revenue]);
+    // An address the templates refuse: the download fails after the page's own checks.
+    await db().from("metrics").update({ slug: `odd-${"x".repeat(120)}` }).eq("id", odd).throwOnError();
+    const before = await stored(w.me);
+    await expect(download(w.me, "google", [odd])).rejects.toThrow(/too long or odd/);
+    expect(await stored(w.me)).toEqual(before);
+    expect((await sheetConnectState(w.me, "google")).connected?.feedId).toBe(feedId);
+  });
+
+  it("leaves a key made by hand alone, even one named like the pages' keys", async () => {
+    const w = await setUp();
+    const revenue = Number((await w.metric(w.owner, { name: "Revenue" })).id);
+    const feed = await createFeed(w.me, "My Feed", "state");
+    const name = `Google Sheet page, ${await workspaceToday(w.me.workspaceId)}`;
+    const hand = await createFeedKey(w.me, feed.id, { name, expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    await connectSheet(w.me, "google", [revenue], LINKS.google, "https://ziffr.example.com", "https://ziffr.example.com", "", feed.id);
+    await connectSheet(w.me, "google", [revenue], LINKS.google, "https://ziffr.example.com", "https://ziffr.example.com", "", feed.id);
+    const { data } = await db().from("access_keys").select("id, revoked_at").eq("feed_id", feed.id).order("id");
+    expect(data!.map((k) => !!k.revoked_at)).toEqual([false, true, false]);
+    expect(data![0].id).toBe(hand.id);
   });
 
   it("counts an archived Metric the person may not change", async () => {
@@ -132,6 +164,25 @@ describe("connecting a spreadsheet", () => {
       await connect(w.me, [orders], feed.id);
       const { data } = await db().from("access_keys").select("name, revoked_at").eq("feed_id", feed.id).order("id");
       expect(data!.map((k) => [k.name === "By hand", !!k.revoked_at])).toEqual([[true, false], [false, true], [false, false]]);
+    });
+
+    it("leaves the Workspace's own connection as it is", async () => {
+      const w = await setUp();
+      const revenue = Number((await w.metric(w.owner, { name: "Revenue" })).id);
+      const orders = Number((await w.metric(w.owner, { name: "Orders" })).id);
+      const own = await download(w.me, "google", [revenue]);
+      const other = await createFeed(w.me, "Other", "state");
+      const [tokens, keys, connections] = await stored(w.me);
+      expect((await connect(w.me, [orders], other.id)).feedId).toBe(other.id);
+      const after = await stored(w.me);
+      expect(after[2]).toEqual(connections);
+      expect(await fedIds(w.me, own.feedId)).toEqual([revenue]);
+      expect(after[1]!.slice(0, keys!.length)).toEqual(keys);
+      expect(tokens!.every((t) => after[0]!.some((a) => a.metric_id === t.metric_id && a.submitter_id === t.submitter_id))).toBe(true);
+      expect((await sheetConnectState(w.me, "google")).connected?.feedId).toBe(own.feedId);
+      await db().from("access_keys").update({ last_used_at: new Date().toISOString() }).eq("feed_id", other.id).throwOnError();
+      await db().from("feeds").update({ last_call_outcome: "changed" }).eq("person_id", other.id).throwOnError();
+      expect((await sheetConnectState(w.me, "google", other.id)).connected).toMatchObject({ feedId: other.id, arrived: true });
     });
 
     it("refuses another Workspace's, a deleted or a made-up Feed and changes nothing", async () => {
