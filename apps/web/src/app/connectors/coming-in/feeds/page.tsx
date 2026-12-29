@@ -1,5 +1,6 @@
 // Connections → Coming in → Feeds (specs 0012, 0095; GLOSSARY: Feed, Feed Key). Security: Owners and Admins only, never
 // in the demo, as the former Settings page; the core checks again and never returns a key's secret.
+import Link from "next/link";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { AUTOMATION_WEBHOOK_URL } from "@/lib/automation";
@@ -25,6 +26,11 @@ export default async function FeedsSubPage() {
   const logs = Object.fromEntries(await Promise.all(feeds.flatMap((f) => f.keys).map(async (k) => [k.id, await accessLog(actor, k.id, 20)] as const)));
   return (
     <SubPage tab="coming-in" also={{ href: "/connectors/coming-in/send", label: "Send values with a Feed" }}>
+      <p className="flex flex-wrap items-center gap-x-4 text-sm">
+        <span>Do your numbers live in a spreadsheet?</span>
+        <Link href="/connect-google-sheet" className="inline-flex min-h-11 items-center underline underline-offset-4">Connect your Google Sheet</Link>
+        <Link href="/connect-excel" className="inline-flex min-h-11 items-center underline underline-offset-4">Connect your Excel workbook</Link>
+      </p>
       <Feeds feeds={feeds} logs={logs} metrics={metrics} workspaceZone={clock.timeZone} templates={feedTemplates()} makeTemplates={makeTemplates()} />
     </SubPage>
   );

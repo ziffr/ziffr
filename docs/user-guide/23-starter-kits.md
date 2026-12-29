@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/** -->
+<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/**, apps/web/src/app/connect-google-sheet/**, apps/web/src/app/connect-excel/** -->
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
@@ -105,6 +105,12 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 ### The GitHub repository Starter Kit
 
 **Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. Write the repository as owner/name (Ziffr creates a Workspace for it), tick the numbers you want within your plan's limit, then copy the Feed Key into GitHub and add the workflow file there. The page changes when the first numbers arrive. Views and clones need a GitHub token of your own; when they stop arriving, Home says to renew it. The steps are in the [GitHub Feed guide](../guides/github-feed.md).
+
+## Numbers that live in a spreadsheet
+
+A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. Tick the numbers you want to send, say for each whether it is one cell or a column of dates and a column of values, and add a number if yours is not listed. Only numbers you may change are listed; untick one and save, and the sheet can no longer send it.
+
+For a Google Sheet, copy the script into the sheet, copy the key name and key, and run it once; it then sends every day. Running it again keeps what you changed in the sheet's `Ziffr` tab. For Excel, download the workflow and set it up in n8n. The page changes when the first numbers arrive. The pages make no dashboard or deck of their own. The details are in the [spreadsheets guide](../guides/spreadsheets.md).
 
 ## Made-up numbers in a Nordwind Workspace
 

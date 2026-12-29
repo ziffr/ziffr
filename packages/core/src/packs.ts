@@ -441,6 +441,8 @@ export type InstalledPack = {
   /** What Help has of it (installed-pack-guides.ts): its guide, only where its numbers come from, or nothing. */
   help: PackHelp;
   added: { kind: "metric" | "dashboard" | "widget" | "deck" | "workflow" | "view" | "theme" | "look"; name: string }[];
+  /** The spreadsheets its numbers can be sent from, each with a connect page of its own. */
+  sheets?: ("google" | "excel")[];
   /** Its Positions, Repeats and proposed Shares in words (spec 0058), of the items it still has, or null. */
   people: PackPeople | null;
   /** The Repeats a line can be added to, as something of them was set up here: for Owners and Admins only. */
@@ -529,6 +531,7 @@ export async function listInstalledPacks(actor: Actor): Promise<InstalledPack[]>
       listing: m.listing ?? {}, logo: packLogoAddress(ws, Number(r.id), (r.manifest as { logo?: unknown } | null)?.logo), help: helpOf(r.manifest), added: added.get(Number(r.id)) ?? [],
       people: peopleOfInstall(Number(r.id), m.places),
       about: installedAbout(r, added.get(Number(r.id)) ?? []),
+      sheets: ([["google-sheets", "google"], ["excel", "excel"]] as const).flatMap(([template, tool]) => ((r.manifest as { feeds?: { template?: unknown }[] } | null)?.feeds ?? []).some((f) => f?.template === template) ? [tool] : []),
       addable: (readPlaces(m.places)?.repeats ?? []).filter((x) => listedRepeats.has(`${Number(r.id)} ${x.key}`)).map((x) => ({ repeat: x.key, name: x.name })),
     };
   });

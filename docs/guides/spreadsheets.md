@@ -38,7 +38,7 @@ Nothing is calculated. The number is sent as the cell holds it (a cell that show
 
 ## Google Sheets
 
-The quickest way is the page **Connect your Google Sheet**: say where each number stands and it hands you this script with your cells in it, and your key. An Owner or Admin opens it from a set-up Starter Kit, or from **Connections**, **Coming in**, **Feeds**.
+The quickest way is the page **Connect your Google Sheet**: say where each number stands and it hands you this script with your cells in it, and your key. An Owner or Admin opens it from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**.
 
 1. In your sheet choose "Extensions", "Apps Script".
 2. Replace what is there with this script. Change `ZIFFR_URL` if your Ziffr has another address, and the lines of `ROWS` to your Metrics and cells.
@@ -125,6 +125,8 @@ When a run fails, Google emails you. Anyone who can edit the sheet can open the 
 
 ## Excel with Power Automate
 
+This way is untried: we have not run it against a real Microsoft account. The tried way is [n8n](#with-n8n).
+
 The workbook must be on OneDrive for work or SharePoint. An Office Script reads the tab, and Power Automate sends it, because a script that Power Automate runs cannot call another service itself. The "HTTP" step usually needs a premium Power Automate licence: check yours first.
 
 1. In Excel choose "Automate", "New Script", replace what is there with this script and save it as `Ziffr`.
@@ -174,7 +176,7 @@ function main(workbook: ExcelScript.Workbook): string {
 
 ## With n8n
 
-If you already use n8n, Ziffr writes the workflow for you. In Ziffr open **Connections**, **Coming in**, **Feeds**, choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. You then add your Google or Microsoft sign-in in n8n. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). This way needs no `Ziffr` tab.
+If you already use n8n, Ziffr writes the workflow for you. For Excel the quickest way is the page **Connect your Excel workbook**: say where each number stands, download the workflow and follow the steps there. An Owner or Admin opens it from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**. You can also open **Connections**, **Coming in**, **Feeds**, choose the **Google Sheets** or **Excel** template, open **Read single cells instead of a table**, give your cells and ranges and download. You then add your Google or Microsoft sign-in in n8n. The steps: [Google Sheets](../automations/google-sheets-feed.md), [Excel](../automations/excel-feed.md). This way needs no `Ziffr` tab.
 
 ## What happens to a number
 

@@ -138,6 +138,9 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
             <p>{namesWords(fromSystem.map((m) => m.name))}: typed by hand until your system sends them. Once it is connected, remove the people from those Metrics.</p>
             <FillFromN8n metrics={fromSystem} feeds={feeds} templates={result.templates} />
             <FillFromZapier metrics={fromSystem} feeds={feeds} />
+            {result.templates.map((t) => t.id === "google-sheets" || t.id === "excel" ? (
+              <p key={t.id}><FullLoadLink href={`/connect-${t.id === "excel" ? "excel" : "google-sheet"}?install=${result.pack.installId}`} className={ALSO}>Connect your {t.id === "excel" ? "Excel workbook" : "Google Sheet"}</FullLoadLink></p>
+            ) : null)}
             {result.templates.length === 0 && <p className="text-muted-foreground">This Starter Kit has no ready template for it.</p>}
           </section>
         )}
