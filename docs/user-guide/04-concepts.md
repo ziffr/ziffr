@@ -86,6 +86,10 @@ A **Share** gives a Metric or dashboard to a person or a **Group** (such as Mana
 - A dashboard's **Snapshot** keeps what it showed at the end of a week, month, quarter, half-year or year, so last quarter's meeting numbers never change.
 - The **Audit Log** records who changed who may see or do what, and decisions taken on numbers. Nobody can change it.
 
+## A note says why
+
+A **Value Note** is a few words on one period of a number: what is behind it. Write one with the value or later; whoever sees the value can read it. Ziffr can ask for one (**Ask for a note**). See [Value Notes](10-metrics.md#value-notes).
+
 ## Questions stay with the number
 
 When a number raises a question, start an **Action** on that value: a **Question** ("Why is cost so high this month?") or a **Task** ("Renegotiate the shipping rate"). The **Assignee** answers in the action's **Thread**, in Ziffr or by email, Slack, Telegram or Teams. If the value was wrong, the answer can propose a Correction, which counts once the Metric Owner accepts it. See [Actions](14-actions.md).
