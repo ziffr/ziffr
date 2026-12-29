@@ -7,7 +7,7 @@ import { downloadFlow } from "@ziffr/core/kit-flows";
 import { acceptKitOffer, declineKitOffer, previewKitOffer } from "@ziffr/core/kit-offers";
 import type { SolutionChoices } from "@ziffr/core/solutions";
 import { attempt } from "@/lib/action-result";
-import { N8N_REACHES_ZIFFR } from "@/lib/automation";
+import { AUTOMATION_URL, AUTOMATION_WEBHOOK_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
@@ -31,7 +31,13 @@ export async function declineOffer(id: string) {
 /** One accepted flow's file, for the person to import into n8n. */
 export async function downloadKitFlow(offerId: string, file: string) { return attempt(async () => downloadFlow(await currentActor(), offerId, file)); }
 /** What "Connect n8n" asks before the click; nothing is made. */
-export async function planConnect(offerId: string, file: string) { return attempt(async () => planKitConnect(await currentActor(), String(offerId), String(file))); }
+export async function planConnect(offerId: string, file: string) {
+  return attempt(async () => {
+    const plan = await planKitConnect(await currentActor(), String(offerId), String(file));
+    // The plan is refused to anyone but an Owner or Admin, so only they learn where the bundled Automation answers.
+    return { ...plan, n8nAddress: plan.webhook === "sends" && AUTOMATION_URL ? AUTOMATION_WEBHOOK_URL : "" };
+  });
+}
 /** Makes the Feed and key, or the Webhook, and the filled flow. Key and secret are in this answer only, never in the flow. */
 export async function connectFlow(input: { offerId: string; file: string; metrics: Record<string, number>; feedName: string; n8nAddress: string; webhookId: string }) {
   return attempt(async () => {

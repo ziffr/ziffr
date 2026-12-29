@@ -14,7 +14,7 @@ import { downloadFlow, listAcceptedFlows } from "./kit-flows";
 import { createMetric } from "./metrics";
 import { metricCatalog } from "./page-data";
 import type { CatalogMetric } from "./types";
-import { createWebhook, listWebhooks } from "./webhooks";
+import { assertAnswersAsN8n, createWebhook, listWebhooks, type AskAddress } from "./webhooks";
 
 /** What the "Connect n8n" step asks before the click. */
 export type KitConnectPlan = {
@@ -25,13 +25,14 @@ export type KitConnectPlan = {
   metrics: { id: number; name: string; fromKit: boolean; isNew?: boolean }[];
   /** Null for a flow that sends values. Else it needs a Webhook: "sends" makes one, "reports" takes one already made. */
   webhook: "sends" | "reports" | null;
-  webhooks: { id: string; name: string }[];
+  webhooks: { id: string; name: string; createdAt: string; enabled: boolean }[];
 };
 
 /** What connecting hands back, shown this once. */
 export type KitConnection = { file: string; text: string; todo: Todo[] } & (
   | { kind: "feed"; key: { secret: string; expiresOn: string }; feed: { id: string; name: string }; credential: { name: string; host: string } }
-  | { kind: "webhook"; webhook: { id: string; secret: string | null } }
+  /** `reportsBack`: a second flow tells Ziffr what happened and takes the same secret (the Task flows, not an export's). */
+  | { kind: "webhook"; webhook: { id: string; secret: string | null }; reportsBack: boolean }
 );
 
 /**
@@ -79,7 +80,7 @@ export async function planKitConnect(actor: Actor, offerId: string, file: string
   assertManagesFeeds(actor);
   const { kit, flow } = await acceptedFlow(actor, offerId, file);
   const webhook = webhookUse(flow);
-  if (webhook) return { slots: [], metrics: [], webhook, webhooks: webhook === "reports" ? (await listWebhooks(actor)).map((w) => ({ id: w.id, name: w.name })) : [] };
+  if (webhook) return { slots: [], metrics: [], webhook, webhooks: webhook === "reports" ? (await listWebhooks(actor)).map((w) => ({ id: w.id, name: w.name, createdAt: w.createdAt, enabled: w.enabled })) : [] };
   const [choices, own] = await Promise.all([feedSetupMetricChoices(actor), kitMetrics(actor, kit.packId)]);
   const metrics = [
     ...choices.map((m) => ({ ...m, fromKit: own.made.has(m.id) })),
@@ -93,7 +94,7 @@ export async function planKitConnect(actor: Actor, offerId: string, file: string
  * is made. `n8nReaches` is where n8n finds this Ziffr. A Feed flow takes `metrics`, a Metric id for each slot; a Webhook flow
  * takes `n8nAddress` (where Ziffr reaches n8n, to make the Webhook) or `webhookId` (one already made).
  */
-export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics?: Record<string, number>; feedName?: string; n8nAddress?: string; webhookId?: string }, n8nReaches: string = siteUrl): Promise<KitConnection> {
+export async function connectKitFlow(actor: Actor, siteUrl: string, input: { offerId: string; file: string; metrics?: Record<string, number>; feedName?: string; n8nAddress?: string; webhookId?: string }, n8nReaches: string = siteUrl, ask?: AskAddress): Promise<KitConnection> {
   assertManagesFeeds(actor);
   assertSiteAddress(siteUrl);
   assertSiteAddress(n8nReaches);
@@ -105,7 +106,14 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
     if (use === "sends") {
       const base = String(input.n8nAddress ?? "").trim().replace(/\/+$/, "");
       if (!/^https?:\/\/[^/?#\s]+(\/[^?#\s]*)?$/.test(base)) throw new Error("Give your n8n\u2019s address, such as https://n8n.example.com.");
-      webhook = await createWebhook(actor, { name: `n8n: ${plainName(flow.name, kit.name)}`, url: `${base}/webhook/${path}`, events: webhookEvents(flow) });
+      // Asked first: a mistyped address makes nothing, so trying again leaves no Webhook behind.
+      await assertAnswersAsN8n(actor, base, ask);
+      // Two Webhooks of one name could not be told apart in the list of the flow that reports back.
+      const taken = new Set((await listWebhooks(actor)).map((w) => w.name));
+      const wanted = `n8n: ${plainName(flow.name, kit.name)}`;
+      let name = wanted;
+      for (let i = 2; taken.has(name); i++) name = `${wanted} ${i}`;
+      webhook = await createWebhook(actor, { name, url: `${base}/webhook/${path}`, events: webhookEvents(flow) });
     } else {
       const found = (await listWebhooks(actor)).find((w) => w.id === input.webhookId);
       if (!found) throw new Error("Choose the Webhook of the flow that brings the Tasks. Connect that one first if there is none.");
@@ -114,7 +122,7 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
     const filled = fillKitFlow(flow, { address: n8nReaches, webhook, path: () => path });
     // The template's own placeholder path is replaced too, so the step answers at the address the Webhook holds.
     for (const n of filled.flow.nodes) if (use === "sends" && n.type === "n8n-nodes-base.webhook") n.parameters!.path = path;
-    return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, todo: filled.todo };
+    return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, reportsBack: !webhookEvents(flow).includes("export.ready"), todo: filled.todo };
   }
   // A flow with no step that sends to a Feed would get a key for nothing.
   if (!fillKitFlow(flow, { address: n8nReaches, path: () => "x" }).slotted) throw new Error("Ziffr found no step in this flow that sends to a Feed, so it makes no key. Download the flow and set it up by hand.");
