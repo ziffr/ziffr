@@ -275,6 +275,8 @@ A **Finding** is a Widget laid out like an article graphic: a headline that stat
 | **Finding: annotated line** | The trend with callouts | Any Metric |
 | **Finding: composed** | A frame around Panels | A Metric per Panel |
 
+A Finding never draws past its card. Ranked bars and the part-of-the-whole legend show as many rows as fit and count the others in a last row, such as **9 more**, with their sum where the rows add up to the total. Point at that row to read their names. A long name is shortened in the middle; point at it to read it in full. A Bridge with more steps than fit adds its smallest steps into one. Make the card larger to see more.
+
 Breakdown Findings are offered only for such Metrics. If the Breakdown goes away, the Finding says how to send one (paste rows on the web form, or label and value lines). A Panel without a Metric, or whose data does not fit, says so.
 
 ### The Finding editor
