@@ -102,16 +102,16 @@ Starting from a template:
 - Each template shows a Preview drawn with sample data, a description and its number of Widgets. "from Ziffr" marks the built-in eight: Overview, One metric in depth, Two metrics side by side, Scorecard, Trends board, Target tracker, Weekly check-in and Board pack.
 - Below the templates, choose a Metric for each **Slot** (**Choose a metric**). A Slot marked "one or more" shows tick boxes. A "one or more" Slot used only for that may instead take **All Metrics tagged …**, so it [follows the Tag](#metrics-by-tag).
 - One Slot can fill several Widgets, so you choose each Metric once. The template's original Metric is preselected if you can see it.
-- The lists offer only Metrics you can see. If you see none, the window says so. Owners and Admins can then choose **From a Starter Kit…** instead.
+- The lists offer only Metrics you can see. If you see none, the panel says so. Owners and Admins can then choose **From a Starter Kit…** instead.
 - The new dashboard is yours. Changing the template later does not change it. A deck made from a Deck Template asks for its Slots the same way (see [Decks and Themes](20-decks-and-themes.md#the-decks-page)).
 
 Starter Kits:
 
 - Only Owners and Admins have this choice, and the demo does not offer it. A Starter Kit with a Theme is offered to Owners only until your Workspace has it.
 - A Starter Kit you already have is marked **Installed** and listed last. **All Starter Kits** opens the whole page.
-- They come from the [Marketplace](23-starter-kits.md) while it is connected, otherwise from Ziffr. If the Marketplace cannot be reached, the window says so; the other two ways still work.
+- They come from the [Marketplace](23-starter-kits.md) while it is connected, otherwise from Ziffr. If the Marketplace cannot be reached, the panel says so; the other two ways still work.
 
-If Ziffr refuses, for example because your role may no longer create, the window says why.
+If Ziffr refuses, for example because your role may no longer create, the panel says why.
 
 ## Add a Widget
 
