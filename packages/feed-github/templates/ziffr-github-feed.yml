@@ -36,6 +36,6 @@ jobs:
           BACKFILL: ${{ inputs.backfill || (github.event_name == 'push' && '364') || '0' }}
         run: |
           case "$BACKFILL" in *[!0-9]*) echo "backfill must be a number"; exit 1;; esac
-          # Replace 0.34.0 with the Ziffr version you use.
+          # On your own Ziffr, use the same version number as your Ziffr.
           VERSION=0.58.0
           npx -y "@ziffr/feed-github@$VERSION" run --backfill "$BACKFILL"
