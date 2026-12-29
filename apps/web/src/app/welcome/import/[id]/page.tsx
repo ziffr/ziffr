@@ -11,7 +11,7 @@ import { openImported } from "@/app/workspace-import-actions";
 import { Refresh } from "./refresh";
 import { DesktopOnly } from "@/components/desktop-only";
 
-const COUNTS: [string, string][] = [["groups", "Groups"], ["themes", "Themes"], ["looks", "App Looks"], ["people", "People, kept as invitations"], ["metrics", "Metrics"], ["totals", "Totals"], ["values", "Values"], ["targets", "Target Series points"], ["projections", "Projections"], ["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["shares", "Shares"]];
+const COUNTS: [string, string][] = [["groups", "Groups"], ["themes", "Themes"], ["looks", "App Looks"], ["people", "People, kept as invitations"], ["metrics", "Metrics"], ["totals", "Totals"], ["values", "Values"], ["targets", "Target Series points"], ["projections", "Projections"], ["dashboards", "Dashboards"], ["decks", "Decks"], ["workflows", "Workflows"], ["shares", "Shares"], ["approvals", "Values waiting for an Approval"], ["decisions", "Decided Approvals"], ["snapshots", "Snapshots"]];
 
 export default async function ImportProgress({ params }: { params: Promise<{ id: string }> }) {
   const user = await sessionUser();
@@ -46,6 +46,9 @@ export default async function ImportProgress({ params }: { params: Promise<{ id:
           {(job.counts.rangesLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.rangesLeftOut} allowed {job.counts.rangesLeftOut === 1 ? "range was" : "ranges were"} left off: a Total takes none, or the range did not fit the Metric&apos;s own targets. You can set them again on the Metrics.</p>}
           {(job.counts.ratingTargetsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.ratingTargetsLeftOut} {job.counts.ratingTargetsLeftOut === 1 ? "target" : "targets"} of Ratings could not be kept: a Rating has one Step to reach, not a target for each period. You can set it again on the Rating.</p>}
           {(job.counts.tagsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.tagsLeftOut} Tags did not fit a limit and were left off.</p>}
+          {(job.counts.approvalsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.approvalsLeftOut} waiting {job.counts.approvalsLeftOut === 1 ? "Approval was" : "Approvals were"} not brought in: the period is locked or has no value, or the value cannot be held.</p>}
+          {(job.counts.decisionsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.decisionsLeftOut} decided {job.counts.decisionsLeftOut === 1 ? "Approval was" : "Approvals were"} not brought in.</p>}
+          {(job.counts.snapshotsLeftOut ?? 0) > 0 && <p className="text-muted-foreground">{job.counts.snapshotsLeftOut} {job.counts.snapshotsLeftOut === 1 ? "Snapshot was" : "Snapshots were"} not brought in: nothing of it belongs to this import, or the dashboard keeps no more.</p>}
           <p className="text-muted-foreground">The people of the file are on the Team page as invitations that have not been sent. Metrics are yours; they pass to the people who owned them when those join. Decks are laid out when you first open them.</p>
           <form action={openImported}><input type="hidden" name="id" value={job.id} /><Button type="submit" className="w-full">Open the Workspace</Button></form>
         </div>
