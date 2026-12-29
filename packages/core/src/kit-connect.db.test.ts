@@ -13,6 +13,8 @@ import { listAcceptedFlows } from "./kit-flows";
 import { createMetric } from "./metrics";
 import { setUpFromPack } from "./pack-setup";
 import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
+import { webhookRules } from "./webhook-trial";
+import { createWebhook } from "./webhooks";
 
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(async () => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); cleanups.push(await hostedInstallation()); });
@@ -210,14 +212,37 @@ describe("Connect n8n for a kit flow", () => {
     const { owner, offerId } = await setUp(todoistFrom as unknown as typeof flow);
     const input = { offerId, file: "weekly.json", n8nAddress: "https://example.com" };
     const hooks = async () => (await db().from("webhooks").select("name").eq("workspace_id", owner.workspaceId).order("created_at")).data!.map((h) => h.name);
+    // Puts the wait between two checks behind us.
+    const later = async () => { await db().from("webhook_send_days").update({ checked_at: "-infinity" }).eq("workspace_id", owner.workspaceId).throwOnError(); };
     const silent = (async () => { throw new Error("timeout"); }) as never;
     await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/could not reach/);
+    await later();
     const other = (async () => ({ status: 200, body: "hello", tooBig: false })) as never;
     await expect(connectKitFlow(owner, SITE, input, SITE, other)).rejects.toThrow(/does not look like n8n/);
     expect(await hooks()).toEqual([]);
+    await later();
     await connectKitFlow(owner, SITE, input, SITE, n8n);
+    await later();
     await connectKitFlow(owner, SITE, input, SITE, n8n);
     expect(await hooks()).toEqual(["n8n: Ziffr to Todoist", "n8n: Ziffr to Todoist 2"]);
+  });
+
+  it("spaces address checks out, counts each against the day's sends, and asks nothing at the most Webhooks", async () => {
+    const { owner, offerId } = await setUp(todoistFrom as unknown as typeof flow);
+    const input = { offerId, file: "weekly.json", n8nAddress: "https://example.com" };
+    let asked = 0;
+    const silent = (async () => { asked++; throw new Error("timeout"); }) as never;
+    const day = async () => (await db().from("webhook_send_days").select("n").eq("workspace_id", owner.workspaceId).single()).data!;
+    await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/could not reach/);
+    await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/a moment ago/);
+    expect([asked, (await day()).n]).toEqual([1, 1]);
+    const { sendsPerDay, maxWebhooks } = await webhookRules(owner.workspaceId);
+    await db().from("webhook_send_days").update({ n: sendsPerDay, checked_at: "-infinity" }).eq("workspace_id", owner.workspaceId).throwOnError();
+    await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/limit of Webhook sends/);
+    await db().from("webhook_send_days").delete().eq("workspace_id", owner.workspaceId).throwOnError();
+    for (let i = 0; i < maxWebhooks; i++) await createWebhook(owner, { name: `Hook ${i}`, url: "https://example.com/hook" });
+    await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/the most it may/);
+    expect(asked).toBe(1);
   });
 
   it("refuses a flow that wants the signing secret but is not Ziffr's own", async () => {

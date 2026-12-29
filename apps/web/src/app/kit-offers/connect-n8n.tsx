@@ -8,7 +8,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { NativeSelect, NativeSelectOptGroup, NativeSelectOption } from "@/components/ui/native-select";
 import { save } from "@/lib/save-file";
 import type { KitConnection, KitConnectPlan } from "@ziffr/core/kit-connect";
 import { connectFlow, planConnect } from "./actions";
@@ -107,8 +107,14 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
               <span className="block">{plan.slots.length === 1 ? "Metric the flow records into" : `Metric for ${/^[\w .-]{1,40}$/.test(slot) ? `“${slot}”` : "a field in the flow"}`}</span>
               <NativeSelect className={FIELD} value={String(metrics[slot] || "")} onChange={(e) => setMetrics({ ...metrics, [slot]: Number(e.target.value) })}>
                 <NativeSelectOption value="" disabled>Choose a Metric</NativeSelectOption>
-                {plan.metrics.map((m) => <NativeSelectOption key={m.id} value={String(m.id)}>{m.name}{m.isNew ? " (from this Starter Kit, added now)" : m.fromKit ? " (from this Starter Kit)" : ""}</NativeSelectOption>)}
+                {/* Where a Metric comes from is said by its group, not after its name, which a phone would cut off. */}
+                {([["From this Starter Kit", plan.metrics.filter((m) => m.fromKit)], ["Your other Metrics", plan.metrics.filter((m) => !m.fromKit)]] as const).map(([label, group]) => group.length ? (
+                  <NativeSelectOptGroup key={label} label={label}>
+                    {group.map((m) => <NativeSelectOption key={m.id} value={String(m.id)}>{m.name}</NativeSelectOption>)}
+                  </NativeSelectOptGroup>
+                ) : null)}
               </NativeSelect>
+              {plan.metrics.filter((m) => m.id === metrics[slot] && m.fromKit).map((m) => <span key={m.id} className="block text-xs text-muted-foreground">{m.isNew ? "From this Starter Kit. It is added when you connect." : "From this Starter Kit."}</span>)}
             </label>
           ))}
           <label className="block space-y-1">

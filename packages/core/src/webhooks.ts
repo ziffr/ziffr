@@ -17,7 +17,7 @@ import { mailHostResolver, privateAddress } from "./mail-hosts";
 import { outboundUrlProblem } from "./outbound-request";
 import { assertMayLeave } from "./practice";
 import { openRows, sealRow } from "./sealed-columns";
-import { webhookRules } from "./webhook-trial";
+import { webhookRules, type WebhookRules } from "./webhook-trial";
 import { outboundRequest } from "./outbound-request";
 import { WEBHOOK_NAME_MAX, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_URL_MAX } from "./webhook-limits";
 import { isIP } from "node:net";
@@ -130,10 +130,31 @@ export async function checkedAddress(raw: unknown, privateHosts: readonly string
 /** How `assertAnswersAsN8n` asks; a test hands in its own. */
 export type AskAddress = typeof outboundRequest;
 
+/** How long a Workspace waits between two checks of an n8n address. */
+const ADDRESS_CHECK_WAIT_MS = 10_000;
+
+/**
+ * Lets one address check through, or refuses it: at most one per Workspace in `ADDRESS_CHECK_WAIT_MS`, and each takes one of
+ * the day's Webhook sends, since it makes this server call an address a person typed. A refused check for the wait takes none.
+ */
+async function takeAddressCheck(workspaceId: string, sendsPerDay: number): Promise<void> {
+  const wait = "An address was checked a moment ago. Wait a few seconds before trying again.";
+  const since = new Date(Date.now() - ADDRESS_CHECK_WAIT_MS).toISOString();
+  const day = new Date().toISOString().slice(0, 10);
+  const recent = await db().from("webhook_send_days").select("day").eq("workspace_id", workspaceId).gte("checked_at", since).limit(1).throwOnError();
+  if (recent.data?.length) throw new Error(wait);
+  const slot = await db().rpc("take_webhook_send_slot", { p_workspace: workspaceId, p_cap: sendsPerDay }).throwOnError();
+  if (slot.data !== true) throw new Error("This Workspace has reached today\u2019s limit of Webhook sends. Try again tomorrow.");
+  // One statement, so of two checks at the same moment only one goes on.
+  const claim = await db().from("webhook_send_days").update({ checked_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("day", day).lt("checked_at", since).select("day").throwOnError();
+  if (!claim.data?.length) throw new Error(wait);
+}
+
 /**
  * Refuses an address where no n8n answers, before a Webhook is made for it (Owners and Admins, with the checks of
  * `createWebhook`, so only an address a Webhook could send to is ever asked). One GET for a webhook path that cannot exist:
- * n8n says it is "not registered". Nothing of the Workspace goes along and nothing of the answer is shown.
+ * n8n says it is "not registered". Nothing of the Workspace goes along and nothing of the answer is shown. A Workspace that
+ * already has its most Webhooks asks nothing, and checks are limited (`takeAddressCheck`).
  */
 export async function assertAnswersAsN8n(actor: Actor, base: string, ask: AskAddress = outboundRequest): Promise<void> {
   assertManagesWebhooks(actor);
@@ -141,11 +162,19 @@ export async function assertAnswersAsN8n(actor: Actor, base: string, ask: AskAdd
   await assertMayLeave(actor.workspaceId, "webhook");
   const rules = await webhookRules(actor.workspaceId);
   if (!rules.allowed) throw new Forbidden(rules.why ?? "Webhooks are not possible here.");
+  // Counted as `create_webhook` counts (a trial's Personal Webhooks too), which still decides under its lock.
+  const held = db().from("webhooks").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
+  const { count } = await (rules.trial ? held : held.is("owner_id", null)).throwOnError();
+  if ((count ?? 0) >= rules.maxWebhooks) throw new Error(tooMany(rules));
   const url = await checkedAddress(`${base}/webhook/ziffr-check-${randomUUID()}`, rules.privateHosts);
+  await takeAddressCheck(actor.workspaceId, rules.sendsPerDay);
   const answer = await ask(new URL(url), { method: "GET", maxBytes: 4_000, deadlineMs: 6_000, privateHosts: rules.privateHosts }).catch(() => null);
   if (!answer) throw new Error("Ziffr could not reach that address, so no Webhook was made. Check your n8n\u2019s address and try again.");
   if (answer.status !== 404 || !answer.body.includes("not registered")) throw new Error("Something answers at that address, but it does not look like n8n, so no Webhook was made. Give your n8n\u2019s address alone, with nothing after it.");
 }
+
+/** The refusal when a Workspace holds its most Webhooks. */
+const tooMany = (rules: WebhookRules) => `This ${rules.trial ? "trial" : "Workspace"} already has ${rules.maxWebhooks} Webhooks, the most it may. Delete one to add another.`;
 
 /** A new secret: `whsec_` and 32 random bytes. */
 export const newSecret = () => `whsec_${randomBytes(32).toString("base64url")}`;
@@ -197,7 +226,7 @@ export async function createWebhook(actor: Actor, input: { name: string; url: st
     console.error("create_webhook failed:", error?.message ?? "no answer");
     throw new Error("The Webhook could not be saved. Try again in a moment.");
   }
-  if (data === "limit") throw new Error(`This ${rules.trial ? "trial" : "Workspace"} already has ${most} Webhooks, the most it may. Delete one to add another.`);
+  if (data === "limit") throw new Error(tooMany(rules));
   const address = maskedHost(url);
   await audit(actor, { kind: "webhook.created", object: { type: "webhook", id, name }, details: { address, events } });
   await tellOwners(actor, "added", name, address);
