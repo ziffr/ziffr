@@ -18,7 +18,7 @@ import { assertSeesMetrics } from "./sharing";
 import { readOfferedMetrics } from "./offered-metrics";
 import { assertOfferedFit, assertSeesMetricsOrOffered, notOwn } from "./offered-dashboards";
 import { offeredViewRefusal } from "./offered-limits";
-import { readRecipe, recipeMetricIds, recipeName, type KeptResult } from "./pinned-analysis";
+import { readRecipe, type PinnedRecipe, recipeMetricIds, recipeName, type KeptResult } from "./pinned-analysis";
 import { assertOfferedForCanvas, clearOfferedCanvas, markOfferedExplained, offeredCanvasRows, removeOfferedFromCanvas, writeOfferedCanvas } from "./offered-canvas";
 import { fillsComplete, fromTemplate } from "./team-templates";
 import { widgetMetricIds } from "./widget-metrics";
@@ -637,7 +637,21 @@ export async function saveToPool(actor: Actor, source: DropSource, name: string)
   await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), null);
   const named = await analysisTitle(actor, spec.template, spec.metric_ids ?? [], spec.settings, title(visitorOptionalText(actor, name, "name")));
   // A note's name is also its heading, so it keeps to a heading's length.
-  await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" || spec.template === "section" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
+  const [made] = await insertSealed("widgets", actor.workspaceId, [{ ...spec, title: spec.template === "note" || spec.template === "section" ? named?.slice(0, NOTE_HEADING_MAX) ?? null : named, owner_id: actor.personId, dashboard_id: null, saved: true }]);
+  return Number((made as { id: number }).id);
+}
+
+/** Changes one of the actor's saved analyses: its name, and with `recipe` what it asks. A changed recipe passes the same checks as saving a new one. */
+export async function changeSavedAnalysis(actor: Actor, id: number, change: { name: string | null; recipe: PinnedRecipe }): Promise<void> {
+  assertCan(actor, "create");
+  const spec = await specFrom(actor, { type: "spec", template: "analysis", metricIds: recipeMetricIds(change.recipe), settings: { analysis: change.recipe } });
+  await assertVisitorRoom(actor, null, spec.settings);
+  await assertOfferedFit(actor, widgetMetricIds(spec.metric_ids ?? [], spec.settings), null);
+  const named = await analysisTitle(actor, "analysis", spec.metric_ids ?? [], spec.settings, title(visitorOptionalText(actor, change.name, "name")));
+  const patch = await sealedPatch("widgets", actor.workspaceId, id, { metric_ids: spec.metric_ids, settings: spec.settings, title: named });
+  const { data, error } = await db().from("widgets").update(patch).eq("id", id).eq("saved", true).eq("template", "analysis").eq("owner_id", actor.personId).eq("workspace_id", actor.workspaceId).select("id");
+  if (error) throw new Error("The analysis could not be changed.");
+  if (!data?.length) throw new Forbidden();
 }
 
 /** Deletes one of the actor's saved widgets. */

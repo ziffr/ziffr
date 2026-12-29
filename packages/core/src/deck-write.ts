@@ -63,7 +63,7 @@ class NothingInTemplate extends NoSlide {
 }
 
 /** A made deck the actor may change: its description, and which of its slides they are sent. */
-async function writableDeck(actor: Actor, id: number) {
+export async function writableDeck(actor: Actor, id: number) {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = await deckRole(actor, id);
   if (role !== "owner" && role !== "editor") throw new Forbidden();

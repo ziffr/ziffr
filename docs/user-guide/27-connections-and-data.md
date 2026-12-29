@@ -300,6 +300,8 @@ A repository that keeps a Starter Kit can have a key that may only offer that ki
 | **Read dashboards** | Read your dashboards and Snapshots |
 | **Build dashboards** | Build dashboards and take Snapshots of yours. Not for Guests. |
 | **Read decks** | List your decks, read slides and get PowerPoint or PDF. The file can be passed on. Never ticked for you; not for Guests. See [Getting a deck through an assistant or a program](20-decks-and-themes.md#getting-a-deck-through-an-assistant-or-a-program). |
+| **Build and delete decks** | Make, change and delete decks of yours. An assistant never changes or deletes one other people can see. Never ticked for you; not for Guests. |
+| **Save and delete analyses** | Save, change and delete your own saved analyses; Owners and Admins can also add Analysis Recipes. Never ticked for you. |
 | **Send decks** | Prepare a deck mail to one address for you to send, or send only to an address you approved. Needs **Read decks**. Never ticked for you; not for Guests. See [Sending a deck by mail](20-decks-and-themes.md#sending-a-deck-by-mail). |
 | **Manage alerts** | Make, change and remove your own Alerts. Needs **Read metrics**. |
 | **Propose sharing** | Propose a share you confirm in your Actions. Needs **Read dashboards**. |

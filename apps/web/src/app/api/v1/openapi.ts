@@ -844,7 +844,58 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "get", path: "/decks", scope: "decks:read", query: S.pageQuery, ok: { status: 200, name: "DeckList", schema: S.DeckList },
-    summary: "List the decks", description: "The decks Ziffr made that the key's creator may open. Read only: no deck is made or changed through the API.",
+    summary: "List the decks", description: "The decks Ziffr made that the key's creator may open.",
+  },
+  {
+    method: "post", path: "/decks", scope: "decks:write", body: S.CreateDeck, ok: { status: 201, name: "DeckMade", schema: S.DeckMade },
+    summary: "Make a deck", description: "Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template. It belongs to the key's creator alone.",
+    errors: [{ status: 422, description: "Nothing to make a deck of, or a part the creator may not use." }],
+  },
+  {
+    method: "get", path: "/decks/{id}/definition", scope: "decks:write", ok: { status: 200, name: "DeckDefinition", schema: S.ApiDeckDefinition },
+    summary: "Read how a deck is built", description: "The design and the slides as a change names them, for the deck's owner and editors.",
+    errors: [{ status: 422, description: "A deck made with the old editor." }],
+  },
+  {
+    method: "patch", path: "/decks/{id}", scope: "decks:write", body: S.ChangeDeck, ok: { status: 200, name: "DeckChanged", schema: S.DeckChanged },
+    summary: "Change a deck", description: "One kind of change a call. A deck others can see (shared, invited to, on a View Link or waiting in a Deck Mail) is refused to an assistant; a program's key also needs `shares:write`.",
+    errors: [{ status: 403, description: "Others see the deck and the key has no `shares:write`." }, { status: 422, description: "The change is refused, or would show new numbers without `confirm_reveal`." }],
+  },
+  {
+    method: "delete", path: "/decks/{id}", scope: "decks:write", ok: { status: 200, name: "DeckRemoved", schema: S.Removed },
+    summary: "Delete a deck", description: "Deletes a deck the key's creator owns and ends its View Links. Refused as a change is for a deck others see.",
+    errors: [{ status: 422, description: "A deck made with the old editor, or one an assistant may not delete." }],
+  },
+  {
+    method: "get", path: "/saved-analyses", scope: "metrics:read", ok: { status: 200, name: "SavedAnalysisList", schema: S.ApiSavedAnalysisList },
+    summary: "List saved analyses", description: "The analyses the key's creator saved for themselves, over Metrics they see.",
+  },
+  {
+    method: "post", path: "/saved-analyses", scope: "analyses:write", body: S.SaveAnalysis, ok: { status: 201, name: "SavedAnalysisWritten", schema: S.Written },
+    summary: "Save an analysis", description: "Saves a question for the key's creator.",
+    errors: [{ status: 422, description: "Not an analysis that can be saved." }],
+  },
+  {
+    method: "patch", path: "/saved-analyses/{id}", scope: "analyses:write", body: S.ChangeAnalysis, ok: { status: 200, name: "SavedAnalysisChanged", schema: S.DeckChanged },
+    summary: "Change a saved analysis", description: "Changes its name, its question or both.",
+    errors: [{ status: 422, description: "Not an analysis that can be saved." }],
+  },
+  {
+    method: "delete", path: "/saved-analyses/{id}", scope: "analyses:write", ok: { status: 200, name: "SavedAnalysisRemoved", schema: S.Removed },
+    summary: "Delete a saved analysis", description: "Widgets already placed on a dashboard stay.",
+  },
+  {
+    method: "get", path: "/analysis-recipes", scope: "dashboards:read", ok: { status: 200, name: "AnalysisRecipeList", schema: S.ApiRecipeList },
+    summary: "List the Analysis Recipes", description: "The Workspace's Recipes with their View Design files. A Guest's key is refused.",
+  },
+  {
+    method: "post", path: "/analysis-recipes", scope: "analyses:write", body: S.SaveRecipe, ok: { status: 200, name: "AnalysisRecipeWritten", schema: S.Written },
+    summary: "Add or change an Analysis Recipe", description: "Adds a Recipe, or for a program's key changes the one with the file's name. Owners and Admins only.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 422, description: "The file is refused, the name is taken, or the plan does not include Recipes." }],
+  },
+  {
+    method: "delete", path: "/analysis-recipes/{id}", scope: "analyses:write", ok: { status: 200, name: "AnalysisRecipeRemoved", schema: S.Removed },
+    summary: "Remove an Analysis Recipe", description: "Widgets made with it keep their copy. A program's own key only, never an assistant.",
   },
   {
     method: "get", path: "/decks/{id}", scope: "decks:read", ok: { status: 200, name: "Deck", schema: S.ApiDeck },

@@ -80,6 +80,11 @@ import * as themes from "@/app/api/v1/themes/route";
 import * as metricTotal from "@/app/api/v1/metrics/[slug]/total/route";
 import * as totals from "@/app/api/v1/totals/route";
 import * as viewDesigns from "@/app/api/v1/view-designs/route";
+import * as deckDefinition from "@/app/api/v1/decks/[id]/definition/route";
+import * as savedAnalyses from "@/app/api/v1/saved-analyses/route";
+import * as savedAnalysis from "@/app/api/v1/saved-analyses/[id]/route";
+import * as analysisRecipes from "@/app/api/v1/analysis-recipes/route";
+import * as analysisRecipe from "@/app/api/v1/analysis-recipes/[id]/route";
 import * as workflows from "@/app/api/v1/workflows/route";
 import * as workflowFromTemplate from "@/app/api/v1/workflows/from-template/route";
 import * as workflowTemplates from "@/app/api/v1/workflow-templates/route";
@@ -174,6 +179,12 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   // Spec 0142: called through runFromMcp like all of these, so the routes keep an assistant from a Theme's footer and from changing a View Design.
   ["themes", themes],
   ["view-designs", viewDesigns],
+  // Spec 0142: the routes and the core keep an assistant off a deck others see, and from changing or removing a Recipe.
+  ["decks/[id]/definition", deckDefinition],
+  ["saved-analyses", savedAnalyses],
+  ["saved-analyses/[id]", savedAnalysis],
+  ["analysis-recipes", analysisRecipes],
+  ["analysis-recipes/[id]", analysisRecipe],
   ["workflows", workflows],
   ["workflows/from-template", workflowFromTemplate],
   ["workflow-templates", workflowTemplates],
