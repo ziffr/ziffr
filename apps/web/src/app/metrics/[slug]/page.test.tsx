@@ -45,6 +45,7 @@ vi.mock("@ziffr/core/access-keys", () => ({ submittingKeyNames: async () => ({})
 vi.mock("@ziffr/core/feeds", () => ({ feedChoices: async () => [], feedNames: async () => ({}), feedFiguresOfMetric: async () => ({}) }));
 // Whether Teams is offered is read from the Installation Settings; there is no bot here.
 vi.mock("@ziffr/core/teams-api", async (original) => ({ ...(await original()), teamsOffered: async () => false }));
+vi.mock("@ziffr/core/what-works-here", () => ({ unreachableSources: async () => new Set() }));
 vi.mock("@ziffr/core/ask-now", () => ({ canAskNow: async () => false }));
 vi.mock("@ziffr/core/questions", () => ({ whoCanBeAsked: async (_actor: unknown, _metricId: number, ids: string[]) => ids }));
 vi.mock("@ziffr/core/workspace-settings", () => ({ workspaceProfile: async () => ({ currency: "EUR" }) }));

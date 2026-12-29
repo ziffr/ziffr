@@ -103,6 +103,7 @@ import { moneyUnit } from "@ziffr/core/units";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { teamsOffered } from "@ziffr/core/teams-api";
+import { unreachableSources } from "@ziffr/core/what-works-here";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
 
@@ -232,7 +233,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, teams, askableList] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, teams, askableList, notSetUp] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -256,6 +257,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     getForecasts(slug),
     teamsOffered(actor.workspaceId),
     askableP,
+    // The empty Overview names only the channels that are set up here.
+    unreachableSources(actor),
   ]));
   const askableIds = new Set(askableList);
   const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
@@ -364,7 +367,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || nothingToDraw(checkIns, points) ? (
-            <NoValues metric={metric} teams={teams} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
+            <NoValues metric={metric} notSetUp={notSetUp} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
           ) : ratingParts ? (
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline

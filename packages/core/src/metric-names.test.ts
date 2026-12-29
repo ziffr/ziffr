@@ -19,7 +19,7 @@ describe("tellApart", () => {
   it("adds the unit when the period is the same too", () => {
     expect([...tellApart([m(1, "Tickets", "a", "month", "€"), m(2, "Tickets", "a", "month", "$")], first)]).toEqual([[1, "Ann, month, €"], [2, "Ann, month, $"]]);
   });
-  it("still gives a note when nothing tells them apart", () => {
-    expect(tellApart([m(1, "T", "a"), m(2, "T", "a")], first).get(1)).toBe("Ann, month");
+  it("numbers them in the order added when nothing else tells them apart", () => {
+    expect([...tellApart([m(7, "T", "a"), m(2, "T", "a")], first)]).toEqual([[7, "Ann, month, added 2nd"], [2, "Ann, month, added 1st"]]);
   });
 });

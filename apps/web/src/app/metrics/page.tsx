@@ -44,7 +44,7 @@ import { DEFAULT_SORT, reverseFromParam, sortFromParam, sortRows, SORTS, type So
 import { FilterMenu, FiltersSheet, Hint } from "@/components/metric-list-controls";
 import { kindFromParam, listPage, MADE_HERE, metricMatchesSearch, offeredChoices, originFromParam, RECENCY_LABEL, recencyFromParam, recencyMatches, SEARCH_MAX, searchFromParam, tagFilterHref, tagsFromParam, type MetricKind, type MoreFilters, type Recency } from "@/lib/tag-filter";
 import { metricOrigins } from "@ziffr/core/metric-origins";
-import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
+import { unreachableSources } from "@ziffr/core/what-works-here";
 import { metricListMarksOnce } from "@/lib/request-reads";
 import { asksYouWords, waitingForWords, yourValueWords } from "@ziffr/core/metric-list-words";
 import type { MetricListMark } from "@ziffr/core/metric-list-marks";
@@ -104,8 +104,9 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // The Due and Late chips and the open-actions counts stream in behind the list (the list paints first); one failed read leaves the rows without marks.
   const marks = metricListMarksOnce(actor).catch(() => new Map<number, MetricListMark>());
   // One round for everything that needs only the person or the Metrics already read: they do not wait for each other.
-  const [teams, offeredToMe, spreadsheet, sight, origins, tagged, visible, ownItems] = await Promise.all([
-    teamsOffered(actor.workspaceId),
+  const [notSetUp, offeredToMe, spreadsheet, sight, origins, tagged, visible, ownItems] = await Promise.all([
+    // A row names only the channels that are set up here.
+    unreachableSources(actor),
     // Numbers other Workspaces offer this one (spec 0100 ticket 12): the core answers null unless this is a member for themselves, Offers are on and there is a live Offer. The archived view lists only this Workspace's own Metrics.
     demo || sp.show === "archived" ? null : listOfferedForPicker(actor).catch(() => null),
     // Use in a spreadsheet (spec 0092): not in the demo, and not where an Owner switched Spreadsheet Links off.
@@ -389,7 +390,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <QuickLookButton slug={m.slug} name={m.name} />
                       {/* The channels, Pack and Tags are on the Metric's page; on a phone the card is the value first. */}
                       <div className="mt-0.5 text-xs text-muted-foreground max-sm:hidden">
-                        {PERIOD_LABEL[m.period]}{kindOf(m) === "calculated" ? ", calculated" : viaWords(offeredWays(m.sources, teams))}
+                        {PERIOD_LABEL[m.period]}{kindOf(m) === "calculated" ? ", calculated" : viaWords(m.sources.filter((s) => !notSetUp.has(s)))}
                         {/* A Pack's name is a stranger's words, shown as plain text. */}
                         {origins?.has(m.id) && <span className="[overflow-wrap:anywhere]"> · From {origins.get(m.id)!.name}</span>}
                       </div>

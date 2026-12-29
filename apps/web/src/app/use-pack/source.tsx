@@ -12,6 +12,8 @@ type Props = { step: Extract<StartStep, { step: "source" }>; answers: Answers; o
 /** Where a system's numbers come from. */
 export function SourceScreen({ step, answers, onChange, onContinue, templates }: Props) {
   const named = step.templates.flatMap((id) => templates[id] ?? []);
+  // Whether anyone was named: as a provider, or for a Position. Without that, nobody types anything meanwhile.
+  const people = !answers.providers.nobody || Object.keys(answers.who).length > 0;
   return (
     <>
       <ScreenHeading title="Where do the numbers come from?">These can come from a system: {namesWords(step.metrics.map((m) => m.name))}.</ScreenHeading>
@@ -24,7 +26,7 @@ export function SourceScreen({ step, answers, onChange, onContinue, templates }:
             selected={answers.source === "system"} onPick={() => onChange({ ...answers, source: "system" })}
           />
         </Choices>
-        {answers.source === "system" && <p className={NOTE}>Until it is connected, the people you named type these numbers. After that, remove them from those Metrics.</p>}
+        {answers.source === "system" && <p className={NOTE}>{people ? "Until it is connected, the people you named type these numbers. After that, remove them from those Metrics." : "You named nobody for them, so they have no values until it is connected."}</p>}
       </StepForm>
     </>
   );

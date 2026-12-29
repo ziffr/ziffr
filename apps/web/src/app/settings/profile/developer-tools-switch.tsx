@@ -3,6 +3,7 @@
 import { useOptimistic, useTransition } from "react";
 import { toast } from "sonner";
 import { setDeveloperTools } from "@/app/settings-actions";
+import { SettingsSection } from "@/components/page-templates";
 import { Checkbox } from "@/components/ui/checkbox";
 import { shown, unwrap } from "@/lib/action-error";
 
@@ -19,12 +20,11 @@ export function DeveloperToolsSwitch({ on }: { on: boolean }) {
     }
   });
   return (
-    <section aria-labelledby="developer-tools" className="space-y-1">
-      <h2 id="developer-tools" className="font-medium">Developer tools</h2>
+    <SettingsSection title="Developer tools">
       <label className="flex min-h-11 items-center gap-3 text-sm">
         <Checkbox checked={checked} disabled={pending} onCheckedChange={(next) => save(next === true)} />
         <span>Adds Developer to your menu. Only you see the change.</span>
       </label>
-    </section>
+    </SettingsSection>
   );
 }

@@ -5,6 +5,7 @@
 // expectations reads this; none writes its own list. It holds no workspace data beyond whether Slack, Teams or Telegram is on.
 // Teams is listed only where there is a Teams bot, and in the demo as an example (spec 0076).
 import type { Actor } from "./actor";
+import type { SourceId } from "./types";
 import { db } from "./db";
 import { inboundEnabled, mailEnabled } from "./mail";
 import { settingsInEffect, settingsInEffectStrict, type Settings } from "./settings-in-effect";
@@ -80,6 +81,19 @@ export async function whatWorksHere(actor: Pick<Actor, "workspaceId">, given?: S
     whatsappOn ? way("whatsapp", "real", "Messages from your own WhatsApp number to people who connected their WhatsApp.", toTeam)
       : way("whatsapp", "simulated", "Not connected: WhatsApp messages stay in the Outbox. An Owner or Admin connects the Workspace's own WhatsApp on the Connections page."),
   ]);
+}
+
+/** The Sources whose channel needs setting up, by the name of their way. The web form and the API always work. */
+const CHANNEL_SOURCES: [SourceId, Way][] = [["mail", "email"], ["slack", "slack"], ["teams", "teams"], ["telegram", "telegram"], ["whatsapp", "whatsapp"]];
+
+/** Of the channel Sources, those a page must not name: nothing really travels by them where these ways were answered.
+ * The demo names them all, since its simulator stands in for each. */
+export const sourcesNotSetUp = (ways: readonly WayState[], demo: boolean): Set<SourceId> =>
+  new Set(demo ? [] : CHANNEL_SOURCES.filter(([, w]) => !ways.some((x) => x.way === w && x.state === "real")).map(([s]) => s));
+
+/** `sourcesNotSetUp` for the actor's workspace, for the pages that say how values arrive. */
+export async function unreachableSources(actor: Pick<Actor, "workspaceId">): Promise<Set<SourceId>> {
+  return sourcesNotSetUp(await whatWorksHere(actor), actor.workspaceId === DEMO_WORKSPACE_ID);
 }
 
 /** What this Ziffr offers someone who has not signed in (the demo, and whether trials are offered and what works in

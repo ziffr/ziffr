@@ -144,7 +144,9 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
         {result.source === "system" && fromSystem.length > 0 && (
           <section aria-label="Connect your system" className="text-sm">
             <h2 className="text-sm font-medium text-muted-foreground">Connect your system</h2>
-            <p>{namesWords(fromSystem.map((m) => m.name))}: typed by hand until your system sends them. Once it is connected, remove the people from those Metrics.</p>
+            {/* People are only mentioned for the Metrics somebody was actually named to provide. */}
+            {alsoTyped.length > 0 && <p>{namesWords(alsoTyped.map((m) => m.name))}: typed by hand until your system sends them. Once it is connected, remove the people from {alsoTyped.length === 1 ? "that Metric" : "those Metrics"}.</p>}
+            {alsoTyped.length < fromSystem.length && <p>{namesWords(fromSystem.filter((m) => !alsoTyped.includes(m)).map((m) => m.name))}: no values until your system sends them.</p>}
             <FillFromN8n metrics={fromSystem} feeds={feeds} templates={result.templates} />
             <FillFromZapier metrics={fromSystem} feeds={feeds} />
             {result.templates.map((t) => t.id === "google-sheets" || t.id === "excel" ? (

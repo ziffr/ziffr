@@ -6,6 +6,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Play } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { ComingFlows, type Flow } from "@/app/kit-offers/flow-list";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
 import type { PackDraftPreviewed } from "@ziffr/core/pack-draft-steps";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -28,7 +29,7 @@ function notDrawn({ preview, tried }: PackDraftPreviewed): string | null {
 }
 
 /** The step's content. */
-export function DraftPreview({ draft, viewer, numberStyle }: { draft: PackDraftPreviewed; viewer: string; numberStyle: NumberStyle }) {
+export function DraftPreview({ draft, flows, viewer, numberStyle }: { draft: PackDraftPreviewed; flows?: Flow[]; viewer: string; numberStyle: NumberStyle }) {
   const [trying, setTrying] = useState(false);
   const [size, setSize] = useState<"desktop" | "phone">("desktop");
   // Until the tick holds, the preview must not say the publisher checked anything.
@@ -66,6 +67,7 @@ export function DraftPreview({ draft, viewer, numberStyle }: { draft: PackDraftP
           )}
         </section>
       )}
+      <ComingFlows flows={flows} accepting="Setting it up" />
       <div id="made-for" className="space-y-2">
         <MadeFor id={draft.id} madeFor={draft.madeFor} />
         {draft.madeFor.looked && <p>Your tick is saved. <Link href={stepPath(draft.id, 5)} className="inline-flex min-h-11 items-center underline md:min-h-0">Next: step 5, Publish</Link></p>}

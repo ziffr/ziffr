@@ -119,6 +119,13 @@ describe("providers, Workflows, Shares and numbers", () => {
     expect(p.metrics).toEqual([expect.objectContaining({ submitters: ["cora"], workflow: "period" })]);
   });
 
+  it("names a second dashboard it does not make", () => {
+    const two: StartDeclarations = { ...PLAIN, workflows: [], dashboards: [PLAIN.dashboards![0], { key: "e", name: "Second", slots: [{ suggests: "n", multiple: false }] }] };
+    const p = plan({ providers: [{ who: "me" }] }, ROOM, two);
+    expect(p.dashboards.map((x) => x.name)).toEqual(["Board"]);
+    expect(p.leftOut).toEqual([{ name: "the dashboard Second", why: expect.stringContaining("Choose parts yourself") }]);
+  });
+
   it("says that daily numbers are not approved where a Workflow with an Approver sends a Snapshot", () => {
     const daily: StartDeclarations = { ...TEAM, metrics: [{ ...TEAM.metrics[0], period: "day" }], workflows: [{ ...TEAM.workflows![0], sendsSnapshot: true }] };
     const choices = answers({ who: "me" }, someone("Sam", "sam@example.com"));

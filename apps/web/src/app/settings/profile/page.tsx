@@ -3,7 +3,7 @@
 import { currentActor } from "@/lib/viewer";
 import { isDemo, signedIn } from "@/lib/auth";
 import { myProfile, PERSON_COLORS } from "@ziffr/core/profile";
-import { FormPage } from "@/components/page-templates";
+import { FormPage, SettingsSection } from "@/components/page-templates";
 import { ProfileForm } from "./form";
 import { myBusinessFunction } from "@ziffr/core/business-function";
 import { BusinessFunctionForm } from "./business-function-form";
@@ -46,8 +46,8 @@ export default async function ProfilePage() {
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
       {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}
-      {!demo && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload /></section>}
-      {!demo && <section aria-labelledby="person-move" className="space-y-2"><h2 id="person-move" className="font-medium">Move your settings</h2><PersonMove /></section>}
+      {!demo && <SettingsSection title="Your data"><MyDataDownload /></SettingsSection>}
+      {!demo && <SettingsSection title="Move your settings"><PersonMove /></SettingsSection>}
       {practice && <PracticeWorkspaceSection state={practice} app={null} />}
       {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>

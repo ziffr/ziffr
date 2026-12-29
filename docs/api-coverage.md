@@ -428,6 +428,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setupLine` (setup-guide.ts): the Setup line's counts for the app's layout, the viewer's own
 - `markSetupGuideSeen` (setup-guide.ts): that a person opened the guide, for the app
 - `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
+- `firstStepsState` (first-steps.ts): where the Owner resumes First Steps, for the app's screens; a program is led nowhere
+- `firstStepsDoneFor` (first-steps.ts): whether First Steps are finished, for the app's Setup Guide
 - `openFirstSteps` (first-steps.ts): the Owner's next open step, for the app's line, Home and Help; a program is led nowhere
 - `leadToFirstSteps` (first-steps.ts): Home leads the Owner to First Steps once, in the app
 - `noteFirstStepsLeft` (first-steps.ts): that the Owner left First Steps on purpose, for the app
