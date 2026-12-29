@@ -237,6 +237,14 @@ describe("the Owners of a closed Workspace", () => {
       sent.length = 0;
       await reopenWorkspace(admin.actor, w.id, fake);
       expect(sent.map((m) => [m.to, m.subject])).toEqual([[owner.email, "Your Ziffr Workspace is open again"]]);
+      // A name or contact that holds an address is never a link.
+      await db().from("workspaces").update({ name: "Pay at https://evil.example" }).eq("id", w.id).throwOnError();
+      sent.length = 0;
+      await closeWorkspace(admin.actor, w.id, "https://evil.example/c", fake);
+      expect(sent[0].text).not.toContain("://evil");
+      expect(sent[0].html).not.toMatch(/href="[^"]*evil/);
+      await reopenWorkspace(admin.actor, w.id, fake);
+      expect(sent[1].html).not.toMatch(/href="[^"]*evil/);
       // A mail that fails does not undo the close.
       await closeWorkspace(admin.actor, w.id, "Ada", async () => { throw new Error("down"); });
       expect(await workspaceClosed(w.id)).toBe(true);

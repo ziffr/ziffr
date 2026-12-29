@@ -651,6 +651,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `installationWorkspaces` (installation-workspaces.ts): the Workspaces page of the Installation settings, for Installation Admins at the screen (spec 0066)
 - `installationWorkspaceDetail` (installation-details.ts): one Workspace's page of the Installation settings, for Installation Admins at the screen (spec 0084)
 - `extendTrial` (installation-workspaces.ts): Installation administration at the screen; a key never changes a trial (spec 0066)
+- `closeWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never closes a Workspace (spec 0084)
+- `reopenWorkspace` (installation-workspace-closing.ts): Installation administration at the screen; a key never reopens a Workspace (spec 0084)
 - `deleteUserAccount` (installation-account-deletion.ts): Installation administration at the screen, the address typed to confirm; a key never deletes an account (spec 0071)
 - `requestUserAccountDeletion` (installation-account-deletion-request.ts): Installation administration, the address typed to confirm; a key never asks for an account's deletion (spec 0084)
 - `cancelWaitingDeletion` (installation-deletions.ts): Installation administration at the screen; a key never cancels a deletion (spec 0084)

@@ -2,9 +2,12 @@
 // one when it is closed and one when it is opened again. Each goes to the Owner's own address and says only the
 // Workspace's name, whom to ask and where to download; nothing the Workspace holds. Sent directly, not as a Delivery,
 // which a closed Workspace holds back. Sending never fails or undoes the closing.
+// Security: the name is an Owner's words in a system email, so it goes through mailName and can never be a link; the
+// contact only has "://" broken, so an email address in it stays readable.
 import { ziffrEmailHtml } from "./branded-email";
 import { db } from "./db";
 import { mailOn, sendMail, type MailTransport } from "./mail";
+import { mailName, unlinked } from "./mail-links";
 import { settingsInEffect } from "./settings-in-effect";
 
 async function mailOwners(workspaceId: string, make: (name: string, contact: string, site: string) => { subject: string; paragraphs: string[]; button: { label: string; url: string } }, transport?: MailTransport): Promise<number> {
@@ -17,7 +20,7 @@ async function mailOwners(workspaceId: string, make: (name: string, contact: str
     ]);
     if (error || unread || !ws) throw new Error("unread");
     const site = String((await settingsInEffect()).ZIFFR_SITE_URL ?? "").replace(/\/+$/, "");
-    const { subject, paragraphs, button } = make(ws.name as string, (ws.closed_contact as string | null) ?? "the Installation Admin", site);
+    const { subject, paragraphs, button } = make(mailName(ws.name as string), unlinked((ws.closed_contact as string | null) ?? "the Installation Admin"), site);
     const text = [...paragraphs, `<${button.url}>`].join("\n\n");
     for (const o of owners ?? []) {
       const to = (o.profiles as unknown as { email: string | null }).email;
