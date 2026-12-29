@@ -12,7 +12,7 @@ import { History } from "lucide-react";
 import { PageCard, SettingsSection } from "@/components/page-templates";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -156,6 +156,66 @@ function AllCounts({ p }: { p: WorkspaceRetentionPreview }) {
   );
 }
 
+const savedToast = (startsOn: string | null | undefined) =>
+  toast.success(startsOn ? `It starts on ${dayWords(startsOn)}` : "Saved", { description: startsOn ? "Until then you can cancel it here. Nothing is changed before." : undefined });
+
+// The panel's content for turning a Metric's Retention on: the counts it was opened with, and the typed name before anything is deleted.
+function ConfirmMetricRetention({ metricId, name, setting, counts, onDone }: { metricId: number; name: string; setting: Retention; counts: RetentionPreview; onDone: () => void }) {
+  const router = useRouter();
+  const [typed, setTyped] = useState("");
+  const typedId = useId();
+  const { busy, run } = useRunner();
+  const needsName = setting.then === "delete";
+  const save = () => run(() => setMetricRetention(metricId, setting, counts.fingerprint, typed), "Not saved", (r) => {
+    onDone();
+    savedToast(r.starts_on);
+    router.refresh();
+  });
+  return (
+    <div className="phone-fields space-y-4 pt-1">
+      <RetentionCounts p={counts} />
+      {needsName && (
+        <p className="text-sm"><a className="underline" href={`/retention-values?metric=${metricId}&keep=${encodeURIComponent(String(setting.keep_months))}&then=delete`} download>Download these values</a> as a CSV before you confirm: what it would delete, with earlier values, Breakdown rows and Targets. Ziffr writes the download in the Audit Log.</p>
+      )}
+      <p className="text-sm text-muted-foreground">It starts on the 8th day. Until then you, the Metric&rsquo;s owner and anyone who may set it can cancel it, and nothing is changed. The owner and you get a message now and one the day before.</p>
+      {needsName && (
+        <Field>
+          <FieldLabel htmlFor={typedId}>Type the Metric&rsquo;s name to confirm</FieldLabel>
+          <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </Field>
+      )}
+      <Button className="w-full max-sm:min-h-11" disabled={busy || (needsName && typed.trim() !== name)} onClick={save}>{busy ? "Saving…" : "Confirm"}</Button>
+    </div>
+  );
+}
+
+// The same for Apply to existing Metrics.
+function ConfirmApplyRetention({ setting, counts, onDone }: { setting: Retention | null; counts: WorkspaceRetentionPreview; onDone: () => void }) {
+  const router = useRouter();
+  const [typed, setTyped] = useState("");
+  const typedId = useId();
+  const { busy, run } = useRunner();
+  const deleting = setting?.then === "delete";
+  const apply = () => run(() => applyRetentionToAll(setting, counts.fingerprint, typed), "Not applied", (r) => {
+    onDone();
+    toast.success(`${plural(r.applied, "Metric")} now wait 7 days`, { description: `${r.changed ? `${plural(r.changed, "Metric")} changed meanwhile and were left out. ` : ""}Each can be cancelled on its own page. Nothing is changed before.` });
+    router.refresh();
+  });
+  return (
+    <div className="phone-fields space-y-4 pt-1">
+      <AllCounts p={counts} />
+      <p className="text-sm text-muted-foreground">Each Metric starts on the 8th day. Until then it can be cancelled on its own page, and nothing is changed. The owner of each Metric gets a message now and one the day before.</p>
+      {deleting && (
+        <Field>
+          <FieldLabel htmlFor={typedId}>Type &ldquo;{DELETE_WORD}&rdquo; to confirm</FieldLabel>
+          <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
+        </Field>
+      )}
+      <Button className="w-full max-sm:min-h-11" disabled={busy || (deleting && typed.trim() !== DELETE_WORD)} onClick={apply}>{busy ? "Applying…" : "Confirm"}</Button>
+    </div>
+  );
+}
+
 /** The Retention on a Metric's page: what is in force, what waits for its first day, and, for those who may set it, the form. */
 export function MetricRetention({ metricId, name, period, aggregation, kind, retention, pending, canSet, status, suggested = null }: {
   metricId: number; name: string; period: Period; aggregation: Aggregation; /** "rating" takes no condensing. */ kind?: string | null; retention: Retention | null;
@@ -171,8 +231,6 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
   const [draft, setDraft] = useState<Draft>(() => draftOf(pending?.retention ?? retention ?? suggested, spans[Math.min(1, spans.length - 1)] ?? "month"));
   const [preview, setPreview] = useState<{ for: string; counts: RetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const typedId = useId();
   const { busy, run } = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
@@ -183,9 +241,9 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
   const needs = setting !== null && (needsConfirmation(retention, setting) || again);
 
   const show = () => run(() => previewRetention(metricId, setting), "Not shown", (counts) => setPreview({ for: key, counts }));
-  const save = (fingerprint?: string) => run(() => setMetricRetention(metricId, setting, fingerprint, typed), "Not saved", (r) => {
-    setOpen(false); setTyped(""); setPreview(null);
-    toast.success(r.starts_on ? `It starts on ${dayWords(r.starts_on)}` : "Saved", { description: r.starts_on ? "Until then you can cancel it here. Nothing is changed before." : undefined });
+  const save = () => run(() => setMetricRetention(metricId, setting), "Not saved", (r) => {
+    setPreview(null);
+    savedToast(r.starts_on);
     router.refresh();
   });
   const cancel = () => run(() => cancelMetricRetention(metricId), "Not cancelled", () => {
@@ -200,7 +258,6 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const needsName = setting?.then === "delete";
   return (
     <PageCard id="retention" title={<span className="flex items-center gap-2"><History aria-hidden className="size-4" /> Retention</span>} className="text-sm">
       <p className="mb-3 text-xs text-muted-foreground">How long values are kept, and what then happens to older ones. Nothing is condensed or deleted unless someone turns it on here, after seeing what it would do.</p>
@@ -225,7 +282,7 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
             {needs ? (
               <Button size="sm" disabled={busy || !shown || Boolean(shown.problem)} onClick={() => setOpen(true)}>{again ? "Confirm again…" : "Turn on…"}</Button>
             ) : (
-              <Button size="sm" disabled={busy || unchanged} onClick={() => save()}>Save</Button>
+              <Button size="sm" disabled={busy || unchanged} onClick={save}>Save</Button>
             )}
           </div>
           {needs && !shown && <p className="text-xs text-muted-foreground">Show what it would do first: turning it on needs the numbers in front of you.</p>}
@@ -233,23 +290,11 @@ export function MetricRetention({ metricId, name, period, aggregation, kind, ret
       ) : (
         <p className="mt-2 text-xs text-muted-foreground">Only Owners, Admins and the Metric&rsquo;s owner set it.</p>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="lg">
-          <DialogTitle className="pr-8">{setting?.then === "delete" ? "Delete old values" : "Condense old values"} of {name}?</DialogTitle>
-          {shown && <RetentionCounts p={shown} />}
-          {setting?.then === "delete" && setting && (
-            <p className="text-sm"><a className="underline" href={`/retention-values?metric=${metricId}&keep=${encodeURIComponent(String(setting.keep_months))}&then=delete`} download>Download these values</a> as a CSV before you confirm: what it would delete, with earlier values, Breakdown rows and Targets. Ziffr writes the download in the Audit Log.</p>
-          )}
-          <p className="text-sm text-muted-foreground">It starts on the 8th day. Until then you, the Metric&rsquo;s owner and anyone who may set it can cancel it, and nothing is changed. The owner and you get a message now and one the day before.</p>
-          {needsName && (
-            <Field>
-              <FieldLabel htmlFor={typedId}>Type the Metric&rsquo;s name to confirm</FieldLabel>
-              <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-            </Field>
-          )}
-          <Button disabled={busy || !shown || (needsName && typed.trim() !== name)} onClick={() => save(shown?.fingerprint)}>{busy ? "Saving…" : "Confirm"}</Button>
-        </DialogContent>
-      </Dialog>
+      {open && shown && setting && (
+        <SlideOverWindow title={`${setting.then === "delete" ? "Delete old values" : "Condense old values"} of ${name}?`} onClose={() => setOpen(false)}>
+          <ConfirmMetricRetention metricId={metricId} name={name} setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
+        </SlideOverWindow>
+      )}
     </PageCard>
   );
 }
@@ -261,8 +306,6 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
   const [draft, setDraft] = useState<Draft>(() => draftOf(retention, "month"));
   const [preview, setPreview] = useState<{ for: string; counts: WorkspaceRetentionPreview } | null>(null);
   const [open, setOpen] = useState(false);
-  const [typed, setTyped] = useState("");
-  const typedId = useId();
   const { busy, run } = useRunner();
   const setting = settingOf(draft);
   const key = JSON.stringify(setting);
@@ -272,12 +315,6 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
     router.refresh();
   });
   const show = () => run(() => previewRetentionForAll(setting), "Not shown", (counts) => setPreview({ for: key, counts }));
-  const apply = () => run(() => applyRetentionToAll(setting, shown?.fingerprint, typed), "Not applied", (r) => {
-    setOpen(false); setTyped(""); setPreview(null);
-    toast.success(`${plural(r.applied, "Metric")} now wait 7 days`, { description: `${r.changed ? `${plural(r.changed, "Metric")} changed meanwhile and were left out. ` : ""}Each can be cancelled on its own page. Nothing is changed before.` });
-    router.refresh();
-  });
-  const deleting = setting?.then === "delete";
   return (
     <SettingsSection
       id="retention" title="Retention"
@@ -304,20 +341,11 @@ export function WorkspaceRetention({ retention, canSet }: { retention: Retention
       ) : (
         <p className="text-xs text-muted-foreground">Only Owners set it.</p>
       )}
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="lg">
-          <DialogTitle className="pr-8">Apply to {shown ? plural(shown.applies, "Metric") : "existing Metrics"}?</DialogTitle>
-          {shown && <AllCounts p={shown} />}
-          <p className="text-sm text-muted-foreground">Each Metric starts on the 8th day. Until then it can be cancelled on its own page, and nothing is changed. The owner of each Metric gets a message now and one the day before.</p>
-          {deleting && (
-            <Field>
-              <FieldLabel htmlFor={typedId}>Type &ldquo;{DELETE_WORD}&rdquo; to confirm</FieldLabel>
-              <Input id={typedId} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
-            </Field>
-          )}
-          <Button disabled={busy || !shown || (deleting && typed.trim() !== DELETE_WORD)} onClick={apply}>{busy ? "Applying…" : "Confirm"}</Button>
-        </DialogContent>
-      </Dialog>
+      {open && shown && (
+        <SlideOverWindow title={`Apply to ${plural(shown.applies, "Metric")}?`} onClose={() => setOpen(false)}>
+          <ConfirmApplyRetention setting={setting} counts={shown} onDone={() => { setOpen(false); setPreview(null); }} />
+        </SlideOverWindow>
+      )}
     </SettingsSection>
   );
 }

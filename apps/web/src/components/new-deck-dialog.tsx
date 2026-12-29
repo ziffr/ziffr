@@ -8,7 +8,7 @@ import type { DeckTemplateSummary } from "@ziffr/core/deck-templates";
 import { createDeckFromTemplate } from "@/app/deck-workflow-template-actions";
 import { FromAPack } from "@/components/from-a-pack";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { Input } from "@/components/ui/input";
 import { Field, FieldContent, FieldDescription, FieldLabel, FieldLegend, FieldSet, FieldTitle } from "@/components/ui/field";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -22,15 +22,27 @@ import { DECK_OFFERED_REFUSED, MAX_OFFERED_PER_DECK, OFFERED_PICK_WORDS } from "
 import { useOfferedPick } from "./offered-pick";
 import { SlotFills } from "./slot-fills";
 
-/** A button that opens the dialog for a new deck from one of the team's Deck Templates. */
-export function NewDeckFromTemplate({ templates, metrics, people }: { templates: DeckTemplateSummary[]; metrics: { id: number; name: string }[]; people: Record<string, { name: string }> }) {
+type Props = { templates: DeckTemplateSummary[]; metrics: { id: number; name: string }[]; people: Record<string, { name: string }> };
+
+/** A button that opens the side panel for a new deck from one of the team's Deck Templates. */
+export function NewDeckFromTemplate(props: Props) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => setOpen(true)}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
+      {/* The panel reads its content once, so what changes while it is open is the form's own state. */}
+      {open && <SlideOverWindow title="New deck from a Deck Template" onClose={() => setOpen(false)}><NewDeckForm {...props} onDone={() => setOpen(false)} /></SlideOverWindow>}
+    </>
+  );
+}
+
+function NewDeckForm({ templates, metrics, people, onDone }: Props & { onDone: () => void }) {
   const router = useRouter();
   const nameId = useId();
   const templateId = useId();
-  const [open, setOpen] = useState(false);
-  // The Offered Metrics this person may place (null for a Guest and while it loads), asked once the dialog opens. A Slot whose slides
+  // The Offered Metrics this person may place (null for a Guest and while it loads), asked once the panel opens. A Slot whose slides
   // cannot draw one lists none and says why (spec 0100 decision 4); the core refuses it again when the deck is made. A Deck holds 20.
-  const offeredList = useOfferedPick(undefined, open);
+  const offeredList = useOfferedPick(undefined, true);
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<number | null>(null);
   const [name, setName] = useState("");
@@ -52,21 +64,17 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
     try {
       const answer = unwrap(await createDeckFromTemplate(t!.id, name, fills));
       if (answer.notes.length) return setMade(answer);
-      setOpen(false);
+      onDone();
       router.push(answer.href);
     } catch (e) {
       toast.error("Not done", { description: shown(e) });
     }
   });
   return (
-    <>
-      <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => { setMade(null); setOpen(true); }}><LayoutTemplate aria-hidden /> From a Deck Template</Button>
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent size="lg" className="flex flex-col">
-          <DialogTitle className="flex items-center gap-2"><LayoutTemplate aria-hidden className="size-4" /> New deck from a Deck Template</DialogTitle>
-          <DialogDescription>{made ? "The deck is made. This is what Ziffr left out." : "Pick a template, then a Metric for each of its places, once even when several slides show it. The deck is yours; the template stays as it is."}</DialogDescription>
+    <div className="space-y-4 pt-1">
+          <p className="text-sm text-muted-foreground">{made ? "The deck is made. This is what Ziffr left out." : "Pick a template, then a Metric for each of its places, once even when several slides show it. The deck is yours; the template stays as it is."}</p>
           {made ? (
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto">
+            <div className="space-y-4">
               <ul aria-label="Slides left out or cut short" className="space-y-2 text-sm">
                 {made.notes.map((n, i) => (
                   <li key={i} className="break-words rounded-[var(--radius-control)] border border-dashed border-[var(--border)] p-3">
@@ -75,11 +83,11 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
                 ))}
               </ul>
               <div className="flex justify-end">
-                <Button type="button" className="max-md:min-h-11" onClick={() => { setOpen(false); router.push(made.href); }}>Open the deck</Button>
+                <Button type="button" className="max-md:min-h-11" onClick={() => { onDone(); router.push(made.href); }}>Open the deck</Button>
               </div>
             </div>
           ) : (
-          <form className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 pb-1" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
+          <form className="phone-fields space-y-4" onSubmit={(e) => { e.preventDefault(); if (ready) make(); }}>
             <Field>
               <FieldLabel htmlFor={nameId}>Name</FieldLabel>
               <Input id={nameId} value={name} onChange={(e) => setName(e.target.value)} maxLength={120} placeholder={t?.name ?? "Name of the new deck"} className="max-md:h-11 max-md:text-base" />
@@ -113,13 +121,11 @@ export function NewDeckFromTemplate({ templates, metrics, people }: { templates:
               </div>
             )}
             <div className="flex justify-end gap-2 pt-1">
-              <Button type="button" variant="outline" className="max-md:min-h-11" onClick={() => setOpen(false)}>Cancel</Button>
+              <Button type="button" variant="outline" className="max-md:min-h-11" onClick={onDone}>Cancel</Button>
               <Button type="submit" className="max-md:min-h-11" disabled={!ready || pending}>Create deck</Button>
             </div>
           </form>
           )}
-        </DialogContent>
-      </Dialog>
-    </>
+    </div>
   );
 }

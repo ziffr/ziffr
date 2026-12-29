@@ -335,7 +335,7 @@ Use this so the next dashboard starts from this one.
 3. Under **Places to fill**, name each place, such as "Revenue metric". "Now:" shows the current Metric.
 4. Press **Save template**.
 
-Everyone in the Workspace can then pick it under **A template** in the New dashboard window.
+Everyone in the Workspace can then pick it under **A template** in the New dashboard panel.
 
 - You need to be able to change the dashboard and see every Metric on it.
 - There is one place (Slot) per Metric, however many Widgets show it; an unnamed one is called "Metric" if it is the only one, otherwise "Metric 1", "Metric 2". A Widget following a Tag becomes one "one or more" place called "Tagged Metrics", since a template names no Tag. Everyone reads the names, also people who cannot see the Metrics, so fields start empty.
