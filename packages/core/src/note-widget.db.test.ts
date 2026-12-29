@@ -201,7 +201,11 @@ describe("a Note Widget in the demo", () => {
     const sara = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" as const };
     const generation = Number((await db().from("demo_state").select("generation").single()).data?.generation);
     const showcase = new Set(((await db().from("demo_showcase").select("row_key").eq("table_name", "dashboards")).data ?? []).map((r) => String(r.row_key)));
-    const seeded = ((await db().from("dashboards").select("id, owner_id, widgets!inner(id)").eq("workspace_id", DEMO_WORKSPACE_ID)).data ?? []).find((d) => !showcase.has(String(d.id)))!;
+    const rows = (await db().from("dashboards").select("id, owner_id, widgets!inner(id, template)").eq("workspace_id", DEMO_WORKSPACE_ID).order("id")).data ?? [];
+    // Picked by kind, never by the order the database happens to give: a Section takes no `note` at all, so it writes nothing.
+    const seeded = rows.filter((d) => !showcase.has(String(d.id))).flatMap((d) => (d.widgets as { id: number; template: string }[]).map((x) => ({ ...x, ownerId: d.owner_id as string }))).sort((x, y) => x.id - y.id);
+    const view = seeded.find((x) => x.template !== "note" && x.template !== "section" && x.template !== "canvas")!;
+    const section = seeded.find((x) => x.template === "section")!;
     await visitingDemo({ generation, visit: "0123456789abcdef0123456789abcdef" }, async () => {
       const dash = await createDashboard(sara, "My notes");
       const note = await placeWidget(sara, dash, { type: "spec", template: "note", metricIds: [], title: "Why", settings: { note: "Two lines\n- one" } });
@@ -209,10 +213,14 @@ describe("a Note Widget in the demo", () => {
       for (const bad of ["see https://example.org", "<b>bold</b>", "write me@example.org"]) {
         await expect(updateWidget(sara, note, { settings: { note: bad } })).rejects.toBeInstanceOf(DemoTextRefused);
       }
-      // A widget the seed made takes no words of a visitor's.
-      const owner = { ...sara, personId: seeded.owner_id as string };
-      const widget = (seeded.widgets as { id: number }[])[0].id;
-      await expect(updateWidget(owner, widget, { settings: { note: "mine" } })).rejects.toThrow();
+      // A widget the seed made takes no words of a visitor's: not a view's, not a Section's.
+      await expect(updateWidget({ ...sara, personId: view.ownerId }, view.id, { settings: { note: "mine" } })).rejects.toThrow();
+      const owner = { ...sara, personId: section.ownerId };
+      await expect(updateWidget(owner, section.id, { title: "mine" })).rejects.toThrow();
+      await expect(updateWidget(owner, section.id, { settings: { sectionWords: "mine" } })).rejects.toThrow();
+      // A Section has no `note`: what is sent as one is dropped, or the write is refused, and never kept.
+      await updateWidget(owner, section.id, { settings: { note: "mine" } as never }).catch(() => {});
+      expect((await stored(section.id)).settings).not.toHaveProperty("note");
     });
   }, 180_000);
 });
