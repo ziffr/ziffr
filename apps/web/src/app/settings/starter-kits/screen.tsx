@@ -5,6 +5,7 @@
 // whoever has Starter Kit Drafts sees under Made by us the installed kits they published and the way to their drafts
 // (Developer, Starter Kits); everyone else sees the installed ones. What a tab holds is decided by what the page was
 // given: nothing here decides who may see or do something.
+import { MarketplaceOff } from "./off";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,8 @@ const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
 type Props = {
   /** The Pack Tag a kit's page led here with. */ tag?: string;
+  /** Set while the connection is off, for those who install; `admin`: the viewer runs the Installation. */
+  off?: { admin: boolean } | null;
   /** Kit Solutions installed from or into this Workspace, for Owners and Admins. */ solutions?: InstalledSolution[];
   installed: ShownPack[]; manages: boolean; exportable?: ExportOptions | null;
   /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null;
@@ -51,7 +54,7 @@ type Props = {
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag }: Props) {
+export function PacksScreen({ off = null, installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag }: Props) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
@@ -173,6 +176,7 @@ export function PacksScreen({ installed, manages, exportable = null, drafts = nu
               ))}
             </ul>
           )}
+          {off && <MarketplaceOff admin={off.admin} />}
           {marketplace ? listing("all") : included.length > 0 && ownKits("all")}
         </TabsContent>
       )}

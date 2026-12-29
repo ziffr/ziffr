@@ -47,6 +47,20 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(m!.sources).toContain("api");
   });
 
+  it("writes the chosen cells into the Settings node, one line per Metric, and refuses anything that is no cell before making anything", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Headcount" }); const b = await w.metric(sara, { name: "Attrition" });
+    const ask = (cells: Record<number, { cell?: string; dates?: string; values?: string }>) =>
+      automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id, b.id], feed: { name: "HR sheet" }, makeKey: false, sheet: { cells } });
+    await expect(ask({ [a.id]: { cell: "={{ $env }}" } })).rejects.toThrow("is not one cell");
+    await expect(ask({ [a.id]: { dates: "Plan!B3:M3", values: "Plan!B7:C7" } })).rejects.toThrow("not the same length");
+    expect(await listFeeds(w.actor(sara))).toEqual([]);
+    const r = await ask({ [a.id]: { cell: "'P&L 2026'!$c$4" } });
+    expect(settingsOf(r.workflow).find((x) => x.name === `cell:${r.metrics[0].slug}`)!.value).toBe("'P&L 2026'!C4");
+    expect(r.startSheet).toBeNull();
+    expect(r.whereMissing).toEqual(["Sheet link or id", "Cells for Attrition"]);
+  });
+
   it("makes a Feed Key only when asked, shows it once, writes it into the file and keeps it out of the audit event", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Headcount" });

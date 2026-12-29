@@ -19,7 +19,7 @@ import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
 import { templateFigureNames, templateUsesFeedSchedule, templateSheetOf } from "./feed-template-download";
-import { missingSheet } from "./feed-template-slots";
+import { missingSheet, readsCells } from "./feed-template-slots";
 import type { Metric, Period } from "./types";
 
 /** Checks one person may run in a minute. */
@@ -195,7 +195,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   else notes.push({ level: "ok", text: `Its automation should run ${scheduleSentence(schedule.schedule).toLowerCase()}, ${schedule.timeZone}. A file downloaded before a change keeps the old schedule: download it again.` });
   // Where the template reads from (the sheet and its tab, ...): what the Feed does not hold yet is named, with what to do.
   const missing = templateId ? missingSheet(templateId, await templateSheetOf(actor, feed.person_id, templateId)) : [];
-  if (missing.length) notes.push({ level: "todo", text: `Not given to Ziffr yet: ${missing.join(", ").toLowerCase()}. The file you downloaded still asks for ${missing.length === 1 ? "it" : "them"} in its Settings node (marked REPLACE-WITH). Fill ${missing.length === 1 ? "it" : "them"} in there, or download the file again and fill in where the numbers are first.` });
+  if (missing.length) notes.push({ level: "todo", text: `Not given to Ziffr yet: ${missing.join(", ").toLowerCase()}. The file you downloaded still asks for ${missing.length === 1 ? "it" : "them"} in its Settings node (marked REPLACE-WITH). Fill ${missing.length === 1 ? "it" : "them"} in there, or download the file again and fill in where the numbers are first.${readsCells(templateId!) ? " A file that reads single cells needs no tab or table name." : ""}` });
 
   await audit(actor, { kind: "feed.check_run", object: { type: "feed", id: feed.person_id } });
   return { feed: { id: feed.person_id, name: feed.name, updateMode: f?.update_mode === "state" ? "state" : "events" }, keys, pastedKey, lastCall, metrics, more, notes };

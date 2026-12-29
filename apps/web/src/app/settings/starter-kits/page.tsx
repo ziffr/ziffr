@@ -16,6 +16,8 @@ import { getProfileMap } from "@/lib/data";
 import { ListPage } from "@/components/page-templates";
 import { listIncludedPackCards } from "@ziffr/core/included-pack-cards";
 import { PacksScreen } from "./screen";
+import { installationActor } from "@/lib/installation";
+import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { KitTerms } from "./kit-terms";
 import { ImportFromFile } from "./import-file";
 import { packCards } from "@ziffr/core/pack-after-card";
@@ -38,6 +40,8 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   const options = can(actor, "create") ? await exportOptions(actor) : null;
   // The Marketplace only for those who install, and only when the Installation turned the connection on.
   const market = manages && (await marketplaceOn());
+  // Where the connection is off, whether to offer the viewer the way to its setting.
+  const admin = manages && !market ? await installationActor().then((a) => (a ? isInstallationAdmin(a) : false)) : false;
   // Where Packs come from (spec 0072): the Marketplace's newest list, asked here with a short time limit so that the page
   // is never held for long; or, while the connection is off, Ziffr's own Packs, from the bundled files only.
   const [found, included, updates] = await Promise.all([
@@ -69,6 +73,7 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
         authorName={people[actor.personId]?.name ?? ""}
         offers={offers}
         included={included}
+        off={manages && !market ? { admin } : null}
         // The newest list, of the Marketplace's public fields, and which of it is suggested and why; null while off.
         marketplace={found}
         updates={updates}

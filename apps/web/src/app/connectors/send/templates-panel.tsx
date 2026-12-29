@@ -187,7 +187,7 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
                             </NativeSelect>
                           </label>
                         ))}
-                        {t.sheet && <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} />}
+                        {t.sheet && <TemplateSheetFields templateId={t.id} value={sheet} onChange={setSheet} metrics={chosen} />}
                         {(not ?? blocker) && <p className="text-xs text-muted-foreground" role="status">{not ?? blocker}</p>}
                         <Button size="sm" className="w-full max-md:h-11" disabled={pending || blocker !== null || not !== null || unchosen} onClick={() => download(t)} aria-label={`Download ${t.label}`}><Download aria-hidden /> Download</Button>
                       </div>

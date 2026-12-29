@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const market = vi.hoisted(() => ({ signedFile: vi.fn(), noLongerHeld: vi.fn(), marketplaceConfig: vi.fn() }));
 const drawing = vi.hoisted(() => ({ of: vi.fn() }));
-vi.mock("./marketplace", () => market);
+vi.mock("./marketplace", () => ({ ...market, marketplaceSettings: async () => ({}) }));
 vi.mock("./packs", () => ({ assertManages: (a: { role: string }) => { if (a.role !== "owner") throw new Error("Not allowed."); } }));
 vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({}) }));
 vi.mock("./pack", () => ({ checkPack: (file: string) => ({ ok: file !== "bad", pack: { setUp: { line: `Set up ${file}` }, contents: {} } }) }));

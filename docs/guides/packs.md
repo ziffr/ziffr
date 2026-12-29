@@ -774,7 +774,7 @@ A Starter Kit carries one license from a short list: `CC-BY-4.0` or `MIT` for a 
 
 ## Publishing
 
-Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. Publishing on the Marketplace is not open to other people yet, apart from registered partners ([From your developer stack to a Starter Kit](#from-your-developer-stack-to-a-starter-kit)). To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
+Share the file: whoever installs it [imports it](#import-your-file) and confirms that the Marketplace did not check it. To publish on the Marketplace, make a Starter Kit Draft under **My Starter Kits** (where your Installation has that switched on) and choose **Publish**: see [Publish](../user-guide/23-starter-kits.md#publish) and the [Marketplace guide](marketplace-guide.md).
 
 ## Related
 

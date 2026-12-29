@@ -30,7 +30,7 @@ function revalidate() {
 }
 
 /** Makes the template's file (n8n or Make; any other tool is refused by the core) for these Metrics and Feed; a new Feed key is returned this once. */
-export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string; figures?: Record<string, string>; sheet?: { id?: string; tab?: string; table?: string } }) {
+export async function downloadFeedTemplate(input: Choice & { template: string; tool?: string; figures?: Record<string, string>; sheet?: { id?: string; tab?: string; table?: string; cells?: Record<number, { cell?: string; dates?: string; values?: string }> } }) {
   return attempt(async () => {
     const chosen = choice(input);
     const tool = (input?.tool === undefined ? "n8n" : String(input.tool)) as TemplateTool;

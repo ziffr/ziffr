@@ -32,6 +32,10 @@ concurrency:
   # run: the release asks for the push run of the very commit it tags, and a shared group would drop a queued one.
   # The merge queue replaces groups itself.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+# A CI run never talks to the real Marketplace (spec 0070).
+env:
+  ZIFFR_MARKETPLACE_DEFAULT: "off"
+
 jobs:
   # Everything quick, in jobs that run side by side (hygiene, bookkeeping, static, the slides and the unit tests) and one `check` that answers for them (branch protection asks for
   # `check`): the quick hygiene scripts (a missing release note or guide chapter, a client component importing the database,

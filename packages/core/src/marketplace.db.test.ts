@@ -276,7 +276,7 @@ describe("the Marketplace connection", () => {
       ["another version, rightly signed", () => ({ status: 200, body: JSON.stringify(keys.version(V130)) }), "another Starter Kit"],
       ["too big", () => ({ status: 200, body: "", tooBig: true }), "more than Ziffr takes"],
       ["not JSON", () => ({ status: 200, body: "<html>" }), "cannot read"],
-      ["an error", () => ({ status: 500, body: "{}" }), "cannot be reached"],
+      ["an error", () => ({ status: 500, body: "{}" }), "not reachable"],
     ];
     for (const [name, answer, message] of cases) {
       answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = answer;

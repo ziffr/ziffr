@@ -1,6 +1,7 @@
 // The Marketplace connection (spec 0030, GLOSSARY: Marketplace, Pack, Installation Settings): Ziffr's server, never a
 // browser, asks the Marketplace for lists of Packs, a Pack's page, a version's file, and which installed Packs have
-// newer versions. Off unless an Installation Admin turns it on (ZIFFR_MARKETPLACE).
+// newer versions. On unless an Installation Admin or the server
+// switches it off (ZIFFR_MARKETPLACE).
 // Security: what goes out is only what is asked for (a search's words and the filters and Pack Tag a person chose, a
 // Pack's id and version), the Installation's list of installed Packs (never by Workspace) and Ziffr's version; never a Workspace's name, id or data, nor a person. After an install
 // or a favourite one anonymous Signal goes out too (kit-signals.ts, spec 0141), and a Starter Kit's Comments are read
@@ -15,6 +16,7 @@
 // says beyond the basics (spec 0072) whatever is unknown or malformed is dropped. Nothing of a file is kept between a
 // preview and an install: it is fetched and its signature checked each time, and the guided set-up (pack-start.ts)
 // installs the very bytes it just verified, only when their mark is the one the person looked at.
+import { marketplaceSetUpFinished } from "./marketplace-set-up";
 import { checkMarketplaceAnswer, checkRevocation, marketplaceCommentsPath, type MarketplaceComments, type MarketplaceReply, checkWithdrawal, isWholeText, listedExtras, MARKETPLACE_FILTERS, marketplaceKeyId, marketplaceSearchPath, marketplaceReportPath, marketplaceVersionPath, MARKETPLACE_CONTRACT, MARKETPLACE_SCHEMAS, STATUS_PATH, verifyPackStatement, type MarketplaceKeys, type MarketplaceListing as PackListing, type PackWithdrawal, type Revocation, type SignedText, type StatementRefusal } from "@ziffr/pack/marketplace";
 import { knownAudience } from "@ziffr/pack/audience";
 import { isPackTag } from "@ziffr/pack/pack-tag";
@@ -23,7 +25,7 @@ import { TOPICS } from "./first-steps-screens";
 import { HAND_OVER_PATH } from "@ziffr/pack/marketplace-publish";
 import { db } from "./db";
 import { Forbidden, Refused, type Actor } from "./actor";
-import { settingsInEffect } from "./settings-in-effect";
+import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { checkSchema } from "./json-check";
 import { checkPack, checkSolutionOrPack, PACK_LIMITS, versionBelow, type Pack } from "./pack";
 import { assertManages, installPack, previewOfChecked, previewPack, type PackOrigin, type PackPreview, type PackRead, type LooksReport } from "./packs";
@@ -39,7 +41,9 @@ import { rankPacks, suggestedPacks, type Reason } from "./pack-ranking";
 import { rankAnswers } from "./pack-suggestions";
 import { outboundRequest, outboundTls, type OutboundAnswer } from "./outbound-request";
 import { heldBack } from "./practice";
+import { showcaseOnly } from "./showcase-switch";
 import { signalKit } from "./kit-signals";
+import { noteMarketplaceAnswer } from "./marketplace-state";
 import { assertMayHavePack, bundledPacks, INSTALLATION_ADMIN_PACK } from "./included-packs";
 import { isInstallationAdmin } from "./installation-admins";
 
@@ -50,9 +54,12 @@ export const MARKETPLACE_DEFAULT_URL = "https://marketplace.ziffr.net";
 export type MarketplaceKeyPart = "signing" | "reserve";
 
 /** The Marketplace's public keys this Ziffr ships, each as base64 of the raw 32-byte Ed25519 key with its part.
- * PROTOTYPE: empty until Ziffr's Marketplace has keys (spec 0059, a later ticket ships them); the server may add its
- * own with ZIFFR_MARKETPLACE_PUBLIC_KEY, a self-hoster running their own Marketplace. Never set from a page. */
-export const MARKETPLACE_PUBLIC_KEYS: readonly { part: MarketplaceKeyPart; key: string }[] = [];
+ * These are Ziffr's own (spec 0059); only the public halves are here. A release replaces them after an incident. The
+ * server may add its own with ZIFFR_MARKETPLACE_PUBLIC_KEY, a self-hoster running their own Marketplace. Never set from a page. */
+export const MARKETPLACE_PUBLIC_KEYS: readonly { part: MarketplaceKeyPart; key: string }[] = [
+  { part: "signing", key: "mBgt/kid3Q5RnPkG9munuLbanCJYk1fZQ/emb6qOWQQ=" },
+  { part: "reserve", key: "c5t/6nMP2VCnQHQNWLJp9RDCr9UqoBj9BBraSpJzxBA=" },
+];
 
 /** How long one request to the Marketplace may take; every other limit is the contract's (MARKETPLACE_CONTRACT). */
 export const MARKETPLACE_TIMEOUT_MS = 10_000;
@@ -73,10 +80,16 @@ export function marketplaceUrlProblem(raw: string, env: Record<string, string | 
   return null;
 }
 
-/** The connection in effect: on only when ZIFFR_MARKETPLACE says on, to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
+/** What is said of a ZIFFR_MARKETPLACE value that is neither a yes nor a no; the connection is then off. */
+export const MARKETPLACE_NOT_UNDERSTOOD = "ZIFFR_MARKETPLACE is not understood, so the connection is off. Write on or off.";
+
+/** The connection as configured (spec 0070): on where ZIFFR_MARKETPLACE is unset, empty, on, 1, true or yes, off for
+ * anything else (a mistyped off must not connect), and always off on a Showcase-only Installation; to ZIFFR_MARKETPLACE_URL or Ziffr's own. */
 export function marketplaceConfig(settings: Record<string, string | undefined>): MarketplaceConfig {
-  const on = /^(on|1|true|yes)$/i.test((settings.ZIFFR_MARKETPLACE ?? "").trim());
-  if (!on) return { on: false, url: null, problem: null };
+  // A Showcase-only Installation calls nobody (spec 0101): off, so no screen offers a connection whose every request is refused.
+  if (showcaseOnly()) return { on: false, url: null, problem: null };
+  const value = (settings.ZIFFR_MARKETPLACE ?? "").trim();
+  if (value && !/^(on|1|true|yes)$/i.test(value)) return { on: false, url: null, problem: /^(off|0|false|no)$/i.test(value) ? null : MARKETPLACE_NOT_UNDERSTOOD };
   const raw = (settings.ZIFFR_MARKETPLACE_URL ?? "").trim() || MARKETPLACE_DEFAULT_URL;
   const problem = marketplaceUrlProblem(raw, settings);
   return problem ? { on: true, url: null, problem } : { on: true, url: new URL(raw.endsWith("/") ? raw : `${raw}/`), problem: null };
@@ -92,28 +105,52 @@ export const marketplaceTls = outboundTls;
 export const marketplaceTransport = {
   /** Sends one request to an https address the core checked, and reads at most `maxBytes` of the answer. No redirect is
    * followed and the whole request ends within MARKETPLACE_TIMEOUT_MS (the shared rules: outbound-request.ts). */
-  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean; binary?: boolean }): Promise<Answer> =>
-    outboundRequest(url, {
+  request: (url: URL, init: { method: "GET" | "POST"; body?: string; maxBytes: number; env: Record<string, string | undefined>; deadlineMs?: number; bare?: boolean; binary?: boolean }): Promise<Answer> => {
+    // Tests and CI never reach Ziffr's own Marketplace (spec 0070): a test that wants an answer puts a stub here.
+    if ((process.env.VITEST || process.env.CI) && url.hostname === new URL(MARKETPLACE_DEFAULT_URL).hostname) return Promise.reject(new Error("A test or CI run tried to reach the real Marketplace."));
+    return outboundRequest(url, {
       method: init.method, body: init.body, maxBytes: init.maxBytes, deadlineMs: Math.min(init.deadlineMs ?? MARKETPLACE_TIMEOUT_MS, MARKETPLACE_TIMEOUT_MS),
       // A Signal (`bare`) says nothing but its two fields: no version and no header of its own beyond the body's type.
       bare: init.bare, binary: init.binary, headers: { ...(init.bare ? {} : { accept: "application/json" }), ...(init.body ? { "content-type": "application/json" } : {}) },
       allowPrivate: init.env.ZIFFR_ALLOW_PRIVATE_MARKETPLACE === "1",
-    }),
+    });
+  },
 };
+
+/** What a screen says while the connection is off (spec 0070); never "check back later". */
+export const MARKETPLACE_OFF_WORDS = "The Marketplace connection is off on this Ziffr. You can add a Starter Kit from a file.";
 
 /** Thrown when the Marketplace is off, cannot be reached, or answers what Ziffr does not take; its words are for people. */
 export class MarketplaceUnavailable extends Error {
-  constructor(message = "The Marketplace cannot be reached just now; try again later, or install a Starter Kit from a file.") {
+  constructor(message = "The Marketplace is not reachable at the moment. Please check back later.") {
     super(message);
     this.name = "MarketplaceUnavailable";
   }
 }
 
+/** The settings as chosen. When the stored ones cannot be read, an Admin's "off" is unknown, so the connection counts
+ * as off rather than falling back to the default, which is on. For what is shown; what sends uses marketplaceSettings. */
+export async function marketplaceChoice(): Promise<Record<string, string | undefined>> {
+  try {
+    return await settingsInEffectStrict();
+  } catch {
+    return { ...process.env, ZIFFR_MARKETPLACE: "off" };
+  }
+}
+
+/** The settings every request to the Marketplace, and every address a browser is sent to there, is decided by: the
+ * choice, and off until set-up is finished (spec 0070: nothing at all is sent before). */
+export async function marketplaceSettings(): Promise<Record<string, string | undefined>> {
+  const chosen = await marketplaceChoice();
+  if (!marketplaceConfig(chosen).on || (await marketplaceSetUpFinished())) return chosen;
+  return { ...chosen, ZIFFR_MARKETPLACE: "off" };
+}
+
 /** The connection in effect, or MarketplaceUnavailable when it is off or its address is refused. */
 async function connection(): Promise<{ url: URL; env: Record<string, string | undefined> }> {
-  const env = await settingsInEffect();
+  const env = await marketplaceSettings();
   const c = marketplaceConfig(env);
-  if (!c.on) throw new MarketplaceUnavailable("The Marketplace connection is off on this Installation. An Installation Admin turns it on; a Starter Kit can always be installed from a file.");
+  if (!c.on) throw new MarketplaceUnavailable(MARKETPLACE_OFF_WORDS);
   if (!c.url) throw new MarketplaceUnavailable(`The Marketplace connection is not set up: ${c.problem}`);
   return { url: c.url, env };
 }
@@ -126,11 +163,13 @@ async function ask(path: string, init: { method?: "GET" | "POST"; body?: unknown
   try {
     answer = await marketplaceTransport.request(target, { method: init.method ?? "GET", body: init.body === undefined ? undefined : JSON.stringify(init.body), maxBytes: init.maxBytes ?? MARKETPLACE_CONTRACT.listBytes, env, deadlineMs: init.deadlineMs });
   } catch {
+    await noteMarketplaceAnswer("It could not be reached.");
     throw new MarketplaceUnavailable();
   }
   if (answer.tooBig) throw new MarketplaceUnavailable("The Marketplace answered with more than Ziffr takes.");
   if (answer.status === 404) throw new MarketplaceUnavailable("The Marketplace does not offer that Starter Kit or version (any more): it may have been withdrawn. Nothing was installed.");
   if (answer.status !== 200) throw new MarketplaceUnavailable();
+  await noteMarketplaceAnswer(answer.status === 200 ? null : `It answered ${answer.status}.`);
   try {
     return JSON.parse(answer.body);
   } catch {
@@ -198,7 +237,7 @@ const installable = (l: MarketplaceListing) => l.license !== "Ziffr-Pack-1.0" ||
 /** Where a Pack's hand-over form is posted (spec 0073), or null while the connection is off or its address refused. The
  * person's browser posts it, never this server. */
 export async function marketplaceHandOverAddress(): Promise<URL | null> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   return c.on && c.url ? new URL(HAND_OVER_PATH, c.url) : null;
 }
 
@@ -494,7 +533,7 @@ const reportAddress = (base: URL, packId: string, version: string): string | nul
  * (not Guests or keys), and only while the connection is on. Nothing is asked of the Marketplace. */
 export async function marketplaceReportLinks(actor: Actor): Promise<{ installId: number; address: string }[]> {
   if ((actor as { key?: unknown }).key || actor.role === "guest") return [];
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   if (!c.on || !c.url || (await heldBack(actor.workspaceId, "marketplace_report"))) return [];
   const { data } = await db().from("pack_installs").select("id, pack_id, version").eq("workspace_id", actor.workspaceId).eq("source", "marketplace");
   return (data ?? []).flatMap((i) => {
@@ -620,7 +659,7 @@ export async function updateFromMarketplace(actor: Actor, installId: number, ver
  * person asking is in it (`askedIn`): nothing goes out on its behalf unasked (spec 0063). Keeps the answer for every
  * Workspace to read. */
 export async function checkMarketplaceVersions(force = false, askedIn?: string): Promise<void> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   if (!c.on || !c.url) return;
   const [{ data }, { data: practice, error }] = await Promise.all([
     db().from("pack_installs").select("pack_id, version, workspace_id").in("source", ASKED),
@@ -760,7 +799,7 @@ export async function marketplaceUpdates(actor: Actor): Promise<{ installId: num
 
 /** Whether the Marketplace connection is on and set up, for the Packs page. */
 export async function marketplaceOn(): Promise<boolean> {
-  const c = marketplaceConfig(await settingsInEffect());
+  const c = marketplaceConfig(await marketplaceSettings());
   return c.on && !!c.url;
 }
 

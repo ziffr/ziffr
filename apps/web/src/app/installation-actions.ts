@@ -2,6 +2,7 @@
 // Installation Settings and Installation Admins (spec 0025; GLOSSARY: Installation Admin, Installation Settings):
 // thin calls into the core, which checks who may do each. Each answers an error text instead of throwing, so the
 // page can show the core's words in a production build too; anyone who may not answers "not found".
+import * as connection from "@ziffr/core/marketplace-connection";
 import { forPeople } from "@/lib/action-result";
 import { revalidatePath } from "next/cache";
 import { Forbidden } from "@ziffr/core/actor";
@@ -65,10 +66,28 @@ async function withInstallationActor<T extends object>(f: (actor: admins.Install
   }
 }
 
-/** Claims the Installation with the setup code from the server log. */
-export async function claimInstallation(code: string): Promise<Result> {
-  const result = await run((a) => admins.claimInstallation(a, String(code ?? "")));
+/** Claims the Installation with the setup code from the server log; `connect` is what the step's Marketplace switch shows. */
+export async function claimInstallation(code: string, connect: boolean): Promise<Result> {
+  const result = await run(async (a) => {
+    const claimed = await admins.claimInstallation(a, String(code ?? ""));
+    await connection.finishMarketplaceSetup(a, connect !== false);
+    return claimed;
+  });
   // The sidebar's menu shows the Installation's menu item from now on.
+  if ("ok" in result) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Records that the notice about the Marketplace connection was seen (spec 0070); changes no setting. */
+export async function noteMarketplaceNotice(): Promise<Result> {
+  const result = await run((a) => connection.noteMarketplaceNotice(a));
+  if ("ok" in result) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Turns the connection to the Marketplace on or off (spec 0070). */
+export async function setMarketplaceConnection(connect: boolean): Promise<Result> {
+  const result = await run((a) => connection.setMarketplaceConnection(a, connect === true));
   if ("ok" in result) revalidatePath("/", "layout");
   return result;
 }

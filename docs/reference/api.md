@@ -2138,7 +2138,7 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 | `items[].period` | string | no | The period's first day, YYYY-MM-DD; the current period if left out. |
 | `items[].value` | number | no | The value. With a breakdown, the total; the rows need not add up to it. Left out only with empty: true. |
 | `items[].empty` | boolean | no | State mode only: true says this Feed's set for the Metric and period is empty, so its earlier set is removed. Without it a set of no values is refused. |
-| `items[].breakdown` | array of object (at most 500) | no | The value's parts, such as per region. |
+| `items[].breakdown` | array of object (at most 500) | no | The value's parts, such as per region. A Feed that updates as state takes them only when this is the one item of its Metric and period. |
 | `items[].breakdown[].label` | string, at most 200 characters | yes |  |
 | `items[].breakdown[].value` | number | yes |  |
 | `items[].breakdown[].parent` | string, at most 200 characters or null | no | The label of the row this one is a part of: a row of the same list, at most 4 levels down, at most 200 rows in all, every label used once. Empty or left out for a row at the top. |
