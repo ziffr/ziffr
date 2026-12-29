@@ -1,5 +1,7 @@
 # 0071 Delete your account
 
+> **2026-12-29:** the second factor was removed by the owner. Where this spec asks for a code, the Installation Admin needs a sign-in from the last 8 hours.
+
 **Status:** in progress. **Tracking issue:** #1412 (label `tracking`); tickets #1413, #1414, #1415, #1416, #1417, #1418 carry `spec:0071`, in the order listed under Tickets.
 
 ## Problem Statement

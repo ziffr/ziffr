@@ -14,7 +14,7 @@ import { startSlackInstall } from "./slack-connection";
 import { receiveSlackEvent, slackSigned } from "./slack-inbound";
 import { slackCreateAppLink, slackEventsCheckedAt, slackManifest } from "./slack-setup";
 import { fakeSlack } from "./test/fake-slack";
-import { workspace } from "./test/db-fixtures";
+import { workspace, SIGNED_IN } from "./test/db-fixtures";
 import { whatWorksHere } from "./what-works-here";
 import { settingsInEffect } from "./settings-in-effect";
 
@@ -76,7 +76,7 @@ async function admin() {
     await db().auth.admin.deleteUser(data.user!.id).catch(() => {});
   });
   await claimInstallation({ personId: id }, code);
-  return { personId: id };
+  return { personId: id, ...SIGNED_IN };
 }
 
 const slackOf = async (a: { personId: string }) => (await installationSettingsView(a)).sections.find((s) => s.id === "slack")!;

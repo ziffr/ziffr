@@ -1,5 +1,7 @@
 # 0142: Develop with an assistant, then move the work
 
+> **2026-12-29:** the second factor was removed by the owner. Confirming a Feed Proposal needs a sign-in from the last 8 hours.
+
 **Status:** in progress. Approved by the owner 2026-12-28. Tracking issue: #3807. Keys and what an assistant may do get a security review.
 
 ## Why

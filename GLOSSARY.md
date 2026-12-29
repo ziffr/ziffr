@@ -572,7 +572,6 @@ _Avoid_: Cause, factor, predictor, independent variable
 How many periods one Metric follows another, between 0 and 6, as the question "Does A lead B? By how long?" and a Heads-up that two Metrics have started moving together say it ("when tickets rise, churn follows two months later"). It says what went together and when, never what caused it.
 _Avoid_: Delay, offset, time shift
 
-
 **Streak**:
 A Widget (spec 0126) that, for each chosen Metric with a Target, draws the last 12 finished periods as marks (a tick for on target, a dash for close, a cross for off target, an empty ring for no value or no Target), the run of periods on target that ends at the latest verdict ("5 in a row on target") and the longest run with the year it ended in. Each period is judged by the Target in effect for that period, so a Target that changed on the way judges each period by what was asked then. Close means off target but still reading 100 % Attainment as the screens write it, by the Metric's own method; there is no threshold of its own. A period with no value, or with a value and no Target, is no verdict: it neither ends a run nor counts as a miss, and a line says how many there are. Only final values count (no value awaiting Approval, no period under way), and a Snapshot or frozen View Link reads its own day. Holds chosen Metrics only, never "all I may see", so it is carried like any Metric widget and shows only Metrics the viewer may see. A mark is a symbol and a word for a screen reader as well as a colour.
 _Avoid_: Winning run, score streak
@@ -873,7 +872,7 @@ A person who runs an Installation as a whole: they open its Installation Setting
 _Avoid_: Superadmin, root, system administrator
 
 **Console Sign-in**:
-Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace whose session passed a Second Factor gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
+Ziffr vouching for a signed-in person to a management console that runs on the same server, so they need no second sign-in: an Owner or Admin of a Workspace who signed in within the last 8 hours gets a one-time code, which the console trades for their address. Off unless the server's settings name the console. What the person may do there is the console's to decide.
 _Avoid_: single sign-on, SSO, impersonation
 
 **Server Section**:
@@ -895,10 +894,6 @@ _Avoid_: Admin domain, admin subdomain, back office
 **Sign-in Code**:
 The 6-digit number Ziffr makes for a sign-in email, next to its link, typed on the page where the email was asked for. It works once and for an hour; using the code or the link ends both.
 _Avoid_: OTP, PIN, one-time password (in words people read)
-
-**Second Factor**:
-A code from an authenticator app that an Installation Admin gives besides signing in, checked by the authentication service (TOTP). Where `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service) no page or action of the Installation's panel opens without one, and an admin who has none set up sees only the page that sets it up. Five wrong codes in ten minutes lock that admin's panel for fifteen minutes. Setting up the first one needs a sign-in from the last 15 minutes. It adds to the check of the Installation Admin and never replaces it.
-_Avoid_: 2FA, MFA (in screens), two-step login
 
 **User**:
 Someone who signed up at an Installation, as its Installation Admins see them: name, email address, when they signed up and last signed in, whether they are blocked, and how many Workspaces they belong to. Not a Contact (who never signs in), not a Made-up Person, and not a Workspace Role, which says what a person may do in one Workspace.
@@ -1317,7 +1312,7 @@ What stays of a person who was erased because they deleted their account, where 
 _Avoid_: Anonymised user, deactivated user, former user
 
 **Delete account only / Delete account and its Workspaces**:
-The two choices of an Installation Admin deleting a person's account (7-day wait, second factor, reason). "Delete account only" is the default and is refused while the person owns a Workspace. "Delete account and its Workspaces" also deletes the Workspaces where the person is the only Owner; a Workspace with another Owner is only left. The plan is stored with the request and recomputed on the day. Everyone else in those Workspaces is told at once and may download what they own there.
+The two choices of an Installation Admin deleting a person's account (7-day wait, recent sign-in, reason). "Delete account only" is the default and is refused while the person owns a Workspace. "Delete account and its Workspaces" also deletes the Workspaces where the person is the only Owner; a Workspace with another Owner is only left. The plan is stored with the request and recomputed on the day. Everyone else in those Workspaces is told at once and may download what they own there.
 _Avoid_: Wipe, purge, close account
 
 **Access Key**:

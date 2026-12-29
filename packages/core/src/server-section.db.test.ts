@@ -11,7 +11,7 @@ import { workspace } from "./test/db-fixtures";
 const folder = mkdtempSync(join(tmpdir(), "zs-"));
 const socket = join(folder, "portal.sock");
 const env = { ZIFFR_CONSOLE_URL: "https://server.example.com/signin/ziffr", ZIFFR_CONSOLE_SECRET: "s".repeat(32), ZIFFR_CONSOLE_SOCKET: socket };
-const assurance = (level: "aal1" | "aal2") => ({ level, hasFactor: level === "aal2", lastVerifiedAt: level === "aal2" ? new Date().toISOString() : null, signedInAt: null });
+const signedIn = (hoursAgo = 0) => ({ signedInAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
 
 let w: Awaited<ReturnType<typeof workspace>>;
 let owner: string;
@@ -47,7 +47,7 @@ afterAll(async () => {
   await w.cleanup();
 });
 
-const me = () => ({ personId: owner, assurance: assurance("aal2") });
+const me = () => ({ personId: owner, ...signedIn() });
 
 describe("server section", () => {
   it("is off unless the socket and console sign-in are both set up", async () => {
@@ -65,9 +65,9 @@ describe("server section", () => {
   });
 
   it("names nobody to the console whom Ziffr would not vouch for", async () => {
-    expect(await serverPage({ personId: member, assurance: assurance("aal2") }, "status", undefined, env)).toEqual({ refused: "not_allowed" });
-    expect(await serverPage({ personId: owner, assurance: assurance("aal1") }, "status", undefined, env)).toEqual({ refused: "second_factor" });
-    expect(await serverAction({ personId: member, assurance: assurance("aal2") }, "restart-n8n", {}, env)).toEqual({ refused: "not_allowed" });
+    expect(await serverPage({ personId: member, ...signedIn() }, "status", undefined, env)).toEqual({ refused: "not_allowed" });
+    expect(await serverPage({ personId: owner, ...signedIn(9) }, "status", undefined, env)).toEqual({ refused: "sign_in" });
+    expect(await serverAction({ personId: member, ...signedIn() }, "restart-n8n", {}, env)).toEqual({ refused: "not_allowed" });
     expect(heard).toEqual([]);
   });
 

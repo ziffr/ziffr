@@ -7,7 +7,7 @@ import { workspace } from "./test/db-fixtures";
 
 const env = { ZIFFR_CONSOLE_URL: "https://server.example.com/signin/ziffr", ZIFFR_CONSOLE_SECRET: "s".repeat(32) };
 const secret = env.ZIFFR_CONSOLE_SECRET;
-const assurance = (level: "aal1" | "aal2") => ({ level, hasFactor: level === "aal2", lastVerifiedAt: level === "aal2" ? new Date().toISOString() : null, signedInAt: null });
+const signedIn = (hoursAgo = 0) => ({ signedInAt: new Date(Date.now() - hoursAgo * 3_600_000).toISOString() });
 const pair = () => {
   const verifier = randomBytes(32).toString("base64url");
   return { verifier, codeChallenge: createHash("sha256").update(verifier).digest("base64url") };
@@ -27,7 +27,7 @@ beforeAll(async () => {
 afterAll(async () => { await w.cleanup(); });
 
 async function code(codeChallenge: string) {
-  const r = await issueConsoleCode({ personId: owner, assurance: assurance("aal2") }, { state: "x".repeat(20), codeChallenge }, env);
+  const r = await issueConsoleCode({ personId: owner, ...signedIn() }, { state: "x".repeat(20), codeChallenge }, env);
   if (!("redirect" in r)) throw new Error(`refused: ${r.refused}`);
   return new URL(r.redirect).searchParams.get("code")!;
 }
@@ -42,18 +42,14 @@ describe("console sign-in", () => {
 
   it("refuses a Member, a session without a second factor and a malformed request", async () => {
     const request = { state: "x".repeat(20), codeChallenge: pair().codeChallenge };
-    expect(await issueConsoleCode({ personId: member, assurance: assurance("aal2") }, request, env)).toEqual({ refused: "not_allowed" });
-    expect(await issueConsoleCode({ personId: owner, assurance: assurance("aal1") }, request, env)).toEqual({ refused: "second_factor" });
-    expect(await issueConsoleCode({ personId: owner, assurance: assurance("aal2") }, { ...request, state: "a b" }, env)).toEqual({ refused: "bad_request" });
+    expect(await issueConsoleCode({ personId: member, ...signedIn() }, request, env)).toEqual({ refused: "not_allowed" });
+    expect(await issueConsoleCode({ personId: owner, ...signedIn(9) }, request, env)).toEqual({ refused: "sign_in" });
+    expect(await issueConsoleCode({ personId: owner, ...signedIn() }, { ...request, state: "a b" }, env)).toEqual({ refused: "bad_request" });
   });
 
-  it("refuses an old code and a person locked for wrong codes", async () => {
+  it("refuses a session that does not say when it was signed in", async () => {
     const request = { state: "x".repeat(20), codeChallenge: pair().codeChallenge };
-    const old = { ...assurance("aal2"), lastVerifiedAt: new Date(Date.now() - 9 * 3_600_000).toISOString() };
-    expect(await issueConsoleCode({ personId: owner, assurance: old }, request, env)).toEqual({ refused: "second_factor" });
-    const locked = await w.person("owner", { email: `l-${randomBytes(6).toString("hex")}@example.test`, signIn: true });
-    for (let i = 0; i < 6; i++) await db().rpc("second_factor_attempt", { p_person: locked, p_address: null, p_per_person: 5, p_window_min: 10, p_lock_min: 15, p_per_address: 20 });
-    expect(await issueConsoleCode({ personId: locked, assurance: assurance("aal2") }, request, env)).toEqual({ refused: "locked" });
+    expect(await issueConsoleCode({ personId: owner }, request, env)).toEqual({ refused: "sign_in" });
   });
 
   it("trades a code once, for the fixed address", async () => {

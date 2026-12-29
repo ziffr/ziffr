@@ -11,7 +11,7 @@ import { mailboxFrom, mailboxReplyAddressIf } from "./mailbox";
 import { mailHostResolver } from "./mail-hosts";
 import { openSecret } from "./secrets";
 import { forgetStoredSettings, settingContext, settingSources, settingsInEffect } from "./settings-in-effect";
-import { workspace } from "./test/db-fixtures";
+import { workspace, SIGNED_IN } from "./test/db-fixtures";
 
 const KEYS = ["ZIFFR_CLOUD_KEY", "ZIFFR_TURNSTILE_SITE_KEY", "ZIFFR_TURNSTILE_SECRET", "ZIFFR_TRIAL_MAX", "ZIFFR_DEMO", "ZIFFR_DEMO_DEFAULT", "ZIFFR_DEMO_ONLY", "ZIFFR_SMTP_URL", "ZIFFR_SMTP_URL_DEFAULT", "ZIFFR_MAIL_FROM", "ZIFFR_MAIL_FROM_DEFAULT", "ZIFFR_SITE_URL", "ZIFFR_INBOUND_DOMAIN", "ZIFFR_INBOUND_SECRET", "ZIFFR_SECRETS_KEY", "ZIFFR_INSTALLATION_ADMINS", "ZIFFR_TRIAL_DAYS", "ZIFFR_TRIAL_WEBHOOKS", "ZIFFR_ALLOW_PRIVATE_MAIL_HOST", "ZIFFR_MAILBOX_HOST", "ZIFFR_MAILBOX_PASSWORD", "ZIFFR_MAILBOX_ADDRESS", "ZIFFR_MAILBOX_USER", "ZIFFR_MAILBOX_PORT", "ZIFFR_TEAMS_APP_ID", "ZIFFR_TEAMS_APP_SECRET", "ZIFFR_TEAMS_TENANT_ID"];
 const savedEnv: Record<string, string | undefined> = {};
@@ -71,7 +71,7 @@ async function person() {
     await db().from("profiles").delete().eq("id", id);
     await db().auth.admin.deleteUser(data.user!.id).catch(() => {});
   });
-  return { personId: id, email };
+  return { personId: id, email, ...SIGNED_IN };
 }
 
 /** The Installation claimed by a new person, who is then its Installation Admin. */

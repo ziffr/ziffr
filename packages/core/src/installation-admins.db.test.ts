@@ -8,6 +8,7 @@ import {
   addInstallationAdmin, claimInstallation, installationAdmins, installationClaimed, installationEvents, isInstallationAdmin, newSetupCode,
   prepareSetupCode, removeInstallationAdmin, setupCodeHash, SETUP_CODE_TRIES_PER_HOUR,
 } from "./installation-admins";
+import { SIGNED_IN } from "./test/db-fixtures";
 
 let before: { person_id: string; added_by: string | null; added_at: string }[] = [];
 const people: string[] = [];
@@ -45,7 +46,7 @@ async function person(opts: { signedIn?: boolean; email?: string } = {}) {
   }
   const { error } = await db().from("profiles").insert({ id, name: `Person ${id.slice(2, 6)}`, role: "", color: "#000", email, auth_user_id: auth });
   if (error) throw error;
-  return { personId: id, email };
+  return { personId: id, email, ...SIGNED_IN };
 }
 
 /** A setup code that waits, as the server would have printed it. */

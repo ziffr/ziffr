@@ -7,7 +7,7 @@
 import { createHmac } from "node:crypto";
 import { request } from "node:http";
 import { consoleSignIn, runsAWorkspace, vouchedFor } from "./console-signin";
-import type { Assurance } from "./admin-second-factor-rules";
+import type { SignInProof } from "./admin-session-rules";
 
 /** The views a Server Section can have; which of them a person gets is the console's decision. */
 export const SERVER_VIEWS = ["status", "connect", "logs", "backups", "settings", "access"] as const;
@@ -23,7 +23,7 @@ export const SERVER_NOTICES = ["saved", "saved_ok", "saved_refused", "saved_unte
 export type ServerNotice = (typeof SERVER_NOTICES)[number];
 
 type Env = Record<string, string | undefined>;
-type Actor = { personId: string; assurance?: Assurance | null };
+type Actor = { personId: string } & SignInProof;
 
 /** Where the console listens and what Ziffr proves itself with, or null while this server is not managed this way. */
 export function serverSection(env: Env = process.env): { socket: string; key: string } | null {
@@ -33,7 +33,7 @@ export function serverSection(env: Env = process.env): { socket: string; key: st
   return { socket, key: createHmac("sha256", signIn.secret).update("ziffr-server-section").digest("hex") };
 }
 
-/** Whether to show this person the way to the Server Section. Opening it asks for more (a second factor). */
+/** Whether to show this person the way to the Server Section. Opening it asks for more (a recent sign-in). */
 export async function hasServerSection(actor: { personId: string }, env: Env = process.env): Promise<boolean> {
   return Boolean(serverSection(env)) && runsAWorkspace(String(actor?.personId ?? "").slice(0, 64));
 }
@@ -52,7 +52,7 @@ export type ServerData =
   | { view: "access"; admin: string; history: { at: string; who: string; action: string; system: string; via: "ziffr" | "page" | null }[] };
 
 /** Why nothing is shown: not set up, the person may not, or the console did not answer. */
-export type ServerRefusal = { refused: "off" | "not_allowed" | "second_factor" | "locked" | "unreachable" };
+export type ServerRefusal = { refused: "off" | "not_allowed" | "sign_in" | "unreachable" };
 /** What a view of the Server Section answers. */
 export type ServerPage = { views: ServerView[]; handedOver: boolean; data: ServerData | null };
 

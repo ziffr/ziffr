@@ -48,7 +48,6 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 | Configure | [**Feature access**](#feature-access) | Features, [Marketplace](#marketplace), [bot check](#check-against-bots), [Scheduled Exports](#scheduled-exports), [Demo](#demo), [Tips](#tips), [Feedback](#feedback), [Updates](#updates) |
 | Configure | [**License**](#license) | Upload a License |
 | Security | **Administrators** | Add or remove Installation Admins |
-| Security | [**Second factor**](#second-factor) | Authenticator app and sessions |
 | Security | **Encryption and keys** | [Encryption](#encryption) |
 | Security | [**Nordwind Workspace**](#nordwind-workspace) | Your own Nordwind Workspace |
 | | [**Audit**](#changes) | Who changed what |
@@ -231,7 +230,7 @@ For the only Owner of a Workspace, the row menu offers **Delete account and its 
 2. Hand ownership over first where you can. **Delete account only** stays refused while they own a Workspace.
 3. To go on, type their address, give a reason (kept in the audit, never mailed), tick that you checked the list and choose **Delete account and its Workspaces**.
 
-It needs a second-factor code verified in this session and waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Nordwind or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
+It needs a sign-in from the last 8 hours and waits 7 days. It also needs working [mail](#mail): without it, the page says the person cannot be told and nothing is requested. A Workspace with another Owner is never deleted; the person only leaves it. It is refused for a Workspace with a paid plan, the demo, a Nordwind or a Showcase Workspace; billing is never touched. Everyone else in those Workspaces is told at once, by email and in the app, the Workspace takes no new content until the day, and each can download what they own (Metrics with history and notes, dashboards and decks; a Guest only their own values). Cancelling tells them nothing was deleted.
 
 **Delete now**, below those buttons, is for when it cannot wait: type the address, give a reason, tick the box and choose it. The person is signed out and erased at once, with the Workspaces only they own. Nobody is told beforehand, nobody can keep it, and it cannot be undone. It works for a blocked person and without email. The same refusals and the limit of 10 an hour apply, and Changes shows it as its own line.
 
@@ -512,20 +511,11 @@ No key is ever shown. Back up `ZIFFR_SECRETS_KEY` apart from the database: witho
 - **Messages**: whether mail, Telegram and Slack work, how replies by email stand, how many messages wait and since when, and how many failed for good in 24 hours and 7 days, by channel (Teams counted too). A message due for over 30 minutes raises a warning: check the server clock and the connection.
 - **Background jobs**: when each last ran, how often it is called, and failed Workflow and Retention runs in 7 days. A job with nothing to do records nothing. Trial clean-up, unused Workspaces and the monthly usage email record no run.
 
-## Second factor
+## Recent sign-in and sessions
 
-Where the server sets `ZIFFR_ADMIN_MFA=required` (always on Ziffr's hosted service), every Installation Admin needs a code from an authenticator app as well as signing in. Without one set up, you land on **Second factor** and see nothing else.
+These actions need a sign-in from the last 8 hours: deleting, closing and reopening a Workspace, deleting an account, blocking and unblocking, giving trial days, making or revoking a Usage Key, confirming the mail server's name, changing a Workspace Limit, key, Announcement, setting or licence, and adding or removing an Installation Admin. If yours is older, the action says so and nothing is lost: sign out, sign in again and do it again.
 
-1. Choose **Set up an authenticator app**. You need a sign-in from the last 15 minutes; otherwise choose **Sign in again**.
-2. Scan the code with your app and enter one code.
-
-After that you are asked once per sign-in and are never offered a sign-in link instead. Where it is not required (the default on your own server) you can set one up anyway. Five wrong codes in ten minutes lock your pages for fifteen; one network address may try 20 codes an hour. Every try and lock is in the Audit (person and address only; addresses cleared after 90 days). There are no recovery codes: if you lose your app, ask the person who runs the server.
-
-## Sessions at the Admin Address
-
-Where a second factor is required, these actions ask for a code verified in this session: deleting, closing and reopening a Workspace, deleting an account, blocking and unblocking, giving trial days, making or revoking a Usage Key, confirming the mail server's name, changing a Workspace Limit, key, Announcement, setting or licence, and adding or removing an Installation Admin. A code from sign-in counts for the session, at most 8 hours. If the session has none, the action says so and nothing is lost: open **Second factor**, give a code under **New code for deleting, closing and other changes**, and do it again.
-
-At an Admin Address, signing in makes an **admin session**: at most 8 hours, ending after 60 minutes without a click (the audit shows **Admin session ended (time limit)**). Signing in at the app's address does not open the Admin Address, and the other way round. **Sign out everywhere**, at the bottom of **Second factor**, ends every session of yours at both.
+At an Admin Address, signing in makes an **admin session**: at most 8 hours, ending after 60 minutes without a click (the audit shows **Admin session ended (time limit)**). Signing in at the app's address does not open the Admin Address, and the other way round. **Sign out everywhere**, at the bottom of **Administrators**, ends every session of yours at both.
 
 ## An address of its own
 
@@ -589,7 +579,7 @@ You never see a Metric's name or value, a note, comment, dashboard or deck conte
 
 ## The Server section
 
-On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. The Workspace for Ziffr operations does not count: an administrator who has only that one chooses **New workspace** in the Workspace switcher first. You need a second-factor code from the last 8 hours.
+On a managed server, an Owner or Admin of a Workspace has a **Server** item in the menu (on a phone, under **More**). It is for the people the server's console lists: its administrator. The Workspace for Ziffr operations does not count: an administrator who has only that one chooses **New workspace** in the Workspace switcher first. You need a sign-in from the last 8 hours; after that, the page offers **Sign in again**.
 
 - **Status**: what runs on the server, disk space, the last backup and the Ziffr version. You can restart n8n here. Times in this section are shown in your Workspace's time zone.
 - **Connect**: add or replace the login of each system your automations read. Each system says **connected**, **refused** (a login is saved, but its last test was refused) or **not connected**. What you type goes from your browser straight into the automation engine; Ziffr never receives it. Replacing a login that is already there also asks for a code from your account on the server page (not the one of Ziffr); set that account up once, with the set-password link you can ask for on the server page's sign-in.

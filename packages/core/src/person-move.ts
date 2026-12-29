@@ -127,7 +127,7 @@ export async function exportPersonMove(me: Myself, options: { sessionStartedAt: 
   const body: PersonMoveBody = {
     kind: "person", workspaces, ...(favouriteStarterKits.length ? { favouriteStarterKits } : {}),
     leftOut: [
-      { what: "Sign-in methods, passwords, passkeys and second factors", count: 0 },
+      { what: "Sign-in methods, passwords and passkeys", count: 0 },
       { what: "Addresses and secrets of Personal Webhooks, Access Keys, calendar and spreadsheet links", count: 0 },
       { what: "Connections to Slack, Telegram, Teams and WhatsApp", count: 0 },
       { what: "Alerts on Offered Metrics of other Workspaces", count: offered },

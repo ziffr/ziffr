@@ -11,7 +11,6 @@ const workspaces: string[] = [];
 afterEach(async () => {
   vi.unstubAllGlobals();
   delete process.env.ZIFFR_INSTALLATION_ADMINS;
-  delete process.env.ZIFFR_ADMIN_MFA;
   for (const id of workspaces.splice(0)) await db().from("workspaces").delete().eq("id", id);
   for (const email of emails.splice(0)) {
     const { data } = await db().from("profiles").select("auth_user_id").eq("email", email).maybeSingle();
@@ -72,11 +71,4 @@ describe("usage set-up on the server", () => {
     expect((await setUp(["--admin", admin])).out.account).toEqual({ created: true });
   });
 
-  it("refuses where a second factor is required", async () => {
-    const admin = address();
-    process.env.ZIFFR_INSTALLATION_ADMINS = admin;
-    process.env.ZIFFR_ADMIN_MFA = "required";
-    await expect(setUp(["--admin", admin])).rejects.toThrow(/second factor/);
-    expect((await db().from("profiles").select("id").eq("email", admin)).data).toHaveLength(0);
-  });
 });

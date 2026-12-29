@@ -51,6 +51,6 @@ describe("the Tips figures", () => {
     const w = await workspace("Tips figures refused");
     made.push(w.cleanup);
     const owner = await w.person("owner");
-    await expect(tipsResults({ personId: owner, assurance: null })).rejects.toBeInstanceOf(Forbidden);
+    await expect(tipsResults({ personId: owner })).rejects.toBeInstanceOf(Forbidden);
   });
 });

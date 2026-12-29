@@ -8,11 +8,11 @@ import { db } from "./db";
 import { isAddress } from "./mail";
 import { installationHref } from "./admin-address";
 import { wellFormed } from "./announcement-rules";
-import { adminMfaSetting, codeIsFresh, secondFactorState, type Assurance } from "./admin-second-factor-rules";
+import { signInIsRecent, type SignInProof } from "./admin-session-rules";
 import { auditAddress } from "./installation-address";
 
 /** A signed-in person acting on the Installation, outside any Workspace. Every function here checks who they are. */
-export type InstallationActor = Pick<Actor, "personId"> & { assurance?: Assurance | null };
+export type InstallationActor = Pick<Actor, "personId"> & SignInProof;
 
 /** Wrong setup codes one person may enter in an hour. The code has 80 random bits, so this stops a flood, not luck. */
 export const SETUP_CODE_TRIES_PER_HOUR = 5;
@@ -62,30 +62,22 @@ export async function isInstallationAdmin(actor: InstallationActor): Promise<boo
   return Boolean(person?.auth_user_id && person.email && named.includes(person.email.toLowerCase()));
 }
 
-/** Refuses anyone who is not an Installation Admin; callers answer "not found", so the page does not show it exists. Where the
- * Second Factor is required (ZIFFR_ADMIN_MFA, spec 0084 B3) it also refuses a session without a verified code, and an
- * Installation Admin whose pages are locked after too many wrong codes. The assurance comes from the authentication service,
- * set by the web app; a caller that gives none is refused there. */
+/** Refuses anyone who is not an Installation Admin; callers answer "not found", so the page does not show it exists. */
 export async function assertInstallationAdmin(actor: InstallationActor): Promise<void> {
   if (!(await isInstallationAdmin(actor))) throw new Forbidden("Only Installation Admins may do this.");
-  if (adminMfaSetting() === "off") return;
-  if (secondFactorState(actor.assurance, "required") !== "ok") throw new Forbidden("A second factor is needed.");
-  const { data, error } = await db().rpc("second_factor_locked_until", { p_person: String(actor.personId).slice(0, 64) });
-  // A database that does not answer opens nothing.
-  if (error || (data && new Date(data as string).getTime() > Date.now())) throw new Forbidden("The Installation pages are locked for a while.");
 }
 
-/** Refused because the last code is older than 10 minutes: the page asks for a new code, the action is then repeated. */
-export class StaleSecondFactor extends Forbidden {}
-/** The words a person sees when a code is too old (the Second factor page takes a new one; nothing typed is lost there). */
-export const STALE_CODE_WORDS = "For this, give a new code first: open Security, Second factor, give a code, then do it again.";
+/** Refused because the sign-in is older than 8 hours: the person signs in again, then repeats the action. */
+export class StaleSignIn extends Forbidden {}
+/** The words a person sees when their sign-in is too old. */
+export const STALE_SIGN_IN_WORDS = "For this, sign in again: your sign-in is more than 8 hours old. Sign out, sign in, then do it again.";
 
 /** For destructive actions (delete, close, reopen, block, trial and limit changes, Announcements, settings, admins): as
- * `assertInstallationAdmin`, and where the Second Factor is required also a code verified in the last 10 minutes. The time comes
- * from the signed session, never from a browser (spec 0084 B5). Where it is off, nothing more is asked. */
+ * `assertInstallationAdmin`, and also a sign-in from the last 8 hours. The time comes from the signed session, never from a
+ * browser; a caller that gives none is refused. */
 export async function assertFreshInstallationAdmin(actor: InstallationActor): Promise<void> {
   await assertInstallationAdmin(actor);
-  if (!codeIsFresh(actor.assurance, adminMfaSetting())) throw new StaleSecondFactor(STALE_CODE_WORDS);
+  if (!signInIsRecent(actor)) throw new StaleSignIn(STALE_SIGN_IN_WORDS);
 }
 
 /** Whether the Installation has an Installation Admin: someone added on the page, or addresses named on the server.
@@ -131,8 +123,6 @@ export async function claimInstallation(actor: InstallationActor, code: string):
   // A made-up demo person or a Contact has no sign-in, so it never runs an Installation.
   if (!person?.auth_user_id) throw new Forbidden("Sign in first.");
   if (serverAdminAddresses().length) throw new Error("This Installation's admins are named on the server.");
-  // Where a second factor is required, whoever claims must have enrolled and verified a code first (spec 0084 B3).
-  if (secondFactorState(actor.assurance, adminMfaSetting()) !== "ok") throw new Forbidden("Set up your second factor first.");
   if (typeof code !== "string" || code.length > 64) throw new Error("That is not the setup code.");
   const { data, error } = await db().rpc("claim_installation", { p_person: person.id, p_code_hash: setupCodeHash(code), p_tries_per_hour: SETUP_CODE_TRIES_PER_HOUR });
   if (error) throw new Error("The Installation could not be claimed. Try again.");
@@ -270,4 +260,15 @@ async function userNames(userIds: string[]): Promise<Map<string, string>> {
 export async function recordServiceEvent(service: string, kind: string, subject: string | null): Promise<void> {
   const { error } = await db().from("installation_audit_events").insert({ actor_id: null, actor_name: auditWords(service), kind, subject: subject === null ? null : auditWords(subject) });
   if (error) console.error(`Installation audit: could not record ${kind} (${error.code ?? "error"})`);
+}
+
+/** Days the audit keeps the network address of a line. Refused attempts can carry anyone's address, so it does not stay. */
+export const AUDIT_ADDRESS_KEEP_DAYS = 90;
+
+/** Clears the network address of audit lines older than the keep time (90 days). Returns how many lines lost it. For the daily
+ * job; it acts for no person. */
+export async function clearOldAuditAddresses(): Promise<number> {
+  const { data, error } = await db().rpc("installation_audit_clear_addresses", { p_days: AUDIT_ADDRESS_KEEP_DAYS });
+  if (error) throw new Error("The old addresses of the audit could not be cleared.");
+  return Number(data ?? 0);
 }

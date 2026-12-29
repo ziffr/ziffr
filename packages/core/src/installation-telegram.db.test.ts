@@ -11,7 +11,7 @@ import { forgetStoredSettings, settingSources, settingsInEffect } from "./settin
 import { telegramOn, telegramWebhookSecret } from "./telegram-api";
 import { telegramSecretOk } from "./telegram-inbound";
 import { fakeTelegram, OTHER_BOT_TOKEN, TELEGRAM_SETTINGS } from "./test/fake-telegram";
-import { workspace } from "./test/db-fixtures";
+import { workspace, SIGNED_IN } from "./test/db-fixtures";
 import { whatWorksHere } from "./what-works-here";
 
 const TOKEN = TELEGRAM_SETTINGS.ZIFFR_TELEGRAM_BOT_TOKEN;
@@ -63,7 +63,7 @@ async function admin() {
     await db().auth.admin.deleteUser(data.user!.id).catch(() => {});
   });
   await claimInstallation({ personId: id }, code);
-  return { personId: id };
+  return { personId: id, ...SIGNED_IN };
 }
 
 const telegramOf = async (a: { personId: string }) => (await installationSettingsView(a)).sections.find((s) => s.id === "telegram")!;

@@ -114,8 +114,8 @@ describe("operator import of a Workspace", () => {
     const c = await customer();
     const records = wsFile(`Nope ${randomUUID().slice(0, 8)}`, c.email);
     await expect(operatorImportWorkspace({ personId: c.person }, c.person, await fileOf(records), "x")).rejects.toThrow();
-    await expect(operatorImportWorkspace({ personId: c.person, assurance: op.assurance }, c.person, await fileOf(records), "x")).rejects.toThrow();
-    const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 9 * 3600_000).toISOString() } };
+    await expect(operatorImportWorkspace({ personId: c.person, signedInAt: op.signedInAt }, c.person, await fileOf(records), "x")).rejects.toThrow();
+    const stale = { ...op, signedInAt: new Date(Date.now() - 9 * 3600_000).toISOString() };
     await expect(operatorImportWorkspace(stale, c.person, await fileOf(records), "x")).rejects.toThrow();
     expect(await workspacesNamed(records[0].kind === "header" ? records[0].workspace.name : "")).toEqual([]);
   });
@@ -123,7 +123,7 @@ describe("operator import of a Workspace", () => {
   it("refuses the internal helpers called directly without a fresh Installation Admin", async () => {
     const op = await operator();
     const c = await customer();
-    const stale = { ...op, assurance: { ...op.assurance, lastVerifiedAt: new Date(Date.now() - 9 * 3600_000).toISOString() } };
+    const stale = { ...op, signedInAt: new Date(Date.now() - 9 * 3600_000).toISOString() };
     const target = (who: InstallationActor) => ({ operator: who, metricLimit: null, importerAddress: null, check: async () => {} });
     for (const who of [{ personId: c.person } as InstallationActor, stale]) {
       await expect(previewArchiveForOperator(who, c.person, "/nonexistent.zip", target(who))).rejects.toThrow();

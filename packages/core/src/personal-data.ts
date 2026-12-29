@@ -55,7 +55,7 @@ type Query = { order: (column: string) => Query; range: (from: number, to: numbe
 
 const NOT_INCLUDED = [
   { what: "The answers Ask Ziffr gave you", why: "An answer can hold figures of Metrics you may no longer see. You get the date, the chat app, the outcome, your own question and the names of the tools it used." },
-  { what: "Passwords, sign-in codes, second-factor secrets, key secrets and their hashes, form links, one-time links, calendar, spreadsheet and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
+  { what: "Passwords, sign-in codes, key secrets and their hashes, form links, one-time links, calendar, spreadsheet and capture addresses, Webhook addresses and secrets", why: "They are secrets. Handing them out would let whoever holds this file act as you." },
   { what: "Names, addresses and messages of other people", why: "They are their personal data, not yours. In messages Ziffr sent you, their names read as [another person]. A request Ziffr sent you may contain a question an Owner wrote; it stays in the text of that request." },
   { what: "Names and numbers of Metrics you cannot see today, and of Workspaces you are no longer in, are closed or have ended", why: "That content belongs to the Workspace. You get the date and what you did." },
   { what: "The text of messages that pass on someone else's words (questions, replies, tasks, decisions, reminders, combined requests, digests)", why: "It holds other people's words. You get the date and the channel, and the subject where you can see what it is about." },

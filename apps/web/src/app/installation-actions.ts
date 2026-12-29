@@ -58,8 +58,8 @@ async function withInstallationActor<T extends object>(f: (actor: admins.Install
   try {
     return await f(actor);
   } catch (e) {
-    // A code older than 10 minutes (an Installation Admin already): say what to do, not "Not found" (spec 0084 B5).
-    if (e instanceof admins.StaleSecondFactor) return { error: e.message };
+    // A sign-in that is too old (an Installation Admin already): say what to do, not "Not found".
+    if (e instanceof admins.StaleSignIn) return { error: e.message };
     // Not an Installation Admin: the same answer as for a page that is not there.
     if (e instanceof Forbidden) return { error: "Not found." };
     return { error: forPeople(e) ?? unforeseen(e) };
@@ -328,7 +328,7 @@ export async function deleteUserAccount(userId: string, typedAddress: string): P
 }
 
 /** Asks to delete a User's account after seven days (spec 0071), with or without the Workspaces only they own (issue #2946).
- * The core checks the Installation Admin, the second factor, the typed address, the reason and the plan. */
+ * The core checks the Installation Admin, the recent sign-in, the typed address, the reason and the plan. */
 export async function requestAccountDeletion(userId: string, typedAddress: string, mode: string, reason: string, workspacesChecked: boolean, immediately = false, confirmedWorkspaceIds: string[] = []): Promise<Result> {
   return run(async (a) => {
     const r = await accountRequest.requestUserAccountDeletion(a, String(userId ?? ""), String(typedAddress ?? ""), undefined, { mode: String(mode ?? ""), reason: String(reason ?? ""), workspacesChecked: workspacesChecked === true, immediately: immediately === true, confirmedWorkspaceIds: Array.isArray(confirmedWorkspaceIds) ? confirmedWorkspaceIds.map(String) : [] });

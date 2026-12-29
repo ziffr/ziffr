@@ -1,15 +1,14 @@
-// Console Sign-in (GLOSSARY: Console Sign-in, Second Factor): Ziffr vouches for a signed-in person to a management console
+// Console Sign-in (GLOSSARY: Console Sign-in): Ziffr vouches for a signed-in person to a management console
 // that runs on the same server, so they need not sign in twice. Off unless the server names the console's address
 // (ZIFFR_CONSOLE_URL) and a shared secret (ZIFFR_CONSOLE_SECRET); nothing a browser sends chooses where a code goes.
 //
 // The browser carries only a one-time code (256 random bits, stored as a SHA-256 hash, one minute, one use, bound to the
 // console's address and to the console's PKCE S256 challenge). The console trades it server to server with the secret.
-// Vouched for: an Owner or Admin of a Workspace whose session verified a code recently enough and who is not locked for wrong codes. What that lets them do is the
+// Vouched for: an Owner or Admin of a Workspace whose sign-in is from the last 8 hours. What that lets them do is the
 // console's to decide: it applies its own list of people to the address it is told.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { secondFactorLockedUntil } from "./admin-second-factor";
-import { codeIsFresh, type Assurance } from "./admin-second-factor-rules";
+import { signInIsRecent, type SignInProof } from "./admin-session-rules";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** How long a code can be traded, in seconds. */
@@ -49,23 +48,22 @@ async function signedInAddress(personId: string): Promise<string | null> {
   return data?.auth_user_id && data.email ? String(data.email).toLowerCase() : null;
 }
 
-/** Whom Ziffr may vouch for right now, and the address to name: an Owner or Admin with a sign-in, a fresh second factor
- * and no lock for wrong codes. The one rule for Console Sign-in and the Server Section. */
-export async function vouchedFor(actor: { personId: string; assurance?: Assurance | null }): Promise<{ email: string } | { refused: "not_allowed" | "second_factor" | "locked" }> {
+/** Whom Ziffr may vouch for right now, and the address to name: an Owner or Admin with a sign-in from the last 8 hours.
+ * The one rule for Console Sign-in and the Server Section. */
+export async function vouchedFor(actor: { personId: string } & SignInProof): Promise<{ email: string } | { refused: "not_allowed" | "sign_in" }> {
   const personId = String(actor?.personId ?? "").slice(0, 64);
   const email = personId && (await runsAWorkspace(personId)) ? await signedInAddress(personId) : null;
   if (!email) return { refused: "not_allowed" };
-  if (!codeIsFresh(actor.assurance, "required")) return { refused: "second_factor" };
-  if (await secondFactorLockedUntil(personId)) return { refused: "locked" };
+  if (!signInIsRecent(actor)) return { refused: "sign_in" };
   return { email };
 }
 
 /** What `issueConsoleCode` answers: where to send the browser, or why not. */
-export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "second_factor" | "locked" };
+export type ConsoleCodeResult = { redirect: string } | { refused: "off" | "bad_request" | "not_allowed" | "sign_in" };
 
-/** Makes a one-time code for the signed-in person and says where the browser takes it. The actor's assurance comes from
+/** Makes a one-time code for the signed-in person and says where the browser takes it. The time of the actor's sign-in comes from
  * the authentication service, never from the browser; `state` is handed back untouched for the console to match. */
-export async function issueConsoleCode(actor: { personId: string; assurance?: Assurance | null }, request: { state?: unknown; codeChallenge?: unknown }, env: Record<string, string | undefined> = process.env): Promise<ConsoleCodeResult> {
+export async function issueConsoleCode(actor: { personId: string } & SignInProof, request: { state?: unknown; codeChallenge?: unknown }, env: Record<string, string | undefined> = process.env): Promise<ConsoleCodeResult> {
   const settings = consoleSignIn(env);
   if (!settings) return { refused: "off" };
   const { state, codeChallenge } = request;
@@ -88,7 +86,8 @@ export async function issueConsoleCode(actor: { personId: string; assurance?: As
   return { redirect: to.toString() };
 }
 
-/** What the console learns about the person a code stood for. */
+/** What the console learns about the person a code stood for. `aal` is a fixed word kept only because consoles already
+ * running check for it; it says nothing about a second factor, which Ziffr no longer has. */
 export type VouchedPerson = { email: string; role: "owner_or_admin"; aal: "aal2"; audience: string };
 
 /** Trades a code, for the console alone: there is no acting person, the shared secret is the authority. Any wrong part
@@ -106,6 +105,6 @@ export async function exchangeConsoleCode(request: { secret?: unknown; code?: un
   // Asked again, so a role taken away in between counts.
   const personId = data.person_id as string;
   const email = await signedInAddress(personId);
-  if (!email || !(await runsAWorkspace(personId)) || (await secondFactorLockedUntil(personId))) return null;
+  if (!email || !(await runsAWorkspace(personId))) return null;
   return { email, role: "owner_or_admin", aal: "aal2", audience: settings.url };
 }

@@ -61,7 +61,7 @@ export async function usageKeyInfo(actor: InstallationActor): Promise<UsageKeyIn
 }
 
 /** Makes a Usage Key, replacing the live one (which stops working at once), and returns the secret this once. Only its
- * hash is stored. Installation Admins only, with a fresh second-factor code where one is required; the Installation's audit says it was made, never the secret. */
+ * hash is stored. Installation Admins only, with a recent sign-in; the Installation's audit says it was made, never the secret. */
 export async function makeUsageKey(actor: InstallationActor): Promise<{ secret: string }> {
   await assertFreshInstallationAdmin(actor);
   const prefix = randomBytes(3).toString("hex");

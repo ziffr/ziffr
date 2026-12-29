@@ -11,8 +11,7 @@ import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { deliverEmailNotice } from "./deliveries";
-import { isInstallationAdmin } from "./installation-admins";
-import { adminMfaSetting, type Assurance } from "./admin-second-factor-rules";
+import { signInIsRecent, type SignInProof } from "./admin-session-rules";
 import {
   assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, feedTemplates,
 } from "./feed-template-download";
@@ -335,13 +334,6 @@ export function feedProposalFingerprint(v: FeedProposalView): string {
   return sha(JSON.stringify(shown)).slice(0, 32);
 }
 
-/** Whether this session must give its Second Factor first: the account has one, or it must have one. */
-export async function needsSecondFactor(actor: Actor, assurance: Assurance | null | undefined): Promise<boolean> {
-  if (assurance?.level === "aal2") return false;
-  if (assurance?.hasFactor) return true;
-  return adminMfaSetting() === "required" && (await isInstallationAdmin({ personId: actor.personId }));
-}
-
 /** A code of 130 random bits in Crockford-like letters and digits, in groups so it can be typed. */
 function newCode(): string {
   const alphabet = "ABCDEFGHJKMNPQRSTVWXYZ0123456789";
@@ -396,12 +388,12 @@ async function makeFeed(actor: Actor, row: Row): Promise<string> {
  * The person confirms on screen: the role, Metrics and template are checked again, a change since `seen` refuses, the
  * Feed is made once (a second click finds nothing open), and a one-time code is returned. The key is not made yet.
  */
-export async function confirmFeedProposal(actor: Actor, id: number, proof: { seen: string; assurance?: Assurance | null }): Promise<FeedCode> {
+export async function confirmFeedProposal(actor: Actor, id: number, proof: { seen: string } & SignInProof): Promise<FeedCode> {
   assertPersonManages(actor);
   await assertNotMadeUp(actor, "make a Feed");
   await assertKeysAllowed(actor.workspaceId);
   const row = await ownRow(actor, id);
-  if (await needsSecondFactor(actor, proof.assurance)) throw new Refused("Give the code from your authenticator app first, then confirm.");
+  if (!signInIsRecent(proof)) throw new Refused("Sign in again first, then confirm: your sign-in is more than 8 hours old.");
   if (row.status !== "open" || expired(row)) throw new Refused("This proposal can no longer be confirmed.");
   await assertStillStands(row);
   const view = await viewOf(actor, row);
@@ -428,11 +420,11 @@ export async function confirmFeedProposal(actor: Actor, id: number, proof: { see
  * A new code for a confirmed, unclaimed proposal: another click, and the code before it stops working. A claimed one gets a
  * new code only when the key it made has been revoked (the helper's answer was lost), so at most one key lives.
  */
-export async function newFeedProposalCode(actor: Actor, id: number, proof: { assurance?: Assurance | null }): Promise<FeedCode> {
+export async function newFeedProposalCode(actor: Actor, id: number, proof: SignInProof): Promise<FeedCode> {
   assertPersonManages(actor);
   await assertNotMadeUp(actor, "make a Feed Key");
   const row = await ownRow(actor, id);
-  if (await needsSecondFactor(actor, proof.assurance)) throw new Refused("Give the code from your authenticator app first.");
+  if (!signInIsRecent(proof)) throw new Refused("Sign in again first: your sign-in is more than 8 hours old.");
   if ((row.status !== "confirmed" && row.status !== "claimed") || expired(row)) throw new Refused("This proposal can no longer be claimed.");
   await assertStillStands(row);
   if (row.status === "claimed") {

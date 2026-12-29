@@ -4,7 +4,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { serverPage, SERVER_NOTICES, type ServerData, type ServerPage, type ServerView } from "@ziffr/core/server-section";
-import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { workspaceClock } from "@ziffr/core/workspace-clock";
 import { FormPage, SettingsSection } from "@/components/page-templates";
 import { PendingButton } from "@/components/pending-button";
@@ -13,7 +12,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { isDemo } from "@/lib/auth";
-import { SECOND_FACTOR_PATH, signedInActor } from "@/lib/installation";
+import { signedInActor } from "@/lib/installation";
+import { signInAgainForServer } from "@/app/auth-actions";
 import { currentActor } from "@/lib/viewer";
 import { cn } from "@/lib/utils";
 import { askCall, askExport, askRestore, backUpNow, restartEngine, saveWindow } from "./actions";
@@ -37,11 +37,12 @@ export async function ServerScreen({ view, service, done }: { view: ServerView; 
   if ("refused" in page) {
     if (page.refused === "off") notFound();
     if (page.refused === "not_allowed") return <Refused words="The Server section is for this server's administrator, as Owner or Admin of a Workspace. The Workspace for Ziffr operations does not count: if you have no other one, choose New workspace in the Workspace switcher, then open this page again. Sign in with the address the server was set up for." />;
-    if (page.refused === "locked") return <Refused words="Too many wrong codes. Wait 15 minutes, then open this page again." />;
     if (page.refused === "unreachable") return <Refused words="The server's console did not answer. Try again in a minute." />;
-    return (await isInstallationAdmin(actor))
-      ? <Refused words="The Server section needs your second factor. Give a code from your authenticator app, then open this page again."><p><Link className={cn("inline-flex items-center underline", tap)} href={SECOND_FACTOR_PATH}>Give a code</Link></p></Refused>
-      : <Refused words="The Server section needs a second factor, which only the people who run this server can set up." />;
+    return (
+      <Refused words="The Server section needs a sign-in from the last 8 hours. Sign in again, then you are back here.">
+        <form action={signInAgainForServer}><PendingButton className={tap}>Sign in again</PendingButton></form>
+      </Refused>
+    );
   }
   // Only who got through is certainly in a Workspace, whose time zone the times are written in.
   const { timeZone } = await workspaceClock(await currentActor());

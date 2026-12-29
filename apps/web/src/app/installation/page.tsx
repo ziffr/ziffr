@@ -7,9 +7,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { PanelShell } from "./panel-nav";
 import { LegacyAnchor } from "./legacy-anchor";
-import { atAdminAddress, installationActor, panelAnswersHere, SECOND_FACTOR_PATH, ziffrVersion } from "@/lib/installation";
-import { adminMfaSetting, secondFactorState } from "@ziffr/core/admin-second-factor-rules";
-import { secondFactorStatus } from "@ziffr/core/admin-second-factor";
+import { atAdminAddress, installationActor, panelAnswersHere, ziffrVersion } from "@/lib/installation";
 import { PANEL_PAGES, panelPath, sectionPath } from "@/lib/panel-routes";
 import { installationClaimed, isInstallationAdmin, prepareSetupCode } from "@ziffr/core/installation-admins";
 import { installationHealth, SENDING_LATE_MINUTES } from "@ziffr/core/installation-health";
@@ -61,8 +59,6 @@ export default async function InstallationPage() {
   const actor = await installationActor();
   if (!actor) redirect("/login?next=/installation");
   if (await isInstallationAdmin(actor)) {
-    // Where a second factor is required, nothing of the panel is drawn without a verified code (spec 0084 B3).
-    if (adminMfaSetting() === "required" && (secondFactorState(actor.assurance, "required") !== "ok" || (await secondFactorStatus(actor)).lockedUntil)) redirect(SECOND_FACTOR_PATH);
     const version = ziffrVersion();
     const [health, view, days, wants, market] = await Promise.all([installationHealth(actor), installationSettingsView(actor), installationUsage(actor), installationNeeds(actor), marketplaceConnectionView(actor)]);
     // The same notice as in the menu, shown here for as long as this Installation is behind.
@@ -139,8 +135,6 @@ export default async function InstallationPage() {
   }
   // Someone else on an Installation that is run already: the page is not there for them.
   if (await installationClaimed()) notFound();
-  // Where a second factor is required, whoever claims enrols and verifies one first.
-  if (secondFactorState(actor.assurance, adminMfaSetting()) !== "ok") redirect(SECOND_FACTOR_PATH);
   // The code printed at start may be gone from the log: opening this page prints one if none waits.
   await prepareSetupCode({ fresh: false });
   const [fixed, settings] = await Promise.all([marketplaceSwitchFixed(), settingsInEffect()]);

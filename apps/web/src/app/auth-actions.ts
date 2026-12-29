@@ -155,13 +155,20 @@ export async function deleteNewAccount() {
   });
 }
 
-/** Signs the person out and back to the sign-in page, which returns them to the Second Factor page: setting up the first
- * one asks for a sign-in from the last 15 minutes. */
-export async function signInAgainForSecondFactor() {
+/** Signs the person out and back to the sign-in page, which returns them to the Server Section: it asks for a sign-in from
+ * the last 8 hours. */
+export async function signInAgainForServer() {
   const user = await sessionUser();
   if (user && (await atAdminAddress())) await endAdminSession(await currentSessionClaim(), user.id).catch(() => {});
   await (await authClient()).auth.signOut();
-  redirect(`/login?next=${encodeURIComponent("/installation/security/second-factor")}`);
+  redirect("/login?next=%2Fserver");
+}
+
+/** Signs the person out and back to the sign-in page, which returns them to the Feed Proposal: confirming it asks for a
+ * sign-in from the last 8 hours. */
+export async function signInAgainForFeedProposal(id: number) {
+  await (await authClient()).auth.signOut();
+  redirect(`/login?next=${encodeURIComponent(`/actions/feed/${Math.trunc(Number(id)) || 0}`)}`);
 }
 
 /** Signs the Owner out and back to the sign-in page, which returns them to the Workspace Export page: a Workspace
