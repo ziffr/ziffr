@@ -32,8 +32,8 @@ function fail(error: { message: string } | null): never {
 async function writeApproval(actor: Actor, r: Of<"approval">, metric: Made, tally: AfterTally): Promise<void> {
   if (!metric) return void tally.unknownReferences++;
   const ws = actor.workspaceId;
-  // A forecast waits with itself (spec 0131), not through a period's state.
-  if (r.period > (await workspaceToday(ws))) return void tally.approvalsLeftOut++;
+  // A forecast waits with itself (spec 0131), not through a period's state: its value record holds it.
+  if (r.period > (await workspaceToday(ws))) return;
   const [state, latest, flow, open] = await Promise.all([
     db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", r.period).maybeSingle(),
     db().from("observations").select("id, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", r.period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1),
@@ -42,14 +42,23 @@ async function writeApproval(actor: Actor, r: Of<"approval">, metric: Made, tall
   ]);
   for (const q of [state, latest, flow, open]) if (q.error) fail(q.error);
   const value = latest.data?.[0];
-  // Nothing to hold: no value, a Locked period (the question was about a late value), or one already waiting.
-  if (metric.derived || !value || state.data?.state === "locked" || open.data?.length) return void tally.approvalsLeftOut++;
+  // A Locked period takes no hold: its value counts (the question was about a late value). The Owner is told.
+  if (state.data?.state === "locked") return void tally.approvalsLeftOut++;
+  if (open.data?.length) return;
   const config = (flow.data?.workflows as { config?: { steps?: { type: string }[] } } | null)?.config;
   const byWorkflow = !r.heldForRange && Boolean(config?.steps?.some((s) => s.type === "approve"));
+  // Left out of every number: said so by the file, or no task could ever decide it (a Total or formula with no approving Workflow, no value).
+  if (r.leftOut || (!byWorkflow && (metric.derived || !value))) {
+    const note = cleanLine(r.text, 1000) || "Left out";
+    const kept = await setState(metric.id, r.period, { state: "submitted", approval_step: null, approval_action_id: null, note, rejected: true });
+    if (kept.error) fail(kept.error);
+    tally.valuesKeptOut++;
+    return;
+  }
   const task: Record<string, unknown> = { metric_id: metric.id, period_start: r.period, asker_id: actor.personId, assignee_id: actor.personId, question: cleanLine(r.text, 1000) || "Approval requested", kind: "task", purpose: "approval" };
   if (!byWorkflow) {
     // With no Workflow to judge it, the task is the range task's kind: decided in one database step, tied to this very value.
-    const recording = await db().from("value_recordings").insert({ workspace_id: ws, metric_id: metric.id, period_start: r.period, observation_id: value.id, op: "insert", sender_id: actor.personId, refusal: "imported", history_mark: 0, value_count: 1, value_created_at: value.created_at }).select("id").single();
+    const recording = await db().from("value_recordings").insert({ workspace_id: ws, metric_id: metric.id, period_start: r.period, observation_id: value!.id, op: "insert", sender_id: actor.personId, refusal: "imported", history_mark: 0, value_count: 1, value_created_at: value!.created_at }).select("id").single();
     if (recording.error || !recording.data) fail(recording.error);
     const held = await db().rpc("hold_period_for_range", { p_metric: metric.id, p_period: r.period, p_recording: recording.data.id, p_hold: { approval_for: UNKNOWN_SENDER, note: null } });
     const mark = await db().rpc("range_value_mark", { p_metric: metric.id, p_period: r.period });
@@ -75,7 +84,7 @@ export async function writeDecision(actor: Actor, r: Of<"decision">, metric: Mad
   if (!metric) return void tally.unknownReferences++;
   const by = cleanLine(r.by, 80) || undefined;
   try {
-    await insertSealed("actions", actor.workspaceId, [{ metric_id: metric.id, period_start: r.period, asker_id: actor.personId, assignee_id: actor.personId, question: importedDecisionText(by), kind: "task", purpose: "approval", status: "closed", created_at: r.at, updated_at: r.at }]);
+    await insertSealed("actions", actor.workspaceId, [{ metric_id: metric.id, period_start: r.period, asker_id: actor.personId, assignee_id: actor.personId, question: importedDecisionText(by, r.outcome), kind: "task", purpose: "approval", status: "closed", created_at: r.at, updated_at: r.at }]);
   } catch (e) {
     console.error("An imported decision could not be kept:", e instanceof Error ? e.message : e);
     tally.decisionsLeftOut++;
@@ -97,8 +106,8 @@ export class Held {
 
   approval(r: Of<"approval">, tally: AfterTally): void {
     const key = `${r.metric}:${r.period}`;
-    if (this.approvals.has(key)) tally.approvalsLeftOut++;
-    else this.approvals.set(key, r);
+    // One hold per period; of two, the one that leaves the value out wins.
+    if (!this.approvals.has(key) || r.leftOut) this.approvals.set(key, r);
   }
 
   async snapshot(r: Of<"snapshot">, tally: AfterTally, budget = MAX_HELD_FIGURES): Promise<void> {

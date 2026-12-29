@@ -167,7 +167,7 @@ export type ImportCounts = Partial<Record<"groups" | "themes" | "looks" | "peopl
   notesLeftOut?: number; locksLeftOut?: number; alertsLeftOut?: number; contactsLeftOut?: number;
   /** Open Approvals (their value waits again), decided Approvals and Snapshots brought in, and those a rule left out. */
   approvals?: number; decisions?: number; snapshots?: number;
-  approvalsLeftOut?: number; decisionsLeftOut?: number; snapshotsLeftOut?: number;
+  approvalsLeftOut?: number; decisionsLeftOut?: number; snapshotsLeftOut?: number; valuesKeptOut?: number; figuresLeftOut?: number;
   /** Records that named something the file never lists: dropped, never guessed. */
   unknownReferences?: number;
 };

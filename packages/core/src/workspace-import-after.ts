@@ -22,14 +22,14 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 
 type Of<K extends string> = Extract<WorkspaceExportRecord, { kind: K }>;
 /** What was written of each kind, and what was dropped: counts only. */
-export type AfterTally = { notes: number; locks: number; alerts: number; contacts: number; notesLeftOut: number; locksLeftOut: number; alertsLeftOut: number; contactsLeftOut: number; approvals: number; decisions: number; snapshots: number; approvalsLeftOut: number; decisionsLeftOut: number; snapshotsLeftOut: number; unknownReferences: number };
+export type AfterTally = { notes: number; locks: number; alerts: number; contacts: number; notesLeftOut: number; locksLeftOut: number; alertsLeftOut: number; contactsLeftOut: number; approvals: number; decisions: number; snapshots: number; approvalsLeftOut: number; decisionsLeftOut: number; snapshotsLeftOut: number; valuesKeptOut: number; figuresLeftOut: number; unknownReferences: number };
 /**
  *
  */
 export /**
  *
  */
-const emptyTally = (): AfterTally => ({ notes: 0, locks: 0, alerts: 0, contacts: 0, notesLeftOut: 0, locksLeftOut: 0, alertsLeftOut: 0, contactsLeftOut: 0, approvals: 0, decisions: 0, snapshots: 0, approvalsLeftOut: 0, decisionsLeftOut: 0, snapshotsLeftOut: 0, unknownReferences: 0 });
+const emptyTally = (): AfterTally => ({ notes: 0, locks: 0, alerts: 0, contacts: 0, notesLeftOut: 0, locksLeftOut: 0, alertsLeftOut: 0, contactsLeftOut: 0, approvals: 0, decisions: 0, snapshots: 0, approvalsLeftOut: 0, decisionsLeftOut: 0, snapshotsLeftOut: 0, valuesKeptOut: 0, figuresLeftOut: 0, unknownReferences: 0 });
 
 /** Who a record is about, as plain text: control characters out, cut short. */
 const nameOf = (by: string | undefined): string => (by ?? "").replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80) || "a former member";
