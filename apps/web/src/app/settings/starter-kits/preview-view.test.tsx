@@ -164,7 +164,7 @@ describe("who a Pack is from", () => {
   it("draws Ziffr's mark in place of the file's logo, with one line, for what the server proved to be Ziffr's", () => {
     const signed = shows("ziffr/saas", "Ziffr", { source: "marketplace" });
     expect(signed).toMatchObject({ mark: true, logo: false });
-    expect(signed.text).toContain("From Ziffr, through the Marketplace.");
+    expect(signed.text).toContain("Published through the Marketplace as @ziffr. Checked by program.");
     expect(signed.text).not.toContain(SIGNATURE);
     expect(signed.text).not.toContain("checked automatically");
     const bundled = shows("ziffr/saas", "Ziffr", { source: "included" });
@@ -184,7 +184,7 @@ describe("who a Pack is from", () => {
   it("keeps another publisher's logo and the full words", () => {
     const other = shows("northwind/saas", "Northwind", { source: "marketplace" });
     expect(other).toMatchObject({ mark: false, logo: true });
-    expect(other.text).toContain("Published directly by @northwind and checked automatically.");
+    expect(other.text).toContain("Published through the Marketplace as @northwind. Checked by program. No person reviewed it.");
     expect(other.text).not.toContain(SIGNATURE);
   });
 });

@@ -25,8 +25,9 @@ import type { ExportOptions } from "@ziffr/core/pack-export";
 import { ExportPack } from "./export";
 import type { PackDraftSummary } from "@ziffr/core/pack-drafts";
 import type { PackCard } from "@ziffr/core/pack-after-card";
-import { InstalledRow, type ShownPack } from "./installed";
-import { Solutions } from "./solutions";
+import type { ShownPack } from "./installed";
+import { InstalledCard, SolutionCard } from "./installed-card";
+import { KIT_GRID } from "./card-shape";
 import type { InstalledSolution } from "@ziffr/core/solutions";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
@@ -37,6 +38,7 @@ export type PacksView = "find" | "favourites" | "installed" | "made";
 const TAB = "h-11 flex-none px-3 text-base data-active:font-semibold";
 
 type Props = {
+  /** The Pack Tag a kit's page led here with. */ tag?: string;
   /** Set while the connection is off, for those who install; `admin`: the viewer runs the Installation. */
   off?: { admin: boolean } | null;
   /** Kit Solutions installed from or into this Workspace, for Owners and Admins. */ solutions?: InstalledSolution[];
@@ -44,16 +46,15 @@ type Props = {
   /** The viewer's Starter Kit Drafts (spec 0073); null while they have none to have. */ drafts?: PackDraftSummary[] | null;
   authorName?: string; offers?: OfferedItem[]; included?: IncludedPackCard[];
   /** The Marketplace's newest list; null while the connection is off. */ marketplace?: FoundPacks | null;
-  updates?: { installId: number; version: string }[]; reports?: { installId: number; address: string }[]; withdrawn?: { installId: number; reason: string }[];
+  updates?: { installId: number; version: string }[]; withdrawn?: { installId: number; reason: string }[];
   demo: boolean; guest: boolean; viewer: string; numberStyle: NumberStyle;
-  /** The viewer's own Practice Workspace (spec 0063). */ practice?: boolean;
   /** The ways after a Starter Kit's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[];
   /** The view the address asks for; one the viewer does not have opens the first. */ view?: string;
   /** The viewer's own Favourite Starter Kits (pack ids); null where they may have none. */ favourites?: string[] | null;
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ off = null, installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], reports = [], withdrawn = [], demo, guest, viewer, numberStyle, practice = false, after = [], view, solutions = [], favourites = null }: Props) {
+export function PacksScreen({ off = null, installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag }: Props) {
   const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
@@ -87,11 +88,14 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
   // Kits this Workspace's viewer made: what one of their drafts was published as.
   const ours = new Set((drafts ?? []).flatMap((d) => (d.publish ? [d.publish.id] : [])));
   const installedKits = withOfferedSystems(installed.map((p) => ({ ...p.about, id: p.packId, name: p.name, installed: true, ours: ours.has(p.packId), pack: p })));
+  // A card takes a listing's picture only for a kit Ziffr itself got from the Marketplace, never for a file that names
+  // a listed kit's id.
+  const listingOf = (p: ShownPack) => (p.source === "marketplace" && marketplace?.reachable ? marketplace.packs.find((l) => l.id === p.packId) : undefined);
   const rows = (kits: typeof installedKits, label: string) => kits.length > 0 && (
-    <ul aria-label={label} className="space-y-3">
+    <ul aria-label={label} className={KIT_GRID}>
       {kits.map(({ pack: p }) => (
-        <InstalledRow key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} includedUpdate={newer(p)} marketplaceUpdates={offered(p)}
-          withdrawn={gone(p)} report={reports.find((r) => r.installId === p.id)?.address ?? null} viewer={viewer} practice={practice} heart={heart(p.packId, p.name)} />
+        <InstalledCard key={p.id} pack={p} manages={manages} card={after.find((c) => c.installId === p.id) ?? null} update={Boolean(newer(p) || offered(p).length)}
+          withdrawn={gone(p) !== null} listing={listingOf(p)} heart={heart(p.packId, p.name)} />
       ))}
     </ul>
   );
@@ -99,7 +103,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
   const installedView = (
     <div className="space-y-8">
       {manages && <Offers offers={offers} />}
-      <Solutions solutions={solutions} />
+      {solutions.length > 0 && <ul aria-label="Starter Kits of several Workspaces" className={KIT_GRID}>{solutions.map((s) => <SolutionCard key={s.id} solution={s} />)}</ul>}
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Starter Kits.</p>
         : !installed.length ? !solutions.length && <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under All, or use Import from file." : ""}</p>
           : (
@@ -126,7 +130,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
     );
   };
   const listing = (tab: "all" | "favourites") => marketplace && (
-    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} viewer={viewer} numberStyle={numberStyle} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
+    <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} updatable={installed.filter((p) => offered(p).length).map((p) => p.packId)} initialTag={tag} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
       unlisted={tab === "favourites" ? (listed) => rows(sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !listed.has(k.id)), filter), sort), "Installed Favourites") : undefined} />
   );
   // A Member has Favourites of what is installed only: they find no kits.
