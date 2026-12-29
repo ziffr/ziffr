@@ -50,9 +50,9 @@ const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigge
 const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
-const URL_RUN = /https?:\/\/[^\s"'`?#{}]*/gi;
-// A Settings value named for Ziffr's address with a host written into it.
-const ADDRESS_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
+const URL_RUN = /https?:[\\/]{2}[^\s"'`?#{}]*/gi;
+// A Settings value named for Ziffr's address.
+const ADDRESS_NAME = /^ziffr(?:base)?(?:url|address)$/i;
 // ziffr.net, or the unfilled placeholder of Ziffr's own automation templates, which names no one.
 const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$|^replace-with-your-ziffr-address$/i.test(host);
 const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
@@ -61,17 +61,23 @@ const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings val
 const API_RESOURCES = new Set(("actions alerts analyses assistant away dashboards deck-mails decks exports feed feed-proposals feed-templates feeds find groups heads-ups hierarchies idempotency installation " +
   "invitations join-requests kit-offers metric-changes metric-matches metrics observations openapi.json people promotions schedule setups share-proposals shares snapshots tags templates themes totals usage values view-designs view-links workflow-templates workflows workspace workspaces").split(" "));
 
-/** Whether a text calls Ziffr's API on a written host that is not ziffr.net. Linear in the text, which is untrusted:
- * one pass cuts out the addresses, and each is then read with string functions. */
+/** A written address read the way the call reads it (user@host, backslashes, encoded letters); null when it is none,
+ * as with a place left to fill in. */
+function parsed(address: string): URL | null {
+  try {
+    return new URL(address);
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a text calls Ziffr's API on a written host that is not ziffr.net. The text is untrusted: one pass cuts out
+ * the addresses, and each is then parsed. */
 function callsOwnZiffr(text: string): boolean {
   return [...text.matchAll(URL_RUN)].some(([run]) => {
-    const rest = run.slice(run.indexOf("//") + 2);
-    const slash = rest.indexOf("/");
-    if (slash < 0) return false;
-    const authority = rest.slice(0, slash);
-    const host = authority.slice(authority.lastIndexOf("@") + 1).split(":")[0];
-    if (!host || /[\\<>]/.test(host) || isZiffrNet(host)) return false;
-    const path = rest.slice(slash).toLowerCase();
+    const url = parsed(run);
+    if (!url || isZiffrNet(url.hostname)) return false;
+    const path = url.pathname.toLowerCase();
     for (let at = path.indexOf("/api/v1"); at >= 0; at = path.indexOf("/api/v1", at + 1)) {
       const after = path.slice(at + "/api/v1".length, at + "/api/v1".length + 40);
       if (/[\w.-]/.test(after.charAt(0))) continue;
@@ -80,6 +86,24 @@ function callsOwnZiffr(text: string): boolean {
     }
     return false;
   });
+}
+
+/** Whether a node holds a Ziffr address setting with a host written into it, in whatever order its fields come. */
+function holdsOwnAddress(node: unknown): boolean {
+  const foreign = (value: unknown) => {
+    const url = typeof value === "string" ? parsed(value.replace(/^=/, "").trim()) : null;
+    return !!url && /^https?:$/.test(url.protocol) && !isZiffrNet(url.hostname);
+  };
+  let found = false;
+  JSON.stringify(node, (_, value: unknown) => {
+    if (value && typeof value === "object" && !Array.isArray(value)) {
+      const o = value as Record<string, unknown>;
+      const pair = typeof o.name === "string" && ADDRESS_NAME.test(o.name);
+      found ||= Object.entries(o).some(([k, v]) => ((pair && PAIR_VALUE.test(k)) || ADDRESS_NAME.test(k)) && foreign(v));
+    }
+    return value;
+  });
+  return found;
 }
 
 /** What Ziffr's own automation templates write in a field named like a secret, matched whole and never as a pattern:
@@ -162,10 +186,7 @@ function checkFlow(file: string, text: string, add: Add) {
     if (callsOwnZiffr(value)) add(file, OWN_ADDRESS, path, line(path));
   });
   // The same address left in a Settings value, which a call then reads it from.
-  for (const node of flow.nodes) {
-    const pairs = JSON.stringify(node).matchAll(ADDRESS_SETTING);
-    if ([...pairs].some((m) => !isZiffrNet(m[1]))) add(file, OWN_ADDRESS, "nodes");
-  }
+  if (flow.nodes.some(holdsOwnAddress)) add(file, OWN_ADDRESS, "nodes");
   scan(file, flow, parsed.lines, () => "flow", add);
 }
 

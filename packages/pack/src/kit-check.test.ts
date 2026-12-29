@@ -136,6 +136,23 @@ describe("the kit check", () => {
     expect(refused({ url })).toContain("webhook address");
   });
 
+  it.each([
+    "https://ziffr.acme.dev/api/v1/values",
+    "https://a.ziffr.net:x@ziffr.acme.dev/api/v1/values",
+    "https://ziffr.acme.dev\\@a.ziffr.net/api/v1/values",
+  ])("reads the host an address really calls: %s", (url) => {
+    expect(refused({ url })).toContain("Ziffr address written into it");
+  });
+
+  it.each([
+    { name: "ziffrUrl", value: "https://ziffr.acme.dev" },
+    { value: "https://ziffr.acme.dev", type: "string", name: "ziffrUrl" },
+    { name: "ziffrUrl", value: "https://a.ziffr.net:x@ziffr.acme.dev" },
+    { stringValue: "=https://ziffr.acme.dev", name: "ziffrBaseUrl" },
+  ])("refuses a Ziffr address left in a setting, whatever the field order: %o", (pair) => {
+    expect(refused({ assignments: { assignments: [pair] } })).toContain("Ziffr address written into it");
+  });
+
   it("finds an IP address at the end of a sentence", () => {
     expect(said(checkKit({ ...good, "guide.md": "Our server is 10.1.2.3." }))).toContain("IP address");
   });
