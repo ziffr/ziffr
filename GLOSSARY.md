@@ -885,7 +885,7 @@ What an Installation talks to, such as its mail server, set by an Installation A
 _Avoid_: Admin settings, system settings, global config
 
 **Update Notice**:
-What tells the people of a self-hosted Installation that a newer release of Ziffr is out: an **Update available** entry at the bottom of the menu that stays until the Installation is updated. An Installation Admin reads the command that updates it; everyone else is asked to ask their administrator. Ziffr asks GitHub for the newest release at most once a day and sends nothing but that request. Hosted Ziffr shows none, and the Installation Setting **Look for newer releases** switches it off.
+What tells the people of a self-hosted Installation that a newer release of Ziffr is out: an **Update available** entry at the bottom of the menu that stays until the Installation is updated. An Installation Admin reads the command that updates it; everyone else is asked to ask their administrator. Ziffr asks GitHub for the newest release at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. Hosted Ziffr shows none, and the Installation Setting **Check for updates** switches it off.
 _Avoid_: Update popup, upgrade banner, update alert, auto-update
 
 **Admin Address**:

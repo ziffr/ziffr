@@ -433,7 +433,7 @@ test("remove needs a typed yes, deletes this stack only, and takes its entries o
     }
     assert.ok(existsSync(join(s.dir, "compose.yml")));
     writeFileSync(join(s.dir, "mine.txt"), "keep");
-    const r = s.type([["Delete all of it? " + YESNO, "yes"], ["from Claude Code too? " + YESNO, "yes"]], {}, ["remove"]);
+    const r = s.type([["Delete the stack? " + YESNO, "yes"], ["from Claude Code too? " + YESNO, "yes"]], {}, ["remove"]);
     assert.equal(r.status, 0, r.stdout);
     assert.match(r.stdout, /✓ Stack helper settings for this stack removed[\s\S]*✓ Containers and data removed[\s\S]*✓ Removed from Claude Code[\s\S]*Files of your own are left in/);
     assert.match(s.logged(), /^down$/m);
@@ -469,7 +469,7 @@ const installed = (s, env = {}) => {
   const r = s.run({ ZIFFR_DEV_ASSISTANT: "yes", ...env });
   assert.equal(r.status, 0, r.stderr);
 };
-const DELETE = ["Delete all of it? " + YESNO, "yes"];
+const DELETE = ["Delete the stack? " + YESNO, "yes"];
 const CLAUDE_TOO = ["from Claude Code too? " + YESNO, "yes"];
 const targets = (s) => Object.keys(JSON.parse(readFileSync(join(s.helper, "settings.json"), "utf8")).targets);
 
@@ -524,6 +524,30 @@ test("remove keeps saved automations and names them and the backups", () => {
     assert.deepEqual(readdirSync(join(s.dir, "automations")), ["mine.json"]);
   } finally {
     s.done();
+  }
+});
+
+test("remove asks about the backups by name, keeps them unless yes, and clears what a cut-off update left", () => {
+  for (const answer of ["no", "yes"]) {
+    const s = stack();
+    try {
+      installed(s);
+      mkdirSync(join(s.dir, "backups", "2026-01-01-000000"), { recursive: true });
+      for (const name of [".update.lock", ".update.AbC123"]) mkdirSync(join(s.dir, name));
+      writeFileSync(join(s.dir, ".update.lock", "pid"), "1");
+      writeFileSync(join(s.dir, ".update-in-progress"), "1.0.0");
+      const r = s.type([DELETE, ["Delete these backups too? " + YESNO, answer]], {}, ["remove"]);
+      assert.equal(r.status, 0, r.stdout);
+      assert.match(r.stdout, /with your data and keys, are in:\r?\n {4}~\/dir\/backups/);
+      if (answer === "yes") assert.equal(existsSync(s.dir), false);
+      else {
+        assert.match(r.stdout, /Backups with your data and keys are kept in:\r?\n {4}~\/dir\/backups/);
+        assert.doesNotMatch(r.stdout, /Files of your own/);
+        assert.deepEqual(readdirSync(s.dir), ["backups"]);
+      }
+    } finally {
+      s.done();
+    }
   }
 });
 

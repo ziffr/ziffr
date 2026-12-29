@@ -9,7 +9,7 @@ const server = { ZIFFR_VERSION: "0.54.0" };
 
 beforeEach(() => {
   forgetLatestRelease();
-  vi.spyOn(settings, "settingsInEffect").mockResolvedValue({});
+  vi.spyOn(settings, "settingsInEffectStrict").mockResolvedValue({});
   vi.spyOn(admins, "isInstallationAdmin").mockImplementation(async (a) => a.personId === "admin");
 });
 afterEach(() => vi.restoreAllMocks());
@@ -66,7 +66,14 @@ describe("updateNotice", () => {
     const ask = answer(tag("0.55.0"));
     expect(await updateNotice({ personId: "admin" }, { ...server, ZIFFR_CLOUD_KEY: "k".repeat(40) }, ask)).toBeNull();
     expect(await updateNotice({ personId: "admin" }, { ZIFFR_VERSION: "main-abc123" }, ask)).toBeNull();
-    vi.spyOn(settings, "settingsInEffect").mockResolvedValue({ ZIFFR_UPDATE_CHECK: "false" });
+    vi.spyOn(settings, "settingsInEffectStrict").mockResolvedValue({ ZIFFR_UPDATE_CHECK: "false" });
+    expect(await updateNotice({ personId: "admin" }, server, ask)).toBeNull();
+    expect(ask).not.toHaveBeenCalled();
+  });
+
+  it("does not ask GitHub when the switch cannot be read", async () => {
+    vi.spyOn(settings, "settingsInEffectStrict").mockRejectedValue(new Error("The Installation Settings could not be read."));
+    const ask = answer(tag("0.55.0"));
     expect(await updateNotice({ personId: "admin" }, server, ask)).toBeNull();
     expect(ask).not.toHaveBeenCalled();
   });

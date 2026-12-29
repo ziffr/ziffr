@@ -61,7 +61,7 @@ In the browser you then sign in to Ziffr, become the administrator at `/installa
 
 So that you can make, try and publish Starter Kits, the stack has two things switched on that another installation has not: Starter Kit drafts and the Marketplace connection, so **your server talks to `marketplace.ziffr.net`** (what it sends: [Starter Kits](../docs/user-guide/23-starter-kits.md#from-the-marketplace)). It also gets Ziffr's public Marketplace Keys, which are not a secret. A run of `sh dev-stack.sh` adds what the settings file (in the stack's folder) does not name yet, also to an existing stack, and keeps what it does. To switch the Marketplace off, use **Installation settings → Marketplace**, or set `ZIFFR_MARKETPLACE=off` in that file; for drafts set `ZIFFR_PACK_DRAFTS=0`. Then run `sh dev-stack.sh` again.
 
-To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted (all data), needs a typed `yes`, and then removes the containers, the volumes, the folder, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
+To delete the stack, run `sh dev-stack.sh remove`. It says what will be deleted, needs a typed `yes`, and then removes the containers, the volumes, the folder's set-up files, this stack's entry in the stack helper settings and, after a second `yes`, this stack's user-scope entries in Claude Code. The backups made before an update (`backups` in the folder, with your data and keys) are deleted only on a `yes` of their own. Files of your own in the folder stay, and so does the `automations` folder in it when it is not empty (it may hold the only copy of your work) and the stack helper's backups in `~/.ziffr-stack-helper/backups/dev`. It removes only a folder that `dev-stack.sh` set up, and stops if its `compose.yml` is missing. If it is stopped half way, run it again.
 
 ## What runs
 
@@ -363,7 +363,7 @@ To switch it off, remove `automation` from `COMPOSE_PROFILES`, then run `docker 
 
 ## Upgrading
 
-**Update available.** A signed-in person sees this entry in the menu once a newer release is out, and an Installation Admin finds the command there. The server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day and sends nothing but the request; `ZIFFR_UPDATE_CHECK=false` switches it off.
+**Update available.** A signed-in person sees this entry in the menu once a newer release is out, and an Installation Admin finds the command there. The server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. **Check for updates** in Installation settings, or `ZIFFR_UPDATE_CHECK=false`, switches it off.
 
 **A developer stack** is updated by running its one command again: `curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/dev-stack.sh && sh dev-stack.sh`. It backs up into the `backups` folder first (with `update.sh`), keeps your data, and never moves a stack back to an older release.
 

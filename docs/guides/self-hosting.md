@@ -635,7 +635,7 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 
 | Setting | On the page | Example or choices | What it does |
 | --- | --- | --- | --- |
-| `ZIFFR_UPDATE_CHECK` | Check for updates | `true`, `false` | On unless you switch it off. Only the request to github.com leaves this server: no name, address, version or number. |
+| `ZIFFR_UPDATE_CHECK` | Check for updates | `true`, `false` | On unless you switch it off. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. |
 
 **Demo**
 
@@ -909,7 +909,7 @@ These variables are read by the Docker files, the installer and the scheduler ra
 
 <!-- current-release -->
 
-**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr also tells you itself: at most once a day the server asks `https://github.com/ziffr/ziffr/releases/latest`, sends nothing but the request, and shows **Update available** in the menu when a newer release is out ([Updates](../user-guide/29-installation-settings.md#updates)). Switch it off with the Installation Setting **Look for newer releases** or `ZIFFR_UPDATE_CHECK=false`, which also silences the notice of the scripts in a developer stack and at the end of `install.sh`. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
+**Hear about releases.** Watch the repository on GitHub (**Watch**, then **Custom**, then **Releases**) or subscribe to `https://github.com/ziffr/ziffr/releases.atom`. Ziffr also tells you itself: at most once a day the server asks `https://github.com/ziffr/ziffr/releases/latest`, and shows **Update available** in the menu when a newer release is out ([Updates](../user-guide/29-installation-settings.md#updates)). GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. Switch it off with the Installation Setting **Check for updates** or `ZIFFR_UPDATE_CHECK=false`, which also silences the notice of the scripts in a developer stack and at the end of `install.sh`. A script or monitor of your own can read the newest release from `https://docs.ziffr.net/version.json` (the number, its day and the link to its notes; nothing else).
 
 **Upgrade with Docker:** run `sh update.sh` in the folder of `compose.yml`; it backs up first. `docker compose pull` alone does not update Ziffr, because `compose.yml` names the version and changes between releases. How to get the script and what it does: [docker/README.md](../../docker/README.md#upgrading).
 

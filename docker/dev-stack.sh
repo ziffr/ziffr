@@ -8,7 +8,7 @@
 #   sh dev-stack.sh ziffr.example.com n8n.example.com  the same on a server of your own, with https
 #   sh dev-stack.sh finish                             do what was skipped, and connect the Workspace to the helper
 #   sh dev-stack.sh automations FOLDER...              load the automations (*.json) of folders of your own
-#   sh dev-stack.sh remove                             delete this stack and all its data, after a typed yes
+#   sh dev-stack.sh remove                             delete this stack and its data, after a typed yes (backups apart)
 #
 # The password is never stored: only its bcrypt hash goes into the settings file (ZIFFR_AUTOMATION_OWNER_PASSWORD_HASH).
 # The key goes into the stack helper's own settings file (mode 600, outside any repository) and nowhere else. What Docker
@@ -535,7 +535,7 @@ make_key() {
 # --- Remove ------------------------------------------------------------------------------------------------------------
 
 # The files this script and the installer put into the folder. Anything else there is the person's own and stays.
-own_files=".env .env.new compose.yml compose.yml.download compose.yml.previous update.sh .update.lock compose.override.yml install.sh stack-helper stack-helper.mjs setup.log setup-answers setup-answers.new assistant-settings.json .status .err"
+own_files=".env.new compose.yml compose.yml.download compose.yml.previous compose.yml.update-new update.sh .update-in-progress compose.override.yml install.sh stack-helper stack-helper.mjs setup.log setup-answers setup-answers.new assistant-settings.json .status .err"
 
 # Takes this stack's target out of the stack helper's settings, with a job of dev-stack.mjs in the running app, or in a
 # container of its image when the stack is not running.
@@ -572,12 +572,17 @@ down_stack() {
   docker compose "$@" down -v --remove-orphans
 }
 remove_stack() {
-  interactive || fail "Removing deletes all data and needs a typed yes. Run it at a terminal."
-  lines "" "This deletes this developer stack and all its data: every" "number, every automation and every saved login. It cannot be" \
-    "undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings"
+  interactive || fail "Removing deletes the stack's data and needs a typed yes. Run it at a terminal."
+  lines "" "This deletes this developer stack and its data: every number," "every automation and every saved login. It cannot be undone." "  Containers and volumes of \"$(setting COMPOSE_PROJECT_NAME)\"" "  The folder: $(tilde "$dir")" "  Its entry in the stack helper's settings"
   [ -z "$(ls -A "$work" 2> /dev/null)" ] || lines "Automations saved as files in its automations folder are kept."
   lines ""
-  yes_no "Delete all of it?" || stopped
+  yes_no "Delete the stack?" || stopped
+  # update.sh's backups hold the database and the keys, so they go only on their own yes.
+  drop_backups=""
+  if [ -d "$dir/backups" ]; then
+    lines "" "Backups of this stack, with your data and keys, are in:" "    $(tilde "$dir/backups")"
+    if yes_no "Delete these backups too?"; then drop_backups=1; fi
+  fi
   entries=""
   if command -v claude > /dev/null 2>&1; then
     ! claude_mine ziffr-dev "$url/mcp" || entries="$entries ziffr-dev"
@@ -607,12 +612,19 @@ remove_stack() {
   # Not to be cut in two: without .env a later "remove" would no longer know this folder.
   trap '' INT TERM
   for f in $own_files; do rm -f "$dir/$f"; done
+  # What update.sh leaves when it is cut off: folders.
+  rm -rf "$dir/.update.lock"
+  for f in "$dir"/.update.??????; do [ ! -d "$f" ] || rm -rf "$f"; done
+  [ -z "$drop_backups" ] || rm -rf "$dir/backups"
+  # Last: without it a later "remove" would not know this folder.
+  rm -f "$dir/.env"
   # Only an empty one goes: what is in it may be the only copy of the person's work.
   rmdir "$work" 2> /dev/null || true
   if rmdir "$dir" 2> /dev/null; then done_line "Folder removed"
   else
     [ ! -d "$work" ] || lines "  Your automations are kept in:" "    $(tilde "$work")"
-    [ -z "$(ls -A "$dir" | grep -vx automations)" ] || lines "  Files of your own are left in:" "    $(tilde "$dir")"
+    [ ! -d "$dir/backups" ] || lines "  Backups with your data and keys are kept in:" "    $(tilde "$dir/backups")"
+    [ -z "$(ls -A "$dir" | grep -vxE 'automations|backups')" ] || lines "  Files of your own are left in:" "    $(tilde "$dir")"
   fi
   [ ! -d "$helper_home/backups/$target" ] || lines "  Backups the stack helper made are kept in:" "    $(tilde "$helper_home/backups/$target")"
   lines "" "Removed."
@@ -1062,6 +1074,6 @@ if [ -n "$connected" ]; then
   lines "" "Try saying to Claude:" "  \"Which ready-made automations are there, and which one fits" "  our CRM?\""
 fi
 lines "" "Later:" "  sh dev-stack.sh          start again" "  sh dev-stack.sh finish   redo anything you skipped" \
-  "  sh dev-stack.sh remove   delete it all"
+  "  sh dev-stack.sh remove   delete the stack"
 [ "$command" != start ] || update_notice
 rule "$heavy"

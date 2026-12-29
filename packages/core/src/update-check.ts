@@ -1,9 +1,10 @@
 // The update notice of a self-hosted Installation (GLOSSARY: Update Notice, Installation, Installation Settings). The server
-// asks GitHub for the newest released Ziffr at most once a day and sends nothing but that request. Never on hosted Ziffr, never
+// asks GitHub for the newest released Ziffr at most once a day. GitHub sees this server's
+// IP address, as with any request; no Ziffr address, version or data is sent. Never on hosted Ziffr, never
 // on a build that is not a release, and not at all where the Installation Setting ZIFFR_UPDATE_CHECK says "false". A failure is silent.
 import { hostedByCloud } from "./installation-days";
 import { isInstallationAdmin, type InstallationActor } from "./installation-admins";
-import { settingsInEffect } from "./settings-in-effect";
+import { settingsInEffectStrict } from "./settings-in-effect";
 
 /** The one address contacted. It answers with a redirect to the newest release's page, whose address ends in its version. */
 export const LATEST_RELEASE_URL = "https://github.com/ziffr/ziffr/releases/latest";
@@ -79,7 +80,8 @@ export async function availableUpdate(env: Record<string, string | undefined> = 
   const running = env.ZIFFR_VERSION?.trim();
   if (!running || !VERSION.test(running)) return null;
   try {
-    if (hostedByCloud(env) || !updateCheckChosenOn(await settingsInEffect())) return null;
+    // Strict: when the switch cannot be read it may be off, so GitHub is not asked.
+    if (hostedByCloud(env) || !updateCheckChosenOn(await settingsInEffectStrict(env))) return null;
   } catch {
     return null;
   }

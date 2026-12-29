@@ -272,9 +272,9 @@ When a newer Ziffr is out, everyone who is signed in sees **Update available** a
 - Everyone else is asked to ask their administrator.
 - It never shows on View Links, on signed-out pages, in the demo or while presenting.
 
-To find out, the server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. Nothing is sent but the request itself: no address of your Installation, no version and no data. If GitHub cannot be reached, nothing is shown.
+To find out, the server asks `https://github.com/ziffr/ziffr/releases/latest` at most once a day. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. If GitHub cannot be reached, nothing is shown.
 
-It is on unless you set **Updates**, **Look for newer releases** to **Never** (or the server variable `ZIFFR_UPDATE_CHECK=false`). Hosted ziffr.net has neither the notice nor the setting.
+It is on unless you set **Updates**, **Check for updates** to **Never** (or the server variable `ZIFFR_UPDATE_CHECK=false`). Hosted ziffr.net has neither the notice nor the setting.
 
 ## Marketplace
 

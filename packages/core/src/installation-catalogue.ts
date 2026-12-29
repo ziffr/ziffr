@@ -36,7 +36,7 @@ export const SETTINGS_SECTIONS: SettingsSection[] = [
   { id: "analyze", title: "Analyze", purpose: "Which layout of the Analyze screen people see. Off until you choose the new one: every Installation shows the layout it had before, and nothing else about Analyze changes.", ready: true },
   { id: "ask_ziffr", title: "Ask Ziffr", purpose: "Whether Workspaces may ask Ziffr open questions in their chat apps with their own Model Key. On unless you switch it off here: the one switch for the whole Installation, for when a provider or a bill goes wrong. Each Workspace still has its own key, its own on and off and its own daily limits.", ready: true },
   { id: "exports", title: "Scheduled Exports", purpose: "Limits for Scheduled Exports, the files a Workspace writes on a schedule: whether they may be pushed to a team's own storage, how long they are kept and how large one file may be.", ready: true },
-  { id: "updates", title: "Updates", purpose: "Once a day this server asks GitHub which Ziffr release is the newest (https://github.com/ziffr/ziffr/releases/latest) and sends nothing but that request. When a newer one exists, signed-in people see Update available in the menu; an Installation Admin also sees how to update.", ready: true },
+  { id: "updates", title: "Updates", purpose: "Once a day this server asks GitHub which Ziffr release is the newest (https://github.com/ziffr/ziffr/releases/latest). GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent. When a newer one exists, signed-in people see Update available in the menu; an Installation Admin also sees how to update.", ready: true },
   { id: "demo", title: "Demo", purpose: "Whether the login page offers the demo: a made-up company anyone can look around without an account, where nothing is saved unless a demo-only Ziffr lets visitors try the everyday work.", ready: true },
 ];
 
@@ -141,7 +141,7 @@ export const INSTALLATION_SETTINGS: SettingDefinition[] = [
   { name: "ZIFFR_ANALYZE_LAYOUT", section: "analyze", label: "New Analyze layout", secret: false, choices: [{ value: "new", label: "New layout" }, { value: "old", label: "Usual layout" }],
     help: "Meant for trying: the answer looks like the widget it becomes, you finish a sentence at the bottom, and answers stack as a timeline. Empty: the usual layout." },
   { name: "ZIFFR_UPDATE_CHECK", section: "updates", label: "Check for updates", secret: false, choices: [{ value: "true", label: "Once a day" }, { value: "false", label: "Never" }],
-    help: "On unless you switch it off. Only the request to github.com leaves this server: no name, address, version or number." },
+    help: "On unless you switch it off. GitHub sees this server's IP address, as with any request; no Ziffr address, version or data is sent." },
   { name: "ZIFFR_ASK_ZIFFR", section: "ask_ziffr", label: "Ask Ziffr", secret: false, choices: [{ value: "true", label: "On" }, { value: "false", label: "Off for the whole Installation" }],
     help: "Off: no Workspace gets an answer to an open question, whatever its key and plan; the chat apps give the usual reply instead. Nothing is deleted, and Workspaces keep their keys and limits. Empty: on." },
   { name: "ZIFFR_DEMO", section: "demo", label: "Offer the demo", secret: false, choices: [{ value: "1", label: "Offered on the login page" }, { value: "0", label: "Not offered" }],
