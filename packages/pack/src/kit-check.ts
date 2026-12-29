@@ -52,7 +52,7 @@ const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
 const URL_RUN = /https?:\/\/[^\s"'`?#{}]*/gi;
 // A Settings value named for Ziffr's address with a host written into it.
-const ZIFFR_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
+const ADDRESS_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
 const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$/i.test(host);
 const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
 
@@ -138,7 +138,7 @@ function checkFlow(file: string, text: string, add: Add) {
   });
   // The same address left in a Settings value, which a call then reads it from.
   for (const node of flow.nodes) {
-    const pairs = JSON.stringify(node).matchAll(ZIFFR_SETTING);
+    const pairs = JSON.stringify(node).matchAll(ADDRESS_SETTING);
     if ([...pairs].some((m) => !isZiffrNet(m[1]))) add(file, OWN_ADDRESS, "nodes");
   }
   scan(file, flow, parsed.lines, () => "flow", add);

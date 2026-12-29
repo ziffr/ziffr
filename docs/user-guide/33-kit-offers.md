@@ -24,7 +24,7 @@ An offered file is one the Marketplace did not check, and you are asked to confi
 
 ## Flows that come with a kit
 
-A Starter Kit [from the Marketplace](23-starter-kits.md#from-the-marketplace) can bring flows too. The same report shows before you add or update it, and the accepted flows are listed with the others.
+A Starter Kit from the Marketplace can bring flows too.
 
 A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the addresses it calls, reads from and sends to. **Look at this flow before you accept it** lists what a person should check: every send to anywhere but Ziffr, a copy by mail, chat message or file, code, an answer to whoever calls the flow, a kind of step Ziffr does not know, and an address that is only decided while the flow runs (“cannot tell”). A list with nothing in it does not mean that a flow is harmless. A flow that may run code also carries a warning. Ziffr also warns of a flow that reads your n8n server's environment variables or stored secrets (they can hold passwords and keys), and says when others can start a flow through a web address, and whether that address asks for authentication. These notes are automatic and cannot catch everything: accept flows only from someone you trust, and read a flow before you switch it on. Read them before you accept: accepting the kit accepts its flows.
 

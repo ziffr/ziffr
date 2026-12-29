@@ -2,6 +2,7 @@
 // nothing leaves when it is off; searches, files and the update question carry no Workspace and no person; a file is
 // taken only with a Signed Statement about it by a trusted key that is not revoked; only the reserve key revokes;
 // answers too big or malformed are refused; and updates are asked for the whole Installation at once.
+import { createHash } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { checkMarketplaceVersions, findPacks, installFromMarketplace, installLookedAtFromMarketplace, marketplacePackToStart, installMarketplaceSolution, marketplaceReportLinks, marketplaceTransport, marketplaceUpdates, marketplaceWithdrawals, readMarketplacePack, readMarketplaceUpdate, searchMarketplace, updateFromMarketplace, MarketplaceUnavailable } from "./marketplace";
@@ -118,6 +119,24 @@ describe("the Marketplace connection", () => {
     await expect(add()).rejects.toThrow("not the one you looked at");
     await expect(add("0".repeat(64))).rejects.toThrow("not the one you looked at");
     expect(await add(mark)).toBeGreaterThan(0);
+  });
+
+  it("accepts a kit's flows only as they were shown", async () => {
+    const w = await ws(); const ann = await w.person("owner");
+    const version = (url: string) => {
+      const text = JSON.stringify({ name: "Weekly", nodes: [{ name: "Call", type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { url } }], connections: {} });
+      const file = JSON.stringify({ ...NO_THEMES, format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: createHash("sha256").update(text).digest("hex") }] });
+      answers["GET /v1/packs/ziffr/saas-metrics/versions/1.2.0"] = () => ({ status: 200, body: JSON.stringify({ ...keys.version(file), flows: [{ file: "weekly.json", text }] }) });
+    };
+    version("https://api.example.com/a");
+    const read = await readMarketplacePack(w.actor(ann), PACK_ID, "1.2.0");
+    const shown = read.flows!.map((f) => `${f.file}:${f.hash}`).join(" ");
+    const add = (flows?: string) => installFromMarketplace(w.actor(ann), PACK_ID, "1.2.0", { assistantTexts: true, flows });
+    await expect(add()).rejects.toThrow("flows are not confirmed");
+    version("https://elsewhere.example.com/b");
+    await expect(add(shown)).rejects.toThrow("flows are not confirmed");
+    version("https://api.example.com/a");
+    expect(await add(shown)).toBeGreaterThan(0);
   });
 
   it("keeps what a signed statement says was withdrawn, tells the Workspaces that installed it, and removes nothing", async () => {

@@ -2,7 +2,7 @@
 // What a Marketplace Starter Kit's page does (spec 0143; GLOSSARY: Starter Kit, Favourite Starter Kit): adds it, marks
 // it a Favourite, and shows what the Workspace already has of it with the same actions as under Installed. The browser
 // only names the kit and its version; the core checks who installs and every confirmation again.
-import { ComingFlows, type Flow } from "@/app/kit-offers/flow-list";
+import { ComingFlows, flowsMark, type Flow } from "@/app/kit-offers/flow-list";
 import { TrailName } from "@/components/page-trail";
 import { cn } from "@/lib/utils";
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
@@ -97,7 +97,7 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
           waiting={Boolean(partner && solution.terms) && !share}
           above={<>{partner && <PartnerContact partner={partner} required={Boolean(solution.terms)} checked={share} onChange={setShare} />}<ComingFlows flows={flows} /></>}
           onInstall={async (choices) => {
-            const made = unwrap(await installSolutionFromTheMarketplace(listing.id, listing.version, { ...choices, shareContact: share ? partner : undefined, flows: Boolean(flows?.length) }));
+            const made = unwrap(await installSolutionFromTheMarketplace(listing.id, listing.version, { ...choices, shareContact: share ? partner : undefined, flows: flowsMark(flows) }));
             toast.success(`${made.workspaces.length} Workspaces created`, { description: made.workspaces.map((w) => w.name).join(", ") });
             setChoosing(false);
             router.refresh();

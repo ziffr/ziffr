@@ -8,9 +8,10 @@ import { assertManages } from "./packs";
 import { checkSolutionOrPack } from "./pack";
 import type { StoredFlow } from "./kit-flow-files";
 
-/** Refuses an install or update that brings flows unless the person said yes to them, as when a Kit Offer is accepted. */
+/** Refuses an install or update that brings flows unless the person said yes to exactly these: `accepted` is each shown
+ * flow's file and hash, so that other flows fetched after the preview are not accepted with it. */
 export function assertFlowsAccepted(flows: StoredFlow[], accepted: unknown): void {
-  if (flows.length && accepted !== true) throw new Forbidden("This Starter Kit brings flows. Look at them and confirm them to add it.");
+  if (flows.length && accepted !== flows.map((f) => `${f.file}:${f.hash}`).join(" ")) throw new Forbidden("This Starter Kit's flows are not confirmed, or are not the ones you looked at. Look at them again and confirm them to add it.");
 }
 
 /** Keeps the accepted flows of the Starter Kit in `file` for the actor's Workspace, or forgets the earlier ones when the

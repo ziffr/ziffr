@@ -8,7 +8,7 @@
 // the sentence (where a moderator edited it), the pictures, the counts, the tags and "New creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's
 // own renderer. The button only asks: the core checks the file, who installs and every confirmation again. A kit that
 // sets something up is confirmed once, in the guided set-up that installs it, so this page asks it for no tick.
-import { ComingFlows, type Flow } from "@/app/kit-offers/flow-list";
+import { ComingFlows, flowsMark, type Flow } from "@/app/kit-offers/flow-list";
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -54,7 +54,7 @@ type ViewProps = {
   preview: PackPreview; listing: MarketplaceListing; installed: boolean; viewer: string; numberStyle: NumberStyle;
   /** The button: installs the Pack and says so, or goes on to the guided set-up, which installs it. Throws when that
    * fails, and the page then stays open. */
-  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact?: string; terms?: string; flows?: boolean }) => Promise<void>;
+  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact?: string; terms?: string; flows?: string }) => Promise<void>;
   /** The automation flows of the signed file, each with its report. */
   flows?: Flow[];
   /** The price and trial of the signed file. */
@@ -100,7 +100,7 @@ export function MarketplacePackView({ preview, flows, listing, installed, viewer
   const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length))) && (guided || !(partner && terms) || share);
   const press = () => start(async () => {
     try {
-      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share ? partner : undefined, terms: terms && okTerms ? terms.mark : undefined, flows: Boolean(flows?.length) });
+      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share ? partner : undefined, terms: terms && okTerms ? terms.mark : undefined, flows: flowsMark(flows) });
     } catch (e) {
       toast.error("Not added", { description: shown(e) });
     }

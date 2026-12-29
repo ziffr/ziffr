@@ -3,7 +3,7 @@
 // sentence, its first dashboard drawn with Sample Data (without one, its deck's first slides), "Use this Starter Kit", what
 // happens and what the person needs. For a Pack not installed yet it is the Pack's Preview as the Packs page shows it,
 // with the button in Install's place. A Pack with nothing to ask about is added from here, its Hierarchies made with it. The drawing holds made-up numbers only, never the Workspace's.
-import { ComingFlows } from "@/app/kit-offers/flow-list";
+import { ComingFlows, flowsMark } from "@/app/kit-offers/flow-list";
 import type { LimitHelp } from "@ziffr/core/limit-words";
 import { LimitWay } from "@/components/limit-way";
 import { useMemo, useState, useTransition } from "react";
@@ -65,7 +65,7 @@ function SetUpHierarchies({ run }: { run: () => Promise<void> }) {
 /** What has to be confirmed before a Pack not installed yet is added. */
 type AddConfirms = Pick<PackStartOptions, "assistantTexts" | "partner" | "terms" | "flows">;
 /** What was ticked, sent with the install; the server checks every one again. */
-export type AddConfirmed = { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string; flows?: boolean };
+export type AddConfirmed = { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string; flows?: string };
 
 /** The button that adds a Pack with nothing to ask about, with the confirmations the set-up would ask at "Set it up". */
 function AddToWorkspace({ confirms, blocked, label, onAdd }: { confirms: AddConfirms; blocked: boolean; label: string; onAdd: (confirmed: AddConfirmed) => Promise<void> }) {
@@ -77,7 +77,7 @@ function AddToWorkspace({ confirms, blocked, label, onAdd }: { confirms: AddConf
   const ready = !blocked && (read || !texts.length) && (terms || !confirms.terms) && (share || !(confirms.terms && confirms.partner));
   const press = () => start(async () => {
     try {
-      await onAdd({ assistantTexts: read, shareContact: share ? confirms.partner : undefined, terms: terms ? confirms.terms?.mark : undefined, flows: Boolean(confirms.flows?.length) });
+      await onAdd({ assistantTexts: read, shareContact: share ? confirms.partner : undefined, terms: terms ? confirms.terms?.mark : undefined, flows: flowsMark(confirms.flows) });
     } catch (e) {
       toast.error("Not added", { description: shown(e) });
     }

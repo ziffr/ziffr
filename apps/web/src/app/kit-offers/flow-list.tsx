@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 
 /** One flow as the core describes it. */
-export type Flow = { file: string; name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean; readsEnvironment: boolean; startsFromOutside: boolean; openWebhook: boolean; report: { reads: string[]; sends: string[]; flags: { node: string; text: string }[]; needsPerson: boolean } };
+export type Flow = { file: string; hash: string; name: string; nodeTypes: string[]; hosts: string[]; dynamicHosts: boolean; runsCode: boolean; readsEnvironment: boolean; startsFromOutside: boolean; openWebhook: boolean; report: { reads: string[]; sends: string[]; flags: { node: string; text: string }[]; needsPerson: boolean } };
 
 /** The flows, one box each; `extra` adds what a page offers per flow. */
 export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?: (flow: F) => ReactNode }) {
@@ -49,3 +49,6 @@ export function ComingFlows({ flows, accepting = "Adding the Starter Kit" }: { f
     </div>
   );
 }
+
+/** What a person says yes to: each shown flow's file and hash. The server refuses when the flows it then fetches differ. */
+export const flowsMark = (flows?: Flow[]) => flows?.map((f) => `${f.file}:${f.hash}`).join(" ") || undefined;

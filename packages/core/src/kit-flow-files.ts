@@ -9,7 +9,7 @@ const MAX_FLOW_BYTES = 2 * 1024 * 1024;
 /** One flow as kept: its file name under flows/, the text of exactly what is shown, hashed, installed and downloaded, and its hash. */
 export type StoredFlow = { file: string; text: string; hash: string };
 /** One flow as shown: what it is and does, never its text. */
-export type ShownFlow = FlowSummary & { file: string; report: FlowReport };
+export type ShownFlow = FlowSummary & { file: string; hash: string; report: FlowReport };
 
 /** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
 export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
@@ -73,5 +73,5 @@ function ownHosts(): string[] {
 /** What a person is shown of kept flows. */
 export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => {
   const flow: unknown = JSON.parse(f.text);
-  return { file: f.file, ...flowSummary(flow, f.file), report: flowReport(flow, f.file, { ziffr: ownHosts() }) };
+  return { file: f.file, hash: f.hash, ...flowSummary(flow, f.file), report: flowReport(flow, f.file, { ziffr: ownHosts() }) };
 });
