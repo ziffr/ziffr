@@ -9,10 +9,9 @@
 import { MARKETPLACE_CONTRACT, MARKETPLACE_PICTURE_PATTERN } from "@ziffr/pack/marketplace";
 import type { Actor } from "./actor";
 import { fetchBudget } from "./marketplace-budget";
-import { marketplaceConfig, marketplaceTransport } from "./marketplace";
+import { marketplaceConfig, marketplaceSettings, marketplaceTransport } from "./marketplace";
 import { wasListedPicture } from "./marketplace-listed";
 import { assertManages } from "./packs";
-import { settingsInEffect } from "./settings-in-effect";
 
 /** The limits of fetching and keeping pictures. */
 export const MARKETPLACE_PICTURES = {
@@ -97,7 +96,7 @@ async function fetched(name: string, url: URL, env: Record<string, string | unde
 export async function marketplacePicture(actor: Actor, path: unknown): Promise<MarketplacePicture | null> {
   assertManages(actor);
   if (typeof path !== "string" || path.length > MARKETPLACE_CONTRACT.picturePath || !PATH.test(path)) return null;
-  const settings = await settingsInEffect();
+  const settings = await marketplaceSettings();
   const { on, url } = marketplaceConfig(settings);
   if (!on || !url || !wasListedPicture(url.href, path)) return null;
   const name = `${url.href} ${path}`;
