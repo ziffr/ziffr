@@ -3,7 +3,7 @@ import { newNumbers } from "./paste-new";
 import { readPaste, type PasteContext } from "./paste-reader";
 import { appendedLink, buttonTo } from "./mail-links";
 
-const ctx: PasteContext = { style: "1,234.56", today: "2026-12-29", yearStart: 1, metrics: [] };
+const ctx: PasteContext = { style: "1,234.5", today: "2026-12-29", yearStart: 1, metrics: [] };
 const read = (text: string) => { const r = readPaste(text, ctx); if (!r.ok) throw new Error(r.reason); return newNumbers(r.values, ctx); };
 
 describe("numbers a paste names that are not known (spec 0145)", () => {

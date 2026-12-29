@@ -5,7 +5,7 @@ import { assertCan, type Actor } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
-import { LimitReached } from "./limit-reached";
+import { LimitReached } from "./workspace-limits";
 import { createMetric, metricEffects, type MetricEffects } from "./metrics";
 import { nameKey, newValuesOf, NEW_PERIODS } from "./paste-new";
 import { newNumberCells, previewValues, recordPastedValues, type PasteInput, type PasteRefusal, type PasteReport } from "./paste-values";
@@ -37,23 +37,40 @@ function checkCreate(input: unknown): Map<string, Period> {
   }));
 }
 
-/** The person's dashboard for numbers from a paste, when they have one. */
-async function ownPasteDashboard(actor: Actor): Promise<number | null> {
-  const { data } = await db().from("dashboards").select("id").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("name", PASTE_DASHBOARD).order("id").limit(1);
-  return (data?.[0]?.id as number | undefined) ?? null;
+/** The person's own dashboards for numbers from a paste, oldest first. */
+async function ownPasteDashboards(actor: Actor): Promise<number[]> {
+  const { data } = await db().from("dashboards").select("id").eq("workspace_id", actor.workspaceId).eq("owner_id", actor.personId).eq("name", PASTE_DASHBOARD).order("id").limit(50);
+  return (data ?? []).map((d) => d.id as number);
 }
 
-/** Puts new numbers on the person's paste dashboard, made when missing. Null when it cannot be: the numbers and their
- * values stand without it. */
+/** Whether only its owner can see a dashboard: no Share (to a person or a Group, an empty one too), no Share an Invitation
+ * still carries and no View Link that still stands. A failed read counts as seen by others. */
+async function onlyOwnerSees(ws: string, dashboardId: number): Promise<boolean> {
+  const [shares, invited, links] = await Promise.all([
+    db().from("shares").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("object_type", "dashboard").eq("object_id", dashboardId),
+    db().from("invitation_shares").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("object_type", "dashboard").eq("object_id", dashboardId).is("applied_at", null),
+    db().from("view_links").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("object_type", "dashboard").eq("object_id", dashboardId).is("revoked_at", null),
+  ]);
+  return [shares, invited, links].every((r) => !r.error && r.count === 0);
+}
+
+/** Puts new numbers on a paste dashboard of the person that nobody else can see, made when there is none, so sending a
+ * paste never shows a number to anyone (no `confirmReveal`). Null when it cannot be: the numbers and their values stand
+ * without it. */
 async function onDashboard(actor: Actor, metricIds: number[]): Promise<number | null> {
+  let used: number | null = null;
   try {
-    const id = (await ownPasteDashboard(actor)) ?? (await createDashboard(actor, PASTE_DASHBOARD));
-    for (const metricId of metricIds) await placeWidget(actor, id, { type: "metric", id: metricId }, undefined, { confirmReveal: true });
-    return id;
+    let id: number | null = null;
+    for (const own of await ownPasteDashboards(actor)) if (await onlyOwnerSees(actor.workspaceId, own)) { id = own; break; }
+    id ??= await createDashboard(actor, PASTE_DASHBOARD);
+    for (const metricId of metricIds) {
+      await placeWidget(actor, id, { type: "metric", id: metricId });
+      used = id;
+    }
   } catch (e) {
     console.error("The new numbers could not be put on a dashboard:", e instanceof Error ? e.message : e);
-    return ownPasteDashboard(actor);
   }
+  return used;
 }
 
 /** Creates the ticked numbers and records the paste (spec 0145). A name is created only when the paste holds it, the
@@ -105,6 +122,6 @@ export async function sendPaste(actor: Actor, input: PasteInput & { create?: Pas
   // The layout the preview read, so that names now known do not change how the cells are read.
   const report = await recordPastedValues(actor, { ...input, layout: preview.layout, expected }, effects, hooks);
   if (!report.ok) return report;
-  const dashboardId = created.length ? await onDashboard(actor, created.map((c) => c.id)) : await ownPasteDashboard(actor);
+  const dashboardId = created.length ? await onDashboard(actor, created.map((c) => c.id)) : ((await ownPasteDashboards(actor))[0] ?? null);
   return { ...report, created: created.map((c) => c.name), notMade, dashboardId };
 }
