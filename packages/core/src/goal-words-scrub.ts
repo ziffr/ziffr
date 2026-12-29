@@ -14,11 +14,19 @@ type Kept = { data?: unknown };
 /** The kept copy with the words of this note emptied, or null where it holds none of them. */
 function emptied<T extends Kept>(kept: T, metricId: number, noteId: number): T | null {
   const data = kept.data as CanvasData | undefined;
-  const entry = data?.goals?.[metricId];
-  if (!data || !entry || entry.noteId !== noteId) return null;
-  const rest = { ...entry };
-  delete rest.noteId;
-  return { ...kept, data: { ...data, goals: { ...data.goals, [metricId]: { ...rest, note: null } } } };
+  if (!data) return null;
+  let next = data;
+  const entry = data.goals?.[metricId];
+  if (entry?.noteId === noteId) {
+    const rest = { ...entry };
+    delete rest.noteId;
+    next = { ...next, goals: { ...next.goals, [metricId]: { ...rest, note: null } } };
+  }
+  const periods = data.notes?.[metricId];
+  if (periods && Object.values(periods).some((rows) => rows.some((n) => n.id === noteId))) {
+    next = { ...next, notes: { ...next.notes, [metricId]: Object.fromEntries(Object.entries(periods).map(([p, rows]) => [p, rows.filter((n) => n.id !== noteId)])) } };
+  }
+  return next === data ? null : { ...kept, data: next };
 }
 
 type Kind = "dashboard_snapshots" | "view_links";
@@ -112,9 +120,9 @@ export async function finishPendingGoalScrubs(limit = 20, opts: { seconds?: numb
 /** Run after a copy (Snapshot, frozen View Link) is written: a note erased for good between reading its words and writing the copy would
  * otherwise live on in it, because the erase scrubbed before the copy existed. The erase marks the note first and scrubs after, so either this
  * sees the mark and scrubs, or the erase's scrub sees the written copy: no ordering keeps the words. */
-export async function scrubErasedGoalWords(workspaceId: string, goals: CanvasData["goals"] | undefined, copy?: { table: Kind; id: number }): Promise<void> {
+export async function scrubErasedGoalWords(workspaceId: string, kept: Pick<CanvasData, "goals" | "notes">, copy?: { table: Kind; id: number }): Promise<void> {
   try {
-    await scrubErased(workspaceId, goals);
+    await scrubErased(workspaceId, kept);
   } catch (e) {
     // The copy just written may hold the words of an erased note, and nothing else knows of it yet (no audit line, no link given out): it is
     // taken away again, so that asking again makes a clean one. If even that fails the error is the one of the scrub, and the copy is found by the
@@ -124,11 +132,14 @@ export async function scrubErasedGoalWords(workspaceId: string, goals: CanvasDat
   }
 }
 
-async function scrubErased(workspaceId: string, goals: CanvasData["goals"] | undefined): Promise<void> {
-  const kept = Object.entries(goals ?? {}).filter(([, g]) => g.note && typeof g.noteId === "number");
-  if (!kept.length) return;
-  const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", kept.map(([, g]) => g.noteId as number));
+async function scrubErased(workspaceId: string, { goals, notes }: Pick<CanvasData, "goals" | "notes">): Promise<void> {
+  const held = [
+    ...Object.entries(goals ?? {}).flatMap(([metricId, g]) => (g.note && typeof g.noteId === "number" ? [[Number(metricId), g.noteId] as const] : [])),
+    ...Object.entries(notes ?? {}).flatMap(([metricId, periods]) => Object.values(periods).flat().map((n) => [Number(metricId), n.id] as const)),
+  ];
+  if (!held.length) return;
+  const { data, error } = await db().from("value_notes").select("id, erased_at").eq("workspace_id", workspaceId).in("id", held.map(([, id]) => id));
   if (error) throw new Error("The note's words could not be checked.");
   const erased = new Set((data ?? []).filter((r) => r.erased_at).map((r) => r.id as number));
-  for (const [metricId, g] of kept) if (erased.has(g.noteId as number)) await scrubGoalWords(workspaceId, Number(metricId), g.noteId as number);
+  for (const [metricId, id] of held) if (erased.has(id)) await scrubGoalWords(workspaceId, metricId, id);
 }

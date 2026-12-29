@@ -1,6 +1,7 @@
 // View Links (GLOSSARY: View Link): what someone outside the team gets to see. Only the one dashboard or deck, only
 // the Metrics it shows, people's names without their contact details, and nothing to act on. Made, listed and
 // revoked by the owner of the dashboard or deck.
+import { captureNotes, notesForLink } from "./kept-notes";
 import { lockedKitThings } from "./kit-lock";
 import { holdsBack } from "./held-sending";
 import { scrubErasedGoalWords } from "./goal-words-scrub";
@@ -133,6 +134,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     condensed: pick(full.condensed ?? {}, ids),
     // Only the shown Goal tiles' note extracts: a first sentence of a note, no author (rule 3).
     ...(full.goals ? { goals: pick(full.goals, ids) } : {}),
+    // Only the shown Metrics' kept notes; who reads which is decided by whoever put them there (kept-notes.ts).
+    ...(full.notes ? { notes: pick(full.notes, ids) } : {}),
     breakdowns: pick(full.breakdowns, ids),
     templates: [],
     // A Theme goes out as it looks, without the id of the person who made it (rule 3).
@@ -370,12 +373,16 @@ const typedWords = (d: DeckDescription, change: (text: string) => string): DeckD
  * words) the names, first names, emails and handles of the Workspace's people, and of those a frozen copy kept,
  * read "Someone" (hide-names.ts, as for a Guest). Rule 3: what is not sent cannot leak, so the people are dropped
  * rather than hidden by the page (contact details are loaded only to find them in words, never sent). With names on, the list is what shownData keeps: names and colours, no contact details. */
-export async function viewForLink(kept: ViewPayload, workspaceId: string, showNames: boolean): Promise<ViewPayload> {
+export async function viewForLink(kept: ViewPayload, workspaceId: string, showNames: boolean, showNotes = false): Promise<ViewPayload> {
   // Served through the same cut as made, as for people below: a frozen copy's formulas name only Metrics it shows.
   const metricsShown = withoutUnseenInputs(kept.data.metrics, new Set(kept.data.metrics.map((m) => m.slug)));
   // The id of the note a Goal tile's words come from is for erasing it for good, never for a reader of a link.
   const goals = kept.data.goals ? Object.fromEntries(Object.entries(kept.data.goals).map(([id, g]) => [id, withoutNoteId(g)])) : undefined;
   const view = { ...kept, data: { ...kept.data, metrics: metricsShown, ...(goals ? { goals } : {}) } };
+  // Notes go out only with "Show notes" ticked for this link (spec 0064): otherwise not one word of them is sent.
+  const notes = view.data.notes;
+  delete view.data.notes;
+  if (showNotes && notes) view.data.notes = notesForLink(notes, showNames);
   // A Theme is drawn by its looks: never the id of whoever made it, also in a frozen copy made before that was left out.
   const themes = view.data.themes.map((t) => ({ ...t, owner_id: "" }));
   // Served through the same cut as made: frozen copies and Snapshots kept the whole list before (ticket #902).
@@ -408,9 +415,9 @@ export async function openViewLink(token: string, opts: { count?: boolean } = {}
   if (!view) return null;
   // The page's frame says whose numbers these are: the Workspace's name, and (in the Themes it already carries) its
   // logo and colours. Nothing else about the Workspace leaves with it (AGENTS.md rule 3).
-  const { data: link } = await db().from("view_links").select("workspace_id, show_names, workspaces(name)").eq("token_hash", hashToken(token)).maybeSingle();
+  const { data: link } = await db().from("view_links").select("workspace_id, show_names, show_notes, workspaces(name)").eq("token_hash", hashToken(token)).maybeSingle();
   if (!link) return null;
-  const named = await viewForLink(view, String(link.workspace_id), Boolean(link.show_names));
+  const named = await viewForLink(view, String(link.workspace_id), Boolean(link.show_names), Boolean(link.show_notes));
   return { ...named, workspaceName: (link.workspaces as unknown as { name: string } | null)?.name ?? undefined, workspaceId: link.workspace_id as string };
 }
 
@@ -467,6 +474,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
     if (copy.goals) copy.goals = pick(copy.goals, keepIds);
+    if (copy.notes) copy.notes = pick(copy.notes, keepIds);
     copy.offered = offered;
     // A View Link never says a value is late.
     delete copy.late;
@@ -508,10 +516,16 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     const cut = withoutNamers(s.widgets, await stillExisting(String(dash.workspace_id), listed.filter((id: number) => !closedHere.has(id))));
     // Offered numbers too only where a remaining widget still draws them.
     const offeredOut = keptOffered ? Object.fromEntries(Object.entries(keptOffered).filter(([id]) => listed.includes(Number(id)) && cut.drawn.has(Number(id)))) : undefined;
-    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, cut.widgets, s.data, s.themeId, cut.ids, offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined);
+    const seen = await forReader({ personId: dash.owner_id as string, workspaceId: dash.workspace_id as string }, cut.widgets, link.show_notes ? s.data : { ...s.data, notes: undefined }, s.themeId, cut.ids, offeredOut && Object.keys(offeredOut).length ? offeredOut : undefined, false, { dropRemoved: true });
     return snapshotPayload(link.object_id, s, seen);
   }
-  return buildView(link.object_type, link.object_id, link.metric_ids ?? [], link.widget_ids ?? null, link.shape_ids ?? null);
+  const live = await buildView(link.object_type, link.object_id, link.metric_ids ?? [], link.widget_ids ?? null, link.shape_ids ?? null);
+  if (!live || !link.show_notes) return live;
+  // A live link's notes are those its owner may read now, as its numbers are.
+  const { data: owned } = await db().from(table(link.object_type)).select("owner_id").eq("id", link.object_id).maybeSingle();
+  if (!owned) return live;
+  const notes = await captureNotes({ personId: String(owned.owner_id), workspaceId: String(link.workspace_id) } as Actor, live.data.metrics, live.data.series);
+  return notes ? { ...live, data: { ...live.data, notes } } : live;
 }
 
 /** The Check-in status names people, so a Snapshot link leaves it out and keeps only the Metrics the other widgets draw
@@ -656,7 +670,7 @@ function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
 /** Makes a View Link to the actor's dashboard or deck, live or frozen, ending on a day within MAX_DAYS; for a
  * dashboard, `snapshotId` makes it show one of its shown Snapshots (spec 0013). A View Link is sharing, so Guests
  * make none. `opts.view` makes a live or frozen link from that very payload (for a dashboard or deck, not a Snapshot). Returns the token. */
-export async function createViewLink(actor: Actor, type: "dashboard" | "deck", id: number, input: { label: string; expires: string; frozen: boolean; snapshotId?: number | null; showNames?: boolean }, opts: { accessKeyId?: number; view?: ViewPayload } = {}): Promise<string> {
+export async function createViewLink(actor: Actor, type: "dashboard" | "deck", id: number, input: { label: string; expires: string; frozen: boolean; snapshotId?: number | null; showNames?: boolean; showNotes?: boolean }, opts: { accessKeyId?: number; view?: ViewPayload } = {}): Promise<string> {
   await assertNotMadeUp(actor, "make a View Link");
   if (input?.snapshotId !== undefined && input?.snapshotId !== null) return createSnapshotLink(actor, id, Number(input.snapshotId), input, opts);
   await assertOwner(actor, type, id);
@@ -688,18 +702,21 @@ export async function createViewLink(actor: Actor, type: "dashboard" | "deck", i
   const [linkId] = await reserveIds("view_links", 1);
   const cipher = await workspaceCipher(actor.workspaceId);
   // A frozen copy keeps what its Totals rested on, so closing one takes effect on it too.
-  const kept = input?.frozen ? frozenCopy(view, await restsNow(actor.workspaceId, view.data)) : view;
+  // A frozen copy keeps the notes its owner sees now, whether or not "Show notes" is ticked, since that can be changed
+  // later; they are sent only when it is (`viewForLink`).
+  const notes = input?.frozen ? await captureNotes(actor, view.data.metrics, view.data.series) : undefined;
+  const kept = input?.frozen ? frozenCopy(notes ? { ...view, data: { ...view.data, notes } } : view, await restsNow(actor.workspaceId, view.data)) : view;
   const frozen = input?.frozen ? sealFrozenData(cipher, "view_links", linkId, mapViewWords(kept, sealing(cipher, "view_links", linkId))) : null;
-  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,
+  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: type, object_id: id, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen, show_names: input?.showNames === true, show_notes: input?.showNotes === true, metric_ids: [...view.data.metrics.map((m) => m.id), ...Object.keys(view.data.offered ?? {}).map(Number)], widget_ids: view.widgets?.map((w) => w.id) ?? null,
     // Every record the deck has now, not only shapes, or the slides of a made deck: anything added later stays out of
     // a live link.
     shape_ids: type === "deck" ? partsOf(view.document) : null,
     workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
-  if (input?.frozen) await scrubErasedGoalWords(actor.workspaceId, kept.data.goals, { table: "view_links", id: linkId }); // a note erased for good while this was being made
+  if (input?.frozen) await scrubErasedGoalWords(actor.workspaceId, kept.data, { table: "view_links", id: linkId }); // a note erased for good while this was being made
   // Never the token: whoever reads the record must not be able to open the link from it.
-  await audit(actor, { kind: "view_link.created", object: { type, id, name: view.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: Boolean(input?.frozen), show_names: input?.showNames === true, expires_on: expires, metrics: view.data.metrics.length } });
+  await audit(actor, { kind: "view_link.created", object: { type, id, name: view.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: Boolean(input?.frozen), show_names: input?.showNames === true, show_notes: input?.showNotes === true, expires_on: expires, metrics: view.data.metrics.length } });
   track(actor, "share_created", { kind: "view_link", on: type });
   return token;
 }
@@ -715,7 +732,7 @@ export function endDate(expires: unknown, maxDays: number = MAX_DAYS): string {
 
 /** A View Link to one of the actor's dashboard's Snapshots, once it is shown: what it kept and its words, read when
  * the link is opened. Like any View Link, only its dashboard's owner makes one, and only of Metrics they see. */
-async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId: number, input: { label: string; expires: string; showNames?: boolean }, opts: { accessKeyId?: number } = {}): Promise<string> {
+async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId: number, input: { label: string; expires: string; showNames?: boolean; showNotes?: boolean }, opts: { accessKeyId?: number } = {}): Promise<string> {
   if (!Number.isInteger(dashboardId) || !Number.isInteger(snapshotId)) throw new Forbidden();
   await assertOwner(actor, "dashboard", dashboardId);
   assertCan(actor, "share");
@@ -737,13 +754,13 @@ async function createSnapshotLink(actor: Actor, dashboardId: number, snapshotId:
   await assertOutsidersMayReceive(actor.workspaceId, shown, actor.personId);
   const token = randomBytes(24).toString("base64url");
   const [linkId] = await reserveIds("view_links", 1);
-  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, snapshot_id: snapshotId,
+  const { data: made, error: madeError } = await db().from("view_links").insert({ id: linkId, token_hash: hashToken(token), object_type: "dashboard", object_id: dashboardId, created_by: actor.personId, label: String(input?.label ?? "").slice(0, 80), expires_at: asked, frozen: null, show_names: input?.showNames === true, show_notes: input?.showNotes === true, snapshot_id: snapshotId,
     // The words as the owner sees them now: someone outside reads these, whatever is written in Ziffr later. Sealed for
     // the link with the Workspace Key (spec 0028).
     snapshot_words: sealObject(await workspaceCipher(actor.workspaceId), { table: "view_links", column: "snapshot_words", row: linkId }, s.words), metric_ids: [...shown, ...Object.entries(s.offered ?? {}).filter(([id, t]) => t.state === "available" && t.beyond === true && cutNow.drawn.has(Number(id))).map(([id]) => Number(id))], widget_ids: null, shape_ids: null, workspace_id: actor.workspaceId }).select("id").single();
   // A trial's limit (ZF437) or any other refusal of the database: no link was made, so no token goes out.
   if (madeError) throw new Refused(trialLimitMessage(madeError.code) ?? "The View Link could not be made. Try again.");
-  await audit(actor, { kind: "view_link.created", object: { type: "dashboard", id: dashboardId, name: s.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: true, show_names: input?.showNames === true, snapshot_id: snapshotId, period: s.label, expires_on: expires, metrics: s.data.metrics.length } });
+  await audit(actor, { kind: "view_link.created", object: { type: "dashboard", id: dashboardId, name: s.name }, accessKeyId: opts.accessKeyId, details: { link_id: made?.id ?? null, frozen: true, show_names: input?.showNames === true, show_notes: input?.showNotes === true, snapshot_id: snapshotId, period: s.label, expires_on: expires, metrics: s.data.metrics.length } });
   track(actor, "share_created", { kind: "view_link", on: "dashboard" });
   return token;
 }
@@ -760,6 +777,20 @@ export async function setViewLinkNames(actor: Actor, linkId: number, showNames: 
   if (!changed?.length) return;
   const { data: obj } = await db().from(table(l.object_type)).select("name").eq("id", l.object_id).eq("workspace_id", actor.workspaceId).maybeSingle();
   await audit(actor, { kind: "view_link.names_changed", object: { type: l.object_type, id: l.object_id, name: obj?.name ?? null }, accessKeyId: opts.accessKeyId, details: { link_id: linkId, show_names: showNames } });
+}
+
+/** Switches "Show notes" of a View Link on or off (spec 0064), also for one already made: only its owner, only while
+ * their role may share, and never for a revoked one. Takes effect the next time the link is opened. */
+export async function setViewLinkNotes(actor: Actor, linkId: number, showNotes: boolean, opts: { accessKeyId?: number } = {}) {
+  if (!Number.isInteger(linkId) || typeof showNotes !== "boolean") throw new Forbidden();
+  const { data: l } = await db().from("view_links").select("object_type, object_id").eq("id", linkId).eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (!l) throw new Forbidden();
+  await assertOwner(actor, l.object_type, l.object_id);
+  assertCan(actor, "share");
+  const { data: changed } = await db().from("view_links").update({ show_notes: showNotes }).eq("id", linkId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("id");
+  if (!changed?.length) return;
+  const { data: obj } = await db().from(table(l.object_type)).select("name").eq("id", l.object_id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  await audit(actor, { kind: "view_link.notes_changed", object: { type: l.object_type, id: l.object_id, name: obj?.name ?? null }, accessKeyId: opts.accessKeyId, details: { link_id: linkId, show_notes: showNotes } });
 }
 
 /** Revokes a View Link; its owner may, whatever their role now. */
