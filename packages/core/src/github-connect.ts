@@ -126,7 +126,7 @@ jobs:
           pass=$(printf '%s' "$answer" | read_field pass)
           if [ -z "$pass" ]; then echo "Ziffr did not accept this repository: $answer"; exit 1; fi
           echo "::add-mask::$pass"
-          ZIFFR_GITHUB_FEED_KEY="$pass" npx -y @ziffr/feed-github@${GITHUB_FEED_VERSION} run --backfill "$BACKFILL"
+          ZIFFR_GITHUB_FEED_KEY="$pass" env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npx -y @ziffr/feed-github@${GITHUB_FEED_VERSION} run --backfill "$BACKFILL"
 `;
 }
 

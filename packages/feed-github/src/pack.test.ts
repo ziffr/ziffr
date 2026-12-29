@@ -11,7 +11,6 @@ const pack = JSON.parse(readFileSync(new URL("../../../packs/github-repository.p
 };
 // The slug a Metric gets in a Workspace is made from its name, as the app does when it makes a Metric.
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const template = readFileSync(new URL("../templates/ziffr-github-feed.yml", import.meta.url), "utf8");
 
 // The Feed can send visitor numbers with a token of one's own; the Starter Kit leaves them out (spec 0144).
 const VISITORS = ["views", "unique-visitors", "clones", "unique-cloners", "top-referrers", "top-pages"];

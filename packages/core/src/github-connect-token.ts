@@ -3,7 +3,7 @@
 // is swapped at once for a pass of half an hour. A pass acts as the connection's own Feed Key and nothing more, so it
 // only reaches /api/v1/feed, only writes that Feed's numbers, and stops when the key is revoked. No secret is kept in
 // GitHub. The token is untrusted until the signature, issuer, time, audience, repository, workflow file, branch and
-// event have all been checked.
+// event have all been checked. Refused tries are counted per network address, in the wait that Showcase Keys use.
 import { createHash, randomBytes } from "node:crypto";
 import { actorOfKey, KEY_ROW } from "./access-keys";
 import type { FeedActor } from "./actor";
@@ -30,12 +30,19 @@ function isOurRun(c: GithubClaims, branch: string): boolean {
   return EVENTS.includes(c.event) && c.refType === "branch" && c.ref === ref && c.workflowRef === `${c.repository}/${WORKFLOW}@${ref}`;
 }
 
+// The only shape `prepareGithub` writes. Printable ASCII only, so a stranger's text never reaches the database otherwise.
+const AUDIENCE = /^https:\/\/[\w.:[\]/~%-]+\/github\/[0-9a-f]{32}$/;
+// What `github_passes.jti` holds.
+const JTI = /^[!-~]{1,128}$/;
+// A used proof is remembered as long as its pass. A proof living longer than that could be used again, so it is refused.
+const MAX_PROOF_MS = 25 * 60_000;
+
 /** The audience a token claims, unchecked: only used to find which connection to check it against. */
 function claimedAudience(token: string): string | null {
   if (token.length > MAX_TOKEN_CHARS) return null;
   try {
     const aud = (JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8")) as { aud?: unknown }).aud;
-    return typeof aud === "string" && aud.length <= 200 ? aud : null;
+    return typeof aud === "string" && aud.length <= 200 && AUDIENCE.test(aud) ? aud : null;
   } catch {
     return null;
   }
@@ -46,8 +53,27 @@ async function keyRow(id: number) {
   return data;
 }
 
-/** Swaps a GitHub identity token for a pass. Null for every refusal, so a caller cannot tell why. */
-export async function githubPass(token: unknown, deps: JwksDeps = {}): Promise<{ pass: string; expiresIn: number } | null> {
+/** This address was refused too often in the last hour. */
+export class GithubPassLimited extends Error {}
+
+type GithubPass = { pass: string; expiresIn: number };
+
+/** Swaps a GitHub identity token for a pass. Null for every refusal, so a caller cannot tell why. `address` is the
+ * connecting address the server's own proxy wrote: refused tries count against it, and past the limit nothing is read
+ * (`GithubPassLimited`). Without a trusted proxy there is no address and nothing to count. */
+export async function githubPass(token: unknown, deps: JwksDeps & { address?: string | null } = {}): Promise<GithubPass | null> {
+  if (!deps.address) return swap(token, deps);
+  // Loaded here: access-keys imports this module.
+  const { wrongKeyLimit, wrongTryGate } = await import("./showcase-keys");
+  const { refused, noteWrong } = await wrongTryGate(hashOf(`github-pass-address:${deps.address.slice(0, 64)}`), await wrongKeyLimit());
+  if (refused) {
+    await noteWrong();
+    throw new GithubPassLimited();
+  }
+  return (await swap(token, deps)) ?? noteWrong();
+}
+
+async function swap(token: unknown, deps: JwksDeps): Promise<GithubPass | null> {
   if (typeof token !== "string") return null;
   const audience = claimedAudience(token);
   if (!audience) return null;
@@ -62,6 +88,7 @@ export async function githubPass(token: unknown, deps: JwksDeps = {}): Promise<{
     if (e instanceof TokenRejected) return null;
     throw e;
   }
+  if (!JTI.test(claims.jti) || claims.exp * 1000 - now > MAX_PROOF_MS) return null;
   if (claims.repository.toLowerCase() !== (c.repository as string).toLowerCase()) return null;
   if (c.repository_id !== null && Number(c.repository_id) !== claims.repositoryId) return null;
   if (!isOurRun(claims, c.branch as string)) return null;

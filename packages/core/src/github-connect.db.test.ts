@@ -8,7 +8,7 @@ import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepo
 import { workspace } from "./test/db-fixtures";
 import { actorForSecret } from "./access-keys";
 import { revokeFeedKey } from "./feeds";
-import { actorForGithubPass, githubPass } from "./github-connect-token";
+import { actorForGithubPass, githubPass, GithubPassLimited } from "./github-connect-token";
 import { resetGithubKeysCache } from "./showcase-oidc-keys";
 import { claims, fakeJwks, makeKey, sign } from "./test/oidc-fixtures";
 
@@ -57,6 +57,7 @@ describe("setting up a repository", () => {
     const link = `${at.origin}${at.pathname}\n${at.searchParams.get("value")}`;
     expect(link).toContain(`https://github.com/${name}/new/main\n`);
     expect(link).toContain("id-token: write");
+    expect(link).toContain("env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npx");
     expect(link).not.toMatch(/secrets\.ZIFFR|zfk_/);
     await setUpGithubNumbers(actor, ["watchers", "views", "nonsense"]);
     expect((await githubConnectState(actor)).groups.flatMap((g) => g.numbers).filter((n) => n.made)).toHaveLength(11);
@@ -156,6 +157,23 @@ describe("a repository signing in with GitHub's token", () => {
     await prepareGithub(c.actor, { allowAgain: true });
     expect((await db().from("github_connections").select("branch").eq("workspace_id", c.actor.workspaceId).single()).data!.branch).toBe("main");
     expect((await githubConnectState(c.actor)).stopped).toBe(false);
+  });
+
+  it("refuses a proof that lives too long, an overlong id and an audience of another shape", async () => {
+    const c = await connected();
+    const soon = Math.floor(Date.now() / 1000) + 26 * 60;
+    for (const bad of [{ exp: soon }, { jti: "j".repeat(129) }, { jti: "a\u0000b" }, { aud: "https://ziffr.example.test/github/\u0000" }]) {
+      expect(await githubPass(sign(signing, c.good(bad)), deps())).toBeNull();
+    }
+  });
+
+  it("stops looking at an address after too many refused tries, and counts no accepted one", async () => {
+    const c = await connected();
+    const address = `192.0.2.${randomUUID()}`;
+    expect(await githubPass(sign(signing, c.good()), { ...deps(), address })).not.toBeNull();
+    for (let i = 0; i < 20; i++) expect(await githubPass("not-a-token", { ...deps(), address })).toBeNull();
+    await expect(githubPass(sign(signing, c.good()), { ...deps(), address })).rejects.toThrow(GithubPassLimited);
+    expect(await githubPass(sign(signing, c.good()), { ...deps(), address: `192.0.2.${randomUUID()}` })).not.toBeNull();
   });
 
   it("is refused for another workflow file, repository's workflow, event or branch", async () => {
