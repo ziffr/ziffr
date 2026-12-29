@@ -17,6 +17,7 @@ import { readForReplacing, replaceValue } from "./replace-value";
 import { submitObservation } from "./api-submissions";
 import { consolidationPreview } from "./consolidate-period";
 import { undoValue } from "./undo-value";
+import { saveWorkflow, setMetricWorkflow } from "./workflows";
 import { periodValueNotes } from "./value-notes";
 
 const lie = vi.hoisted(() => ({ on: false }));
@@ -383,10 +384,13 @@ describe("a routine resend never counts a set twice (spec 0110, a resend after a
     expect(await figure(w, m.id)).toBe(figureNow);
   });
 
-  it("a State set refuses a breakdown, and answers a Lock that lands meanwhile without proposing", async () => {
+  it("a State set of several values takes no Breakdown, and answers a Lock that lands meanwhile without proposing", async () => {
     const { w, m, feed } = await feedOn("state", { in_period_aggregation: "sum" });
-    const r = await submitFeedObservations(feed, [{ metric: m.slug, period, value: 3, breakdown: [{ label: "a", value: 3 }] }], quiet());
-    expect(r[0].status).toBe("refused");
+    const r = await submitFeedObservations(feed, [1, 2].map((value) => ({ metric: m.slug, period, value, breakdown: [{ label: "a", value }] })), quiet());
+    expect(r.map((x) => (x as { code?: string }).code)).toEqual(["breakdown_not_allowed", "breakdown_not_allowed"]);
+    // One value with a Breakdown beside a value without one is a set of several too.
+    const mixed = await submitFeedObservations(feed, [{ metric: m.slug, period, value: 1, breakdown: [{ label: "a", value: 1 }] }, ...set(m.slug, [2])], quiet());
+    expect((mixed[0] as { code?: string }).code).toBe("breakdown_not_allowed");
     expect(await figure(w, m.id)).toBeNull();
     // The Lock lands after the Feed's own check: the check answers "not locked" once, only takeValue sees the Lock.
     await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
@@ -609,4 +613,87 @@ describe("a State Feed on a Metric whose value may not be replaced", () => {
       expect(await figure(w, m.id)).toBe(5);
     });
   }
+});
+
+describe("a State set of one value with a Breakdown (spec 0110)", () => {
+  const one = (slug: string, value: number, parts: [string, number, string?][], at = period): FeedItem[] => [{ metric: slug, period: at, value, breakdown: parts.map(([label, v, parent]) => ({ label, value: v, ...(parent ? { parent } : {}) })) }];
+  /** The period's Breakdown rows as label and value, opened, by label. */
+  async function parts(w: { id: string }, metricId: number) {
+    const { data: obs } = await db().from("observations").select("id").eq("metric_id", metricId).eq("period_start", period).limit(1);
+    const { data } = await db().from("breakdown_rows").select("*").eq("observation_id", Number(obs?.[0]?.id ?? 0));
+    const rows = await opened("breakdown_rows", w.id, data);
+    return { rows: rows.map((r) => [String(r.label), Number(r.value)]).sort(), stored: data ?? [] };
+  }
+  const send = async (feed: FeedActor, items: FeedItem[]) => (await submitFeedObservations(feed, items, quiet()))[0];
+
+  it("is kept sealed; the same again is unchanged, a changed Breakdown with the same value is a change, a newer set replaces both", async () => {
+    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "last" });
+    expect((await send(feed, one(m.slug, 9, [["North", 5], ["South", 4]]))).status).toBe("recorded");
+    const first = await parts(w, m.id);
+    expect(first.rows).toEqual([["North", 5], ["South", 4]]);
+    expect(first.stored.every((r) => r.value === null && typeof r.value_sealed === "string" && r.label !== "North" && r.label !== "South")).toBe(true);
+    const rec = await recordings(m.id);
+    expect((await send(feed, one(m.slug, 9, [["South", 4], ["North", 5]]))).status).toBe("unchanged");
+    expect(await recordings(m.id)).toBe(rec);
+    expect((await send(feed, one(m.slug, 9, [["North", 6], ["South", 3]]))).status).toBe("recorded");
+    expect((await parts(w, m.id)).rows).toEqual([["North", 6], ["South", 3]]);
+    expect(await figure(w, m.id)).toBe(9);
+    // A value with a Breakdown cannot be undone, as for any value.
+    await expect(undoValue(w.actor(owner), m.id, period)).rejects.toThrow();
+    // A newer set without one takes the rows away.
+    expect((await send(feed, set(m.slug, [11]))).status).toBe("recorded");
+    expect((await parts(w, m.id)).rows).toEqual([]);
+    expect(await figure(w, m.id)).toBe(11);
+    expect((await send(feed, [{ metric: m.slug, period, empty: true, breakdown: [{ label: "a", value: 1 }] }])) as { code?: string }).toMatchObject({ code: "empty_with_values" });
+  });
+
+  it("refuses parents that do not hold, and keeps the earlier set", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "last" });
+    await send(feed, one(m.slug, 3, [["a", 3]]));
+    const bad = await send(feed, one(m.slug, 4, [["b", 4, "nobody"]]));
+    expect((bad as { code?: string }).code).toBe("breakdown");
+    expect(await figure(w, m.id)).toBe(3);
+    expect((await parts(w, m.id)).rows).toEqual([["a", 3]]);
+  });
+
+  it("replaces a person's value when the Feed wins, and a roll-up leaves it", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "last" });
+    const ann = await w.person("member");
+    await w.token(m.id, ann);
+    await send(feed, one(m.slug, 3, [["a", 3]]));
+    expect((await submitObservation(w.actor(ann, "member"), m.slug, { value: 100, period })).ok).toBe(true);
+    expect((await send(feed, one(m.slug, 3, [["a", 3]]))).status).toBe("unchanged");
+    expect(await figure(w, m.id)).toBe(100);
+    expect((await send(feed, one(m.slug, 5, [["b", 5]]))).status).toBe("recorded");
+    expect(await figure(w, m.id)).toBe(5);
+    await rollUpJob();
+    expect((await parts(w, m.id)).rows).toEqual([["b", 5]]);
+    expect(await figure(w, m.id)).toBe(5);
+  });
+
+  it("waits for Approval with its rows", async () => {
+    const { w, m, feed, owner } = await feedOn("state", { in_period_aggregation: "last", target_max: 10 });
+    const ben = await w.person("member");
+    const wf = await saveWorkflow(w.actor(owner), null, "Check", { dueWorkingDays: 2, steps: [{ type: "check", changePct: 50, outsideTarget: true }, { type: "approve", approvers: [ben] }, { type: "publish", lock: false }] });
+    await setMetricWorkflow(w.actor(owner), m.id, wf);
+    // A past period with no value is an Import and unchecked: the second set, which replaces a value, is the checked one.
+    await send(feed, one(m.slug, 3, [["a", 3]]));
+    expect((await send(feed, one(m.slug, 500, [["b", 500]]))).status).toBe("awaiting_approval");
+    expect((await parts(w, m.id)).rows).toEqual([["b", 500]]);
+  });
+
+  it("takes nothing for a locked period", async () => {
+    const { w, m, feed } = await feedOn("state", { in_period_aggregation: "last" });
+    await db().from("period_states").upsert({ metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" });
+    expect((await send(feed, one(m.slug, 3, [["a", 3]]))).status).toBe("locked");
+    expect(await figure(w, m.id)).toBeNull();
+  });
+
+  it("for a period that has not begun is compared with its forecast, Breakdown included", async () => {
+    const { m, feed } = await feedOn("state", { in_period_aggregation: "last", accepts_future: true });
+    const next = shiftPeriod(periodStart(new Date(), "month", JANUARY), "month", 2);
+    expect((await send(feed, one(m.slug, 3, [["a", 3]], next))).status).toBe("recorded");
+    expect((await send(feed, one(m.slug, 3, [["a", 3]], next))).status).toBe("unchanged");
+    expect((await send(feed, one(m.slug, 3, [["b", 3]], next))).status).toBe("recorded");
+  });
 });
