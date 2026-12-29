@@ -68,6 +68,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `createDeckFromTemplate` (deck-templates.ts): Deck Templates
 - `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
+- `clearDeckKeyMark` (decks.ts): takes the mark a key left off a deck when its person saves it in the app; no key may (ticket #3809)
 - `saveDeck` (decks.ts): Deck building
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
 - `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
