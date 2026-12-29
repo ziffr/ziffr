@@ -14,7 +14,7 @@ export const POST = keyRoute(null, async (actor, req) => {
   const input = ChangeMetrics.parse(await jsonBody(req));
   if (input.change === "access" && calledFromMcp()) return apiError("forbidden", "Changing access is for a program's own Access Key, not for an assistant.");
   try {
-    return json(MetricsChanged.parse(await changeMetricsWithKey(actor, input)));
+    return json(MetricsChanged.parse(await changeMetricsWithKey(actor, input, undefined, { assistant: calledFromMcp() })));
   } catch (e) {
     if (e instanceof Forbidden) { if (e.message === "Forbidden") throw e; return apiError("forbidden", e.message); }
     if (e instanceof Refused) return apiError("unprocessable", e.message);

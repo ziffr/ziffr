@@ -6,7 +6,9 @@
 import { checkWorkflowChoice, targetLoosening } from "./api-metric-workflow";
 import { hasRunningTotals } from "./lock-wait";
 import { assertRangeOnForPeople } from "./allowed-range-view";
-import { auditDetailsChanged, SERIES_VALUE_MAX } from "./api-metrics";
+import { ASSISTANT_ARCHIVES_NO_CELL, auditDetailsChanged, SERIES_VALUE_MAX } from "./api-metrics";
+import { isAssistants } from "./api-appearance";
+import { cellsAmong } from "./hierarchy-access";
 import { setMetricWorkflow, WorkflowRefused } from "./workflows";
 import type { Metric } from "./types";
 import { visibleToPrograms } from "./access";
@@ -149,7 +151,7 @@ async function assignWorkflow(creator: Actor, plan: BulkPreviewRow[], target: nu
 }
 
 /** Changes many Metrics the same way for a key, or with `dry_run` says what would happen (the app's "What happens"). */
-export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput, note?: string, opts: { noPeopleSteps?: boolean } = {}): Promise<ApiMetricChanges> {
+export async function changeMetricsWithKey(actor: Actor | KeyActor, input: MetricChangesInput, note?: string, opts: { noPeopleSteps?: boolean; assistant?: boolean } = {}): Promise<ApiMetricChanges> {
   const p = (input ?? {}) as unknown as Record<string, unknown>;
   const kind = kindFor(p.change);
   assertScope(actor, PROGRAM_CHANGE_SCOPES[kind]);
@@ -193,6 +195,10 @@ export async function changeMetricsWithKey(actor: Actor | KeyActor, input: Metri
       const why = await targetLoosening(actor, m, { bounds, polarity: kind === "numbers" ? p.polarity : undefined }, opts);
       if (why) blocked.set(m.id, why);
     }
+  }
+  // An assistant (a yes in chat, MCP, or a key that is not a program's) leaves Hierarchy cells where they are.
+  if (kind === "archive" && (opts.noPeopleSteps || opts.assistant || (actor.key && (await isAssistants(actor as KeyActor, opts))))) {
+    for (const id of await cellsAmong(actor.workspaceId, chosen.map((m) => m.id))) blocked.set(id, ASSISTANT_ARCHIVES_NO_CELL);
   }
   const ids = chosen.filter((m) => !blocked.has(m.id)).map((m) => m.id);
   const from = { program: true } as const;

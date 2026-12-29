@@ -480,7 +480,7 @@ An Owner's or Admin's key can also write them:
 | `GET /api/v1/hierarchies/{hierarchyId}` | Read metrics | The definition: items with where they sat by month, numbers with their settings, and the `version` |
 | `POST /api/v1/hierarchies/{hierarchyId}/changes` | Change the workspace | One `change`: `add_item`, `move_item`, `end_item`, `add_number`, `edit_number`, `remove_number`, `restore_number`, `set_roll_up` or `set_tell_leads` |
 
-A key makes at most 300 such writes in 24 hours. Who sees an item (Item Access) is given in the app only. Moving an item changes who sees it and everything below it, because access on the items above flows down: `move_item` also needs **Share and answer access requests** (`shares:write`), and an assistant cannot do it. Also, an assistant cannot remove a number (that takes it off every item), and it can turn the message to leads off, not on.
+A key makes at most 300 such writes in 24 hours. Who sees an item (Item Access) is given in the app only. Moving or ending an item changes who sees it, because access on the items above flows down: `move_item` and `end_item` also need **Share and answer access requests** (`shares:write`), and an assistant cannot do them. Also, an assistant cannot remove a number (that takes it off every item), and it can turn the message to leads off, not on.
 
 ## Scheduled Exports
 
