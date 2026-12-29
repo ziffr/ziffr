@@ -193,3 +193,21 @@ describe("the flow report", () => {
     expect(checked.ok ? [] : checked.problems.map((p) => p.message).join()).toContain("credential");
   });
 });
+
+describe("what the kit check's own-address rule lets through is still shown to a person", () => {
+  const node = (name: string, type: string, parameters: Record<string, unknown>) => ({ name, type: `n8n-nodes-base.${type}`, typeVersion: type === "set" ? 3.4 : 4.2, parameters });
+  const send = node("Send", "httpRequest", { authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth", method: "POST", url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values", jsonBody: "={{ $json }}" });
+  const pairs = (value: string) => node("Settings", "set", { assignments: { assignments: [{ name: "ziffrUrl", value, type: "string" }] } });
+  const json = (jsonOutput: string) => node("Settings", "set", { mode: "raw", jsonOutput });
+
+  it.each([
+    ["extra host text after a worked-out expression's slash", pairs("https://{{ $json.empty }}/ziffr.acme.dev")],
+    ["an expression followed by more", pairs("={{ $json.empty }}/{{ $json.more }}ziffr.acme.dev")],
+    ["escapes beyond \\u in JSON", json('={ "n": {{ $json.n }}, "ziffrUrl": "https:\\/\\/\\tziffr.acme.dev" }')],
+    ["an expression followed by text in JSON that does not parse", json('={ "ziffrUrl": {{ $json.empty }}.ziffr.acme.dev }')],
+  ])("%s", (_name, settings) => {
+    const report = flowReport({ nodes: [settings, send] }, "a.json");
+    expect(report.needsPerson).toBe(true);
+    expect(report.sends).not.toContain("Ziffr");
+  });
+});

@@ -109,7 +109,9 @@ export async function editNumber(actor: Actor, input: { hierarchyId: unknown; nu
   const unit = number.kind === "rating" || typeof input.unit !== "string" ? number.unit : input.unit.slice(0, 20);
   if (period !== number.period && (await numberHoldsValues(actor, number.id))) throw new Refused("The period cannot be changed: values, targets or projections are already recorded for it. Add a new number with the period you want.");
   const words = await sealRow("hierarchy_numbers", actor.workspaceId, { id: number.id, name });
-  await db().from("hierarchy_numbers").update({ name: words.name, rule: input.rule, unit, period }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
+  // The message to leads is on only after setTellLeads: a change to or from an own figure turns it off.
+  const quiet = input.rule === "own" || number.rule === "own" ? { tell_leads: false } : {};
+  await db().from("hierarchy_numbers").update({ name: words.name, rule: input.rule, unit, period, ...quiet }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
   await record(actor, "hierarchy.number_changed", { hierarchy: hierarchyId, number: number.id });
   await rewriteCells(actor, number.id, { name, unit, period });
   await createMissingCells(actor, hierarchyId);
@@ -132,7 +134,7 @@ export async function removeNumber(actor: Actor, input: { hierarchyId: unknown; 
   const { hierarchyId, number } = await assertNumber(actor, input.hierarchyId, input.numberId);
   // The cells first: if this stops half way, the number is still listed and can be removed again.
   await archiveCells(actor, number.id);
-  await db().from("hierarchy_numbers").update({ removed_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
+  await db().from("hierarchy_numbers").update({ removed_at: new Date().toISOString(), tell_leads: false }).eq("workspace_id", actor.workspaceId).eq("id", number.id).throwOnError();
   await record(actor, "hierarchy.number_removed", { hierarchy: hierarchyId, number: number.id });
 }
 
@@ -154,7 +156,8 @@ export async function restoreNumber(actor: Actor, input: { hierarchyId: unknown;
   const numbers = await numberRows(actor.workspaceId, hierarchyId);
   if (numbers.length >= HIERARCHY_LIMITS.numbers) throw new Refused(TOO_MANY);
   if (numbers.some((n) => otherNameKey(n.name) === otherNameKey(number.name))) throw new Refused(`There is already a number called ${number.name}. Change its name first.`);
-  const mark = (at: string | null) => db().from("hierarchy_numbers").update({ removed_at: at }).eq("workspace_id", actor.workspaceId).eq("id", number.id);
+  // A number removed or brought back starts with the message to leads off.
+  const mark = (at: string | null) => db().from("hierarchy_numbers").update({ removed_at: at, tell_leads: false }).eq("workspace_id", actor.workspaceId).eq("id", number.id);
   const { error } = await mark(null);
   if (error?.code === "ZF4H5") throw new Refused(TOO_MANY);
   if (error) throw error;

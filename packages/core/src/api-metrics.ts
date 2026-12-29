@@ -6,6 +6,8 @@
 // way: only the Metric's owner and its Editors change it (only its owner its Workflow), and only while the creator's
 // role may create. Not writable by a key: sharing, Submitters beyond those named at creation, or a Catalog entry. A formula only for
 // a Derived Metric (ticket #619): made with it, changed by its owner and Editors, same checks. Each change names the key: in the Metric's history, and in the note of each Target Series or Projection value.
+import { isAssistants, type AppearanceCall } from "./api-appearance";
+import { cellsAmong } from "./hierarchy-access";
 import { AGGREGATIONS } from "./metric-choices";
 import { UNIT_POSITIONS } from "./units";
 import { PERIOD_CHOICES } from "./metric-choices";
@@ -326,11 +328,15 @@ async function writableByKey(actor: Actor | KeyActor, slug: string) {
   return { m, creator, origin: { accessKeyId: actor.key ? Number(actor.key.id) : undefined } };
 }
 
+/** Why an assistant's call leaves a Hierarchy cell where it is. */
+export const ASSISTANT_ARCHIVES_NO_CELL = "An assistant does not archive a number of a Hierarchy. Do it in Ziffr.";
+
 /** Archives a Metric (scope metrics:write) as the key's creator, or with `restore` brings it back (GLOSSARY: Archived
  * Metric): only when they see it and are an Owner, an Admin or its Metric Owner, as in the app. The Audit Log names
  * the key. Answers the Metric as it is now. */
-export async function setMetricArchivedWithKey(actor: Actor | KeyActor, slug: string, archived: boolean): Promise<ApiMetric> {
+export async function setMetricArchivedWithKey(actor: Actor | KeyActor, slug: string, archived: boolean, call: AppearanceCall = {}): Promise<ApiMetric> {
   const { m, creator, origin } = await writableByKey(actor, slug);
+  if (archived && (call.assistant || (actor.key && (await isAssistants(actor as KeyActor, call)))) && (await cellsAmong(actor.workspaceId, [m.id])).size) throw new Forbidden(ASSISTANT_ARCHIVES_NO_CELL);
   if (archived) await archiveMetric(creator, m.id, origin);
   else await restoreMetric(creator, m.id, origin);
   const data = await openOne("metrics", actor.workspaceId, (await db().from("metrics").select("*").eq("id", m.id).eq("workspace_id", actor.workspaceId).single()).data);

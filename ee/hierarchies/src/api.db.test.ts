@@ -1,10 +1,14 @@
 // Hierarchy definitions through a key, against the database (spec 0142; GLOSSARY: Hierarchy): an Owner's or Admin's key with
 // the scope makes and changes them, everyone else is refused, and Item Access stays out of reach.
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, hierarchyDefinerOf, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
 import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
+import { changeMetricsWithKey } from "@ziffr/core/api-metric-changes";
+import { setMetricArchivedWithKey } from "@ziffr/core/api-metrics";
+import { db } from "@ziffr/core/db";
 import { getItemShares } from "@ziffr/core/hierarchy-access";
-import { logCalls, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
+import { insertRow, logCalls, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { changeHierarchyWithKey, createHierarchyWithKey, HIERARCHY_WRITES_PER_DAY, readHierarchyDefinitionWithKey } from "./api";
 import { getHierarchy } from "./hierarchies";
 import { giveItemAccess } from "./numbers";
@@ -65,7 +69,10 @@ describe("Hierarchy definitions through a key", () => {
     await changeHierarchyWithKey(sharing, id!, move);
     expect(await seen()).toBe(2);
     def = await readHierarchyDefinitionWithKey(writes(owner), id!);
-    await changeHierarchyWithKey(writes(owner), id!, { change: "end_item", version: def.version, from: "2026-05", itemId: nordics });
+    const end = { change: "end_item" as const, version: def.version, from: "2026-05", itemId: nordics };
+    await expect(changeHierarchyWithKey(writes(owner), id!, end)).rejects.toBeInstanceOf(Forbidden);
+    await expect(changeHierarchyWithKey(sharing, id!, end, { assistant: true })).rejects.toThrow("An assistant does not end");
+    await changeHierarchyWithKey(sharing, id!, end);
     await expect(changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! }, { assistant: true })).rejects.toThrow("An assistant does not remove");
     expect((await readHierarchyDefinitionWithKey(writes(owner), id!)).removedNumbers).toEqual([]);
     await changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! });
@@ -77,7 +84,45 @@ describe("Hierarchy definitions through a key", () => {
 
     await expect(changeHierarchyWithKey(writes(owner), id!, { change: "set_tell_leads", numberId: added.id!, on: true }, { assistant: true })).rejects.toThrow("An assistant does not");
     await expect(readHierarchyDefinitionWithKey(writes(otherOwner), id!)).rejects.toThrow("not found");
-    await expect(changeHierarchyWithKey(writes(otherOwner), id!, { change: "remove_number", numberId: added.id! })).rejects.toThrow("not found");
+    await expect(changeHierarchyWithKey(writes(otherOwner), id!, { change: "restore_number", numberId: added.id! })).rejects.toThrow("not found");
+  });
+
+  it("keeps an assistant's key from moving, ending, removing and the message to leads, however the call came in", async () => {
+    const preview = await createHierarchyWithKey(writes(owner), { ...tree, name: "Kinds" });
+    const { id } = await createHierarchyWithKey(writes(owner), { ...tree, name: "Kinds", previewKey: preview.preview!.previewKey });
+    const { id: numberId } = await changeHierarchyWithKey(writes(owner), id!, { change: "add_number", name: "Cost", rule: "added_up" });
+    const def = await readHierarchyDefinitionWithKey(writes(owner), id!);
+    const itemId = def.items.find((i) => i.name === "DACH")!.id;
+    const { secret } = await createAccessKey(owner, { name: "Helper", scopes: ["metrics:read", "workspace:write"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+    const helper = ((await actorForKey(secret)) as KeyActor).key.id;
+    const client = `zc_${randomBytes(11).toString("hex")}`;
+    await insertRow("oauth_clients", { id: client, name: "Claude", redirect_uris: ["http://127.0.0.1/cb"] });
+    await db().from("access_keys").update({ kind: "assistant", oauth_client_id: client }).eq("id", Number(helper)).throwOnError();
+    // The row alone says it is an assistant's: the call says nothing, and the Actor claims the scope for moving.
+    const actor: KeyActor = { ...owner, key: { id: helper, scopes: ["metrics:read", "workspace:write", "shares:write"] } };
+
+    await expect(changeHierarchyWithKey(actor, id!, { change: "move_item", version: def.version, from: "2026-04", itemId, parentId: null })).rejects.toThrow("An assistant does not move");
+    await expect(changeHierarchyWithKey(actor, id!, { change: "end_item", version: def.version, from: "2026-01", itemId })).rejects.toThrow("An assistant does not end");
+    await expect(changeHierarchyWithKey(actor, id!, { change: "remove_number", numberId: numberId! })).rejects.toThrow("An assistant does not remove");
+    await expect(changeHierarchyWithKey(actor, id!, { change: "set_tell_leads", numberId: numberId!, on: true })).rejects.toThrow("An assistant does not turn on");
+    const after = await readHierarchyDefinitionWithKey(writes(owner), id!);
+    expect([after.version, after.removedNumbers, after.numbers.map((n) => n.tellLeads)]).toEqual([def.version, [], [false]]);
+    // Nor does it archive a cell, one at a time or many; a program's key and a call through MCP are told apart.
+    const cell = (await rowsOf("metrics", { hierarchy_number_id: numberId! }))[0] as { slug: string };
+    const writer: KeyActor = { ...owner, key: { id: helper, scopes: ["metrics:read", "metrics:write"] } };
+    const program = key(owner, "metrics:read", "metrics:write");
+    await expect(setMetricArchivedWithKey(writer, cell.slug, true)).rejects.toThrow("An assistant does not archive");
+    await expect(setMetricArchivedWithKey(program, cell.slug, true, { assistant: true })).rejects.toThrow("An assistant does not archive");
+    for (const [who, opts] of [[writer, {}], [program, { assistant: true }], [owner, { noPeopleSteps: true }]] as const) {
+      for (const dry_run of [true, false]) {
+        const many = await changeMetricsWithKey(who, { change: "archive", metrics: [cell.slug], dry_run }, undefined, opts);
+        expect([many.changed, many.cannot, many.metrics[0].reason]).toEqual([0, 1, expect.stringContaining("An assistant does not archive")]);
+      }
+    }
+    expect((await rowsOf("metrics", { slug: cell.slug }))[0]).toMatchObject({ archived_at: null });
+    expect((await changeMetricsWithKey(program, { change: "archive", metrics: [cell.slug], dry_run: true })).changed).toBe(1);
+    // Turning the message off only quiets it, so that stays open to it.
+    await changeHierarchyWithKey(actor, id!, { change: "set_tell_leads", numberId: numberId!, on: false });
   });
 
   it("refuses a key without the scope, a Member's key, and a key on the screens' own functions", async () => {
