@@ -5,11 +5,12 @@
 // asked for.
 import { currentForecasts } from "./forecast-values";
 import { db } from "./db";
-import { Forbidden, Refused, type Actor, type KeyActor } from "./actor";
+import { creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { peopleFor, seriesFor, visibleMetricIds } from "./access";
 import { ARCHIVED_REFUSAL } from "./archived-metrics";
 import { audit } from "./audit-log";
 import { condensedOn, condensedRefusal } from "./condensed-values";
+import type { SourceId } from "./types";
 import { refuseInDemo } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { yearStartOf } from "./fiscal-year";
@@ -349,15 +350,17 @@ export async function standingNoteThreads(actor: Actor, metricId: number): Promi
 export const noteKey = (metricId: number, period: string) => `${metricId}:${period}`;
 
 /** Which of these periods have a note this person may read, for a mark that says so without a word of it (the Period
- * Timeline). A program's key is answered nothing yet (spec 0064, the API ticket). */
+ * Timeline). A program's key is answered only if it may read Metrics, as its creator. */
 export async function periodsWithNotes(actor: Actor | KeyActor, of: readonly { metricId: number; period: string }[]): Promise<Set<string>> {
   const found = new Set<string>();
-  if (actor.key || !of.length) return found;
+  if (actor.key && !actor.key.scopes.includes("metrics:read")) return found;
+  if (!of.length) return found;
+  const person = actor.key ? creatorOf(actor) : actor;
   // Which of the Metrics have any note there at all, by ids alone, before anything is decided or opened.
   const { data, error } = await db().from("value_notes").select("metric_id").eq("workspace_id", actor.workspaceId).in("metric_id", [...new Set(of.map((x) => x.metricId))]).in("period_start", [...new Set(of.map((x) => x.period).filter(isDay))]).is("note_id", null).is("proposal", null);
   if (error) throw new Error("The notes could not be read.");
   const noted = [...new Set((data ?? []).map((r) => Number(r.metric_id)))].map((metricId) => ({ metricId, periods: of.filter((x) => x.metricId === metricId).map((x) => x.period) }));
-  for (const { metricId, standing } of await standingOfMany(actor, noted)) for (const x of standing) found.add(noteKey(metricId, x.period));
+  for (const { metricId, standing } of await standingOfMany(person, noted)) for (const x of standing) found.add(noteKey(metricId, x.period));
   return found;
 }
 
@@ -391,22 +394,24 @@ const mayWriteOn = (actor: Actor, s: Sight, c: Contribution) => s.editor || c.su
 /** Writes a note on a period's value: the Metric Owner or an Editor on any period, anyone else on a value they sent or
  * entered (`observationId`, else their newest). On a calculated Metric only the owner and Editors. Answers the note's
  * id; the same words on the same value again add nothing. */
-export async function writeValueNote(actor: Actor, input: { metricId: number; period: string; words: unknown; observationId?: number }): Promise<{ id: number }> {
+export async function writeValueNote(actor: Actor, input: { metricId: number; period: string; words: unknown; observationId?: number }, by: { source?: SourceId; ownOnly?: boolean } = {}): Promise<{ id: number }> {
   refuseInDemo(actor);
   const s = await sightOf(actor, input.metricId, input.period);
   if (!s) throw new Forbidden();
   const ws = actor.workspaceId;
   await assertTakesNotes(ws, s.metric, input.period);
-  const own = s.contributions.filter((c) => mayWriteOn(actor, s, c));
+  // With `ownOnly` (a key that may not read Metrics), an Editor's right to write on anyone's value does not apply: it
+  // would tell the key that someone else's value is there.
+  const own = s.contributions.filter((c) => mayWriteOn(actor, by.ownOnly ? { ...s, editor: false } : s, c));
   const target = input.observationId === undefined ? own.at(-1) : own.find((c) => c.id === input.observationId);
-  if (s.metric.formula ? !s.editor || input.observationId !== undefined : !target) throw new Forbidden(NOT_YOURS);
+  if (s.metric.formula ? !s.editor || by.ownOnly || input.observationId !== undefined : !target) throw new Forbidden(NOT_YOURS);
   const words = wordsOf(input.words);
   const saidOf = await saidOfAtWrite(ws, s.metric.id, input.period, target ? target.value : s.calculated!);
   const entries = await noteEntries(ws, s.metric.id, input.period);
-  const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null));
+  const there = noteThreads(entries).find((t) => stands(s, t) && t.latest.words === words && t.latest.said_of === saidOf && t.first.observation_id === (target?.id ?? null) && (!by.ownOnly || t.first.author_id === actor.personId));
   if (there) return { id: there.first.id };
   if (entries.filter((e) => e.kind !== "removed").length >= NOTES_PER_PERIOD) throw new Refused(NOTES_FULL);
-  return { id: await addEntry(ws, { metric_id: s.metric.id, period_start: input.period, note_id: null, kind: "written", observation_id: target?.id ?? null, words, said_of: saidOf, author_id: actor.personId, source: "web_form", added_later: await isAfterApprovalOrLock(ws, s.metric.id, input.period) }) };
+  return { id: await addEntry(ws, { metric_id: s.metric.id, period_start: input.period, note_id: null, kind: "written", observation_id: target?.id ?? null, words, said_of: saidOf, author_id: actor.personId, source: by.source ?? "web_form", added_later: await isAfterApprovalOrLock(ws, s.metric.id, input.period) }) };
 }
 
 // The Metric and period of a note of the actor's Workspace; the id comes from a browser.

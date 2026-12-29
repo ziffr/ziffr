@@ -72,7 +72,8 @@ describe("a value that names no period, while the last one is missing", () => {
   it("tells a key that may not read metrics nothing, and takes its value as before, even when it asks to be asked", async () => {
     const { m, key } = await monthly();
     const r = await submitObservation(await key(["values:submit"]), m.slug, { value: 50, ask_which_period: true }, quiet());
-    expect(r).toEqual({ ok: true, status: "recorded", period: running(), value: 50, detail: "Recorded." });
+    // The question for a note comes whatever the value is, so it tells this key nothing.
+    expect(r).toEqual({ ok: true, status: "recorded", period: running(), value: 50, detail: "Recorded.", value_note_wanted: true });
     expect(await periodsOf(m.id)).toEqual([running()]);
   });
 
