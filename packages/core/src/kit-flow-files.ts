@@ -14,14 +14,34 @@ export type ShownFlow = FlowSummary & { file: string; hash: string; report: Flow
 
 /** The flows `{"name.json": object or text}` of a kit, checked with its pack.json; null when there are none. */
 export async function checkedFlows(pack: string, input: unknown): Promise<StoredFlow[] | null> {
-  const files = flowEntries(input);
-  if (!files) return null;
+  const entries = flowEntries(input);
+  if (!entries) return null;
+  const files = entries.map(([f, t]) => [f, withoutStackIds(t)] as const);
   const checked = checkKit({ "pack.json": pack, ...Object.fromEntries(files.map(([f, t]) => [`flows/${f}`, t])) });
   if (!checked.ok) {
     const p = checked.problems[0];
     throw new Error(`The kit cannot be taken: ${p.file} ${p.path ? `${p.path} ` : ""}${p.message}`);
   }
   return reported(files);
+}
+
+/**
+ * A flow as exported from n8n (and as Ziffr's own templates are) without the two things that only mean something on the stack
+ * it was built on: each node's login reference and web address id. Neither is ever installed, so they are dropped before the
+ * check instead of refusing the offer. Nothing else is touched: a secret, pinned data or a private address is still refused.
+ */
+function withoutStackIds(text: string): string {
+  try {
+    const flow = JSON.parse(text) as { nodes?: unknown } | null;
+    let dropped = false;
+    for (const node of Array.isArray(flow?.nodes) ? (flow.nodes as unknown[]) : []) {
+      if (!node || typeof node !== "object") continue;
+      for (const key of ["credentials", "webhookId"] as const) if (key in node) dropped = delete (node as Record<string, unknown>)[key] || dropped;
+    }
+    return dropped ? JSON.stringify(flow) : text;
+  } catch {
+    return text; // Not JSON, or nested too deeply: the check says so.
+  }
 }
 
 /** The flows `{"name.json": text}` a publisher attaches to a Starter Kit, each held to the kit check's flow rules; the

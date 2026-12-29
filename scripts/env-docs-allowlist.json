@@ -9,6 +9,7 @@
   "ZIFFR_AUTOMATION_WEBHOOK_URL": "Set by the operator for a tunnel or own proxy (docker/README.md); docker/init.mjs hands the app the public address it worked out.",
   "ZIFFR_AUTOMATION_URL": "Set by docker/init.mjs for the app when the self-install's Automation is on; not set by an operator.",
   "ZIFFR_AUTOMATION_ZIFFR_URL": "Set by docker/init.mjs for the app: the address the bundled Automation reaches Ziffr at; not set by an operator.",
+  "ZIFFR_AUTOMATION_SEND_URL": "Set by docker/init.mjs for the app on a self-install without a domain: the in-stack address Connect n8n fills in; not set by an operator.",
   "ZIFFR_STARTUP_N8N_ACCOUNT": "Set by docker/init.mjs for the app's Start-up page: the bundled Automation has an owner account; not set by an operator.",
   "ZIFFR_STARTUP_N8N_MCP": "Set by docker/init.mjs for the app's Start-up page: Automation's MCP server is on; not set by an operator.",
   "ZIFFR_STARTUP": "Not a variable: a prefix in docker/init.test.mjs's pattern.",

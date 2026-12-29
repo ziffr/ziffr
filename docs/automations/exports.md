@@ -8,12 +8,12 @@ The workflow [`exports-from-ziffr.json`](exports-from-ziffr.json) waits for the 
 
 You must be an Owner or Admin in Ziffr. Your n8n needs an `https` address that Ziffr can reach, and a self-hosted one needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
 
-1. In Ziffr, make the export under **Connections → Going out → Scheduled Exports** (for example "Warehouse", CSV, every day at 06:00), if you have none. The page shows the export's id.
+1. In Ziffr, make the export under **Connections → Going out → Scheduled Exports** (for example "Warehouse", CSV, every day at 06:00), if you have none. Open the export: its id is under **Fetching with a program**.
 2. In n8n, import the file. In **Ziffr event** replace the path with a long random text, turn the workflow on (**Publish**, or **Activate**) and copy its production URL.
 3. In Ziffr, open **Connections → Going out → Webhooks**. Add a Webhook with that address and tick the events **An export is ready** and **An export failed**. Press **Add Webhook**, copy the **Webhook secret** (shown once) and press **I have copied it**.
 4. Back on the export, choose this Webhook under **Webhook** and press **Save**.
 5. In **Your settings → Access Keys**, create a key: tick **Fetch a Scheduled Export**, pick the export under **Which Scheduled Export**, set **Until** and press **Create key**. It can fetch this export and nothing else.
-6. In n8n, fill in the **Settings** node: your Ziffr address, the Webhook secret and the export's id.
+6. In n8n, fill in the **Settings** node: your Ziffr address, the Webhook secret and the export's id (on the export's page, under **Fetching with a program**).
 7. Add a **Header Auth** credential to **List runs** and **Fetch file**: name `Authorization`, value `Bearer`, a space and the key.
 8. Open **Fetch file**, choose **Options → Add option → Batching**, and set **Items per Batch** to `1` and **Batch Interval** to `500` milliseconds. A key fetches at most 2 files at once, and without this the run stops with "too many requests".
 9. Put your own steps after **Your step: load the files** and, to hear of a failed run, after **Your step: a run failed**.

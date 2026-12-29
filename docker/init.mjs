@@ -183,7 +183,7 @@ const demoFixed = demoOnly || set(env.ZIFFR_DEMO) || demo === "0";
 // setting except those that belong to the stack, never Auth's provider secrets or the keys made here.
 const STACK_ONLY = new Set(["ZIFFR_DB_PASSWORD", "ZIFFR_JWT_SECRET", "ZIFFR_DOMAIN", "ZIFFR_HTTP_PORT", "ZIFFR_HTTPS_PORT", "ZIFFR_MAIL_PORT", "ZIFFR_IMAGE", "ZIFFR_KEYS_DIR", "ZIFFR_ORGANISATION_NAME", "ZIFFR_PDF_SECRET", "ZIFFR_PDF_RENDER_URL", "ZIFFR_PAGE_PROCESSES", "ZIFFR_PDF_DIR", "ZIFFR_PROXY_SITES_DIR"]);
 // Of Automation the app gets only what is worked out for it above, never its owner's password hash.
-for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_MCP", "_WEBHOOK_URL", "_HOOKS_PORT", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
+for (const k of ["", "_DOMAIN", "_PORT", "_PUBLIC", "_OWNER_EMAIL", "_OWNER_PASSWORD", "_OWNER_PASSWORD_HASH", "_OWNER", "_EDITOR_URL", "_MCP", "_WEBHOOK_URL", "_SEND_URL", "_HOOKS_PORT", "_DATA_DIR", "_URL", "_ZIFFR_URL", "_DIR"]) STACK_ONLY.add(`ZIFFR_AUTOMATION${k}`);
 // The Usage Feed (spec 0031) runs from the clock, which gets these in its own file below; the app never reads them.
 const USAGE_FEED_SETTINGS = ["ZIFFR_USAGE_KEY", "ZIFFR_USAGE_FEED_KEY", "ZIFFR_USAGE_SOURCE_URL", "ZIFFR_USAGE_FEED_URL"];
 for (const k of USAGE_FEED_SETTINGS) STACK_ONLY.add(k);
@@ -463,6 +463,8 @@ function automationSettings() {
       ...(mcp === "on" ? { ZIFFR_STARTUP_N8N_MCP: "1" } : {}),
       // The base of the webhook addresses a source system can call, written into what is downloaded; "" when there is none.
       ZIFFR_AUTOMATION_WEBHOOK_URL: publicHooks,
+      // Without a domain there is no public address, but Ziffr itself sends to n8n inside the stack: "Connect n8n" fills this in.
+      ...(domain ? {} : { ZIFFR_AUTOMATION_SEND_URL: hooks }),
       // Where Automation reaches Ziffr: written into what is downloaded for it, nothing else.
       ZIFFR_AUTOMATION_ZIFFR_URL: domain ? `https://${domain}${withPort}` : "https://ziffr.internal:8443",
       ZIFFR_WEBHOOK_PRIVATE_HOSTS: [...new Set([...operators, host])].join(","),

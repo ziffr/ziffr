@@ -60,6 +60,7 @@ test("without a domain Automation is inside the stack and on this machine, with 
     assert.equal(value(app, "ZIFFR_AUTOMATION_URL"), "http://localhost:5678");
     assert.equal(value(app, "ZIFFR_AUTOMATION_HOOKS_PORT"), "5680");
     assert.equal(value(app, "ZIFFR_AUTOMATION_ZIFFR_URL"), "https://ziffr.internal:8443");
+    assert.equal(value(app, "ZIFFR_AUTOMATION_SEND_URL"), "https://automation.internal");
     assert.equal(value(app, "ZIFFR_WEBHOOK_PRIVATE_HOSTS"), "nas.lan,automation.internal");
     assert.equal(value(app, "NODE_EXTRA_CA_CERTS"), "/ca/root.crt");
     const own = read("automation.env");

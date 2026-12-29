@@ -49,6 +49,14 @@ The heading is the Task's text if it is one line of at most 100 characters. Othe
 - A tick or reply that Ziffr accepted, or refused because the first change wins, is not sent again. After any other answer it is tried again at the next run.
 - The workflow answers Ziffr before it calls Todoist, so that Ziffr does not wait. If Todoist then refuses a change (busy, or edited at the same moment), it is not tried again. The next change to the Task brings the task up to date.
 
+## Warnings on a Kit offer
+
+A [Starter Kit](../user-guide/33-kit-offers.md#flows-that-come-with-a-kit) that brings these two files lists points under **Check this before you accept the flow**. They are expected, and each is true:
+
+- **Sends to api.todoist.com.** The workflows create and close your tasks there, and even reading your list sends your Todoist sign-in.
+- **Sends data back to whoever calls its web address** (*Ziffr to Todoist*). It answers Ziffr's message.
+- **Uses an address that is calculated or built while it runs** (**Call Ziffr**). The request is signed with your Webhook secret, so its address is put together from your Settings in the step before.
+
 ## Rules and limits
 
 - **Tasks only.** Questions are answered in Ziffr. A Task on a Metric that not everyone may see arrives from a Workspace Webhook as "A Ziffr task for you (ZIF-12)" with a link and nothing else.
