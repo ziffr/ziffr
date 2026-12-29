@@ -14,7 +14,7 @@ import { createAlert } from "./alerts";
 import { createDashboard, placeWidget } from "./dashboards";
 import { takeSnapshot } from "./snapshots";
 import { createPersonalWebhook, setPersonalWebhooksAllowed } from "./personal-webhooks";
-import { deleteValueNoteForGood, removeValueNote, writeValueNote } from "./value-notes";
+import { correctValueNote, deleteValueNoteForGood, removeValueNote, writeValueNote } from "./value-notes";
 import { afterRecords } from "./workspace-export-after";
 import { WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_LIMITS as L } from "@ziffr/pack/workspace-export";
 import { workspace } from "./test/db-fixtures";
@@ -124,6 +124,8 @@ describe("a Workspace Export of version 4", () => {
     await db().from("observations").delete().eq("id", obs[3]);
     await writeValueNote(B, { metricId: hidden.id, period: "2026-01-01", words: `HIDDENNOTE ${SECRET}` });
     expect(standing.id).toBeGreaterThan(0);
+    await correctValueNote(O, standing.id, "STANDING note, corrected");
+    await db().from("metrics").update({ ask_note: "never" }).eq("id", shown.id);
 
     // A Thread kept to a Group the Owner is not in; an Approval; a Thread of two hundred long replies in another script.
     const { data: group } = await db().from("groups").insert({ workspace_id: ws.id, name: "Board" }).select("id").single();
@@ -156,6 +158,10 @@ describe("a Workspace Export of version 4", () => {
     // Nothing the Owner may not see, and nothing that is not words: no secret, no id of a person or a Webhook, no chat link, no phone.
     for (const never of [SECRET, "HIDDENNOTE", "GROUPTHREAD", "REMOVED", "ERASED", "UNDONE", chat, phone, hook.id, bob, owner, "1234567"]) expect(text, never).not.toContain(never);
     expect(text).toContain("STANDING note");
+    // The earlier words travel with the note, the setting with the Metric, and the header says version 9 (spec 0064).
+    expect(f.records[0]).toMatchObject({ format: "ziffr.workspace-export/9" });
+    expect(f.records.find((r) => r.kind === "note")).toMatchObject({ text: "STANDING note, corrected", history: [{ text: "STANDING note" }] });
+    expect(f.records.find((r) => r.kind === "metric" && r.metric.format === "ziffr.metric/5")).toMatchObject({ metric: { askForNote: "never" } });
     // The Owner's own Alert only, without its Webhook.
     expect(f.records.filter((r) => r.kind === "alert")).toHaveLength(1);
     // An Approval with the labels of the file, not ids.
