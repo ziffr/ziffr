@@ -13,8 +13,6 @@ Here you start your own Workspace, send your first number and find your way arou
 
 The sections below are for when you have a Ziffr to sign in to.
 
-When you connected a GitHub repository and its visitor numbers stop arriving or never came, Home says **Renew your GitHub token** or **Add your GitHub token** to Owners and Admins, with a link to the steps.
-
 ## Sign in and name your Workspace
 
 1. On the sign-in page, enter your work email.
