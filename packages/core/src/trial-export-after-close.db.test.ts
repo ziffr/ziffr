@@ -8,7 +8,7 @@ import { cancelCloudWorkspace, setCloudLimit } from "./cloud-api";
 import { db } from "./db";
 import { closeEndedTrials, trialStatus } from "./trial-end";
 import { workspace } from "./test/db-fixtures";
-import { exportWorkspace, workspaceExportState } from "./workspace-export";
+import { exportWorkspace } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
@@ -54,7 +54,6 @@ describe("the Workspace Export of a closed Workspace", () => {
     await closeEndedTrials();
     expect(await trialStatus(w.id, "owner")).toMatchObject({ ended: true, cancelled: false });
     expect(await metricsInDownload(w)).toContain("Kept for the export");
-    expect(await workspaceExportState(w.actor(w.owner, "owner"))).toEqual({ signedInRecently: true });
     await expect(exportWorkspace(w.actor(w.admin, "admin"))).rejects.toBeInstanceOf(Forbidden);
   });
 

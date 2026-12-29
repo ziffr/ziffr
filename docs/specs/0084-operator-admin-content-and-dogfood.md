@@ -1,5 +1,7 @@
 # 0084 The operator's admin app, the Workspace's Content page and the dogfood numbers
 
+> **2026-12-29:** the second factor (the authenticator app, part B: decisions 8 and 16, the Second factor page, ticket B3) was removed from Ziffr by the owner. Actions that asked for a code now need a sign-in from the last 8 hours. The text below is kept as written.
+
 **Status:** accepted (owner, 2 December 2026). **Release:** 0.25, with the people-side work (the phone-first review and the form-first New metric are separate specs). **Tracking:** one tracking issue with a sub-issue per ticket, label `spec:0084`.
 
 Three things the owner asked for on 2 December 2026 and approved ("yes both, 3 and 4 a and b"). Words in capitals are those of the [glossary](../../GLOSSARY.md). It builds on [0066](0066-installation-panel.md) (the panel and the Admin Address), [0031](0031-usage-and-dogfood.md) (Usage and dogfood), [0029](0029-sizes-and-limits.md), [0040](0040-team-trials.md), [0065](0065-delete-metrics-with-their-record.md) (delete with a record first) and [0071](0071-delete-your-account.md), and contradicts none of them.

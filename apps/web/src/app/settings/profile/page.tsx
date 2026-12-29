@@ -12,10 +12,8 @@ import { LimitsForm } from "@/components/limits-form";
 import { setMySettableLimit } from "@/app/settings-actions";
 import { myAccountDeletion, planAccountDeletion } from "@ziffr/core/account-deletion";
 import { DeleteAccountForm } from "./delete-account-form";
-import { myDataSignedInRecently } from "@ziffr/core/personal-data";
 import { MyDataDownload } from "@/components/my-data-download";
 import { PersonMove } from "@/components/person-move";
-import { sessionStartedAt } from "@/lib/session-start";
 import { mySpreadsheetLinks, spreadsheetLinksOn } from "@ziffr/core/spreadsheet-links";
 import { MySpreadsheetLinks } from "./spreadsheet-links";
 import { practiceWorkspaceState } from "@ziffr/core/practice-workspace";
@@ -34,7 +32,6 @@ export default async function ProfilePage() {
   // Deleting your account (spec 0071): not in the demo, whose people are made up.
   const [plan, waiting] = demo ? [null, null] : await Promise.all([planAccountDeletion(actor), myAccountDeletion(actor)]);
   // Your own data as one file: not in the demo.
-  const dataReady = demo ? null : await myDataSignedInRecently(actor, { sessionStartedAt: await sessionStartedAt() });
   // Your own Spreadsheet Links (spec 0092): none in the demo or where an Owner switched them off, which ended them all.
   const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
   // Your own Practice Workspace (spec 0063): every real person has the section; a Guest only, or the demo, none.
@@ -49,8 +46,8 @@ export default async function ProfilePage() {
       {fn !== undefined && <BusinessFunctionForm value={fn} />}
       {limits && <LimitsForm title="Your limits" intro="How much of this Workspace's messages and look-back you want. You can only go lower than what the Workspace allows. Empty follows the Workspace." limits={limits} canEdit save={setMySettableLimit} />}
       {spreadsheets && <MySpreadsheetLinks links={spreadsheets} />}
-      {dataReady !== null && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload signedInRecently={dataReady} /></section>}
-      {dataReady !== null && <section aria-labelledby="person-move" className="space-y-2"><h2 id="person-move" className="font-medium">Move your settings</h2><PersonMove signedInRecently={dataReady} /></section>}
+      {!demo && <section aria-labelledby="my-data" className="space-y-2"><h2 id="my-data" className="font-medium">Your data</h2><MyDataDownload /></section>}
+      {!demo && <section aria-labelledby="person-move" className="space-y-2"><h2 id="person-move" className="font-medium">Move your settings</h2><PersonMove /></section>}
       {practice && <PracticeWorkspaceSection state={practice} app={null} />}
       {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>

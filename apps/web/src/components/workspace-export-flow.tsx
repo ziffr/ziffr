@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { Lock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ItemChooser, itemKey, tickItem, type ChooserSection } from "@/components/item-chooser";
-import { signInAgainForExport } from "@/app/auth-actions";
 import { checkExportSelection } from "@/app/settings/export/actions";
 import { isActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
@@ -24,8 +23,8 @@ const BRINGERS = ["dashboard", "deck"];
 const key = itemKey;
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en")} ${n === 1 ? one : many}`;
 const STORE = "ziffr-export-selection";
-/** The three steps. `signedInRecently` decides whether the last button downloads or first asks for a new sign-in (a rule of the core, unchanged). */
-export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: ExportPreview; signedInRecently: boolean }) {
+/** The three steps. */
+export function WorkspaceExportFlow({ preview }: { preview: ExportPreview }) {
   const items = preview.items;
   const byKey = useMemo(() => new Map(items.map((i) => [key(i), i] as const)), [items]);
   const [step, setStep] = useState<1 | 2 | 3>(1);
@@ -34,7 +33,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
   const [problem, setProblem] = useState("");
   const [pending, start] = useTransition();
 
-  // After "Sign in again to download" the page comes back: the earlier ticks are restored, never anything that is no longer there.
+  // When the page is opened again in this tab the earlier ticks are restored, never anything that is no longer there.
   useEffect(() => {
     try {
       const saved = JSON.parse(sessionStorage.getItem(STORE) ?? "null");
@@ -151,9 +150,7 @@ export function WorkspaceExportFlow({ preview, signedInRecently }: { preview: Ex
           <h2 className="text-lg font-semibold">Download the file</h2>
           <div className="space-y-3 rounded-[var(--radius-card)] border border-border bg-card p-4">
             <p>{checked ? `${plural(checked.counts.metric, "Metric", "Metrics")}, ${plural(checked.counts.dashboard, "dashboard", "dashboards")}, ${plural(checked.counts.deck, "deck", "decks")} and ${plural(checked.counts.workflow, "Workflow", "Workflows")}` : "Your choice"}, with their values. The file is made while you download it and is not kept by Ziffr.</p>
-            {signedInRecently
-              ? <form method="post" action="/settings/export/download"><input type="hidden" name="selection" value={selectionText} /><Button type="submit" className="min-h-11">Download the Workspace Export</Button></form>
-              : <><p className="text-muted-foreground">A Workspace Export asks for a sign-in from the last 10 minutes. Sign in again, and you come back here with your choice kept.</p><form action={signInAgainForExport}><Button type="submit" className="min-h-11">Sign in again to download</Button></form></>}
+            <form method="post" action="/settings/export/download"><input type="hidden" name="selection" value={selectionText} /><Button type="submit" className="min-h-11">Download the Workspace Export</Button></form>
           </div>
           <div className="space-y-2 rounded-[var(--radius-card)] border border-border bg-card p-4">
             <h3 className="text-base font-semibold">Next: bring it into the other Ziffr</h3>

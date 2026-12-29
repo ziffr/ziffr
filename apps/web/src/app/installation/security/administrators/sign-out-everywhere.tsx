@@ -12,7 +12,7 @@ export function SignOutEverywhere() {
   return (
     <section className="mt-8 max-w-xl space-y-2 text-sm">
       <h2 className="font-medium">Sessions</h2>
-      <p className="text-muted-foreground">A session here ends after 8 hours, or after 30 minutes without a click. Sign out everywhere ends every session of yours, at the Admin Address and at the app.</p>
+      <p className="text-muted-foreground">A session here ends after 8 hours, or after 60 minutes without a click. Sign out everywhere ends every session of yours, at the Admin Address and at the app.</p>
       <Button type="button" variant="outline" disabled={pending} onClick={() => start(async () => { const r = await signOutEverywhere(); if (r && "error" in r) toast.error("Not done", { description: r.error }); })}>Sign out everywhere</Button>
     </section>
   );

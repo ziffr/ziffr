@@ -10,8 +10,6 @@ export const NOTICES: Record<ServerNotice, string> = {
   saved_ok: "Saved and tested: the system accepts the login.",
   saved_refused: "Saved, but the test was refused. Check the key and its rights, then replace it.",
   saved_untested: "Saved. This system cannot be tested from here; the next run of the automation shows it.",
-  code_wrong: "That code is not right, or was already used. Nothing was saved.",
-  no_page_account: "Replacing a login needs a code from your account on the server page, and you have none yet. Ask for a set-password link there, then try again.",
   bad_field: "Not accepted. Check what you pasted.",
   expired: "The form was open too long, or was sent twice. Nothing was saved: enter it again.",
   failed: "That did not work. Try again, or ask the operator.",

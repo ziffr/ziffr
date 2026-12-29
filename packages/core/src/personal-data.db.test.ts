@@ -6,14 +6,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAccessKey } from "./access-keys";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { DATA_DOWNLOADS_PER_HOUR, DataDownloadLimit, DataSignInTooOld, downloadMyData } from "./personal-data";
+import { DATA_DOWNLOADS_PER_HOUR, DataDownloadLimit, downloadMyData } from "./personal-data";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
 
 const made: (() => Promise<unknown>)[] = [];
 beforeAll(() => { process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 61).toString("base64"); });
 afterAll(async () => { for (const undo of made.reverse()) await undo(); });
 
-/** Gives a person a sign-in of their own, signed in just now unless `signIn` is false. */
+/** Gives a person a sign-in of their own, signed in unless `signIn` is false. */
 async function account(personId: string, signIn = true) {
   const email = `me-${randomUUID().slice(0, 8)}@example.test`;
   const password = randomUUID();
@@ -28,9 +28,8 @@ async function account(personId: string, signIn = true) {
   }
   return email;
 }
-const now = () => ({ sessionStartedAt: new Date() });
 const get = async (personId: string) => {
-  const { json } = await downloadMyData({ personId }, now());
+  const { json } = await downloadMyData({ personId });
   return { json, file: JSON.parse(json) };
 };
 
@@ -172,18 +171,13 @@ describe("downloadMyData", () => {
     await expect(get(id)).rejects.toThrow(DataDownloadLimit);
   });
 
-  it("refuses an old sign-in, a key, someone who cannot sign in", async () => {
+  it("refuses a key and someone who cannot sign in", async () => {
     const w = await workspace();
     made.push(w.cleanup);
     const me = await w.person("owner");
     await account(me);
-    await expect(downloadMyData({ personId: me }, { sessionStartedAt: new Date(Date.now() - 11 * 60_000) })).rejects.toThrow(DataSignInTooOld);
-    await expect(downloadMyData({ personId: me }, { sessionStartedAt: null })).rejects.toThrow(DataSignInTooOld);
-    await expect(downloadMyData({ personId: me, key: { id: 1 } } as never, now())).rejects.toThrow(Forbidden);
-    const never = await w.person("member");
-    await account(never, false);
-    await expect(downloadMyData({ personId: never }, now())).rejects.toThrow(DataSignInTooOld);
+    await expect(downloadMyData({ personId: me, key: { id: 1 } } as never)).rejects.toThrow(Forbidden);
     const contact = await w.contact({ email: "c@example.test" });
-    await expect(downloadMyData({ personId: contact }, now())).rejects.toThrow(Forbidden);
+    await expect(downloadMyData({ personId: contact })).rejects.toThrow(Forbidden);
   });
 });
