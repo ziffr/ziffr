@@ -928,6 +928,8 @@ psql "$DATABASE_URL" -f scripts/find-typed-figures.sql
 docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed-figures.sql
 ```
 
+The released install scripts check what they download against the release's signature; see [Checking downloads](../../docker/README.md#checking-downloads).
+
 ## Addresses that hold a secret
 
 Spreadsheet Links (`/api/spreadsheet/…`), Import Links (`/api/release-import/…`) and Calendar Links (`/cal/…`) carry their own secret in the path, so whoever has one reads what it shows. If your reverse proxy or load balancer writes access logs, leave these paths out or shorten them, and keep the logs as closely as other secrets.

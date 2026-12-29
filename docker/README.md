@@ -420,6 +420,25 @@ It never changes your settings file or `compose.override.yml`, and never goes to
 
 By hand it is the same steps: back up, download the release's `compose.yml` (`https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml`) over yours, then `docker compose pull` and `docker compose up -d`. `migrate` applies the new migrations before the new app starts.
 
+## Checking downloads
+
+A release's `compose.yml` names the Ziffr image by version and digest, and the other images by tag and digest, so a tag pushed again changes nothing that starts.
+
+A release is signed: its `release.json` names the version and the SHA-256 of `compose.yml`, `install.sh`, `dev-stack.sh`, `restore.sh` and `update.sh`, and `release.json.sig` is its signature. Once a release is signed, its `install.sh`, `dev-stack.sh` and `update.sh` check what they download against it and stop when something does not match. They need `ssh-keygen` from OpenSSH 8.2 or newer; on a machine without it, `ZIFFR_SKIP_VERIFY=1` goes on without the check. A compose file from an address you set in `ZIFFR_COMPOSE_URL` is not checked. Releases made before signing began carry no `release.json`, and their scripts check nothing.
+
+The script you start yourself is not checked by itself. To check it by hand, download it with `release.json` and `release.json.sig` of the same release, take `docker/release-signers` from the repository, and run:
+
+```sh
+ssh-keygen -Y verify -f release-signers -I ziffr-release -n ziffr-release -s release.json.sig < release.json
+sha256sum install.sh   # must be the value release.json names
+```
+
+If `update.sh` says the signature is not Ziffr's after the signing key was changed, download the newest `update.sh` by hand and run it.
+
+### Signing releases (maintainers)
+
+GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While both that file and the variable are missing, releases are not signed and their scripts check nothing; with only one of them, the release stops.
+
 ## Backups
 
 `sh update.sh` takes these backups before every update. Everything is in two volumes: `ziffr_db` (the data) and `ziffr_keys` (the keys made on the first start). Back up both. Without the keys a restored database still opens, but everyone signs in again, stored Slack tokens can no longer be read, and data sealed with a Workspace Key is lost. Keep the keys apart from the dump. Both commands run while Ziffr does:

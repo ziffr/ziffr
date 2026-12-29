@@ -15,11 +15,42 @@ set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
 ZIFFR_VERSION=0.0.0-dev
-COMPOSE_URL="${ZIFFR_COMPOSE_URL:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}/compose.yml}"
-UPDATE_URL="${ZIFFR_UPDATE_URL:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}/update.sh}"
+# The public key of Ziffr's releases, written here by the same step; empty while releases are not signed.
+ZIFFR_RELEASE_KEY=""
+# Where this version's files and its signed release.json are; the developer stack passes its own.
+RELEASE_BASE="${ZIFFR_RELEASE_BASE:-https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}}"
+COMPOSE_URL="${ZIFFR_COMPOSE_URL:-$RELEASE_BASE/compose.yml}"
+UPDATE_URL="${ZIFFR_UPDATE_URL:-$RELEASE_BASE/update.sh}"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr installer: %s\n' "$*" >&2; exit 1; }
+
+# --- Signed releases ----------------------------------------------------------------------------------------------------
+# With ZIFFR_RELEASE_KEY set, what is downloaded must be what the release's signed release.json names. The same functions are
+# in install.sh, dev-stack.sh and update.sh.
+checking() { [ -n "$ZIFFR_RELEASE_KEY" ] && [ -z "${ZIFFR_SKIP_VERIFY:-}" ]; }
+# Puts the release.json of release $3, from the address $1, into folder $2 once its signature is good. Says why not.
+signed_release() {
+  [ -n "$ZIFFR_RELEASE_KEY" ] || return 0
+  if ! checking; then echo "WARNING: ZIFFR_SKIP_VERIFY is set, so the downloads of Ziffr $3 are not checked." >&2; return 0; fi
+  command -v ssh-keygen > /dev/null 2>&1 ||
+    { echo "ssh-keygen (OpenSSH 8.2 or newer) is needed to check the downloads. Install it, or set ZIFFR_SKIP_VERIFY=1 to go without the check." >&2; return 1; }
+  printf 'ziffr-release %s\n' "$ZIFFR_RELEASE_KEY" > "$2/release-signers"
+  { curl -fsSL "$1/release.json" -o "$2/release.json" && curl -fsSL "$1/release.json.sig" -o "$2/release.json.sig"; } ||
+    { echo "Could not download the signed release.json of Ziffr $3." >&2; return 1; }
+  ssh-keygen -Y verify -f "$2/release-signers" -I ziffr-release -n ziffr-release -s "$2/release.json.sig" < "$2/release.json" > /dev/null 2>&1 ||
+    { echo "The signature of Ziffr $3 is not Ziffr's (or ssh-keygen is older than OpenSSH 8.2), so nothing of it is used." >&2; return 1; }
+  grep -qx "  \"version\": \"$3\"," "$2/release.json" ||
+    { echo "The signed release.json is not that of Ziffr $3, so nothing of it is used." >&2; return 1; }
+}
+# True when file $3 is the file $2 of the release whose release.json is in folder $1.
+checked() {
+  checking || return 0
+  want=$(sed -n "s/^    \"$2\": \"\([0-9a-f]\{64\}\)\",\{0,1\}\$/\1/p" "$1/release.json")
+  got=$(if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$3"; else shasum -a 256 < "$3"; fi)
+  [ -n "$want" ] && [ "${got%% *}" = "$want" ] ||
+    { echo "$2 is not the file Ziffr's signed release names, so it is not used." >&2; return 1; }
+}
 
 # Asks on the terminal even when this script itself arrives on standard input (curl … | sh).
 ask() { # question default -> answer
@@ -201,7 +232,15 @@ else
   say "Wrote $(pwd)/.env."
 fi
 
+signed=$(mktemp -d)
+signed_release "$RELEASE_BASE" "$signed" "$ZIFFR_VERSION" || fail "Ziffr was not installed."
 curl -fsSL "$COMPOSE_URL" -o compose.yml.download || fail "Could not download ${COMPOSE_URL}."
+# An address you chose yourself is yours to vouch for.
+if [ "$COMPOSE_URL" = "$RELEASE_BASE/compose.yml" ]; then
+  checked "$signed" compose.yml compose.yml.download || { rm -rf compose.yml.download "$signed"; fail "Ziffr was not installed."; }
+elif checking; then
+  say "compose.yml comes from ZIFFR_COMPOSE_URL, so its signature is not checked."
+fi
 mv compose.yml.download compose.yml
 [ -n "${ZIFFR_DEV_STACK:-}" ] || say "Wrote $(pwd)/compose.yml."
 
@@ -209,6 +248,8 @@ mv compose.yml.download compose.yml
 # take it from; a failed download does not stop the install.
 if [ "$ZIFFR_VERSION" != 0.0.0-dev ] || [ -n "${ZIFFR_UPDATE_URL:-}" ]; then
   if curl -fsSL "$UPDATE_URL" -o update.sh.download; then
+    [ "$UPDATE_URL" != "$RELEASE_BASE/update.sh" ] || checked "$signed" update.sh update.sh.download ||
+      { rm -rf update.sh.download "$signed"; fail "Ziffr was not started."; }
     mv update.sh.download update.sh
   else
     rm -f update.sh.download
@@ -216,10 +257,12 @@ if [ "$ZIFFR_VERSION" != 0.0.0-dev ] || [ -n "${ZIFFR_UPDATE_URL:-}" ]; then
   fi
 fi
 
+rm -rf "$signed"
+
 # Only the bcrypt hash of the Automation owner's password is kept. n8n's own image makes it; the password goes in on
 # standard input, never as an argument.
 if [ -n "$automation_password" ]; then
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' compose.yml)
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\(@sha256:[0-9a-f]*\)\{0,1\}\) *$|\1|p' compose.yml)
   [ -n "$image" ] || fail "compose.yml names no n8n image."
   hash=$(printf '%s' "$automation_password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))") || fail "Could not prepare the Automation owner account."
   {

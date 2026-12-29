@@ -21,6 +21,8 @@ set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
 ZIFFR_VERSION=0.0.0-dev
+# The public key of Ziffr's releases, written here by the same step; empty while releases are not signed.
+ZIFFR_RELEASE_KEY=""
 RELEASE_URL="https://github.com/ziffr/ziffr/releases/download/v${ZIFFR_VERSION}"
 here=$(cd "$(dirname "$0")" 2> /dev/null && pwd || pwd)
 # Neighbouring files are used only in a source checkout: a released copy always fetches the files of its own version,
@@ -184,6 +186,41 @@ die() { # what went wrong, what to do
   exit 1
 }
 
+# --- Signed releases ----------------------------------------------------------------------------------------------------
+# With ZIFFR_RELEASE_KEY set, what is downloaded must be what the release's signed release.json names. The same functions are
+# in install.sh, dev-stack.sh and update.sh.
+checking() { [ -n "$ZIFFR_RELEASE_KEY" ] && [ -z "${ZIFFR_SKIP_VERIFY:-}" ]; }
+# Puts the release.json of release $3, from the address $1, into folder $2 once its signature is good. Says why not.
+signed_release() {
+  [ -n "$ZIFFR_RELEASE_KEY" ] || return 0
+  if ! checking; then echo "WARNING: ZIFFR_SKIP_VERIFY is set, so the downloads of Ziffr $3 are not checked." >&2; return 0; fi
+  command -v ssh-keygen > /dev/null 2>&1 ||
+    { echo "ssh-keygen (OpenSSH 8.2 or newer) is needed to check the downloads. Install it, or set ZIFFR_SKIP_VERIFY=1 to go without the check." >&2; return 1; }
+  printf 'ziffr-release %s\n' "$ZIFFR_RELEASE_KEY" > "$2/release-signers"
+  { curl -fsSL "$1/release.json" -o "$2/release.json" && curl -fsSL "$1/release.json.sig" -o "$2/release.json.sig"; } ||
+    { echo "Could not download the signed release.json of Ziffr $3." >&2; return 1; }
+  ssh-keygen -Y verify -f "$2/release-signers" -I ziffr-release -n ziffr-release -s "$2/release.json.sig" < "$2/release.json" > /dev/null 2>&1 ||
+    { echo "The signature of Ziffr $3 is not Ziffr's (or ssh-keygen is older than OpenSSH 8.2), so nothing of it is used." >&2; return 1; }
+  grep -qx "  \"version\": \"$3\"," "$2/release.json" ||
+    { echo "The signed release.json is not that of Ziffr $3, so nothing of it is used." >&2; return 1; }
+}
+# True when file $3 is the file $2 of the release whose release.json is in folder $1.
+checked() {
+  checking || return 0
+  want=$(sed -n "s/^    \"$2\": \"\([0-9a-f]\{64\}\)\",\{0,1\}\$/\1/p" "$1/release.json")
+  got=$(if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$3"; else shasum -a 256 < "$3"; fi)
+  [ -n "$want" ] && [ "${got%% *}" = "$want" ] ||
+    { echo "$2 is not the file Ziffr's signed release names, so it is not used." >&2; return 1; }
+}
+# Downloads file $1 of this version to $2 and checks it; ends the run when either fails.
+release_file() {
+  logged curl -fsSL "$RELEASE_URL/$1" -o "$2" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+  signed=$(mktemp -d "$dir/.signed.XXXXXX")
+  signed_release "$RELEASE_URL" "$signed" "$ZIFFR_VERSION" && checked "$signed" "$1" "$2" ||
+    { rm -rf "$signed" "$2"; die "The setup files could not be checked." "Nothing of them was run. See docker/README.md, \"Checking downloads\"."; }
+  rm -rf "$signed"
+}
+
 # --- Answers, kept so that a later run carries on -----------------------------------------------------------------------
 
 saved() { [ ! -f "$dir/setup-answers" ] || sed -n "s/^$1=//p" "$dir/setup-answers" | head -n 1; }
@@ -202,7 +239,7 @@ latest_release() {
 # True when release $1 is newer than release $2.
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
 # The release compose.yml starts, or nothing for a build that is no release.
-installed_release() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)} *$|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1; }
+installed_release() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[@}].*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1; }
 # Says when there is a newer Ziffr than this script installs. Silent offline, and with ZIFFR_UPDATE_CHECK=false.
 update_notice() {
   [ -z "$source_checkout" ] || return 0
@@ -535,6 +572,18 @@ make_key() {
   key=""
 }
 
+# The image of the app as this stack names it, digest included: from its container, else ZIFFR_IMAGE, else compose.yml.
+# Only a source checkout may end at main's tag: a released copy never runs an image its checked files do not name.
+app_image() {
+  found=""
+  id=$(dc ps -a -q app 2> /dev/null < /dev/null | head -n 1)
+  [ -z "$id" ] || found=$(docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null) || found=""
+  [ -n "$found" ] || found=$(setting ZIFFR_IMAGE)
+  [ -n "$found" ] || found=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
+  [ -n "$found" ] || [ -z "$source_checkout" ] || found=ghcr.io/ziffr/ziffr:main
+  printf '%s' "$found"
+}
+
 # --- Remove ------------------------------------------------------------------------------------------------------------
 
 # The files this script and the installer put into the folder. Anything else there is the person's own and stays.
@@ -549,10 +598,8 @@ drop_helper_entry() {
   if jobs=$(dc exec -T app cat /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ]; then
     new=$(dc exec -T app node -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   else
-    image=$(setting ZIFFR_IMAGE)
-    [ -n "$image" ] || image=$(sed -n 's|.*ZIFFR_IMAGE:-\([^}]*\)}.*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1)
-    image=${image:-ghcr.io/ziffr/ziffr:main}
-    jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
+    image=$(app_image)
+    [ -z "$image" ] || jobs=$(docker run --rm --entrypoint cat "$image" /app/docker/dev-stack.mjs < /dev/null 2> /dev/null) && [ -n "$jobs" ] \
       && new=$(docker run --rm -i --entrypoint node "$image" -e "$jobs" drop "$target" "$n8n" "$work" "$(saved mark)" < "$settings" 2> /dev/null) && dropped=1
   fi
   if [ -z "$dropped" ]; then
@@ -725,8 +772,11 @@ chmod 600 "$log"
 
 if [ -n "$new_install" ]; then
   if [ -n "$source_checkout" ] && [ -f "$here/compose.yml" ] && [ -f "$here/install.sh" ]; then cp "$here/compose.yml" "$dir/compose.yml"
-  else logged curl -fsSL "${ZIFFR_COMPOSE_URL:-$RELEASE_URL/compose.yml}" -o "$dir/compose.yml" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"; fi
-  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\) *$|\1|p' "$dir/compose.yml")
+  elif [ -n "${ZIFFR_COMPOSE_URL:-}" ] && [ "$ZIFFR_COMPOSE_URL" != "$RELEASE_URL/compose.yml" ]; then
+    # An address you chose yourself is not checked.
+    logged curl -fsSL "$ZIFFR_COMPOSE_URL" -o "$dir/compose.yml" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+  else release_file compose.yml "$dir/compose.yml"; fi
+  image=$(sed -n 's|^ *image: *\(docker\.n8n\.io/n8nio/n8n:[0-9.]*\(@sha256:[0-9a-f]*\)\{0,1\}\) *$|\1|p' "$dir/compose.yml")
   [ -n "$image" ] || die "compose.yml names no n8n image." "Delete the folder's compose.yml, then run: sh dev-stack.sh"
   hash=$(printf '%s' "$password" | docker run --rm -i --entrypoint node "$image" -e "const b=require('/usr/local/lib/node_modules/n8n/node_modules/bcryptjs');let s='';process.stdin.on('data',(d)=>s+=d).on('end',()=>process.stdout.write(b.hashSync(s,10)))" 2> "$dir/.err") \
     || { log_errors; die "Your n8n account could not be prepared." "Check that Docker has disk space, then run: sh dev-stack.sh"; }
@@ -841,7 +891,7 @@ if [ "$command" = start ] && [ -z "$new_install" ] && [ -z "$source_checkout" ] 
     keep_newer=1
     lines "This stack runs Ziffr $running, newer than this script ($ZIFFR_VERSION)." "It stays on $running."
   elif [ -n "$running" ] && newer "$ZIFFR_VERSION" "$running"; then
-    logged curl -fsSL "$RELEASE_URL/update.sh" -o "$dir/update.sh" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+    release_file update.sh "$dir/update.sh"
     say "Backing up, then updating from Ziffr $running to $ZIFFR_VERSION. This can take a few minutes."
     # The backup needs the database, also when the stack is stopped.
     logged dc up --no-start --no-recreate && logged dc up -d --wait db || die "The database did not start, so nothing was updated." "What happened is in $(tilde "$log")."
@@ -858,13 +908,13 @@ elif [ "$command" = start ]; then
   installer="$here/install.sh"
   if [ -z "$source_checkout" ] || [ ! -f "$installer" ]; then
     installer="$dir/install.sh"
-    logged curl -fsSL "$RELEASE_URL/install.sh" -o "$installer" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+    release_file install.sh "$installer"
   fi
   compose_url=${ZIFFR_COMPOSE_URL:-}
   [ -n "$compose_url" ] || [ "$installer" != "$here/install.sh" ] || [ ! -f "$here/compose.yml" ] || compose_url="file://$here/compose.yml"
   logged download || die "The images did not download." "Check your connection, then run: sh dev-stack.sh"
   done_line "Downloaded"
-  logged env ZIFFR_NONINTERACTIVE=1 ZIFFR_DEV_STACK=1 ZIFFR_DIR="$dir" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer" \
+  logged env ZIFFR_NONINTERACTIVE=1 ZIFFR_DEV_STACK=1 ZIFFR_DIR="$dir" ZIFFR_RELEASE_BASE="$RELEASE_URL" ZIFFR_COMPOSE_URL="${compose_url:-$RELEASE_URL/compose.yml}" sh "$installer" \
     || die "Ziffr did not start." "Check that Docker has enough memory and disk space, then run: sh dev-stack.sh"
   done_line "Ziffr started"
   done_line "n8n started"
@@ -899,7 +949,8 @@ fi
 
 # The stack helper, out of the image, so that nothing needs npm. It runs with this machine's Node, else in a container.
 logged dc cp app:/app/docker/stack-helper.mjs "$dir/stack-helper.mjs" || die "The stack helper could not be copied." "Run: sh dev-stack.sh"
-image=$(dc images app --format json 2> /dev/null | sed -n 's/.*"Repository":"\([^"]*\)".*"Tag":"\([^"]*\)".*/\1:\2/p' | head -n 1)
+image=$(app_image)
+[ -n "$image" ] || die "The image of Ziffr could not be told, so the stack helper was not set up." "Run: sh dev-stack.sh"
 cat > "$dir/stack-helper" << SH
 #!/bin/sh
 # The stack helper of this developer stack (packages/stack-helper/README.md). Written by dev-stack.sh.
@@ -911,7 +962,7 @@ fi
 mkdir -p "$work"
 exec docker run --rm -i --network host -u "\$(id -u):\$(id -g)" -e ZIFFR_STACK_HELPER_HOME \\
   -v "$helper_home:$helper_home" -v "$work:$work" -v "$dir/stack-helper.mjs:/stack-helper.mjs:ro" \\
-  --entrypoint node "${image:-ghcr.io/ziffr/ziffr:main}" /stack-helper.mjs "\$@"
+  --entrypoint node "$image" /stack-helper.mjs "\$@"
 SH
 chmod 700 "$dir/stack-helper"
 
