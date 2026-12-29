@@ -104,7 +104,7 @@ export class Held {
   private readonly snapshots = new Map<string, Of<"snapshot">[]>();
   private figures = 0;
 
-  approval(r: Of<"approval">, tally: AfterTally): void {
+  approval(r: Of<"approval">): void {
     const key = `${r.metric}:${r.period}`;
     // One hold per period; of two, the one that leaves the value out wins.
     if (!this.approvals.has(key) || r.leftOut) this.approvals.set(key, r);

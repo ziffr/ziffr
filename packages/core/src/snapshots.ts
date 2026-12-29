@@ -99,6 +99,7 @@ const MAX_WORD = 600;
 const MAX_FROZEN = 7_500_000;
 /** How many Snapshots a dashboard keeps at most, and how far back one may be taken, in years. */
 export const MAX_SNAPSHOTS = sendingLimitDefault("snapshotsPerDashboard");
+/** How many years back a Snapshot may be taken. */
 export const MAX_YEARS_BACK = 10;
 
 /** A Snapshot as lists show it, without its frozen part. */

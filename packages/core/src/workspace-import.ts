@@ -945,7 +945,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
         return writeContact(actor, r, tally);
       // Approvals and Snapshots are written at the end, once everything they rest on is in.
       case "approval":
-        return held.approval(r, tally);
+        return held.approval(r);
       case "decision":
         return writeDecision(actor, r, metrics.find(r.metric), tally);
       case "snapshot":

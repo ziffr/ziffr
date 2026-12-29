@@ -18,12 +18,10 @@ describe("what an Import holds for later", () => {
   });
   it("holds one Approval per Metric and period", () => {
     const held = new Held();
-    const tally = emptyTally();
     const r = { kind: "approval" as const, metric: "m1", period: "2026-05-01", text: "Approve", at: "2026-06-01T00:00:00Z" };
-    held.approval(r, tally);
-    held.approval({ ...r, leftOut: true }, tally);
-    held.approval(r, tally);
+    held.approval(r);
+    held.approval({ ...r, leftOut: true });
+    held.approval(r);
     expect([...held["approvals"].values()]).toEqual([{ ...r, leftOut: true }]);
-    expect(tally.approvalsLeftOut).toBe(0);
   });
 });
