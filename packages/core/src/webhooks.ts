@@ -18,6 +18,7 @@ import { outboundUrlProblem } from "./outbound-request";
 import { assertMayLeave } from "./practice";
 import { openRows, sealRow } from "./sealed-columns";
 import { webhookRules } from "./webhook-trial";
+import { outboundRequest } from "./outbound-request";
 import { WEBHOOK_NAME_MAX, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_URL_MAX } from "./webhook-limits";
 import { isIP } from "node:net";
 
@@ -124,6 +125,26 @@ export async function checkedAddress(raw: unknown, privateHosts: readonly string
     if (found.some((a) => privateAddress(a.address))) throw new Error("That address is inside this server's own network.");
   }
   return url.toString();
+}
+
+/** How `assertAnswersAsN8n` asks; a test hands in its own. */
+export type AskAddress = typeof outboundRequest;
+
+/**
+ * Refuses an address where no n8n answers, before a Webhook is made for it (Owners and Admins, with the checks of
+ * `createWebhook`, so only an address a Webhook could send to is ever asked). One GET for a webhook path that cannot exist:
+ * n8n says it is "not registered". Nothing of the Workspace goes along and nothing of the answer is shown.
+ */
+export async function assertAnswersAsN8n(actor: Actor, base: string, ask: AskAddress = outboundRequest): Promise<void> {
+  assertManagesWebhooks(actor);
+  await assertNotMadeUp(actor, "make a Webhook");
+  await assertMayLeave(actor.workspaceId, "webhook");
+  const rules = await webhookRules(actor.workspaceId);
+  if (!rules.allowed) throw new Forbidden(rules.why ?? "Webhooks are not possible here.");
+  const url = await checkedAddress(`${base}/webhook/ziffr-check-${randomUUID()}`, rules.privateHosts);
+  const answer = await ask(new URL(url), { method: "GET", maxBytes: 4_000, deadlineMs: 6_000, privateHosts: rules.privateHosts }).catch(() => null);
+  if (!answer) throw new Error("Ziffr could not reach that address, so no Webhook was made. Check your n8n\u2019s address and try again.");
+  if (answer.status !== 404 || !answer.body.includes("not registered")) throw new Error("Something answers at that address, but it does not look like n8n, so no Webhook was made. Give your n8n\u2019s address alone, with nothing after it.");
 }
 
 /** A new secret: `whsec_` and 32 random bytes. */

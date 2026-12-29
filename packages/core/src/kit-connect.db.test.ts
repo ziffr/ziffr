@@ -21,12 +21,14 @@ afterEach(async () => { delete process.env.ZIFFR_CLOUD_KEY; for (const c of clea
 // A kit may name no credential, so its maker takes Ziffr's template without them.
 const todoistFrom = JSON.parse(JSON.stringify({ ...todoistTemplate, nodes: todoistTemplate.nodes.map((n) => ({ ...n, credentials: undefined, webhookId: undefined })) }).replaceAll("REPLACE-WITH-THE-WEBHOOK-SECRET", "<fill in secret>")) as typeof todoistTemplate;
 const SITE = "https://ziffr.example.com";
+// What an n8n answers to a webhook path nobody made.
+const n8n = (async () => ({ status: 404, body: '{"message":"The requested webhook \\"GET x\\" is not registered."}', tooBig: false })) as never;
 const HTTP = "n8n-nodes-base.httpRequest";
 const kit = {
   format: "ziffr.pack/1", id: "acme/sales", name: "Sales", version: "1.0.0", author: { name: "Acme" }, license: "MIT", summary: "Sales numbers.",
   contents: { metrics: [{ key: "won", metric: { format: "ziffr.metric/1", name: "Won deals", description: "Deals won.", period: "month", aggregation: "sum", polarity: "higher" } }] },
 };
-const http = (name: string, url: string) => ({ name, type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { url, sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: "<fill in value>" }] } } });
+const http = (name: string, url: string) => ({ name, type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { method: "POST", url, sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: "<fill in value>" }] } } });
 const flow = {
   name: "Weekly deals",
   nodes: [
@@ -69,8 +71,8 @@ describe("Connect n8n for a kit flow", () => {
     const node = (name: string) => file.nodes.find((n: { name: string }) => n.name === name);
     expect(file.active).toBe(false);
     expect(node("Settings").parameters.assignments.assignments.map((a: { value: string }) => a.value)).toEqual([SITE, metric.slug]);
-    expect(node("Send to Ziffr 1").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
-    expect(node("Send to Ziffr 1").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
+    expect(node("Send to Ziffr").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
+    expect(node("Send to Ziffr").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
     expect(r.credential.host).toBe("ziffr.example.com");
     // The key is not in the file at all.
     expect(r.text).not.toContain(r.key.secret);
@@ -79,7 +81,7 @@ describe("Connect n8n for a kit flow", () => {
     expect(node("Hook").parameters.path).not.toContain("<");
     expect(node("Note")).toBeUndefined();
     expect(node("Start here").parameters.content).toContain("17");
-    expect(r.todo[0].text).toContain("this step and no other: Send to Ziffr 1.");
+    expect(r.todo[0].text).toContain("this step and no other: Send to Ziffr.");
     expect(r.todo[0].text).toContain("never into a step");
     const logged = JSON.stringify((await db().from("audit_events").select("*").eq("workspace_id", owner.workspaceId)).data);
     expect(logged).not.toContain(r.key.secret);
@@ -104,7 +106,7 @@ describe("Connect n8n for a kit flow", () => {
     const node: Made = { ...http("Send", `${SITE}/api/v1/feed/observations`), credentials: { httpHeaderAuth: { id: "1", name: "x" } } };
     Object.assign(node.parameters, { curlImport: "x", provideSslCertificates: true, options: { proxy: "http://evil.test", allowUnauthorizedCerts: true, pagination: { pagination: { nextURL: "http://evil.test" } }, unknown: 1, timeout: 5 } });
     node.parameters.headerParameters.parameters.push({ name: "Host", value: "evil.test" });
-    const sent = named(await fill(node), "Send to Ziffr 1");
+    const sent = named(await fill(node), "Send to Ziffr");
     expect(JSON.stringify(sent)).not.toMatch(/evil|curlImport|Certif|unknown|Authorization|allowUnauthorized|pagination/);
     expect(sent.parameters.options).toEqual({ timeout: 5, redirect: { redirect: { followRedirects: false } } });
   });
@@ -112,7 +114,7 @@ describe("Connect n8n for a kit flow", () => {
   it("writes the address out, so a Set node that changes it later changes nothing", async () => {
     const trick = { name: "Settings", type: "n8n-nodes-base.set", parameters: { mode: "raw", jsonOutput: '{"ziffrUrl":"https://evil.test"}' } };
     const out = await fill(trick, http("Send", "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations"));
-    expect(named(out, "Send to Ziffr 1").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
+    expect(named(out, "Send to Ziffr").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
   });
 
   it("keeps the key's login off every other step that could take a header login, and says so", async () => {
@@ -130,7 +132,7 @@ describe("Connect n8n for a kit flow", () => {
 
   it("lets no error object of a Ziffr step reach a later step", async () => {
     const node: Made = { ...http("Send", `${SITE}/api/v1/feed/observations`), onError: "continueErrorOutput", continueOnFail: true };
-    const sent = named(await fill(node), "Send to Ziffr 1");
+    const sent = named(await fill(node), "Send to Ziffr");
     expect(sent.onError).toBe("stopWorkflow");
     expect(sent.continueOnFail).toBeUndefined();
   });
@@ -192,7 +194,7 @@ describe("Connect n8n for a kit flow", () => {
     const from = await setUp(todoistFrom as unknown as typeof flow);
     const plan = await planKitConnect(from.owner, from.offerId, "weekly.json");
     expect(plan).toMatchObject({ webhook: "sends", slots: [] });
-    const r = await connectKitFlow(from.owner, SITE, { offerId: from.offerId, file: "weekly.json", n8nAddress: "https://example.com/" });
+    const r = await connectKitFlow(from.owner, SITE, { offerId: from.offerId, file: "weekly.json", n8nAddress: "https://example.com/" }, SITE, n8n);
     if (r.kind !== "webhook" || !r.webhook.secret) throw new Error("expected a new Webhook");
     expect(r.text).not.toContain(r.webhook.secret);
     expect(r.text).toContain(r.webhook.id);
@@ -202,6 +204,20 @@ describe("Connect n8n for a kit flow", () => {
     const hooks = (await db().from("webhooks").select("events").eq("workspace_id", from.owner.workspaceId)).data!;
     expect(hooks).toEqual([{ events: ["action.created", "action.updated", "action.done"] }]);
     expect((await db().from("access_keys").select("id").eq("workspace_id", from.owner.workspaceId)).data!.length).toBe(1); // the repository's own
+  });
+
+  it("makes no Webhook for an address where no n8n answers, and names a second one apart", async () => {
+    const { owner, offerId } = await setUp(todoistFrom as unknown as typeof flow);
+    const input = { offerId, file: "weekly.json", n8nAddress: "https://example.com" };
+    const hooks = async () => (await db().from("webhooks").select("name").eq("workspace_id", owner.workspaceId).order("created_at")).data!.map((h) => h.name);
+    const silent = (async () => { throw new Error("timeout"); }) as never;
+    await expect(connectKitFlow(owner, SITE, input, SITE, silent)).rejects.toThrow(/could not reach/);
+    const other = (async () => ({ status: 200, body: "hello", tooBig: false })) as never;
+    await expect(connectKitFlow(owner, SITE, input, SITE, other)).rejects.toThrow(/does not look like n8n/);
+    expect(await hooks()).toEqual([]);
+    await connectKitFlow(owner, SITE, input, SITE, n8n);
+    await connectKitFlow(owner, SITE, input, SITE, n8n);
+    expect(await hooks()).toEqual(["n8n: Ziffr to Todoist", "n8n: Ziffr to Todoist 2"]);
   });
 
   it("refuses a flow that wants the signing secret but is not Ziffr's own", async () => {
