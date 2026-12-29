@@ -224,7 +224,8 @@ function setSchedule(file: Workflow, s: FeedScheduleSetting) {
     delete file.connections[old];
   }
   file.settings = { ...(file.settings ?? {}), timezone: s.timeZone };
-  // The "Read me" note says when the flow runs as shipped; it says it as the Feed has it after this.
+  // The notes say when the flow runs as shipped and name the node; they say both as the Feed has it after this.
+  for (const note of file.nodes) if (note.type === "n8n-nodes-base.stickyNote" && note.name !== "Start here" && typeof note.parameters.content === "string") note.parameters.content = note.parameters.content.replaceAll(old, node.name);
   const readMe = file.nodes.find((n) => n.name === "Read me");
   if (readMe && typeof readMe.parameters.content === "string") readMe.parameters.content = readMe.parameters.content.replace("it runs every day at 9 (UTC).", `it runs ${scheduleSentence(s.schedule).toLowerCase()}, ${s.timeZone}.`);
 }

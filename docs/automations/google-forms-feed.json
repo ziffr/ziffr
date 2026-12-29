@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Google Forms to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and the sheet of your form, your time zone and which column holds the period.\n2. Add the credentials: Google Sheets on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.\n\nWhich figure a Metric is gets decided in Ziffr: its figure is \"count\", \"count:<question>\", \"avg:<question>\", \"sum:<question>\", \"min:<question>\", \"max:<question>\" or \"share:<question>=<answer>\", with the question as its header written in small letters with hyphens (\"Satisfaction score\" is satisfaction-score). Each answer counts in the period of its Timestamp, or of the period column you name in the Settings.",
+        "content": "Google Forms to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and the sheet of your form, your time zone and which column holds the period.\n2. Add the credentials: Google Sheets on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe answers of a Google Form, read from its response sheet (one row for each response): how many answered, the average, sum, smallest or largest of a number question, and the share who gave one answer, for any ended period of a Metric: day, week, month, quarter or year. The period of an answer is the time it was sent, or a period the person typed into one question.\n\nWhich figure a Metric is gets decided in Ziffr: its figure is \"count\", \"count:<question>\", \"avg:<question>\", \"sum:<question>\", \"min:<question>\", \"max:<question>\" or \"share:<question>=<answer>\", with the question as its header written in small letters with hyphens (\"Satisfaction score\" is satisfaction-score). Each answer counts in the period of its Timestamp, or of the period column you name in the Settings.",
         "width": 460,
         "height": 420
       },
@@ -100,7 +100,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -232,7 +232,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -430,7 +430,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -481,7 +481,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -541,7 +541,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },

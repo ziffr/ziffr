@@ -2,6 +2,7 @@
 // What a Marketplace Starter Kit's page does (spec 0143; GLOSSARY: Starter Kit, Favourite Starter Kit): adds it, marks
 // it a Favourite, and shows what the Workspace already has of it with the same actions as under Installed. The browser
 // only names the kit and its version; the core checks who installs and every confirmation again.
+import { KitTags } from "./kit-tags";
 import { TrailName } from "@/components/page-trail";
 import { cn } from "@/lib/utils";
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
@@ -82,6 +83,7 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
       <ListedPicture path={listing.icon} alt="" className={cn("size-24 rounded-xl border border-border object-contain p-2", PICTURE_GROUND)} />
       <h1 className="text-2xl font-[650] tracking-tight">{listing.name}</h1>
       <p className="max-w-[62ch] text-base">{listing.description ?? listing.summary}</p>
+      <KitTags tags={listing.tags} />
       <div className="flex flex-wrap items-center gap-2">
         {solution && <Button size="lg" className="h-12 px-7" onClick={() => setChoosing(true)}>Use this Starter Kit</Button>}
         {heart}

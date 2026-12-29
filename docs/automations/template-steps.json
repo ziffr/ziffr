@@ -8,11 +8,11 @@
       },
       "keyInFile": "The file already holds your new Feed Key on the nodes that talk to Ziffr, so there is nothing to paste. Do not share the file: whoever has it can send values for {feed}'s Metrics until you revoke the key in Ziffr.",
       "headerAuth": "In n8n open the credential {credential}, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.",
-      "import": "In n8n choose **Workflows, Import from file** and pick `{file}`.",
-      "runDaily": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow: it runs every day at 9 (UTC).",
-      "runOnce": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow.",
+      "import": "In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `{file}`.",
+      "runDaily": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs.",
+      "runOnce": "Press **Execute workflow** once. In Ziffr the Metrics {slugs} show the values, from \"Feed\". Then activate the workflow (newer n8n: **Publish**).",
       "crmZiffrPart": "In Ziffr, install and set up the **Sales forecast** Pack, with a line for each salesperson, or make the Metrics yourself. They may be of any period (day, week, month, quarter or year), and their unit should be the currency the template adds up.",
-      "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow.",
+      "crmRun": "Press **Execute workflow** once (it files the last period that has ended and is still empty; a pipeline read more than two days after the period ended is filed with a note that it is approximate), compare the figures with your CRM, and activate the workflow (newer n8n: **Publish**).",
       "crmOwners": "For salespeople with their own Metrics, fill in the **Owners** node.",
       "crmFigures": "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): which number of your CRM it takes, such as `closed-qtd` or `pipeline`. For **Closed this quarter** take `closed-qtd` (won since the quarter began); `closed` is the Metric's own period only. For **Pipeline value** take `pipeline-qtd` (what can still close this quarter); where the CRM has commit and best case, they take their `-qtd` figures too. The guide lists them. The file holds no list of Metrics, so a Metric added later needs no new download.",
       "check": {
@@ -117,7 +117,7 @@
         "Open the **Settings** node: the slug of each Metric ({slugs}; leave a figure's slug empty to skip it) and the currency, three letters such as `eur`.",
         "Add the credential **Stripe API** (the restricted key) in n8n and choose it in both **Read** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow.",
+        "Press **Execute workflow** once: whatever the day, the values are for the last whole month. Then activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -134,7 +134,7 @@
         "Open the **Settings** node: your shop's name (the part of `your-shop.myshopify.com` before `.myshopify.com`, not the address you show customers), and the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
         "In n8n add a credential of the type **Header Auth** named `Shopify Access Token`: name `X-Shopify-Access-Token`, value the Admin API access token. Choose it in both **Read** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow.",
+        "Press **Execute workflow** once, in the first days of the month: the values are for the last whole month. Then activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -151,7 +151,7 @@
         "Open the **Settings** node: the slug of each Metric ({slugs}; leave a figure's slug empty to skip it).",
         "Add the credential **HubSpot App Token** (the private app's token) in n8n and choose it in both **Count** nodes.",
         "@headerAuth",
-        "Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from \"Feed\". Then activate the workflow.",
+        "Press **Execute workflow** once. In Ziffr the Metrics show last month's values, from \"Feed\". Then activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -290,7 +290,7 @@
         "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `revenue` or `cash-in-bank`. For one subsidiary add `:subsidiary=` and its internal id. The guide lists the figures.",
         "Choose the credential `NetSuite certificate key` in **Sign the claims**.",
         "@headerAuth",
-        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your NetSuite report for the same period, and activate the workflow.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your NetSuite report for the same period, and activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -311,7 +311,7 @@
         "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open`. For one group add `:group=` and its id. The guide lists the figures.",
         "Choose the credential `Zendesk OAuth2` in **Read totals**.",
         "@headerAuth",
-        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every count with a Zendesk search for the same period, and activate the workflow.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every count with a Zendesk search for the same period, and activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -333,7 +333,7 @@
         "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `mrr` or `payments-collected`. For one currency add `:currency=` and its three letters in lower case. The guide lists the figures.",
         "Choose the credential `Zuora OAuth2` in **Submit query** and **Check jobs**.",
         "@headerAuth",
-        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your Zuora reports for the same period, and activate the workflow.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every figure with your Zuora reports for the same period, and activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -354,7 +354,7 @@
         "In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `incidents-opened` or `incidents-open`. For one assignment group add `:group=` and its sys_id. The guide lists the figures.",
         "Choose the ServiceNow credential in **Read totals**.",
         "@headerAuth",
-        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the counts with a list filtered the same way in ServiceNow, and activate the workflow.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the counts with a list filtered the same way in ServiceNow, and activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -396,7 +396,7 @@
         "Open the **Settings** node and fill in what you did not type at download: your Ziffr address, the sheet's id (the long string in its address, between `/d/` and `/edit`), the tab name (`Form Responses 1` unless you renamed it), your time zone, and only if they differ from the defaults `periodColumn` (the question that holds the period, `Timestamp` unless a question asks the person to type one), `numberFormat` (`auto`, `us` for 1,234.5 or `european` for 1.234,5) and `dateOrder` (`month-first` for 12/05/2026 as 5 December, or `day-first`).",
         "@headerAuth",
         "In Ziffr give each Metric its **figure text** on the Feed (the optional **Figure** next to the Metric): `count` (how many answered), `count:<question>`, `avg:<question>`, `sum:<question>`, `min:<question>`, `max:<question>` or `share:<question>=<answer>` (the percent who gave that answer). Write the question as its header in small letters with hyphens: **Satisfaction score** is `satisfaction-score`. A figure with `=` can only be set by an Owner or Admin. The guide has a table.",
-        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow.",
+        "Press **Execute workflow** once (it files the last period that has ended and is still empty), compare the figures with the sheet, and activate the workflow (newer n8n: **Publish**).",
         "@check"
       ],
       "watch": [
@@ -410,12 +410,12 @@
     "n8n/any": {
       "steps": [
         "@feedKey",
-        "Make the Metrics ({slugs}) and let them take values from the Feed.",
+        "Make sure the Metrics ({slugs}) take values from the Feed (downloading the file in Ziffr does this already).",
         "@import",
         "Open the **Settings** node: the slug of the Metric ({slugs}). Add a line for each further Metric if you want to use it in your own code.",
-        "Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.",
+        "Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Let your last node output the fields `metric` and `value`, and leave **Figures** as it is; only if your rows look different, edit its code. Until there is a row, the run fails and says so: nothing is sent.",
         "@headerAuth",
-        "Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.",
+        "Press **Execute workflow** once. Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs: change it there if you want another time.",
         "@check"
       ],
       "watch": [

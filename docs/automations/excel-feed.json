@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Microsoft Excel to Ziffr: values\n\nWhat it does: reads numbers from your file and sends them to Ziffr. Nothing is calculated. Each value is exactly what stands in the cell (a cell showing 12 % is stored as 0.12, and 0.12 is sent). Need a sum, a difference or a percentage? Put a formula in your sheet and point at that cell.\n\nSet up\n1. Settings node: your Ziffr address and the workbook id.\n2. Add the Microsoft Excel credential on Read the table and Read the cells, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nTwo ways to read. With no line below, it reads a table: an Excel table with the columns metric (the slug), value and, if you like, period (fill in sheetName and tableName). With such a line in the Settings node, it reads single cells on any tab.\n\nHow to change it (all in the Settings node, Add Field, type String)\n- Add a number: name cell:monthly-revenue, value Summary!F17 (a tab name with spaces: 'P&L 2026'!C4). It is the figure of the current period.\n- Move a cell: change the value of its line.\n- Add history: two lines instead of the cell: line. dates:monthly-revenue = Plan!B3:M3 and values:monthly-revenue = Plan!B7:M7 (one row or column each, same length). A date cell, Jan 2026 or 2026-01 each work. Two dates in one period: neither is sent.\n- Add a Metric later: create it in Ziffr, add this Feed under Who submits, then add its line. The part after cell: is the Metric's slug, the last part of its address in Ziffr.\n\nAn empty cell, text or an error such as #REF! is left out and named in the run (Check the answers, skippedRows). It is never sent as 0. Running twice records nothing twice.\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
+        "content": "Microsoft Excel to Ziffr: values\n\nWhat it does: reads numbers from your file and sends them to Ziffr. Nothing is calculated. Each value is exactly what stands in the cell (a cell showing 12 % is stored as 0.12, and 0.12 is sent). Need a sum, a difference or a percentage? Put a formula in your sheet and point at that cell.\n\nSet up\n1. Settings node: your Ziffr address and the workbook id.\n2. Add the Microsoft Excel credential on Read the table and Read the cells, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nTwo ways to read. With no line below, it reads a table: an Excel table with the columns metric (the slug), value and, if you like, period (fill in sheetName and tableName). With such a line in the Settings node, it reads single cells on any tab.\n\nHow to change it (all in the Settings node, Add Field, type String)\n- Add a number: name cell:monthly-revenue, value Summary!F17 (a tab name with spaces: 'P&L 2026'!C4). It is the figure of the current period.\n- Move a cell: change the value of its line.\n- Add history: two lines instead of the cell: line. dates:monthly-revenue = Plan!B3:M3 and values:monthly-revenue = Plan!B7:M7 (one row or column each, same length). A date cell, Jan 2026 or 2026-01 each work. Two dates in one period: neither is sent.\n- Add a Metric later: create it in Ziffr, add this Feed under Who submits, then add its line. The part after cell: is the Metric's slug, the last part of its address in Ziffr.\n\nAn empty cell, text or an error such as #REF! is left out and named in the run (Check the answers, skippedRows). It is never sent as 0. Running twice records nothing twice.\n\nThe rows of one Excel table in a workbook on OneDrive or SharePoint: a column metric (the Metric's slug), a column value, and optionally a column period (the period's first day, a date cell).",
         "width": 460,
         "height": 900
       },
@@ -82,7 +82,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -188,7 +188,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -386,7 +386,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -497,7 +497,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },

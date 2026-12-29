@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "ServiceNow to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your ServiceNow address and your time zone.\n2. Add the credentials: an OAuth2 API credential with the grant type Client Credentials, named \"ServiceNow OAuth2\" on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nService desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.\n\nNot tried against a real ServiceNow instance yet. Set the time zone of the ServiceNow user to GMT. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"incidents-opened\", \"incidents-resolved\", \"incidents-open\", \"incidents-open-high\", \"resolve-hours\", \"sla-met\", \"sla-breached\", \"requests-opened\", \"requests-closed\" or \"changes-closed\", for one assignment group with \":group=<sys_id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open incidents are what is open when the flow runs; after the closing days they are filed with a note that says so.",
+        "content": "ServiceNow to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and your ServiceNow address and your time zone.\n2. Add the credentials: an OAuth2 API credential with the grant type Client Credentials, named \"ServiceNow OAuth2\" on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nService desk counts, read only: incidents opened, resolved and open now, high-priority ones, resolution SLAs met and breached, average resolution time, requested items opened and closed and changes closed, for everyone or one assignment group, for any ended period of a Metric: day, week, month, quarter or year.\n\nNot tried against a real ServiceNow instance yet. Set the time zone of the ServiceNow user to GMT. Which figure a Metric is gets decided in Ziffr, in the Metric's figure: \"incidents-opened\", \"incidents-resolved\", \"incidents-open\", \"incidents-open-high\", \"resolve-hours\", \"sla-met\", \"sla-breached\", \"requests-opened\", \"requests-closed\" or \"changes-closed\", for one assignment group with \":group=<sys_id>\" behind it. The flow runs every day and fills only a period that has ended and still has no value. Open incidents are what is open when the flow runs; after the closing days they are filed with a note that says so.",
         "width": 460,
         "height": 420
       },
@@ -88,7 +88,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -243,7 +243,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -441,7 +441,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -492,7 +492,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -552,7 +552,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },
