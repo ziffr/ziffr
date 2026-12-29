@@ -639,7 +639,7 @@ describe("a State set of one value with a Breakdown (spec 0110)", () => {
     expect((await parts(w, m.id)).rows).toEqual([["North", 6], ["South", 3]]);
     expect(await figure(w, m.id)).toBe(9);
     // A value with a Breakdown cannot be undone, as for any value.
-    await expect(undoValue(w.actor(owner), m.id, period)).rejects.toThrow();
+    await expect(undoValue(w.actor(owner), { metric: m.slug, period })).rejects.toThrow(/Breakdown/);
     // A newer set without one takes the rows away.
     expect((await send(feed, set(m.slug, [11]))).status).toBe("recorded");
     expect((await parts(w, m.id)).rows).toEqual([]);
