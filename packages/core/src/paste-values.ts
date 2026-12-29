@@ -4,7 +4,7 @@
 // see is never named; only Metrics they submit for are recorded. "Record as history" makes a paste an Import, only
 // for its Metric Owner or an Owner or Admin who submits for it, and only for past periods without a value.
 import { choiceOf, FIGURE_WORDS } from "./metric-choices";
-import { Forbidden, type Actor } from "./actor";
+import { Forbidden, type Actor, can } from "./actor";
 import { condensedRefusal, condensedSpans } from "./condensed-values";
 import { visibleMetricIds } from "./access";
 import { targetFor } from "./compare";
@@ -27,6 +27,7 @@ import { unusualReasons } from "./workflow-rules";
 import { getLatestObservations, getMetrics } from "./workspace-data";
 import { answerReadingOf, numberStyleOf } from "./workspace-settings";
 import type { NumberStyle } from "./number-style";
+import { cellsByNewName, newNumbers, type NewNumber } from "./paste-new";
 import { admitSubmitted } from "./value-admission";
 import { refuseInDemo } from "./demo";
 import { DEMO_VALUE_LIMITS } from "./demo-limits";
@@ -73,6 +74,8 @@ export type PasteRow = {
   approval: { reasons: string[]; approver: string | null } | null;
   /** Left out by the person: neither counted nor recorded. */
   leftOut: boolean;
+  /** The name the cell gave, when it is no number the person can see: the page may offer to create it (spec 0145). */
+  name?: string;
   /** At recording: the outcome is not the one the preview gave, since something changed in between. */
   changed?: boolean;
 };
@@ -91,6 +94,10 @@ export type PasteReport = {
   approvals: { approver: string | null; name: string | null; count: number }[];
   historyMetrics: { id: number; name: string }[];
   leftToday: number;
+  /** Names Ziffr does not know, each with what creating it would take (spec 0145); none for someone who may not create. */
+  unknown: NewNumber[];
+  /** Names are unknown, and the person may not create numbers here. */
+  mayNotCreate: boolean;
 };
 
 /** A paste that was not read, or not recorded because it would cross the day's limit; `detail` says why. */
@@ -151,6 +158,8 @@ type Setting = {
   leftToday: number;
   /** The day it is in the Workspace (yyyy-mm-dd). */
   today: string;
+  /** Whether they may create a Metric here. */
+  mayCreate: boolean;
 };
 
 /** Loads the setting: only a signed-in person, never a key; only their Workspace's Metrics they may see. */
@@ -182,7 +191,7 @@ async function settingFor(actor: Actor): Promise<Setting> {
   }
   const elevated = actor.role === "owner" || actor.role === "admin";
   const history = new Set([...tokens.keys()].filter((id) => elevated || visible.get(id)!.owner_id === actor.personId));
-  return { ws, actorId: actor.personId, elevated, guest: actor.role === "guest", style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws) };
+  return { ws, actorId: actor.personId, elevated, guest: actor.role === "guest", style, yearStart, reading, visible, tokens, history, leftToday, today: await workspaceToday(ws), mayCreate: can(actor, "create") && ws !== DEMO_WORKSPACE_ID };
 }
 
 /** How many more values the person may paste today, in any of their Workspaces: the limit less what their pastes
@@ -206,8 +215,11 @@ async function claimPasted(actor: Actor, count: number): Promise<number> {
 /** The paste read for the person: only Metrics they may see are matched. */
 function readFor(s: Setting, c: Checked) {
   const metrics: PasteMetric[] = [...s.visible.values()].map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, accepts_future: m.accepts_future }));
-  return readPaste(c.text, { style: s.style, today: s.today, yearStart: s.yearStart, ...s.reading, metrics, metricId: c.metricId, layout: c.layout });
+  return readPaste(c.text, { ...readContext(s), metrics, metricId: c.metricId, layout: c.layout });
 }
+
+/** What the person's cells are read with, apart from their Metrics. */
+const readContext = (s: Setting) => ({ style: s.style, today: s.today, yearStart: s.yearStart, ...s.reading });
 
 /** A row for a value refused before any rule of its Metric was asked. */
 function refusedRow(v: PasteValue, s: Setting, detail: string, leftOut: boolean, outcome: PasteOutcome = "refused"): PasteRow {
@@ -216,6 +228,7 @@ function refusedRow(v: PasteValue, s: Setting, detail: string, leftOut: boolean,
     place: v.place, text: v.text, metric: m ? { id: m.id, slug: m.slug, name: m.name } : null,
     period: v.period, periodLabel: m && v.period ? periodLabel(v.period, m.period, metricYearStart(m, s)) : null,
     value: v.value, valueText: m && v.value !== null ? formatValue(m, v.value, s.style) : null, before: null, outcome, detail, approval: null, leftOut,
+    ...(v.problem?.reason === "not_visible" ? { name: v.problem.text } : {}),
   };
 }
 
@@ -267,6 +280,16 @@ const refusedOutcome = (v: PasteValue): PasteOutcome => (v.problem?.reason === "
  * compares each with the one before as it stands by then. */
 function inRecordingOrder(values: PasteValue[]): PasteValue[] {
   return [...values].sort((a, b) => (a.metricId ?? 0) - (b.metricId ?? 0) || String(a.period).localeCompare(String(b.period)));
+}
+
+/** The cells of a paste that carry a name the person sees no number for, with what they are read with: for creating
+ * those numbers (paste-create.ts). Only the person's own pasted cells; nothing about a Metric leaves here. */
+export async function newNumberCells(actor: Actor, input: PasteInput): Promise<{ cells: Map<string, PasteValue[]>; ctx: ReturnType<typeof readContext> } | PasteRefusal> {
+  const c = check(input);
+  const s = await settingFor(actor);
+  const read = readFor(s, c);
+  if (!read.ok) return { ok: false, reason: read.reason, detail: pasteReadingText(read) };
+  return { cells: cellsByNewName(read.values.filter((v) => !c.leaveOut.has(v.place))), ctx: readContext(s) };
 }
 
 /** Previews a paste for the actor (spec 0026, "The preview"): every value with what it would do under the Metric's
@@ -410,7 +433,9 @@ async function report(s: Setting, read: Extract<ReturnType<typeof readPaste>, { 
   const approvals = [...asked].map(([approver, count]) => ({ approver, name: people.find((p) => p.id === approver)?.name ?? null, count }));
   const inPaste = new Set(rows.map((r) => r.metric?.id).filter((id): id is number => id !== undefined));
   const historyMetrics = [...s.history].filter((id) => inPaste.has(id)).map((id) => ({ id, name: s.visible.get(id)!.name }));
-  return { ok: true, layout: read.layout, alternatives: read.alternatives, metrics: read.metrics, periods: read.periods, rows, counts, approvals, historyMetrics, leftToday: s.leftToday };
+  const found = newNumbers(read.values, readContext(s));
+  const mayNotCreate = found.length > 0 && !s.mayCreate;
+  return { ok: true, layout: read.layout, alternatives: read.alternatives, metrics: read.metrics, periods: read.periods, rows, counts, approvals, historyMetrics, leftToday: s.leftToday, unknown: s.mayCreate ? found : [], mayNotCreate };
 }
 
 /** The outcome a recorded value got, from submitValue's. */

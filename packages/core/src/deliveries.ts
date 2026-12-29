@@ -41,6 +41,7 @@ import { CURRENT_PERIOD, periodLabel, periodStart } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { announceNewAction } from "./action-state";
 import { checklistAbout } from "./checklist-about";
+import { withAddMyNumbers } from "./internal/add-my-numbers";
 import { RESUME_LINK, RESUME_REF } from "./internal/delivery-send";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
 import { workspaceToday } from "./workspace-clock";
@@ -109,7 +110,7 @@ async function sendsOf(ws: string, ways: ConnectorId[]): Promise<Partial<Record<
  * several into one (GLOSSARY: Combined Prompt). `routes` are the ways it goes by: for a reminder, the first alone. */
 export type Asking = {
   workspaceId: string;
-  metric: { id: number; name: string; sources: SourceId[] };
+  metric: { id: number; name: string; sources: SourceId[]; added_from_paste?: boolean };
   person: Profile;
   tokenId: number;
   period: string;
@@ -270,7 +271,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
-    db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale").eq("id", input.metricId).single(),
+    db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale, added_from_paste").eq("id", input.metricId).single(),
     // A Contact is reached by the details this workspace keeps for them; a member by their own.
     db().from("profiles").select("*").eq("id", input.submitterId).single().then(async (r) => {
       if (!r.data) return r;
@@ -379,7 +380,9 @@ export async function insertPromptRow(a: Asking): Promise<number | undefined> {
 /** The message of one figure by one way, made and (unless queued or held) sent. Returns what became of it. */
 export async function sendSingle(a: Asking, promptId: number | undefined, route: Asking["routes"][number]): Promise<PromptOutcome["state"]> {
   const via: ConnectorId = route.via;
-  const { subject, body } = CONNECTORS[via].renderPrompt!({ recipient: a.person, metric: a.metric.name, question: a.question, period: a.periodWords, answerHere: route.answerHere, formLink: route.formLink ? FORM_LINK : "" });
+  const written = CONNECTORS[via].renderPrompt!({ recipient: a.person, metric: a.metric.name, question: a.question, period: a.periodWords, answerHere: route.answerHere, formLink: route.formLink ? FORM_LINK : "" });
+  const { subject } = written;
+  const body = via === "email" && a.metric.added_from_paste ? await withAddMyNumbers(written.body, a.workspaceId, a.person.id) : written.body;
   const mail_state = await initialDeliveryState(via, a.workspaceId, a.person.id);
   const d = await insertDelivery(a.workspaceId, { connector: via, recipient_id: a.person.id, sender_id: a.senderId, kind: "prompt", prompt_id: promptId ?? null, subject, body, mail_state, form_token_id: a.tokenId, answer_source: answerSourceFor(route) });
   if (!a.queue && !d.held) await sendQueuedNow(d.id, mail_state, via);

@@ -13,6 +13,7 @@ import { periodLabel } from "../periods";
 import { yearStartFor } from "../fiscal-year";
 import { appendedLink, unlinked } from "../mail-links";
 import { slackEscape } from "../connectors/slack";
+import { withAddMyNumbers } from "./add-my-numbers";
 import type { ConnectorId } from "../connectors/index";
 import type { Period } from "../types";
 import { workspaceToday } from "../workspace-clock";
@@ -44,7 +45,7 @@ const NOTHING_OPEN = "Not sent: nothing in it is still open.";
 
 /** One listed figure: what may be said of it, whether its Prompt is answered (and where), whether it is allowed, and
  * the Source a reply to this message records it from. */
-type CombinedFigure = { promptId: number; position: number | null; line: CombinedLine; answeredOn: string | null; answered: boolean; allowed: boolean; answerSource: string };
+type CombinedFigure = { promptId: number; position: number | null; line: CombinedLine; answeredOn: string | null; answered: boolean; allowed: boolean; answerSource: string; fromPaste: boolean };
 
 /** The Combined Prompts that list any of these Prompts. A Prompt's messages are found by their `prompt_id` or here, so
  * whatever looks for them asks both. The caller has decided that these Prompts may be looked at. */
@@ -136,7 +137,7 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
   const ids = [...new Set((rows ?? []).map((r) => r.metric_id as number))];
   const [{ data: prompts }, { data: sealed }, { data: tokens }, { data: member }] = await Promise.all([
     db().from("prompts").select("id, submitter_id, period_start, stands_in_for, answered_at, answered_source").eq("workspace_id", ws).in("id", (rows ?? []).map((r) => r.prompt_id as number)),
-    db().from("metrics").select("id, name, period, sources, formula, archived_at").eq("workspace_id", ws).in("id", ids),
+    db().from("metrics").select("id, name, period, sources, formula, archived_at, added_from_paste").eq("workspace_id", ws).in("id", ids),
     db().from("tokens").select("id, metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").in("metric_id", ids),
     db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", recipientId).maybeSingle(),
   ]);
@@ -158,7 +159,7 @@ async function figuresOf(ws: string, deliveryId: number, recipientId: string): P
     const asked = p.submitter_id === recipientId && token?.submitter_id === recipientId && tokenValid(token as TokenRow, (tokens ?? []) as TokenRow[]);
     figures.push({
       promptId: p.id as number, position: r.position as number | null, answered: Boolean(p.answered_at), answeredOn: p.answered_source as string | null,
-      allowed: asked && !m.formula && !m.archived_at && (replyHere || form), answerSource: r.answer_source as string,
+      allowed: asked && !m.formula && !m.archived_at && (replyHere || form), answerSource: r.answer_source as string, fromPaste: m.added_from_paste === true,
       line: {
         // No name may stand where the link goes: brackets go and the place is removed until none is left (a split, doubled or
         // nested place cannot re-form).
@@ -222,7 +223,8 @@ export async function storeCombinedWords(ws: string, deliveryId: number, fix = f
     if (error) throw new Error("A message's numbers could not be recorded.");
   }
   const plain = wordsOf(of.via, hello, list.map((f) => ({ ...f.line, position: f.position })), await workspaceToday(ws), await workspaceLabel(ws), await hasSeveralWorkspaces(of.recipientId));
-  const words = { subject: plain.subject, body: of.via === "slack" ? slackEscape(plain.body) : plain.body };
+  const body = of.via === "email" && list.some((f) => f.fromPaste) ? await withAddMyNumbers(plain.body, ws, of.recipientId) : plain.body;
+  const words = { subject: plain.subject, body: of.via === "slack" ? slackEscape(body) : body };
   const { error } = await db().from("deliveries").update(await sealedPatch("deliveries", ws, deliveryId, words)).eq("id", deliveryId).eq("workspace_id", ws);
   if (error) throw new Error("A message's words could not be kept.");
   return words;
