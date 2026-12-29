@@ -19,6 +19,9 @@ import { keepTrial, trialEndsAt, trialThen } from "./trials";
 import { settingsInEffect, settingsInEffectStrict } from "./settings-in-effect";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { spreadsheetCells } from "./spreadsheet-cells";
+import { isPast, noteEntries, noteThreads } from "./value-note-store";
+import { nameHider } from "./hide-names";
+import { peopleToHide } from "./submissions";
 import { inCondensed, partOfCondensed, valueOfParts } from "./condensed-parts";
 import { condensedFor } from "./condensed-values";
 import { NOT_FINAL_STATES, valueStateWords } from "./value-state";
@@ -427,8 +430,10 @@ export async function valuesCsv(workspaceId: string, only: ReadonlySet<number> |
 }
 
 /** The lines of valuesCsv (`hideHeld`: leave out periods waiting for approval or rejected, for a Guest), the header first and then one per value, for a caller that also counts them. A read that
- * fails throws: a file is never handed out with values missing. For callers that checked who may read them. */
-export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null, opts: { hideHeld?: boolean } = {}): Promise<string[]> {
+ * fails throws: a file is never handed out with values missing. For callers that checked who may read them.
+ * The last column holds the Value Notes standing on each value (never a removed, deleted or replaced one): whoever may read a row may read its
+ * note; `hideNamesFor` is a Guest's id, for whom other people's names are taken out of the words. */
+export async function valueLines(workspaceId: string, only: ReadonlySet<number> | null, opts: { hideHeld?: boolean; hideNamesFor?: string } = {}): Promise<string[]> {
   const [{ data: sealedRows, error: unread }, style] = await Promise.all([
     db().from("metrics").select("id, slug, name, period, unit, aggregation").eq("workspace_id", workspaceId),
     numberStyleOf(workspaceId),
@@ -440,9 +445,16 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   const { sep, text: cell, number } = spreadsheetCells(style);
   // A Condensed Value (spec 0033) is one line for its span: `period` is the span's kind, `period_start` its first day,
   // `period_end` its last, `condensed_from` how many of the Metric's periods it was made from; both are empty on a value.
-  const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state"].map(cell).join(sep)];
+  const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state", "note"].map(cell).join(sep)];
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), "complete", UNREAD);
+  const hide = opts.hideNamesFor ? nameHider((await peopleToHide(workspaceId)).filter((p) => p.id !== opts.hideNamesFor)) : (text: string) => text;
   for (const m of metrics) {
+    // The words that stand now, by the value they are about, oldest note first.
+    const notes = new Map<number, string[]>();
+    for (const t of noteThreads(await noteEntries(workspaceId, m.id as number)).reverse()) {
+      const about = t.first.observation_id;
+      if (!isPast(t) && about !== null && t.latest.words) notes.set(about, [...(notes.get(about) ?? []), hide(t.latest.words)]);
+    }
     const rows = await allRows<Record<string, unknown>>((from, to) => mustRead(db().from("observations").select("id, period_start, value, value_sealed, source, imported, created_at").eq("workspace_id", workspaceId).eq("metric_id", m.id).eq("made_up", false).order("period_start").order("id").range(from, to), UNREAD));
     // Read after the values, so a value that arrived while they were read is not written as final.
     const states = await allRows<{ period_start: string; state: string; so_far: boolean; rejected: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far, rejected").eq("workspace_id", workspaceId).eq("metric_id", m.id).in("state", [...NOT_FINAL_STATES]).order("period_start").range(from, to), UNREAD));
@@ -451,13 +463,13 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
     // A Guest's download leaves out a period waiting for approval or rejected (AGENTS.md rule 3, spec 0107); everyone else keeps the record with its state.
     const held = new Set(opts.hideHeld ? states.filter((s) => s.state === "approval" || s.rejected).map((s) => s.period_start) : []);
     // Forecasts (spec 0131), asked for by name and marked in the state column.
-    for (const f of await currentForecasts(workspaceId, [m.id as number], {}, { keepLocked: true })) if (typeof f.value === "number") lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(f.period), number(f.value), cell(m.unit), cell(f.source), cell(f.createdAt), cell(""), cell(""), cell("Forecast")].join(sep));
+    for (const f of await currentForecasts(workspaceId, [m.id as number], {}, { keepLocked: true })) if (typeof f.value === "number") lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(f.period), number(f.value), cell(m.unit), cell(f.source), cell(f.createdAt), cell(""), cell(""), cell("Forecast"), cell(f.note === null ? "" : hide(f.note))].join(sep));
     // A period a Condensed Value stands for is written once, as it, even while its originals are not deleted yet.
-    for (const r of (await openRows("observations", workspaceId, rows, "complete")).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start))))].join(sep));
+    for (const r of (await openRows("observations", workspaceId, rows, "complete")).filter((x) => typeof x.value === "number" && !held.has(String(x.period_start)) && !inCondensed(condensed[m.id as number] ?? [], String(x.period_start)))) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(r.period_start), number(r.value), cell(m.unit), cell(r.imported === true ? "import" : r.source), cell(r.created_at), cell(""), cell(""), cell(valueStateWords(stateOf.get(String(r.period_start)), soFar.has(String(r.period_start)))), cell((notes.get(Number(r.id)) ?? []).join(" | "))].join(sep));
     for (const c of condensed[m.id as number] ?? []) {
       const value = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
       // Only finished periods are ever condensed (a Retention holds the others back), so a Condensed Value is final.
-      if (value !== undefined) lines.push([cell(m.slug), cell(m.name), cell(c.into), cell(c.period), number(value), cell(m.unit), cell("condensed"), cell(c.condensedOn), cell(c.periodEnd), cell(c.held), cell(valueStateWords(null))].join(sep));
+      if (value !== undefined) lines.push([cell(m.slug), cell(m.name), cell(c.into), cell(c.period), number(value), cell(m.unit), cell("condensed"), cell(c.condensedOn), cell(c.periodEnd), cell(c.held), cell(valueStateWords(null)), cell("")].join(sep));
     }
   }
   return lines;
