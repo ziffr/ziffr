@@ -1157,7 +1157,7 @@ export class Ziffr {
   viewDesigns = {
     all: async (): Promise<ViewDesign[]> => (await this.request<{ view_designs: ViewDesign[] }>("GET", "/view-designs")).body.view_designs,
     /** Changes the View Design with the file's name, or adds it. */
-    save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/view-designs", undefined, { file })).body,
+    save: async (file: Record<string, unknown>, replace?: boolean): Promise<{ id: number; created: boolean; previous?: Record<string, unknown> }> => (await this.request<{ id: number; created: boolean; previous?: Record<string, unknown> }>("POST", "/view-designs", undefined, { file, replace })).body,
   };
 
   /** The key's creator's own Away dates: the days they are not available and their Stand-in is asked. Nobody else's. */

@@ -15,7 +15,7 @@ What an assistant can read and write of the definitions that move in a Promotion
 | Decks made by Ziffr | `list_decks`, `get_deck` | No | Writing |
 | Dashboard, Deck, Widget and Workflow Templates | `list_templates`, `list_workflow_templates` | No (they can be used, not changed) | Creating and changing |
 | Themes | `list_themes`, `GET /themes` | `save_theme`, `POST /themes` (Owners and Admins, `workspace:write`) | Logo and background picture: a Theme file holds none, so what the target stores stays. An assistant cannot set or change the footer |
-| View Designs | `list_view_designs`, `GET /view-designs` | `save_view_design`, `POST /view-designs` (Owners and Admins, `workspace:write`) | An assistant only adds; changing one is done in Ziffr or with a program's key |
+| View Designs | `list_view_designs`, `GET /view-designs` | `save_view_design`, `POST /view-designs` (Owners and Admins, `workspace:write`) | An assistant changes one only with `replace`; the answer holds the file as it was (there are no Versions) |
 | Analysis Recipes and saved analyses | `list_analyses` | No (`run_analysis` runs one) | Writing |
 
 People named in a Workflow step, Submitters, Approvers, Shares, keys and View Links stay in each Workspace and are not part of this list.

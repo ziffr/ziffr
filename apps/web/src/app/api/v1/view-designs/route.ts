@@ -3,10 +3,13 @@
 import { listViewDesignsWithKey, saveViewDesignWithKey } from "@ziffr/core/api-appearance";
 import { json, jsonBody, wordedRoute } from "@/lib/api";
 import { calledFromMcp } from "@/lib/mcp-context";
-import { ApiViewDesignList, PutViewDesign, Written } from "../schemas";
+import { ApiViewDesignList, PutViewDesign, WrittenViewDesign } from "../schemas";
 
 /** Lists them. */
 export const GET = wordedRoute("dashboards:read", async (actor) => json(ApiViewDesignList.parse({ view_designs: await listViewDesignsWithKey(actor) })));
 
 /** Writes one, matched by name. */
-export const POST = wordedRoute("workspace:write", async (actor, req) => json(Written.parse(await saveViewDesignWithKey(actor, PutViewDesign.parse(await jsonBody(req)).file, { assistant: calledFromMcp() }))));
+export const POST = wordedRoute("workspace:write", async (actor, req) => {
+  const { file, replace } = PutViewDesign.parse(await jsonBody(req));
+  return json(WrittenViewDesign.parse(await saveViewDesignWithKey(actor, file, { assistant: calledFromMcp(), replace })));
+});

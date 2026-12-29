@@ -962,11 +962,11 @@ function registerAppearance(server: McpServer, ziffr: Ziffr): void {
   }, () => guarded(async () => answer({ view_designs: await ziffr.viewDesigns.all() })));
 
   server.registerTool("save_view_design", {
-    title: "Add a View Design",
-    description: "Adds a View Design from a design file as list_view_designs answers one. You cannot change one that exists: a name that is taken is refused, so use another name or ask the person to change it in Ziffr. Owners and Admins only. Only when the user asks, after they confirmed what changes.",
-    inputSchema: { file: z.record(z.string(), z.unknown()) },
+    title: "Save a View Design",
+    description: "Adds a View Design from a design file as list_view_designs answers one, or changes the one with the same name when replace is true (for everyone who places it from now on; widgets already drawn with it keep their copy). A View Design has no Versions: a change answers the file as it was (previous), which you send back with replace to undo. Owners and Admins only. Only when the user asks, after they confirmed which design and what changes.",
+    inputSchema: { file: z.record(z.string(), z.unknown()), replace: z.boolean().optional().describe("Change the existing design with this name; only when the user asked for that one to change.") },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false },
-  }, ({ file }) => guarded(async () => answer({ ...(await ziffr.viewDesigns.save(file)) })));
+  }, ({ file, replace }) => guarded(async () => answer({ ...(await ziffr.viewDesigns.save(file, replace)) })));
 }
 
 /** The tools for acting after the person's spoken yes (spec 0134, GLOSSARY: Assistant Proposal): propose, read back, confirm, undo.

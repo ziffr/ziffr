@@ -838,7 +838,7 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 403, description: "The key's creator is a Guest." }],
   },
   {
-    method: "post", path: "/view-designs", scope: "workspace:write", body: S.PutViewDesign, ok: { status: 200, name: "ViewDesignWritten", schema: S.Written },
+    method: "post", path: "/view-designs", scope: "workspace:write", body: S.PutViewDesign, ok: { status: 200, name: "ViewDesignWritten", schema: S.WrittenViewDesign },
     summary: "Change or add a View Design", description: "Changes the View Design with the file's name in place, or adds it. Owners and Admins only. The file is checked as one uploaded in Ziffr.",
     errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 422, description: "The file is refused, or several have that name." }],
   },
