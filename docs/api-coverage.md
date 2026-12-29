@@ -219,6 +219,9 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addContacts` (pack-start.ts): Packs
 - `contactRoom` (pack-start.ts): Packs
 - `joinPeriodWorkflows` (period-workflows.ts): First Steps and a Pack's guided set-up put Metrics into a Workflow for their period; a program uses set_metric_workflow
+- `joinKitWorkflows` (pack-join-workflow.ts): the same join, for a confirm on screen or a set-up that joins once every step has succeeded; a program uses set_metric_workflow
+- `kitWorkflowsToJoin` (pack-join-workflow.ts): what the Feed proposal confirm screen says will happen; writes nothing, and a person confirms on screen
+- `joinKitWorkflow` (pack-join-workflow.ts): connecting a Feed puts a Starter Kit's Metric into the Kit's Workflow, inside addFeedToMetric; a program uses set_metric_workflow
 - `setUpStep` (pack-setup.ts): Packs
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow

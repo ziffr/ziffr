@@ -55,6 +55,8 @@ const PURE = new Set([
   "workflow-overview",
   // When a Send Snapshot step goes and what a Snapshot says was missing (spec 0139): imports only other pure modules.
   "missing-rules",
+  // The words about a Starter Kit's Metrics joining its Workflow: no imports at all.
+  "pack-join-words",
 ]);
 
 const files = [];

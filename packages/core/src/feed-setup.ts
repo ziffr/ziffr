@@ -2,6 +2,7 @@
 // one's figure, how often its automation runs and a key, saved together. Everything is checked first and nothing is written until it
 // all holds; only a failure of the database itself part-way leaves something, and the words then say exactly what was saved.
 // Security: Owners and Admins only (never a key, never the demo); each step is the existing core function, so each checks who may again.
+import { joinedWords } from "./pack-join-words";
 import type { Actor } from "./actor";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { getShares, visibleMetricIds } from "./access";
@@ -25,7 +26,7 @@ export type FeedSetupInput = {
 };
 
 /** What was made. `secret` is the Feed Key, shown this once, or null when none was asked for. */
-export type FeedSetupResult = { feedId: string; name: string; secret: string | null; metricIds: number[] };
+export type FeedSetupResult = { feedId: string; name: string; secret: string | null; metricIds: number[]; /** The Workflows the connected Metrics joined. */ joined: string[] };
 
 /** The Metrics a person may put in a new Feed (Owners and Admins): those they may see and change the Submitters of (their own, or as an Editor); never a Derived or Archived Metric. Names are for them already: they see these Metrics. */
 export async function feedSetupMetricChoices(actor: Actor): Promise<{ id: number; name: string }[]> {
@@ -72,15 +73,18 @@ export async function createFeedWithSetup(actor: Actor, input: FeedSetupInput): 
 
   // 2. Write, in order. If the database fails part-way, say what is saved and what is not.
   const done: string[] = [];
+  // The Feed stays when a later step fails, so what joined stays too, and the error says so.
+  const joined = new Set<string>();
   const todo = (from: number) => [...steps.slice(from).map((s) => `the Metric “${s.name}”`), ...(schedule ? ["its schedule"] : []), ...(input?.key ? ["its key"] : [])];
   const stop = (e: unknown, doing: string, left: string[]): never => {
     const why = e instanceof Error && e.message ? e.message : "an unexpected error";
-    throw new Error(`The Feed “${name}” was made${done.length ? ` with ${done.join(", ")}` : ""}, but ${doing} failed: ${why} Not saved: ${left.length ? left.join(", ") : "nothing else"}. Finish it on the Feeds page.`);
+    throw new Error(`The Feed “${name}” was made${done.length ? ` with ${done.join(", ")}` : ""}, but ${doing} failed: ${why} Not saved: ${left.length ? left.join(", ") : "nothing else"}. Finish it on the Feeds page.${joined.size ? ` ${joinedWords([...joined])}` : ""}`);
   };
   const { id: feedId } = await createFeed(actor, name, "state");
   for (const [i, s] of steps.entries()) {
     try {
-      await addFeedToMetric(actor, s.metricId, feedId);
+      const flow = await addFeedToMetric(actor, s.metricId, feedId);
+      if (flow) joined.add(flow);
       done.push(`the Metric “${s.name}”`);
       if (s.figure) await setFeedFigure(actor, s.metricId, feedId, s.figure);
     } catch (e) { stop(e, `adding the Metric “${s.name}”`, todo(i + (done.includes(`the Metric “${s.name}”`) ? 1 : 0))); }
@@ -92,5 +96,5 @@ export async function createFeedWithSetup(actor: Actor, input: FeedSetupInput): 
   if (input?.key) {
     try { secret = (await createFeedKey(actor, feedId, { name: input.key.name, expiresOn: input.key.expiresOn })).secret; } catch (e) { stop(e, "making the key", ["its key"]); }
   }
-  return { feedId, name, secret, metricIds: ids };
+  return { feedId, name, secret, metricIds: ids, joined: [...joined] };
 }

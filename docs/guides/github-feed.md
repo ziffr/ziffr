@@ -9,7 +9,7 @@ The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs 
 Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**. One page, **Connect your GitHub repository**, has three steps. Owners and Admins only.
 
 1. **Your repository.** Write it as `owner/name`. Ziffr creates a Workspace with that name: one Workspace per repository. If your plan allows no further Workspace, the page says so and offers to use the one you are in.
-2. **Your numbers.** Tick the numbers you want. Ten are ticked already. The counter shows how many Metrics your plan holds; only ticked numbers are created, and the dashboards and the deck show only those.
+2. **Your numbers.** Tick the numbers you want. Ten are ticked already. The counter shows how many Metrics your plan holds; only ticked numbers are created, and the dashboards and the deck show only those. The weekly Metrics follow the Workflow **Weekly repository snapshot**, the daily ones follow none; the Workflow's Approvers can see the values of those that follow it.
 3. **Connect GitHub.** Press **Create key** and add it to the repository as the secret `ZIFFR_FEED_KEY`. Then press **Add file on GitHub** and commit the file GitHub opens: your Ziffr's address is already in it. The commit starts the first run, which sends up to 52 weeks of history. The page changes when the first numbers arrive.
 
 You can open the page again at any time (`/connect-github`, or from the Home page notice) to add numbers, add the visitor token or create a new key.
