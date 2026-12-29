@@ -337,7 +337,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `githubNotice` (github-connect.ts): the note in the app about visitor numbers that stopped arriving; a program reads the Metrics' values themselves
 - `changeable` (github-connect.ts): a filter the connect pages use; `GET /metrics` already says per Metric what the key may change
 - `sheetConnectState` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
-- `saveSheetNumbers` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
 - `connectSheet` (sheet-connect.ts): the download of the "Connect your Google Sheet" and "Connect your Excel workbook" pages; it makes a Feed Key for the person in the app
 
 ## app-only: a person's own settings and channels

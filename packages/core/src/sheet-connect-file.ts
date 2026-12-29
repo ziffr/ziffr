@@ -4,6 +4,7 @@
 // and goes into the file only encoded (Excel) or as the sheet's id (Google), so it can carry no n8n expression.
 import { Refused } from "./actor";
 import { sheetId } from "./feed-template-slots";
+import { ZIFFR_TAB_CODE } from "./sheet-connect-figures";
 
 /** The spreadsheet a page is for. */
 export type SheetTool = "google" | "excel";
@@ -14,87 +15,106 @@ export const SIGN_IN_BOX: Record<SheetTool, string> = { excel: "Read my Excel fi
 /** The file's name in the Downloads folder. */
 export const SHEET_FILE_NAME: Record<SheetTool, string> = { excel: "ziffr-excel.json", google: "ziffr-google-sheet.json" };
 
+/** Which sign-in the box asks for. A file in SharePoint or Teams needs the Microsoft Graph one, which may read sites. */
+export type SheetSignIn = "google" | "excel" | "sharepoint";
+
+/** The sign-in's n8n credential type, its default name in n8n and, for SharePoint, the scope text to paste. */
+export const SIGN_IN: Record<SheetSignIn, { credential: string; account: string; scope: string | null }> = {
+  google: { credential: "googleSheetsOAuth2Api", account: "Google Sheets account", scope: null },
+  excel: { credential: "microsoftExcelOAuth2Api", account: "Microsoft Excel account", scope: null },
+  sharepoint: { credential: "microsoftOAuth2Api", account: "Microsoft account", scope: "openid offline_access Files.ReadWrite Sites.Read.All" },
+};
+
 const EXCEL_HOSTS = /^(1drv\.ms|onedrive\.live\.com|([a-z0-9-]+\.)+sharepoint\.com|excel\.cloud\.microsoft)$/;
+const TEAMS_HOSTS = /^teams\.(microsoft\.com|cloud\.microsoft)$/;
 const LINK_MAX = 900;
 
-/** What the file's Settings say about where the workbook or sheet is: the Google sheet's id, or Microsoft's share token
- * of the Excel link. Refuses anything that is not such a link. */
-export function sheetLocation(tool: SheetTool, typed: unknown): string {
+/** What the file's Settings say about where the workbook or sheet is (the Google sheet's id, or Microsoft's share token
+ * of the Excel link) and which sign-in reads it. Refuses anything that is not such a link. */
+export function sheetLocation(tool: SheetTool, typed: unknown): { location: string; signIn: SheetSignIn } {
   const text = typeof typed === "string" ? typed.trim() : "";
   if (tool === "google") {
     if (!/^https:\/\/docs\.google\.com\/spreadsheets\//.test(text)) throw new Refused("Paste your sheet’s link. It starts with https://docs.google.com/spreadsheets/.");
     try {
-      return sheetId("google-sheets", text);
+      return { location: sheetId("google-sheets", text), signIn: "google" };
     } catch (e) {
       throw new Refused((e as Error).message);
     }
   }
-  const refused = () => new Refused("Paste your workbook’s link from Excel, OneDrive or SharePoint. It starts with https://.");
-  if (!text || text.length > LINK_MAX || /[\s\p{Cc}]/u.test(text)) throw refused();
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    throw refused();
-  }
-  if (url.protocol !== "https:" || url.username || url.password || url.port || !EXCEL_HOSTS.test(url.hostname)) throw refused();
-  return `u!${Buffer.from(url.href, "utf8").toString("base64url")}`;
+  const refused = () => new Refused("Paste your workbook’s link from Teams, SharePoint, OneDrive or Excel. It starts with https://.");
+  const read = (link: string | null): URL => {
+    if (!link || link.length > LINK_MAX || /[\s\p{Cc}]/u.test(link)) throw refused();
+    let url: URL;
+    try {
+      url = new URL(link);
+    } catch {
+      throw refused();
+    }
+    if (url.protocol !== "https:" || url.username || url.password || url.port) throw refused();
+    return url;
+  };
+  let url = read(text);
+  // A "Copy link" of the Teams app names the SharePoint file in objectUrl.
+  if (TEAMS_HOSTS.test(url.hostname)) url = read(url.searchParams.get("objectUrl"));
+  if (!EXCEL_HOSTS.test(url.hostname)) throw refused();
+  return { location: `u!${Buffer.from(url.href, "utf8").toString("base64url")}`, signIn: url.hostname.endsWith(".sharepoint.com") ? "sharepoint" : "excel" };
 }
 
-type Node = { name: string; type: string; position?: number[]; parameters: Record<string, unknown> & { jsCode?: string; assignments?: { assignments: { name: string; value: string }[] } } };
+type Node = { name: string; type: string; typeVersion: number; position?: number[]; credentials?: unknown; parameters: Record<string, unknown> & { assignments?: { assignments: { name: string; value: string }[] } } };
 type Flow = { nodes: Node[]; connections: Record<string, { main?: ({ node: string; type: string; index: number }[] | null)[] }> };
 
-// Left out: the table read and its switch (a second sign-in the person would have to explain away), the "something
-// changed" call (it needs a secret of its own) and the template's long notes.
-const LEFT_OUT = ["Table or cells?", "Read the table", "Read the sheet", "Something changed", "One read a minute", "Wait for the rest", "Forget the call"];
-const READ = "Read the cells";
+// Left out: the table and cell reads (the tab is read in one go), the "something changed" call (it needs a secret of
+// its own) and the template's long notes.
+const LEFT_OUT = ["Table or cells?", "Read the table", "Read the sheet", "List the cells", "Read the cells", "Something changed", "One read a minute", "Wait for the rest", "Forget the call"];
 
-const startHere = (tool: SheetTool) =>
+const READ_URL: Record<SheetTool, string> = {
+  google: "=https://sheets.googleapis.com/v4/spreadsheets/{{ encodeURIComponent($('Settings').first().json.spreadsheetId) }}?ranges=Ziffr&fields=sheets.data(startRow,rowData.values(effectiveValue,effectiveFormat.numberFormat.type))",
+  excel: "=https://graph.microsoft.com/v1.0/shares/{{ $('Settings').first().json.workbookId }}/driveItem/workbook/worksheets('Ziffr')/usedRange(valuesOnly=true)?$select=values,numberFormat,rowIndex",
+};
+
+const startHere = (tool: SheetTool, signIn: SheetSignIn) =>
   [
     "## Start here",
-    `1. Double-click the box **${SIGN_IN_BOX[tool]}**, press **Connect to ${tool === "excel" ? "Microsoft Excel" : "Google Sheets"}** and sign in.`,
-    "2. Press the Execute button at the bottom.",
-    "3. Press Publish at the top right and Publish again in the small window (older n8n: switch Active on).",
+    `1. Double-click the box **${SIGN_IN_BOX[tool]}** and sign in (Create new credential).${SIGN_IN[signIn].scope ? ` Scope: ${SIGN_IN[signIn].scope}` : ""}`,
+    "2. Press Execute workflow.",
+    "3. Press Publish at the top right.",
     "",
-    "This file holds your Ziffr key: keep it to yourself. In Ziffr you can cancel the key at any time.",
+    "It reads the tab named Ziffr. This file holds your Ziffr key: keep it to yourself. In Ziffr you can cancel the key at any time.",
   ].join("\n");
 
-/** The downloaded template as the page hands it out: only the boxes a run with cell lines takes, the sign-in box named as
- * the page's steps name it, the workbook or sheet already in the Settings and a short "Start here" note. */
-export function beginnerFile(workflow: string, tool: SheetTool, location: string): string {
+/** The downloaded template as the page hands it out: one box that reads the tab "Ziffr", named as the page's steps name
+ * it, the workbook or sheet already in the Settings and a short "Start here" note. */
+export function beginnerFile(workflow: string, tool: SheetTool, where: { location: string; signIn: SheetSignIn }): string {
   const file = JSON.parse(workflow) as Flow;
+  const settingsNode = file.nodes.find((n) => n.name === "Settings");
+  const figures = file.nodes.find((n) => n.name === "Figures");
+  const asked = file.nodes.find((n) => n.name === "What is filled");
+  const settings = settingsNode?.parameters.assignments;
+  if (!settings || !figures || !asked) throw new Error("This Ziffr cannot make the file.");
   const gone = new Set([...LEFT_OUT, ...file.nodes.filter((n) => n.type === "n8n-nodes-base.stickyNote").map((n) => n.name)]);
-  const before = file.connections["Table or cells?"]?.main?.length ? Object.entries(file.connections).find(([, c]) => c.main?.some((out) => out?.some((t) => t.node === "Table or cells?")))?.[0] : undefined;
-  if (!before || !file.nodes.some((n) => n.name === READ)) throw new Error("This Ziffr cannot make the file.");
   file.nodes = file.nodes.filter((n) => !gone.has(n.name));
-  const named = (name: string) => (name === READ ? SIGN_IN_BOX[tool] : name);
   const connections: Flow["connections"] = {};
   for (const [from, { main }] of Object.entries(file.connections)) {
-    if (gone.has(from)) continue;
-    connections[named(from)] = { main: (main ?? []).map((out) => (out ?? []).filter((t) => !gone.has(t.node)).map((t) => ({ ...t, node: named(t.node) }))) };
+    if (!gone.has(from)) connections[from] = { main: (main ?? []).map((out) => (out ?? []).filter((t) => !gone.has(t.node))) };
   }
-  connections[before] = { main: [[{ node: "List the cells", type: "main", index: 0 }]] };
+  const to = (node: string) => ({ main: [[{ node, type: "main", index: 0 }]] });
+  const box = SIGN_IN_BOX[tool];
+  connections[asked.name] = to(box);
+  connections[box] = to("Figures");
   file.connections = connections;
-  for (const n of file.nodes) {
-    n.name = named(n.name);
-    if (n.parameters.jsCode) n.parameters.jsCode = n.parameters.jsCode.split(`"${READ}"`).join(`"${SIGN_IN_BOX[tool]}"`);
-  }
-  const settings = file.nodes.find((n) => n.name === "Settings")?.parameters.assignments;
-  if (!settings) throw new Error("This Ziffr cannot make the file.");
-  const where = tool === "excel" ? "workbookId" : "spreadsheetId";
-  // Each cell line names its own tab, so the tab and table of the table read are not asked for.
-  settings.assignments = settings.assignments.filter((a) => a.name !== "sheetName" && a.name !== "tableName");
-  for (const a of settings.assignments) if (a.name === where) a.value = location;
-  // The row of boxes moves up to where the table read was.
-  const read = file.nodes.find((n) => n.name === SIGN_IN_BOX[tool])!;
-  const list = file.nodes.find((n) => n.name === "List the cells")!;
-  const figures = file.nodes.find((n) => n.name === "Figures")!;
-  if (read.position && list.position && figures.position) {
-    const step = 220;
-    list.position = [figures.position[0] - 2 * step, figures.position[1]];
-    read.position = [figures.position[0] - step, figures.position[1]];
-  }
+
+  const field = tool === "excel" ? "workbookId" : "spreadsheetId";
+  settings.assignments = settings.assignments.filter((a) => a.name === "ziffrUrl" || a.name === field);
+  for (const a of settings.assignments) if (a.name === field) a.value = where.location;
+  figures.parameters.jsCode = ZIFFR_TAB_CODE;
+  const { credential, account } = SIGN_IN[where.signIn];
+  const [x, y] = figures.position ?? [880, 300];
+  file.nodes.push({
+    name: box, type: "n8n-nodes-base.httpRequest", typeVersion: asked.typeVersion, position: [x - 220, y],
+    parameters: { url: READ_URL[tool], authentication: "predefinedCredentialType", nodeCredentialType: credential, options: {} },
+    credentials: { [credential]: { id: null, name: account } },
+  } as Node);
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
-  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: startHere(tool), height: 280, width: 520, color: 4 }, typeVersion: 1 } as Node);
+  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: startHere(tool, where.signIn), height: 280, width: 520, color: 4 } });
   return JSON.stringify(file, null, 2) + "\n";
 }

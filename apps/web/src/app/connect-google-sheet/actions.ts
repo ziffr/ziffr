@@ -20,11 +20,11 @@ const drawnFor = async (workspaceId: string) => {
   return current;
 };
 
-/** Saves the clicked numbers and answers the filled n8n workflow. The file holds a new Feed Key, so it goes only to the
- * Owner or Admin who asked and is kept nowhere. */
-export async function downloadWorkflow(workspaceId: string, tool: "google" | "excel", install: number | null, numbers: unknown, link: unknown) {
+/** Answers the filled n8n workflow for the ticked numbers. The file holds a new Feed Key, so it goes only to the Owner
+ * or Admin who asked and is kept nowhere. */
+export async function downloadWorkflow(workspaceId: string, tool: "google" | "excel", numbers: unknown, link: unknown) {
   return attempt(async () => {
-    const file = await connectSheet(await drawnFor(workspaceId), tool === "excel" ? "excel" : "google", typeof install === "number" ? install : null, numbers, link, SITE_URL, N8N_REACHES_ZIFFR, AUTOMATION_WEBHOOK_URL);
+    const file = await connectSheet(await drawnFor(workspaceId), tool === "excel" ? "excel" : "google", numbers, link, SITE_URL, N8N_REACHES_ZIFFR, AUTOMATION_WEBHOOK_URL);
     revalidatePath("/connect-google-sheet");
     revalidatePath("/connect-excel");
     return file;

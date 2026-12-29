@@ -1,88 +1,32 @@
 // "Connect your Excel workbook" and "Connect your Google Sheet" (spec 0145; GLOSSARY: Metric, Feed Key, Automation
-// Template): click the numbers, paste the file's link, download the workflow, follow the steps in n8n. The server checks
-// every cell address, the link, the Workspace's room and every permission; this only shows them.
+// Template): tick the numbers, paste the file's link, download the workflow, follow the steps in n8n. The server checks
+// the numbers, the link and every permission; this only shows them.
 "use client";
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 import type { SheetConnectState, SheetTool } from "@ziffr/core/sheet-connect";
-import { CellPicker } from "@/components/cell-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
-import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
-import type { Pick, Place } from "@/lib/cell-pick";
 import { save } from "@/lib/save-file";
 import { downloadWorkflow } from "./actions";
 
 const TAP = "max-sm:min-h-11";
-const PERIODS = [["day", "every day"], ["week", "every week"], ["month", "every month"], ["quarter", "every quarter"], ["year", "every year"]] as const;
 const FEEDS = "/connectors/coming-in/feeds";
 
 // The words that differ between the two spreadsheets. The box names are those in the downloaded file.
 const WORDS = {
-  excel: { account: "Microsoft", who: "your Microsoft work account", box: "Read my Excel file", button: "Microsoft Excel", json: "ziffr-excel.json", copy: "Drop a copy of your workbook. It stays on your computer.", link: "Paste its link from Excel, OneDrive or SharePoint", example: "https://contoso.sharepoint.com/:x:/s/..." },
-  google: { account: "Google", who: "your Google account", box: "Read my Google Sheet", button: "Google Sheets", json: "ziffr-google-sheet.json", copy: "In Google Sheets choose File, Download, Microsoft Excel (.xlsx). Drop that copy here. It stays on your computer.", link: "Paste your sheet’s link from the address bar", example: "https://docs.google.com/spreadsheets/d/..." },
+  excel: { account: "Microsoft", who: "your Microsoft work account", box: "Read my Excel file", button: "Connect to Microsoft Excel", json: "ziffr-excel.json", link: "Paste your file’s link. In Excel or Teams press “Copy link”.", example: "https://contoso.sharepoint.com/:x:/s/..." },
+  google: { account: "Google", who: "your Google account", box: "Read my Google Sheet", button: "Connect to Google Sheets", json: "ziffr-google-sheet.json", link: "Paste your sheet’s link from the address bar.", example: "https://docs.google.com/spreadsheets/d/..." },
 } as const;
 
-type Line = { key: string; id: string; name: string; period: string; place: Place; history: Pick["history"]; cell: string };
-
-const linesOf = (state: SheetConnectState): Line[] =>
-  state.numbers.filter((n) => n.sending).map((n) => ({ key: n.id, id: n.id, name: n.name, period: "month", place: n.cells, history: null, cell: n.cells.cell ?? "" }));
-
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
-
-function Numbers({ lines, offered, onChange }: { lines: Line[]; offered: SheetConnectState["numbers"]; onChange: (lines: Line[]) => void }) {
-  const set = (key: string, patch: Partial<Line>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...patch } : l)));
-  if (!lines.length) return null;
-  return (
-    <ul className="flex flex-col gap-3" aria-label="Your numbers">
-      {lines.map((l) => (
-        <li key={l.key} className="flex min-w-0 flex-col gap-2 border-t pt-3">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {l.id === "new" ? (
-              <>
-                <Input value={l.name} onChange={(e) => set(l.key, { name: e.target.value })} aria-label="Name of the number" className={`min-w-0 flex-1 text-base ${TAP}`} maxLength={80} />
-                <NativeSelect value={l.period} onChange={(e) => set(l.key, { period: e.target.value })} aria-label={`How often ${l.name} comes`} className={TAP}>
-                  {PERIODS.map(([value, words]) => <NativeSelectOption key={value} value={value}>{words}</NativeSelectOption>)}
-                </NativeSelect>
-              </>
-            ) : (
-              <span className="min-w-0 flex-1 font-medium break-words">{l.name}</span>
-            )}
-            <Button type="button" variant="outline" className={TAP} aria-label={`Remove ${l.name}`} onClick={() => onChange(lines.filter((x) => x.key !== l.key))}>Remove</Button>
-          </div>
-          {!!offered.length && (
-            <label className="flex flex-wrap items-center gap-2 text-sm">
-              <span>Is it one of these?</span>
-              <NativeSelect
-                value={l.id}
-                className={TAP}
-                onChange={(e) => {
-                  const n = offered.find((o) => o.id === e.target.value);
-                  set(l.key, n ? { id: n.id, name: n.name } : { id: "new" });
-                }}
-              >
-                <NativeSelectOption value="new">No, a new number</NativeSelectOption>
-                {offered.filter((o) => o.id === l.id || !lines.some((x) => x.id === o.id)).map((o) => <NativeSelectOption key={o.id} value={o.id}>{o.name}</NativeSelectOption>)}
-              </NativeSelect>
-            </label>
-          )}
-          {l.history && (
-            <label className="flex min-h-11 items-center gap-2 text-sm sm:min-h-8">
-              <NativeCheckbox checked={!!l.place.values} onChange={(e) => set(l.key, { place: e.target.checked ? { dates: l.history!.dates, values: l.history!.values } : { cell: l.cell } })} />
-              Send the whole row, with its history
-            </label>
-          )}
-          <p className="text-sm text-muted-foreground break-all">{l.place.values ? `Row ${l.place.values}` : `Cell ${l.place.cell ?? ""}`}</p>
-        </li>
-      ))}
-    </ul>
-  );
-}
+// A SharePoint or Teams file needs the sign-in that may read sites; the download says which one the file asks for.
+const SHAREPOINT_SCOPE = "openid offline_access Files.ReadWrite Sites.Read.All";
+const sharepoint = (link: string) => /(\.sharepoint\.com|teams\.(microsoft\.com|cloud\.microsoft))[/:]/i.test(link);
 
 function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
@@ -101,12 +45,13 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
   const router = useRouter();
   const words = WORDS[tool];
   const { connected } = state;
-  const [lines, setLines] = useState(() => linesOf(state));
+  const [ticked, setTicked] = useState(() => new Set(state.numbers.filter((n) => n.ticked).map((n) => n.id)));
   const [link, setLink] = useState("");
   const [busy, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [made, setMade] = useState<{ fileName: string; workflow: string; keyExpiresOn: string | null } | null>(null);
   const waiting = !!connected && !connected.arrived;
+  const teams = tool === "excel" && sharepoint(link);
 
   useEffect(() => {
     if (!waiting) return;
@@ -114,51 +59,54 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
     return () => clearInterval(every);
   }, [waiting, router]);
 
-  // A second click on a picked cell takes it away again.
-  const pick = (p: Pick) => {
+  const tick = (id: number, on: boolean) => {
     setMade(null);
-    setLines((all) => {
-      const had = all.find((l) => l.cell === p.cell || (p.history && l.place.values === p.history.values));
-      if (had) return all.filter((l) => l !== had);
-      const offer = state.numbers.find((n) => same(n.name, p.name) && !all.some((l) => l.id === n.id));
-      const place: Place = p.history ? { dates: p.history.dates, values: p.history.values } : { cell: p.cell };
-      return [...all, { key: p.cell, id: offer?.id ?? "new", name: offer?.name ?? p.name, period: p.history?.period ?? "month", place, history: p.history, cell: p.cell }];
+    setTicked((all) => {
+      const next = new Set(all);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
     });
   };
 
   const download = () =>
     start(async () => {
       setError(null);
-      const r = await downloadWorkflow(workspaceId, tool, state.kit?.install ?? null, lines.map((l) => ({ id: l.id, ...(l.id === "new" ? { name: l.name, period: l.period } : {}), cells: l.place })), link);
+      const r = await downloadWorkflow(workspaceId, tool, [...ticked], link);
       if ("error" in r) return setError(String(r.error));
       setMade(r);
       save(r.fileName, r.workflow, "application/json");
       router.refresh();
     });
-
-  // A new number has its id once the save has come back from the server.
-  const saved = state.numbers.filter((n) => n.sending).map((n) => n.id).join();
-  const [seen, setSeen] = useState(saved);
-  if (saved !== seen) {
-    setSeen(saved);
-    setLines((all) => all.map((l) => {
-      const now = l.id.startsWith("m:") ? undefined : state.numbers.find((n) => n.sending && same(n.name, l.name));
-      return now ? { ...l, id: now.id } : l;
-    }));
-  }
-  const ready = !!lines.length && !!link.trim();
+  const ready = !!ticked.size && !!link.trim();
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Card>
-        <CardHeader><CardTitle><h2>In Ziffr: click your numbers</h2></CardTitle></CardHeader>
+        <CardHeader><CardTitle><h2>In your file: a tab named Ziffr</h2></CardTitle></CardHeader>
         <CardContent className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">{words.copy}{state.kit ? ` ${state.kit.name} is waiting for its numbers.` : ""}</p>
-          <CellPicker picked={lines.map((l) => l.place)} onPick={pick} />
-          <Numbers lines={lines} offered={state.numbers} onChange={(next) => { setMade(null); setLines(next); }} />
+          <p className="text-sm">The workflow reads only this tab. Give it the columns Name, Period and Value, one line per number, for example Revenue, Dec 2026, 52,300. Names down the first column with months across work too. Put formulas in the cells so they stay up to date.</p>
+          {state.numbers.length ? (
+            <fieldset className="flex flex-col gap-1 text-sm">
+              <legend className="mb-1 font-medium">Which numbers does it send?</legend>
+              <ul className="flex max-h-72 flex-col overflow-y-auto">
+                {state.numbers.map((n) => (
+                  <li key={n.id}>
+                    <label className="flex min-h-11 min-w-0 items-center gap-2 sm:min-h-8">
+                      <NativeCheckbox checked={ticked.has(n.id)} onChange={(e) => tick(n.id, e.target.checked)} />
+                      <span className="min-w-0 break-words">{n.name}</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-muted-foreground">Write each name in the tab exactly as here. A name Ziffr does not know is listed in n8n and not sent.</p>
+            </fieldset>
+          ) : (
+            <p className="text-sm">Ziffr has no numbers yet. <Link href="/paste-values" className="underline">Bring them in once</Link>, then come back.</p>
+          )}
           <label className="flex flex-col gap-1 text-sm">
-            <span className="font-medium">Where is the real file?</span>
-            <span className="text-muted-foreground">{words.link}. n8n reads the numbers from there.</span>
+            <span className="font-medium">Where is the file?</span>
+            <span className="text-muted-foreground">{words.link}</span>
             <Input value={link} onChange={(e) => { setMade(null); setLink(e.target.value); }} type="url" inputMode="url" placeholder={words.example} className={`text-base ${TAP}`} maxLength={900} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
           </label>
         </CardContent>
@@ -171,7 +119,7 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
             <Step n={1} title="Download your workflow">
               <p>It is saved in your Downloads folder as {words.json}. Keep it to yourself: it contains your Ziffr key, which can send these numbers. To cancel the key, open <Link href={connected ? `${FEEDS}?feed=${encodeURIComponent(connected.feedId)}` : FEEDS} className="underline">this Feed in Ziffr</Link> and revoke it.</p>
               <Button type="button" className={TAP} disabled={busy || !ready} onClick={download}>{busy ? "Making your file..." : "Download my workflow"}</Button>
-              {!ready && <p className="text-muted-foreground">First click your numbers and paste the link above.</p>}
+              {!ready && <p className="text-muted-foreground">First tick your numbers and paste the link above.</p>}
               {error && (
                 <Alert variant="destructive" role="alert">
                   <AlertDescription>{error} {/plan|room/i.test(error) && <Link href="/settings/plan" className="underline">See plans</Link>}</AlertDescription>
@@ -191,7 +139,15 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
               <p>At the top, next to the workflow’s name, press ···, then Import JSON. Choose {words.json}. If n8n asks about AI tools, press Skip. Boxes joined by lines appear.</p>
             </Step>
             <Step n={4} title={`Sign in to ${words.account}`}>
-              <p>Double-click the box <strong>{words.box}</strong>. Press Connect to {words.button} and sign in with {words.who}, or pick the sign-in your IT set up. If it asks for a Client ID, that part is for your IT. Close the box with the X.</p>
+              <p>Double-click the box <strong>{words.box}</strong>. {teams ? "Press Create new credential and sign in with your Microsoft work account." : `Press ${words.button} and sign in with ${words.who}, or pick the sign-in your IT set up.`} Close the box with the X.</p>
+              {teams && (
+                <>
+                  <p>A file in Teams or SharePoint needs one more line. In the sign-in window, put this into the field Scope:</p>
+                  <code className="max-w-full rounded-[var(--radius-control)] border px-2 py-1 break-all">{SHAREPOINT_SCOPE}</code>
+                  <p>IT may have to approve this once. They also give you the Client ID and Client Secret the window asks for.</p>
+                </>
+              )}
+              {!teams && <p>If it asks for a Client ID, that part is for your IT.</p>}
             </Step>
             <Step n={5} title="Try it">
               <p>At the bottom, press the black Execute button (on some versions: Execute workflow). Every box that ran gets a green tick.</p>

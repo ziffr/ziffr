@@ -4,7 +4,6 @@
 // the server never parses a zip or XML from a stranger. Either way the result is the grid of cell texts a paste is,
 // sent as text exactly like one, under the same limits.
 import { PASTE_LIMITS } from "@ziffr/core/paste-reader";
-import type { Grid, GridCell } from "@/lib/cell-pick";
 
 /** The largest workbook read: larger ones are refused before they are opened. */
 export const WORKBOOK_LIMIT = 10 * 1024 * 1024;
@@ -36,35 +35,5 @@ export async function readFile(file: File, sheet?: string | null): Promise<FileR
     return { ok: true, text, sheets: book.SheetNames, sheet: name };
   } catch {
     return { ok: false, error: "That file could not be read as a workbook. Open it in your spreadsheet and copy the cells instead." };
-  }
-}
-
-/** The most rows and columns of a tab shown for clicking. */
-const GRID_LIMIT = { rows: 300, columns: 52 };
-
-/** Reads a workbook into its tabs, cell by cell from A1, so a clicked cell keeps its address. It stays in the browser. */
-export async function readGrids(file: File): Promise<{ ok: true; grids: Grid[] } | { ok: false; error: string }> {
-  if (!WORKBOOK.test(file.name)) return { ok: false, error: "Drop an Excel or OpenDocument file (.xlsx, .xls or .ods)." };
-  if (file.size > WORKBOOK_LIMIT) return { ok: false, error: "That file is more than 10 MB. Delete tabs you do not need from your copy and drop it again." };
-  try {
-    const XLSX = await import("xlsx");
-    const book = XLSX.read(await file.arrayBuffer(), { type: "array", dense: true, cellDates: true, cellFormula: false, cellHTML: false, cellStyles: false, bookVBA: false });
-    const grids = book.SheetNames.slice(0, 50).map((name): Grid => {
-      const sheet = book.Sheets[name];
-      const end = sheet["!ref"] ? XLSX.utils.decode_range(sheet["!ref"]).e : { r: -1, c: -1 };
-      const data = sheet["!data"] ?? [];
-      const rows = Array.from({ length: Math.min(end.r + 1, GRID_LIMIT.rows) }, (_, r) =>
-        Array.from({ length: Math.min(end.c + 1, GRID_LIMIT.columns) }, (_, c): GridCell => {
-          const at = data[r]?.[c];
-          if (!at || at.v === undefined || at.v === "") return { text: "", kind: "empty" };
-          if (at.t === "d") return { text: (at.v as Date).toISOString().slice(0, 10), kind: "date" };
-          return { text: String(at.w ?? at.v).slice(0, 200), kind: at.t === "n" ? "number" : "text" };
-        }),
-      );
-      return { name, rows };
-    });
-    return grids.length ? { ok: true, grids } : { ok: false, error: "That file has no tabs." };
-  } catch {
-    return { ok: false, error: "That file could not be read. Download it again from your spreadsheet and drop it here." };
   }
 }

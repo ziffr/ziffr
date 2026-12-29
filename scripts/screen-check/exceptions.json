@@ -108,10 +108,5 @@
     "path": "apps/web/src/app/connectors/slack-panel.tsx",
     "allow": ["#e01e5a", "#36c5f0", "#2eb67d", "#ecb22e"],
     "reason": "The Slack logo on the Add to Slack button keeps Slack's own four brand colours in every Appearance."
-  },
-  {
-    "path": "apps/web/src/components/cell-picker.tsx",
-    "allow": ["<table>", "<button>"],
-    "reason": "The cells of a spreadsheet, drawn as one: each cell is its own box edge to edge, which a table component's padding and a button component's shape would break."
   }
 ]
