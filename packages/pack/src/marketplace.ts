@@ -143,6 +143,24 @@ const SCREENSHOT = object(
   ["path"],
 );
 
+/** The most characters of a flow's name a listing carries. */
+const FLOW_NAME = 120;
+
+/** The names a Marketplace lists for the flows of a version: each flow's own name, cut to what a listing holds, or
+ * nothing where it has none that is plain text. */
+export function packFlowNames(texts: string[]): string[] {
+  const rule: Schema = plainText(FLOW_NAME);
+  const names = texts.slice(0, PACK_FLOW_LIMITS.flows).map((text) => {
+    try {
+      const name = (JSON.parse(text) as { name?: unknown }).name;
+      return typeof name === "string" ? name.trim().slice(0, FLOW_NAME) : "";
+    } catch {
+      return "";
+    }
+  });
+  return [...new Set(names.filter((n) => n && !checkSchema(rule, n).length))];
+}
+
 const LISTING = object(
   {
     id: ID_RULE,
@@ -159,6 +177,7 @@ const LISTING = object(
     audience: LISTED_AUDIENCE,
     contains: list({ type: "string", maxLength: MARKETPLACE_CONTRACT.key }, MARKETPLACE_CONTRACT.keys, "What the signed file holds, derived by `packContains`. A reader drops what it does not know."),
     worksWith: list({ type: "string", maxLength: WORKS_WITH_LIMITS.name }, WORKS_WITH_LIMITS.systems, "The systems its numbers can come from, derived from the signed file by `packWorksWith`."),
+    flows: list({ ...plainText(FLOW_NAME), minLength: 1 }, PACK_FLOW_LIMITS.flows, "The names of the automation flows the file brings, derived from the signed file by `packFlowNames`. Filter and label only."),
     partner: { type: "boolean", description: "true when a partner published it." },
     published: { ...MOMENT, description: "When this version was published." },
     tags: PACK_TAGS_SCHEMA,
@@ -249,7 +268,7 @@ export const MARKETPLACE_SCHEMAS = {
     writeAt: { type: "string", maxLength: 300, description: "Where on the Marketplace’s site a person writes a Comment. A reader links it only when it is under the Marketplace’s own address." },
   }, ["comments", "total", "more", "writeAt"])),
   searchRequest: titled("Marketplace: GET v1/packs (request)", "The parameters of a search, each at most once and each optional. Nothing of a Workspace is among them.", object({
-    q: { type: "string", maxLength: MARKETPLACE_CONTRACT.query, description: "Words looked for in name, summary, author and tags." },
+    q: { type: "string", maxLength: MARKETPLACE_CONTRACT.query, description: "Words looked for in name, summary, author, tags and the names of automation flows." },
     ziffr: { type: "string", maxLength: MARKETPLACE_CONTRACT.key, description: `The asker’s version, such as “0.22.0”. A request without it counts as ${UNSTATED_ZIFFR}.` },
     function: { ...LISTED_KEY, description: "One Business Function." },
     industry: { ...LISTED_KEY, description: "One industry." },
@@ -331,7 +350,7 @@ export type MarketplaceListing = {
   description?: string;
   audience?: PackAudience; tags?: string[]; madeFor?: PackSize[];
   /** What the signed file holds and works with, whether a partner published it, and when (spec 0140). Filter and label only. */
-  contains?: PackContains[]; worksWith?: string[]; partner?: boolean; published?: string; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
+  contains?: PackContains[]; worksWith?: string[]; /** The names of its automation flows. */ flows?: string[]; partner?: boolean; published?: string; firstSteps?: boolean; topics?: string[]; featured?: FeaturedPlace;
   /** The paths of its pictures under the Marketplace's address (spec 0143); absent from an older Marketplace. */
   icon?: string;
   screenshots?: ListedScreenshot[];
@@ -465,12 +484,13 @@ export function marketplaceSearchPath(search: MarketplaceSearch): string {
 /** What a listing says beyond what it must, as a reader takes it from an answer it does not trust: unknown audience
  * keys, malformed tags, unknown sizes of screen, a malformed description and a malformed featured place are dropped, never the listing. That no more than a few Packs are
  * featured is the reader's to hold over the whole list. */
-export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "contains" | "worksWith" | "partner" | "published" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured" | "icon" | "screenshots" | "installs" | "favourites" | "ratingCount" | "ratingAverage" | "commentCount"> {
+export function listedExtras(listing: unknown): Pick<MarketplaceListing, "description" | "audience" | "contains" | "worksWith" | "flows" | "partner" | "published" | "tags" | "madeFor" | "firstSteps" | "topics" | "featured" | "icon" | "screenshots" | "installs" | "favourites" | "ratingCount" | "ratingAverage" | "commentCount"> {
   const o = (listing && typeof listing === "object" ? listing : {}) as Record<string, unknown>;
   const audience = knownAudience(o.audience);
   const tags = knownPackTags(o.tags);
   const contains = knownContains(o.contains);
   const worksWith = knownWorksWith(o.worksWith);
+  const flows = (Array.isArray(o.flows) ? o.flows.slice(0, PACK_FLOW_LIMITS.flows) : []).filter((n): n is string => typeof n === "string" && !checkSchema(LISTING.properties!.flows!.items!, n).length);
   const madeFor = knownMadeFor(o.madeFor);
   const topics = Array.isArray(o.topics) ? [...new Set(o.topics.slice(0, MARKETPLACE_CONTRACT.keys).filter((t): t is string => checkSchema(LISTED_KEY, t).length === 0))] : [];
   const featured = checkSchema(FEATURED, o.featured).length ? null : (o.featured as FeaturedPlace);
@@ -491,6 +511,7 @@ export function listedExtras(listing: unknown): Pick<MarketplaceListing, "descri
     ...(audience ? { audience } : {}),
     ...(contains.length ? { contains } : {}),
     ...(worksWith.length ? { worksWith } : {}),
+    ...(flows.length ? { flows } : {}),
     ...(o.partner === true ? { partner: true } : {}),
     ...(o.published !== undefined && checkSchema(MOMENT, o.published).length === 0 ? { published: o.published as string } : {}),
     ...(tags.length ? { tags } : {}),

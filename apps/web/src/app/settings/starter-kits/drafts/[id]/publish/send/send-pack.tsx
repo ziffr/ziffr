@@ -10,7 +10,7 @@ import Link from "next/link";
 import { handOverFields, isHandOverOrigin, newToken, readStatusKeyMessage } from "@ziffr/pack/marketplace-publish";
 import type { PackDraftStatus } from "@ziffr/core/pack-draft-status";
 import { FlowList, type Flow } from "@/app/kit-offers/flow-list";
-import { checkDraftFlows, checkDraftStatus, keepDraftStatusKey, prepareDraftHandOver } from "@/app/pack-draft-actions";
+import { checkDraftStatus, keepDraftStatusKey, prepareDraftHandOver } from "@/app/pack-draft-actions";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { shown, unwrap } from "@/lib/action-error";
@@ -22,10 +22,6 @@ import { sendSays, type SendAt } from "../../../../publish-words";
 
 const never = () => () => undefined;
 
-/** The most all chosen files may weigh before they are read; the server holds the real limits. */
-const FLOW_BYTES = 2 * 1024 * 1024;
-type Attached = { texts: Record<string, string>; shown: Flow[] };
-
 /** How often the server is asked while the answer can still change, in milliseconds (it asks the Marketplace at most
  * every 15 seconds), and how many times: about an hour, after which an unconfirmed file is dropped. */
 const ASK_EVERY = 16_000;
@@ -34,11 +30,8 @@ const ASK_TIMES = 230;
 const WITH_DETAILS: PackDraftStatus["state"][] = ["held", "refused", "waiting-for-release", "published"];
 
 /** The button of the tab a draft is handed over from, and what happened afterwards. */
-export function SendPack({ id, update = false }: { id: string; /** A version is listed already, so this one may say What's New. */ update?: boolean }) {
+export function SendPack({ id, flows, update = false }: { id: string; flows: Flow[]; /** A version is listed already, so this one may say What's New. */ update?: boolean }) {
   const [whatsNew, setWhatsNew] = useState("");
-  const [attached, setAttached] = useState<Attached | null>(null);
-  const [flowsProblem, setFlowsProblem] = useState<string | null>(null);
-  const [checking, setChecking] = useState(false);
   // Whether the Marketplace takes a Hand-over from this address; known only in the browser.
   const sendable = useSyncExternalStore(never, () => isHandOverOrigin(window.location.origin), () => true);
   const [at, setAt] = useState<SendAt>("ready");
@@ -73,23 +66,6 @@ export function SendPack({ id, update = false }: { id: string; /** A version is 
     return () => window.clearInterval(timer);
   }, [waiting, check]);
 
-  // Read here, checked on the server: what a browser says about a file is not taken on trust.
-  const attach = async (files: File[]) => {
-    setAttached(null);
-    setFlowsProblem(null);
-    if (!files.length) return;
-    if (files.length > 30 || files.reduce((n, f) => n + f.size, 0) > FLOW_BYTES) return setFlowsProblem("Choose at most 30 flows with 2 MB together.");
-    setChecking(true);
-    try {
-      const texts = Object.fromEntries(await Promise.all(files.map(async (f) => [f.name, await f.text()] as const)));
-      setAttached({ texts, shown: unwrap(await checkDraftFlows(id, texts)) });
-    } catch (e) {
-      setFlowsProblem(shown(e));
-    } finally {
-      setChecking(false);
-    }
-  };
-
   const send = async () => {
     stop.current();
     setProblem(null);
@@ -105,7 +81,7 @@ export function SendPack({ id, update = false }: { id: string; /** A version is 
     setUnasked(null);
     setAt("preparing");
     try {
-      const prepared = unwrap(await prepareDraftHandOver(id, update ? whatsNew : undefined, attached?.texts));
+      const prepared = unwrap(await prepareDraftHandOver(id, update ? whatsNew : undefined));
       // Closed while the file was prepared: posting now would open another window, whose answer nobody listens for.
       if (marketplaceWindow.closed) return setAt("ready");
       const fields = handOverFields(prepared.file, window.location.origin, prepared.nonce, prepared.flows);
@@ -197,17 +173,14 @@ export function SendPack({ id, update = false }: { id: string; /** A version is 
               <p className="text-muted-foreground">A short note helps people decide to update. They see it before they accept. Plain text, no web addresses. A version with a note needs Ziffr 0.56 or later.</p>
             </div>
           )}
-          <div className="space-y-2">
-            <label htmlFor="flows" className="block font-medium">Automation flows for n8n (optional)</label>
-            <input id="flows" type="file" multiple accept="application/json,.json" disabled={at === "preparing" || checking} onChange={(e) => void attach([...(e.target.files ?? [])])} className="block w-full min-w-0 text-base file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:font-medium file:text-foreground md:text-sm" />
-            <p className="text-muted-foreground">The files from the flows folder of your Kit Folder. They are published with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later.</p>
-            <div role="status" className="space-y-2">
-              {checking && <p>Checking the flows</p>}
-              {flowsProblem && <p className="font-medium text-destructive">{flowsProblem} Choose the files again, or none.</p>}
-              {attached && <><p className="font-medium">{attached.shown.length === 1 ? "One flow goes" : `${attached.shown.length} flows go`} with this version. This is what people see before they accept:</p><FlowList flows={attached.shown} /></>}
+          {flows.length > 0 ? (
+            <div className="space-y-2">
+              <p className="font-medium">{flows.length === 1 ? "One flow goes" : `${flows.length} flows go`} with this version. This is what people see before they accept:</p>
+              <FlowList flows={flows} />
             </div>
-          </div>
-          <Button onClick={send} disabled={at === "preparing" || checking || flowsProblem !== null} className={LONG_BUTTON}>{at === "preparing" ? "Preparing the file" : again ? "Open the Marketplace window again" : "Open the Marketplace window"}</Button>
+          ) : null}
+          <p><Link href={`${stepPath(id, 1)}#automation`} className="inline-flex min-h-11 items-center underline">{flows.length ? "Change the n8n workflows" : "Add an n8n workflow (optional)"}</Link></p>
+          <Button onClick={send} disabled={at === "preparing"} className={LONG_BUTTON}>{at === "preparing" ? "Preparing the file" : again ? "Open the Marketplace window again" : "Open the Marketplace window"}</Button>
           <p className="text-muted-foreground">No window appeared? Your browser may have blocked it. Allow pop-ups for this site, then press the button again.</p>
         </div>
       ) : (

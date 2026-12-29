@@ -11,9 +11,10 @@ import { openRows, sealRow } from "./sealed-columns";
 export type PackPublished = { id: string; version: string; parts: string[] };
 /** A file given to the Marketplace's window, with the nonce its answer has to name. */
 type HandedOver = { nonce: string; file: string };
-/** The sealed record: the Hand-over under way, the last one sent, the last published version, and the fingerprint of the
+/** The sealed record: the cleaned automation flows kept with the draft and the fingerprint of those whose own values the
+ * creator confirmed, the Hand-over under way, the last one sent, the last published version, and the fingerprint of the
  * contents the creator ticked "I looked at these sizes" for. */
-export type Publishing = { pending?: HandedOver; sent?: HandedOver & { statusKey: string; at: string }; published?: PackPublished; looked?: string };
+export type Publishing = { pending?: HandedOver; sent?: HandedOver & { statusKey: string; at: string }; published?: PackPublished; looked?: string; flows?: { file: string; text: string }[]; flowsConfirmed?: string };
 /** The record with the state My Packs shows. */
 type Kept = { publishing: Publishing; status: PackDraftStatus | null };
 

@@ -115,6 +115,13 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `releaseKitWords` (pack-other-names.ts): an internal step of `createMetric` (#2590): gives the claims back when the Metric was not made
 - `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftFeeds` (pack-draft-feed.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `addPackDraftFeed` (pack-draft-feed.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `packDraftFlows` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `addPackDraftFlows` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `removePackDraftFlow` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `confirmPackDraftValues` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `flowsToPublish` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
 - `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `comparePackDraftUpload` (pack-draft-upload.ts): shows a creator what an uploaded file would do to their draft (spec 0073); no Access Key reaches a draft
 - `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft

@@ -37,6 +37,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const [words, setWords] = useState({ name: about.name, summary: about.summary, author: about.author, license: about.license, tags: about.tags });
   const [logo, setLogo] = useState<LogoChoice>(about.logo ? { keep: true } : { none: true });
   const [numbers, setNumbers] = useState<NumberState>({ numbers: about.numbers, comesFrom: about.comesFrom, numberProblems: [] });
+  const [templates, setTemplates] = useState(about.feedTemplates);
   const [guide, setGuide] = useState<GuideState>({ text: about.guide ?? { eachPart: about.contents }, include: about.guide !== null, problems: [], offers: about.installed });
   const [problems, setProblems] = useState<PackDraftFieldProblem[]>([]);
   const [pending, start] = useTransition();
@@ -52,7 +53,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const save = (then?: string) => start(async () => {
     try {
       // A file that has no logo it may show keeps what it has unless the person chooses otherwise.
-      const res = unwrap(await saveDraftAbout(about.id, { seen: about.updatedAt, ...words, logo: "none" in logo && !about.logo ? { keep: true } : logo, comesFrom: numbers.comesFrom, guide: guide.include ? guide.text : null }));
+      const res = unwrap(await saveDraftAbout(about.id, { seen: about.updatedAt, ...words, logo: "none" in logo && !about.logo ? { keep: true } : logo, comesFrom: numbers.comesFrom, feedTemplates: Object.fromEntries(about.numbers.map((n) => [n.ref, templates[n.ref] ?? ""])), guide: guide.include ? guide.text : null }));
       if (res.saved) {
         setProblems([]);
         toast.success("Saved");
@@ -102,7 +103,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
         <div className="space-y-5 pt-2">
       <div id="field-tags"><PackTagsField value={words.tags} onChange={(tags) => { setWords({ ...words, tags }); setProblems(problems.filter((p) => p.field !== "tags")); }} problem={problemsOf("tags").map((p) => p.message)} /></div>
       <div id="field-logo"><PackLogoField themes={about.themes} value={logo} onChange={(next) => { setLogo(next); setProblems(problems.filter((p) => p.field !== "logo")); }} author={words.author} kept={about.logo} problem={problemsOf("logo").map((p) => p.message).join(" ") || undefined} /></div>
-      <div id="field-numbers"><PackNumberFields state={numbers} setState={setNumbers} /></div>
+      <div id="field-numbers"><PackNumberFields state={numbers} setState={setNumbers} templates={{ chosen: templates, choose: (ref, template) => setTemplates((s) => ({ ...s, [ref]: template })) }} /></div>
       <fieldset id="field-license">
         <legend className="mb-1 font-medium">License</legend>
         <p className="text-xs text-muted-foreground">It says what others may do with your Starter Kit.</p>

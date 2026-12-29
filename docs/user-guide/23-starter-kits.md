@@ -395,6 +395,14 @@ Each row shows its name, version and [where it stands](#publish), and one main b
 2. In **What's in it**, tick things in the tabs **Dashboards**, **Decks**, **Workflows**, **Widgets**, **Themes** and **Metrics**. One thing is enough.
 3. Give it a name and choose **Save the draft**, then **Open the draft**. Ziffr asks for no id or version and never fills in your name. You need not save anything as a template first.
 
+**Where the numbers come from.** Below the draft's contents, **What's in it** has a section for this:
+
+- **A Feed.** Owners and Admins choose one of the Workspace's Feeds and the Feed template that fits your system, then **Add the Feed**. The Metrics the Feed fills join the draft, and whoever adds the Starter Kit is offered that template under "Where the numbers come from". The Feed's name and Feed Key are not put in the file.
+- **An n8n workflow.** Upload the file n8n exports, as it is. Ziffr removes webhook ids, credentials, the Feed Key and other secrets, and the details of your n8n, and lists what it removed. **Remove** takes a workflow out again.
+- **Your own values.** Values you typed into the workflow, such as a test number, are listed. Change what you do not want to publish, then choose **Confirm these values**. A draft with unconfirmed values cannot be published.
+
+The workflows stay with the draft and are published with each version. Their names are shown in the Marketplace.
+
 The draft is version 1.0.0, with an id beginning `unpublished/` and license CC-BY-4.0. A computer is the better place.
 
 - The Metrics a picked dashboard, deck or widget shows come along, with those their formulas read; the window names them.
@@ -434,7 +442,7 @@ Publishing puts your Starter Kit on the Marketplace. It works while the [Marketp
 
 1. Open **Publish**. It shows **Your last try** and asks the Marketplace when you open the step and when you come back to the tab. **What will happen** lists the steps. Put right everything under **Still missing** (also any email address, phone number or bank account number in a text).
 2. Choose **Open the publishing tab**. It is a second tab so the Marketplace can never reach the tab you work in.
-3. There, if your Starter Kit comes with [flows for n8n](33-kit-offers.md#flows-that-come-with-a-kit), choose their files under **Automation flows for n8n (optional)**. Ziffr checks them and shows what people will see before they accept. They go with this version only, so choose them again for each update. A version with flows needs Ziffr 0.59 or later. Then choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
+3. There, check the workflows that go with this version: they are the ones kept under **What's in it**, and you see what people will see before they accept them. A version with workflows needs Ziffr 0.59 or later. Then choose **Open the Marketplace window**. Allow pop-ups if asked and press again.
 4. In the window, enter your email address and then the code mailed to you (skipped if signed in).
 5. The first time, choose your publisher name, set up your authenticator app and keep the backup codes.
 6. Tick that you may publish it, enter the code from your app and press **Publish**.
