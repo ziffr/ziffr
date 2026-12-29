@@ -1,5 +1,5 @@
 "use client";
-// The Ziffr tab on Paste values (spec 0145; GLOSSARY: Metric, Observation): the example workbook to download and three
+// The Ziffr tab on Paste values (spec 0146; GLOSSARY: Metric, Observation): the example workbook to download and three
 // plain lines on filling it, and the numbers a paste names that Ziffr does not know, each ticked to be created.
 import { format, subMonths } from "date-fns";
 import { Button } from "@/components/ui/button";

@@ -74,7 +74,7 @@ export type PasteRow = {
   approval: { reasons: string[]; approver: string | null } | null;
   /** Left out by the person: neither counted nor recorded. */
   leftOut: boolean;
-  /** The name the cell gave, when it is no number the person can see: the page may offer to create it (spec 0145). */
+  /** The name the cell gave, when it is no number the person can see: the page may offer to create it (spec 0146). */
   name?: string;
   /** At recording: the outcome is not the one the preview gave, since something changed in between. */
   changed?: boolean;
@@ -94,7 +94,7 @@ export type PasteReport = {
   approvals: { approver: string | null; name: string | null; count: number }[];
   historyMetrics: { id: number; name: string }[];
   leftToday: number;
-  /** Names Ziffr does not know, each with what creating it would take (spec 0145); none for someone who may not create. */
+  /** Names Ziffr does not know, each with what creating it would take (spec 0146); none for someone who may not create. */
   unknown: NewNumber[];
   /** Names are unknown, and the person may not create numbers here. */
   mayNotCreate: boolean;

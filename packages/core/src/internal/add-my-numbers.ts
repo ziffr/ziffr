@@ -1,4 +1,4 @@
-// The line "Add my numbers" under an email Prompt for a number that came from a paste (spec 0145; GLOSSARY: Prompt):
+// The line "Add my numbers" under an email Prompt for a number that came from a paste (spec 0146; GLOSSARY: Prompt):
 // a plain link to the Paste values page, which asks for sign-in, so it carries nothing secret and grants nothing.
 import { db } from "../db";
 

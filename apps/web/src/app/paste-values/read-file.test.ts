@@ -64,7 +64,7 @@ describe("readFile", () => {
   });
 });
 
-describe("readFile with a Ziffr tab (spec 0145)", () => {
+describe("readFile with a Ziffr tab (spec 0146)", () => {
   const e = (v: number): XLSX.CellObject => ({ t: "e", v });
   const file = () => workbook({
     Salaries: [[s("Secret salary"), n(99999)]],

@@ -1,4 +1,4 @@
-// Numbers a paste names that Ziffr does not know yet (spec 0145; GLOSSARY: Metric, Observation): what each would be
+// Numbers a paste names that Ziffr does not know yet (spec 0146; GLOSSARY: Metric, Observation): what each would be
 // created as, read from its own cells. Pure, so the page and the server judge a paste the same way.
 import { parseISO } from "date-fns";
 import { readNewValueCell, readPeriodCell, type PasteContext, type PasteValue } from "./paste-reader";

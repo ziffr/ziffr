@@ -1,4 +1,4 @@
-// Sending a paste that names new numbers (spec 0145; GLOSSARY: Metric, Observation, Dashboard): creates the ticked
+// Sending a paste that names new numbers (spec 0146; GLOSSARY: Metric, Observation, Dashboard): creates the ticked
 // ones for the person, puts them on their dashboard and records every value through Paste values. The names, periods
 // and units come from the person's own cells, read again here; the browser only says which names to create.
 import { assertCan, type Actor } from "./actor";
@@ -73,7 +73,7 @@ async function onDashboard(actor: Actor, metricIds: number[]): Promise<number | 
   return used;
 }
 
-/** Creates the ticked numbers and records the paste (spec 0145). A name is created only when the paste holds it, the
+/** Creates the ticked numbers and records the paste (spec 0146). A name is created only when the paste holds it, the
  * person sees no number of that name and at least one of its values can be sent; the person is its owner and its one
  * Submitter, and no Prompt goes out now since the values come with it. At the plan's limit the rest are left out and
  * named. A paste over the day's limit is refused before anything is created. */

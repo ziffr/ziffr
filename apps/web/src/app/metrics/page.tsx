@@ -85,7 +85,7 @@ function FilterRow({ label, name = label, choices }: { label: string; name?: str
   );
 }
 
-/** The way to Paste values from the empty list, for who may create numbers (spec 0145). */
+/** The way to Paste values from the empty list, for who may create numbers (spec 0146). */
 function AddFromExcel({ creates, demo }: { creates: boolean; demo: boolean }) {
   if (!creates || demo) return null;
   return <PhoneAwareLink href="/paste-values" className={buttonVariants({ variant: "secondary" })}>Add numbers from Excel</PhoneAwareLink>;

@@ -239,7 +239,7 @@ export function readValueCell(text: string, m: Pick<PasteMetric, "unit" | "forma
 }
 
 /** A value cell of a number Ziffr does not know yet: the value, and the unit written beside it as a new Metric takes
- * it (spec 0145). `unit` is null when the cell names none. */
+ * it (spec 0146). `unit` is null when the cell names none. */
 export function readNewValueCell(text: string, style: NumberStyle): { value: number | null; unit: { unit: string; format: Format; unitPosition: "before" | "after" } | null; problem: PasteProblem | null } {
   const mark = valueParts(text.trim())?.mark ?? null;
   const sign = mark ? Object.keys(SIGN_CODE).find((k) => k.toLowerCase() === mark) : undefined;

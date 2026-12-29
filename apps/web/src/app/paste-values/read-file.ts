@@ -15,7 +15,7 @@ export type FileReading = { ok: true; text: string; sheets: string[]; sheet: str
 const WORKBOOK = /\.(xlsx|xlsm|xls|ods)$/i;
 const TEXT = /\.(csv|tsv|txt)$/i;
 
-/** The tab a person fills for Ziffr (spec 0145), by any capitals. */
+/** The tab a person fills for Ziffr (spec 0146), by any capitals. */
 const isZiffrTab = (name: string) => name.trim().toLowerCase() === "ziffr";
 
 const ERRORS: Record<number, string> = { 0: "#NULL!", 7: "#DIV/0!", 15: "#VALUE!", 23: "#REF!", 29: "#NAME?", 36: "#NUM!", 42: "#N/A", 43: "#GETTING_DATA" };
