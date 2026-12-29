@@ -29,6 +29,13 @@ describe("the kit check", () => {
     expect(res.ok && res.flows).toEqual(["flows/sales.json"]);
   });
 
+  it("takes the placeholder of Ziffr's own automation templates as no address of one's own", () => {
+    const url = "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api/v1/values";
+    expect(said(checkKit({ ...good, "flows/a.json": flow({ parameters: { url } }) }))).not.toContain("Ziffr address written");
+    const template = readFileSync(new URL("../../../docs/automations/hubspot-feed.json", import.meta.url), "utf8");
+    expect(said(checkKit({ ...good, "flows/a.json": template }))).not.toContain("Ziffr address written");
+  });
+
   // The secrets are put together here, so that no scanner takes this file for a leak.
   it.each([
     ["guide.md", `Our key is ghp_${"a1".repeat(18)}`, "GitHub or GitLab token"],

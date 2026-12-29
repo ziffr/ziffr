@@ -10,7 +10,8 @@ export { classificationProblem } from "./audience.js";
 export { packContains, packWorksWith } from "./classify.js";
 import { isWholeText } from "./file-text.js";
 import { checkSchema, parseJson, type FormatCheck, type Schema } from "./json-check.js";
-import { PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+import { PACK_FLOW_LIMITS, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+import type { CarriedFlow } from "./carried-flows.js";
 
 /** The format of the form that hands a Pack file to a Marketplace. */
 export const HAND_OVER_FORMAT = "ziffr.pack-hand-over/1";
@@ -25,8 +26,10 @@ export const UNCHOSEN_HANDLE = "unpublished";
  * the seconds a Marketplace keeps a file nobody confirmed. */
 export const HAND_OVER_LIMITS = {
   fileBytes: PACK_LIMITS.bytes,
-  /** The file in base64url, which is four characters for three bytes, beside three short fields. */
-  bodyBytes: Math.ceil((PACK_LIMITS.bytes * 4) / 3) + 1_024,
+  /** The flows as JSON, where escaping can double their bytes. */
+  flowsBytes: PACK_FLOW_LIMITS.totalBytes * 2 + 4_096,
+  /** The file and its flows in base64url, which is four characters for three bytes, beside three short fields. */
+  bodyBytes: Math.ceil(((PACK_LIMITS.bytes + PACK_FLOW_LIMITS.totalBytes * 2 + 4_096) * 4) / 3) + 1_024,
   messageBytes: 512,
   origin: 300,
   unconfirmedSeconds: 3_600,
@@ -50,6 +53,7 @@ export const HAND_OVER_SCHEMAS = {
       pack: { type: "string", minLength: 1, maxLength: Math.ceil((PACK_LIMITS.bytes * 4) / 3), pattern: "^[A-Za-z0-9_-]+$", description: "the Pack file's bytes in UTF-8, in base64url without padding" },
       origin: { type: "string", maxLength: HAND_OVER_LIMITS.origin, pattern: ORIGIN_PATTERN, description: "the origin of the page that sends the form, over https or on localhost" },
       nonce: TOKEN,
+      flows: { type: "string", minLength: 1, maxLength: Math.ceil(((PACK_FLOW_LIMITS.totalBytes * 2 + 4_096) * 4) / 3), pattern: "^[A-Za-z0-9_-]+$", description: "Only for a file that lists flows (ziffr.pack/9): a JSON array of {file, text}, in UTF-8, in base64url without padding." },
     },
     required: ["format", "pack", "origin", "nonce"],
     additionalProperties: false,
@@ -65,9 +69,9 @@ export const HAND_OVER_SCHEMAS = {
 } as const satisfies Record<string, Schema>;
 
 /** The fields of the hand-over form. */
-export type HandOverFields = { format: typeof HAND_OVER_FORMAT; pack: string; origin: string; nonce: string };
+export type HandOverFields = { format: typeof HAND_OVER_FORMAT; pack: string; origin: string; nonce: string; flows?: string };
 /** A hand-over read: the file's exact text, the origin it came from and the sender's nonce. */
-export type HandOver = { file: string; origin: string; nonce: string };
+export type HandOver = { file: string; origin: string; nonce: string; flows?: CarriedFlow[] };
 
 function toBase64Url(bytes: Uint8Array): string {
   let binary = "";
@@ -104,12 +108,14 @@ const refuse = (path: string, message: string) => ({ ok: false as const, problem
 
 /** The fields of the form that hands `file` over from a page at `origin`, or why it cannot be sent. The file travels in
  * base64url because a browser rewrites the line breaks of a text field, which would change the file and its SHA-256. */
-export function handOverFields(file: string, origin: string, nonce: string): FormatCheck<HandOverFields> {
+export function handOverFields(file: string, origin: string, nonce: string, flows: CarriedFlow[] = []): FormatCheck<HandOverFields> {
   if (!isWholeText(file)) return refuse("pack", "holds half a character (a lone surrogate), so it is not the text of a file.");
   const bytes = new TextEncoder().encode(file);
   if (!bytes.length || bytes.length > HAND_OVER_LIMITS.fileBytes) return refuse("pack", `must be 1 to ${HAND_OVER_LIMITS.fileBytes.toLocaleString("en")} bytes.`);
   if (!isHandOverOrigin(origin)) return refuse("origin", "must be an origin over https, or on localhost.");
-  const value: HandOverFields = { format: HAND_OVER_FORMAT, pack: toBase64Url(bytes), origin, nonce };
+  const carried = new TextEncoder().encode(flows.length ? JSON.stringify(flows.map(({ file, text }) => ({ file, text }))) : "");
+  if (carried.length > HAND_OVER_LIMITS.flowsBytes) return refuse("flows", "The flows are too large.");
+  const value: HandOverFields = { format: HAND_OVER_FORMAT, pack: toBase64Url(bytes), origin, nonce, ...(flows.length ? { flows: toBase64Url(carried) } : {}) };
   const problems = checkSchema(HAND_OVER_SCHEMAS.handOver, value);
   return problems.length ? { ok: false, problems } : { ok: true, value };
 }
@@ -117,7 +123,8 @@ export function handOverFields(file: string, origin: string, nonce: string): For
 /** What a Marketplace reads from a hand-over request: its body (urlencoded) and its `Origin` header. The header must be
  * the origin the form names, so that in a browser the Status Key can go only to the site that sent the file. A program
  * can write any header: who may continue a Hand-over is decided by the cookie the Marketplace sets on its answer (see
- * the contract). This holds the transport only; the file is still to be checked (`checkPack`). */
+ * the contract). This holds the transport only; the file is still to be checked (`checkPack`), and its flows against it
+ * (`checkCarriedFlows`, which also refuses a file that lists flows and came without them). */
 export function readHandOver(body: string, originHeader: string | null): FormatCheck<HandOver> {
   // Bytes, not characters. The length comes first, as it is never more than the bytes and costs nothing.
   if (body.length > HAND_OVER_LIMITS.bodyBytes || new TextEncoder().encode(body).length > HAND_OVER_LIMITS.bodyBytes) return refuse("", `The form is more than ${HAND_OVER_LIMITS.bodyBytes.toLocaleString("en")} bytes.`);
@@ -129,13 +136,19 @@ export function readHandOver(body: string, originHeader: string | null): FormatC
   const fields = Object.fromEntries(given);
   const problems = checkSchema(HAND_OVER_SCHEMAS.handOver, fields);
   if (problems.length) return { ok: false, problems };
-  const { pack, origin, nonce } = fields as HandOverFields;
+  const { pack, origin, nonce, flows: sent } = fields as HandOverFields;
   if (!isHandOverOrigin(origin)) return refuse("origin", "is not written as a browser writes an origin.");
   if (originHeader !== origin) return refuse("origin", "is not the origin the request came from.");
   const file = textOfBase64Url(pack);
   if (file === null) return refuse("pack", "is not UTF-8 text in base64url.");
   if (new TextEncoder().encode(file).length > HAND_OVER_LIMITS.fileBytes) return refuse("pack", `is more than ${HAND_OVER_LIMITS.fileBytes.toLocaleString("en")} bytes.`);
-  return { ok: true, value: { file, origin, nonce } };
+  if (sent === undefined) return { ok: true, value: { file, origin, nonce } };
+  const text = textOfBase64Url(sent);
+  const parsed = text === null ? null : parseJson(text, { maxBytes: HAND_OVER_LIMITS.flowsBytes, maxDepth: 3 });
+  const flows = parsed?.ok ? parsed.value : null;
+  const shaped = (f: unknown) => !!f && typeof (f as CarriedFlow).file === "string" && typeof (f as CarriedFlow).text === "string";
+  if (!Array.isArray(flows) || flows.length > PACK_FLOW_LIMITS.flows || !flows.every(shaped)) return refuse("flows", "is not a list of flows.");
+  return { ok: true, value: { file, origin, nonce, flows: flows as CarriedFlow[] } };
 }
 
 /** The message a Marketplace's window sends to the page that handed a file over. */

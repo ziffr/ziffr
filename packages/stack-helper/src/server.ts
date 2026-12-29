@@ -104,7 +104,7 @@ function definitionTools(tool: Tool, settings: Settings, context: (terminal: str
   const from = targetName.describe("The target whose definitions are read, such as development.");
   const to = targetName.describe("The target that is compared, and written after a yes, such as live.");
   const asNew = z.array(z.string().max(100)).max(200).optional().describe("Source Metric slugs the person said are new, although one of the same name is there.");
-  tool("compare_definitions", "Compare the definitions of two targets' Ziffr Workspaces (Metrics, Workflows, Dashboards, Themes, View Designs): new, changed, same, unclear, and what cannot be written and why. Changes nothing.", { from, to, new: asNew }, true,
+  tool("compare_definitions", "Compare the definitions of two targets' Ziffr Workspaces (Metrics, Workflows, Dashboards with widget settings, Themes, View Designs, Templates): new, changed, same, unclear, and what cannot be written and why. Changes nothing.", { from, to, new: asNew }, true,
     (a) => definitions.compare({ settings }, a.from, a.to, { asNew: a.new ?? [] }));
   tool("apply_definitions", "Write what is new or changed from one target's Ziffr Workspace to the other (asks first; deletes nothing), record which Metric is which, and check the result.", { from, to, new: asNew }, false,
     (a) => definitions.applyDefinitions(context(terminalCommand("apply-definitions", [a.from, a.to], (a.new ?? []).flatMap((s) => ["--new", s]))), a.from, a.to, { asNew: a.new ?? [] }));

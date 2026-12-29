@@ -16,7 +16,8 @@ import { APP_REFUSED, appText, isWholeText, plainText } from "./file-text.js";
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type FormatCheck, type Problem, type Schema } from "./json-check.js";
 import { checkMadeFor, knownMadeFor, MADE_FOR_SCHEMA, PACK_SIZE_SCHEMA, type PackSize } from "./made-for.js";
 import { HAND_OVER_SCHEMAS, packNaming, packWithHandle, TOKEN, UNCHOSEN_HANDLE } from "./marketplace-publish.js";
-import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA } from "./pack.js";
+import { checkPack, PACK_LICENSES, PACK_LIMITS, PACK_SCHEMA, PACK_FLOW_LIMITS } from "./pack.js";
+import { checkCarriedFlows, type CarriedFlow } from "./carried-flows.js";
 import { PACK_SOLUTION_LIMITS, SOLUTION_FIELDS, type PackPrice } from "./pack-solutions.js";
 import { checkPackTags, knownPackTags, PACK_TAG_SCHEMA, PACK_TAGS_SCHEMA } from "./pack-tag.js";
 
@@ -38,8 +39,8 @@ export const MARKETPLACE_CONTRACT = {
   listBytes: 262_144,
   /** The updates answer carries a signed statement for each withdrawn Pack asked about. */
   updatesBytes: 1_048_576,
-  /** A version answer carries the file as a JSON text, where escaping can double its bytes, beside a few short fields. */
-  versionBytes: (PACK_LIMITS.bytes + 4_096) * 2,
+  /** A version answer carries the file and its flows as JSON texts, where escaping can double their bytes. */
+  versionBytes: (PACK_LIMITS.bytes + PACK_FLOW_LIMITS.totalBytes + 4_096) * 2,
   statementBytes: 4_096,
   /** Screenshots a listing names, and the characters of a picture's path and of its description. */
   screenshots: 8,
@@ -94,6 +95,7 @@ const object = (properties: Record<string, Schema>, required: string[], extra: P
 const list = (items: Schema, maxItems: number, description: string): Schema => ({ type: "array", maxItems, items, description });
 const NAMED_VERSION = object({ id: ID_RULE, version: VERSION_RULE }, ["id", "version"]);
 const SIGNED_ENTRY = object({ statement: STATEMENT_TEXT, signature: SIGNATURE }, ["statement", "signature"]);
+const FLOWS: Schema = list(object({ file: { type: "string", maxLength: 85, pattern: PACK_FLOW_LIMITS.name }, text: { type: "string", maxLength: PACK_FLOW_LIMITS.fileBytes } }, ["file", "text"], { additionalProperties: false }), PACK_FLOW_LIMITS.flows, "The automation flows the file lists (ziffr.pack/9), each with its exact text. Each text's SHA-256 is the one the file lists, so the signature covers it.");
 const SHA256: Schema = { type: "string", pattern: "^[0-9a-f]{64}$", description: "the SHA-256 of the file's bytes, in hex" };
 const REVOCATIONS = list(SIGNED_ENTRY, MARKETPLACE_CONTRACT.revocations, `Keys taken out of use, each a ${REVOCATION_FORMAT} statement signed by the reserve key.`);
 
@@ -263,6 +265,7 @@ export const MARKETPLACE_SCHEMAS = {
     statement: STATEMENT_TEXT,
     signature: SIGNATURE,
     revocations: REVOCATIONS,
+    flows: FLOWS,
     partner: { ...plainText(PACK_LIMITS.author), minLength: 1, description: "The partner who published the Pack. Ziffr offers to send them the name and address of the person installing it." },
   }, ["file", "statement", "signature"])),
   download: titled(`Marketplace: a signed download (${DOWNLOAD_FORMAT})`, "One published version as a file a person downloads and takes to an Installation that cannot reach the Marketplace: the version answer’s file, statement, signature and revocations, under a format of its own. The signature is checked like the version answer’s.", object({
@@ -271,6 +274,7 @@ export const MARKETPLACE_SCHEMAS = {
     statement: STATEMENT_TEXT,
     signature: SIGNATURE,
     revocations: REVOCATIONS,
+    flows: FLOWS,
   }, ["format", "file", "statement", "signature"], { additionalProperties: false })),
   leadRequest: titled("Marketplace: POST v1/leads (request)", "Sent after an install, only when the person agreed: their name and address, for the partner who published the Pack. Answered 202.", object({
     id: ID_RULE,
@@ -343,7 +347,7 @@ export type MarketplaceListing = {
 /** A screenshot as a listing names it: its path, what it shows, and whether it is of a phone screen. */
 export type ListedScreenshot = { path: string; alt?: string; phone?: boolean };
 /** A signed download of one version (`ziffr.pack-download/1`). */
-export type MarketplaceDownload = { format: typeof DOWNLOAD_FORMAT; file: string; statement: string; signature: string; revocations?: VersionAnswer["revocations"] };
+export type MarketplaceDownload = { format: typeof DOWNLOAD_FORMAT; file: string; statement: string; signature: string; revocations?: VersionAnswer["revocations"]; flows?: CarriedFlow[] };
 /** A Featured Pack's place among the featured ones and the moderator's line saying why. */
 export type FeaturedPlace = { rank: number; line: string };
 /** What a search asks for: its words, the asker's version, one value for each filter, one tag and one size of screen. */
@@ -353,7 +357,7 @@ export type PackStatement = { format: typeof STATEMENT_FORMAT; id: string; versi
 /** A statement with its signature, as an answer carries a revocation. */
 export type SignedText = { statement: string; signature: string };
 /** The answer for one version of a Pack. */
-export type VersionAnswer = { file: string; revocations?: SignedText[]; partner?: string } & SignedText;
+export type VersionAnswer = { file: string; flows?: CarriedFlow[]; revocations?: SignedText[]; partner?: string } & SignedText;
 /** What a person who agreed to it sends about themselves to the partner who published a Starter Kit. */
 export type PartnerLead = { id: string; name: string; email: string; consent: true; partner: string; trialEndsOn?: string };
 /** A withdrawal statement, as read from its text: a Pack withdrawn with its reason, or a withdrawal taken back. */
@@ -565,6 +569,10 @@ function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at
   const pack = checkPack(v.file);
   if (!pack.ok) at("file", `is not a Starter Kit Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
   else if (!FREE_LICENSES.includes(pack.pack.license) && !pack.pack.price) at("file", "has a paid license and names no price.");
+  if (pack.ok) {
+    const flows = checkCarriedFlows(pack.pack, v.flows);
+    if (!flows.ok) at("flows", flows.problem);
+  }
   const read = readSigned<PackStatement>(v.statement, MARKETPLACE_SCHEMAS.statement);
   if (!read.ok) return read.problems.forEach((p) => at(under("statement", p).path, p.message));
   const s = read.value;

@@ -334,6 +334,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "pack-draft-actions:saveDraftMadeFor",
     "pack-draft-actions:saveDraftClassification",
   "pack-draft-actions:saveDraftSetUp",
+    "pack-draft-actions:checkDraftFlows",
     "pack-draft-actions:prepareDraftHandOver",
     "pack-draft-actions:keepDraftStatusKey",
     "pack-draft-actions:checkDraftStatus",
