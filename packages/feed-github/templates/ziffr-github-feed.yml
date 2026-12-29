@@ -6,6 +6,8 @@ on:
     - cron: "17 5 * * *"
   release:
     types: [published]
+  push:
+    paths: [.github/workflows/ziffr-github-feed.yml]
   workflow_dispatch:
     inputs:
       backfill:
@@ -30,9 +32,9 @@ jobs:
           ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}
           ZIFFR_GITHUB_SECURITY: ${{ vars.ZIFFR_SECURITY }}
           GITHUB_TOKEN: ${{ github.token }}
-          BACKFILL: ${{ inputs.backfill || '0' }}
+          BACKFILL: ${{ inputs.backfill || (github.event_name == 'push' && '364') || '0' }}
         run: |
           case "$BACKFILL" in *[!0-9]*) echo "backfill must be a number"; exit 1;; esac
           # Replace 0.34.0 with the Ziffr version you use.
-          VERSION=0.34.0
+          VERSION=0.58.0
           npx -y "@ziffr/feed-github@$VERSION" run --backfill "$BACKFILL"

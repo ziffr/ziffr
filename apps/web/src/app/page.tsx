@@ -6,6 +6,8 @@
 // whether they want Tips (spec 0091), where Tips are switched on.
 import { Suspense } from "react";
 import Link from "next/link";
+import type { Actor } from "@ziffr/core/actor";
+import { githubNotice } from "@ziffr/core/github-connect";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { Pin } from "lucide-react";
@@ -47,6 +49,7 @@ export default async function Home() {
         <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} /></Suspense>
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
+        {!demo && <Suspense fallback={null}><GithubTokenNotice actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}
         <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} readOnly={demo} /></Suspense>
         <Suspense fallback={null}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
@@ -55,5 +58,16 @@ export default async function Home() {
         <Suspense fallback={<SectionBones rows={2} />}><WorthALookBlock worth={worth} readOnly={demo} /></Suspense>
       </div>
     </>
+  );
+}
+
+/** Says when the visitor numbers of a connected GitHub repository stopped or never came (spec 0144). Owners and Admins. */
+async function GithubTokenNotice({ actor }: { actor: Actor }) {
+  const notice = await githubNotice(actor).catch(() => null);
+  if (!notice) return null;
+  return (
+    <p className="text-sm">
+      <Link href="/connect-github" className="inline-flex min-h-11 items-center underline">{notice === "add" ? "Add your GitHub token" : "Renew your GitHub token"}</Link>. GitHub keeps visitor numbers only 14 days.
+    </p>
   );
 }

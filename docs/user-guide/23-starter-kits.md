@@ -102,6 +102,10 @@ Some Starter Kits end with steps you do outside Ziffr, such as adding a workflow
 
 Ziffr fills in your Workspace's name and the address numbers are sent to. The preview shows these steps before anything is installed, and names any web address in a text to copy that is not your own Ziffr. On a dashboard, an empty view of a Metric this Feed fills reads **Waiting for the first run** to Owners and Admins until the first value arrives.
 
+### The GitHub repository Starter Kit
+
+**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. Write the repository as owner/name (Ziffr creates a Workspace for it), tick the numbers you want within your plan's limit, then copy the Feed Key into GitHub and add the workflow file there. The page changes when the first numbers arrive. Views and clones need a GitHub token of your own; when they stop arriving, Home says to renew it. The steps are in the [GitHub Feed guide](../guides/github-feed.md).
+
 ## Made-up numbers in a Nordwind Workspace
 
 In a [Nordwind Workspace](29-installation-settings.md#nordwind-workspace), such as "Nordwind Demo", and only there, you can fill a set-up with made-up numbers so its dashboards and slides have something to show.
