@@ -1,5 +1,6 @@
 // The cleaner of an n8n export (spec 0142; GLOSSARY: Starter Kit): what it removes, and the author's own values.
 import { describe, expect, it } from "vitest";
+import { refusedIn } from "@ziffr/pack/kit-secrets";
 import { cleanFlow, ownValues, withValues } from "./kit-flow-clean";
 
 const raw = JSON.stringify({
@@ -29,13 +30,14 @@ describe("cleanFlow", () => {
   it("shows the author's own values and writes new ones", () => {
     const flows = [{ file: "a.json", text: cleanFlow(raw).text }];
     const values = ownValues(flows);
-    expect(values).toMatchObject([{ node: "Edit", field: "count", value: "17" }]);
-    expect(ownValues([{ file: "a.json", text: withValues("a.json", flows[0].text, new Map([[values[0].id, "0"]])) }])[0].value).toBe("0");
+    const count = values.find((v) => v.field === "count")!;
+    expect(count).toMatchObject({ node: "Edit", value: "17" });
+    expect(ownValues([{ file: "a.json", text: withValues("a.json", flows[0].text, new Map([[count.id, "0"]])) }]).find((v) => v.id === count.id)!.value).toBe("0");
   });
 });
 
 describe("what an author typed into Edit Fields", () => {
-  const values = (parameters: unknown) => ownValues([{ file: "a.json", text: JSON.stringify({ nodes: [{ name: "Set", type: "n8n-nodes-base.set", parameters }] }) }]).map((v) => v.value);
+  const values = (parameters: unknown) => ownValues([{ file: "a.json", text: JSON.stringify({ nodes: [{ name: "Set", type: "n8n-nodes-base.set", parameters }] }) }]).map((v) => v.value).filter((v) => v !== "Set" && v !== "x" && !/^f\d+$/.test(v));
   const one = (value: unknown) => ({ assignments: { assignments: [{ id: "1", name: "x", type: "string", value }] } });
 
   it("lists raw JSON mode and shapes it does not know", () => {
@@ -52,5 +54,44 @@ describe("what an author typed into Edit Fields", () => {
   it("shows long values whole and lists every one", () => {
     expect(values(one("a".repeat(900)))).toEqual(["a".repeat(900)]);
     expect(values({ assignments: { assignments: Array.from({ length: 300 }, (_, i) => ({ name: `f${i}`, value: i })) } })).toHaveLength(300);
+  });
+});
+
+const flowOf = (...nodes: unknown[]) => [{ file: "a.json", text: JSON.stringify({ name: "Figures", nodes, connections: {} }) }];
+const step = (parameters: unknown, more: object = {}) => ({ name: "Call", type: "n8n-nodes-base.httpRequest", parameters, ...more });
+const listed = (...nodes: unknown[]) => ownValues(flowOf(...nodes)).map((v) => v.value);
+
+describe("everything an author could have typed, outside Edit Fields too", () => {
+  it("lists parameters, notes, step names and the flow's name, without settings and references", () => {
+    const all = listed(step({ method: "POST", operation: "append", url: "https://x.example/?k=s3cret", jsCode: "const pw = 'hunter2';\nreturn 1;", jsonBody: '{"who":"Jane"}', options: { timeout: 5000 }, text: "={{ $json.a }}", conditions: { options: { version: 2 }, conditions: [{ id: "9", leftValue: "={{ $json.a }}", rightValue: "Acme Ltd", operator: { type: "string", operation: "equals" } }] } }, { notes: "Ask Jane" }));
+    expect(all).toEqual(["Figures", "Call", "Ask Jane", "https://x.example/?k=s3cret", "const pw = 'hunter2';\nreturn 1;", '{"who":"Jane"}', "5000", "Acme Ltd"]);
+    expect(listed(step({ method: "Jane Smith" }))).toContain("Jane Smith");
+  });
+
+  it("replaces or empties what is listed, and leaves step names alone", () => {
+    const [{ text }] = flowOf(step({ url: "https://x.example" }, { notes: "Ask Jane" }));
+    const ids = new Map(ownValues([{ file: "a.json", text }]).map((v) => [v.id, ""]));
+    expect(ownValues([{ file: "a.json", text: withValues("a.json", text, ids) }]).map((v) => v.value)).toEqual(["Call"]);
+  });
+
+  it("lists a column mapper's columns and values, and drops its schema", () => {
+    const sheet = step({ columns: { mappingMode: "defineBelow", value: { "Salary of Jane": "90000" }, matchingColumns: ["Email"], schema: [{ id: "Secret column" }] } });
+    const { text, removed } = cleanFlow(flowOf(sheet)[0].text);
+    for (const gone of ["Secret column", "matchingColumns", "schema"]) expect(text).not.toContain(gone);
+    expect(removed).toHaveLength(1);
+    expect(listed(sheet)).toEqual(expect.arrayContaining(["Salary of Jane", "90000"]));
+  });
+
+  it("blanks header and query values unless the name is known to be harmless", () => {
+    const { text } = cleanFlow(flowOf(step({ headerParameters: { parameters: [{ name: "X-Key", value: "abc123def" }, { name: "Accept", value: "application/json" }] }, queryParametersUi: { parameter: [{ name: "sig", value: "zzz9" }, { name: "limit", value: "10" }] }, jsonHeaders: '{"apikey2":"qqq777"}' }))[0].text);
+    for (const gone of ["abc123def", "zzz9", "qqq777"]) expect(text).not.toContain(gone);
+    for (const kept of ["application/json", '"10"']) expect(text).toContain(kept);
+  });
+
+  it("removes Feed Keys from lists, names, field names and new values", () => {
+    const key = `zk_0123456789ab_${"A".repeat(24)}`;
+    const raw = JSON.stringify({ name: `Send ${key}`, nodes: [{ name: `Call ${key}`, type: "n8n-nodes-base.code", parameters: { list: [key], [key]: "1" } }], connections: { [`Call ${key}`]: { main: [[{ node: `Call ${key}` }]] } } });
+    expect(cleanFlow(raw).text).not.toContain(key);
+    expect(refusedIn(key, "flow")).not.toEqual([]);
   });
 });

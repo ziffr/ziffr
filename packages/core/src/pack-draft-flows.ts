@@ -15,7 +15,7 @@ type Flow = { file: string; text: string };
 export type PackDraftFlows = { flows: ShownFlow[]; values: OwnValue[]; confirmed: boolean; fingerprint: string };
 
 const mark = (flows: Flow[]) => createHash("sha256").update(JSON.stringify(flows.map(({ file, text }) => [file, text]))).digest("hex");
-const confirmed = (kept: Publishing) => !ownValues(kept.flows ?? []).length || kept.flowsConfirmed === mark(kept.flows ?? []);
+const confirmed = (kept: Publishing) => !kept.flows?.length || kept.flowsConfirmed === mark(kept.flows ?? []);
 
 async function own(actor: Actor, id: string) {
   assertMayHaveDrafts(actor);
@@ -82,15 +82,16 @@ export async function confirmPackDraftValues(actor: Actor, id: string, replace: 
   const next = new Map(entries as [string, string][]);
   await keep(actor, id, (flows) => {
     if (reviewed !== mark(flows)) throw new Refused("The automations changed since you looked at them. Reload the page and check the values again.");
-    const listed = new Set(ownValues(flows).map((v) => v.id));
+    const listed = new Set(ownValues(flows).filter((v) => !v.fixed).map((v) => v.id));
     if (entries.some(([key]) => !listed.has(key))) throw new Refused("One of the values to replace is not in your automations.");
-    return flows.map(({ file, text }) => ({ file, text: withValues(file, text, next) }));
+    // A new value is as untrusted as the file was: the same cleaning goes over the result.
+    return flows.map(({ file, text }) => ({ file, text: cleanFlow(withValues(file, text, next)).text }));
   }, mark);
 }
 
 /** The flows a Hand-over takes: refused while the creator has not confirmed the values written into them. */
 export async function flowsToPublish(actor: Actor, id: string): Promise<Flow[]> {
   const kept = await own(actor, id);
-  if (!confirmed(kept)) throw new Refused("Your automation holds values you wrote into it. Check them under “What’s in it” before you publish.");
+  if (!confirmed(kept)) throw new Refused("Check what your automation holds under “What’s in it” and confirm it before you publish.");
   return (await checked(kept.flows ?? [])).map(({ file, text }) => ({ file, text }));
 }

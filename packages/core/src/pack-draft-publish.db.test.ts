@@ -128,12 +128,18 @@ describe("publishing a Pack Draft", () => {
 
     // The author's own value blocks the Hand-over until it is replaced or confirmed.
     const { values, confirmed, fingerprint } = await packDraftFlows(actor, id);
-    expect(values).toMatchObject([{ node: "Number", field: "value", value: "17" }]);
+    const number = values.find((v) => v.node === "Number" && v.field === "value")!;
+    expect(number.value).toBe("17");
+    expect(values.map((v) => v.value)).toEqual(expect.arrayContaining(["Weekly figures", "Read", "https://api.example.com/deals"]));
     expect(confirmed).toBe(false);
+    // The flows are sealed in their own column.
+    const { data: row } = await db().from("pack_drafts").select("flows").eq("id", id).single();
+    expect(row!.flows).toBeTruthy();
+    expect(row!.flows).not.toContain("api.example.com");
     await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
     await expect(confirmPackDraftValues(actor, id, {}, "stale")).rejects.toThrow("changed since");
     await expect(confirmPackDraftValues(actor, id, { "a.json#nowhere": "0" }, fingerprint)).rejects.toThrow("not in your automations");
-    await confirmPackDraftValues(actor, id, { [values[0].id]: "0" }, fingerprint);
+    await confirmPackDraftValues(actor, id, { [number.id]: "0" }, fingerprint);
     expect((await packDraftFlows(actor, id)).confirmed).toBe(true);
 
     const prepared = await preparePackHandOver(actor, id);

@@ -75,6 +75,16 @@ function DraftFeed({ draftId, feeds }: { draftId: string; feeds: PackDraftFeed[]
   );
 }
 
+/** The listed values, one group for each step of each file, in the order they stand. */
+function byStep(values: PackDraftFlows["values"]) {
+  const groups = new Map<string, PackDraftFlows["values"]>();
+  for (const v of values) {
+    const step = JSON.stringify([v.file, v.node]);
+    groups.set(step, [...(groups.get(step) ?? []), v]);
+  }
+  return [...groups];
+}
+
 /** The workflows kept with the draft, the upload, and the author's own values. */
 function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }) {
   const base = useId();
@@ -97,7 +107,7 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
       <div className="space-y-1">
         <label htmlFor={`${base}-file`} className="block">Upload the file n8n exports</label>
         <input id={`${base}-file`} type="file" multiple accept="application/json,.json" disabled={pending} onChange={(e) => { upload([...(e.target.files ?? [])]); e.target.value = ""; }} className="block w-full min-w-0 text-base file:mr-3 file:min-h-11 file:rounded-md file:border file:border-input file:bg-background file:px-3 file:font-medium file:text-foreground md:text-sm" />
-        <p className="text-muted-foreground">Ziffr removes keys, ids, credentials and data of your n8n before it keeps the file, and tells you what it removed. A version with workflows needs Ziffr 0.59 or later.</p>
+        <p className="text-muted-foreground">Ziffr removes credentials, ids, data of your n8n and the keys it recognises before it keeps the file, and tells you what it removed. It cannot recognise every secret, so read the list below before you publish. A version with workflows needs Ziffr 0.59 or later.</p>
       </div>
       <Problem>{problem}</Problem>
       <div role="status" className="space-y-2">
@@ -114,17 +124,24 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
           <Button type="button" variant="outline" className="h-11" disabled={pending} aria-label={`Remove ${f.file}`} onClick={() => run(async () => { unwrap(await removeDraftFlow(draftId, f.file)); setRemoved([]); })}>Remove</Button>
         )} />
       )}
-      {kept.values.length > 0 && (
+      {kept.flows.length > 0 && (
         <div className="space-y-3 rounded-md border border-border p-3">
-          <h3 className="font-medium">Values you wrote into the workflow</h3>
-          <p>These are published as they stand. Replace any that are yours, such as a test number, then confirm.</p>
-          {kept.values.map((v, i) => (
-            <div key={v.id} className="space-y-1">
-              <label htmlFor={`${base}-v${i}`} className="block">{v.node}: {v.field} <span className="text-muted-foreground">({v.file})</span></label>
-              <Textarea id={`${base}-v${i}`} className="min-h-11 text-base break-all md:text-sm" rows={Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 30))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
-            </div>
+          <h3 className="font-medium">What is written into the workflow</h3>
+          <p>All of this is published as it stands. Read it, change or empty what is yours, then confirm. Names of steps and columns are changed in n8n: rename there and upload again.</p>
+          {byStep(kept.values).map(([step, list]) => (
+            <fieldset key={step} className="min-w-0 space-y-2 border-t border-border pt-2">
+              <legend className="float-left w-full font-medium">{list[0].node || "The workflow"} <span className="font-normal text-muted-foreground">({list[0].file})</span></legend>
+              {list.map((v) => v.fixed ? (
+                v.field !== "name of the step" && <p key={v.id} className="clear-both whitespace-pre-wrap break-all"><span className="text-muted-foreground">{v.field}:</span> {v.value}</p>
+              ) : (
+                <label key={v.id} className="clear-both block space-y-1">
+                  <span className="block">{v.field}</span>
+                  <Textarea className="min-h-11 text-base break-all md:text-sm" rows={Math.min(12, Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 30)))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
+                </label>
+              ))}
+            </fieldset>
           ))}
-          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values, kept.fingerprint)); setValues({}); })}>Confirm these values</Button>
+          <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values, kept.fingerprint)); setValues({}); })}>Confirm and keep</Button>
           <p role="status">{kept.confirmed ? "Confirmed." : "Not confirmed yet: the Starter Kit cannot be published until you do."}</p>
         </div>
       )}
