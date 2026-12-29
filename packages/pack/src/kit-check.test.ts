@@ -211,6 +211,10 @@ describe("the Ziffr address still to be filled in", () => {
     expect(sent(`https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS${tail}`)).toContain("private machine");
   });
 
+  it.each(["https://replace-with-your-zuora-rest-host.nas.lan/x", "http://replace-with-your-zuora-rest-host", "https://replace-with-your-zuora-rest-host:8443/x", "https://replace-with-your-zuora-host"])("takes Zuora's placeholder only as it is written: %s", (url) => {
+    expect(sent(url)).toContain("private machine");
+  });
+
   // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
   // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
   it("is not what refuses any ready-made automation", () => {
@@ -218,8 +222,7 @@ describe("the Ziffr address still to be filled in", () => {
     const templates = readdirSync(dir).filter((n) => /(?:-feed|-from-ziffr|-to-ziffr)\.json$/.test(n));
     expect(templates.length).toBeGreaterThan(20);
     const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
-    // It holds a second, one-word placeholder of its own, which an export empties.
-    expect(refusedForAddress).toEqual(["zuora-feed.json"]);
+    expect(refusedForAddress).toEqual([]);
     expect(templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("user name or password"))).toEqual([]);
   });
 });
