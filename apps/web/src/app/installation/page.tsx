@@ -18,6 +18,7 @@ import { UpdateCommand } from "@/components/update-notice";
 import { installationUsage, type UsageDay } from "@ziffr/core/installation-usage";
 import { PageHeader } from "@/components/page-header";
 import { ClaimForm } from "./claim";
+import { dogfoodDashboardUrl } from "./dogfood-link";
 import { MarketplaceNotice } from "./marketplace-notice";
 import { MARKETPLACE_CONNECTION_WORDS, marketplaceConnectionView, marketplaceSwitchFixed } from "@ziffr/core/marketplace-connection";
 import { marketplaceConfig } from "@ziffr/core/marketplace";
@@ -79,6 +80,7 @@ export default async function InstallationPage() {
     if (wants.deletionsWaiting > 0) needs.push({ key: "deleting", words: `${plural(wants.deletionsWaiting, "account deletion waits", "account deletions wait")} for its day.`, href: panelPath("users") });
     if (wants.deletionsFailed > 0) needs.push({ key: "delfailed", words: `${plural(wants.deletionsFailed, "account deletion was", "account deletions were")} refused or failed.`, href: panelPath("users") });
     const last = days.at(-1);
+    const dogfood = dogfoodDashboardUrl(process.env.ZIFFR_DOGFOOD_DASHBOARD_URL);
     const trend = (get: (d: UsageDay) => number | null) => days.slice(-30).map(get).filter((v): v is number => v !== null);
     const week = days.length > 7 ? days[days.length - 8] : days[0];
     const targets = Object.fromEntries(["admins", "practice", "encryption", "changes", "announcements", "mail", "replies", "mailbox", "telegram", "slack", "teams", "sending", "keep", "limits", "trial_limits", "trials", "usage", "slides", "marketplace", "bots", "demo", "feedback"].map((id) => [id, sectionPath(id)!]));
@@ -106,6 +108,7 @@ export default async function InstallationPage() {
           </section>
           <section aria-labelledby="numbers-heading" className="space-y-3">
             <h2 id="numbers-heading" className="text-lg font-medium">Numbers</h2>
+            {dogfood && <p><a href={dogfood} className={`inline-flex min-h-11 items-center ${LINK}`}>Open the dogfood dashboard</a></p>}
             {last ? (
               <>
                 <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

@@ -104,6 +104,9 @@ export type CompiledWorkspace = {
   standIns: CompiledStandIn[];
   alerts: CompiledAlert[];
   history: CompiledHistory;
+  /** What the Runner's digest reads instead of the held moments: history with no cap and every value's own recording moment, so
+   * that a later day alone never rebuilds a Showcase. Never written. */
+  stable: { history: CompiledHistory; recorded: string[] };
 };
 
 /** What compiling needs from outside the file: today, and the folder's files (the logos). */
@@ -329,6 +332,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
   // A person of the file is named by their name in a value's record (an imported value keeps only a name); anyone else by the words given.
   const nameOf = (id: string | undefined) => (id === undefined ? undefined : people.find((p) => p.id === id)?.name ?? id);
   const pending: { id: string; parts: string[]; first: string }[] = [];
+  const recorded: string[] = [];
   const numbersOf: { id: string; targets: TargetRecord[]; projections: ProjectionRecord[]; values: ValueRecord[] }[] = [];
   const metrics: CompiledMetric[] = [];
   const timeline = new Map<string, { periods: string[]; ends: string[] }>();
@@ -367,6 +371,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
         const f = facts[k]!;
         const by = nameOf(f.submittedBy);
         const entered = nameOf(f.enteredBy);
+        recorded.push(f.recordedAt);
         return { kind: "value", metric: m.id, period: v.period, value: v.value, recordedAt: stamp(f.recordedAt), ...(f.source ? { source: f.source } : {}), ...(by ? { submittedBy: by } : {}), ...(entered ? { enteredBy: entered } : {}) } satisfies ValueRecord;
       }),
     });
@@ -429,7 +434,8 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
   // A moment still in the future is held at the start of today (UTC), not at the clock: the same file must give the same history on
   // every run of the day, or verify would find a difference only because time passed.
   const capAt = `${ctx.now.toISOString().replace(/T.*$/, "")}T00:00:00.000Z`;
-  const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return t > capAt ? capAt : t; };
+  let held = true;
+  const at9 = (day: string, plusHours = 0) => { const t = new Date(Date.parse(`${day}T09:00:00.000Z`) + plusHours * 3_600_000).toISOString(); return held && t > capAt ? capAt : t; };
   const line = (metric: string, ago: number, what: string) => {
     const t = timeline.get(metric);
     const k = t ? t.periods.length - 1 - ago : -1;
@@ -437,7 +443,7 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
     return { period: t.periods[k]!, end: t.ends[k]! };
   };
   const h = ws.history ?? {};
-  const history: CompiledHistory = {
+  const historyNow = (): CompiledHistory => ({
     prompts: (h.prompts ?? []).map((p, i) => {
       const { period, end } = line(p.metric, p.periodsAgo, `Prompt ${i}`);
       const asked = dayPlus(end, p.askedDaysAfterEnd ?? 1);
@@ -454,10 +460,13 @@ export function compileWorkspace(file: ExpandedShowcase, whole: ShowcaseWorkspac
       const made = dayPlus(end, t.daysAfterEnd ?? 2);
       return { metric: t.metric, period, kind: t.kind ?? "question", by: t.by, to: t.to, text: t.text, madeAt: at9(made), dueOn: t.dueInDays === undefined ? null : dayPlus(made, t.dueInDays), replies: (t.replies ?? []).map((r) => ({ by: r.by, text: r.text, at: at9(dayPlus(made, r.afterDays ?? 1), 2) })), done: t.done ?? false };
     }),
-  };
+  });
+  const history = historyNow();
+  held = false;
+  const stable = { history: historyNow(), recorded };
   return {
     slug: ws.slug, calculated, header, records, metrics, people, groups, dashboards, decks, packs: (ws.packs ?? []).map((p) => p.pack), feeds: (ws.feeds ?? []).map((f) => ({ name: f.name, metrics: [...f.metrics] })), shares: resolveShares(ws), theme, totals: pending.map((t) => t.id), yearStart, timeZone: ws.timeZone ?? "UTC", today,
-    workflows, metricWorkflows, standIns, alerts, history,
+    workflows, metricWorkflows, standIns, alerts, history, stable,
     profile: { industry: ws.industry ?? null, country: ws.country ?? null, currency: ws.currency ?? null, numberStyle: ws.numberStyle ?? null },
   };
 }

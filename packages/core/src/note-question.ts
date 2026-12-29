@@ -25,6 +25,9 @@ import { getMetrics } from "./workspace-data";
 import { quotedSentence } from "./quoted-words";
 import type { Metric } from "./types";
 
+// A value to ask about; without the observation's id where the sender may not be told which one stands.
+type ValueAsked = { metricId: number; period: string; authorId: string; value: number; observationId?: number };
+
 /** How long the field a form opens takes its note, in hours. */
 export const NOTE_QUESTION_HOURS = 24;
 // Rows are of no use once a reply address has stopped working; they go when a Workspace asks again.
@@ -44,7 +47,7 @@ async function sees(ws: string, personId: string, metrics: Metric[], metricId: n
 
 // Off target as the Metric table judges it (the period's own target first, else the Target Range), or unusual as the
 // Metric's Workflow checks it, or without one a change of more than 100 % on the period before.
-async function standsOut(ws: string, metric: Metric, at: NumberOnly): Promise<boolean> {
+async function standsOut(ws: string, metric: Metric, at: ValueAsked): Promise<boolean> {
   const { data, error } = await db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", metric.id).eq("kind", "target").eq("period_start", at.period);
   if (error) throw new Error("The targets could not be read.");
   const targets = (await openRows("series_values", ws, (data ?? []) as Record<string, unknown>[], "display")) as { period_start: string; value: number | null }[];
@@ -55,7 +58,7 @@ async function standsOut(ws: string, metric: Metric, at: NumberOnly): Promise<bo
 
 // Whether to ask the person about this value. `seer` is who would learn something from a question that depends on the
 // value: null for a form that is no sign-in, whose reader is asked every time.
-async function asks(ws: string, at: NumberOnly, seer: string | null): Promise<boolean> {
+async function asks(ws: string, at: ValueAsked, seer: string | null): Promise<boolean> {
   if (!noteFieldsOn(ws)) return false;
   const metrics = await getMetrics(ws);
   const metric = metrics.find((m) => m.id === at.metricId);
@@ -69,6 +72,18 @@ async function asks(ws: string, at: NumberOnly, seer: string | null): Promise<bo
   }
   if (when === "always" || !seer || !(await sees(ws, seer, metrics, metric.id))) return true;
   return standsOut(ws, metric, at);
+}
+
+/** For an assistant (spec 0064, `value_note_wanted`): whether the person should be asked for a note after a value their
+ * key just recorded without one. `seer` is the key's creator, or null for a key that may not read Metrics, which is
+ * answered the same whatever the value is. It never fails the value. */
+export async function noteWanted(ws: string, at: ValueAsked, seer: string | null): Promise<boolean> {
+  try {
+    return await asks(ws, at, seer);
+  } catch (e) {
+    console.error("Whether to ask for a note could not be worked out:", e instanceof Error ? e.message : "unknown");
+    return false;
+  }
 }
 
 // A hash of the value's row as it is now (its number is sealed, or plain where the Workspace seals nothing), or null

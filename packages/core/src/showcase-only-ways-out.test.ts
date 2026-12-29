@@ -63,6 +63,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/tips-send.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/template-steps-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up' (the person copies the steps from the screen instead)"),
   "packages/core/src/onboarding-reminders.ts": via("sendMail only, and only when mailEnabled: refused as 'Email is not set up'"),
+  "packages/core/src/workspace-closing-mail.ts": via("sendMail only, after mailOn: refused as 'Email is not set up'"),
   "packages/core/src/welcome-mail.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/trial-summary.ts": via("sendMail only: refused as 'Email is not set up'"),
   "packages/core/src/account-and-workspaces-deletion.ts": via("sendMail only: refused as 'Email is not set up'"),

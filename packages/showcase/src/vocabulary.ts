@@ -34,10 +34,10 @@ export const POLARITIES = ["higher", "lower", "target"] as const;
 export const UNITS = ["number", "currency", "percent", "days", "months", "hours", "multiple", "people"] as const;
 /** The Workspace Roles a made-up person may have. */
 export const ROLES = ["owner", "admin", "member", "guest"] as const;
-/** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`; WhatsApp is not here, the app stores no such value yet). */
-export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "import"] as const;
+/** The channels a value may arrive by (the app's `source` of a value; a spreadsheet is `import`). */
+export const SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp", "import"] as const;
 /** The channels a Prompt may have been answered by in the history (the app's `prompts.answered_source`, no `import`). */
-export const ANSWER_SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams"] as const;
+export const ANSWER_SOURCES = ["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp"] as const;
 /** Ready-made Workflows a file may choose (widening B). */
 export const WORKFLOW_TEMPLATES = ["reminders", "approval", "monthly-close"] as const;
 /** What each Workflow template is, for the vocabulary and the guide. */

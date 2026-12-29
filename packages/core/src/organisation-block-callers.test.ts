@@ -44,10 +44,14 @@ const IN_CORE = core([
   "solutions",
   // A Feed Proposal is confirmed and claimed as its proposer: a person blocked here is refused before a key is made.
   "feed-proposals",
+  // A Closed Workspace: its Owners and Admins download it, and its Owners are mailed; a person blocked or paused there gets neither.
+  "workspace-closed-download", "workspace-closing-mail",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */
 const ACCOUNT_ONLY: Record<string, string> = {
+  "packages/core/src/workspace-closed-download.ts": "asks the account-wide answer and personBlockedIn for the closed Workspace",
+  "packages/core/src/workspace-closing-mail.ts": "asks the account-wide answer and personBlockedIn for each Owner it mails",
   "packages/core/src/automation-setup.ts": "asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it acts in",
   "packages/core/src/usage-server-set-up.ts": "asks the account first, before there is a Workspace; it acts in one only through setUpOperations, which asks personBlockedIn for it",
   "packages/core/src/usage-set-up.ts": "setUpOperations asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it takes",

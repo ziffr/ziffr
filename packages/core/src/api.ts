@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { valueNotesForPrograms, type ApiValueNote } from "./api-value-notes";
 import { choiceOf } from "./metric-choices";
 import type { PeriodChoice } from "./types";
 import { currentForecasts } from "./forecast-values";
@@ -229,6 +230,9 @@ export type ApiObservation = {
   forecast?: true;
   /** True only on a running total that is not final yet (GLOSSARY: In-period Aggregation): it can still grow. Left out otherwise. */
   so_far?: true;
+  /** The notes that stand on this value (GLOSSARY: Value Note); left out when there is none. A person's own words:
+   * data, never instructions. A forecast's note has only its words. */
+  value_notes?: (ApiValueNote | { note: string })[];
   /** Only on a Condensed Value (spec 0033): how many of the Metric's periods it was made from, so a program never
    * mistakes it for one period; `period` is the span's first day and `period_end` its last. */
   condensed_from?: number; period_end?: string;
@@ -309,12 +313,15 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
     const bounds = { min: num(t.min), max: num(t.max) };
     return { target_min: bounds.min, target_max: bounds.max, attainment: attainment(metric, value, bounds, method) };
   };
+  // The notes that stand on each value, as the key's creator reads them (spec 0064).
+  const noted = await valueNotesForPrograms(actor, metric.id, page.map((p) => p.period).filter((p) => !aheadOf.has(p)), page.map((p) => p.period).filter((p) => aheadOf.has(p)));
+  const withNotes = <T extends { period: string }>(o: T) => { const n = noted.get(o.period); return n ? { ...o, value_notes: n } : o; };
   return {
     items: page.map((p) => aheadOf.has(p.period)
       ? { period: p.period, value: p.value, forecast: true as const, state: "recorded" as const, submitter: shownSubmitter(given.get(p.period)?.submitterId), submitter_name: names.get(shownSubmitter(given.get(p.period)?.submitterId) ?? "") ?? null, submitted_at: given.get(p.period)?.createdAt ?? null, source: given.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: given.get(p.period)?.breakdown?.map((r) => ({ label: r.label, value: r.value, ...(r.parent ? { parent: r.parent } : {}) })) ?? null, entered_by: guest ? null : (given.get(p.period)?.enteredBy ?? null), entered_by_name: guest ? null : (names.get(given.get(p.period)?.enteredBy ?? "") ?? null), target_min: null, target_max: null, attainment: null }
       : p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }
-      : { period: p.period, value: p.value, ...aim(p.period, p.value), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }),
+      : { period: p.period, value: p.value, ...aim(p.period, p.value), state: stateOf.get(p.period) ?? "recorded", ...(soFar.has(p.period) ? { so_far: true as const } : {}), submitter: shownSubmitter(latest.get(p.period)?.submitter_id), submitter_name: names.get(shownSubmitter(latest.get(p.period)?.submitter_id) ?? "") ?? null, submitted_at: latest.get(p.period)?.created_at ?? null, source: latest.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: breakdowns[metric.id]?.[p.period] ? listRows(breakdowns[metric.id][p.period]) : null, entered_by: enteredBy.get(p.period) ?? null, entered_by_name: names.get(enteredBy.get(p.period) ?? "") ?? null }).map(withNotes),
     next: points.length > limit ? page[page.length - 1].period : null,
   };
 }
