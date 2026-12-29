@@ -11,9 +11,10 @@ import { refuseInDemo } from "./demo";
 import { automationTemplateFor } from "./feed-template-download";
 import { checkedCells, checkedMetricCells, type MetricCells } from "./feed-template-slots";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey, removeFeedFromMetric } from "./feeds";
-import { httpsAddress } from "./github-connect";
+// A Metric the actor may not change is neither listed, named nor put into a script: another person's stays theirs.
+import { changeable, httpsAddress, mayChangeAllFed } from "./github-connect";
 import { assertNotMadeUp } from "./made-up-person";
-import { canEditMetric, createMetric } from "./metrics";
+import { createMetric } from "./metrics";
 import { placeMaps } from "./pack-setup-build";
 import { setUpFromPack } from "./pack-setup";
 import { installedForSetup, roomNow, type InstalledForSetup, type PackSetupRoom } from "./pack-setup-install";
@@ -61,13 +62,6 @@ async function connectionOf(workspaceId: string, tool: SheetTool): Promise<Row |
   const { data, error } = await db().from("sheet_connections").select("feed_id, cells").eq("workspace_id", workspaceId).eq("tool", tool).maybeSingle();
   if (error) throw new Error("The connection could not be read.");
   return data as Row | null;
-}
-
-/** Those of these Metrics the actor may change. A Metric they may not is neither listed, named nor put into a script:
- * another person's unshared Metric stays theirs. */
-async function changeable<T extends { id: number }>(actor: Actor, metrics: T[]): Promise<T[]> {
-  const may = await Promise.all(metrics.map((m) => canEditMetric(actor, Number(m.id))));
-  return metrics.filter((_, i) => may[i]);
 }
 
 /** The saved numbers whose Metric is still live and still takes this Feed's values, with their places. */
@@ -243,7 +237,7 @@ async function saved(actor: Actor, tool: SheetTool) {
   const fed = await fedBy(actor, connection);
   if (!connection?.feed_id || !fed.length) throw new Refused("Say where your numbers stand first.");
   // A Feed Key writes every Metric of its Feed: none is handed to a person who may not change them all.
-  if ((await changeable(actor, fed)).length < fed.length) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up.`);
+  if (!(await mayChangeAllFed(actor, connection.feed_id))) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up.`);
   return { feedId: connection.feed_id, fed };
 }
 

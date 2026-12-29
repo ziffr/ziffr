@@ -13,6 +13,7 @@ import { createDashboardFromBody } from "./dashboard-templates";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
 import { bundledPacks, installIncludedPack } from "./included-packs";
 import { assertNotMadeUp } from "./made-up-person";
+import { canEditMetric } from "./metrics";
 import { setUpFromPack } from "./pack-setup";
 import { installedForSetup, roomNow, type PackSetupRoom } from "./pack-setup-install";
 import { createWorkspace } from "./page-data";
@@ -96,6 +97,23 @@ export function githubLinks(repository: string, file: string | null) {
   };
 }
 
+/** Those of these Metrics the actor may change. */
+export async function changeable<T extends { id: number }>(actor: Actor, metrics: T[]): Promise<T[]> {
+  const may = await Promise.all(metrics.map((m) => canEditMetric(actor, Number(m.id))));
+  return metrics.filter((_, i) => may[i]);
+}
+
+/** Whether the actor may change every live Metric a Feed takes values for, those added by hand included. A Feed Key
+ * writes all of them, so these pages hand none to anyone else. */
+export async function mayChangeAllFed(actor: Actor, feedId: string): Promise<boolean> {
+  const { data: asked, error } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId).is("stands_in_for", null);
+  if (error) throw new Error("The Feed's Metrics could not be read.");
+  if (!asked?.length) return true;
+  const { data, error: unread } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).is("archived_at", null).in("id", asked.map((t) => t.metric_id));
+  if (unread) throw new Error("The Feed's Metrics could not be read.");
+  return (await changeable(actor, data as { id: number }[])).length === data!.length;
+}
+
 function assertMayConnect(actor: Actor) {
   assertManagesFeeds(actor);
 }
@@ -177,7 +195,7 @@ async function fed(actor: Actor, feedId: string) {
   const metrics = (data as { id: number; from_catalog_id: number | null; created_at: string; archived_at: string | null }[]).filter((m) => !m.archived_at && keys.has(Number(m.from_catalog_id)));
   return Promise.all(metrics.map(async (m) => {
     const { data: last } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(1);
-    return { key: keys.get(Number(m.from_catalog_id))!, created: Date.parse(m.created_at), latest: last?.[0] ? Date.parse(last[0].period_start as string) : null };
+    return { id: m.id, key: keys.get(Number(m.from_catalog_id))!, created: Date.parse(m.created_at), latest: last?.[0] ? Date.parse(last[0].period_start as string) : null };
   }));
 }
 
@@ -213,11 +231,13 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
   const room = connection ? await roomNow(actor, GITHUB_GROUPS.flatMap((g) => g.keys).length) : null;
   let connected: GithubConnectState["connected"] = null;
   if (connection && metrics.length) {
+    // Whether values arrive is said only from the Metrics the actor may change.
+    const mine = await changeable(actor, metrics);
     const url = await httpsAddress();
     connected = {
       visitors: GITHUB_VISITOR_KEYS.some((k) => made.has(k)),
-      arrived: metrics.some((m) => m.latest !== null),
-      notice: visitorNotice(metrics, Date.now()),
+      arrived: mine.some((m) => m.latest !== null),
+      notice: visitorNotice(mine, Date.now()),
       links: githubLinks(connection.repository, url ? githubWorkflowFile(template, url) : null),
     };
   }
@@ -228,7 +248,7 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
 export async function githubNotice(actor: Actor): Promise<VisitorNotice> {
   if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) return null;
   const connection = await connectionOf(actor.workspaceId);
-  return connection?.feed_id ? visitorNotice(await fed(actor, connection.feed_id), Date.now()) : null;
+  return connection?.feed_id ? visitorNotice(await changeable(actor, await fed(actor, connection.feed_id)), Date.now()) : null;
 }
 
 /** A Dashboard Template with only the Slots whose entry was made, and the widgets that still have one. Null when no
@@ -297,6 +317,7 @@ export async function createGithubKey(actor: Actor): Promise<string> {
   assertMayConnect(actor);
   const connection = await connectionOf(actor.workspaceId);
   if (!connection?.feed_id) throw new Refused("Choose the numbers first.");
+  if (!(await mayChangeAllFed(actor, connection.feed_id))) throw new Refused("This repository also sends a number you may not change. Ask who set it up.");
   const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
   return (await createFeedKey(actor, connection.feed_id, { name: "GitHub", expiresOn: day })).secret;
 }

@@ -64,6 +64,14 @@ describe("setting up a repository", () => {
     expect((await githubConnectState(actor)).connected?.visitors).toBe(true);
   });
 
+  it("hands no key to an Admin who may not change the Feed's Metrics", async () => {
+    const { w, actor } = await owner();
+    await connectRepository(actor, repo(), true);
+    await setUpGithubNumbers(actor, ["stars"]);
+    const admin = w.actor(await w.person("admin"), "admin");
+    await expect(createGithubKey(admin)).rejects.toThrow(/may not change/);
+  });
+
   it("is refused to a member, and the same repository finds its Workspace again", async () => {
     const { w, actor } = await owner();
     const member = w.actor(await w.person("member"), "member");

@@ -2,6 +2,7 @@
 // Feed Key) against the local database: what is made, what is taken from the browser and who may do it.
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { addFeedToMetric } from "./feeds";
 import { installIncludedPack } from "./included-packs";
 import { installedForSetup } from "./pack-setup-install";
 import { createSheetKey, excelWorkflow, saveSheetNumbers, sheetConnectState } from "./sheet-connect";
@@ -56,6 +57,15 @@ describe("connecting a spreadsheet", () => {
     expect(theirs.connected).toBeNull();
     await expect(createSheetKey(admin)).rejects.toThrow(/may not change/);
     await expect(saveSheetNumbers(admin, "google", null, [own("Mine", { cell: "S!A2" })])).rejects.toThrow(/may not change/);
+  });
+
+  it("hands no key to someone who may not change a Metric added to the Feed by hand", async () => {
+    const { w, actor } = await owner();
+    await saveSheetNumbers(actor, "google", null, [own("Revenue", { cell: "S!A1" })]);
+    const feedId = (await sheetConnectState(actor, "google")).connected!.feedId;
+    const admin = w.actor(await w.person("admin"), "admin");
+    await addFeedToMetric(admin, (await w.metric(admin.personId, { name: "Theirs" })).id, feedId);
+    await expect(createSheetKey(actor)).rejects.toThrow(/may not change/);
   });
 
   it("offers a Starter Kit's numbers, makes the ticked ones and writes the Excel workflow with their cells", async () => {
