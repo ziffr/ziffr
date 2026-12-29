@@ -542,6 +542,10 @@ Every field says how long it may be, and fields start empty. Only times at least
 
 A Starter Kit may also list one to five steps to finish outside Ziffr, in `setUp.next`; see [Writing a Starter Kit](../guides/packs.md#steps-to-finish-outside-ziffr-ziffrpack5).
 
+## A kit that brings a flow
+
+A Starter Kit can bring a flow for n8n. When you add it, the last screen of the set-up and the kit's page point to **Connect n8n**, under **Flows you accepted** on [Kit offers](33-kit-offers.md#connect-n8n). One click there makes the Feed and its key and gives you the flow filled in, switched off.
+
 ## Offers from a kit's own repository
 
 This needs Kit Tools. If your Starter Kit lives in a repository of your own (on GitHub, say), that repository can send each new version to your Workspace as a **Kit Offer**:

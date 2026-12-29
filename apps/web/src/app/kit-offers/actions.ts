@@ -2,10 +2,13 @@
 // Server actions of Kit offers (GLOSSARY: Kit Offer). Each only calls the core, which checks who asks and every id and
 // file again.
 import { revalidatePath } from "next/cache";
+import { connectKitFlow, planKitConnect } from "@ziffr/core/kit-connect";
 import { downloadFlow } from "@ziffr/core/kit-flows";
 import { acceptKitOffer, declineKitOffer, previewKitOffer } from "@ziffr/core/kit-offers";
 import type { SolutionChoices } from "@ziffr/core/solutions";
 import { attempt } from "@/lib/action-result";
+import { N8N_REACHES_ZIFFR } from "@/lib/automation";
+import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
 /** What accepting an offer would do; nothing is written. */
@@ -27,3 +30,18 @@ export async function declineOffer(id: string) {
 }
 /** One accepted flow's file, for the person to import into n8n. */
 export async function downloadKitFlow(offerId: string, file: string) { return attempt(async () => downloadFlow(await currentActor(), offerId, file)); }
+/** What "Connect n8n" asks before the click; nothing is made. */
+export async function planConnect(offerId: string, file: string) { return attempt(async () => planKitConnect(await currentActor(), String(offerId), String(file))); }
+/** Makes the Feed, its key and the filled flow. The key is in this answer only, never in a URL or stored as text. */
+export async function connectFlow(input: { offerId: string; file: string; metrics: Record<string, number>; feedId: string; feedName: string }) {
+  return attempt(async () => {
+    // Without ZIFFR_SITE_URL the address would be this computer's: a file for another machine would send its key there.
+    if (!process.env.ZIFFR_SITE_URL && process.env.NODE_ENV === "production") throw new Error("Set ZIFFR_SITE_URL (this Ziffr's public address) first.");
+    const done = await connectKitFlow(await currentActor(), SITE_URL, {
+      offerId: String(input?.offerId), file: String(input?.file), feedId: input?.feedId ? String(input.feedId) : null, feedName: String(input?.feedName ?? ""),
+      metrics: Object.fromEntries(Object.entries(input?.metrics ?? {}).slice(0, 20).map(([k, v]) => [k, Number(v)])),
+    }, N8N_REACHES_ZIFFR);
+    revalidatePath("/connectors/coming-in/feeds");
+    return done;
+  });
+}

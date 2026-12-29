@@ -28,7 +28,18 @@ A Starter Kit from the Marketplace can bring flows too.
 
 A kit can carry **flows**: n8n workflows that bring numbers into Ziffr. An offer lists each flow with its name, the kinds of steps (node types) and the addresses it calls, reads from and sends to. **Look at this flow before you accept it** lists what a person should check: every send to anywhere but Ziffr, a copy by mail, chat message or file, code, an answer to whoever calls the flow, a kind of step Ziffr does not know, and an address that is only decided while the flow runs (“cannot tell”). A list with nothing in it does not mean that a flow is harmless. A flow that may run code also carries a warning. Ziffr also warns of a flow that reads your n8n server's environment variables or stored secrets (they can hold passwords and keys), and says when others can start a flow through a web address, and whether that address asks for authentication. These notes are automatic and cannot catch everything: accept flows only from someone you trust, and read a flow before you switch it on. Read them before you accept: accepting the kit accepts its flows.
 
-Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The repository's release job can put the accepted flows into your n8n, switched off. You add the sign-ins in n8n and switch each flow on yourself. The job uses an n8n key that you keep in your repository; Ziffr never gets it. A flow that you changed or switched on is left as it is, and the job says so. The set-up is in [Starter Kit repositories](../guides/packs.md#flows). You can also download each flow under **Flows you accepted** and import it in n8n by hand.
+Flows run in your own n8n, never in Ziffr, and they hold no sign-ins. The repository's release job can put the accepted flows into your n8n, switched off. You add the sign-ins in n8n and switch each flow on yourself. The job uses an n8n key that you keep in your repository; Ziffr never gets it. A flow that you changed or switched on is left as it is, and the job says so. The set-up is in [Starter Kit repositories](../guides/packs.md#flows). You can also connect each flow yourself under **Flows you accepted**, see below.
+
+## Connect n8n
+
+After you added a Starter Kit that brings a flow, the last screen of the set-up and the kit's page point to **Flows you accepted** on **Kit offers**. Press **Connect n8n** on a flow, choose the Metric it records into (the kit's own Metrics come first) and a Feed (or name a new one), and press **Make the Feed and key**. Only an Owner or Admin can do this. Ziffr then
+
+- makes the Feed, if you asked for a new one, and a new Feed Key that ends after a year,
+- downloads the flow with Ziffr's address, your Metric and the key filled in, switched off,
+- shows the key once. It is also inside the file, so keep the file private. Ziffr cannot show it again: connect again to get a new one,
+- lists **Still to do in n8n**: every value it could not fill, such as the sign-in of your own system, and what to do with each. The same list is in the **Start here** note in the flow.
+
+The key is put only on steps that call Ziffr, never on steps that call another system. If Ziffr cannot tell for sure which step calls it, the list says how to add the key yourself. In n8n, use **Import from File**, finish the list, run the flow once and switch it on. **Download** still gives the flow exactly as the Starter Kit brought it, with its blanks.
 
 ## A kit with its own Workspaces
 

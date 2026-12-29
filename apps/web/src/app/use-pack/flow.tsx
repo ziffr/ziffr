@@ -240,7 +240,7 @@ function Flow({ data, actions, keep, tryOut }: Props) {
   const everyone = { room, me, people };
   function screen() {
     if (tried) return tryOut.end(tried);
-    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} steps={nextSteps} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} />;
+    if (result) return <DoneScreen result={result} declarations={declarations} feeds={data.feeds} addedPeople={addedPeople} invites={invites} steps={nextSteps} asked={asked} firstSteps={firstSteps} later={actions.leaveFirstSteps} hasFlows={!!options.flows?.length} />;
     if (sent) return <SettingUp takeStep={takeStep} onDone={done} onChange={() => setSent(null)} />;
     switch (step.step) {
       case "preview":

@@ -1,0 +1,98 @@
+// "Connect n8n" for a kit flow (spec 0142; GLOSSARY: Starter Kit, Feed Key), against the database: what is filled, what is
+// left, where the key may go and who may ask.
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createAccessKey } from "./access-keys";
+import type { Actor, KeyActor } from "./actor";
+import { db } from "./db";
+import { setCloudFeatureOrganisation } from "./feature-access";
+import { connectKitFlow, planKitConnect } from "./kit-connect";
+import { offerKitWithKey } from "./kit-offers-by-key";
+import { acceptKitOffer } from "./kit-offers";
+import { listAcceptedFlows } from "./kit-flows";
+import { createMetric } from "./metrics";
+import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtures";
+
+const cleanups: (() => Promise<void>)[] = [];
+beforeEach(async () => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); cleanups.push(await hostedInstallation()); });
+afterEach(async () => { delete process.env.ZIFFR_CLOUD_KEY; for (const c of cleanups.splice(0).reverse()) await c(); });
+
+const SITE = "https://ziffr.example.com";
+const kit = {
+  format: "ziffr.pack/1", id: "acme/sales", name: "Sales", version: "1.0.0", author: { name: "Acme" }, license: "MIT", summary: "Sales numbers.",
+  contents: { metrics: [{ key: "won", metric: { format: "ziffr.metric/1", name: "Won deals", description: "Deals won.", period: "month", aggregation: "sum", polarity: "higher" } }] },
+};
+const http = (name: string, url: string) => ({ name, type: "n8n-nodes-base.httpRequest", typeVersion: 4, position: [0, 0], parameters: { url, sendHeaders: true, headerParameters: { parameters: [{ name: "Authorization", value: "<fill in value>" }] } } });
+const flow = {
+  name: "Weekly deals",
+  nodes: [
+    { name: "Note", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [0, 0], parameters: { content: "Make a Header Auth credential." } },
+    { name: "Settings", type: "n8n-nodes-base.set", typeVersion: 3, position: [0, 0], parameters: { assignments: { assignments: [{ name: "ziffrUrl", value: "<fill in ziffrUrl>", type: "string" }, { name: "metric", value: "<fill in metric>", type: "string" }] } } },
+    { name: "Test value", type: "n8n-nodes-base.set", typeVersion: 3, position: [0, 0], parameters: { assignments: { assignments: [{ name: "won", value: 17, type: "number" }] } } },
+    http("Send to Ziffr", "={{ $('Settings').first().json.ziffrUrl }}/api/v1/values"),
+    http("Fetch", "https://api.example.com/deals"),
+    { name: "Hook", type: "n8n-nodes-base.webhook", typeVersion: 2, position: [0, 0], parameters: { path: "<fill in path>" } },
+  ],
+  connections: {},
+};
+
+async function setUp() {
+  const w = await workspace();
+  cleanups.push(w.cleanup);
+  const owner = w.actor(await w.person("owner"), "owner");
+  await setCloudFeatureOrganisation({ cloud: true } as never, await organisationIdOf(owner.workspaceId), { size: null, overrides: [{ key: "kit_tools", value: true, reason: "test", endsAt: null }] });
+  const { id: keyId } = await createAccessKey(owner, { name: "Repository", scopes: ["kits:offer"], expiresOn: new Date(Date.now() + 86_400_000 * 30).toISOString().slice(0, 10) });
+  const key = { ...owner, key: { id: String(keyId), scopes: ["kits:offer"] } } satisfies KeyActor;
+  const sent = await offerKitWithKey(key, { pack: kit, flows: { "weekly.json": flow } });
+  await acceptKitOffer(owner, sent.id, { unsigned: true, assistantTexts: true, flows: true });
+  const [accepted] = await listAcceptedFlows(owner);
+  const metric = await createMetric(owner, { name: "Deals", sources: ["slack"], submitters: [owner.personId] });
+  return { w, owner, key, metric, offerId: accepted.offerId };
+}
+
+const feeds = async (ws: string) => (await db().from("feeds").select("person_id").eq("workspace_id", ws)).data ?? [];
+
+describe("Connect n8n for a kit flow", () => {
+  it("fills address, Metric and key, leaves it off, names every blank and keeps no key", async () => {
+    const { owner, metric, offerId } = await setUp();
+    const plan = await planKitConnect(owner, offerId, "weekly.json");
+    expect(plan.slots).toEqual(["metric"]);
+    expect(await feeds(owner.workspaceId)).toEqual([]);
+
+    const r = await connectKitFlow(owner, SITE, { offerId, file: "weekly.json", metrics: { metric: metric.id }, feedName: "CRM" });
+    const file = JSON.parse(r.text);
+    const node = (name: string) => file.nodes.find((n: { name: string }) => n.name === name);
+    expect(file.active).toBe(false);
+    expect(node("Settings").parameters.assignments.assignments.map((a: { value: string }) => a.value)).toEqual([SITE, metric.slug]);
+    expect(node("Send to Ziffr").parameters.headerParameters.parameters).toEqual([{ name: "Authorization", value: `Bearer ${r.key.secret}` }]);
+    // Another system never gets the key; its own blank is named.
+    expect(JSON.stringify(node("Fetch"))).not.toContain(r.key.secret);
+    expect(r.todo.map((t) => t.node).sort()).toEqual(["Fetch", "Hook", "Test value"]);
+    expect(node("Hook").parameters.path).not.toContain("<");
+    expect(node("Note")).toBeUndefined();
+    expect(node("Start here").parameters.content).toContain("17");
+    const logged = JSON.stringify((await db().from("audit_events").select("*").eq("workspace_id", owner.workspaceId)).data);
+    expect(logged).not.toContain(r.key.secret);
+  });
+
+  it("puts no key on an address that only looks like Ziffr's", async () => {
+    const { fillKitFlow } = await import("./kit-connect-fill");
+    for (const url of ["={{ $json.ziffrUrl }}/api", "={{ $('Settings').first().json.ziffrUrl }}.evil.test/", `${SITE}.evil.test/api`, "={{ $('Other').first().json.ziffrUrl }}/api"]) {
+      const out = fillKitFlow({ nodes: [flow.nodes[1], http("Send", url)] }, { address: SITE, slugs: { metric: "won" }, secret: "s3cret", path: () => "p" });
+      expect(out.keyPlaced).toBe(false);
+      expect(JSON.stringify(out.flow)).not.toContain("s3cret");
+    }
+  });
+
+  it("refuses a Member, a key and another Workspace's Metric, and makes nothing", async () => {
+    const { w, owner, key, offerId, metric } = await setUp();
+    const member = w.actor(await w.person("member"), "member");
+    const input = { offerId, file: "weekly.json", metrics: { metric: metric.id }, feedName: "CRM" };
+    await expect(planKitConnect(member, offerId, "weekly.json")).rejects.toThrow();
+    await expect(connectKitFlow(member, SITE, input)).rejects.toThrow();
+    await expect(connectKitFlow(key as unknown as Actor, SITE, input)).rejects.toThrow();
+    const other = await setUp();
+    await expect(connectKitFlow(owner, SITE, { ...input, metrics: { metric: other.metric.id } })).rejects.toThrow();
+    await expect(connectKitFlow(other.owner, SITE, input)).rejects.toThrow();
+    expect(await feeds(owner.workspaceId)).toEqual([]);
+  });
+});
