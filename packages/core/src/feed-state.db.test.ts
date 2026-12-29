@@ -685,6 +685,38 @@ describe("a State Feed replaces its own set under every Submission Rule, and no 
     await send(feed, [7]);
     expect(await values(w, m.id)).toEqual([3, 6, 9, 7]);
   });
+
+  it("keep both: a Correction of the Feed's value keeps its submitter and is not overwritten", async () => {
+    // Events mode leaves no set mark, so the set after the switch is not answered "a person changed this period".
+    const { w, owner, m, feed, feedId } = await feedOn("events", { submission_rule: "keep_both" });
+    const send = async (values: readonly number[]) => (await submitFeedObservations(feed, set(m.slug, values), quiet()))[0];
+    await send([5]);
+    const { data } = await db().from("observations").select("id").eq("metric_id", m.id).eq("period_start", period).single();
+    const place = { workspaceId: w.id, metricId: m.id, period };
+    await replaceValue(place, (await readForReplacing(place, Number(data!.id)))!, 9, false);
+    await setFeedUpdateMode(w.actor(owner), feedId, "state");
+    expect((await send([6])).status).toBe("recorded");
+    expect(await values(w, m.id)).toEqual([9, 6]);
+    // The set that now has Raw Records of its own is the Feed's to replace.
+    await send([7]);
+    expect(await values(w, m.id)).toEqual([9, 7]);
+  });
+
+  it.each(["expect_latest_sealed", "expect_latest_plain"])("a Correction whose %s is not the latest value as stored writes nothing", async (key) => {
+    const { w, m, person } = await setUp("keep_both");
+    await person(3);
+    await person(5);
+    const { data } = await db().from("observations").select("id, value, value_sealed").eq("metric_id", m.id).eq("period_start", period).order("id");
+    const [older, latest] = data!;
+    const { data: n, error } = await db().rpc("correct_value_checked", {
+      p_workspace: w.id, p_metric: m.id, p_period: period, p_mode: "replace", p_id: older.id, p_value: 4, p_value_sealed: null, p_original: null, p_original_sealed: null,
+      p_expect_sealed: older.value_sealed, p_expect_plain: older.value_sealed ? null : String(older.value), p_clear_entered_by: false, p_submitter: null,
+      p_raw: { id: 0, expect_latest: latest.id, [key]: key === "expect_latest_sealed" ? "stale" : "999" },
+    });
+    expect(error).toBeNull();
+    expect(Number(n)).toBe(0);
+    expect(await values(w, m.id)).toEqual([3, 5]);
+  });
 });
 
 describe("a State set of one value with a Breakdown (spec 0110)", () => {

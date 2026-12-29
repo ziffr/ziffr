@@ -24,8 +24,9 @@ begin
   select coalesce(max(id), 0) into v_rec from value_recordings where metric_id = p_metric and period_start = p_period;
   -- A set replaces what this Feed wrote itself under every Submission Rule (spec 0110). record_value allows an overwrite under another rule than "Last"
   -- only with the flag set here, and it is set only where nothing of anyone else is in the figure: under "add up" and "no second value" every live Raw
-  -- Record of the period is this Feed's own; under "keep both" the value overwritten is the one this Feed wrote. A person's or another Feed's values are
-  -- never superseded by replace_people under these rules.
+  -- Record of the period is this Feed's own; under "keep both" the value overwritten is the one this Feed wrote, shown by its live Raw Records too: a
+  -- Correction keeps the value's submitter, so that alone does not say the value is still the Feed's. A person's or another Feed's values are never
+  -- superseded by replace_people under these rules.
   select submission_rule into v_rule from metrics where id = p_metric;
   if v_rule is distinct from 'overwrite' and coalesce((p_set->>'replace_people')::boolean, false) then
     raise exception 'A Feed wins over people only under Last.';
@@ -33,6 +34,7 @@ begin
   v_replace := p_op = 'overwrite' and case
     when v_rule = 'keep_both' then
       (select o.submitter_id from observations o where o.metric_id = p_metric and o.period_start = p_period order by o.created_at desc, o.id desc limit 1) is not distinct from p_submitter
+      and exists (select 1 from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live' and r.feed_id = p_set->>'feed_id')
     else
       exists (select 1 from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live' and r.feed_id = p_set->>'feed_id')
       and not exists (select 1 from raw_records r where r.metric_id = p_metric and r.period_start = p_period and r.state = 'live' and r.feed_id is distinct from p_set->>'feed_id')
@@ -86,42 +88,3 @@ begin
 end $$;
 revoke execute on function public.record_feed_set(int, date, text, bigint, numeric, text, text, text, bigint, boolean, bigint, int, text, int, jsonb, text, jsonb, boolean, jsonb) from public, anon, authenticated;
 grant execute on function public.record_feed_set(int, date, text, bigint, numeric, text, text, text, bigint, boolean, bigint, int, text, int, jsonb, text, jsonb, boolean, jsonb) to service_role;
-
-create or replace function public.correct_value_checked(
-  p_workspace uuid, p_metric int, p_period date, p_mode text, p_id bigint, p_value numeric, p_value_sealed text,
-  p_original numeric, p_original_sealed text, p_expect_sealed text, p_expect_plain text, p_clear_entered_by boolean, p_submitter text, p_raw jsonb
-) returns bigint language plpgsql security definer set search_path = public as $$
-declare v_n bigint; v_was text;
-begin
-  if p_mode not in ('replace', 'beside') or p_raw is null then raise exception 'Not a Correction write.'; end if;
-  if not exists (select 1 from metrics m where m.id = p_metric and m.workspace_id = p_workspace) then raise exception 'Not a Metric of this Workspace.'; end if;
-  perform pg_advisory_xact_lock(p_metric, hashtext('add_to_observation:' || p_period::text));
-  -- A Correction of an earlier value records the latest one as the period's figure (core reads it first): if a newer value
-  -- arrived since, nothing is written and the caller is told the value changed.
-  if p_raw ? 'expect_latest' and (p_raw->>'expect_latest')::bigint is distinct from
-      (select o.id from observations o where o.metric_id = p_metric and o.period_start = p_period order by o.created_at desc, o.id desc limit 1) then
-    return 0;
-  end if;
-  if p_mode = 'replace' then
-    update observations set value = p_value, value_sealed = p_value_sealed, original_value = p_original, original_value_sealed = p_original_sealed,
-        entered_by = case when p_clear_entered_by then null else entered_by end
-      where id = p_id and workspace_id = p_workspace and metric_id = p_metric and period_start = p_period
-        and ((p_expect_sealed is not null and value_sealed = p_expect_sealed) or (p_expect_sealed is null and value = p_expect_plain::numeric));
-    get diagnostics v_n = row_count;
-    if v_n <> 1 then return 0; end if;
-  else
-    insert into observations (id, workspace_id, metric_id, period_start, value, value_sealed, submitter_id, source)
-      values (p_id, p_workspace, p_metric, p_period, p_value, p_value_sealed, p_submitter, 'web_form');
-    v_n := p_id;
-  end if;
-  v_was := current_setting('ziffr.demo_seed', true);
-  perform set_config('ziffr.demo_seed', 'on', true);
-  update raw_records set state = 'voided', left_at_write = (p_raw->>'id')::bigint where metric_id = p_metric and period_start = p_period and state = 'live';
-  insert into raw_records (id, workspace_id, metric_id, period_start, value, value_sealed, state, source, write_id)
-    overriding system value
-    values ((p_raw->>'id')::bigint, p_workspace, p_metric, p_period, (p_raw->>'value')::numeric, p_raw->>'value_sealed', 'live', 'correction', (p_raw->>'id')::bigint);
-  perform set_config('ziffr.demo_seed', coalesce(v_was, ''), true);
-  return v_n;
-end $$;
-revoke execute on function public.correct_value_checked(uuid, int, date, text, bigint, numeric, text, numeric, text, text, text, boolean, text, jsonb) from public, anon, authenticated;
-grant execute on function public.correct_value_checked(uuid, int, date, text, bigint, numeric, text, numeric, text, text, text, boolean, text, jsonb) to service_role;

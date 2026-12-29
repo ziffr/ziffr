@@ -135,7 +135,7 @@ export type ReplaceWish = { wins: boolean; afterPerson: boolean; replaced?: bool
  * Teams and WhatsApp. A value a program sent (source "api": an Access Key, MCP, a Connector, an Events-mode Feed) is not a person's and stays when a Feed wins. Keep in step with record_feed_set. */
 export const PEOPLE_SOURCES: readonly string[] = ["web_form", "correction", "mail", "slack", "telegram", "teams", "whatsapp"];
 
-type OwnWrite = { aggregation: InPeriodAggregation; before: number | null; feed: string; person: string | null | undefined; rawRows: readonly { id: number; part: string | null; feed: string | null; value: unknown }[]; hasBreakdown: boolean };
+type OwnWrite = { aggregation: InPeriodAggregation; before: number | null; feed: string; person: string | null | undefined; rawRows: readonly { id: number; part: string | null; feed: string | null; source: string | null; value: unknown }[]; hasBreakdown: boolean };
 type Refused = { why: (period: string) => string };
 
 /** How a set is written into a period that has a figure, or why it is not: a Feed replaces only what it wrote itself (spec 0110). Under "Last" the figure is
@@ -143,9 +143,13 @@ type Refused = { why: (period: string) => string };
  * beside them ("add"), "keep both" keeps it beside them ("insert"), "no second value" refuses it. The words hold no value. */
 async function ownWrite(metric: { id: number; submission_rule: string }, latest: { id: number; entered_by?: string | null; submitter_id?: string | null }, o: OwnWrite): Promise<"overwrite" | "add" | "insert" | Refused> {
   const rule = metric.submission_rule;
-  // A value somebody filled in for this Feed is the Feed's to replace under any rule.
-  if (rule === "overwrite" || (latest.entered_by != null && latest.submitter_id === o.person)) return "overwrite";
-  if (rule === "keep_both") return latest.submitter_id === o.person ? "overwrite" : "insert";
+  // A Correction keeps the value's submitter, so the submitter alone does not say a value is still the Feed's: the live Raw Records do. A Correction
+  // takes all of them away and leaves one of its own.
+  const own = o.rawRows.some((r) => r.feed === o.feed);
+  // A value somebody filled in for this Feed is the Feed's to replace under any rule, until a Correction stands in its place.
+  const filled = latest.entered_by != null && latest.submitter_id === o.person && (own || !o.rawRows.some((r) => r.source === "correction"));
+  if (rule === "overwrite" || filled) return "overwrite";
+  if (rule === "keep_both") return own && latest.submitter_id === o.person ? "overwrite" : "insert";
   // The new figure is made from the period's live Raw Records, so they must make the figure that stands: what is not among them would be lost.
   const older = summaryOf(o.rawRows.filter((r) => r.feed === null && r.part !== null));
   const sets = setBlocksOf(o.rawRows);
@@ -188,7 +192,7 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
       const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, source: r.source, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
       // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.
       const replacePeople = metric.submission_rule === "overwrite" && wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
       // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.
