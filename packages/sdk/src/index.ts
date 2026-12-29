@@ -804,11 +804,11 @@ const templatePath = (family: TemplateFamily) => (family === "workflows" ? "/wor
 export type ViewDesign = { id: number; name: string; file: Record<string, unknown> };
 /** What a deck is made from. */
 export type NewDeck =
-  | { from: "dashboard"; dashboard_id: number; name?: string; leave_out?: unknown }
-  | { from: "widget"; widget_id: number }
-  | { from: "snapshot"; snapshot_id: number; leave_out?: unknown }
+  | { from: "template"; template_id: number; name?: string; fills: string[][] }
   | { from: "deck"; deck_id: number }
-  | { from: "template"; template_id: number; name?: string; fills: string[][] };
+  | { from: "snapshot"; snapshot_id: number; leave_out?: unknown }
+  | { from: "widget"; widget_id: number }
+  | { from: "dashboard"; dashboard_id: number; name?: string; leave_out?: unknown };
 /** One kind of change to a deck. */
 export type DeckPatch = { name?: string; theme_id?: number | null; font_set?: string | null; footer?: string | null; design?: unknown; emphasis?: unknown; slides?: Record<string, unknown>[]; add_widget_id?: number; add_snapshot_id?: number; confirm_reveal?: boolean };
 /** A deck as its change calls name it. */

@@ -5291,7 +5291,7 @@ Adds a widget, also a Note, story or View Design widget, or changes the one name
 | `metrics` | array of string, at most 200 characters (at most 50) | no |  |
 | `title` | string, at most 200 characters or null | no |  |
 | `design` | string, at most 120 characters | no | With view design: the View Design's name. |
-| `settings` | object | no | Only settings that hold no Metric id; null removes one. |
+| `settings` | object | no | Only settings that hold no Metric id; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. |
 | `confirmReveal` | boolean | no | As on POST /dashboards/{id}/widgets. |
 
 **Answer** (200)
