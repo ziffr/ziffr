@@ -88,8 +88,8 @@ describe("connecting a spreadsheet", () => {
     expect(await count(actor.workspaceId)).toBeGreaterThanOrEqual(1);
     expect(file.workflow).toContain("Summary");
     expect(file.workflow).toContain("F17");
-    expect(file.workflow).toContain("zfr_");
-    expect(file.workflow).toContain("shares/u!");
+    expect(file.workflow).toMatch(/zk_[0-9a-f]{12}_/);
+    expect(file.workflow).toContain(`u!${Buffer.from(LINKS.excel).toString("base64url")}`);
     // The number is now a Metric, and is not offered a second time.
     const after = await sheetConnectState(actor, "excel");
     expect(after.numbers.filter((n) => n.name === first.name)).toHaveLength(1);
