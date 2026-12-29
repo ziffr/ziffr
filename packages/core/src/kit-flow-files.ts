@@ -34,8 +34,8 @@ export async function attachedFlows(input: unknown): Promise<StoredFlow[]> {
   return reported(files);
 }
 
-// The names and sizes, held before anything is parsed.
-function flowEntries(input: unknown): (readonly [string, string])[] | null {
+/** The names and texts of `{"name.json": object or text}`, held to the limits before anything is parsed. */
+export function flowEntries(input: unknown): (readonly [string, string])[] | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) throw new Error('"flows" is an object of file name and flow, such as {"weekly.json": …}.');
   const entries = Object.entries(input as Record<string, unknown>);

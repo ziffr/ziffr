@@ -221,6 +221,12 @@ export function MarketplacePackView({ preview, flows, listing, installed, viewer
               <ul className="flex flex-wrap gap-2">{works.map((v) => <li key={v} className="rounded-full border border-border bg-card px-3 py-1">{v}</li>)}</ul>
             </section>
           )}
+          {listing.flows?.length ? (
+            <section>
+              <h2 className={SIDE}>n8n workflows</h2>
+              <ul className="space-y-1">{listing.flows.map((f) => <li key={f} className="[overflow-wrap:anywhere]">{f}</li>)}</ul>
+            </section>
+          ) : null}
           <Facts title="Details" rows={[["Version", manifest.version], ...(listing.published ? [["Updated", day(listing.published)] as [string, string]] : []), ["Licence", licenseName(manifest.license)]]} />
           <Publisher author={manifest.author.name} logo={preview.logo} id={manifest.id} signed={!preview.unsigned} fromMarketplace={preview.source === "marketplace"} included={preview.source === "included"} reviewed={preview.reviewed} />
           {Boolean(listing.tags?.length) && (

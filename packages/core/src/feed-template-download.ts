@@ -413,7 +413,7 @@ export async function checkedFigures(actor: Actor, info: FeedTemplateInfo, asked
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
  * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
-export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl, webhookBase: string = ""): Promise<TemplateDownload> {
+export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl, webhookBase: string = "", keyName?: string): Promise<TemplateDownload> {
   assertManagesFeeds(actor);
   const tool = input?.tool ?? "n8n";
   if (!(TEMPLATE_TOOLS as readonly string[]).includes(tool)) throw new Error("Pick n8n or Make.");
@@ -438,7 +438,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const fields = sheetFieldsOf(template.id);
   const typed = checkedSheet(template.id, input.sheet);
   const cells = checkedCells(template.id, input.sheet?.cells, checked);
-  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, template.label, `n8n: ${template.label}`, template.id, checked);
+  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, template.label, keyName ?? `n8n: ${template.label}`, template.id, checked);
   const where = await rememberSheet(actor, feed.id, template.id, typed);
 
   // The file: the template as shipped, with this Ziffr's address and the checked values in its Settings node, and, when

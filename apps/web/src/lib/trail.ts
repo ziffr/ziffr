@@ -11,6 +11,8 @@ const WORDS: Record<string, string> = {
   "from-file": "From a file",
   "from-starter-kit": "From a Starter Kit",
   "connect-github": "Connect GitHub",
+  "connect-google-sheet": "Connect Google Sheet",
+  "connect-excel": "Connect Excel",
   "starter-kits": "Starter Kits",
   "your-webhooks": "Your webhooks",
   "own-powerpoint": "Own PowerPoint",

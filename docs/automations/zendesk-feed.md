@@ -1,8 +1,8 @@
 # Zendesk support numbers to Ziffr (Automation Template for a Feed)
 
-With this n8n workflow, tickets opened and solved, the open backlog and satisfaction ratings arrive in Ziffr from Zendesk without anyone typing them. It runs on your [Feed](../guides/feeds.md)'s schedule (every day at 9 as shipped) and fills the last ended day, week, month, quarter or year of each Metric.
+With this n8n workflow, tickets opened and solved, the open backlog, satisfaction ratings and the average hours to the first reply arrive in Ziffr from Zendesk without anyone typing them. It runs on your [Feed](../guides/feeds.md)'s schedule (every day at 9 as shipped) and fills the last ended day, week, month, quarter or year of each Metric.
 
-It is an [Automation Template](README.md): a file you import into your own n8n. It asks Zendesk's search for counts, read only. No ticket, text or name is read, and only `{ metric, period, value }` reaches Ziffr.
+It is an [Automation Template](README.md): a file you import into your own n8n. It only reads. For the counts it asks Zendesk's search for a number, and no ticket is read. For the hours to the first reply it has to read the period's tickets (see [Hours to the first reply](#hours-to-the-first-reply)). Either way only `{ metric, period, value }` reaches Ziffr.
 
 <!-- tried:start n8n/zendesk (written from feed-templates.json by scripts/automation-templates/steps-docs.mjs: change the trial there) -->
 
@@ -24,8 +24,8 @@ First, in Ziffr, make the Metrics and a [Feed](../guides/feeds.md) (you need to 
 4. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
 5. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `zendesk-feed.json`.
 6. Open the **Settings** node: your Zendesk address (`instanceUrl`, such as `https://yourcompany.zendesk.com`; only a `zendesk.com` address is taken, since the token is sent there) and your time zone.
-7. In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open`. For one group add `:group=` and its id. The guide lists the figures.
-8. Choose the credential `Zendesk OAuth2` in **Read totals**.
+7. In Ziffr make your Metrics (day, week, month, quarter or year) and give each its **figure text** on the Feed (the optional **Figure** next to the Metric), such as `tickets-opened` or `tickets-open` (`first-reply-hours` needs a Feed that updates as state and a Metric set to **Average**). For one group add `:group=` and its id. The guide lists the figures.
+8. Choose the credential `Zendesk OAuth2` in **Read totals** and in **Read first replies**.
 9. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
 10. Press **Execute workflow** once (it files the last period that has ended and is still empty), compare every count with a Zendesk search for the same period, and activate the workflow (newer n8n: **Publish**).
 11. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
@@ -66,6 +66,7 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 | `tickets-open-high` | The same, priority high and urgent only. |
 | `satisfaction-good` | Tickets solved in the period that are rated good (with or without a comment) when the flow runs. |
 | `satisfaction-bad` | The same, rated bad. |
+| `first-reply-hours` | The hours to the first reply, one row for each ticket created in the period that has a reply. Ziffr averages them. |
 
 **One group:** add `:group=<id>`, such as `tickets-open:group=360001234567`. The id is the number at the end of the group's address in Admin Center. A figure that is not listed, or a group that is not digits, is skipped with its reason and never reaches a search. A Metric without a figure is not filled.
 
@@ -81,9 +82,28 @@ Each Metric says which figure it is, on its Feed line in Ziffr (the field **Figu
 
 There is no ratio such as a satisfaction score: send `satisfaction-good` and `satisfaction-bad` and make the share in Ziffr as a calculated Metric.
 
-**Not included: SLA breaches, first reply time and resolution time.** Zendesk's search returns no total for them. Ticket Metrics and SLA events are listed ticket by ticket, and Zendesk Explore, which does total them, offers no public query API that this template could ask. Reading every ticket would be against what this template does.
+**Not included: SLA breaches and resolution time.** The template asks for neither.
 
 Example: the weekly Metric "Tickets solved, Billing" takes `tickets-solved:group=` and the billing group's id. The first run on a Monday sends last week's count.
+
+## Hours to the first reply
+
+The figure is an **average**, not a median. The workflow sends one row for each ticket, with that ticket's hours, and Ziffr makes the period's figure by averaging the rows. So it needs two things, and sends nothing without them (the run says which is missing):
+
+- a Feed that **updates as state** (the newest set of a period replaces the Feed's earlier one);
+- a Metric whose **How a period's value is made** is **Average**.
+
+A description to give the Metric, so that readers know what the number is:
+
+> **Description:** The average hours from a ticket being opened to the first reply.
+>
+> **How is it calculated:** The average, over the tickets opened in the period that had a reply when the number was fetched, of Zendesk's first reply time in calendar hours (nights and weekends count; business hours are not used). Tickets without a reply are left out, and replies given later are not added.
+
+- Ziffr fills a period once, on the first run after it ends. A ticket opened near the end of the period and not yet answered is left out, which makes the average look better than it will end up. Compare before you rely on it.
+- The hours are Zendesk's own `reply_time_in_minutes.calendar`, divided by 60. What Zendesk counts as a reply is its definition.
+- The [Customer support Starter Kit](../../packs/customer-support.pack.json) Metric **First response time** speaks of the tickets *answered* in the week. This figure is over the tickets *opened* in it: change the Metric's text if you use it.
+- One run sends 500 rows at most, so up to 500 replied tickets over all its Metrics of hours and counts together. A set that does not fit is not sent at all. Use a day or week Metric, or one group. More than 1,000 tickets opened in a period are not read.
+- **What n8n sees:** Zendesk has no search that returns reply times alone, so each found ticket arrives in n8n with its subject, description and the other fields of the ticket. Nothing of it is sent to Ziffr. n8n's run history keeps it, unless you turn saving off in the workflow's settings.
 
 ## How Zendesk is read
 
@@ -92,14 +112,15 @@ Example: the weekly Metric "Tickets solved, Billing" takes `tickets-solved:group
 | Counts | `GET /api/v2/search/count` with a query of fixed words, the period's two instants in UTC and, if asked, `group:<id>`. |
 | Pace | Five searches every three seconds; a refused one is tried again. Search has a rate limit of its own. |
 | Zero check | One more search without dates for each figure's scope. |
+| Hours to the first reply | `GET /api/v2/search` with the same query and `include=tickets(metric_sets)`, 100 tickets a page, after the count. If the tickets handed over are not as many as counted, or one comes without reply times, nothing is sent. |
 
 | File | Direction | What it does |
 |---|---|---|
-| [`zendesk-feed.json`](zendesk-feed.json) | Zendesk to Ziffr | Asks Ziffr which periods are empty, picks the figure of each Metric, asks Zendesk for the counts and sends the values. |
+| [`zendesk-feed.json`](zendesk-feed.json) | Zendesk to Ziffr | Asks Ziffr which periods are empty, picks the figure of each Metric, asks Zendesk for the counts and reply times and sends the values. |
 
 ## Limits
 
-- Not yet tried against a real account.
+- Not yet tried against a real account. In particular, that Zendesk's search hands over reply times with `include=tickets(metric_sets)` is taken from its documentation only.
 - Only an account at `<name>.zendesk.com`: a host-mapped address of your own is not taken.
 - Zendesk indexes new and changed tickets for search after up to a few minutes.
 - Tickets closed for 120 days are archived. Zendesk's search finds them, but its documentation does not say whether this count does; be careful when you fill old or year periods, and compare.

@@ -71,7 +71,17 @@ describe("Connect n8n: what is taken", () => {
     const flow = templates.find(([f]) => f === "any-feed.json")![1];
     const out = fillKitFlow(flow, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
     const logins = out.flow.nodes.filter((n) => n.credentials && !n.disabled).map((n) => [n.name, (n.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name]);
-    expect(logins).toEqual([1, 2, 3].map((i) => [`Send to Ziffr ${i}`, "Ziffr key 1234"]));
+    // Only the step that sends is called "Send to Ziffr"; the two that read say what they ask for.
+    expect(logins).toEqual(["Ask Ziffr what is filled", "Send to Ziffr", "Ask Ziffr what it recorded"].map((n) => [n, "Ziffr key 1234"]));
+  });
+
+  it("names an export flow's login after what it is, and belongs its last line to no step", () => {
+    const flow = templates.find(([f]) => f === "exports-from-ziffr.json")![1];
+    const out = fillKitFlow(flow, { address: SITE, webhook: { id: "w" }, path: () => "p" });
+    const logins = out.flow.nodes.filter((n) => ["List runs", "Fetch file"].includes(String(n.name))).map((n) => (n.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name);
+    expect(logins).toEqual(["Ziffr Access Key for exports", "Ziffr Access Key for exports"]);
+    expect(out.todo.at(-1)).toEqual({ node: "", text: expect.stringContaining("choose this Webhook on the export") });
+    expect(JSON.stringify(out.flow)).not.toContain("not Ziffr key");
   });
 
   it("switches off a second way in that lacks a login, so that the rest runs", () => {
@@ -84,11 +94,12 @@ describe("Connect n8n: what is taken", () => {
     const out = fillKitFlow(flow, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
     const text = JSON.stringify(out.flow);
     for (const old of ["What is filled", "What Ziffr recorded"]) expect(text).not.toContain(`$('${old}')`);
-    expect(text).toContain("$('Send to Ziffr 1')");
+    expect(text).toContain("$('Ask Ziffr what is filled')");
     const names = new Set(out.flow.nodes.map((n) => n.name));
     const connections = out.flow.connections as Record<string, { main: { node: string }[][] }>;
     for (const [from, { main }] of Object.entries(connections)) for (const to of [from, ...main.flat().map((t) => t.node)]) expect(names.has(to), to).toBe(true);
-    expect(out.todo[0]!.text).toContain("Send to Ziffr 1, Send to Ziffr 2, Send to Ziffr 3.");
+    expect(out.todo[0]!.text).toContain("Ask Ziffr what is filled, Send to Ziffr, Ask Ziffr what it recorded.");
+    expect(out.todo.find((t) => t.node === "Put your system here")!.text).toContain("\u201cmetric\u201d (\u201cwon\u201d) and \u201cvalue\u201d");
   });
 
   it("takes a look-alike name from a step that gets no key, and follows every way of naming a step", () => {
@@ -97,8 +108,8 @@ describe("Connect n8n: what is taken", () => {
       step("send to ziffr 9", "n8n-nodes-base.set"),
       step("Use", "n8n-nodes-base.code", { jsCode: `$("Real"); $node["Real"]; $node.Real; $items('Real'); $('send to ziffr 9')` }),
     ].map((n) => ({ ...n, typeVersion: n.name === "Real" ? 4 : 1 })));
-    expect(out.flow.nodes.slice(0, 3).map((n) => n.name)).toEqual(["Send to Ziffr 1", "Another step 1", "Use"]);
-    expect(out.flow.nodes[2]!.parameters!.jsCode).toBe(`$("Send to Ziffr 1"); $node["Send to Ziffr 1"]; $node["Send to Ziffr 1"]; $items('Send to Ziffr 1'); $('Another step 1')`);
+    expect(out.flow.nodes.slice(0, 3).map((n) => n.name)).toEqual(["Ask Ziffr what is filled", "Another step 1", "Use"]);
+    expect(out.flow.nodes[2]!.parameters!.jsCode).toBe(`$("Ask Ziffr what is filled"); $node["Ask Ziffr what is filled"]; $node["Ask Ziffr what is filled"]; $items('Ask Ziffr what is filled'); $('Another step 1')`);
   });
 
   it("words every blank itself, and warns against pasting the key on each", () => {

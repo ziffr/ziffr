@@ -4,7 +4,7 @@ import { captureNotes } from "./kept-notes";
 import type { MissingShown } from "./missing-rules";
 import type { DeckDescription } from "@ziffr/pack/deck-description";
 import { withWorkspaceDay } from "./workspace-clock";
-import { getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
+import { visibleToPrograms, getCanvasData, visibleDecks, visibleMetricIds, type DeckAccess } from "./access";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
@@ -32,7 +32,7 @@ export const NOT_A_MADE_DECK = "Ziffr cannot read this deck's slides as slides i
  * are left out because they list a Metric the person does not see. */
 export type ReadDeck = {
   /** `fontSet` is the deck's own pick, for the picker of whoever may change the deck: a Viewer is never told it. */
-  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; footer: string | null; description: DeckDescription };
+  deck: { id: number; name: string; role: DeckAccess["role"]; themeId: number | null; fontSet?: string | null; revision?: string; footer: string | null; description: DeckDescription };
   data: CanvasData;
   /** The Offered Metrics the drawn slides list, kept apart from `data` (spec 0100 decision 3); only `drawMadeDeck` lays it over. */
   offered?: { metrics: Metric[]; series: CanvasData["series"]; breakdowns: CanvasData["breakdowns"] };
@@ -155,7 +155,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = await roleOn(actor, id);
   if (!role) throw new Forbidden();
-  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
+  const { data: row, error } = await db().from("decks").select("name, theme_id, font_set, footer, document, made, updated_at").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   if (error) throw new Error(UNREAD);
   if (!row) throw new Forbidden();
   const description = describedDeck(row.document, row.made);
@@ -164,7 +164,9 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const sent = description.slides.filter((s) => (role !== "viewer" && opts.mailTo === undefined) || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
-  const seen = new Set(full.metrics.map((m) => m.id));
+  // A key or an assistant reads of the own Metrics only what a program may (no calculation closed to programs); an Offered one as `beyond` below.
+  const forProgram = actor.viaKey ? await visibleToPrograms(actor.workspaceId, actor.personId, full.metrics) : null;
+  const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !forProgram || forProgram.has(m)));
   // "What is behind it" (spec 0064): the notes this reader may see, and only where a table slide shows them. A Deck Mail's
   // file carries none: what a recipient may read is not decided for notes.
   if (opts.mailTo === undefined) await withSlideNotes(actor, sent, full);
@@ -199,7 +201,7 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   }]])));
   return {
     ...(Object.keys(drawn).length ? { kept: drawn } : {}),
-    deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick }), footer: (row.footer as string | null) ?? null, description: kept },
+    deck: { id, name: String(row.name), role, themeId, ...(role === "viewer" ? {} : { fontSet: fontPick, revision: String(row.updated_at) }), footer: (row.footer as string | null) ?? null, description: kept },
     // Drawn in the Font Set picked now: the Themes sent carry its fonts, so screen, print and downloads follow them.
     data: inFontSet(cutTo(full, new Set(describedMetricIds(kept)), themeId, notedOn(slides)), fontPick, full.teamFontSet),
     ...(offered ? { offered } : {}),

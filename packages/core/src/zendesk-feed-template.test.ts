@@ -26,12 +26,14 @@ const something = (q: string) => />=(1970-12-31|1971-01-01)T/.test(q);
 const working = (rest: (q: string) => unknown) => (q: string) => (nothing(q) ? 0 : something(q) ? 9 : rest(q));
 
 /** One run up to the rows: the fake answers every search of "Questions" with what `answer` says for its query. */
-async function go(metrics: object[], answer: (query: string) => unknown = working(() => 4), extra: Partial<typeof settings> = {}) {
-  const nodes: Record<string, Item[]> = { Settings: [{ json: { ...settings, ...extra } }], "What is filled": [{ json: { name: "f", year_start_month: 1, metrics: { items: metrics, next: null } } }] };
+async function go(metrics: object[], answer: (query: string) => unknown = working(() => 4), extra: Partial<typeof settings> = {}, tickets: (page: Record<string, unknown>) => Record<string, unknown> = () => ({ results: [], metric_sets: [] }), mode = "state") {
+  const nodes: Record<string, Item[]> = { Settings: [{ json: { ...settings, ...extra } }], "What is filled": [{ json: { name: "f", update_mode: mode, year_start_month: 1, metrics: { items: metrics, next: null } } }] };
   nodes["Pick periods"] = await run("Pick periods", nodes);
   nodes.Questions = await run("Questions", nodes);
   const queries = nodes.Questions.map((i) => i.json.query as string);
   nodes["Read totals"] = queries.map((q) => ({ json: { count: answer(q) } }));
+  nodes["Reply pages"] = await run("Reply pages", nodes);
+  nodes["Read first replies"] = nodes["Reply pages"].map((i) => ({ json: tickets(i.json) }));
   const figures = await run("Figures", nodes);
   return { queries, figures: figures[0]?.json as { rows: Record<string, unknown>[]; skipped: { metric: string; why: string }[] } | undefined, nodes };
 }
@@ -96,5 +98,45 @@ describe("zendesk-feed", () => {
   it("fails on an answer that is not a count, and on another address", async () => {
     await expect(go([month("a", "tickets-opened")], () => undefined)).rejects.toThrow("count");
     await expect(go([month("a", "tickets-opened")], undefined, { instanceUrl: "https://evil.example" })).rejects.toThrow("instanceUrl");
+  });
+
+  const hours = (slug: string, rule = "average") => ({ ...month(slug, "first-reply-hours"), submission_rule: rule });
+  /** A search answer of `n` tickets a page, each replied after `minutes(id)` (null: no reply yet). */
+  const found = (total: number, minutes: (id: number) => number | null) => (p: Record<string, unknown>) => {
+    const ids = Array.from({ length: total }, (_, i) => i + 1).slice(((p.page as number) - 1) * 100, (p.page as number) * 100);
+    return { results: ids.map((id) => ({ id, description: "secret text" })), metric_sets: ids.map((id) => ({ ticket_id: id, reply_time_in_minutes: { calendar: minutes(id), business: 1 } })) };
+  };
+
+  it("sends one row of hours for each replied ticket, and nothing else of a ticket", async () => {
+    const got = await go([hours("h"), month("o", "tickets-opened")], working(() => 250), {}, found(250, (id) => (id === 3 ? null : id === 2 ? 0 : 90)));
+    expect(got.nodes["Reply pages"].map((i) => i.json.page)).toEqual([1, 2, 3]);
+    expect(got.figures!.rows).toHaveLength(1 + 249);
+    expect(got.figures!.rows.slice(0, 3)).toEqual([{ metric: "o", period: "2026-09-01", value: 250 }, { metric: "h", period: "2026-09-01", value: 1.5 }, { metric: "h", period: "2026-09-01", value: 0 }]);
+    expect(JSON.stringify(got.figures)).not.toMatch(/secret|ticket_id/);
+    // "Shape values" passes every row on: equal hours are not merged, Ziffr averages them.
+    const shaped = await vm.runInNewContext(`(async function(){${node("Shape values").parameters.jsCode as string}})()`, { $: (n: string) => ({ first: () => got.nodes[n][0] }), $input: { first: () => ({ json: got.figures }) }, $execution: { id: "1" } });
+    expect(shaped[0].json.items).toHaveLength(250);
+  });
+
+  it("sends no hours that would be wrong, and says why", async () => {
+    const why = async (metrics: object[], count: number, tickets = found(count, () => 60), mode = "state") => {
+      const got = await go(metrics, working(() => count), {}, tickets, mode);
+      expect(got.figures!.rows).toEqual([]);
+      return got.figures!.skipped[0].why;
+    };
+    expect(await why([hours("h", "overwrite")], 2)).toContain("average");
+    // Hours that would be refused are not fetched: ticket texts come with them.
+    for (const [metric, mode] of [[hours("h", "overwrite"), "state"], [hours("h"), "events"]] as const) {
+      expect((await go([metric], working(() => 2), {}, found(2, () => 60), mode)).nodes["Reply pages"].map((i) => i.json.idle)).toEqual([true]);
+    }
+    expect(await why([hours("h")], 2, undefined, "events")).toContain("state");
+    expect(await why([hours("h")], 3, found(2, () => 60))).toContain("counted 3");
+    expect(await why([hours("h")], 2, (p) => ({ ...found(2, () => 60)(p), metric_sets: [] }))).toContain("no reply times");
+    expect(await why([hours("h")], 2, found(2, () => null))).toContain("first reply");
+    expect(await why([hours("h")], 1001)).toContain("1,000");
+    expect(await why([hours("h")], 501)).toContain("500 rows");
+    // The counts stay when the hours do not fit beside them.
+    const full = await go([hours("h"), month("o", "tickets-opened")], working(() => 500), {}, found(500, () => 60));
+    expect(full.figures!.rows.map((r) => r.metric)).toEqual(["o"]);
   });
 });

@@ -88,6 +88,10 @@ async function removed(actor: Actor, draftId: string, key: string) {
     if (rest.length) doc.contents[list] = rest;
     else delete doc.contents[list];
   }
+  // A template no longer names a Metric that goes.
+  const fed = (doc.feeds ?? []).map((f) => ({ ...f, fills: f.fills.filter((k) => !gone.has(`metrics/${k}`)) })).filter((f) => f.fills.length);
+  if (fed.length) doc.feeds = fed;
+  else delete doc.feeds;
   const text = written(doc);
   const checked = checkPack(text);
   if (!checked.ok) {

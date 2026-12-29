@@ -4,6 +4,7 @@
 // a Metric's owner and Editors choose an existing Feed as a Submitter. A Feed Key can only record values for its
 // Feed's Metrics and learn which periods already have one: never a value, a person, or another Metric.
 import { withBatchReads } from "./batch-reads";
+import { choiceOf } from "./metric-choices";
 import { openWorkflowRows } from "./workflow-rows";
 import { randomBytes, randomUUID } from "node:crypto";
 import { db } from "./db";
@@ -29,7 +30,7 @@ import { latestForecast, withdrawForecasts } from "./forecast-values";
 import { figureOfWithSummary } from "./period-aggregation";
 import { trialLimitMessage } from "./trials";
 import { recordVersion } from "./versions";
-import type { Metric, Period } from "./types";
+import type { Metric, Period, PeriodChoice } from "./types";
 import { periodStart, type YearStart } from "./periods";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
@@ -334,6 +335,8 @@ export async function revokeFeedKey(actor: Actor, keyId: number): Promise<void> 
 /** A Metric as its Feed sees it: enough to know what to fetch and what is still missing, never a value. */
 export type FeedMetric = {
   slug: string; name: string; period: Period; unit: string; format: string; decimals: number;
+  /** How a period's value is made from several values: a Feed that sends one row per record checks it before relying on an average. A setting, never a value. */
+  submission_rule: PeriodChoice;
   /** The current period's first day as Ziffr counts it, so a Feed elsewhere in the world asks for the same one. */
   current: string;
   /** Working days after a period ends by which its value is due, if the Metric's Workflow sets one. */
@@ -377,7 +380,7 @@ export async function feedOverview(feed: FeedActor, page: { after?: number | nul
     const { data: obs } = await db().from("observations").select("period_start").eq("workspace_id", feed.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(FEED_FILLED_MAX * 2);
     const filled = [...new Set((obs ?? []).map((o) => o.period_start as string))].slice(0, FEED_FILLED_MAX).reverse();
     const d = workflowId !== null ? due.get(workflowId) : undefined;
-    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled, figure: figures.get(m.id) ?? null });
+    out.push({ slug: m.slug, name: m.name, period: m.period, unit: m.unit, format: m.format, decimals: m.decimals, submission_rule: choiceOf(m), current: periodStart(day, m.period, await yearStartFor(feed.workspaceId, m.period)), due_working_days: Number.isFinite(d) ? (d as number) : null, filled, figure: figures.get(m.id) ?? null });
   }
   // The month the workspace's year starts in, so a Feed knows which months a quarter or year spans.
   return { name: f.name, updateMode: f.update_mode === "state" ? "state" : "events", yearStartMonth: await yearStartOf(feed.workspaceId), metrics: { items: out, next: rest.length > limit ? items[items.length - 1].metric.id : null } };

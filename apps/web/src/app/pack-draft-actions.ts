@@ -9,7 +9,9 @@ import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, r
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
 import { savePackDraftClassification } from "@ziffr/core/pack-draft-classification";
 import { savePackDraftMadeFor } from "@ziffr/core/pack-draft-made-for";
-import { checkPackFlows, keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
+import { addPackDraftFeed } from "@ziffr/core/pack-draft-feed";
+import { addPackDraftFlows, confirmPackDraftValues, removePackDraftFlow } from "@ziffr/core/pack-draft-flows";
+import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
 import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
 
@@ -95,13 +97,8 @@ export async function saveDraftMadeFor(id: string, input: { seen: string; sizes:
 
 /** Prepares one Hand-over of the viewer's own draft: the file, its flows, a nonce and the Marketplace's address for the
  * form. */
-export async function prepareDraftHandOver(id: string, whatsNew?: string, flows?: Record<string, string>) {
-  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? ""), whatsNew === undefined ? undefined : String(whatsNew), flows));
-}
-
-/** What the flows the viewer chose for their own draft do, before anything leaves. */
-export async function checkDraftFlows(id: string, flows: Record<string, string>) {
-  return attempt(async () => checkPackFlows(await currentActor(), String(id ?? ""), flows));
+export async function prepareDraftHandOver(id: string, whatsNew?: string) {
+  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? ""), whatsNew === undefined ? undefined : String(whatsNew)));
 }
 
 /** Keeps the Status Key the Marketplace's window answered with. It goes to the server and never comes back. */
@@ -128,4 +125,24 @@ export async function checkDraftStatuses() {
     const changed = await refreshPackStatuses(await currentActor());
     if (changed) revalidatePath("/settings/starter-kits", "layout");
   });
+}
+
+/** Keeps the files n8n exported with a draft, cleaned first; answers what was removed from each. */
+export async function addDraftFlows(id: string, flows: Record<string, string>) {
+  return attempt(async () => addPackDraftFlows(await currentActor(), String(id ?? ""), flows));
+}
+
+/** Takes one automation out of a draft. */
+export async function removeDraftFlow(id: string, file: string) {
+  return attempt(async () => removePackDraftFlow(await currentActor(), String(id ?? ""), String(file ?? "")));
+}
+
+/** Replaces and confirms the values the creator wrote into the draft's automations. */
+export async function confirmDraftValues(id: string, replace: Record<string, string>, reviewed: string) {
+  return attempt(async () => confirmPackDraftValues(await currentActor(), String(id ?? ""), replace, reviewed));
+}
+
+/** Takes a Feed into a draft with the template that fills its numbers. */
+export async function addDraftFeed(id: string, feedId: string, template: string) {
+  return attempt(async () => addPackDraftFeed(await currentActor(), String(id ?? ""), String(feedId ?? ""), String(template ?? "")));
 }

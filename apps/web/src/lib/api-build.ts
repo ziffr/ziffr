@@ -29,7 +29,7 @@ export async function build(actor: KeyActor, req: Request, what: "create" | "cha
     const admitted = await admitBuild(actor, what);
     if (!admitted.ok) {
       retryAfter = admitted.retryAfter;
-      const max = what === "create" ? `${DASHBOARDS_PER_DAY} dashboards` : `${CHANGES_PER_DAY} changes`;
+      const max = what === "create" ? `${DASHBOARDS_PER_DAY} new dashboards, decks and analyses` : `${CHANGES_PER_DAY} changes`;
       return { ...errorBody("rate_limited", `This key made ${max} in the last 24 hours; try again in ${admitted.retryAfter} seconds.`), keep: false };
     }
     try {

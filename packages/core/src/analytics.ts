@@ -34,7 +34,7 @@ export const MCP_TOOLS = [
   "add_finding", "update_finding",
   "create_feed", "rename_feed", "delete_feed",
   "list_workflow_templates", "create_workflow_from_template", "run_workflow",
-  "list_decks", "get_deck", "get_deck_file",
+  "list_decks", "get_deck", "get_deck_file", "create_deck", "get_deck_definition", "change_deck", "delete_deck", "list_saved_analyses", "save_analysis", "change_saved_analysis", "delete_saved_analysis", "list_analysis_recipes", "save_analysis_recipe",
   "prepare_deck_mail", "send_prepared_deck_mail",
   "propose_invitation", "propose_workspace", "propose_figures", "propose_deck_mail", "confirm_proposal", "undo_confirmed", "list_invitations",
 ] as const;

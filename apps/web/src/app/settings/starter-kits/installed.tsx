@@ -83,6 +83,7 @@ export function InstalledPanel({ pack: p, manages, card, includedUpdate, marketp
       <div className="flex flex-wrap items-center gap-2">
         {/* Plain links: the screens are drawn without the app around them, so each is loaded anew. */}
         {ways.map(([href, words], i) => <a key={words} href={href} className={buttonVariants({ variant: i ? "outline" : "default", className: WRAPS })}>{words}<span className="sr-only">: {p.name}</span></a>)}
+        {manages && p.sheets?.map((tool) => <a key={tool} href={`/connect-${tool === "google" ? "google-sheet" : "excel"}?install=${p.id}`} className={buttonVariants({ variant: "outline", className: WRAPS })}>Connect your {tool === "google" ? "Google Sheet" : "Excel workbook"}<span className="sr-only">: {p.name}</span></a>)}
         {p.help && <div className={WRAPPED}><PackGuideButton installId={p.id} name={p.name} guide={p.help === "guide"} /></div>}
         {manages && ONE_BUTTON_PACKS[p.packId] && <a href="/settings/usage" className={buttonVariants({ variant: "outline", className: WRAPS })}>{ONE_BUTTON_PACKS[p.packId]!.button}<span className="sr-only">: {p.name}</span></a>}
         {manages && (
