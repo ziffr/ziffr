@@ -179,6 +179,21 @@ When everything you sent was recorded, a **Thank you** screen lists it, with **Y
 
 A message holds at most 50 numbers. On Slack and Telegram it lists the first 20 and says how many more are on the form. A reminder lists everything still missing, and its subject says so, such as "Reminder: 3 numbers due 4 Dec for Acme Sales". New and old numbers come in one message as **New** and **Still missing**. Numbers you answer as **Stand-in** are marked "for Sara". A number answered another way is marked in your Slack or Telegram message ("Answered on email"). An email cannot change.
 
+## Add your numbers from Excel
+
+If your numbers live in an Excel workbook, make one tab for Ziffr:
+
+1. Add a new tab and name it **Ziffr** (any capitals).
+2. Give it three columns: **Name**, **Period** and **Value**. Put the names down and the months across if you prefer.
+3. Next to each name and month, type `=` and click the number where it already is.
+4. Open **Add your numbers** (the Metrics list and **Where Ziffr reaches you** link to it), and drop the saved file on the page. **Download an example tab** gives you a tab to start from.
+
+Only the Ziffr tab is read and sent, however many tabs the workbook has. In Google Sheets, choose **File**, **Download**, **Microsoft Excel** first.
+
+The preview says what is new, what changed (with the value it had) and what is unchanged. A name Ziffr does not know is offered as **Create**, ticked, with how often it is collected; you need to be allowed to create Metrics, and your plan's limit on Metrics applies. Cells that show `#REF!` or another error are not sent, and the page names them. Press **Yes, send these**, then **Open your dashboard**. New numbers go on your dashboard **My numbers**; if others can already see it, a new private one is made, so nothing is shown to anyone by sending.
+
+Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again. The button belongs to the Workspace the number is in: if you have another one open, Ziffr asks you to switch first. The Workspace's name stands next to **Yes, send these**, and if you switch Workspaces in another tab, nothing is sent until you reload.
+
 ## Paste values from a spreadsheet
 
 Use this for values you already keep in a spreadsheet, for example three months of Revenue.
@@ -187,7 +202,7 @@ Use this for values you already keep in a spreadsheet, for example three months 
 2. Copy the cells in Excel, Google Sheets, LibreOffice or Numbers and press Ctrl+V (⌘V on a Mac) anywhere on the page, or paste into the text box. No add-on and no connection to Microsoft or Google is needed.
 3. Press **Read the paste** if the preview is not there yet. Nothing is recorded until you confirm.
 4. Untick any value to leave it out, or the box beside a Metric's name to leave out all of its values.
-5. Press **Record … values**. The result lists what became of each value, with a link to each Metric. **Paste more** starts again.
+5. Press **Yes, send these**. The result lists what became of each value, with a link to each Metric. **Paste more** starts again.
 
 **Example.** Paste this for Northwind's Revenue and New customers:
 
@@ -202,7 +217,7 @@ Only the people under **Who submits** can paste, Owners too. If a Metric is miss
 
 ### From a file
 
-Drop a file on the box, or choose **Or choose a file**: CSV (.csv, .tsv, .txt), Excel (.xlsx, .xls) or OpenDocument (.ods). Your browser reads the file and sends only its cells, so preview and limits are the same. A workbook's first sheet is read, cells as shown (a cell formatted as 2.5 % reads as 2.5 %). With several sheets, choose another under **sheet**. A CSV file holds at most 256 KB, a workbook at most 10 MB.
+Drop a file on the box, or choose **Or choose a file**: CSV (.csv, .tsv, .txt), Excel (.xlsx, .xls) or OpenDocument (.ods). Your browser reads the file and sends only its cells, so preview and limits are the same. A workbook's cells are read as shown (a cell formatted as 2.5 % reads as 2.5 %). If it has several sheets and no tab named Ziffr, Ziffr asks which **sheet** to read before anything is sent. A CSV file holds at most 256 KB, a workbook at most 10 MB.
 
 ### A template to fill in
 
@@ -233,12 +248,12 @@ A cell names a Metric by name or slug, ignoring capitals and extra spaces. When 
 
 ### The preview
 
-The preview lists every value by Metric with its cell, period, value and outcome. A summary such as "118 to record (4 of them unusual), 2 locked, 6 refused" stands above it and is read out to screen readers.
+The preview lists every value by Metric with its cell, period, value and outcome. A summary such as "118 new (4 of them unusual), 3 changed, 2 locked, 6 refused" stands above it and is read out to screen readers.
 
 | Outcome | What it means |
 | --- | --- |
-| **to record** | Recorded as it stands, then shown as **recorded** |
-| **replaces** | The Metric takes the newer value over the one there |
+| **new** | Recorded as it stands, then shown as **recorded** |
+| **changed** | The Metric takes the newer value over the one there |
 | **unchanged** | You sent this number yourself, on the web form or by pasting, and the period already holds it (where a new value replaces the old one), so nothing is written. Uploading the same file again changes nothing, and **Undo all** of the first upload stays |
 | **adds up**, **kept beside** | The Metric adds it to the value there, or keeps both |
 | **unusual** | Recorded, and the Metric's Workflow asks for Approval |

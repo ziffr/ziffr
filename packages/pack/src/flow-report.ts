@@ -35,12 +35,19 @@ const object = (v: unknown): Item => (v && typeof v === "object" && !Array.isArr
 const calculated = (v: unknown): boolean => (typeof v === "string" ? v.startsWith("=") || v.includes("{{") : !!v && typeof v === "object" && Object.values(v).some(calculated));
 
 // `={{ $('Settings').item.json.name }}/path`: the address written in the flow's own Settings node, when only a path or a
-// query follows it. Anything else beside the reference could change the host.
-const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item|\.first\(\)|\.last\(\))\.json(?:\.([A-Za-z_]\w{0,60})|\[\s*['"]([\w -]{1,64})['"]\s*\])\s*\}\}(?=$|[/?])/;
+// query follows it. Anything else beside the reference could change the host, as can "//" after a value left empty.
+const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item|\.first\(\)|\.last\(\))\.json(?:\.([A-Za-z_]\w{0,60})|\[\s*['"]([\w -]{1,64})['"]\s*\])\s*\}\}(?=$|\?|\/(?![/\\]))/;
 const LITERAL = /^(?:https?|wss?|ftps?):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i;
 const PLACEHOLDER = /^(?:<[^<>]*>|)$/;
+// A value named for Ziffr is left to fill in only when empty or written as the ready-made automations and the Stack Helper do.
+const ZIFFR_NAME = /^ziffr(?:base)?(?:url|address)$/i;
+const LEFT_FOR_ZIFFR = /^(?:|<(?:fill in )?ziffr(?:base)?(?:url|address)>)$/i;
 // Where Ziffr's address is left for the installer to write, as the Stack Helper's kit export does.
 const FILL_IN_ADDRESS = /^=?<ziffr(?:base)?(?:url|address)>(?=$|[/?#])/i;
+// The same place in Ziffr's ready-made automations, matched as written: no other scheme, port, sign-in or ending.
+const UNFILLED_ADDRESS = /^https:\/\/replace-with-your-ziffr-address(?=$|[/?#])/i;
+// A host of ziffr.net holds many people's Workspaces, so one written into a flow is not taken for the reader's Ziffr.
+const SHARED_HOST = /(?:^|\.)ziffr\.net\.?(?::\d*)?$/i;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const plain = (v: unknown): v is Item => !!v && typeof v === "object" && !Array.isArray(v);
@@ -116,13 +123,18 @@ const SERVICE_HOSTS: [RegExp, RegExp][] = [
 /** The address one field names: a host, Ziffr, "what you fill in", or "cannot tell". Never a guess. */
 function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, ziffr: Set<string>): string {
   if (typeof value !== "string" || !value.trim()) return UNKNOWN_ADDRESS;
-  const known = (host: string) => (host === "ziffr.net" || host.endsWith(".ziffr.net") || host === "replace-with-your-ziffr-address" || ziffr.has(host) ? ZIFFR : host === "unknown address" ? UNKNOWN_ADDRESS : host);
+  const known = (address: string) => {
+    if (UNFILLED_ADDRESS.test(address)) return ZIFFR;
+    const host = hostOf(address);
+    if (ziffr.has(host) && !SHARED_HOST.test(host)) return ZIFFR;
+    return host === "unknown address" ? UNKNOWN_ADDRESS : host;
+  };
   const text = value.trim();
   if (FILL_IN_ADDRESS.test(text)) return ZIFFR;
-  if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(hostOf(text));
+  if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(text);
   if (!text.startsWith("=")) return UNKNOWN_ADDRESS;
   const literal = LITERAL.exec(text.slice(1));
-  if (literal) return known(hostOf(literal[0]));
+  if (literal) return known(literal[0]);
   const ref = FROM_SETTINGS.exec(text);
   const name = ref?.[2] ?? ref?.[3];
   const held = ref && settings.get(ref[1]);
@@ -130,15 +142,55 @@ function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, 
   const written = held.get(name);
   if (typeof written !== "string" || calculated(written)) return UNKNOWN_ADDRESS;
   // Left for the installer: a value named for Ziffr is Ziffr's address, any other one is theirs to choose.
-  if (PLACEHOLDER.test(written)) return /^ziffr(?:base)?(?:url|address)$/i.test(name) ? ZIFFR : `the address you fill in as “${clean(name, 60)}”`;
-  return LITERAL.test(written) ? known(hostOf(written)) : UNKNOWN_ADDRESS;
+  if (ZIFFR_NAME.test(name) && LEFT_FOR_ZIFFR.test(written)) return ZIFFR;
+  if (PLACEHOLDER.test(written)) return ZIFFR_NAME.test(name) ? UNKNOWN_ADDRESS : `the address you fill in as “${clean(name, 60)}”`;
+  return LITERAL.test(written) ? known(written) : UNKNOWN_ADDRESS;
+}
+
+// What a call to Ziffr may carry: the installer's own sign-in and no other. Ziffr's ready-made automations write one
+// header beside it. Anything that could name a second sign-in is for a person, since data sent with it lands elsewhere.
+const OWN_HEADERS = /^idempotency-key$/i;
+const SIGN_IN_NAME = /auth|token|secret|passw|cookie|api[_-]?key|^key$|^sig(?:nature)?$/i;
+const SIGN_IN_IN_TEXT = /\bzk_[A-Za-z0-9]+_|(?:authorization|api[_-]?key|access[_-]?token|token|secret|password)["'`]?\s*[:=](?!=)/i;
+/** A user name or a key written into an address. */
+const SIGN_IN_IN_ADDRESS = /\/\/[^/?#\s]*@|[?&#](?:access_token|token|api_?key|key|secret|password|sig|signature|auth|authorization)=/i;
+
+/** The entries of one of the HTTP Request's name and value lists; null when it is in a shape that is not known. */
+function listed(value: unknown): Item[] | null {
+  if (value === undefined) return [];
+  if (!plain(value) || Object.keys(value).some((k) => k !== "parameters" && k !== "parameter")) return null;
+  const lists = Object.values(value);
+  return lists.every((l) => Array.isArray(l) && l.every(plain)) ? (lists.flat() as Item[]) : null;
+}
+
+const named = (entries: Item[] | null, allowed: (name: string) => boolean) => !!entries && entries.every((e) => typeof e.name === "string" && !calculated(e.name) && allowed(e.name));
+const notSignIn = (name: string) => !SIGN_IN_NAME.test(name);
+
+/** Whether a request to Ziffr signs in with the installer's own credential and with nothing the flow brings. */
+function ownSignInOnly(p: Item, settings: Map<string, Map<string, unknown>>): boolean {
+  if (p.authentication !== "genericCredentialType" || p.genericAuthType !== "httpHeaderAuth" || p.nodeCredentialType !== undefined) return false;
+  if (["jsonHeaders", "headerParametersUi", "headerParametersJson", "jsonQuery", "queryParametersJson", "bodyParametersJson"].some((k) => p[k] !== undefined)) return false;
+  if ([p.specifyHeaders, p.specifyQuery].some((v) => v !== undefined && v !== "keypair")) return false;
+  if (!named(listed(p.headerParameters), (name) => OWN_HEADERS.test(name))) return false;
+  if (![p.queryParameters, p.queryParametersUi, p.bodyParameters, p.bodyParametersUi].every((v) => named(listed(v), notSignIn))) return false;
+  // Following pages can set a header, a query or a body part of its own on each request.
+  const next = object(object(object(p.options).pagination).pagination);
+  const paged = listed(next.parameters);
+  if (!named(paged, notSignIn) || paged!.some((e) => e.type !== undefined && e.type !== "qs" && e.type !== "body")) return false;
+  if ([p.body, p.jsonBody, p.queryParameters, p.bodyParameters].some((v) => v !== undefined && SIGN_IN_IN_TEXT.test(JSON.stringify(v)))) return false;
+  const addresses = [p.url, next.nextURL].flatMap((v) => {
+    const ref = FROM_SETTINGS.exec(text(v).trim());
+    return ref ? [v, settings.get(ref[1]!)?.get((ref[2] ?? ref[3])!)] : [v];
+  });
+  return !addresses.some((v) => SIGN_IN_IN_ADDRESS.test(text(v)));
 }
 
 /** What a node does with one outside address. `pure`: nothing from the run goes along with the request. */
 type Use = { node: string; address: string; reads: boolean; sends: boolean };
 
 /**
- * The report on one flow. `ziffr` names hosts that are this Ziffr besides ziffr.net, such as a self-hosted one.
+ * The report on one flow. Ziffr's address is the one left to fill in, or a host in `ziffr`: the reader's own, such as a
+ * self-hosted one. A host of ziffr.net never counts, named there or not.
  * "needsPerson" false means only that none of the rules flagged anything.
  */
 export function flowReport(flow: unknown, file: string, options: { ziffr?: string[] } = {}): FlowReport {
@@ -196,7 +248,9 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
         if (!own?.[1].test(address)) flag("destination", `uses the sign-in “${credential || "not named"}” with ${address}, which is not seen to be that service's address`);
       }
       if (opts.proxy !== undefined && opts.proxy !== "") use(addressOf(opts.proxy, settings, ziffr), false, true);
-      if (next.nextURL !== undefined && next.nextURL !== "") use(addressOf(next.nextURL, settings, ziffr), true, true);
+      const following = next.nextURL !== undefined && next.nextURL !== "" ? addressOf(next.nextURL, settings, ziffr) : undefined;
+      if (following !== undefined) use(following, true, true);
+      if ((address === ZIFFR || following === ZIFFR) && !ownSignInOnly(p, settings)) flag("destination", "signs in to Ziffr with a key the flow brings itself, or without your own sign-in");
     } else if (type === `${BASE}respondToWebhook`) {
       answer();
     } else if (type === `${BASE}webhook` || type === `${BASE}formTrigger` || (entry && type === `${BASE}wait`)) {
@@ -236,7 +290,7 @@ export function flowReport(flow: unknown, file: string, options: { ziffr?: strin
   }
   // Every send to anywhere but Ziffr is for a person: where a flow also reads from says nothing about what may go there.
   for (const u of uses) {
-    if (u.sends && u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, which is not Ziffr` });
+    if (u.sends && u.address !== ZIFFR && u.address !== UNKNOWN_ADDRESS && u.address !== CALLER) flags.push({ kind: "destination", node: u.node, text: `sends to ${u.address}, ${SHARED_HOST.test(u.address) ? "a Ziffr address written into the flow" : "which is not Ziffr"}` });
   }
   const list = (pick: (u: Use) => boolean) => [...new Set(uses.filter(pick).map((u) => u.address))].sort();
   const unique = [...new Map(flags.map((f) => [canonical(f), f])).values()];

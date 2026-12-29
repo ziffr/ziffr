@@ -10,6 +10,7 @@ import { Forbidden, Refused } from "@ziffr/core/actor";
 import { GITHUB_KIT, isGithubKitInstall } from "@ziffr/core/github-connect";
 import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { feedChoices } from "@ziffr/core/feeds";
+import { listAcceptedFlows } from "@ziffr/core/kit-flows";
 import { marketplaceOn, MarketplaceUnavailable } from "@ziffr/core/marketplace";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { installationActor } from "@/lib/installation";
@@ -58,13 +59,14 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
     return <PackUnread why={screen} />;
   }
   const { options, drawing, view } = screen;
-  const [feeds, numberStyle] = await Promise.all([feedChoices(actor), numberStyleOf(actor.workspaceId)]);
+  const [feeds, numberStyle, kitFlows] = await Promise.all([feedChoices(actor), numberStyleOf(actor.workspaceId), listAcceptedFlows(actor)]);
   return (
     <UsePack
       segment={segment}
       keep={draftKey(actor.personId, actor.workspaceId, options.pack.id)}
       data={{
         options, drawing, view, feeds, numberStyle, viewer: actor.personId,
+        acceptedFlows: kitFlows.some((k) => k.packId === options.pack.id),
         templates: Object.fromEntries(feedTemplates().map((t) => [t.id, t.label])),
       }}
     />

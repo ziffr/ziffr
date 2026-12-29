@@ -238,6 +238,19 @@ export function readValueCell(text: string, m: Pick<PasteMetric, "unit" | "forma
   return { value: parts.negative ? -v || 0 : v, problem: null };
 }
 
+/** A value cell of a number Ziffr does not know yet: the value, and the unit written beside it as a new Metric takes
+ * it (spec 0146). `unit` is null when the cell names none. */
+export function readNewValueCell(text: string, style: NumberStyle): { value: number | null; unit: { unit: string; format: Format; unitPosition: "before" | "after" } | null; problem: PasteProblem | null } {
+  const mark = valueParts(text.trim())?.mark ?? null;
+  const sign = mark ? Object.keys(SIGN_CODE).find((k) => k.toLowerCase() === mark) : undefined;
+  const unit = !mark ? null : mark === "%" ? { unit: "%", format: "percent" as const, unitPosition: "after" as const }
+    : sign ? { unit: sign, format: "currency" as const, unitPosition: sign === "$" || sign === "US$" || sign === "£" ? ("before" as const) : ("after" as const) }
+    : mark === "kr" ? { unit: "kr", format: "currency" as const, unitPosition: "after" as const }
+    : { unit: mark.toUpperCase(), format: "currency" as const, unitPosition: "after" as const };
+  const read = readValueCell(text, { unit: unit?.unit ?? "", format: unit?.format ?? "number" }, style);
+  return { value: read.value, unit, problem: read.problem };
+}
+
 /** Whether a cell is shaped like a value of any unit: a number with a sign, a common currency code or a percent
  * around it, or a spreadsheet error. Recognising a layout asks this; reading a value asks `readValueCell`. */
 function looksLikeValue(text: string, style: NumberStyle): boolean {

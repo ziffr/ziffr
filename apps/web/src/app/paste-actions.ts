@@ -7,7 +7,8 @@ import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoPasteText } from "@ziffr/core/demo-text";
-import { pasteReasons, previewValues as corePreviewValues, recordPastedValues as coreRecordPastedValues, type PasteInput } from "@ziffr/core/paste-values";
+import { pasteReasons, previewValues as corePreviewValues, type PasteInput } from "@ziffr/core/paste-values";
+import { sendPaste, type PasteCreate } from "@ziffr/core/paste-create";
 import { pasteTemplate, type PasteTemplateInput } from "@ziffr/core/paste-template";
 
 /** What each value of a paste would do, without recording anything. */
@@ -15,12 +16,13 @@ export async function previewPaste(input: PasteInput) {
   return attempt(async () => corePreviewValues(await currentActor(), input));
 }
 
-/** Records the paste's values that were not left out, each with the outcome it gets now. */
-export async function recordPaste(input: PasteInput) {
+/** Records the paste's values that were not left out, each with the outcome it gets now, after creating the new
+ * numbers the person ticked (none in the demo, which the core refuses). */
+export async function recordPaste(input: PasteInput & { create?: PasteCreate[] }) {
   // A visitor's pasted cells go through the text rules line by line, at most 100 values (the core counts them), first (spec 0051).
   // Charged by the values it really holds once the core has read it (not by its lines: cells may be tab- or comma-separated).
   return attempt(() => inDemoVisit("paste-actions:recordPaste", async (visiting, charge) => {
-    const r = await coreRecordPastedValues(await currentActor(), visiting && typeof input?.text === "string" ? { ...input, text: demoPasteText(input.text) } : input, undefined, visiting ? { chargeValues: charge } : {});
+    const r = await sendPaste(await currentActor(), visiting && typeof input?.text === "string" ? { ...input, text: demoPasteText(input.text) } : input, undefined, visiting ? { chargeValues: charge } : {});
     revalidatePath("/", "layout");
     return r;
   }));

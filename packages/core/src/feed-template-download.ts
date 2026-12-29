@@ -275,7 +275,8 @@ export async function checkedMetrics(actor: Actor, ids: unknown): Promise<{ id: 
   return metrics;
 }
 
-async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null, checked?: { id: number; slug: string; name: string }[]) {
+/** Both ways and "Connect n8n" for a kit flow use this: the Feed, its Metrics and, when asked, a new key. */
+export async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null, checked?: { id: number; slug: string; name: string }[]) {
   assertSiteAddress(siteUrl);
   const feedInput = input.feed as { id?: unknown; name?: unknown } | null;
   if (!feedInput || (typeof feedInput.id !== "string" && typeof feedInput.name !== "string")) throw new Error("Pick a Feed, or name a new one.");

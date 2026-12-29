@@ -63,6 +63,11 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
       {installs.map(({ pack, card, updates, withdrawn, report }) => (
         <InstalledPanel key={pack.id} pack={pack} manages card={card} includedUpdate={null} marketplaceUpdates={updates} withdrawn={withdrawn} report={report} viewer={viewer} practice={practice} />
       ))}
+      {!!flows?.length && (
+        <li className="rounded-md border border-border p-3 text-sm">
+          This Starter Kit brought a flow for n8n. <a href="/kit-offers#flows-you-accepted" className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-8">Connect n8n under “Flows you accepted”</a>
+        </li>
+      )}
     </ul>
   );
   const { preview, solution } = read;

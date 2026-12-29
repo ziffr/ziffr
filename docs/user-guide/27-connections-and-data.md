@@ -9,7 +9,7 @@ The Library, Starter Kits and Tags of the Workspace menu are here too.
 
 ## Connections
 
-Open [Workspace → Connections](app:/connectors). Everyone sees it. It has three tabs, **Channels**, **Coming in** and **Going out**. Each tab is a list of rows, and a row opens its own page. A Guest has no **Coming in**. Old addresses lead to the new places. On a phone only **Who gets what** says it is easier on a larger screen (see [Screens made for a larger screen](02-getting-started.md#screens-made-for-a-larger-screen)). The bigger picture is in [Connecting Ziffr](06-connecting.md).
+Open [Workspace → Connections](app:/connectors). Everyone sees it. It has three tabs, **Channels**, **Coming in** and **Going out**. Each tab is a list of rows, and a row opens its own page. A Guest has no **Coming in**. Old addresses lead to the new places. **Channels** also links to **Add your numbers**, for numbers you already keep in Excel or Google Sheets ([Adding values](11-adding-values.md#add-your-numbers-from-excel)). On a phone only **Who gets what** says it is easier on a larger screen (see [Screens made for a larger screen](02-getting-started.md#screens-made-for-a-larger-screen)). The bigger picture is in [Connecting Ziffr](06-connecting.md).
 
 ### Channels
 

@@ -185,13 +185,12 @@ function emptySettings(node: Node, kit: Kit): Record<string, unknown> {
   return out;
 }
 
-/** The flow with the builder's own Ziffr address, wherever it is written, replaced by a place to fill in. ziffr.net
- * stays: it is everyone's. */
+/** The flow with the builder's own Ziffr address, wherever it is written, replaced by a place to fill in: a ziffr.net
+ * address too, as the flow report takes no written one for the installer's Ziffr. */
 function withoutOwnZiffr(flow: Workflow, ziffrUrls: (string | undefined)[], toFill: { node: string; field: string }[]): Workflow {
   const hosts = ziffrUrls.flatMap((url) => {
     try {
-      const { host, hostname } = new URL(url ?? "");
-      return /(?:^|\.)ziffr\.net$/i.test(hostname) ? [] : [host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")];
+      return [new URL(url ?? "").host.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")];
     } catch {
       return [];
     }

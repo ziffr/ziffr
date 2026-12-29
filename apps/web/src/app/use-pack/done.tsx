@@ -36,6 +36,8 @@ type Props = {
   asked?: PackAskResult | ActionError | "pending" | null;
   /** Whether the set-up began in First Steps, which then goes on. */
   firstSteps?: boolean;
+  /** The Starter Kit brought a flow for n8n, which is connected on Kit offers. */
+  hasFlows?: boolean;
   /** Notes that the Owner leaves First Steps on purpose, so that Home does not lead them back. */
   later?: () => Promise<unknown>;
 };
@@ -69,7 +71,7 @@ function askedNow(r: PackAskResult): string[] {
 }
 
 /** What was made, who is asked, what is missing. */
-export function DoneScreen({ result, declarations, feeds, addedPeople, invites, steps, asked = null, firstSteps = false, later }: Props) {
+export function DoneScreen({ result, declarations, feeds, addedPeople, invites, steps, asked = null, firstSteps = false, later, hasFlows }: Props) {
   const [recorded, setRecorded] = useState(false);
   const system = new Set(declarations.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key));
   const fromSystem = result.metrics.filter((m) => system.has(m.key));
@@ -132,6 +134,13 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
           ...(!invites && result.needsFirstValue && result.invite.length ? ["Your colleagues can be invited once you have sent one value yourself."] : []),
         ].filter((v, i, all) => all.indexOf(v) === i)} />
         <Lines title="Left out" items={result.leftOut.map((l) => `Not made: ${l.name}. ${l.why}`)} />
+        {hasFlows && (
+          <section aria-label="Connect n8n" className="space-y-1.5 text-sm">
+            <h2 className="text-sm font-medium text-muted-foreground">Connect n8n</h2>
+            <p>This Starter Kit brought a flow for n8n. Connect it, and Ziffr fills in its address, your Metric and a new key.</p>
+            <FullLoadLink href="/kit-offers#flows-you-accepted" className={ALSO}>Connect n8n</FullLoadLink>
+          </section>
+        )}
         {result.source === "system" && fromSystem.length > 0 && (
           <section aria-label="Connect your system" className="text-sm">
             <h2 className="text-sm font-medium text-muted-foreground">Connect your system</h2>
@@ -141,7 +150,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
             {result.templates.map((t) => t.id === "google-sheets" || t.id === "excel" ? (
               <p key={t.id}><FullLoadLink href={`/connect-${t.id === "excel" ? "excel" : "google-sheet"}?install=${result.pack.installId}`} className={ALSO}>Connect your {t.id === "excel" ? "Excel workbook" : "Google Sheet"}</FullLoadLink></p>
             ) : null)}
-            {result.templates.length === 0 && <p className="text-muted-foreground">This Starter Kit has no ready template for it.</p>}
+            {result.templates.length === 0 && !hasFlows && <p className="text-muted-foreground">This Starter Kit has no ready template for it.</p>}
           </section>
         )}
         {(boards.length > 0 || decks.length > 0) && (
