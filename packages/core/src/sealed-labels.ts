@@ -15,7 +15,7 @@ export const SEALED_LABELS: Record<string, string> = {
   "period_states.note": "Period notes", "slack_installations.bot_token": "Slack bot tokens", "tags.name": "Tag names", "pack_setup_lines.name": "Names of Set up lines",
   "value_notes.words": "Value Notes", "value_notes.said_of": "Values notes were said of",
   "hierarchies.name": "Names of Hierarchies", "hierarchy_items.name": "Names of Hierarchy Items", "hierarchy_numbers.name": "Names of Hierarchy Numbers", "hierarchy_sums.value": "Sums of Hierarchies", "own_powerpoints.name": "Names of Own PowerPoints", "own_powerpoints.content": "Own PowerPoints", "own_powerpoints.spots": "Fill Spots", "pack_drafts.document": "Pack Drafts", "pack_drafts.name": "Names of Pack Drafts", "pack_drafts.github_address": "GitHub addresses of Pack Drafts",
-  "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts",
+  "pack_drafts.publishing": "Files Pack Drafts handed over, and their Status Keys", "pack_drafts.publish_status": "What the Marketplace said of Pack Drafts", "pack_drafts.flows": "Automations kept with Pack Drafts",
   "remembered_choices.words": "Words of remembered choices",
   "kept_messages.words": "Kept messages",
   "release_lists.name": "Names of Release Lists", "release_list_recipients.email": "Addresses of Release List Recipients",

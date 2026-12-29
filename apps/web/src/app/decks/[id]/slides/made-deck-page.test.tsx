@@ -33,7 +33,7 @@ const description = (answer: string, hidden = false): DeckDescription => ({
 });
 let host: HTMLElement; let root: Root;
 let sharing: React.ComponentProps<typeof MadeDeckPage>["sharing"] = null;
-const page = (d: DeckDescription) => <MadeDeckPage id={5} name="Review" footer={null} themeId={null} themes={[]} description={d} drawing={null} leftOut={0} sharing={sharing} />;
+const page = (d: DeckDescription) => <MadeDeckPage id={5} name="Review" footer={null} themeId={null} themes={[]} description={d} drawing={null} leftOut={0} sharing={sharing} revision="r1" />;
 const show = async (d: DeckDescription) => {
   if (!root) { host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host); }
   await act(async () => { root.render(page(d)); });
@@ -229,7 +229,7 @@ describe("the chart of a chart slide", () => {
       form!.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await saved();
-    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_2", hidden: false, headline: null, answers: [], form: "line" }] });
+    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_2", hidden: false, headline: null, answers: [], form: "line" }] }, "r1");
   });
 });
 
@@ -240,7 +240,7 @@ describe("What is behind it on a table slide", () => {
     const notes = [...host.querySelectorAll("label")].find((l) => l.textContent?.startsWith("What is behind it"))!;
     await press(notes);
     await saved();
-    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_3", hidden: false, headline: null, answers: [], notes: true }] });
+    expect(calls.save).toHaveBeenCalledWith(5, { slides: [{ id: "sl_3", hidden: false, headline: null, answers: [], notes: true }] }, "r1");
   });
 });
 

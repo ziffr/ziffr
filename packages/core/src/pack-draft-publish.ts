@@ -10,7 +10,6 @@ import { HAND_OVER_LIMITS, newToken, packNaming, UNCHOSEN_HANDLE } from "@ziffr/
 import { type Actor, Refused } from "./actor";
 import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
-import { attachedFlows, shownFlows, type ShownFlow } from "./kit-flow-files";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
 import { FLOWS_SINCE, MADE_FOR_SINCE, NEXT_SINCE, PACK_FORMAT_9 } from "@ziffr/pack";
@@ -21,6 +20,7 @@ import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { holdsTheme3, THEME_3_SINCE } from "@ziffr/pack/theme-file";
 import { checkPack, checkPackValue, PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, LOOKS_SINCE, SOLUTIONS_SINCE, PACK_LIMITS, TOTAL_LISTS_SINCE, versionBelow, WHATS_NEW_SINCE, WIDGETS_SINCE } from "./pack";
 import { parsed, slugOf, written, type Doc } from "./pack-draft-items";
+import { flowsToPublish } from "./pack-draft-flows";
 import { keepPublishing, readPublishing, type PackPublished } from "./pack-draft-record";
 import type { PackDraftStatus } from "./pack-draft-status";
 import { previewPackDraft } from "./pack-draft-steps";
@@ -128,26 +128,13 @@ export async function packWasPublished(actor: Actor, id: string): Promise<boolea
   return (await readPublishing(actor, id)).publishing.published !== undefined;
 }
 
-/** What the browser submits: the Marketplace's address for the form, the file, a fresh nonce and the attached flows
+/** What the browser submits: the Marketplace's address for the form, the file, a fresh nonce and the kept flows
  * as the file lists them (the creator's own files, back to the creator only). */
 export type PackHandOver = { address: string; file: string; nonce: string; id: string; version: string; flows: CarriedFlow[] };
 
-/** What the creator is shown of the flows `{"name.json": text}` they attach to their own draft, before anything
- * leaves. Refused as the publish itself would refuse them; nothing is kept. */
-export async function checkPackFlows(actor: Actor, id: string, flows: unknown): Promise<ShownFlow[]> {
-  await assertMayPublish(actor);
-  await readPackDraft(actor, id);
-  return shownFlows(await refusedFlows(flows));
-}
-
-const refusedFlows = (input: unknown) => attachedFlows(input).catch((e: unknown) => {
-  throw new Refused(e instanceof Error ? e.message : "The flows cannot be read.");
-});
-
 /** Prepares one Hand-over of the actor's own draft: refused while the draft has problems. Each one is written to the
- * Audit Log before the file leaves the server. `flows` are the automation flows to publish with it, `{"name.json": text}`,
- * untrusted; they are not kept in the draft. */
-export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: string, flows?: unknown): Promise<PackHandOver> {
+ * Audit Log before the file leaves the server. The automation flows kept with the draft go with it. */
+export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: string): Promise<PackHandOver> {
   const address = await assertMayPublish(actor);
   // A version published since it was last asked decides the next one. A Marketplace that cannot be asked stops nothing:
   // its own checks refuse a version it already holds.
@@ -163,7 +150,7 @@ export async function preparePackHandOver(actor: Actor, id: string, whatsNew?: s
   // Whom it is for is answered before anything leaves (spec 0140); installing an older file never asks this.
   const unanswered = classificationProblem(doc.audience);
   if (unanswered) throw new Refused(unanswered);
-  const carried = (await refusedFlows(flows)).map(({ file, text }) => ({ file, text }));
+  const carried = await flowsToPublish(actor, id);
   const { file, id: packId, version } = preparedPackFile(doc, publishing.published, whatsNew, carried);
   const checked = checkPack(file);
   if (!checked.ok) throw new Refused(`This draft cannot be published as it is. ${checked.problems[0].path}: ${checked.problems[0].message}`);

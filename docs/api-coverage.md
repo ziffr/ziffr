@@ -6,7 +6,7 @@ Permission checks (`assert…`, `can…`) are guards, not operations, and are le
 
 ## app-only: the browser's building tools
 
-Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, and may only read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route makes or changes one, presses the person's Send, or adds or removes an Approved Address.
+Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are built by a person at the screen. Programs build Metrics and dashboards through the API, read a Deck Ziffr made and get it as PowerPoint (ticket #2732, scope `decks:read`), make, change and delete such decks (ticket #3809, scope `decks:write`), save Analyses and Analysis Recipes (ticket #3809, scope `analyses:write`), and prepare a Deck Mail of one (ticket #2934, scope `decks:send`): no route presses the person's Send, or adds or removes an Approved Address.
 
 - `updateNotice` (update-check.ts): the **Update available** entry in the app's menu; it reads nothing of a Workspace, and a program reads the newest release from GitHub itself
 - `serverPage` (server-section.ts): a managed server's status, logs and backups, shown to a signed-in Owner or Admin; no program acts on the server through Ziffr
@@ -57,8 +57,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
-- `saveToPool` (dashboards.ts): the dashboard canvas
-- `deleteSavedWidget` (dashboards.ts): the dashboard canvas
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
 - `canvasAdd` (dashboards.ts): the dashboard canvas
@@ -69,23 +67,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `createFilledDeck` (deck-templates.ts): Deck Templates
 - `createDeck` (decks.ts): Deck building
 - `saveDeck` (decks.ts): Deck building
-- `renameDeck` (decks.ts): Deck building
-- `deleteDeck` (decks.ts): Deck building
-- `setDeckFooter` (decks.ts): Deck building
-- `setDeckFontSet` (decks.ts): Deck building
-- `setDeckTheme` (decks.ts): Deck building
 - `deckMetricsToShare` (deck-read.ts): a read for the Share panel of a deck Ziffr made; decks are shared in the app
 - `readOldDeck` (deck-read.ts): the typed words of a deck made with the old editor, read in the app
-- `saveMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `clearDeckAnswers` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromDashboard` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckAgain` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
 - `readKeptSlides` (deck-kept-slides.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `addSnapshotToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `addWidgetToMadeDeck` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromWidget` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeMadeDeckFromSnapshot` (deck-write.ts): decks Ziffr makes are built and read in the app (spec 0069)
-- `makeDeckFromTemplate` (deck-write.ts): part of setting up a Pack, which calls it (spec 0069)
 - `dropSlidesOfMetrics` (deck-write.ts): part of deleting Metrics, which calls it
 - `setHomeDashboard` (home.ts): choosing one's own home dashboard
 - `searchMarketplace` (marketplace.ts): the Marketplace
@@ -113,6 +98,13 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `releaseKitWords` (pack-other-names.ts): an internal step of `createMetric` (#2590): gives the claims back when the Metric was not made
 - `createPackDraft` (pack-drafts.ts): a Pack Draft is made by a person at the Packs page (spec 0073); no Access Key reaches a draft
 - `replacePackDraft` (pack-drafts.ts): a Pack Draft is changed by its creator in person (spec 0073); no Access Key reaches a draft
+- `packDraftFeeds` (pack-draft-feed.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `addPackDraftFeed` (pack-draft-feed.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `packDraftFlows` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `addPackDraftFlows` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `removePackDraftFlow` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `confirmPackDraftValues` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
+- `flowsToPublish` (pack-draft-flows.ts): a creator changes their own draft at the Starter Kits page (spec 0142); no Access Key reaches a draft
 - `downloadPackDraft` (pack-draft-upload.ts): a draft's file is saved by its creator at the Packs page (spec 0073); no Access Key reaches a draft
 - `comparePackDraftUpload` (pack-draft-upload.ts): shows a creator what an uploaded file would do to their draft (spec 0073); no Access Key reaches a draft
 - `uploadPackDraft` (pack-draft-upload.ts): a creator uploads a Pack file at the Packs page (spec 0073); no Access Key reaches a draft
@@ -121,7 +113,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `checkPackDraftOnGithub` (pack-draft-github.ts): a creator asks at the Packs page whether their draft's file on GitHub changed (spec 0073)
 - `deletePackDraft` (pack-drafts.ts): a Pack Draft is deleted by its creator at the Packs page (spec 0073)
 - `packPublishing` (pack-draft-publish.ts): whether the Packs page offers a creator to publish (spec 0073); publishing needs a person in a browser
-- `checkPackFlows` (pack-draft-publish.ts): checks the flow files a creator chooses on the publish page, for the FlowList shown before the hand-over (spec 0142); stores nothing and no Access Key reaches a draft
 - `preparePackHandOver` (pack-draft-publish.ts): a creator publishes their draft in a browser, where the Marketplace asks for a code (spec 0073); no Access Key reaches a draft
 - `packWasPublished` (pack-draft-publish.ts): whether the publish window offers a creator the What's New field; no Access Key reaches a draft
 - `keepPackStatusKey` (pack-draft-publish.ts): keeps what the Marketplace's window answered in the creator's browser (spec 0073); no Access Key reaches a draft
@@ -326,7 +317,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `addMetricTags` (tags.ts): the Tags field on the Metric page adds one word; a program sends the whole set with `tags` on create and update (spec 0038)
 - `removeMetricTags` (tags.ts): the Tags field on the Metric page takes one word off; a program sends the whole set with `tags` (spec 0038)
 - `restoreMetricTags` (tags.ts): restoring a Metric's Version in the app puts its Tags back; a program has no Versions to restore
-- `removeViewDesign` (view-designs.ts): View Designs
 - `saveThemeLogo` (workspace-themes.ts): Themes
 - `duplicateTheme` (workspace-themes.ts): Themes
 - `addStandardTheme` (workspace-themes.ts): Themes
@@ -337,6 +327,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `restoreCells` (hierarchy-cells.ts): brings the cells back when a removed number is, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `sheetConnectState` (sheet-connect.ts): the steps of the "Connect your Google Sheet" and "Connect your Excel workbook" pages
+- `connectSheet` (sheet-connect.ts): the download of the "Connect your Google Sheet" and "Connect your Excel workbook" pages; it makes a Feed Key for the person in the app
 - `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `prepareGithub` (github-connect.ts): finishes the set-up, or allows a revoked repository again, pressed by an Owner or Admin on the "Connect your GitHub repository" page
@@ -804,7 +796,6 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `activityView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `workflowsView` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `metricExtras` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
-- `savedWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `dashboardWidgets` (page-data.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `createOperationsWorkspace` (page-data.ts): only the "Set up Ziffr operations" set-up calls it (the button and the server command); no API or MCP makes an Operations Workspace
 - `setUpOperations` (usage-set-up.ts): the Installation Admin's button that sets up Ziffr operations in their own Workspace; Installation administration, never a key

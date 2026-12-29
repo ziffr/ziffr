@@ -192,6 +192,7 @@ export function MarketplacePackCard({ listing: l, kit, line, heart, drawing, bec
       </p>
       <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{l.description ?? line ?? drawing?.line ?? l.summary}</p>
       {because && <p className="mt-0.5 truncate text-xs text-muted-foreground">Suggested: matches {because}</p>}
+      {l.flows?.length ? <p className="mt-0.5 truncate text-xs text-muted-foreground">n8n {l.flows.length === 1 ? "workflow" : "workflows"}: {l.flows.join(", ")}</p> : null}
       <KitTags tags={l.tags} className="mt-1.5" />
       {(price || installed || update) && (
         <div className="mt-1.5 flex flex-wrap items-center gap-2">

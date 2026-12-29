@@ -805,6 +805,21 @@ const templatePath = (family: TemplateFamily) => (family === "workflows" ? "/wor
 
 /** A View Design with its file. */
 export type ViewDesign = { id: number; name: string; file: Record<string, unknown> };
+/** What a deck is made from. */
+export type NewDeck =
+  | { from: "template"; template_id: number; name?: string; fills: string[][] }
+  | { from: "deck"; deck_id: number }
+  | { from: "snapshot"; snapshot_id: number; leave_out?: unknown }
+  | { from: "widget"; widget_id: number }
+  | { from: "dashboard"; dashboard_id: number; name?: string; leave_out?: unknown };
+/** One kind of change to a deck. */
+export type DeckPatch = { name?: string; theme_id?: number | null; font_set?: string | null; footer?: string | null; design?: unknown; emphasis?: unknown; slides?: Record<string, unknown>[]; add_widget_id?: number; add_snapshot_id?: number; confirm_reveal?: boolean };
+/** A deck as its change calls name it. */
+export type DeckDefinition = { id: number; design: unknown; emphasis: unknown; slides: { id: string; type: string; hidden: boolean; headline: string | null; answers: { question: string; text: string }[]; options: Record<string, unknown>; metrics: string[] }[] };
+/** What a saved analysis asks, as run_analysis takes it. */
+export type AnalysisQuestion = { method: string; slots: Record<string, string[]>; settings?: Record<string, unknown> };
+/** One of the key's creator's saved analyses. */
+export type SavedAnalysis = { id: number; name: string | null; view: string; method: string | null; slots: Record<string, string[]>; settings: Record<string, unknown>; metrics: string[] };
 
 /** The periods a Snapshot can be of. */
 export type SnapshotKind = "week" | "month" | "quarter" | "half" | "year";
@@ -1565,8 +1580,17 @@ export class Ziffr {
   };
 
   /** Decks (ticket #2732), all behind the scope decks:read: the decks Ziffr made that the key's creator may open, their
-   * slides' words and their PowerPoint or PDF file. Read only. */
+   * slides' words and their PowerPoint or PDF file (decks:read). Making and changing one needs decks:write,
+   * and also the scope that reads what is copied or answered. */
   readonly decks = {
+    /** Makes a deck from a dashboard, widget, Snapshot, deck or Deck Template; it belongs to the key's creator alone. */
+    create: async (input: NewDeck): Promise<{ id: number; url: string; notes?: unknown[] }> => (await this.request<{ id: number; url: string; notes?: unknown[] }>("POST", "/decks", undefined, input)).body,
+    /** The design and the slides as a change names them. */
+    definition: (id: number) => this.get<DeckDefinition>(`/decks/${id}/definition`),
+    /** One kind of change a call. A deck others see is refused to an assistant and needs shares:write from a program. */
+    change: async (id: number, change: DeckPatch): Promise<{ id: number }> => (await this.request<{ id: number }>("PATCH", `/decks/${id}`, undefined, change)).body,
+    /** Deletes a deck the key's creator owns. */
+    remove: async (id: number): Promise<{ id: number; removed: true }> => (await this.request<{ id: number; removed: true }>("DELETE", `/decks/${id}`)).body,
     /** One page of decks. */
     list: (options: PageOptions = {}) => this.get<Page<DeckSummary>>("/decks", options),
     /** Every deck, page by page. */
@@ -1577,6 +1601,23 @@ export class Ziffr {
      * the PDF service; elsewhere it is a ZiffrError 422, and a ZiffrError 429 while another PDF is being made.
      * The file holds what the key's creator may see and can be passed on. 20 a day for each person. */
     file: (id: number, format: DeckFormat) => this.get<DeckFile>(`/decks/${id}/file`, { format }),
+  };
+
+  /** The key's creator's own saved analyses (metrics:read to list, analyses:write to change). */
+  readonly savedAnalyses = {
+    all: async (): Promise<SavedAnalysis[]> => (await this.request<{ saved_analyses: SavedAnalysis[] }>("GET", "/saved-analyses")).body.saved_analyses,
+    save: async (input: AnalysisQuestion & { name: string }): Promise<{ id: number }> => (await this.request<{ id: number }>("POST", "/saved-analyses", undefined, input)).body,
+    change: async (id: number, input: Partial<AnalysisQuestion> & { name?: string }): Promise<{ id: number }> => (await this.request<{ id: number }>("PATCH", `/saved-analyses/${id}`, undefined, input)).body,
+    remove: async (id: number): Promise<{ id: number; removed: true }> => (await this.request<{ id: number; removed: true }>("DELETE", `/saved-analyses/${id}`)).body,
+  };
+
+  /** The Workspace's Analysis Recipes (dashboards:read to list, analyses:write to change; Owners and Admins). */
+  readonly analysisRecipes = {
+    all: async (): Promise<ViewDesign[]> => (await this.request<{ analysis_recipes: ViewDesign[] }>("GET", "/analysis-recipes")).body.analysis_recipes,
+    /** Adds a Recipe from a View Design file with an "analysis" block; a program's key changes the one with that name. */
+    save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/analysis-recipes", undefined, { file })).body,
+    /** Removes a Recipe. A program's own key only. */
+    remove: async (id: number): Promise<{ id: number; removed: true }> => (await this.request<{ id: number; removed: true }>("DELETE", `/analysis-recipes/${id}`)).body,
   };
 
   /** Mails of a deck (ticket #2934), behind decks:read and decks:send. A program prepares; a person sends in Ziffr, or,

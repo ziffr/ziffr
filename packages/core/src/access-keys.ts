@@ -53,6 +53,8 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   if (scopes.includes("metrics:write") && !can(actor, "create")) throw new Forbidden("Your role cannot create Metrics, so neither can a key of yours.");
   if (scopes.includes("metrics:edit") && !can(actor, "create")) throw new Forbidden("Your role cannot change Metrics, so neither can a key of yours.");
   if (scopes.includes("dashboards:write") && !can(actor, "create")) throw new Forbidden("Your role cannot build dashboards, so neither can a key of yours.");
+  if (scopes.includes("decks:write") && !can(actor, "create")) throw new Forbidden("Your role cannot make decks, so neither can a key of yours.");
+  if (scopes.includes("analyses:write") && !can(actor, "create")) throw new Forbidden("Your role cannot save analyses, so neither can a key of yours.");
   if (scopes.includes("shares:write") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("shares:propose") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");
   if (scopes.includes("view-links:write") && !can(actor, "share")) throw new Forbidden("Your role cannot share, so neither can a key of yours.");

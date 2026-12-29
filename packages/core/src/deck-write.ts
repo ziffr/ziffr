@@ -7,7 +7,7 @@ import { openRows } from "./sealed-columns";
 import { DECK_DESCRIPTION_LIMITS, type DeckDescription, type SlideDescription } from "@ziffr/pack/deck-description";
 import { assertRevealConfirmed } from "./reveal-consent";
 import { checkDescribedDeckTemplateFileValue } from "@ziffr/pack/described-deck-template";
-import { visibleDashboards, visibleMetricIds } from "./access";
+import { visibleDashboards, visibleToActor } from "./access";
 import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
@@ -21,7 +21,7 @@ import { snapshotSlides } from "./deck-snapshots";
 import { importSeedOf } from "./deck-templates";
 import { NOT_A_MADE_DECK } from "./deck-read";
 import { describeFromTemplate, NoSlide, type DeckMakingNote } from "./deck-template-slides";
-import { deckName, deckRole, setDeckFontSet, setDeckTheme } from "./decks";
+import { deckName, deckRole, keyWrote, setDeckFontSet, setDeckTheme } from "./decks";
 import { refuseInDemo } from "./demo";
 import { refuseSeeded } from "./demo-seeded-rows";
 import { chargeVisitorDeckGrowth } from "./demo-visitor-deck";
@@ -63,7 +63,7 @@ class NothingInTemplate extends NoSlide {
 }
 
 /** A made deck the actor may change: its description, and which of its slides they are sent. */
-async function writableDeck(actor: Actor, id: number) {
+export async function writableDeck(actor: Actor, id: number) {
   if (!Number.isSafeInteger(id)) throw new Forbidden();
   const role = await deckRole(actor, id);
   if (role !== "owner" && role !== "editor") throw new Forbidden();
@@ -72,14 +72,14 @@ async function writableDeck(actor: Actor, id: number) {
   const { data } = await db().from("decks").select("document, made").eq("id", id).eq("workspace_id", actor.workspaceId).maybeSingle();
   const description = describedDeck(data?.document, data?.made);
   if (!description) throw new Refused(NOT_A_MADE_DECK);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const seen = await visibleToActor(actor, await getMetrics(actor.workspaceId));
   // A Snapshot Part lists no Metric: whether they are sent it, and all of it, is asked of its Snapshot.
   const parts = await readKeptSlides(actor, description.slides);
   return { description, sees: (slide: SlideDescription) => (slide.type === "snapshot" ? parts.has(slide.id) && !partIsCut(parts.get(slide.id)) : slide.metrics.every((m) => seen.has(m))) };
 }
 
 /** Stores a changed description as a Version. In a demo visit what it grows by counts against the visit's writes. */
-async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number) {
+async function store(actor: Actor, id: number, before: DeckDescription, after: DeckDescription, message?: string, confirmReveal?: boolean, expectedCount?: number, seen?: string) {
   // Slides that draw a Metric the deck did not draw before are shown to everyone the deck is shared with: asked first (#2949).
   const had = new Set(before.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await assertRevealConfirmed(actor, { type: "deck", id }, after.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)).filter((m) => !had.has(m)), confirmReveal, expectedCount);
@@ -97,17 +97,21 @@ async function store(actor: Actor, id: number, before: DeckDescription, after: D
   // At most 20 offered Metrics: a Deck saved over it before may still change, but not gain one (spec 0100 decision 6).
   await assertDeckOfferedCap(actor.workspaceId, after, before);
   await ensureBaseline("deck", id, actor.personId);
-  await db().from("decks").update({ document: after, updated_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  const write = (more: { written_by_key?: false }) => db().from("decks").update({ document: after, updated_at: new Date().toISOString(), ...keyWrote(actor), ...more }).eq("id", id).eq("workspace_id", actor.workspaceId);
+  // The person's save takes the key mark off only where the deck is still the one their page showed, in the same update.
+  const cleared = seen && !actor.viaKey && !actor.key ? (await write({ written_by_key: false }).eq("updated_at", seen).select("id")).data?.length : 0;
+  if (!cleared) await write({});
   await recordVersion("deck", id, actor.personId, { message });
 }
 
 /** Saves a form's change to a made deck: design, show or hide, own headlines and answers. Only slides whose every
- * Metric the actor sees are changed. `change` comes from a browser and is checked whole before anything is written. */
-export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange, opts: { confirmReveal?: boolean } = {}): Promise<void> {
+ * Metric the actor sees are changed. `change` comes from a browser and is checked whole before anything is written.
+ * `seen` is the revision the person's page showed: only a save on it takes the key mark off. */
+export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange, opts: { confirmReveal?: boolean; seen?: string } = {}): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   const words = (text: string) => String(visitorOptionalText(actor, text, "message"));
   const next = changedDescription(description, change, { sees, words, today: await workspaceToday(actor.workspaceId) });
-  await store(actor, id, description, next, undefined, opts.confirmReveal);
+  await store(actor, id, description, next, undefined, opts.confirmReveal, undefined, opts.seen);
 }
 
 /** Clear answers: empties the answers on the slides the actor is sent, for the next meeting. The message gives the
@@ -146,6 +150,7 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   try {
     // An Offered Metric counts for a member who reads it now (spec 0088 D5): the deck reads it live, and keeps nothing of it.
     await assertSeesForCopy(actor, ids);
+    await assertProgramSees(actor, ids);
   } catch (err) {
     if (err instanceof Forbidden) throw new Refused(err.message === COPY_REFUSED ? COPY_REFUSED : "This dashboard shows a Metric you cannot see, so no slides are made from it.");
     throw err;
@@ -155,6 +160,13 @@ export async function makeDeckFromDashboard(actor: Actor, dashboardId: number, o
   // A typed name goes through the demo's text rules; the dashboard's was checked when it was written.
   const name = opts.name === undefined ? deckName(actor, dashboard.name, true) : deckName(actor, opts.name);
   return insertMadeDeck(actor, name, document);
+}
+
+/** A key or an assistant gets no slide of a Metric a program may not read, whatever its creator sees. */
+async function assertProgramSees(actor: Actor, ids: number[]): Promise<void> {
+  if (!actor.viaKey) return;
+  const seen = await visibleToActor(actor, await getMetrics(actor.workspaceId));
+  if (!ids.every((m) => seen.has(m))) throw new Forbidden();
 }
 
 /** A Widget as the one slide it adds. The actor opens the Widget (specFrom) and sees every Metric it draws; a Widget of
@@ -167,6 +179,7 @@ async function slideFromWidget(actor: Actor, widgetId: number, slideId: string) 
   const ids = widgetMetricIds(widget.metric_ids ?? [], widget.settings);
   // Checked again on the list as it is stored: a Share of the deck opens exactly these.
   await assertSeesMetrics(actor, ids);
+  await assertProgramSees(actor, ids);
   return { title: spec.title, slide: widgetSlide({ template: widget.template, title: spec.title }, ids, slideId) };
 }
 
@@ -260,7 +273,7 @@ async function insertMadeDeck(actor: Actor, name: string, document: DeckDescript
   await assertNoRatingOnWidget(actor.workspaceId, document.slides.flatMap((x) => (x.type === "snapshot" ? [] : x.metrics)));
   await chargeVisitorDeckGrowth(actor, document, null);
   await assertDeckOfferedCap(actor.workspaceId, document);
-  const { data, error } = await db().from("decks").insert({ name, document, made: true, owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
+  const { data, error } = await db().from("decks").insert({ name, document, made: true, written_by_key: Boolean(actor.viaKey), owner_id: actor.personId, workspace_id: actor.workspaceId }).select("id").single();
   if (error || !data) throw new Error("The deck could not be created.");
   return data.id;
 }
@@ -277,7 +290,7 @@ export async function makeDeckAgain(actor: Actor, deckId: number): Promise<numbe
   if (!data || describedDeck(data.document, data.made) !== undefined) throw new Forbidden();
   const waiting = importSeedOf(data.document);
   const named = waiting ? waiting.fills.flat() : allDeckMetricIds(data.document, false);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, await getMetrics(actor.workspaceId));
+  const seen = await visibleToActor(actor, await getMetrics(actor.workspaceId));
   const rated = new Set(await ratingIdsAmong(actor.workspaceId, named));
   const ids = [...new Set(named)].filter((m) => seen.has(m) && !rated.has(m));
   if (!ids.length) throw new Refused(NOTHING_TO_MAKE);
@@ -309,10 +322,12 @@ export async function makeDeckFromTemplate(actor: Actor, input: { template: numb
   const fills = Array.isArray(input.fills) ? input.fills.slice(0, slots.length).map((f) => (Array.isArray(f) ? [...new Set(f.map(Number).filter(Number.isSafeInteger))].slice(0, 50) : [])) : [];
   if (fills.length !== slots.length || !fillsComplete(slots, fills)) throw new Forbidden();
   const metrics = await getMetrics(actor.workspaceId);
-  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  const seen = await visibleToActor(actor, metrics);
   // An Offered Metric may fill a Slot only where every slide that reads the Slot can draw one (spec 0100 decision 4): refused in words that name nothing.
   const others = [...new Set(fills.flat())].filter((m) => !seen.has(m));
   // The visibility check comes first (a Metric they may not see is the same Forbidden as ever); only then the slide-type refusal.
+  // A key or an assistant fills with no offered number: the same Forbidden as for any Metric it may not read.
+  if (others.length && actor.viaKey) throw new Forbidden();
   const offered = others.length ? await offeredFillSources(actor, others) : [];
   if (others.length && fills.some((f, i) => slotsRefusingOffered(file ? file.value : null, slots.length)[i] && f.some((m) => others.includes(m)))) throw new Refused(DECK_OFFERED_REFUSED);
   const sees = (m: number) => seen.has(m) || offered.some((o) => o.id === m);

@@ -1,6 +1,7 @@
 // Publishing a Pack Draft against the database and the stand-in Marketplace (spec 0073, ticket 9; GLOSSARY: Hand-over,
 // Status Key): the file goes as the contract says, the Status Key stays sealed on the server, live, held and refused
 // each show on the draft, and nothing is anyone's but the creator's.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { packSha256 } from "@ziffr/pack/marketplace";
@@ -9,11 +10,15 @@ import { handOverFields } from "@ziffr/pack/marketplace-publish";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { marketplaceTransport } from "./marketplace";
+import { createFeed } from "./feeds";
+import { addPackDraftFeed, packDraftFeeds } from "./pack-draft-feed";
+import { addPackDraftFlows, confirmPackDraftValues, packDraftFlows, removePackDraftFlow } from "./pack-draft-flows";
 import { savePackDraftMadeFor } from "./pack-draft-made-for";
-import { checkPackFlows, keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
+import { keepPackStatusKey, packPublishing, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "./pack-draft-publish";
 import { PACK_DRAFT_NO_AUTHOR, PACK_DRAFT_SUMMARY } from "./pack-draft-items";
 import { readPackDraftClassification, savePackDraftClassification } from "./pack-draft-classification";
 import { createPackDraft, listPackDrafts, readPackDraft, replacePackDraft } from "./pack-drafts";
+import { keepPublishing, readPublishing } from "./pack-draft-record";
 import { PracticeRefused } from "./practice";
 import { workspace } from "./test/db-fixtures";
 import { marketplaceStandIn } from "./test/marketplace-stand-in";
@@ -104,30 +109,79 @@ describe("publishing a Pack Draft", () => {
     expect(JSON.stringify(events)).not.toContain(answer.statusKey);
   });
 
-  it("hands over the attached flows with the file that lists them, for the creator alone", async () => {
+  it("hands over the kept flows with the file that lists them, for the creator alone", async () => {
     const actor = await member();
     const { id } = await createPackDraft(actor, sales);
     await look(actor, id);
-    const flow = { name: "Weekly figures", nodes: [{ name: "Read", type: "n8n-nodes-base.httpRequest", parameters: { url: "https://api.example.com/deals" } }], connections: {}, pinData: {} };
-    const flows = { "weekly.json": JSON.stringify({ ...flow, pinData: undefined }) };
+    // As n8n exports it, with what no Starter Kit may hold and a value of the author's own.
+    const raw = {
+      name: "Weekly figures", pinData: { Read: [{ json: { a: 1 } }] }, meta: { instanceId: "abc" }, versionId: "v", connections: {},
+      nodes: [
+        { id: "1", name: "Read", type: "n8n-nodes-base.httpRequest", credentials: { httpBasicAuth: { id: "1", name: "mine" } }, parameters: { url: "https://api.example.com/deals" } },
+        { id: "2", name: "Number", type: "n8n-nodes-base.set", parameters: { assignments: { assignments: [{ id: "a", name: "value", type: "number", value: "17" }] } } },
+      ],
+    };
+    const flows = { "weekly.json": JSON.stringify(raw) };
 
-    expect(await checkPackFlows(actor, id, flows)).toMatchObject([{ file: "weekly.json", hosts: ["api.example.com"] }]);
-    await expect(checkPackFlows(await member(), id, flows)).rejects.toThrow();
-    // A flow that fails the kit check is neither shown nor sent.
-    const bad = { "weekly.json": JSON.stringify({ ...flow, nodes: [{ ...flow.nodes[0], credentials: { httpBasicAuth: { id: "1" } } }] }) };
-    await expect(checkPackFlows(actor, id, bad)).rejects.toThrow(Refused);
-    await expect(preparePackHandOver(actor, id, undefined, bad)).rejects.toThrow(Refused);
-    await expect(preparePackHandOver(actor, id, undefined, "weekly.json")).rejects.toThrow(Refused);
+    const [added] = await addPackDraftFlows(actor, id, flows);
+    expect(added.removed.length).toBeGreaterThan(0);
+    await expect(addPackDraftFlows(await member(), id, flows)).rejects.toThrow();
+    await expect(addPackDraftFlows(actor, id, "weekly.json")).rejects.toThrow(Refused);
 
-    const prepared = await preparePackHandOver(actor, id, undefined, flows);
+    // The author's own value blocks the Hand-over until it is replaced or confirmed.
+    const { values, confirmed, fingerprint } = await packDraftFlows(actor, id);
+    const number = values.find((v) => v.node === "Number" && v.field === "value")!;
+    expect(number.value).toBe("17");
+    expect(values.map((v) => v.value)).toEqual(expect.arrayContaining(["Weekly figures", "Read", "https://api.example.com/deals"]));
+    expect(confirmed).toBe(false);
+    // The flows are sealed in their own column.
+    const { data: row } = await db().from("pack_drafts").select("flows").eq("id", id).single();
+    expect(row!.flows).toBeTruthy();
+    expect(row!.flows).not.toContain("api.example.com");
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
+    await expect(confirmPackDraftValues(actor, id, {}, "stale")).rejects.toThrow("changed since");
+    await expect(confirmPackDraftValues(actor, id, { "a.json#nowhere": "0" }, fingerprint)).rejects.toThrow("not in your automations");
+    await confirmPackDraftValues(actor, id, { [number.id]: "0" }, fingerprint);
+    expect((await packDraftFlows(actor, id)).confirmed).toBe(true);
+    // A draft an earlier release kept and confirmed: cleaned again before it is listed, and to be confirmed again.
+    const old = JSON.stringify(raw);
+    const oldMark = createHash("sha256").update(JSON.stringify([["weekly.json", old]])).digest("hex");
+    const { publishing: now } = await readPublishing(actor, id);
+    await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, flows: [{ file: "weekly.json", text: old }], flowsConfirmed: oldMark } }));
+    const again = await packDraftFlows(actor, id);
+    expect(again.confirmed).toBe(false);
+    expect(again.values.map((v) => v.value)).not.toContain("mine");
+    await expect(preparePackHandOver(actor, id)).rejects.toThrow(Refused);
+    await keepPublishing(actor, id, (was) => ({ ...was, publishing: now }));
+
+    const prepared = await preparePackHandOver(actor, id);
     const file = JSON.parse(prepared.file);
     expect(file).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: flowRef(prepared.flows[0]).sha256 }] });
+    expect(prepared.flows[0].text).not.toMatch(/"17"|credentials|instanceId|pinData/);
     const fields = handOverFields(prepared.file, SITE, prepared.nonce, prepared.flows);
     if (!fields.ok) throw new Error(fields.problems[0].message);
     expect(market.handOver(new URLSearchParams(fields.value).toString(), SITE).ok).toBe(true);
-    // The draft keeps none of them: the next version says again which go.
+
+    // They stay with the draft for the next version, until removed.
+    expect((await preparePackHandOver(actor, id)).flows).toHaveLength(1);
+    await removePackDraftFlow(actor, id, "weekly.json");
     expect((await preparePackHandOver(actor, id)).flows).toEqual([]);
-    expect(JSON.parse((await preparePackHandOver(actor, id)).file).flows).toBeUndefined();
+  });
+
+  it("takes a Feed with its template, for Owners and Admins only", async () => {
+    const owner = w.actor(await w.person("owner"), "owner");
+    const { id } = await createPackDraft(owner, sales);
+    const feed = await createFeed(owner, "Zz private feed");
+    const metric = await w.metric(owner.personId, { name: "Deals won" });
+    await w.token(metric.id, feed.id);
+
+    expect(await packDraftFeeds(await member(), (await createPackDraft(await member(), sales)).id).catch(() => [])).toEqual([]);
+    expect(await packDraftFeeds(owner, id)).toMatchObject([{ id: feed.id, name: "Zz private feed", metrics: [{ name: "Deals won" }] }]);
+    await expect(addPackDraftFeed(owner, id, feed.id, "nonsense")).rejects.toThrow(Refused);
+    expect(await addPackDraftFeed(owner, id, feed.id, "hubspot")).toEqual({ metrics: ["Deals won"] });
+    const doc = JSON.parse((await readPackDraft(owner, id)).document);
+    expect(doc.feeds).toContainEqual({ template: "hubspot", fills: [expect.any(String)] });
+    expect((await readPackDraft(owner, id)).document).not.toContain("Zz private feed");
   });
 
   it("shows what the Marketplace refused", async () => {
