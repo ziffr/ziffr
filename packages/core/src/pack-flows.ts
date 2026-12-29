@@ -1,0 +1,27 @@
+// The automation flows of a Starter Kit installed from the Marketplace (spec 0142, #3823; GLOSSARY: Starter Kit,
+// Marketplace): accepted with the install and kept for the Workspace, to read and download later.
+// Security: the flows come from outside. They were held to the signed file's hashes and the kit checks before this, and
+// every read and write is held to the acting Workspace. Ziffr runs none of them and gives none a credential.
+import { Forbidden, type Actor } from "./actor";
+import { db } from "./db";
+import { assertManages } from "./packs";
+import { checkSolutionOrPack } from "./pack";
+import type { StoredFlow } from "./kit-flow-files";
+
+/** Refuses an install or update that brings flows unless the person said yes to them, as when a Kit Offer is accepted. */
+export function assertFlowsAccepted(flows: StoredFlow[], accepted: unknown): void {
+  if (flows.length && accepted !== true) throw new Forbidden("This Starter Kit brings flows. Look at them and confirm them to add it.");
+}
+
+/** Keeps the accepted flows of the Starter Kit in `file` for the actor's Workspace, or forgets the earlier ones when the
+ * version brings none. */
+export async function keepPackFlows(actor: Actor, file: string, flows: StoredFlow[], installId: number | null): Promise<void> {
+  assertManages(actor);
+  const res = checkSolutionOrPack(file);
+  if (!res.ok) return;
+  const { id, name, version } = res.pack;
+  const done = flows.length
+    ? await db().from("pack_flows").upsert({ workspace_id: actor.workspaceId, pack_id: id, install_id: installId, name, version, flows, added_at: new Date().toISOString() }, { onConflict: "workspace_id,pack_id" })
+    : await db().from("pack_flows").delete().eq("workspace_id", actor.workspaceId).eq("pack_id", id);
+  if (done.error) throw new Error("The Starter Kit is added, but its flows could not be kept. Add it again to get them.");
+}

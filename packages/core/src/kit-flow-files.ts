@@ -44,7 +44,12 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
       throw new Error("A flow cannot be read for its report.");
     }
   }
-  const stored = await Promise.all(files.sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
+  return storedFlows(files);
+}
+
+/** Checked flows (name and text) as they are kept: what would be installed, hashed, and held to the limits. */
+export async function storedFlows(files: (readonly [string, string])[]): Promise<StoredFlow[]> {
+  const stored = await Promise.all([...files].sort(([a], [b]) => a.localeCompare(b)).map(async ([file, sent]) => {
     // Kept as what would be installed, never as sent: fields that are left out of an install are left out of the download too.
     const kept = flowPayload(JSON.parse(sent), file);
     return { file, text: JSON.stringify(kept), hash: await flowHash(kept, file) };
@@ -56,8 +61,17 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
   return stored;
 }
 
+// The host of this Installation's own address, so that a self-hosted Ziffr is named as Ziffr in a report.
+function ownHosts(): string[] {
+  try {
+    return [new URL(process.env.ZIFFR_SITE_URL ?? "").hostname];
+  } catch {
+    return [];
+  }
+}
+
 /** What a person is shown of kept flows. */
 export const shownFlows = (flows: StoredFlow[] | null): ShownFlow[] => (flows ?? []).map((f) => {
   const flow: unknown = JSON.parse(f.text);
-  return { file: f.file, ...flowSummary(flow, f.file), report: flowReport(flow, f.file) };
+  return { file: f.file, ...flowSummary(flow, f.file), report: flowReport(flow, f.file, { ziffr: ownHosts() }) };
 });

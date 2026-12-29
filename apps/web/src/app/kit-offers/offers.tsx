@@ -14,7 +14,7 @@ import { useOpenPackPreview } from "@/app/settings/starter-kits/preview-view";
 import { Button } from "@/components/ui/button";
 import { unwrap } from "@/lib/action-error";
 import { acceptOffer, declineOffer, previewOffer } from "./actions";
-import { FlowList, type Flow } from "./flow-list";
+import { ComingFlows, type Flow } from "./flow-list";
 import { useRun } from "./use-run";
 
 type Offer = { id: string; name: string; version: string; from: string; offered: string; flows: Flow[] };
@@ -33,7 +33,7 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
     if (found.kind === "solution") return setSolution({ offer, preview: found.preview });
     openPreview({
       preview: found.preview, viewer, numberStyle,
-      offer: { from: offer.from, with: <OfferFlows flows={offer.flows} /> },
+      offer: { from: offer.from, with: <ComingFlows accepting="Accepting the offer" flows={offer.flows} /> },
       install: async (confirmed) => {
         const { installId } = unwrap(await acceptOffer(offer.id, { ...confirmed, flows: offer.flows.length > 0 }));
         added({ id: installId!, looksLeftOut: [] }, found.preview);
@@ -54,13 +54,13 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
               <Button className="max-sm:h-11" disabled={pending} onClick={() => look(o)} aria-label={`Look at ${o.name}`}>Look at it</Button>
             </div>
             {o.flows.length > 0 && (
-              <div className="w-full"><OfferFlows flows={o.flows} /></div>
+              <div className="w-full"><ComingFlows accepting="Accepting the offer" flows={o.flows} /></div>
             )}
           </li>
         ))}
       </ul>
       {solution && (
-        <SolutionDialog preview={solution.preview} from={solution.offer.from} above={<OfferFlows flows={solution.offer.flows} />} onClose={() => setSolution(null)} onInstall={async (choices) => {
+        <SolutionDialog preview={solution.preview} from={solution.offer.from} above={<ComingFlows accepting="Accepting the offer" flows={solution.offer.flows} />} onClose={() => setSolution(null)} onInstall={async (choices) => {
           unwrap(await acceptOffer(solution.offer.id, { ...choices, flows: solution.offer.flows.length > 0 }));
           toast.success(`${solution.preview.workspaces.length} Workspaces created`);
           setSolution(null);
@@ -68,20 +68,9 @@ export function Offers({ offers, viewer, numberStyle }: { offers: Offer[]; viewe
         }} />
       )}
       {update && (
-        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned above={<OfferFlows flows={update.offer.flows} />} pending={pending} onClose={() => setUpdate(null)}
+        <UpdateDialog plan={update.plan} name={update.offer.name} from={`Offered by ${update.offer.from}.`} unsigned above={<ComingFlows accepting="Accepting the offer" flows={update.offer.flows} />} pending={pending} onClose={() => setUpdate(null)}
           onUpdate={(confirmed) => run(() => acceptOffer(update.offer.id, { ...confirmed, flows: update.offer.flows.length > 0 }), `${update.offer.name} updated`, () => { setUpdate(null); router.refresh(); })} />
       )}
     </>
-  );
-}
-
-// What accepting also accepts: shown in the list and again beside the button that accepts.
-function OfferFlows({ flows }: { flows: Flow[] }) {
-  if (!flows.length) return null;
-  return (
-    <div className="space-y-1.5 break-words text-sm">
-      <p className="text-muted-foreground">Comes with {flows.length === 1 ? "one flow" : `${flows.length} flows`} for n8n. Accepting the offer accepts {flows.length === 1 ? "it" : "them"}. A flow is installed switched off.</p>
-      <FlowList flows={flows} />
-    </div>
   );
 }

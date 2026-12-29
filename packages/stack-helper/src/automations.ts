@@ -147,6 +147,12 @@ function overwriteQuestions(to: string, live: LiveWorkflow, p: Plan, written: st
 
 /** Creates the automation on the target, switched off, or overwrites the one made before (export or template file). */
 export async function applyAutomation(ctx: Context, to: string, file: string): Promise<Answer> {
+  const { incoming } = readAutomation(ctx, file);
+  return { ...(await applyRead(ctx, to, file)), report: flowReportLines(flowReport(incoming, basename(file))) };
+}
+
+/** The writing itself; `applyAutomation` adds the fixed-rule report of the file to its answer. */
+async function applyRead(ctx: Context, to: string, file: string): Promise<Answer> {
   const api = stack(ctx, to);
   const { key, incoming } = readAutomation(ctx, file);
   const links = readLinks(ctx.settings.folder, to);

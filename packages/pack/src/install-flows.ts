@@ -3,6 +3,7 @@
 // Security: the n8n key stays in this job (a GitHub Environment secret) and is never sent to Ziffr. Only flows whose hash
 // was accepted in Ziffr are installed. A workflow somebody changed or switched on is left alone. No key and no answer's
 // text is ever printed, and redirects are refused so that a key cannot be sent elsewhere.
+import { flowReport, flowReportLines } from "./flow-report.js";
 import { canonical, flowHash, flowPayload, installedHash, nodeHosts, type FlowPayload } from "./flow-facts.js";
 import { checkKit } from "./kit-check.js";
 import { readKitFolder } from "./kit-folder.js";
@@ -160,6 +161,8 @@ export async function installFlows(args: string[], env: Record<string, string | 
         }
       }
       out.push(`${printedFile(file)}: ${WORDS[result]}`);
+      // The fixed-rule report of what was installed (spec 0142): the person reads it before switching the flow on.
+      if (result === "installed" || result === "updated") out.push(...flowReportLines(flowReport(local, file, { ziffr: [new URL(ziffr).hostname] })).map((line) => `  ${line}`));
       for (const node of signInAgain) out.push(`${printedFile(file)}: add the sign-in of “${printedMessage(node)}” again: the node has changed, or its address is decided when it runs.`);
       // A skipped flow keeps the hash of what was installed, so that it stays recognised as changed.
       const skipped = result === "changed" || result === "switched_on";

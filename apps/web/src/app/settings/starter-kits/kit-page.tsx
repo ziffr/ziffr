@@ -2,6 +2,7 @@
 // What a Marketplace Starter Kit's page does (spec 0143; GLOSSARY: Starter Kit, Favourite Starter Kit): adds it, marks
 // it a Favourite, and shows what the Workspace already has of it with the same actions as under Installed. The browser
 // only names the kit and its version; the core checks who installs and every confirmation again.
+import { ComingFlows, type Flow } from "@/app/kit-offers/flow-list";
 import { TrailName } from "@/components/page-trail";
 import { cn } from "@/lib/utils";
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
@@ -38,9 +39,11 @@ type Props = {
   viewer: string; numberStyle: NumberStyle; practice: boolean;
   /** Whether it is the viewer's Favourite; null where they may have none. */
   favourite: boolean | null;
+  /** The automation flows of the signed file, each with its report. */
+  flows?: Flow[];
 };
 
-export function KitPage({ listing, read, partner, fromPartner, terms, page, installs, viewer, numberStyle, practice, favourite }: Props) {
+export function KitPage({ listing, read, partner, fromPartner, terms, page, installs, viewer, numberStyle, practice, favourite, flows }: Props) {
   const router = useRouter();
   const added = useAfterInstall();
   const [on, setOn] = useState(favourite === true);
@@ -65,13 +68,13 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
   if (preview) return (
     <>
     <TrailName name={listing.name} />
-    <MarketplacePackView preview={preview} listing={listing} installed={installed} viewer={viewer} numberStyle={numberStyle} partner={partner} fromPartner={fromPartner} terms={terms} page={page} heart={heart} have={have}
+    <MarketplacePackView preview={preview} flows={flows} listing={listing} installed={installed} viewer={viewer} numberStyle={numberStyle} partner={partner} fromPartner={fromPartner} terms={terms} page={page} heart={heart} have={have}
       onTag={(tag) => router.push(`/settings/starter-kits?tag=${encodeURIComponent(tag)}`)}
-      install={async ({ assistantTexts, shareContact, terms }) => {
+      install={async ({ assistantTexts, shareContact, terms, flows: accepted }) => {
         // A kit that sets something up is installed by the guided set-up, at "Set it up", which is where the person
         // confirms what it asks. The preview has been seen here, so the flow opens at its first question.
         if (setsUp(preview.items.map((i) => i.kind))) return window.location.assign(fromPath(marketplaceSetUpPath(listing.id, listing.version), "preview"));
-        added(unwrap(await installFromTheMarketplace(listing.id, listing.version, { assistantTexts, shareContact, terms })), preview);
+        added(unwrap(await installFromTheMarketplace(listing.id, listing.version, { assistantTexts, shareContact, terms, flows: accepted })), preview);
       }} />
     </>
   );
@@ -92,9 +95,9 @@ export function KitPage({ listing, read, partner, fromPartner, terms, page, inst
       {solution && choosing && (
         <SolutionDialog preview={solution} onClose={() => setChoosing(false)}
           waiting={Boolean(partner && solution.terms) && !share}
-          above={partner ? <PartnerContact partner={partner} required={Boolean(solution.terms)} checked={share} onChange={setShare} /> : undefined}
+          above={<>{partner && <PartnerContact partner={partner} required={Boolean(solution.terms)} checked={share} onChange={setShare} />}<ComingFlows flows={flows} /></>}
           onInstall={async (choices) => {
-            const made = unwrap(await installSolutionFromTheMarketplace(listing.id, listing.version, { ...choices, shareContact: share ? partner : undefined }));
+            const made = unwrap(await installSolutionFromTheMarketplace(listing.id, listing.version, { ...choices, shareContact: share ? partner : undefined, flows: Boolean(flows?.length) }));
             toast.success(`${made.workspaces.length} Workspaces created`, { description: made.workspaces.map((w) => w.name).join(", ") });
             setChoosing(false);
             router.refresh();

@@ -6,6 +6,7 @@
 // runs the same screens and writes nothing: it takes no step, keeps no answer and leaves the page's address and history
 // alone. Someone who saw the preview on the way (`?from=`) starts at the first question; from First Steps the ways back
 // and on lead there. `from` only picks among fixed screens. It decides nothing: the server checks every answer again.
+import { ComingFlows } from "@/app/kit-offers/flow-list";
 import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
@@ -251,6 +252,8 @@ function Flow({ data, actions, keep, tryOut }: Props) {
       case "source": return <SourceScreen step={step} {...shared} templates={data.templates} />;
       case "check":
         return (
+          <>
+          {options.pack.installId === null && <ComingFlows flows={options.flows} accepting="Setting it up" />}
           <CheckScreen
             steps={steps} answers={answers} onChange={change} plan={plan} failed={failed} declarations={declarations} clock={clock} room={room} blocked={options.blocked}
             asksAtOnce={options.asksAtOnce && Boolean(actions.askNow) && !tryOut} test={test} onTest={setTest}
@@ -263,9 +266,10 @@ function Flow({ data, actions, keep, tryOut }: Props) {
               setAskOnDone(options.asksAtOnce && actions.askNow && !tryOut && plan!.asked.some((a) => a.person !== "me") ? { test } : null);
               // Which Marketplace file was looked at goes along: the server installs that one or none.
               const looked = lookedAt ? { confirmed: { ...choices.confirmed, fileMark: lookedAt } } : {};
-              setSent({ ...choices, shares: tickedShares(plan!.shares, answers), ...looked });
+              setSent({ ...choices, shares: tickedShares(plan!.shares, answers), ...looked, ...(options.flows?.length ? { confirmed: { ...choices.confirmed, ...looked.confirmed, flows: true } } : {}) });
             }}
           />
+          </>
         );
     }
   }

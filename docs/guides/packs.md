@@ -743,6 +743,10 @@ For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads fro
 
 It returns `needsPerson`, true as soon as anything is flagged. It never calls a flow safe: fixed rules cannot show what a service does with what it gets. `check-kit`, the stack helper's `kit` command and the Kit offers screen show it.
 
+#### Flows in the Marketplace (`ziffr.pack/9`)
+
+A kit of format `ziffr.pack/9` lists each flow as `{ "file": "weekly.json", "sha256": "…" }` in `pack.json`, so the signature of the file covers the flows. It needs `"ziffr": ">=0.59"`; an older Ziffr refuses it. The flow files travel beside `pack.json` to the Marketplace and back. Whoever adds such a kit reads the report of each flow first, and nothing gets credentials.
+
 #### Your own Ziffr address stays out
 
 A flow is installed beside someone else's Ziffr. `check-kit` refuses a flow that calls Ziffr's API (`/api/v1/…`) on a written address other than ziffr.net, also when that address sits in a `ziffrUrl` value of the Settings node: use the Settings value, left as `<ziffrUrl>`, which whoever installs fills in. The stack helper's `kit` command does this for the addresses in its own settings: it replaces them with `<ziffrUrl>` wherever they are written and lists the node under `toFill`.

@@ -8,6 +8,7 @@
 // the sentence (where a moderator edited it), the pictures, the counts, the tags and "New creator" come from the listing, which is not signed. All of it is shown as text or drawn by Ziffr's
 // own renderer. The button only asks: the core checks the file, who installs and every confirmation again. A kit that
 // sets something up is confirmed once, in the guided set-up that installs it, so this page asks it for no tick.
+import { ComingFlows, type Flow } from "@/app/kit-offers/flow-list";
 import { PICTURE_GROUND } from "@/app/settings/starter-kits/pack-logo";
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -53,7 +54,9 @@ type ViewProps = {
   preview: PackPreview; listing: MarketplaceListing; installed: boolean; viewer: string; numberStyle: NumberStyle;
   /** The button: installs the Pack and says so, or goes on to the guided set-up, which installs it. Throws when that
    * fails, and the page then stays open. */
-  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact?: string; terms?: string }) => Promise<void>;
+  install: (confirmed: { unsigned: boolean; assistantTexts: boolean; shareContact?: string; terms?: string; flows?: boolean }) => Promise<void>;
+  /** The automation flows of the signed file, each with its report. */
+  flows?: Flow[];
   /** The price and trial of the signed file. */
   terms?: ShownTerms;
   /** The partner who published it, when the person may send them their name and address. */
@@ -71,7 +74,7 @@ type ViewProps = {
 };
 
 /** A Marketplace Starter Kit's page, before and after it is added. */
-export function MarketplacePackView({ preview, listing, installed, viewer, numberStyle, install, partner, fromPartner, terms, onTag, heart, have, page }: ViewProps) {
+export function MarketplacePackView({ preview, flows, listing, installed, viewer, numberStyle, install, partner, fromPartner, terms, onTag, heart, have, page }: ViewProps) {
   const [tab, setTab] = useState("overview");
   const [okUnsigned, setOkUnsigned] = useState(false);
   const [okAssistant, setOkAssistant] = useState(false);
@@ -97,7 +100,7 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
   const ready = !preview.blocked && (!asks || ((okUnsigned || !preview.unsigned) && (okAssistant || !preview.assistantTexts.length))) && (guided || !(partner && terms) || share);
   const press = () => start(async () => {
     try {
-      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share ? partner : undefined, terms: terms && okTerms ? terms.mark : undefined });
+      await install({ unsigned: okUnsigned, assistantTexts: okAssistant, shareContact: share ? partner : undefined, terms: terms && okTerms ? terms.mark : undefined, flows: Boolean(flows?.length) });
     } catch (e) {
       toast.error("Not added", { description: shown(e) });
     }
@@ -139,6 +142,8 @@ export function MarketplacePackView({ preview, listing, installed, viewer, numbe
             <ul className="mt-1 space-y-1 text-xs">{preview.assistantTexts.map((t) => <li key={t.path}><code>{t.path}</code>: &ldquo;{t.text}&rdquo;</li>)}</ul>
           </div>
         )}
+        {/* The guided set-up shows the flows again at "Set it up". */}
+        {!installed && !preview.blocked && <ComingFlows flows={flows} />}
         {preview.blocked ? <p role="alert" className="font-medium">{preview.blocked}</p> : !installed && asks && (
           <div className="space-y-2">
             {preview.unsigned && <label className="flex min-h-11 items-center gap-2"><NativeCheckbox checked={okUnsigned} onChange={(e) => setOkUnsigned(e.target.checked)} /> I add a file the Marketplace did not check.</label>}

@@ -171,27 +171,27 @@ export async function readKitComments(packId: string, page: number) {
 }
 
 /** Installs a Pack from the Marketplace, its signature checked. */
-export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string }) {
+export async function installFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: boolean }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
+    const id = await installFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, flows: confirmed?.flows === true }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
 }
 
 /** Adds a Marketplace Pack from its set-up page: only the file whose mark the page opened with. */
-export async function addLookedAtFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; fileMark?: string }) {
+export async function addLookedAtFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: boolean; fileMark?: string }) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installLookedAtFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, fileMark: typeof confirmed?.fileMark === "string" ? confirmed.fileMark : undefined }, (l) => { looksLeftOut = l; });
+    const id = await installLookedAtFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, flows: confirmed?.flows === true, fileMark: typeof confirmed?.fileMark === "string" ? confirmed.fileMark : undefined }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
 }
 
 /** Installs a Starter Kit of several Workspaces from the Marketplace, its signature checked. */
-export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: string; terms?: string }) {
+export async function installSolutionFromTheMarketplace(packId: string, version: string, choices: SolutionChoices & { shareContact?: string; terms?: string; flows?: boolean }) {
   return attempt(async () => {
     const done = await installMarketplaceSolution(await currentActor(), String(packId ?? ""), String(version ?? ""), choices);
     revalidatePath("/", "layout");
@@ -205,9 +205,9 @@ export async function readMarketplaceUpdatePlan(installId: number, version: stri
 }
 
 /** Updates an installed Pack to a Marketplace version, its signature checked. */
-export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string }) {
+export async function updateFromTheMarketplace(installId: number, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: boolean }) {
   return attempt(async () => {
-    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms });
+    const plan = await updateFromMarketplace(await currentActor(), Number(installId), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, flows: confirmed?.flows === true });
     revalidatePath("/", "layout");
     return plan;
   });

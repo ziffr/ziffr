@@ -38,3 +38,14 @@ export function FlowList<F extends Flow>({ flows, extra }: { flows: F[]; extra?:
     </div>
   );
 }
+
+/** The flows a Starter Kit or a Kit Offer brings, above the button that accepts them: pressing it accepts them too. */
+export function ComingFlows({ flows, accepting = "Adding the Starter Kit" }: { flows?: Flow[]; accepting?: string }) {
+  if (!flows?.length) return null;
+  return (
+    <div className="space-y-1.5 break-words text-sm">
+      <p className="text-muted-foreground">Comes with {flows.length === 1 ? "one flow" : `${flows.length} flows`} for n8n. {accepting} accepts {flows.length === 1 ? "it" : "them"}. A flow is installed switched off.</p>
+      <FlowList flows={flows} />
+    </div>
+  );
+}
