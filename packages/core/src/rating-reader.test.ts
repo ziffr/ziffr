@@ -57,7 +57,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/calculated-stop.ts", "packages/core/src/chat-answers.ts", // shows one figure, a Rating as its Step label (shownValue); the rest of its reads are a value_recordings row and an observation's source
    "packages/core/src/calculated-values.ts", "packages/core/src/combined-form.ts", "packages/core/src/condensed-values.ts", "packages/core/src/dashboards.ts",
   "packages/core/src/demo-role-packs.ts", "packages/core/src/feed-state.ts", "packages/core/src/feeds.ts", "packages/core/src/fill-in-check.ts", "packages/core/src/first-metric-loop.ts",
-  "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
+  "packages/core/src/first-steps-providers.ts", "packages/core/src/first-steps-value.ts", "packages/core/src/fiscal-year.ts", "packages/core/src/github-connect.ts", "packages/core/src/held-value-notes.ts", "packages/core/src/held-approvals.ts", // compares a held value with the stored one (currentValue), a Rating never holds
   "packages/core/src/held-sending-settings.ts", // only counts and removes made-up rows; reads no value
   "packages/core/src/export-runs.ts", // reads which periods hold made-up values, to leave them out; calculates nothing
   "packages/core/src/home-key-numbers.ts",
@@ -66,9 +66,10 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/page-data.ts", "packages/core/src/paste-template.ts", "packages/core/src/paste-values.ts", "packages/core/src/period-record.ts", "packages/core/src/period-still-asked.ts",
   "packages/core/src/period-timeline.ts", "packages/core/src/practice-fill.ts", "packages/core/src/practice-show.ts", "packages/core/src/practice-workspace.ts", "packages/core/src/prompt-reply.ts", "packages/core/src/questions.ts",
   "packages/core/src/quick-add-home.ts", "packages/core/src/range-hold.ts", "packages/core/src/record-own-value.ts", "packages/core/src/reply-offers.ts", "packages/core/src/retention-job.ts",
-  "packages/core/src/retention-setting.ts", "packages/core/src/schedule.ts", "packages/core/src/setup-first-metric.ts", "packages/core/src/showcase-history.ts", "packages/core/src/tips.ts",
+  "packages/core/src/retention-setting.ts", "packages/core/src/schedule.ts", "packages/core/src/setup-first-metric.ts", "packages/core/src/showcase-history.ts", "packages/core/src/showcase-verify.ts", "packages/core/src/tips.ts",
   "packages/core/src/total-page.ts", "packages/core/src/trial-end.ts", "packages/core/src/undo-offer.ts", "packages/core/src/undo-recheck.ts", "packages/core/src/undo-value.ts", "packages/core/src/usage-report.ts",
   "packages/core/src/usage-set-up.ts", "packages/core/src/value-notes.ts", "packages/core/src/webhook-send.ts", "packages/core/src/what-works-here.ts", "packages/core/src/workspace-import-after.ts",
+  "packages/core/src/internal/approval-note.ts", // reads only which period a filled-in value stands on and who entered it; no number
   "packages/core/src/webhook-task-facts.ts", // reads only the day a value was recorded; its numbers come from getSeriesOf
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
   "packages/core/src/workspace-data.ts",

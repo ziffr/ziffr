@@ -17,13 +17,13 @@ A Move is a copy, never a backup. The format of one Workspace is in [Workspace E
 
 1. Open [Settings, Workspace Export](https://app.ziffr.net/settings/export). Only an Organisation Admin who is an Owner sees the **Organisation Export** section, below the Workspace Export. It shows the Organisation and how many Workspaces it has.
 2. If it names Workspaces you do not own, ask an Owner of each to make you an Owner.
-3. Choose **Download the Organisation Export**. Each file holds only what you may see in that Workspace, so it can be partial, and the list in the archive says so. If you signed in more than 10 minutes ago, choose **Sign in again to download** first.
+3. Choose **Download the Organisation Export**. Each file holds only what you may see in that Workspace, so it can be partial, and the list in the archive says so.
 
 You get one tar archive: one Workspace Export for each Workspace, then `manifest.json`. It is not encrypted. Keep it as private as the Workspaces and delete it after use.
 
 ## Move your own settings
 
-1. On the old Installation, open [Your profile](https://app.ziffr.net/settings/profile). Under **Move your settings**, choose **Download my settings**. It asks for a sign-in from the last 10 minutes (**Sign in again to move your settings**).
+1. On the old Installation, open [Your profile](https://app.ziffr.net/settings/profile). Under **Move your settings**, choose **Download my settings**.
 2. Sign in on the new Installation and open **Your profile** there.
 3. Under **Read a file back here**, pick the file and choose **Check the file**. You see what would be read for each Workspace of the same name. Nothing has changed yet.
 4. Choose **Read it into my account**.
@@ -73,7 +73,7 @@ The manifest holds the Organisation's name, `partial`, and for each Workspace a 
 
 `partial` is true when the person who exported may see less than everything in a Workspace.
 
-One Organisation Export runs at a time for each Organisation, and a download is cut off after 30 minutes. It is for a signed-in person only, never an Access Key, Token or View Link. Only an Organisation Admin who is also an Owner of every Workspace may make it, after a sign-in from the last 10 minutes: an Organisation Admin sees no Metric, and an Owner sees only what they may see. Where nobody is both, the export names the Workspaces that have no such Owner.
+One Organisation Export runs at a time for each Organisation, and a download is cut off after 30 minutes. It is for a signed-in person only, never an Access Key, Token or View Link. Only an Organisation Admin who is also an Owner of every Workspace may make it: an Organisation Admin sees no Metric, and an Owner sees only what they may see. Where nobody is both, the export names the Workspaces that have no such Owner.
 
 The route is `POST /settings/export/organisation/download`, for the Organisation of the current Workspace.
 

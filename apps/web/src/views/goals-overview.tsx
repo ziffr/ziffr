@@ -40,6 +40,7 @@ export function GoalsOverviewFactsView({ facts }: { facts: GoalsOverviewFacts })
           ))}
         </ul>
       )}
+      {facts.rollup && <p className="font-medium text-foreground" data-testid="goals-overview-rollup">{facts.rollup}</p>}
       {note && <p className="widget-text-xs text-muted-foreground" data-testid="goals-overview-left-out">{note}</p>}
       <ul className="flex flex-col">
         {facts.rows.map((r) => (

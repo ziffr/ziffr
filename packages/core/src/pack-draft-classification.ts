@@ -1,6 +1,6 @@
 // Who a Pack Draft is for (spec 0140; GLOSSARY: Pack Audience, Unclassified, Pack Draft): the Business Functions,
-// Industries, Company sizes and Kinds of customer its creator answers before publishing, each with values or “Any”,
-// kept in the file as `audience`. Publishing refuses a draft that leaves one open (pack-draft-publish.ts).
+// and Industries its creator answers before publishing, each with values or “Any”, kept in the file as `audience`
+// (which may also name Company sizes and Kinds of customer; those are not asked). Publishing refuses a draft that leaves one open (pack-draft-publish.ts).
 // Security: the draft's creator's alone (pack-drafts.ts refuses everyone else and the demo); what comes from the browser
 // is untrusted and checked value by value by the Pack's own audience rules.
 import { ANY_SINCE, AUDIENCE_SINCE, checkAudience, CLASSIFYING_PARTS, knownAudience, unclassifiedParts, type ClassifyingPart, type PackAudience } from "@ziffr/pack/audience";

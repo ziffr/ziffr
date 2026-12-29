@@ -49,6 +49,8 @@ const cleanName = (name: unknown) => String(name ?? "").trim().replace(/\s+/g, "
 
 /** What a Feed's call came to: unchanged (State mode: nothing differed from the set sent before), changed or refused. */
 export type FeedCallOutcome = "unchanged" | "changed" | "refused";
+/** What started a call to a Feed: the program's schedule, or a change in its source. */
+export type FeedCallTrigger = "schedule" | "change";
 
 /** A Feed as the workspace's Owners and Admins see it on the Team page, with its keys and how it is doing. */
 export type FeedInfo = {
@@ -65,6 +67,8 @@ export type FeedInfo = {
   last_call: string | null;
   /** What the last batch came to, in words (never a value): unchanged, changed or refused; null before the first one. */
   last_call_outcome: FeedCallOutcome | null;
+  /** What the program said started its latest call; null when it did not say. */
+  last_call_trigger: FeedCallTrigger | null;
   /** Ziffr fills this Feed itself: it takes no key, makes no calls and runs no automation. */
   keyless: boolean;
   /** Where a source calls when something changed: the webhook of the file last made for this Feed; null when Ziffr knows no public webhook address or made no such file. */
@@ -176,7 +180,7 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
   const zone = (await workspaceClock(actor)).timeZone;
-  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, wins_over_people, schedule, schedule_time_zone, keyless, change_path").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
+  const { data: feeds } = await db().from("feeds").select("person_id, name, created_at, last_call_outcome, last_call_trigger, wins_over_people, schedule, schedule_time_zone, keyless, change_path").eq("workspace_id", ws).is("deleted_at", null).order("created_at");
   if (!feeds?.length) return [];
   const ids = feeds.map((f) => f.person_id as string);
   const since = new Date(Date.now() - DAY).toISOString();
@@ -198,6 +202,7 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
       metrics: (tokens ?? []).filter((t) => t.submitter_id === f.person_id).map((t) => ({ id: t.metric_id as number, name: named.get(t.metric_id as number) ?? "" })),
       last_call: own.map((k) => k.last_used_at as string | null).filter(Boolean).sort().at(-1) ?? null,
       last_call_outcome: f.last_call_outcome === "unchanged" || f.last_call_outcome === "changed" || f.last_call_outcome === "refused" ? f.last_call_outcome : null,
+      last_call_trigger: f.last_call_trigger === "schedule" || f.last_call_trigger === "change" ? f.last_call_trigger : null,
       keyless: f.keyless === true,
       change_address: webhookAddress(webhookBase, f.change_path),
       recorded_today: recorded,
@@ -430,9 +435,9 @@ export function callOutcome(results: readonly FeedItemResult[]): FeedCallOutcome
 
 /** Ends a claimed batch with the number of items that count towards the day's limit: the route passes every item
  * it claimed, so nothing a batch wrote (values, proposed Corrections) goes uncounted. `outcome`, when known, is kept
- * on the Feed as its last call's answer (words only). */
-export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: number, outcome: FeedCallOutcome | null = null): Promise<void> {
-  if (outcome) await db().from("feeds").update({ last_call_outcome: outcome }).eq("person_id", feed.feedId).eq("workspace_id", feed.workspaceId);
+ * on the Feed as its last call's answer (words only), with what started it (`trigger`, when the call said). */
+export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: number, outcome: FeedCallOutcome | null = null, trigger: FeedCallTrigger | null = null): Promise<void> {
+  if (outcome) await db().from("feeds").update({ last_call_outcome: outcome, last_call_trigger: trigger }).eq("person_id", feed.feedId).eq("workspace_id", feed.workspaceId);
   await db().from("feed_batches").update({ taken: Math.max(0, Math.trunc(taken)), finished_at: new Date().toISOString() }).eq("id", batchId).eq("feed_id", feed.feedId);
 }
 

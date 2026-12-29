@@ -73,7 +73,6 @@ describe("Feed Proposals", () => {
     await expect(confirmFeedProposal(key as never, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
     await expect(confirmFeedProposal(creatorOf(key) as never, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
     await expect(confirmFeedProposal({ ...owner, role: "member" }, p.id, { seen: s })).rejects.toBeInstanceOf(Forbidden);
-    await expect(confirmFeedProposal(owner, p.id, { seen: s, assurance: { level: "aal1", hasFactor: true, lastVerifiedAt: null, signedInAt: null } as never })).rejects.toThrow(/authenticator/);
     await expect(confirmFeedProposal(owner, p.id, { seen: "something else" })).rejects.toThrow(/changed/);
     await declineFeedProposal(owner, p.id);
   });
@@ -91,8 +90,8 @@ describe("Feed Proposals", () => {
     expect((await feedProposalStatus(key, p.id, SITE))).not.toHaveProperty("code");
 
     // A new code cancels the old one.
-    const second = await newFeedProposalCode(owner, p.id, {});
-    await expect(newFeedProposalCode(creatorOf(key), p.id, {})).rejects.toBeInstanceOf(Forbidden);
+    const second = await newFeedProposalCode(owner, p.id);
+    await expect(newFeedProposalCode(creatorOf(key), p.id)).rejects.toBeInstanceOf(Forbidden);
     await expect(claim(p.id, first.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     await expect(claim(p.id, second.code, randomBytes(48).toString("base64url"))).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await keysNow()).toBe(0);
@@ -118,7 +117,7 @@ describe("Feed Proposals", () => {
     const c = await confirm(p.id);
     await db().from("feed_proposals").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", p.id).throwOnError();
     await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-    const next = await newFeedProposalCode(owner, p.id, {});
+    const next = await newFeedProposalCode(owner, p.id);
     // Guessing codes changes nothing; only the right code with a wrong verifier counts.
     for (let i = 0; i < 6; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
     const rowNow = async () => (await db().from("feed_proposals").select("claim_failures, code_hash").eq("id", p.id).single().throwOnError()).data;
@@ -142,7 +141,7 @@ describe("Feed Proposals", () => {
     await db().from("organisation_blocks").insert({ organisation_id: organisation, person_id: owner.personId, blocked_by: other.personId }).throwOnError();
     try {
       await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-      await expect(newFeedProposalCode(owner, p.id, {})).rejects.toThrow(/right now/);
+      await expect(newFeedProposalCode(owner, p.id)).rejects.toThrow(/right now/);
       expect(await keysNow()).toBe(keys);
     } finally {
       await db().from("organisation_blocks").delete().eq("person_id", owner.personId).throwOnError();
@@ -180,7 +179,7 @@ describe("Feed Proposals", () => {
     await expect(claim(p.id, c.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await keysNow()).toBe(keys);
     await removeFeedFromMetric(owner, Number(third.id), feed.id);
-    const next = await newFeedProposalCode(owner, p.id, {});
+    const next = await newFeedProposalCode(owner, p.id);
     expect((await claim(p.id, next.code)).key.secret).toBeTruthy();
   });
 
@@ -197,7 +196,7 @@ describe("Feed Proposals", () => {
     // Revoked without the clean-up: the checks at the claim and at a new code hold by themselves.
     await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", gone.key.id).throwOnError();
     await expect(claim(late.id, c2.code)).rejects.toBeInstanceOf(FeedClaimRefused);
-    await expect(newFeedProposalCode(owner, late.id, {})).rejects.toThrow(/removed/);
+    await expect(newFeedProposalCode(owner, late.id)).rejects.toThrow(/removed/);
     await db().from("access_keys").update({ revoked_at: null }).eq("id", gone.key.id).throwOnError();
     await revokeAccessKey(owner, Number(gone.key.id));
     expect(await confirmedRow(open.id)).toEqual({ status: "declined", code_hash: null });
@@ -211,10 +210,10 @@ describe("Feed Proposals", () => {
     const p = await propose("Lost answer");
     const c = await confirm(p.id);
     const got = await claim(p.id, c.code);
-    await expect(newFeedProposalCode(owner, p.id, {})).rejects.toThrow(/revoke/);
+    await expect(newFeedProposalCode(owner, p.id)).rejects.toThrow(/revoke/);
     const keys = await keysNow();
     await revokeFeedKey(owner, Number((await rowsOf("feed_proposals", { id: p.id }))[0].feed_key_id));
-    const next = await newFeedProposalCode(owner, p.id, {});
+    const next = await newFeedProposalCode(owner, p.id);
     expect((await claim(p.id, next.code)).key.secret).not.toBe(got.key.secret);
     expect(await keysNow()).toBe(keys);
   });
@@ -241,7 +240,7 @@ describe("Feed Proposals", () => {
     await confirm(p.id);
     for (let i = 0; i < 6; i++) await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
     expect(await auditsOf("feed_proposal.claim_failed", p.id)).toBe(3);
-    const next = await newFeedProposalCode(owner, p.id, {});
+    const next = await newFeedProposalCode(owner, p.id);
     await db().from("feed_proposals").update({ code_expires_at: new Date(Date.now() - 1000).toISOString() }).eq("id", p.id).throwOnError();
     await expect(claim(p.id, next.code)).rejects.toBeInstanceOf(FeedClaimRefused);
     await expect(claim(p.id, "AAAAA-AAAAA")).rejects.toBeInstanceOf(FeedClaimRefused);
@@ -312,7 +311,7 @@ describe("Feed Proposals", () => {
     await expect(proposeFeed({ ...key, workspaceId: DEMO_WORKSPACE_ID }, {} as never, SITE)).rejects.toThrow();
     await expect(viewFeedProposal(demo, 1)).rejects.toThrow();
     await expect(confirmFeedProposal(demo, 1, { seen: "" })).rejects.toThrow();
-    await expect(newFeedProposalCode(demo, 1, {})).rejects.toThrow();
+    await expect(newFeedProposalCode(demo, 1)).rejects.toThrow();
     await expect(declineFeedProposal(demo, 1)).rejects.toThrow();
     const feed = await createFeed(owner, "Keys are a person's", "state");
     await expect(createFeedKey(creatorOf(key), feed.id, { name: "x", expiresOn: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10) })).rejects.toBeInstanceOf(Forbidden);

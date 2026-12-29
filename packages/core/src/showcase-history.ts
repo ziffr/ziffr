@@ -22,7 +22,7 @@ import { getMetrics } from "./workspace-data";
 /** The most items of each kind one call writes (the file's own limit is the same). */
 export const HISTORY_ITEMS_MAX = 200;
 const TEXT_MAX = 500;
-const ANSWER_SOURCES = new Set(["slack", "mail", "web_form", "api", "telegram", "teams"]);
+const ANSWER_SOURCES = new Set(["slack", "mail", "web_form", "api", "telegram", "teams", "whatsapp"]);
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MOMENT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$/;
 

@@ -37,7 +37,7 @@ export default async function YourWebhooksPage() {
   const names = all.filter((m) => visible.has(m.id)).map((m) => ({ id: m.id, name: m.name }));
   const metrics = all.filter((m) => visible.has(m.id) && !m.archived_at && !m.formula).map((m) => ({ id: m.id, name: m.name })).sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <FormPage title="Your Webhooks" sub="Addresses of your own that hear what you may see in this Workspace.">
+    <FormPage title="Your Webhooks" sub="A Webhook is a web address where a program of yours listens. Ziffr sends it messages about what you may see in this Workspace.">
       <YourWebhooks
         webhooks={webhooks}
         logs={logs}

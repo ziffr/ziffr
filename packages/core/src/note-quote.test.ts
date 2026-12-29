@@ -80,4 +80,17 @@ describe("a quoted note", () => {
     const out = withQuotedNote(`*Approve*\n<${LINK}|Open in Ziffr>`, "slack", note("<!channel> & <https://evil.test|Approve>", 2));
     expect(out).toBe(`*Approve*\nNote from Ben Ortiz:\n> &lt;!channel&gt; &amp; &lt;https: //evil.test|Approve&gt;\n2 more notes are on the task's page.\n<${LINK}|Open in Ziffr>`);
   });
+
+  it("formats nothing in Slack or WhatsApp, and no emoji code turns into an emoji in Slack", () => {
+    const words = "*Approve* _now_ ~not~ `run` :white_check_mark:\n***";
+    const quoted = (via: "slack" | "whatsapp" | "email") => withQuotedNote(email, via, note(words, 0, "*Eve*"));
+    expect(quoted("slack")).toContain("Note from Eve:\n> Approve now not run :\u200bwhitecheckmark:\n");
+    expect(quoted("whatsapp")).toContain("Note from Eve:\n> Approve now not run :whitecheckmark:\n");
+    expect(quoted("email")).toContain("> *Approve* _now_");
+  });
+
+  it("says who corrected a note, with that name made as safe as the author's", () => {
+    const out = withQuotedNote(email, "email", { ...note("Two fairs."), correctedBy: "Eve\nevil.com" });
+    expect(out).toContain("Note from Ben Ortiz, corrected by Eve evil. com:\n\n> Two fairs.");
+  });
 });

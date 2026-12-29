@@ -22,6 +22,9 @@
 // the size 4 in 5 of those misses stayed within is a quarter larger than the t point or more (`WIDEN_FROM`), the range and the
 // claim bar widen to it; with fewer than 4 such misses no range is said. And under 36 periods (`DRIFT_HISTORY`) whose misses
 // lean the same way, a claim is never more than "not very sure".
+// A short history gets no claim either where carry-over cannot be ruled out (`cannotRuleOutCarry`, issue 2504): r1 estimated from a few values is
+// biased downwards and noisy, so the 2/√m flag misses most of it. Ziffr would rather say nothing than call a drift a change. The cost, a real
+// step found less often on short histories, is measured in `before-after-claim-rate.test.ts`.
 import { readSeries } from "../basis";
 import { fractionOf, nearest, type Fraction } from "../exact";
 import { formatDate, formatNumber, type ValueUnit } from "../format";
@@ -138,6 +141,8 @@ export type AfterDate = {
   fits: boolean;
   /** The misses of the line before the date carry over from one period to the next (carry-over.ts): the range takes them as independent. */
   carries: boolean;
+  /** The history is too short to rule out ups and downs that carry over (`cannotRuleOutCarry`): no claim is made, however large the gap. */
+  drifts: boolean;
   /** The gap is read year on year: each period since the date against the same period a year before, and the trend is the one of that
    * year-on-year change (see `YEARLY_BAR`). `slope` and `spread` are then those of the year-on-year change, `expected` and `actual`
    * are still levels of the Metric, and `share` is null. */
@@ -338,6 +343,15 @@ export function afterDate(points: Point[], span: Span, date: string): AfterDate 
   return { ...fit, backed, maybe: seasonTold(before, span, SEASON_MAYBE) };
 }
 
+/** With a short history, carry-over that is there often goes unseen (`carriesOver` needs r₁ above 2 ÷ √m), and a Metric with no change that drifts is
+ * told it changed far more than 1 time in 20 (measured: a random walk, 24 months, 18 %; year on year up to 47 %). So under three years a claim also
+ * needs the lag-1 carry-over `r1` of the misses to be at most 0.1. Year on year the `rows` are changes against a year before, fewer and noisier, so the
+ * limit is lower the fewer there are: -0.3 under 10, -0.2 under 18, 0.1 under 36 and 0.2 under 48. It costs real changes too (guide: "Did it work?"). */
+export function cannotRuleOutCarry(r1: number, rows: number, yearly: boolean): boolean {
+  if (!yearly) return rows < DRIFT_HISTORY && r1 > 0.1;
+  return rows < 48 && r1 > (rows < 10 ? -0.3 : rows < 18 ? -0.2 : rows < DRIFT_HISTORY ? 0.1 : 0.2);
+}
+
 // The line before the date and the gap of the values after it. With `base` (year on year) the rows are changes against a year before: the
 // gap and its range are those of the changes, `expected` and `actual` are lifted back to levels by the mean of the values a year before,
 // and no share is said (a share of a year-on-year change has no meaning).
@@ -400,7 +414,7 @@ function line(before: Row[], after: Row[], span: Span, base: Fraction | null, li
   }
   const misses = before.map((p, i) => ({ x: Number(xs[i].num), miss: sub(dy[i], mul(slope, dx[i])) }));
   const actual = nearest(base ? add(mya, base) : mya);
-  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, ranged, runsOn: (links ? links.size : n) < DRIFT_HISTORY && carryOf(misses) > 0, fits: sse.num === ZERO, carries: carriesOver(misses), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
+  return { ok: true, before: n, after: after.length, slope: nearest(slope), expected: expectedNumber, actual, gap: gapNumber, df, half, bar, lo, hi, spread, share, ranged, runsOn: (links ? links.size : n) < DRIFT_HISTORY && carryOf(misses) > 0, fits: sse.num === ZERO, carries: carriesOver(misses), drifts: cannotRuleOutCarry(carryOf(misses), n, base !== null), yearly: base !== null, unmatched: 0, short: false, maybe: false, backed: true };
 }
 
 /** One series said in words for `afterDateTakeaway`: the lines that refuse, or the sentence and the lines that go with it. */
@@ -463,8 +477,9 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   // No claim either where the values before the date lie exactly on their line (the bar is 0, and any gap would pass it) or where their
   // misses carry over from one period to the next (the bar assumes they do not: measured, a Metric with no change and a carry-over of 0.5
   // was told it changed in 19 to 24 % of runs, and in 10 to 19 % where this stops it, the test seeing the carry-over in 28 to 59 %).
-  const claims = clear && !noClaim && !result.fits && !result.carries;
-  const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : result.fits ? "ba-straight" : result.carries ? "ba-carry" : clear ? "ba-clear" : "ba-unclear";
+  // Nor where the history is too short to rule that carry-over out (`cannotRuleOutCarry`).
+  const claims = clear && !noClaim && !result.fits && !result.carries && !result.drifts;
+  const key = values.gap === 0 ? "ba-level" : noClaim ? "ba-short" : result.fits ? "ba-straight" : result.carries ? "ba-carry" : clear ? (result.drifts ? "ba-drifts" : "ba-clear") : "ba-unclear";
   const [cycle, pattern] = SEASON_LENGTH[span] === 7 ? ["week", "weekly"] : ["year", "yearly"];
   const back = `a ${cycle} before`;
   const between = result.ranged ? text(key === "ba-level" ? "ba-range-level" : "ba-range", { lo, hi }) : "";
@@ -485,13 +500,13 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });
   // Spec 0109: found where the bar is cleared; else "nothing stands out" only where a clear step (3 times the usual misses) would have shown. Where the pattern cannot be told
   // from a change, the misses carry over or the values lie on an exact line, the reading cannot be trusted, so it is never "nothing".
-  const read = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, caution: cautions.length > 0 });
+  const read = gapJudgement({ claims, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries || result.drifts, caution: cautions.length > 0 });
   const judged = runsOn ? atMost(read, 1) : read;
   return {
     sentence,
     clear: claims,
     judged,
-    outlook: gapOutlook(judged, { before: result.before, since: result.after, sinceDate: since, span, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries, yearly, unit, expected: result.share ? result.expected : null }, ctx),
+    outlook: gapOutlook(judged, { before: result.before, since: result.after, sinceDate: since, span, gap: result.gap, bar: result.bar, df: result.df, spread: result.spread, blind: noClaim || result.fits || result.carries || result.drifts, yearly, unit, expected: result.share ? result.expected : null }, ctx),
     // Only the Metric asked about is drawn: its values with the day marked, and the two levels the sentence compares since that day.
     ...(main && ctx.charts ? { chart: afterChart(name, unit, span, whole, later, date, result, split.straddle) } : {}),
     counts: { before: result.before, after: result.after },

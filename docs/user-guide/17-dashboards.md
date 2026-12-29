@@ -78,6 +78,8 @@ Pin the dashboards you open every day.
 
 A link to a dashboard that is not shared with you says "This dashboard isn't shared with you" and offers **Ask Anna for access** (with the owner's name). The owner can grant you Viewer access or decline under **Who can see this**. You hear back either way. The dashboard's name stays hidden until then.
 
+Home also reminds Owners and Admins when a connected GitHub repository needs a new token for its visitor numbers; see [Starter Kits](23-starter-kits.md).
+
 ## Create a dashboard
 
 ### Creating a dashboard
@@ -477,7 +479,7 @@ One Rating: title, Owner, latest Step, the Scale as a row of Steps with the late
 
 ### A Goals overview
 
-Counts of good, middling and bad Goals with bars, then every Goal, worst first. Ratings with different Scales are counted by colour only, never averaged. Press a row to open it. Not applicable and no check-in are left out and counted. **Metrics…** in its menu changes which Goals it shows. A ticked one is shown in View Links and Snapshots.
+Counts of good, middling and bad Goals with bars, then every Goal, worst first. When every counted Goal is on the same Scale, one line also rolls the answers up: the average and the nearest Step for a numbered Scale ("3.6 of 5, nearest Ahead"), or the count of each answer and the share of Yes for a Yes Scale ("3 Yes, 1 Maybe, 1 No (60% Yes)"). Ratings with different Scales are counted by colour only, never averaged. Press a row to open it. Not applicable and no check-in are left out and counted. **Metrics…** in its menu changes which Goals it shows. A ticked one is shown in View Links and Snapshots.
 
 ### A Check-in status
 
@@ -507,7 +509,7 @@ These are at the end of the **Metrics** section of **Add widget**. Scroll down t
 2. Press **+** on **Streak**, **Variance table**, **What changed this week** (or the same for this month) or **Overdue board**.
 3. Tick the Metrics and press **Add**. **What changed** and **Overdue board** start with all your Metrics that you may see. To narrow either one, use **Metrics…** in its menu.
 
-Like the Goals widgets, they are left out of Dashboard Templates.
+A Streak and a Variance table can be part of a Dashboard Template and a Starter Kit; a Variance table keeps its columns there, not the period you were looking back to. The other two, like the Goals widgets, are left out. The Finance Starter Kit’s monthly dashboard places a Variance table, a Streak and an Against target widget (which shows At this rate).
 
 **Example.** Add **Variance table** and tick Revenue and Cost. It reads "Revenue, 7,545 € below target (worse)" with the actual, the Target and the period before.
 

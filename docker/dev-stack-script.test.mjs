@@ -14,6 +14,8 @@ const here = (file) => fileURLToPath(new URL(`./${file}`, import.meta.url));
 const DOCKER = `#!/bin/sh
 case "$*" in
   info) ;;
+  "compose ps -a -q app") echo app-id ;;
+  "inspect -f "*) printf '%s\\n' "\${APP_IMAGE-ghcr.io/ziffr/ziffr:9.8.7@sha256:abc}" ;;
   "compose config --images") printf '%s\\n' here/built registry/missing ;;
   "image inspect here/built") ;;
   "image inspect "*) exit 1 ;;
@@ -119,6 +121,25 @@ test("a source checkout uses the files beside it; a released copy downloads its 
   } finally {
     source.done();
     released.done();
+  }
+});
+
+test("the stack helper runs in the app's own image, digest included; a released copy never falls back to main", () => {
+  const released = stack({ version: "9.8.7" });
+  const unknown = stack({ version: "9.8.7" });
+  try {
+    const r = released.run();
+    assert.equal(r.status, 0, r.stderr);
+    const helper = readFileSync(join(released.dir, "stack-helper"), "utf8");
+    assert.match(helper, /--entrypoint node "ghcr\.io\/ziffr\/ziffr:9\.8\.7@sha256:abc" /);
+    assert.doesNotMatch(helper, /:main/);
+    const stopped = unknown.run({ APP_IMAGE: "" });
+    assert.notEqual(stopped.status, 0);
+    assert.match(stopped.stderr, /image of Ziffr could not be told/);
+    assert.ok(!existsSync(join(unknown.dir, "stack-helper")));
+  } finally {
+    released.done();
+    unknown.done();
   }
 });
 
@@ -635,7 +656,7 @@ test("an existing stack is backed up before a newer script moves it, never moved
   try {
     assert.equal(s.run().status, 0);
     assert.match(readFileSync(join(s.dir, ".env"), "utf8"), /^ZIFFR_INSTALL_KIND=developer$/m);
-    const compose = (v) => writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:${v}}\n`);
+    const compose = (v) => writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:${v}@sha256:abc}\n`);
     compose("9.8.0");
     const older = s.run({ LATEST: "9.9.0" });
     assert.equal(older.status, 0, older.stderr);
@@ -648,6 +669,23 @@ test("an existing stack is backed up before a newer script moves it, never moved
     assert.match(newer.stdout, /It stays on 10\.0\.0/);
     assert.doesNotMatch(s.logged().slice(before.length), /install\.sh|compose\.yml|update /);
     assert.doesNotMatch(newer.stdout, /is available/);
+  } finally {
+    s.done();
+  }
+});
+
+test("an update.sh that the signed release does not name is not run", () => {
+  const s = stack({ version: "9.8.7" });
+  try {
+    assert.equal(s.run().status, 0);
+    writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:9.8.0}\n`);
+    const script = join(s.root, "src", "dev-stack.sh");
+    writeFileSync(script, readFileSync(script, "utf8").replace(/^ZIFFR_RELEASE_KEY=""$/m, 'ZIFFR_RELEASE_KEY="ssh-ed25519 fakekey"'));
+    const r = s.run();
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /could not be checked/);
+    assert.doesNotMatch(s.logged(), /^update /m);
+    assert.ok(!existsSync(join(s.dir, "update.sh")));
   } finally {
     s.done();
   }

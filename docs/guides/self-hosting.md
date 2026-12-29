@@ -174,8 +174,8 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_AUTH_PROVIDERS` | Sign-in providers besides the email link, if any |
 | `ZIFFR_INSTALLATION_ADMINS` | Email addresses of the people who run this Installation, separated by commas, optional: they are Installation Admins without the setup code ([Installation settings](#installation-settings)) |
 | `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, such as `https://admin.example.com`, optional ([how](#an-address-of-its-own-for-the-installation-settings)) |
-| `ZIFFR_CONSOLE_URL`, `ZIFFR_CONSOLE_SECRET` | Only with a management console of your own on the same server: the address it takes a sign-in back at (`https://`) and a secret it shares with Ziffr (32 characters or more). With both set, an Owner or Admin of a Workspace with a second factor can sign in to the console with their Ziffr account ([how](#signing-in-to-a-console-on-the-same-server)); unset, this is off |
-| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin set up an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Always required on Ziffr's hosted service. Docker turns authenticator apps on in the sign-in service either way, with the hook that counts wrong codes there too and takes a first set-up only when Ziffr allowed it after a fresh sign-in; on a hosted Supabase project, switch on the "MFA verification attempt" hook (function `second_factor_verification_hook`) under **Authentication > Hooks**, or both rules hold only on Ziffr's own pages |
+| `ZIFFR_CONSOLE_URL`, `ZIFFR_CONSOLE_SECRET` | Only with a management console of your own on the same server: the address it takes a sign-in back at (`https://`) and a secret it shares with Ziffr (32 characters or more). With both set, an Owner or Admin of a Workspace can sign in to the console with their Ziffr account ([how](#signing-in-to-a-console-on-the-same-server)); unset, this is off |
+| `ZIFFR_DOGFOOD_DASHBOARD_URL` | The Installation Overview links to this Dashboard with your Installation's own numbers: `/dashboards/<id>` or an `https` address. |
 | `ZIFFR_PROXY_HOPS` | How many proxies in front of Ziffr add to `X-Forwarded-For` (usually `1`). Lets the sign-in limit count per network address; without it only the per-address limits apply. Action links (answer or approve from a message) then count only per link, so set it so that a client that guesses codes is also stopped by its address. Lets the Webhook inbound gate count failed requests per address and remember real senders: without it, a flood of failed requests past 600 a minute locks out the real sender until it stops. A public demo that visitors may change needs it |
 | `ZIFFR_ALLOW_PRIVATE_MAIL_HOST` | `1` lets the Installation settings page save a mail server inside this server's network (`localhost`, `10.x`, a Docker service such as `mail`); off by default, so the page cannot reach into your network |
 | `ZIFFR_WEBHOOK_PRIVATE_HOSTS` | Exact host names (comma separated, no ranges or wildcards) that Ziffr may send webhooks to although they are inside this server's network, such as a self-hosted n8n. Every other address inside your network stays refused, and only https is used. List only names your own DNS answers: a listed name may reach any address. It never applies to a trial. Only you set it here; a Workspace Admin cannot |
@@ -217,7 +217,7 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 
 #### Signing in to a console on the same server
 
-The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Ziffr vouches for any Owner or Admin of any Workspace on this server who gave a second-factor code in the last 8 hours, so the console must admit only addresses on its own list. Keep a sign-in of the console's own for when Ziffr is down.
+The console sends the browser to `/console-signin?state=...&code_challenge=...` (PKCE S256). Ziffr sends it back to `ZIFFR_CONSOLE_URL` with `code` and the same `state`. The console then posts `code` and `code_verifier` as a form to `/console-signin/token`, with `Authorization: Bearer <ZIFFR_CONSOLE_SECRET>`, and gets the person's address. A code works once, for one minute. Ziffr never takes the address to return to from the browser. Ziffr vouches for any Owner or Admin of any Workspace on this server who is signed in, however long ago they signed in, so the console must admit only addresses on its own list. Keep a sign-in of the console's own for when Ziffr is down.
 
 **The Server section.** A console can also show its pages inside Ziffr. Set `ZIFFR_CONSOLE_SOCKET` in the app's environment to the Unix socket the console answers on, mounted into the app's containers; with `ZIFFR_CONSOLE_URL` and `ZIFFR_CONSOLE_SECRET` set too, Owners and Admins get a **Server** item in their menu. Ziffr posts JSON to `/portal/api` on the socket, with a bearer key derived from the secret. Forms that carry a secret are posted by the browser to an address on your site: add the route for it in a file under `/etc/caddy/site.d/` in the proxy container, which Ziffr's site block imports. Without these settings nothing changes and nothing is shown. A managed server sets all of this itself.
 
@@ -306,8 +306,6 @@ It makes what is missing: a Workspace named **Your Ziffr** owned by that address
 
 The nightly fill is the `usage-rollup` job at 04:40 UTC. With Docker Compose the `clock` container calls it, so keep that container running; nothing else is needed. `--check` calls the job now and confirms it filled the set-up; it does not test the clock container (`docker compose ps clock`). Keep the admin named, or a filled Installation Admin on the page: without one the filling stops.
 
-Where `ZIFFR_ADMIN_MFA=required`, the command refuses, because it cannot give a second-factor code. Sign in and press the button.
-
 ## Installation settings
 
 Here you set up what your Installation talks to, and its limits, on a page instead of in the settings file. Only its **Installation Admins** can open `/installation`. The [user guide](../user-guide/29-installation-settings.md) shows the page.
@@ -334,7 +332,7 @@ Anyone who can read the log can claim the Installation, so claim it before you h
 | **Encryption and keys** | Workspace encryption |
 | **Health** | What works and what does not |
 
-The menu also has pages for users, Workspaces, deletions, usage, license, administrators, second factor and the Nordwind Workspace, and the **Audit** log.
+The menu also has pages for users, Workspaces, deletions, usage, license, administrators and the Nordwind Workspace, and the **Audit** log.
 
 ### Which value counts
 
@@ -927,6 +925,8 @@ psql "$DATABASE_URL" -f scripts/find-typed-figures.sql
 # With Docker, from the folder of compose.yml:
 docker compose exec -T db psql -U postgres -h localhost -d postgres < find-typed-figures.sql
 ```
+
+The released install scripts check what they download against the release's signature; see [Checking downloads](../../docker/README.md#checking-downloads).
 
 ## Addresses that hold a secret
 

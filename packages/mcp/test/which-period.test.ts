@@ -42,7 +42,7 @@ describe("submit_value and which period", () => {
   it("sends a named period as it is", async () => {
     const { submit, sent } = await connect(() => Response.json(RECORDED, { status: 201 }));
     expect((await submit({ period: "2026-12-01" })).isError).toBeFalsy();
-    expect(sent).toEqual([{ value: 50, period: "2026-12-01" }]);
+    expect(sent).toEqual([{ value: 50, period: "2026-12-01", ask_which_period: true }]);
   });
 
   it("sends the value as before to a Ziffr that does not know the field", async () => {

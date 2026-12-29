@@ -53,7 +53,7 @@ It asks for your email address and, twice, a password for n8n's owner. The passw
 { "targets": { "dev": { "n8nUrl": "http://localhost:5778", "n8nApiKey": "...", "ziffrUrl": "http://localhost:8180", "workspaceId": "..." } } }
 ```
 
-Ziffr's ready-made automations (the templates of this release) are loaded into Automation on every start: switched off (open one, connect it to your system and press **Publish** to use it), without any sign-in, and open to your assistant through MCP (an automation of your own that says `availableInMCP: false` stays closed). One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. Automations of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh automations FOLDER...`.
+Ziffr's ready-made automations (the templates of this release) are loaded into Automation: by `install.sh` and `update.sh` when it is on, and by `dev-stack.sh` on every start. They arrive tagged **Ziffr ready-made**, with this Ziffr's address filled in, and switched off (open one, connect it to your system and press **Publish** to use it), without any sign-in, and open to your assistant through MCP (an automation of your own that says `availableInMCP: false` stays closed). One that is there already is never overwritten, so your changes stay; one you deleted comes back on the next start. So an update adds the templates that are new; to take the newer version of one you already have, delete it (export it first if you changed it) and run `sh update.sh` again, or `sh dev-stack.sh`. A Feed Key or a sign-in is never set up for you: you make the Feed in Ziffr and add your sign-ins in Automation, then publish. Automations of your own lie in folders as `*.json` files and load the same way with `sh dev-stack.sh automations FOLDER...`.
 
 On a server of your own, give two host names that point at it, with ports 80 and 443 open: `sh dev-stack.sh ziffr.example.com n8n.example.com`. It asks for your mail server as well (without one, sign-in links only reach the server's own inbox), and Automation's owner account is made before its address opens. The addresses are then public. Before you connect an assistant, sign in to `https://n8n.example.com` and, under **Settings → Instance-level MCP**, set **Allowed callback URLs** to **Only trusted URLs** and list your assistant's (for Claude Code `http://localhost/callback`); n8n allows every address until you do. Never approve a request you did not start. Then point the assistant on your own computer at `https://ziffr.example.com/mcp` and `https://n8n.example.com/mcp-server/http`. `ZIFFR_AUTOMATION_PUBLIC` given to the script is kept in its settings file.
 
@@ -150,7 +150,6 @@ All go in `.env` next to `compose.yml`, and all are optional. After changing one
 | `ZIFFR_CLOUD_KEY`, `ZIFFR_CLOUD_URL` | Hosted Ziffr only: the secret that signs Ziffr Cloud's API calls and the Owners' handover (at least 32 characters, environment only), and where Owners are handed over to. Self-hosters leave them unset: trials exist only where the key is set |
 | `ZIFFR_LIMIT_*` (listed in `.env.example`) | Sending limits (ticket #516): emails, chat messages, Alerts, values, calls, Webhooks, sign-in links, Contacts and Snapshots per day, hour or minute, each moved within a range and never switched off. Also on the Installation settings page |
 | `ZIFFR_TURNSTILE_SITE_KEY`, `ZIFFR_TURNSTILE_SECRET` | Cloudflare Turnstile on the sign-in form: no link is sent before the server has checked the answer with Cloudflare. For any public Ziffr |
-| `ZIFFR_ADMIN_MFA` | `required` makes every Installation Admin enrol an authenticator app and give a code before any page of the panel opens; `off` (the default) does not. Authenticator apps can be set up either way. On Ziffr's own hosted service it is always required |
 | `ZIFFR_SITE_URL`, `ZIFFR_PROXY_HOPS` | Only [behind a reverse proxy of your own](#behind-a-reverse-proxy-you-already-run): the address people reach, such as `https://ziffr.example.com`, and how many proxies add to `X-Forwarded-For` (yours and Caddy: `2`) |
 | `ZIFFR_ADMIN_URL` | An address of its own for the Installation settings, which then answer only there; you restrict who reaches it ([how](../docs/guides/self-hosting.md#an-address-of-its-own-for-the-installation-settings)) |
 | `ZIFFR_REMOTE_MCP` | The remote MCP Server at `https://<your domain>/mcp`, for assistants such as Claude.ai. On with a domain, off at `http://localhost`; `0` turns it off, `1` on |
@@ -419,6 +418,25 @@ If you stop it half way (Ctrl-C, a lost SSH connection), `compose.yml` is whole 
 It never changes your settings file or `compose.override.yml`, and never goes to an older version. `ZIFFR_UPDATE_WAIT` is how many seconds it waits for the new version (900). Old backups stay until you delete them.
 
 By hand it is the same steps: back up, download the release's `compose.yml` (`https://github.com/ziffr/ziffr/releases/download/vX.Y.Z/compose.yml`) over yours, then `docker compose pull` and `docker compose up -d`. `migrate` applies the new migrations before the new app starts.
+
+## Checking downloads
+
+A release's `compose.yml` names the Ziffr image by version and digest, and the other images by tag and digest, so a tag pushed again changes nothing that starts.
+
+A release is signed: its `release.json` names the version and the SHA-256 of `compose.yml`, `install.sh`, `dev-stack.sh`, `restore.sh` and `update.sh`, and `release.json.sig` is its signature. Once a release is signed, its `install.sh`, `dev-stack.sh` and `update.sh` check what they download against it and stop when something does not match. They need `ssh-keygen` from OpenSSH 8.2 or newer; on a machine without it, `ZIFFR_SKIP_VERIFY=1` goes on without the check. A compose file from an address you set in `ZIFFR_COMPOSE_URL` is not checked. Releases made before signing began carry no `release.json`, and their scripts check nothing.
+
+The script you start yourself is not checked by itself. To check it by hand, download it with `release.json` and `release.json.sig` of the same release, take `docker/release-signers` from the repository, and run:
+
+```sh
+ssh-keygen -Y verify -f release-signers -I ziffr-release -n ziffr-release -s release.json.sig < release.json
+sha256sum install.sh   # must be the value release.json names
+```
+
+If `update.sh` says the signature is not Ziffr's after the signing key was changed, download the newest `update.sh` by hand and run it.
+
+### Signing releases (maintainers)
+
+GitHub holds no signing key. The release workflow sends `release.json` to a signing program, whose address is the repository variable `ZIFFR_SIGNER_URL`, and identifies itself with the job's OIDC token (audience `ziffr-signer`, environment `release-signing`, which allows only `main`). It checks the signature against `docker/release-signers` before attaching it. While both that file and the variable are missing, releases are not signed and their scripts check nothing; with only one of them, the release stops.
 
 ## Backups
 

@@ -16,7 +16,7 @@ import { submitValue } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
 import { createTotal } from "./total-changes";
-import { currentValueNotes, currentValueNotesOfMany, noteKey, periodsWithNotes, periodValueNotes, writeValueNote } from "./value-notes";
+import { currentValueNotes, correctValueNote, currentValueNotesOfMany, noteKey, periodsWithNotes, periodValueNotes, writeValueNote } from "./value-notes";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 
 // Mail is set up, to a port nothing listens on: a message waits in the queue until the test sends it to itself.
@@ -172,6 +172,10 @@ describe("an Approval's message", () => {
       return withApprovalNote(body, { workspace_id: s.w.id, recipient_id: recipient, kind: "task", action_id: action }, "email");
     };
     expect(await quote(s.gus)).toContain("Note from Someone:");
+    const [note] = (await periodValueNotes(s.as(s.sara), s.m.id, P))!.current;
+    await correctValueNote(s.as(s.sara), note!.id, "Three fairs.");
+    expect(await quote(s.gus)).toContain("Note from Someone, corrected by Someone:");
+    expect(await quote(s.ben)).toMatch(/Note from [^\n]+, corrected by [^\n]+:\n\n> Three fairs\./);
     expect(await quote(s.cleo)).toBe(body);
     expect(await quote(s.ben, s.ann)).toBe(body);
     expect(await quote(s.ben, s.ben, "self_check")).toBe(body);

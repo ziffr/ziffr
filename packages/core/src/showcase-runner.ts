@@ -14,7 +14,7 @@ import type { WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { OFFERS_OFF_MESSAGE, formulaOfferedRefs, type ExpandedShowcase } from "@ziffr/showcase";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { offersAreOn, setAcceptsOffers } from "./accepts-offers";
-import { visibleMetricIds } from "./access";
+import { visibilityOfMany } from "./access";
 import { share, shareWithGroup } from "./sharing";
 import { placeWidget, removeWidget, saveLayout } from "./dashboards";
 import { db } from "./db";
@@ -99,8 +99,8 @@ async function ensureOrganisation(showcase: string, name: string): Promise<strin
 }
 
 /** Hash of everything a Workspace is built from, so an unchanged Workspace is left as it is. */
-function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown, sources: unknown = []): string {
-  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, k: [c.calculated, sources], h: c.header, r: c.records, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
+export function digestOf(c: CompiledWorkspace, acceptsOffers: boolean, offers: unknown, sources: unknown = []): string {
+  return createHash("sha256").update(JSON.stringify({ v: RUNNER_VERSION, k: [c.calculated, sources], h: { ...c.header, exportedAt: undefined }, r: c.records.map((r) => (r.kind === "value" ? { ...r, recordedAt: undefined } : r)), m: c.stable.recorded, t: c.theme, p: c.people, s: c.shares, n: c.metrics.map((m) => m.notes), w: [c.workflows, c.metricWorkflows, c.standIns, c.alerts, c.stable.history], d: [c.decks, c.packs, c.feeds, c.dashboards], a: acceptsOffers, o: offers ?? [] })).digest("hex");
 }
 
 /** The Showcase's Workspaces as stored: slug to id and digest. */
@@ -232,7 +232,7 @@ async function makeWorking(by: InstallationActor, owner: Actor, c: CompiledWorks
   const idOf = (label: string) => person(label);
   await writeShowcaseHistory(owner, {
     prompts: c.history.prompts.map((p) => ({ metricId: metricId(p.metric), personId: idOf(p.person), period: p.period, askedAt: p.askedAt, answeredAt: p.answeredAt, source: p.source, reminders: p.reminders })),
-    approvals: c.history.approvals.map((a) => ({ metricId: metricId(a.metric), period: a.period, askerId: idOf(ownerLabelOf.get(a.metric) ?? c.people[0]!.id), approverId: idOf(a.approver), outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt, comment: a.comment })),
+    approvals: c.history.approvals.map((a) => ({ metricId: metricId(a.metric), period: a.period, askerId: idOf(ownerLabelOf.get(a.metric) ?? c.people[0]?.id ?? (() => { throw new ShowcaseRefused(`${c.slug}: history has Approvals but the Workspace has no people.`); })()), approverId: idOf(a.approver), outcome: a.outcome, askedAt: a.askedAt, decidedAt: a.decidedAt, comment: a.comment })),
     threads: c.history.threads.map((t) => ({ metricId: metricId(t.metric), period: t.period, kind: t.kind, askerId: idOf(t.by), assigneeId: idOf(t.to), text: t.text, madeAt: t.madeAt, dueOn: t.dueOn, replies: t.replies.map((r) => ({ authorId: idOf(r.by), text: r.text, at: r.at })), done: t.done })),
   }, by);
 }
@@ -268,11 +268,14 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   await makePacksAndFeeds(owner, c, written);
   // A hand-over must not show anyone a number they could not see: once the Shares are made, each deck's owner must see every Metric
   // the deck uses. A refusal deletes the half-made Workspace.
+  // Sight is worked out without the built decks: an imported deck lists its Metrics, and owning it would pass the check by itself.
+  const metricsNow = await getMetrics(workspaceId);
+  const sight = await visibilityOfMany(workspaceId, metricsNow, undefined, undefined, { decks: new Set(written.decks.values()) });
   const seenBy = new Map<string, Set<number>>();
   for (const d of c.decks) {
     const to = d.owner === null ? undefined : profileOf.get(d.owner);
     if (to === undefined) continue;
-    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    if (!seenBy.has(to)) seenBy.set(to, sight(to).metrics);
     for (const m of d.slides.flatMap((sl) => sl.widgets.flatMap((w) => w.metrics))) {
       const mid = written.metrics.get(m);
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the deck “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” it shows. Let ${d.owner} own or be shown it.`);
@@ -282,7 +285,7 @@ async function build(actor: InstallationActor, showcase: string, organisationId:
   for (const d of c.dashboards) {
     const to = d.owner ? profileOf.get(d.owner) : undefined;
     if (to === undefined) continue;
-    if (!seenBy.has(to)) seenBy.set(to, await visibleMetricIds(workspaceId, to, await getMetrics(workspaceId)));
+    if (!seenBy.has(to)) seenBy.set(to, sight(to).metrics);
     for (const m of d.widgets.flatMap((w) => w.metrics).filter((x) => !x.includes("/"))) {
       const mid = written.metrics.get(m);
       if (mid === undefined || !seenBy.get(to)!.has(mid)) throw new ShowcaseRefused(`${c.slug}: the dashboard “${d.name}” is owned by ${d.owner}, who does not see the Metric “${m}” on it. Let ${d.owner} own or be shown it.`);

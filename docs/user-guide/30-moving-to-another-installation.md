@@ -18,12 +18,12 @@ A **Move** copies your Workspace, or your whole Organisation, from one **Install
 
 ## Download a Workspace Export
 
-You need to be the Workspace's **Owner**. You also need to have signed in within the last 10 minutes.
+You need to be the Workspace's **Owner**.
 
 1. Open **Settings**, then **Workspace Export**.
 2. Under **Choose**, untick what should stay behind. Everything is ticked to start. Choose **Continue**. An empty Workspace has nothing to choose, so **Continue** stays off.
 3. Under **Check** ("This is what the file will hold"), read what goes into the file and what stays out. Choose **Back** to change your choice, or **Continue to the download**.
-4. Choose **Download the Workspace Export**. If you signed in longer ago, the button reads **Sign in again to download**. Sign in again, and you come back with your choice kept.
+4. Choose **Download the Workspace Export**.
 
 You get one file, ending in `.jsonl.gz`. A very large Workspace takes a while. The page then lists what to make again in the new place. A Workspace starts at most five exports an hour.
 
@@ -76,10 +76,9 @@ Run both side by side for a short time, then stop collecting on the old one. Whe
 
 The Workspace Export does not copy your personal settings. Each person can move them.
 
-1. Sign in within the last 10 minutes. If you signed in longer ago, choose **Sign in again to move your settings**.
-2. In the old Installation, open **Your profile** and choose **Download my settings**. The file also holds your Favourite Starter Kits, which the new Installation marks for you.
-3. In the new one, open **Your profile** and choose the file under **Read a file back here**, then choose **Check the file**.
-4. Read what would be added, then choose **Read it into my account**. Alerts arrive paused.
+1. In the old Installation, open **Your profile** and choose **Download my settings**. The file also holds your Favourite Starter Kits, which the new Installation marks for you.
+2. In the new one, open **Your profile** and choose the file under **Read a file back here**, then choose **Check the file**.
+3. Read what would be added, then choose **Read it into my account**. Alerts arrive paused.
 
 This **Person Move** holds your delivery choices, Alerts, the names of Personal Webhooks, Starter Kit Drafts and Roles. It holds no sign-in method, secret or address.
 
@@ -123,8 +122,8 @@ This **Person Move** holds your delivery choices, Alerts, the names of Personal 
 | Totals | Copied when every Metric they add up is in the file, and they arrive closed. |
 | Allowed ranges | Copied. Values outside them are counted in the report and kept. |
 | Locks | Copied, so a closed period stays closed. |
-| Value Notes | Copied under the name of whoever imports, with the first writer's name quoted. |
-| Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. |
+| Value Notes | Copied under the name of whoever imports, with the first writer's name quoted and each note's earlier words. Removed and deleted words never travel. |
+| Dashboards and decks | Copied as far as their layout allows: free layouts, images, drawings, notes and a dashboard's introduction stay behind and are listed. A deck whose slides Ziffr makes stays behind too. An older deck that shows Metrics arrives as a deck Ziffr makes about them, without its typed words and layout. |
 | Themes | Copied, without their logo or background image. |
 | Saved App Looks | All copied, with the applied one applied. What each person chose for themselves stays behind. |
 | Workflows | Copied with their Due Date, reminders and escalations. The person who imports becomes the Approver. The days a Workflow asks on are not carried. |

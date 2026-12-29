@@ -43,7 +43,7 @@ describe("period words", () => {
   it("passes the user's word on as it is, with no date of its own and no second question", async () => {
     const { call, sent } = await connect(() => Response.json(RECORDED, { status: 201 }));
     expect((await call("submit_value", { value: 40, period: "last_week" })).isError).toBe(false);
-    expect(sent.map((s) => s.body)).toEqual([{ value: 40, period: "last_week" }]);
+    expect(sent.map((s) => s.body)).toEqual([{ value: 40, period: "last_week", ask_which_period: true }]);
   });
 
   it("refuses a word it does not know before anything is sent", async () => {
@@ -73,7 +73,7 @@ describe("period words", () => {
   it("sends \"current\" to an older Ziffr as no period, under the same Idempotency-Key", async () => {
     const { call, sent } = await connect((s) => (s.body?.period ? OLD() : Response.json(RECORDED, { status: 201 })));
     expect((await call("submit_value", { value: 40, period: "current", idempotency_key: "k1" })).isError).toBe(false);
-    expect(sent.map((s) => [s.body, s.key])).toEqual([[{ value: 40, period: "current" }, "k1"], [{ value: 40 }, "k1"]]);
+    expect(sent.map((s) => [s.body, s.key])).toEqual([[{ value: 40, period: "current", ask_which_period: true }, "k1"], [{ value: 40 }, "k1"]]);
   });
 
   it("leaves an older Ziffr's refusal of a date as it is", async () => {

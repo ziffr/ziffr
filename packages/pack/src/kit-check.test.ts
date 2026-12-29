@@ -1,5 +1,5 @@
 // The kit check of a Starter Kit (spec 0005): what passes, and that secrets, real addresses and credentials do not.
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -161,5 +161,121 @@ describe("the kit check", () => {
     const res = run(["check-kit", folder]);
     expect(res.code).toBe(1);
     expect(res.out.join()).toContain("It was not read");
+  });
+});
+
+describe("the Ziffr address still to be filled in", () => {
+  const sent = (url: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { url } }) }));
+
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api/v1/values", "https://replace-with-your-ziffr-address", "HTTPS://Replace-With-Your-Ziffr-Address?limit=1"])("is taken in a flow: %s", (url) => {
+    expect(sent(url)).toBe("");
+  });
+
+  it.each([
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS-x/api",
+    "https://x-REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS.local/api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS./api",
+    "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS:3000/api",
+    "http://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/api",
+    "https://REPLACE-WITH-YOUR-N8N-ADDRESS/api",
+    "https://ziffr/api",
+    "https://api.hubapi.com/x?to=https://ziffr-box/api",
+  ])("lets nothing like it pass: %s", (url) => {
+    expect(sent(url)).toContain("private machine");
+  });
+
+  it("keeps the other refusals for it", () => {
+    expect(sent("https://user:pw@REPLACE-WITH-YOUR-ZIFFR-ADDRESS/x")).toContain("user name or password");
+    expect(sent("https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/x?token=abcdefgh")).toContain("key in it");
+    expect(sent("https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS/webhook/abc")).toContain("webhook address");
+    expect(said(checkKit({ ...good, "guide.md": "See https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS" }))).toContain("real web address");
+  });
+
+  it.each(["const u = 'https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS';", "(https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)."])("is taken where it ends: %s", (url) => {
+    expect(sent(url)).toBe("");
+  });
+
+  it.each(["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS)@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS'@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS]x@nas", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS),@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS).@nas/x", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS @nas/x"])("is not taken when the address reads on to another host: %s", (url) => {
+    expect(sent(url)).toContain("user name or password");
+  });
+
+  it.each(["\t.nas.corp.local/x", "\n.nas.corp.local/x", " .nas.corp.local/x", ").nas.corp.local/x", "):3000/x", "'.nas.corp.local/x"])("is not taken when a host could be read on: %j", (tail) => {
+    expect(sent(`https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS${tail}`)).toContain("private machine");
+  });
+
+  // The ready-made automations (docs/automations) are what a partner kit starts from. A kit maker removes what an export
+  // carries (credentials, webhookId); the Ziffr placeholder cannot be removed, so it must not be what refuses them.
+  it("is not what refuses any ready-made automation", () => {
+    const dir = new URL("../../../docs/automations/", import.meta.url);
+    const templates = readdirSync(dir).filter((n) => /(?:-feed|-from-ziffr|-to-ziffr)\.json$/.test(n));
+    expect(templates.length).toBeGreaterThan(20);
+    const refusedForAddress = templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("private machine"));
+    // It holds a second, one-word placeholder of its own, which an export empties.
+    expect(refusedForAddress).toEqual(["zuora-feed.json"]);
+    expect(templates.filter((name) => said(checkKit({ ...good, "flows/sales.json": readFileSync(new URL(name, dir), "utf8") })).includes("user name or password"))).toEqual([]);
+  });
+});
+
+describe("an address that reads on into a login", () => {
+  const login = "user name or password";
+  const inFlow = (url: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { url } }) }));
+  const hosts = ["https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS", "https://example.com", "https://www.zohoapis.com", "www.zohoapis.com", "ssh://example.com", "https://"];
+  const joins = [")@nas/x", "'@nas", '"@nas', "]x@nas", "),@nas/x", ",)@nas", " @nas", "\\@nas", `)${"a".repeat(300)}@nas/x`, `)${" ".repeat(5000)}@nas`];
+
+  it.each(hosts.flatMap((host) => joins.map((join) => host + join)))("is refused for every host: %s", (url) => {
+    expect(inFlow(url)).toContain(login);
+  });
+
+  it("is refused in words, encoded and inside another address", () => {
+    expect(said(checkKit({ ...good, "guide.md": "https://example.com)@nas/x" }))).toContain(login);
+    expect(inFlow("https://example.com%29%40nas/x")).toContain(login);
+    expect(inFlow("https://example.com/x?to=https://example.com)@nas")).toContain(login);
+  });
+
+  it("leaves an address after a path alone", () => {
+    expect(inFlow("https://example.com/ (mail a@example.com)")).toBe("");
+  });
+
+  it("stays quick on many addresses with nothing that ends them", { timeout: 10_000 }, () => {
+    expect(inFlow(`${"www.a) ".repeat(20_000)}@nas`)).toContain(login);
+  });
+});
+
+describe("code that reads like something private", () => {
+  const code = (jsCode: string) => said(checkKit({ ...good, "flows/sales.json": flow({ parameters: { jsCode } }) }));
+
+  it.each([
+    "const d = due + 'T00:00:00.0000000';",
+    "throw new Error('12/05/2026 is 5 December, or day-first (12/05/2026 is 12 May)');",
+    "new Date(Date.parse(day + 'T00:00:00Z') + 86400000)",
+    "such as https://www.zohoapis.com, https://www.zohoapis.eu or https://www.zohoapis.in.",
+  ])("passes: %s", (text) => {
+    expect(code(text)).toBe("");
+  });
+
+  it.each([
+    ["call 00 49 170 1234567", "phone number"],
+    ["at 00:00:00.0000000 ring", "phone number"],
+    ["T00:00:00 0170 1234567", "phone number"],
+    ["030/1234/5678", "phone number"],
+    ["12/05/2026 0170 1234567", "phone number"],
+    ["call + 86400000", "phone number"],
+    ["(CN) + 86400000 1234", "phone number"],
+    ["(mobile) +49 170 1234567", "phone number"],
+    ["+49 30/12/1985", "phone number"],
+    ["0049 30/12/1985", "phone number"],
+    ["T00:00:00.0170 1234567", "phone number"],
+    ["T00:00:00 49 170 1234567", "phone number"],
+    ["see https://www.zohoapis.com,)@nas", "user name or password"],
+    ["see https://nas, then", "private machine"],
+    ["see https://nas.local, then", "private machine"],
+    ["see http://printer, then", "private machine"],
+  ])("still refuses: %s", (text, why) => {
+    expect(code(text)).toContain(why);
+  });
+
+  it("keeps a date with slashes refused outside a flow as before", () => {
+    expect(said(checkKit({ ...good, "guide.md": "12/05/2026" }))).toContain("phone number");
   });
 });

@@ -9,6 +9,7 @@ import { PACK_POSITION_LIMITS } from "@ziffr/pack";
 import { hierarchyKit, NO_HIERARCHIES } from "./hierarchy-kit-hook";
 import { readPlaces } from "./pack-places";
 import { choiceOf } from "./metric-choices";
+import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
 import { ZIFFR_VERSION } from "./ziffr-version";
@@ -320,6 +321,11 @@ function themeFilesOf(themes: { r: Row; key: string }[], logo: string | null, le
   return themeFiles;
 }
 
+/** The Ask for a note setting an entry carries: only the setting, never a note; a computed number asks for none (spec 0064). */
+const askOf = (m: Row, formula: unknown, total: unknown) => (!formula && !total && isAskNote(m.ask_note) && m.ask_note !== ASK_NOTE_DEFAULT ? m.ask_note : null);
+/** The lowest Metric format that holds the entry, so an older Ziffr reads every other (specs 0060, 0064). */
+const formatOf = (ask: unknown, note: unknown) => (ask ? "ziffr.metric/5" : note ? "ziffr.metric/2" : "ziffr.metric/1");
+
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
  * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
@@ -371,7 +377,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const usable = leaveOutOfferedCalculations(ids("metrics"), seen, leftOut);
   const metricRows = ids("metrics").filter((id) => usable.has(id)).map((id) => usable.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
-  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
+  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, ask_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
     ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(from.preferred?.get(`metric:${m.id}`), m.name), slugOrKey: m.slug })),
     ...catRows.map((r) => ({ src: "catalog" as const, m: r, key: keyFor(r.pack_key, String(r.name)), slugOrKey: String(r.pack_key ?? "") })),
@@ -407,9 +413,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const unit = plain(m.unit, 20);
     const category = e.src === "catalog" && m.category !== (installs.get(Number(m.pack_install_id))?.name ?? "") ? plain(m.category, 60) : null;
     const tags = chosen?.tags === false ? [] : packTags(e.src === "metric" ? seenTags.get(Number(m.id)) : m.tags, name, leftOut);
+    const ask = askOf(m, formula, total);
     const file: MetricFile = {
-      // The newer format only for an entry that says how it is calculated, so an older Ziffr reads every other (spec 0060).
-      format: note ? "ziffr.metric/2" : "ziffr.metric/1", name,
+      // The newer format only for an entry that says how it is calculated or when to ask for a note, so an older Ziffr reads every other (specs 0060, 0064).
+      format: formatOf(ask, note), name, ...(ask ? { askForNote: ask } : {}),
       ...(description ? { description } : {}),
       ...(note ? { calculationNote: note } : {}),
       ...(category ? { category } : {}),
@@ -519,7 +526,8 @@ async function gatherLooks(ws: string, picked: number[], keyOf: (row: Row) => st
   });
 }
 
-function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
+/** A saved widget as a Widget Template file. */
+export function widgetFile(head: { name: string; description?: string }, slots: WidgetTemplateFile["slots"], b: PackWidgetBody, designKey: ReadonlyMap<string, string>): WidgetTemplateFile {
   return {
     format: WIDGET_TEMPLATE_FORMAT, ...head, slots,
     widget: { view: b.view as WidgetTemplateFile["widget"]["view"], slots: b.metricSlots, ...titleOf(b.title), w: b.w, h: b.h, ...settingsOf(b.settings, designKey) },
@@ -628,6 +636,7 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   if (s.sectionLine) out.sectionLine = s.sectionLine;
   const said = fit.plain(s.sectionWords, 200); if (said) out.sectionWords = said;
   if (s.sectionFolded) out.sectionFolded = true;
+  if (s.varianceColumns) out.varianceColumns = s.varianceColumns;
   if (s.design?.body) out.design = designKey.get(canonical(s.design.body)) ?? s.design.body;
   return Object.keys(out).length ? { settings: out } : {};
 }

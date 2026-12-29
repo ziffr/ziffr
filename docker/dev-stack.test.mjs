@@ -18,7 +18,14 @@ const run = (args, stdin, env = {}) => new Promise((done) => {
 test("the n8n version the key is made for is the one compose.yml runs", () => {
   const pinned = /N8N_VERSION = "([\d.]+)"/.exec(script)[1];
   const compose = readFileSync(new URL("./compose.yml", import.meta.url), "utf8");
-  assert.ok(compose.includes(`n8nio/n8n:${pinned}\n`), "try dev-stack.sh against the new n8n, then move N8N_VERSION in docker/dev-stack.mjs");
+  assert.ok(compose.includes(`n8nio/n8n:${pinned}@sha256:`), "try dev-stack.sh against the new n8n, then move N8N_VERSION in docker/dev-stack.mjs");
+});
+
+test("every image of others in compose.yml is pinned by digest", () => {
+  const compose = readFileSync(new URL("./compose.yml", import.meta.url), "utf8");
+  const images = [...compose.matchAll(/^ *image: *(?!\$\{ZIFFR_IMAGE)(\S+)$/gm)].map((m) => m[1]);
+  assert.ok(images.length >= 8);
+  for (const image of images) assert.match(image, /:[\w.-]+@sha256:[0-9a-f]{64}$/);
 });
 
 test("a key is made with an end date and only workflow and credential scopes", async () => {

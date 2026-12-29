@@ -42,4 +42,24 @@ describe("rollUpGoals", () => {
     expect(rollUpGoals([rating(1, "A")], { r1: [{ period: "2026-11", value: 1 }, { period: "2026-12", value: 5 }] }).counts.good).toBe(1);
     expect(rollUpGoals([], {})).toEqual({ rows: [], counts: { good: 0, middling: 0, bad: 0, neutral: 0 }, left: { notApplicable: 0, noCheckIn: 0 }, more: 0 });
   });
+  it("rolls a numeric Scale up as an average with the nearest Step, the lower on a tie, Not applicable left out", () => {
+    const named = ["Stuck", "Behind", "On track", "Ahead", "Done"].map((label, i) => ({ label, value: i + 1 }));
+    const roll = (values: number[], steps: readonly { label: string; value: number | null }[] = named) =>
+      rollUpGoals(values.map((_, i) => ({ ...rating(i + 1, `G${i}`), scale: steps })), Object.fromEntries(values.map((v, i) => [`r${i + 1}`, at(v)]))).rollup;
+    expect(roll([4, 4, 3, 4, 3, -1])).toBe("3.6 of 5, nearest Ahead");
+    expect(roll([3, 4])).toBe("3.5 of 5, nearest On track");
+    expect(roll([4, 4, 3, 4, 3], scale)).toBe("Average 3.6 of 5");
+    expect(roll([3])).toBeUndefined();
+  });
+  it("rolls Yes Scales up as counts per Step and the share of Yes", () => {
+    const yes = SCALE_PRESETS["yes-maybe-no"].steps;
+    const list = [3, 3, 3, 2, 1].map((_, i) => ({ ...rating(i + 1, `G${i}`), scale: yes }));
+    const series = Object.fromEntries([3, 3, 3, 2, 1].map((v, i) => [`r${i + 1}`, at(v)]));
+    expect(rollUpGoals(list, series).rollup).toBe("3 Yes, 1 Maybe, 1 No (60% Yes)");
+  });
+  it("never rolls up different Scales or Polarities together", () => {
+    const yesNo = { ...rating(2, "B"), scale: SCALE_PRESETS["yes-no"].steps };
+    expect(rollUpGoals([rating(1, "A"), yesNo], { r1: at(5), r2: at(2) }).rollup).toBeUndefined();
+    expect(rollUpGoals([rating(1, "A"), rating(2, "B", "lower")], { r1: at(5), r2: at(2) }).rollup).toBeUndefined();
+  });
 });

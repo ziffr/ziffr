@@ -128,7 +128,7 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - currencies: EUR, USD, GBP, CHF, SEK, NOK, DKK, PLN, CZK, CAD, AUD, NZD, JPY, SGD, HKD, AED, ZAR, BRL, MXN, INR
 - industries: saas, ecommerce, retail, wholesale, manufacturing, construction, real_estate, professional_services, agency, financial_services, healthcare, education, hospitality, logistics, energy, media, agriculture, other
 - countries: AD, AE, AF, AG, AI, AL, AM, AO, AQ, AR, AS, AT, ... (all 249: `showcase vocabulary` or the `showcase_vocabulary` tool)
-- widget views: number, big-number, line, bars, gauge, table, forecast, correlation, matrix, drivers, scoreboard, progress, bullet, stacked, pareto, slope, running-total, bump, heatmap, histogram, control, funnel, cohort, ranked, share, pictogram, story, story-line
+- widget views: number, big-number, line, bars, gauge, table, forecast, correlation, matrix, drivers, scoreboard, progress, bullet, stacked, pareto, slope, running-total, bump, heatmap, histogram, control, funnel, cohort, ranked, share, pictogram, story, streak, variance-table, story-line
 - views that can draw an offered Metric: number, line, bars, gauge, table, progress, slope, heatmap, pareto, story
 - standard themes: ziffr-light, ziffr-dark, quiet, oslo, print
 - font sets: plex, franklin, inter, editorial, office, classic, survey, front-page
@@ -143,7 +143,7 @@ Format: `ziffr.showcase/1`. Shapes (what a generated series does): `steady-growt
 - alert kinds: at_or_above, below, share_of_target, changed_more, missing_after_due
 - alert deliveries: usual, email, slack, teams, telegram
 - asking days: every-day, weekdays, monday, friday, month-end
-- answer channels: slack, mail, web_form, api, telegram, teams
+- answer channels: slack, mail, web_form, api, telegram, teams, whatsapp
 - approval outcomes: approved, sent-back, waiting
 - requirement levels: must, should, nice
 - open question reasons: unclear, postponed, waiting-on-someone, decided-later
@@ -161,7 +161,7 @@ Ask them in this order (the follow-ups and the suggested answers: `showcase ques
 
 **People**
 4. Who is in each Workspace: roles, how many people, who owns what and who sees what? Challenge a vague answer: Who is the Owner, and who must not see the money? A short list of titles is enough: I make up the names.
-5. Who reports each number, and by which channel: Slack, Teams, Telegram, mail, a web form, the API or a spreadsheet import? Challenge a vague answer: If they use WhatsApp: the format has no WhatsApp value, so Telegram stands in. Which channel does each role use most?
+5. Who reports each number, and by which channel: Slack, Teams, Telegram, mail, a web form, the API or a spreadsheet import? Challenge a vague answer: Which channel does each role use most?
 6. For each group of numbers: how does each one reach Ziffr (channel) and how often (schedule)? Challenge a vague answer: Who or what knows the number first, and how often does it change? Pick one: a person answers a question, or a system sends it.
 7. Is it internal only, or do outside partners (suppliers, customers, an auditor, a regulator) look at or report numbers?
 

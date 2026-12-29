@@ -62,7 +62,7 @@ A **Feed** reads a number from another system and sends it to Ziffr, for example
 7. Press **Create Feed**. Ziffr checks everything first. If one part is wrong, nothing is saved and it says which.
 8. Copy the key now. It is shown once. For an automation tool, download the file for your tool.
 
-The Feed appears in the table on the Feeds page. Each row shows its name, the last call (and whether it was unchanged, changed or refused), the values recorded and refused in the last 24 hours, the number of Metrics, how often it runs and the number of keys that still work. A label under the name points out a problem: refused values, no active key, no Metric or no call yet. Press **Name** or **Last call** to sort, or type in **Find a Feed** to search by Feed or Metric name. On a narrow screen each Feed is a card, and **Sort by** orders them.
+The Feed appears in the table on the Feeds page. Each row shows its name, the last call (and whether it was unchanged, changed or refused; open the Feed to see whether a schedule or a change in the source started it), the values recorded and refused in the last 24 hours, the number of Metrics, how often it runs and the number of keys that still work. A label under the name points out a problem: refused values, no active key, no Metric or no call yet. Press **Name** or **Last call** to sort, or type in **Find a Feed** to search by Feed or Metric name. On a narrow screen each Feed is a card, and **Sort by** orders them.
 
 Click a row (or press Enter on the Feed's name) to open that Feed in a panel on the right. The panel groups its **Metrics** (with **Feed wins over other channels**), **Keys**, **Schedule and file** and **Rename or delete**; open or fold each group. **Check my setup** is at the top. The panel has its own address, so you can bookmark it or send it to another Owner or Admin, and Back closes it. A Feed Key can only record, never read. Keep it secret, and revoke it if in doubt. A new key is shown once; it stays there while you close and reopen the panel, until you leave the page.
 
@@ -266,7 +266,7 @@ To say which Workspace a number goes to, use the same word in every app:
 
 The rules are the same everywhere:
 
-- A number you send without being asked goes to your Current Workspace, and the answer names it.
+- An unasked number goes to your Current Workspace, named in the reply; thanks need none.
 - If you are in several Workspaces and have not chosen one, Ziffr refuses the number, records nothing, and tells you to send `workspace` (or `/workspace`; in Slack only the word, unless the Slack app was added again) to choose. Send the number again afterwards.
 - A reply to a message from Ziffr always goes to the Workspace that sent the question, whatever your Current Workspace is.
 - A Combined Prompt names its Workspace in its first line when you belong to more than one.

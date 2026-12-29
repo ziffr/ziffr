@@ -5,9 +5,8 @@
 import { Forbidden } from "@ziffr/core/actor";
 import { PERSON_MOVE_LIMITS } from "@ziffr/pack/person-move";
 import { AlertNotPausedError } from "@ziffr/core/workspace-import-after";
-import { PersonMoveRefused, PersonMoveSignInTooOld, importPersonMove, previewPersonMove, type PersonMoveReport } from "@ziffr/core/person-move";
+import { PersonMoveRefused, importPersonMove, previewPersonMove, type PersonMoveReport } from "@ziffr/core/person-move";
 import { isDemo, personFor, sessionUser } from "@/lib/auth";
-import { sessionStartedAt } from "@/lib/session-start";
 
 export type PersonMoveAnswer = { ok: true; report: PersonMoveReport; made?: { deliveryPreferences: number; alerts: number; refused: number } } | { ok: false; message: string };
 
@@ -27,12 +26,11 @@ async function run(form: FormData, confirm: string | null): Promise<PersonMoveAn
   if (typeof text !== "string") return text;
   try {
     const me = { personId: await personFor(user) };
-    const options = { sessionStartedAt: await sessionStartedAt() };
-    if (confirm === null) return { ok: true, report: await previewPersonMove(me, text, options) };
-    const done = await importPersonMove(me, text, { ...options, confirm });
+    if (confirm === null) return { ok: true, report: await previewPersonMove(me, text) };
+    const done = await importPersonMove(me, text, { confirm });
     return { ok: true, report: done.report, made: done.made };
   } catch (e) {
-    if (e instanceof PersonMoveSignInTooOld || e instanceof PersonMoveRefused) return { ok: false, message: e.message };
+    if (e instanceof PersonMoveRefused) return { ok: false, message: e.message };
     if (e instanceof AlertNotPausedError) return { ok: false, message: e.message };
     if (e instanceof Forbidden) return { ok: false, message: "Ziffr cannot read this file into your account." };
     return { ok: false, message: "Ziffr could not read your file. Try again." };

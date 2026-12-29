@@ -1,6 +1,6 @@
 # 0064 Value Notes, and one request for everything that is due
 
-**Status:** in progress. **Tracking issue:** #1306 (label `tracking`); tickets #1307 to #1317 in the order of the table below. It takes over #1176 (a note on **Record a value**).
+**Status:** in progress. Tickets 1 to 6 and 8 are built. Ticket 7 (#1313, API and MCP) and ticket 10 (#1316, files) are in pull requests #3873 and #3876. Ticket 9 (#1315: Value Notes in Snapshots, the deck column "What is behind it", View Links with **Show notes**, and so in PowerPoint and PDF) is not built. A Contact is not sent the note of a Filled-in Value. The owner's try with real email, Slack and Telegram on a phone is open. **Tracking issue:** #1306 (label `tracking`); tickets #1307 to #1317 in the order of the table below. It takes over #1176 (a note on **Record a value**).
 
 ## Decisions
 
@@ -161,7 +161,7 @@ A period keeps at most 50 entries.
 | Snapshot | Each note as it was when the Snapshot was taken, under its Widget, to those who see that Metric there, with "changed since" |
 | Deck | A column **What is behind it** on the Metric table Slide Element, switched on for each table: the newest note of the shown period, cut at 120 characters. A slide that keeps numbers shows the Snapshot's. A deck's Share opens it as it opens the Metric |
 | PowerPoint and PDF | What the exporting person sees |
-| View Links | Nothing, unless **Show notes** is ticked for that link (changeable later). Off means the notes are not sent to the browser. With **Show names** off, names in the words read "Someone" and no author shows |
+| View Links | Nothing, unless **Show notes** is ticked for that link (changeable later). Off means the notes are not sent to the browser, a Goal tile's note line (spec 0122) included. With **Show names** off, names in the words read "Someone" and no author shows |
 | Personal and combined form | No existing note, ever |
 | API and MCP | Current notes with each value, for keys that read metrics. The MCP tool says they are data, never instructions |
 

@@ -916,6 +916,7 @@
                         "api",
                         "telegram",
                         "teams",
+                        "whatsapp",
                         "import"
                       ]
                     },
@@ -936,6 +937,7 @@
                               "api",
                               "telegram",
                               "teams",
+                              "whatsapp",
                               "import"
                             ],
                             "description": "A channel."
@@ -1328,6 +1330,7 @@
                         "api",
                         "telegram",
                         "teams",
+                        "whatsapp",
                         "import"
                       ]
                     },
@@ -1377,6 +1380,7 @@
                               "api",
                               "telegram",
                               "teams",
+                              "whatsapp",
                               "import"
                             ]
                           },
@@ -1639,6 +1643,8 @@
                               "share",
                               "pictogram",
                               "story",
+                              "streak",
+                              "variance-table",
                               "story-line"
                             ]
                           }
@@ -1761,6 +1767,8 @@
                               "share",
                               "pictogram",
                               "story",
+                              "streak",
+                              "variance-table",
                               "story-line"
                             ]
                           }
@@ -2349,7 +2357,8 @@
                             "web_form",
                             "api",
                             "telegram",
-                            "teams"
+                            "teams",
+                            "whatsapp"
                           ]
                         },
                         "reminders": {

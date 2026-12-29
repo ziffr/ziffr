@@ -18,21 +18,25 @@ set -eu
 
 # The release writes its version here in the copy it attaches (scripts/release-files.mjs); on main it is a placeholder.
 ZIFFR_VERSION=0.0.0-dev
+# The public key of Ziffr's releases, written here by the same step; empty while releases are not signed.
+ZIFFR_RELEASE_KEY=""
 RELEASES="${ZIFFR_RELEASE_URL:-https://github.com/ziffr/ziffr/releases}"
 
 say() { printf '%s\n' "$*"; }
 fail() { printf 'Ziffr update: %s\n' "$*" >&2; exit 1; }
 
 # The release version a compose file starts, empty when it names none (main's copy).
-file_version() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)}.*|\1|p' "$1" | head -n 1; }
-n8n_version() { sed -n 's|^ *image: *docker\.n8n\.io/n8nio/n8n:\([0-9.]*\) *$|\1|p' "$1" | head -n 1; }
+file_version() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)[@}].*|\1|p' "$1" | head -n 1; }
+# The image a compose file starts for that release, with its digest when the file pins one.
+file_image() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-\(ghcr\.io/ziffr/ziffr:[^}]*\)}.*|\1|p' "$1" | head -n 1; }
+n8n_version() { sed -n 's|^ *image: *docker\.n8n\.io/n8nio/n8n:\([0-9.]*\)\(@sha256:[0-9a-f]*\)\{0,1\} *$|\1|p' "$1" | head -n 1; }
 # True when version $1 is newer than version $2.
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
 # The release version the app's container was made from, empty when there is none.
 running_version() {
   id=$(docker compose ps -a -q app 2> /dev/null | head -n 1)
   [ -n "$id" ] || return 0
-  docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null | sed -n 's|^ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)$|\1|p'
+  docker inspect -f '{{.Config.Image}}' "$id" 2> /dev/null | sed -n 's|^ghcr\.io/ziffr/ziffr:\([0-9]*\.[0-9]*\.[0-9]*\)\(@sha256:[0-9a-f]*\)\{0,1\}$|\1|p'
 }
 
 # An https source stays https, redirects included.
@@ -120,6 +124,33 @@ settle() { # version
   runs_ziffr "$1"
 }
 
+# --- Signed releases ----------------------------------------------------------------------------------------------------
+# With ZIFFR_RELEASE_KEY set, what is downloaded must be what the release's signed release.json names. The same functions are
+# in install.sh, dev-stack.sh and update.sh.
+checking() { [ -n "$ZIFFR_RELEASE_KEY" ] && [ -z "${ZIFFR_SKIP_VERIFY:-}" ]; }
+# Puts the release.json of release $3, from the address $1, into folder $2 once its signature is good. Says why not.
+signed_release() {
+  [ -n "$ZIFFR_RELEASE_KEY" ] || return 0
+  if ! checking; then echo "WARNING: ZIFFR_SKIP_VERIFY is set, so the downloads of Ziffr $3 are not checked." >&2; return 0; fi
+  command -v ssh-keygen > /dev/null 2>&1 ||
+    { echo "ssh-keygen (OpenSSH 8.2 or newer) is needed to check the downloads. Install it, or set ZIFFR_SKIP_VERIFY=1 to go without the check." >&2; return 1; }
+  printf 'ziffr-release %s\n' "$ZIFFR_RELEASE_KEY" > "$2/release-signers"
+  { curl -fsSL "$1/release.json" -o "$2/release.json" && curl -fsSL "$1/release.json.sig" -o "$2/release.json.sig"; } ||
+    { echo "Could not download the signed release.json of Ziffr $3." >&2; return 1; }
+  ssh-keygen -Y verify -f "$2/release-signers" -I ziffr-release -n ziffr-release -s "$2/release.json.sig" < "$2/release.json" > /dev/null 2>&1 ||
+    { echo "The signature of Ziffr $3 is not Ziffr's (or ssh-keygen is older than OpenSSH 8.2), so nothing of it is used." >&2; return 1; }
+  grep -qx "  \"version\": \"$3\"," "$2/release.json" ||
+    { echo "The signed release.json is not that of Ziffr $3, so nothing of it is used." >&2; return 1; }
+}
+# True when file $3 is the file $2 of the release whose release.json is in folder $1.
+checked() {
+  checking || return 0
+  want=$(sed -n "s/^    \"$2\": \"\([0-9a-f]\{64\}\)\",\{0,1\}\$/\1/p" "$1/release.json")
+  got=$(if command -v sha256sum > /dev/null 2>&1; then sha256sum < "$3"; else shasum -a 256 < "$3"; fi)
+  [ -n "$want" ] && [ "${got%% *}" = "$want" ] ||
+    { echo "$2 is not the file Ziffr's signed release names, so it is not used." >&2; return 1; }
+}
+
 # Takes the release's own update.sh over this one and starts again with it, once. An older release has none.
 self_update() { # version
   [ -z "${ZIFFR_UPDATE_SELF:-}" ] || return 0
@@ -130,6 +161,7 @@ self_update() { # version
     say "The update.sh of $1 could not be checked; continuing with this one."
     return 0
   fi
+  checked "$tmp" update.sh "$tmp/update.sh" || fail "Nothing was changed."
   if [ -f update.sh ] && cmp -s "$tmp/update.sh" update.sh; then return 0; fi
   chmod 644 "$tmp/update.sh"
   mv "$tmp/update.sh" update.sh
@@ -269,6 +301,16 @@ roll_back() {
   exit 1
 }
 
+# Puts Ziffr's ready-made automations into Automation: switched off, with this Ziffr's address filled in. One that is
+# there already is left as it is, so your changes stay; a later release only adds what is new (dev-stack.mjs, "flows").
+load_flows() {
+  jobs=$(docker compose exec -T app cat /app/docker/dev-stack.mjs < /dev/null) &&
+    address=$(docker compose exec -T app sh -c '. /keys/app.env; printf %s "$ZIFFR_AUTOMATION_ZIFFR_URL"' < /dev/null) &&
+    docker compose exec -T app tar -C /app/docker/flows -cf - . < /dev/null |
+    docker compose exec -T automation sh -c 'rm -rf /tmp/ziffr-flows && mkdir /tmp/ziffr-flows && tar -xf - -C /tmp/ziffr-flows' &&
+    docker compose exec -T automation sh -c '. /ziffr/automation.env && exec node -e "$@"' sh "$jobs" flows /tmp/ziffr-flows ziffr "" "$address" < /dev/null
+}
+
 main() {
   check=""
   wanted=""
@@ -316,16 +358,22 @@ main() {
   if newer "$installed" "$target"; then fail "$target is older than $installed. Ziffr is not moved to an older version."; fi
   if [ "$target" = "$in_file" ] && [ "$target" = "$running" ] && app_healthy; then
     say "Ziffr $target is running already. Nothing to do."
+    # Running this again is also how ready-made automations that could not be loaded, or were deleted, come back.
+    if docker compose config --services 2> /dev/null | grep -qx automation; then
+      say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded.")"
+    fi
     exit 0
   fi
   # ZIFFR_IMAGE or an override that names another image would keep that image whatever compose.yml says.
-  docker compose config --images 2> /dev/null | grep -qx "ghcr.io/ziffr/ziffr:$in_file" ||
+  docker compose config --images 2> /dev/null | grep -qxF "$(file_image compose.yml)" ||
     fail "Your settings name another Ziffr image than compose.yml does (ZIFFR_IMAGE, or compose.override.yml). Change that first; update.sh handles the release images only."
 
+  signed_release "$RELEASES/download/v$target" "$tmp" "$target" || fail "Nothing was changed."
   self_update "$target"
 
   fetch "$RELEASES/download/v$target/compose.yml" "$tmp/compose.yml" ||
     fail "Could not download the compose.yml of $target. Is there such a release? Nothing was changed."
+  checked "$tmp" compose.yml "$tmp/compose.yml" || fail "Nothing was changed."
   [ "$(file_version "$tmp/compose.yml")" = "$target" ] || fail "The downloaded compose.yml does not start $target. Nothing was changed."
   cp -p compose.yml "$tmp/old.yml"
   # Checked in place of compose.yml, so that Compose reads it exactly as `up` will: your override and settings included.
@@ -372,6 +420,9 @@ main() {
   unwell=$(sick)
   [ -z "$unwell" ] || say "Not healthy: $unwell. Ziffr was updated all the same; see docker compose logs $unwell"
   say "Backup: $(pwd)/$backup. It holds the keys beside the data: keep the two apart, and copy them off this machine."
+  if docker compose config --services 2> /dev/null | grep -qx automation; then
+    say "$(load_flows 2> /dev/null || echo "The ready-made automations could not be loaded. Ziffr was updated all the same.")"
+  fi
   say "What changed: https://github.com/ziffr/ziffr/releases"
 }
 

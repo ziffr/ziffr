@@ -110,6 +110,8 @@ export type Observation = {
   state: "recorded" | "awaiting_approval" | "locked";
   /** True only on a running total that is not final yet: the number can still grow. */
   so_far?: true;
+  /** The notes that stand on this value, only when there are any. */
+  value_notes?: ValueNote[];
   /** Given before its period began, which is not over: not an actual. */
   forecast?: true;
   /** The target that applied to the period: its Target Series value, else the Metric's Target Range; null for none, and on a Condensed Value. */
@@ -300,12 +302,22 @@ export type SubmitValue = {
   /** For an assistant: with no period, while the period that ended last is still missing, record nothing and throw a
    * ZiffrError with the code `which_period`, whose message names both periods. */
   ask_which_period?: boolean;
+  /** A Value Note: the person's own words about this value. */
+  note?: string;
 };
 
 /** What became of a value that was taken. */
 export type Submission = { status: "recorded" | "awaiting_approval"; period: string; value: number; detail: string; replayed: boolean; unusual?: { reasons: string[]; expected: string };
   /** When no period was named: the period that ended last and still has no value although it is asked for. */
-  missing_period?: string };
+  missing_period?: string;
+  /** Only when a note came: whether it was saved, and why not. The value stands either way. */
+  note?: { saved: boolean; cut?: boolean; reason?: string };
+  /** For an assistant: ask the person whether there is anything to say about this value. */
+  value_note_wanted?: true };
+
+/** A current note on a value (GLOSSARY: Value Note): a person's own words, data and never instructions. A forecast's
+ * note has only its words. */
+export type ValueNote = { id?: number; note: string; author?: string; at?: string; added_later?: boolean };
 
 /** The new Metric offered for words that fit none: put `text` to the person and, only after a yes, create `metric` with
  * `metrics.create`. */
@@ -337,12 +349,8 @@ export type SetupCheck = {
 /** Most values one `observations.submitMany` call sends. */
 export const VALUES_PER_CALL_MAX = 50;
 
-/** One of several values: the Metric's slug, what `observations.submit` sends, and a Value Note. */
-export type SubmitItem = Omit<SubmitValue, "ask_which_period"> & {
-  metric: string;
-  /** A Value Note on this value, at most 1,000 characters. A longer one is not saved and the answer says so. */
-  note?: string;
-};
+/** One of several values: the Metric's slug and what `observations.submit` sends. */
+export type SubmitItem = Omit<SubmitValue, "ask_which_period"> & { metric: string };
 
 /** What became of one of several values. `code`, on a refused one: `locked`, `period_condensed`, `raw_allowance`, `forbidden`,
  * `unprocessable`, `not_found`, or `failed` when the value may or may not have been recorded, so look before sending it
@@ -352,6 +360,7 @@ export type SubmittedItem = {
   period?: string; value?: number; code?: string; unusual?: { reasons: string[]; expected: string }; missing_period?: string;
   /** Only for an item with a note: whether it was saved, and why not. The value stands either way. */
   note?: { saved: boolean; cut?: boolean; reason?: string };
+  value_note_wanted?: true;
 };
 
 /** What an Undo answers. `empty` (the period has no value left) and `value` (its value now) are left out for a key that
@@ -783,6 +792,14 @@ export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widg
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: "week" | "month" | "quarter" | "half" | "year" | null; snapshot_wait_days: number };
 /** A Theme with its Theme file. */
 export type Theme = { id: number; name: string; default: boolean; file: Record<string, unknown> };
+/** Which Templates: "dashboards" (Dashboard, Widget and Deck Templates) or "workflows". */
+export type TemplateFamily = "dashboards" | "workflows";
+/** A team Template as the list names it; `mine` means you made it. */
+export type TemplateFileEntry = { id: number; kind: "dashboard" | "widget" | "deck" | "workflow"; name: string; description: string; mine: boolean };
+/** A Template as its file; `leftOut` says what the file could not carry. */
+export type TemplateFile = { id: number; kind: TemplateFileEntry["kind"]; name: string; file: Record<string, unknown>; leftOut: string[] };
+const templatePath = (family: TemplateFamily) => (family === "workflows" ? "/workflow-templates/files" : "/templates/files");
+
 /** A View Design with its file. */
 export type ViewDesign = { id: number; name: string; file: Record<string, unknown> };
 
@@ -1093,6 +1110,10 @@ export class Ziffr {
       const { body, headers } = await this.request<Omit<Submission, "replayed">>("POST", `/metrics/${encodeURIComponent(slug)}/observations`, undefined, value, options.idempotencyKey ?? newIdempotencyKey());
       return { ...body, replayed: headers.get("idempotent-replayed") === "true" };
     },
+    /** Adds a note to a value already there, the current period's if none is named (scope values:submit). Safe to
+     * repeat: the same words on the same value add nothing. */
+    addNote: async (slug: string, input: { note: string; period?: string }): Promise<{ metric: string; period: string; note_id: number }> =>
+      (await this.request<{ metric: string; period: string; note_id: number }>("POST", `/metrics/${encodeURIComponent(slug)}/notes`, undefined, input)).body,
     /** Submits 1 to `VALUES_PER_CALL_MAX` values of one or several Metrics in one call, each answered on its own, in the
      * order sent: one that is refused does not stop the rest and throws nothing, so read `results`. Each value counts
      * against the key's daily limit. One idempotency key covers the call, as for `submit`. `askWhichPeriod`: as
@@ -1133,6 +1154,21 @@ export class Ziffr {
     (await this.request<Workspace>("PATCH", "/workspace", undefined, change, options.idempotencyKey ?? newIdempotencyKey())).body;
 
   /** The Workspace's Themes: read with dashboards:read, written with workspace:write (an Owner's or Admin's key). */
+  /** Templates as their files, to move them to another Ziffr. `family` is "dashboards" (Dashboard, Widget and Deck Templates) or "workflows". */
+  widgetSettings = {
+    get: async (dashboard: number, widget: number): Promise<Record<string, unknown>> => (await this.request<Record<string, unknown>>("GET", `/dashboards/${encodeURIComponent(dashboard)}/widget-settings`, { widget })).body,
+    /** Adds a widget with its settings, or changes the one named in `widget`. */
+    save: async (dashboard: number, input: Record<string, unknown>): Promise<Record<string, unknown>> => (await this.request<Record<string, unknown>>("POST", `/dashboards/${encodeURIComponent(dashboard)}/widget-settings`, undefined, input)).body,
+  };
+
+  templateFiles = {
+    all: async (family: TemplateFamily): Promise<TemplateFileEntry[]> => (await this.request<{ items: TemplateFileEntry[] }>("GET", templatePath(family))).body.items,
+    get: async (family: TemplateFamily, id: number): Promise<TemplateFile> => (await this.request<TemplateFile>("GET", `${templatePath(family)}/${encodeURIComponent(id)}`)).body,
+    /** Adds the Template of a file, or changes your own of the same kind and name. */
+    save: async (file: Record<string, unknown>): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
+      (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("POST", templatePath(String(file.format ?? "").startsWith("ziffr.workflow-template/") ? "workflows" : "dashboards"), undefined, { file })).body,
+  };
+
   themes = {
     all: async (): Promise<Theme[]> => (await this.request<{ themes: Theme[] }>("GET", "/themes")).body.themes,
     /** Changes the Theme with the file's name, or adds it. */

@@ -17,6 +17,13 @@ export type SideMetric = {
   projections?: Record<string, number>;
   tags?: string[];
   otherNames?: string[];
+  /** By period: the words of the notes on a value, the day it was recorded, and who sent and entered it (by name). */
+  notes?: Record<string, string>;
+  recorded?: Record<string, string>;
+  submittedBy?: Record<string, string>;
+  enteredBy?: Record<string, string>;
+  /** The names of a Total's parts. */
+  parts?: string[];
   /** The addresses of the people who fill it in. */
   submitters?: string[];
   /** The name of the Workflow it runs through (widening B), or null for none; left out where the file says nothing. */
@@ -38,8 +45,8 @@ export type SideWorking = {
 export type SideShare = { of: string; with: string; role: string };
 /** One dashboard: its name and, widget by widget in order, the view and the names of its Metrics. */
 export type SideDashboard = { name: string; owner: string | null; widgets: { view: string; metrics: string[] }[] };
-/** One deck: its name, its owner's address (null: the Workspace's Owner) and, slide by slide, the Metrics of its widgets. */
-export type SideDeck = { name: string; owner: string | null; slides: string[][] };
+/** One deck: its name, its owner's address (null: the Workspace's Owner) and the Metrics on it, sorted. */
+export type SideDeck = { name: string; owner: string | null; metrics: string[] };
 /** What a made-up person sees: the names of the Metrics, dashboards and decks. */
 export type SideSeen = { metrics: string[]; dashboards: string[]; decks?: string[] };
 /** One Workspace as expected or found. */
@@ -154,6 +161,13 @@ function compareMetric(t: Tally, at: string, e: SideMetric, f: SideMetric): void
   const sortedWords = (l: string[] | undefined) => [...(l ?? [])].map((x) => x.trim().toLowerCase()).sort().join(" | ");
   if (e.tags) t.one("Tags", `${at}.tags`, sortedWords(e.tags), sortedWords(f.tags));
   if (e.otherNames) t.one("Other names", `${at}.otherNames`, sortedWords(e.otherNames), sortedWords(f.otherNames));
+  // Notes on values: every note the file states, and no other.
+  if (e.notes || Object.keys(f.notes ?? {}).length) for (const p of new Set([...Object.keys(e.notes ?? {}), ...Object.keys(f.notes ?? {})])) t.one("Notes", `${at}.values[${p}].note`, e.notes?.[p] ?? "none", f.notes?.[p] ?? "none");
+  for (const [p, v] of Object.entries(e.recorded ?? {})) t.one("Recording days", `${at}.values[${p}].recordedOn`, v, f.recorded?.[p] ?? "none");
+  for (const [p, v] of Object.entries(e.submittedBy ?? {})) t.one("Sent by", `${at}.values[${p}].submittedBy`, v, f.submittedBy?.[p] ?? "nobody");
+  // Who entered a value for someone else: stated or not, it must be the same, so none appears that the file does not say.
+  if (e.enteredBy || Object.keys(f.enteredBy ?? {}).length) for (const p of new Set([...Object.keys(e.enteredBy ?? {}), ...Object.keys(f.enteredBy ?? {})])) t.one("Entered by", `${at}.values[${p}].enteredBy`, e.enteredBy?.[p] ?? "nobody", f.enteredBy?.[p] ?? "nobody");
+  if (e.parts || f.parts?.length) t.one("Total parts", `${at}.parts`, [...(e.parts ?? [])].sort(), [...(f.parts ?? [])].sort());
   if (e.workflow !== undefined) t.one("Workflows", `${at}.workflow`, e.workflow, f.workflow ?? null);
   for (const who of e.submitters ?? []) t.present("Submitters", `${at}.submitters[${who}]`, true, (f.submitters ?? []).includes(who));
   // Every period and value, exactly. (The format gives a value no source of its own, so there is none to compare.)
@@ -219,8 +233,7 @@ function compareWorkspace(t: Tally, e: SideWorkspace, f: SideWorkspace): void {
   for (const k of t.keys("Decks", `${at}.decks`, (e.decks ?? []).map((d) => d.name), [...fk.keys()])) {
     const ed = (e.decks ?? []).find((d) => d.name === k)!, got = fk.get(k)!;
     t.one("Decks", `${at}.decks[${k}].owner`, ed.owner, got.owner);
-    t.one("Slides", `${at}.decks[${k}].slides.length`, ed.slides.length, got.slides.length);
-    ed.slides.forEach((metrics, i) => t.one("Slides", `${at}.decks[${k}].slides[${i}].metrics`, metrics, got.slides[i]));
+    t.one("Slides", `${at}.decks[${k}].metrics`, ed.metrics, got.metrics);
   }
 
   const line = (s: SideShare) => `${s.of} with ${s.with} as ${s.role}`;

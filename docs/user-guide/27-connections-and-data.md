@@ -374,7 +374,7 @@ The page lists the Feeds in a table (cards on a narrow screen): name, **Last cal
 | What you see | What it means |
 | --- | --- |
 | **Rename** | Change its name |
-| **last call** | When it last called, or "no calls yet", and the result: **unchanged** (same set as before), **changed** (recorded, waiting for Approval, or sent to the owner as a Correction) or **refused**. No values shown. |
+| **last call** | When it last called, or "no calls yet", and the result: **unchanged** (same set as before), **changed** (recorded, waiting for Approval, or sent to the owner as a Correction) or **refused**. When the workflow says so, also whether it was started on a schedule or by a change in the source. No values shown. |
 | **last 24 hours** | Values recorded and, in red, refused |
 | **Submits to** | Its Metrics |
 | **Feed wins over other channels** | Ticked at first: a changed set from the Feed replaces values people entered by hand; values from other programs stay. Off: a hand-entered value stays and the Feed's set is refused. |
@@ -443,7 +443,7 @@ If you connected your assistant with **Propose Feeds**, you can ask it to set up
 
 1. Your assistant proposes the Feed and gives you a link. The proposal also waits on the [Schedule](14-actions.md#the-schedule) under **Feeds waiting for your confirmation**, for 7 days.
 2. Check the page: the Workspace, which connection proposed it, the Feed, every Metric with who submits it now, the schedule, the template and when the key ends. For a Feed you already have, the page also lists the other Metrics its new key can write. Words marked as your assistant's are its own.
-3. Choose **Confirm** or **Decline**. If your account has a second factor, give it first. **Confirm** lets a program write values to these Metrics.
+3. Choose **Confirm** or **Decline**. **Confirm** lets a program write values to these Metrics.
 4. The page shows a code for your stack helper, the small program on your machine that sets up n8n. The helper is the [Stack Helper](../../packages/stack-helper/README.md#set-up-a-feed): your assistant asks it to claim the Feed, or you run `ziffr-stack-helper feed connect` yourself. Use the link to hand the code over, or type it into the helper (never into the chat). It works once, for 10 minutes. **New code** replaces it.
 5. When the helper has fetched the key, Ziffr tells you. If that was not you, revoke the key under Connections, Coming in, Feeds. If the helper never received the key, revoke it there, then open the proposal again and choose **New code**.
 

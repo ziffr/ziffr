@@ -86,7 +86,9 @@ describe("the starting Packs", () => {
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
-    expect(res.pack.ziffr).toBe(">=0.55");
+    // Finance places the Streak and Variance table widgets, which a Dashboard Template holds from 0.59.
+    const needs = file === "finance.pack.json" ? ">=0.59" : ">=0.55";
+    expect(res.pack.ziffr).toBe(needs);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
     expect(checkPack(startingPack(file), "0.54.0").ok).toBe(false);
   });

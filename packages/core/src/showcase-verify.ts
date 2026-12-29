@@ -7,13 +7,14 @@ import { expectedOutside } from "./allowed-range";
 import { isCalculatedOverOffered, type ExpandedShowcase } from "@ziffr/showcase";
 import { getGroups, visibleDashboards, visibleDecks, visibleMetricIds } from "./access";
 import { db } from "./db";
+import { deckMetricIds } from "./visibility";
 import { compareShowcase, type NotCompared, type SideDashboard, type SideDeck, type SideMetric, type SideOffer, type SideShare, type SideShowcase, type SideWorking, type SideWorkspace, type VerifyReport } from "./showcase-verify-compare";
 import { compileWorkspace, type CompileContext, type CompiledWorkspace } from "./showcase-compile";
 import { otherNamesFrom } from "./other-names";
 import { openRows } from "./sealed-columns";
 import { openWorkflowRows } from "./workflow-rows";
 import { readLinks, readTags } from "./tag-rows";
-import { getMetrics, getObservations } from "./workspace-data";
+import { allRows, getMetrics, mustRead, openObservations } from "./workspace-data";
 import { bundledPacks } from "./included-packs";
 import { storedItems } from "./packs";
 
@@ -83,6 +84,17 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
   // The import never makes a Guest the owner of a Metric: the Runner's own person keeps it.
   const ownerEmail = (label: string | undefined): string | null => (label !== undefined && roleOf.get(label) !== "guest" ? email.get(label) ?? null : null);
 
+  const facts = new Map<string, { recorded: Record<string, string>; submittedBy: Record<string, string>; enteredBy: Record<string, string> }>();
+  for (const r of c.records) {
+    if (r.kind !== "value") continue;
+    const at = facts.get(r.metric) ?? { recorded: {}, submittedBy: {}, enteredBy: {} };
+    facts.set(r.metric, at);
+    if (r.recordedAt) at.recorded[r.period] = r.recordedAt.slice(0, 10);
+    if (r.submittedBy) at.submittedBy[r.period] = r.submittedBy;
+    if (r.enteredBy) at.enteredBy[r.period] = r.enteredBy;
+  }
+  const stated = (k: string, v: Record<string, string> | undefined) => (v && Object.keys(v).length ? { [k]: v } : {});
+
   const metrics: SideMetric[] = c.metrics.map((m) => {
     const f = metricRecord.get(m.id)!.metric as { decimals?: number; unitPosition?: string; targetMin?: number | null; targetMax?: number | null };
     return {
@@ -94,6 +106,11 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       ...(m.projections.length ? { projections: Object.fromEntries(m.projections.map((s) => [s.period, s.value])) } : {}),
       ...(m.tags.length ? { tags: m.tags } : {}),
       ...(m.otherNames.length ? { otherNames: m.otherNames } : {}),
+      ...stated("notes", Object.fromEntries(m.notes.map((n) => [n.period, n.words.trim()]))),
+      ...stated("recorded", facts.get(m.id)?.recorded),
+      ...stated("submittedBy", facts.get(m.id)?.submittedBy),
+      ...stated("enteredBy", facts.get(m.id)?.enteredBy),
+      ...(m.totalOf ? { parts: m.totalOf.map((p) => nameOf.get(p) ?? p) } : {}),
       ...(m.submitters.length ? { submitters: m.submitters.map((p) => email.get(p)!).filter(Boolean) } : {}),
       workflow: c.workflows.find((x) => x.id === c.metricWorkflows.find((y) => y.metric === m.id)?.workflow)?.name ?? null,
     };
@@ -117,7 +134,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     dashboards.push({ name: r.dashboard.name, owner: dashboardOwner(r.dashboard.name), widgets: ordered.map(({ wd }) => ({ view: wd.view, metrics: wd.slots.map((s) => nameOf.get(r.slots[s]![0]!) ?? r.slots[s]![0]!) })) });
   });
   const deckOwner = (i: number): string | null => { const o = c.decks[i]?.owner; return o ? email.get(o) ?? null : null; };
-  const decks: SideDeck[] = c.records.flatMap((r) => (r.kind === "deck" ? [{ name: r.deck.name, slides: r.deck.slides.map((sl) => sl.shapes.flatMap((sh) => (sh.shape === "widget" ? [nameOf.get(r.slots[sh.slots[0]!]![0]!) ?? "?"] : []))) }] : [])).map((d, i) => ({ ...d, owner: deckOwner(i) }));
+  // A built deck is one Ziffr makes about the Metrics filling its Slots; its slides are Ziffr's own, so the Metrics are compared, not the file's slides.
+  const decks: SideDeck[] = c.records.flatMap((r) => (r.kind === "deck" ? [{ name: r.deck.name, metrics: [...new Set(r.slots.flat().map((l) => nameOf.get(l) ?? l))].sort() }] : [])).map((d, i) => ({ ...d, owner: deckOwner(i) }));
   const deckAt = new Map(c.records.flatMap((r) => (r.kind === "deck" ? [[r.id, r.deck.name] as const] : [])));
   // A dashboard's id in `shares` is its position in the file's list, as the compiler labels it.
   const dashboardAt = new Map(c.records.flatMap((r) => (r.kind === "dashboard" ? [[r.id, r.dashboard.name] as const] : [])));
@@ -137,8 +155,8 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
       else if (target.kind === "deck") {
         const dn = deckAt.get(`deck-${target.index}`)!;
         seen.decks.add(dn);
-        // A built deck's slides are laid out on its first opening, so until then sharing it shows its recipients no Metric
-        // (the core reckons Metric access from the opened document): only the deck itself is seen.
+        // Sharing a deck shows its recipients the Metrics on it.
+        for (const m of decks.find((d) => d.name === dn)?.metrics ?? []) seen.metrics.add(m);
       } else {
         const dname = dashboardAt.get(`dashboard-${target.index}`)!;
         seen.dashboards.add(dname);
@@ -154,7 +172,7 @@ function expectedWorkspace(showcase: string, c: CompiledWorkspace, w: ExpandedSh
     // The owner sees a Metric, and so does a person it asks for values (a submitter).
     for (const m of metrics) if (m.owner === e || m.submitters?.includes(e)) mine.add(m.name);
     const mineDecks = new Set(sharedWith.get(e)!.decks);
-    for (const d of decks) if (d.owner === e) mineDecks.add(d.name);
+    for (const d of decks) if (d.owner === e) { mineDecks.add(d.name); for (const m of d.metrics) mine.add(m); }
     const mineDashboards = new Set(sharedWith.get(e)!.dashboards);
     for (const d of dashboards) if (d.owner === e) mineDashboards.add(d.name);
     seen[e] = { metrics: [...mine], dashboards: [...mineDashboards], decks: [...mineDecks] };
@@ -232,13 +250,15 @@ async function liveWorking(id: string, emailOf: Map<string, string>, metrics: { 
 /** The live side of one stored Workspace. */
 async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[], foreign: Map<number, string>): Promise<SideWorkspace> {
   const id = row.id as string;
-  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, deckTemplates, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
+  const [profiles, memberships, groups, metrics, observations, dashboards, widgets, shares, themes, seriesRows, tagRows, tagLinks, tokenRows, deckRows, installRows, feedRows, packTemplateRows, packCatalogRows] = await Promise.all([
     read<Row[]>(db().from("profiles").select("id, name, email").eq("made_up_in", id), "The people"),
     read<Row[]>(db().from("memberships").select("user_id, role").eq("workspace_id", id), "The people's roles"),
     getGroups(id, true),
     // A Metric calculated from offered numbers is the Runner's, not the import's: counted under "not compared", not here.
     getMetrics(id).then((ms) => ms.filter((m) => !m.uses_offered_inputs)),
-    getObservations(id),
+    // With the sender's and enterer's names: only this comparison of a made-up Workspace keeps them (an Installation Admin's, or
+    // the job service's, whose report stores some of the differences).
+    allRows<Row>((from, to) => mustRead<Row>(db().from("observations").select("*").eq("workspace_id", id).order("id").range(from, to), "The values could not be read.")).then((rows) => openObservations(id, rows, true)),
     read<Row[]>(db().from("dashboards").select("id, name, owner_id").eq("workspace_id", id).order("id"), "The dashboards"),
     read<Row[]>(db().from("widgets").select("id, dashboard_id, template, metric_ids, x, y").eq("workspace_id", id).not("dashboard_id", "is", null).order("id"), "The widgets"),
     read<Row[]>(db().from("shares").select("object_type, object_id, user_id, group_id, role").eq("workspace_id", id), "The Shares"),
@@ -247,8 +267,7 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     readTags(id),
     readLinks(id),
     read<Row[]>(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", id).range(0, 49999), "The submitters"),
-    read<Row[]>(db().from("decks").select("id, name, owner_id, document").eq("workspace_id", id).order("id"), "The decks"),
-    read<Row[]>(db().from("team_templates").select("id, body").eq("workspace_id", id).eq("kind", "deck"), "The Deck Templates"),
+    read<Row[]>(db().from("decks").select("id, name, owner_id, document, made").eq("workspace_id", id).order("id"), "The decks"),
     read<Row[]>(db().from("pack_installs").select("id, pack_id, version, source").eq("workspace_id", id).order("id"), "The Pack installs"),
     read<Row[]>(db().from("feeds").select("person_id, name").eq("workspace_id", id).is("deleted_at", null).order("name"), "The Feeds"),
     read<Row[]>(db().from("team_templates").select("pack_install_id").eq("workspace_id", id).not("pack_install_id", "is", null), "The Pack templates"),
@@ -263,19 +282,17 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
   const metricName = new Map(metrics.map((m) => [m.id, m.name] as const));
   const dashboardName = new Map(dashboards.map((d) => [d.id as number, d.name as string]));
   const deckName = new Map(deckRows.map((d) => [d.id as number, d.name as string]));
-  // A deck's slides are laid out on its first opening: until then it is its Deck Template's slides and the Metrics filling the Slots.
-  const sideDecks: SideDeck[] = deckRows.map((d) => {
-    const seed = ((d.document ?? {}) as { importSeed?: { template?: number; fills?: number[][] } }).importSeed;
-    const body = deckTemplates.find((t) => t.id === seed?.template)?.body as { slides?: { shapes?: { widget?: { metricSlots?: number[] } }[] }[] } | undefined;
-    const slides = (body?.slides ?? []).map((sl) => (sl.shapes ?? []).flatMap((sh) => (sh.widget ? [metricName.get(seed?.fills?.[sh.widget.metricSlots?.[0] ?? -1]?.[0] ?? -1) ?? "?"] : [])));
-    return { name: String(d.name), owner: emailOf.get(d.owner_id as string) ?? null, slides };
-  });
+  const sideDecks: SideDeck[] = deckRows.map((d) => ({ name: String(d.name), owner: emailOf.get(d.owner_id as string) ?? null, metrics: [...new Set(deckMetricIds(d.document, d.made).map((m) => metricName.get(m) ?? `#${m}`))].sort() }));
 
   // The file's Metric ids in a stored formula: `{slug}` was written for `{id}`; the other way round is what the file says.
   const slugToName = new Map(metrics.map((m) => [m.slug, m.name] as const));
   const workflowNames = new Map((await read<Row[]>(db().from("workflows").select("id, name").eq("workspace_id", id), "The Workflows")).map((f) => [f.id as number, String(f.name)]));
   const working = await liveWorking(id, emailOf, metrics);
   const workflowOf = new Map((await read<Row[]>(db().from("metrics").select("id, workflow_id").eq("workspace_id", id), "The Metrics' Workflows")).map((r) => [r.id as number, r.workflow_id as number | null]));
+  const noteRows = await openRows("value_notes", id, await allRows<Row>((from, to) => mustRead<Row>(db().from("value_notes").select("id, metric_id, period_start, words").eq("workspace_id", id).eq("kind", "written").is("note_id", null).is("proposal", null).is("erased_at", null).order("id").range(from, to), "The notes could not be read.")));
+  const partRows = await read<Row[]>(db().from("total_parts").select("total_id, part_id").eq("workspace_id", id), "The Total parts");
+  const byPeriod = (metric: number, word: (o: (typeof observations)[number]) => string | null | undefined): Record<string, string> =>
+    Object.fromEntries(observations.filter((o) => o.metric_id === metric).flatMap((o) => { const w = word(o); return w ? [[String(o.period_start).slice(0, 10), w]] : []; }));
   const sideMetrics: SideMetric[] = metrics.map((m) => ({
     name: m.name, unit: m.unit, format: m.format, decimals: m.decimals, unitPosition: m.unit_position, period: m.period, polarity: m.polarity, aggregation: m.aggregation,
     // A Total's formula is the add-up of its parts, which the file does not write as one.
@@ -291,6 +308,11 @@ async function liveWorkspace(showcase: string, row: Row, expectedPeople: string[
     otherNames: otherNamesFrom(otherNamesOf.get(m.id)),
     submitters: tokenRows.filter((t) => t.metric_id === m.id).map((t) => emailOf.get(t.submitter_id as string) ?? "").filter(Boolean),
     workflow: workflowOf.get(m.id) ? workflowNames.get(workflowOf.get(m.id)!) ?? null : null,
+    notes: Object.fromEntries(noteRows.filter((n) => n.metric_id === m.id).map((n) => [String(n.period_start).slice(0, 10), String(n.words ?? "")])),
+    recorded: byPeriod(m.id, (o) => new Date(o.created_at).toISOString().slice(0, 10)),
+    submittedBy: byPeriod(m.id, (o) => o.submitted_by_name),
+    enteredBy: byPeriod(m.id, (o) => o.entered_by_name),
+    parts: partRows.filter((p) => p.total_id === m.id).map((p) => metricName.get(p.part_id as number) ?? `#${p.part_id}`),
   }));
 
   // What each of the file's made-up people sees, as the core answers for that person.
@@ -384,9 +406,6 @@ export async function verifyLive(showcase: string, file: ExpandedShowcase, ctx: 
     { what: "Workspace profile fields (industry, country, currency, number style)", count: file.workspaces.reduce((n, w) => n + [w.industry, w.country, w.currency, w.numberStyle].filter((x) => x !== undefined).length, 0), why: "not built" },
     { what: "Metrics calculated from offered numbers", count: file.workspaces.reduce((n, w) => n + w.metrics.filter(isCalculatedOverOffered).length, 0), why: "built after the Offers and worked out by the job; their values are not compared" },
     { what: "Offers whose Metric has no made-up owner", count: notMade, why: "not made by design" },
-    { what: "notes on values", count: file.workspaces.reduce((n, w) => n + w.metrics.reduce((k, m) => k + (m.points ?? []).filter((p) => p.note).length, 0), 0), why: "built through the note store, not read back here" },
-    { what: "Totals", count: file.workspaces.reduce((n, w) => n + w.metrics.filter((m) => m.totalOf).length, 0), why: "built; the parts are not read back here" },
-    { what: "recording days and who entered a value", count: file.workspaces.reduce((n, w) => n + w.metrics.length, 0), why: "built, not compared" },
   ];
   return compareShowcase(showcase, expected, foundSide, notCompared);
 }

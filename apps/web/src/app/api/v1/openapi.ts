@@ -175,6 +175,15 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/metrics/{slug}/notes", scope: "values:submit", body: S.AddValueNote, ok: { status: 201, name: "ValueNote", schema: S.ValueNoteAnswer },
+    summary: "Add a note to a value",
+    description: "Adds a Value Note to a value already there, as the key's creator: on a value they sent, or on any if they are the Metric Owner or an Editor and the key may read metrics. The same words on the same value again add nothing. Send only words a person gave about the value.",
+    errors: [
+      { status: 404, description: "`not_found`: the Metric is unknown to this key, or, for a key that may read metrics, there is no value there that its creator can write on." },
+      { status: 422, description: "`unprocessable`: the words or the period cannot be kept. A key that may not read metrics also gets this, with one general message, when there is no value it can write on or the reason would tell something about the period." },
+    ],
+  },
+  {
     method: "post", path: "/observations/table", scope: "values:submit", body: S.SubmitValueTable, idempotent: true, ok: { status: 200, name: "ValueTableAnswer", schema: S.ValueTableAnswer },
     summary: "Submit a table of values",
     description: "Takes a table, periods down and Metrics across, of up to 500 filled cells (at most 50 Metrics and 500 periods; null leaves a cell alone). Each cell goes the same way as a single value (see Submit a value): who submits for the Metric, its Sources, Submission Rule, Locks and Approvals all apply, and each is answered on its own in `results`, with its `row` and `column`: one that is refused, locked or not found does not stop or change the others. A Metric the key's creator does not see is answered not_found, as one that does not exist. Periods are first days, YYYY-MM-DD. A table with a wrong shape, a repeated Metric or period, or too many cells is refused whole with 422, nothing recorded. Each filled cell counts against the key's daily limit, and a call that would cross it is refused whole. One Idempotency-Key covers the call: a retry replays the same answers and records nothing again. The body may be 1 MB.",
@@ -812,6 +821,46 @@ const ENDPOINTS: Endpoint[] = [
     method: "get", path: "/dashboards/{id}", scope: "dashboards:read", ok: { status: 200, name: "Dashboard", schema: S.ApiDashboard },
     summary: "Describe a dashboard",
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
+  },
+  {
+    method: "get", path: "/dashboards/{id}/widget-settings", scope: "dashboards:read", query: S.widgetSettingsQuery, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Read a widget's settings", description: "One widget's view and the settings that hold no Metric id, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.",
+    errors: [{ status: 404, description: "No such dashboard or widget." }, { status: 422, description: "The widget shows a Metric the key's creator does not see." }],
+  },
+  {
+    method: "post", path: "/dashboards/{id}/widget-settings", scope: "dashboards:write", body: S.PutWidgetSettings, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Add a widget with settings, or change one", description: "Adds a widget, also a Note, story or View Design widget, or changes the one named in `widget`, with the same checks as the screens; the dashboard keeps its earlier Version. An assistant writes no words on a dashboard that is shown outside (a View Link or Snapshots).",
+    errors: [{ status: 403, description: "The key's creator may not change the dashboard." }, { status: 422, description: "A view or setting a key may not set, or a Metric the creator does not see." }],
+  },
+  {
+    method: "get", path: "/templates/files", scope: "dashboards:read", ok: { status: 200, name: "TemplateFileList", schema: S.ApiTemplateFileList },
+    summary: "List the Dashboard, Widget and Deck Templates with a file", description: "The team's own Dashboard, Widget and Deck Templates, by id, to read one as its template file. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "get", path: "/templates/files/{id}", scope: "dashboards:read", ok: { status: 200, name: "TemplateFile", schema: S.ApiTemplateFile },
+    summary: "Read one of the Dashboard, Widget and Deck Templates as a file", description: "The template file, to write it to another Ziffr. It holds no ids and names no Metric and no person; `leftOut` says what it could not carry. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
+  },
+  {
+    method: "post", path: "/templates/files", scope: "dashboards:write", body: S.PutTemplateFile, ok: { status: 200, name: "TemplateFileWritten", schema: S.TemplateFileWritten },
+    summary: "Add or change one of the Dashboard, Widget and Deck Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
+    errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
+  },
+  {
+    method: "get", path: "/workflow-templates/files", scope: "metrics:read", ok: { status: 200, name: "WorkflowTemplateFileList", schema: S.ApiTemplateFileList },
+    summary: "List the Workflow Templates with a file", description: "The team's own Workflow Templates, by id, to read one as its template file. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "get", path: "/workflow-templates/files/{id}", scope: "metrics:read", ok: { status: 200, name: "WorkflowTemplateFile", schema: S.ApiTemplateFile },
+    summary: "Read one of the Workflow Templates as a file", description: "The template file, to write it to another Ziffr. It holds no ids and names no Metric and no person; `leftOut` says what it could not carry. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
+  },
+  {
+    method: "post", path: "/workflow-templates/files", scope: "workflows:write", body: S.PutTemplateFile, ok: { status: 200, name: "WorkflowTemplateFileWritten", schema: S.TemplateFileWritten },
+    summary: "Add or change one of the Workflow Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
+    errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
   },
   {
     method: "get", path: "/themes", scope: "dashboards:read", ok: { status: 200, name: "ThemeList", schema: S.ApiThemeList },

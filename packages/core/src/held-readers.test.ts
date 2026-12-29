@@ -40,6 +40,7 @@ const ALL_VALUES: Record<string, string> = {
 const RECORD = "the record of one period or Metric, read for the write path or the Workflow; shows no number to a Guest or key (checked, not proven by a test of its own)";
 const TABLE: Record<string, string> = {
   "packages/core/src/workspace-data.ts": "the loaders",
+  "packages/core/src/showcase-verify.ts": "compares a made-up Workspace's values and notes with its Showcase File, every state; shows no number to a Guest or key",
   "packages/core/src/dashboards.ts": "metricHistory: the History of one Metric; a Guest gets held periods left out",
   "packages/core/src/period-record.ts": "one period's record; a Guest gets held periods left out",
   "packages/core/src/condensed-values.ts": "refuses a span with a held or rejected period",
