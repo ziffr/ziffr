@@ -538,8 +538,11 @@ describe("a partner's priced Starter Kit", () => {
     const read = await readMarketplacePack(w.actor(ann), "ziffr/saas-metrics", "1.2.0") as { flows?: { file: string; hash: string }[]; terms?: { mark: string } };
     const add = (flows?: string) => installMarketplaceSolution(w.actor(ann), "ziffr/saas-metrics", "1.2.0", { unsigned: false, assistantTexts: true, terms: read.terms!.mark, shareContact: agreed, flows });
     await expect(add()).rejects.toThrow("flows are not confirmed");
-    await add(read.flows!.map((f) => `${f.file}:${f.hash}`).join(" "));
-    expect(await listAcceptedFlows(w.actor(ann))).toMatchObject([{ packId: "ziffr/saas-metrics", flows: [{ file: "weekly.json" }] }]);
+    const done = await add(read.flows!.map((f) => `${f.file}:${f.hash}`).join(" "));
+    // Kept once, with the first Workspace it made.
+    const kept = await Promise.all(done.workspaces.map((made) => listAcceptedFlows({ ...w.actor(ann), workspaceId: made.id })));
+    expect(kept).toMatchObject([[{ packId: "ziffr/saas-metrics", flows: [{ file: "weekly.json" }] }], []]);
+    expect(await listAcceptedFlows(w.actor(ann))).toEqual([]);
   });
 
   it("is not installed from an uploaded file either without its terms", async () => {
