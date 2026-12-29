@@ -2,7 +2,7 @@
 // allows, so a CI workflow's token can be checked. `fetchGithubKeys` is a GET of a fixed address with no request data, a timeout, a size
 // cap and no redirect; the host is written here in code and is never a setting or an argument. The keys are kept an hour, and a day
 // longer when GitHub cannot be reached; a failure to fetch is a refusal, never a pass. A new fetch for a key id nobody knows waits at
-// least five minutes after the last one, so a flood of made-up ids cannot make this server call out. Only showcase-oidc.ts imports it
+// least five minutes after the last one, so a flood of made-up ids cannot make this server call out. Only showcase-oidc.ts and github-connect-token.ts (spec 0144) import it
 // (showcase-only-ways-out.test.ts lists it by name and checks both that and the fixed address).
 import { createPublicKey, type KeyObject } from "node:crypto";
 

@@ -6,10 +6,13 @@ The GitHub repository Starter Kit (Pack `ziffr/github-repository`, bundled) is s
 
 - One Workspace per repository, named `owner/name`; `github_connections` records which repository and Feed a Workspace has.
 - Only ticked Metrics are created; dashboards and the deck keep only the widgets and Slots that have one. The core enforces the Workspace Limit before anything is made.
-- Ten numbers are preselected. The visitor numbers need a fine-grained GitHub token that stays in GitHub.
-- The workflow file carries this Ziffr's address as the fallback of `vars.ZIFFR_URL`, pins `@ziffr/feed-github` 0.58.0 (published) and runs on the commit that adds it, with 364 days of history.
-- The sender already skips a number Ziffr does not list without failing the run.
-- Visitor notice: "add" when none arrived while others did (or after 3 days), "renew" after 4 silent days.
+- The page is two presses: paste the address and add the file on GitHub, then commit it there. Ten numbers are made without ticking; more can be added afterwards.
+- Sources push. Ziffr never reads repository data.
+- No key, secret or token is copied. The run authenticates with GitHub's OIDC token (`id-token: write`). Ziffr checks signature (GitHub's fixed key set), issuer, time, RS256, an audience unique to the connection, so another Workspace naming the same repository gets nothing, the repository claim, and the workflow file (`job_workflow_ref`: this repository, this path, on the connection's branch), for the events push, schedule and workflow_dispatch; no releases or tags, as a tag's claims cannot show it is on that branch. The branch is `main` unless a person pressed the "master" link, is never learned from a token, and returns to `main` when a revoked connection is allowed again. The repository id is fixed by the first accepted token. A revoked key is replaced only by the button on the page. A blocked or paused person and a closed Workspace get no file and no set-up.
+- The token lives a few minutes, less than a first run can take, so the run swaps it once (`POST /api/v1/feed/github-pass`) for a pass of 30 minutes. The pass acts as the connection's own Feed Key, whose secret is never shown: same scopes, limits, Access Log and revocation, and writes still go through `/api/v1/feed/observations`. One token gives one pass.
+- The workflow file pins `@ziffr/feed-github` 0.58.0, which sends the pass where it sends a key; no package release is needed.
+- The link adds the file on `main`, with a second link for `master`.
+- Visitor numbers are not part of the page or the Starter Kit: they need a token. The Feed keeps supporting them.
 
 ## Not covered
 

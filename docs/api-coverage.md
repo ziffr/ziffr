@@ -339,7 +339,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
-- `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
+- `prepareGithub` (github-connect.ts): finishes the set-up, or allows a revoked repository again, pressed by an Owner or Admin on the "Connect your GitHub repository" page
+- `githubUseBranch` (github-connect.ts): says whether the repository file is added to main or master, pressed by an Owner or Admin on the "Connect your GitHub repository" page
 
 ## app-only: a person's own settings and channels
 

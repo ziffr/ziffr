@@ -1,13 +1,21 @@
 // "Connect your GitHub repository" (spec 0144; GLOSSARY: Starter Kit, Workspace, Feed, Feed Key, Metric, Workspace
-// Limit): the GitHub repository Starter Kit set up on one page. A repository gets a Workspace of its own, the Metrics
-// ticked are made with a Feed, and the dashboards and the deck carry only those. Everything is made by the operations a
-// person uses by hand, so their checks and the Workspace Limit hold here too.
+// Limit): the GitHub repository Starter Kit on one page. A repository gets a Workspace of its own, ten Metrics are made
+// with a Feed, and the dashboards and the deck carry only those. The repository sends the numbers itself; Ziffr never
+// reads GitHub. Everything is made by the operations a person uses by hand, so their checks and the Workspace Limit
+// hold here too.
 // Security: Owners and Admins of the Workspace, never through a key, never in the demo. The repository name is
 // untrusted: it goes into links and a file only in the shape GitHub allows. Only Metric keys of the kit are taken from
-// the browser. The Feed Key is returned once by createGithubKey and never logged or kept in clear text.
+// the browser. No secret is shown or stored anywhere: how the repository signs in is in github-connect-token.ts. The
+// audience in the file is not a secret: it only counts together with GitHub's signature for this repository.
+import type { WorkspaceRoleName } from "./actor";
+import { personBlockedIn } from "./user-block";
+import { trialEnded } from "./trials";
+import { randomBytes } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
+import { listObservations } from "./api";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
+import { formatValue, type ValueUnit } from "./format";
 import { makeDeckFromTemplate } from "./deck-write";
 import { createDashboardFromBody } from "./dashboard-templates";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
@@ -18,6 +26,7 @@ import { installedForSetup, roomNow, type PackSetupRoom } from "./pack-setup-ins
 import { createWorkspace } from "./page-data";
 import { settingsInEffect } from "./settings-in-effect";
 import type { DashboardTemplateBody, Slot } from "./types";
+import { numberStyleOf } from "./workspace-settings";
 
 /** The kit this page sets up. */
 export const GITHUB_KIT = "ziffr/github-repository";
@@ -28,11 +37,8 @@ export const GITHUB_FEED_VERSION = "0.58.0";
 /** Where the workflow file goes in the repository. */
 export const GITHUB_WORKFLOW_PATH = ".github/workflows/ziffr-github-feed.yml";
 
-/** The numbers ticked before a person picks. */
+/** The numbers made when a repository is connected. */
 export const GITHUB_PRESELECTED = ["stars", "forks", "downloads", "commits", "active-contributors", "issues-open", "issues-closed", "prs-merged", "prs-merge-hours", "failed-run-share"];
-
-/** The numbers GitHub shows only to a token of its own, by catalog key. */
-export const GITHUB_VISITOR_KEYS = ["views", "unique-visitors", "clones", "unique-cloners", "top-referrers", "top-pages"];
 
 /** The groups of the tick-list, in order, by catalog key. */
 export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
@@ -41,7 +47,6 @@ export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Issues", keys: ["issues-open", "issues-closed", "issues-opened", "issues-first-answer-hours", "issues-close-hours"] },
   { title: "Pull requests", keys: ["prs-merged", "prs-merge-hours", "prs-opened", "prs-open", "prs-first-review-hours"] },
   { title: "Builds", keys: ["failed-run-share", "workflow-runs", "workflow-median-minutes", "deployments"] },
-  { title: "Visitors", keys: GITHUB_VISITOR_KEYS },
 ];
 
 /** What the tick-list calls each number: shorter than the Metric's name, which says GitHub everywhere else. */
@@ -51,7 +56,6 @@ const LABELS: Record<string, string> = {
   "issues-open": "Issues open", "issues-closed": "Issues closed", "issues-opened": "Issues opened", "issues-first-answer-hours": "Hours to first answer", "issues-close-hours": "Hours to close",
   "prs-merged": "Pull requests merged", "prs-merge-hours": "Hours to merge", "prs-opened": "Pull requests opened", "prs-open": "Pull requests open", "prs-first-review-hours": "Hours to first review",
   "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments",
-  views: "Views", "unique-visitors": "Unique visitors", clones: "Clones", "unique-cloners": "Unique cloners", "top-referrers": "Top referring sites", "top-pages": "Top pages",
 };
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
@@ -67,8 +71,8 @@ export function parseRepository(input: unknown): string | null {
   return `${owner}/${name}`;
 }
 
-/** This Ziffr's address, when it is one a workflow file can carry: https only, as the file sends the Feed Key there. */
-async function address(): Promise<string | null> {
+/** This Ziffr's address, when it is one a workflow file can carry: https only, as the file sends the proof there. */
+async function siteAddress(): Promise<string | null> {
   const set = (await settingsInEffect()).ZIFFR_SITE_URL;
   try {
     const url = new URL(String(set ?? ""));
@@ -79,33 +83,83 @@ async function address(): Promise<string | null> {
   }
 }
 
-/** The kit's workflow file with this Ziffr's address in it, so no variable has to be set in GitHub. */
-export function githubWorkflowFile(template: string, url: string): string {
-  return template
-    .replace("${{ vars.ZIFFR_URL }}", `\${{ vars.ZIFFR_URL || '${url}' }}`);
+/** The workflow file a repository commits. Nothing in it is secret and nothing is for the person to change: it asks
+ * GitHub to prove which repository is running, swaps that proof for a pass of this connection, and sends. `site` is
+ * this Ziffr's address; `audience` is what GitHub writes the proof for. */
+export function githubWorkflowFile(site: string, audience: string): string {
+  const base = site.replace(/\/+$/, "");
+  return `# Sends the numbers of this repository to Ziffr, every day. Nothing here needs changing.
+name: Send numbers to Ziffr
+on:
+  push:
+    paths: ["${GITHUB_WORKFLOW_PATH}"] # adding the file starts the first run
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+permissions:
+  id-token: write # lets GitHub say which repository this is; no key or password is needed
+  contents: read
+  issues: read
+  pull-requests: read
+  actions: read
+  deployments: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - name: Send the numbers
+        env:
+          ZIFFR_SITE: "${base}"
+          ZIFFR_AUDIENCE: "${encodeURIComponent(audience)}"
+          ZIFFR_GITHUB_FEED_URL: "${base}"
+          GITHUB_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          BACKFILL: \${{ github.event_name == 'schedule' && '7' || '364' }}
+        run: |
+          read_field() { node -e 'let t="";process.stdin.on("data",d=>t+=d).on("end",()=>process.stdout.write(String(JSON.parse(t)[process.argv[1]]||"")))' "$1"; }
+          proof=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$ZIFFR_AUDIENCE" | read_field value)
+          echo "::add-mask::$proof"
+          answer=$(curl -sS -X POST -H "Authorization: Bearer $proof" "$ZIFFR_SITE/api/v1/feed/github-pass")
+          pass=$(printf '%s' "$answer" | read_field pass)
+          if [ -z "$pass" ]; then echo "Ziffr did not accept this repository: $answer"; exit 1; fi
+          echo "::add-mask::$pass"
+          ZIFFR_GITHUB_FEED_KEY="$pass" env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npx -y @ziffr/feed-github@${GITHUB_FEED_VERSION} run --backfill "$BACKFILL"
+`;
 }
 
-/** The links into GitHub for one repository. `repository` has passed parseRepository. */
-export function githubLinks(repository: string, file: string | null) {
-  const [owner, name] = repository.split("/");
-  const token = new URLSearchParams({ name: `Ziffr traffic ${name}`.slice(0, 40), description: `Lets the Ziffr workflow of ${repository} read views and clones`, target_name: owner, expires_in: "365", administration: "read" });
-  return {
-    secret: `https://github.com/${repository}/settings/secrets/actions/new`,
-    token: `https://github.com/settings/personal-access-tokens/new?${token}`,
-    file: file === null ? null : `https://github.com/${repository}/new/HEAD?${new URLSearchParams({ filename: GITHUB_WORKFLOW_PATH, value: file })}`,
-  };
+/** Links into GitHub: its editor with the file already written, for a main branch called main and for one called master. */
+export function githubLinks(repository: string, file: string) {
+  const query = new URLSearchParams({ filename: GITHUB_WORKFLOW_PATH, value: file });
+  return { add: `https://github.com/${repository}/new/main?${query}`, addOnMaster: `https://github.com/${repository}/new/master?${query}` };
 }
 
 function assertMayConnect(actor: Actor) {
   assertManagesFeeds(actor);
 }
 
-type Row = { workspace_id: string; repository: string; feed_id: string | null };
+type Row = { workspace_id: string; repository: string; feed_id: string | null; audience: string | null; key_id: number | null; last_run_at: string | null };
 
 async function connectionOf(workspaceId: string): Promise<Row | null> {
-  const { data, error } = await db().from("github_connections").select("workspace_id, repository, feed_id").eq("workspace_id", workspaceId).maybeSingle();
+  const { data, error } = await db().from("github_connections").select("workspace_id, repository, feed_id, audience, key_id, last_run_at").eq("workspace_id", workspaceId).maybeSingle();
   if (error) throw new Error("The repository could not be read.");
   return data as Row | null;
+}
+
+/** The person's role in a Workspace they may act in now, else null: a blocked person, a paused access, a closed or
+ * importing Workspace or an ended trial gets nothing, and so does any check that cannot be read. */
+async function actingRole(personId: string, workspaceId: string): Promise<WorkspaceRoleName | null> {
+  const { data: m, error } = await db().from("memberships").select("role, workspaces!inner(organisation_id, importing_at, closed_by_admin_at)")
+    .eq("user_id", personId).eq("workspace_id", workspaceId).maybeSingle();
+  if (error || !m) return null;
+  const w = m.workspaces as unknown as { organisation_id: string; importing_at: string | null; closed_by_admin_at: string | null };
+  if (w.importing_at || w.closed_by_admin_at) return null;
+  const { data: paused, error: unread } = await db().rpc("organisation_blocks_of", { p_person: personId });
+  if (unread || ((paused ?? []) as { organisation_id: string }[]).some((o) => o.organisation_id === w.organisation_id)) return null;
+  if (await trialEnded(workspaceId) || await personBlockedIn(personId, workspaceId)) return null;
+  return m.role as WorkspaceRoleName;
 }
 
 /** The Workspace of the person's that already follows this repository, if any: only among Workspaces they belong to. */
@@ -119,7 +173,8 @@ async function ownWorkspaceFor(personId: string, repository: string): Promise<st
 
 /** Step 1: gives the repository its Workspace and answers its id. A new one named after it, unless the person already
  * has one that follows it, or says to use the one they are in (`useCurrent`, Owners and Admins). Refusals to make a
- * Workspace (a limit of one, a plan) pass through as createWorkspace words them. */
+ * Workspace (a limit of one, a plan) pass through as createWorkspace words them. Then everything the repository needs
+ * is made at once (`prepareGithub`), so the file can be added straight away. */
 export async function connectRepository(actor: Actor, input: unknown, useCurrent = false): Promise<string> {
   await assertNotMadeUp(actor, "connect a repository");
   refuseInDemo(actor);
@@ -127,7 +182,12 @@ export async function connectRepository(actor: Actor, input: unknown, useCurrent
   const repository = parseRepository(input);
   if (!repository) throw new Refused("Write the repository as owner/name, for example acme/webshop.");
   const had = await ownWorkspaceFor(actor.personId, repository);
-  if (had) return had;
+  if (had) {
+    // Refused, not replaced by a second Workspace for the same repository.
+    if (!(await actingRole(actor.personId, had))) throw new Forbidden("You cannot use the Workspace of this repository at the moment.");
+    await prepareOwn(actor.personId, had);
+    return had;
+  }
   let workspaceId = actor.workspaceId;
   if (useCurrent) {
     assertMayConnect(actor);
@@ -137,26 +197,92 @@ export async function connectRepository(actor: Actor, input: unknown, useCurrent
   }
   const { error } = await db().from("github_connections").insert({ workspace_id: workspaceId, repository });
   if (error) throw new Error("The repository could not be saved.");
+  await prepareOwn(actor.personId, workspaceId);
   return workspaceId;
+}
+
+/** `prepareGithub` for a Workspace found or made by the person's own id; a Member or Guest there prepares nothing. */
+async function prepareOwn(personId: string, workspaceId: string) {
+  const role = await actingRole(personId, workspaceId);
+  if (role !== "owner" && role !== "admin") return;
+  await prepareGithub({ personId, workspaceId, role });
+}
+
+/** Whether the connection's key still works: an Owner who revoked it stopped the repository on purpose. */
+async function keyLives(workspaceId: string, keyId: number | null): Promise<boolean> {
+  if (keyId === null) return false;
+  const { data } = await db().from("access_keys").select("revoked_at").eq("workspace_id", workspaceId).eq("id", keyId).maybeSingle();
+  return !!data && !data.revoked_at;
+}
+
+/** Says which branch the repository's file is added to; only runs on that branch are accepted. A press of a person,
+ * Owners and Admins only: a run's token never chooses it. */
+export async function githubUseBranch(actor: Actor, branch: unknown): Promise<void> {
+  assertMayConnect(actor);
+  refuseInDemo(actor);
+  if (actor.key) throw new Forbidden("A key cannot set this up.");
+  const role = await actingRole(actor.personId, actor.workspaceId);
+  if (role !== "owner" && role !== "admin") throw new Forbidden("You cannot change this Workspace at the moment.");
+  if (branch !== "main" && branch !== "master") throw new Refused("The branch is main or master.");
+  const { error } = await db().from("github_connections").update({ branch }).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The branch could not be saved.");
+}
+
+/** Makes what is missing for the repository to send: the ten preselected numbers (as many as there is room for), the
+ * audience of its proof and the Feed Key its passes act as. The key's secret is thrown away here: nobody ever has it.
+ * Doing it again changes nothing. A revoked key is replaced only with `allowAgain`, which the person asks for by
+ * pressing that button: an Owner who revoked it stopped the repository on purpose. */
+export async function prepareGithub(actor: Actor, { allowAgain = false } = {}): Promise<void> {
+  assertMayConnect(actor);
+  let connection = await connectionOf(actor.workspaceId);
+  if (!connection) throw new Refused("Say which repository first.");
+  const site = await siteAddress();
+  if (!site) throw new Refused("This Ziffr needs an https address before a repository can send to it. Ask your Installation Admin.");
+  if (!connection.feed_id || !(await fed(actor, connection.feed_id)).length) {
+    const { entries } = kit();
+    const wanted = GITHUB_PRESELECTED.filter((k) => entries.has(k));
+    const room = await roomNow(actor, wanted.length);
+    const keys = wanted.slice(0, room?.allowed ?? wanted.length);
+    if (!keys.length) throw new Refused("There is no room for more Metrics here. See the plans.");
+    await setUpGithubNumbers(actor, keys);
+    connection = (await connectionOf(actor.workspaceId))!;
+  }
+  const change: { audience?: string; key_id?: number; branch?: string; last_run_at?: null } = {};
+  if (!connection.audience) change.audience = `${site}/github/${randomBytes(16).toString("hex")}`;
+  if (connection.key_id === null || (allowAgain && !(await keyLives(actor.workspaceId, connection.key_id)))) {
+    const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
+    // Allowed again starts over: main until the person says master, and the page asks for a first run.
+    if (connection.key_id !== null) Object.assign(change, { branch: "main", last_run_at: null });
+    change.key_id = (await createFeedKey(actor, connection.feed_id!, { name: "GitHub", expiresOn: day })).id;
+  }
+  if (!Object.keys(change).length) return;
+  const { error } = await db().from("github_connections").update(change).eq("workspace_id", actor.workspaceId);
+  if (error) throw new Error("The repository could not be saved.");
 }
 
 /** One number of the tick-list. */
 export type GithubNumber = { key: string; name: string; made: boolean };
-/** Whether the visitor numbers ticked arrive: nothing to say, never arrived, or stopped. */
-export type VisitorNotice = "add" | "renew" | null;
-/** What the page shows. `repository` is null before step 1. */
+/** One number that has arrived, written as its Metric writes it. */
+export type GithubTile = { name: string; value: string };
+/** What the page shows. `repository` is null before anything is connected. */
 export type GithubConnectState = {
   repository: string | null;
+  /** Links that add the file on GitHub; null while something is still missing, or the key was revoked. */
+  links: ReturnType<typeof githubLinks> | null;
+  /** The key was revoked: the repository is turned away until the person allows it again. */
+  stopped: boolean;
+  /** The repository has proved itself at least once, so the file is there and a run has started. */
+  ran: boolean;
+  arrived: boolean;
+  tiles: GithubTile[];
   groups: { title: string; numbers: GithubNumber[] }[];
   /** The Workspace's room for more Metrics, or null when nothing limits. */
   room: PackSetupRoom | null;
-  /** Set once the numbers are made. */
-  connected: { visitors: boolean; arrived: boolean; notice: VisitorNotice; links: ReturnType<typeof githubLinks> } | null;
 };
 
 const DAY = 86_400_000;
-/** How long GitHub may stay silent before the token is named as the likely reason: the run is daily. */
-const SILENT_DAYS = 3;
+/** The numbers shown as tiles first, in this order. */
+const TILE_FIRST = ["stars", "issues-open", "downloads", "commits"];
 
 /** The kit's keys by the id of the Workspace's catalog entry, over every install of the kit here. */
 async function kitKeys(actor: Actor): Promise<Map<number, string>> {
@@ -165,70 +291,56 @@ async function kitKeys(actor: Actor): Promise<Map<number, string>> {
   return new Map(installs.flatMap((p) => [...p.entries.values()].map((e) => [Number(e.id), e.pack_key] as const)));
 }
 
-/** The Metrics of this Feed, by catalog key, with the first day of each one's latest value. Which periods have a value
- * only: no number is read. */
+/** The Metrics of this Feed that are not archived, with their catalog keys. No value is read. */
 async function fed(actor: Actor, feedId: string) {
   const keys = await kitKeys(actor);
   const { data: asked, error } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", feedId).is("stands_in_for", null);
   if (error) throw new Error("The Feed's Metrics could not be read.");
   if (!asked?.length) return [];
-  const { data, error: unread } = await db().from("metrics").select("id, from_catalog_id, created_at, archived_at").eq("workspace_id", actor.workspaceId).in("id", asked.map((t) => t.metric_id));
+  const { data, error: unread } = await db().from("metrics").select("id, slug, name, unit, unit_position, decimals, from_catalog_id, archived_at").eq("workspace_id", actor.workspaceId).in("id", asked.map((t) => t.metric_id));
   if (unread) throw new Error("The Feed's Metrics could not be read.");
-  const metrics = (data as { id: number; from_catalog_id: number | null; created_at: string; archived_at: string | null }[]).filter((m) => !m.archived_at && keys.has(Number(m.from_catalog_id)));
-  return Promise.all(metrics.map(async (m) => {
-    const { data: last } = await db().from("observations").select("period_start").eq("workspace_id", actor.workspaceId).eq("metric_id", m.id).order("period_start", { ascending: false }).limit(1);
-    return { key: keys.get(Number(m.from_catalog_id))!, created: Date.parse(m.created_at), latest: last?.[0] ? Date.parse(last[0].period_start as string) : null };
+  type M = ValueUnit & { id: number; slug: string; name: string; from_catalog_id: number | null; archived_at: string | null };
+  return (data as unknown as M[]).filter((m) => !m.archived_at && keys.has(Number(m.from_catalog_id))).map((m) => ({ ...m, key: keys.get(Number(m.from_catalog_id))! }));
+}
+
+/** The latest value of up to four numbers, only of Metrics the actor sees: `listObservations` checks each. */
+async function tilesOf(actor: Actor, metrics: Awaited<ReturnType<typeof fed>>): Promise<GithubTile[]> {
+  const rank = (key: string) => (TILE_FIRST.includes(key) ? TILE_FIRST.indexOf(key) : TILE_FIRST.length);
+  const style = await numberStyleOf(actor.workspaceId);
+  const from = new Date(Date.now() - 45 * DAY).toISOString().slice(0, 10);
+  const all = await Promise.all([...metrics].sort((a, b) => rank(a.key) - rank(b.key)).map(async (m) => {
+    const page = await listObservations(actor, m.slug, { from, limit: 500 }).catch((e) => { if (e instanceof Forbidden) return null; throw e; });
+    const last = page?.items.at(-1);
+    // The label already names what is counted; a unit word would repeat it and break a narrow tile.
+    const shown = m.unit === "%" ? m : { ...m, unit: "" };
+    return last ? { name: LABELS[m.key] ?? m.name, value: formatValue(shown, last.value, style) } : null;
   }));
+  return all.filter((t): t is GithubTile => t !== null).slice(0, 4);
 }
 
-/** What to say about the visitor numbers: "add" when none ever arrived though others did (or for days), "renew" when
- * they stopped. */
-export function visitorNotice(metrics: { key: string; created: number; latest: number | null }[], now: number): VisitorNotice {
-  const visitors = metrics.filter((m) => GITHUB_VISITOR_KEYS.includes(m.key));
-  if (!visitors.length) return null;
-  const latest = Math.max(...visitors.map((m) => m.latest ?? -Infinity));
-  if (latest === -Infinity) {
-    const others = metrics.some((m) => !GITHUB_VISITOR_KEYS.includes(m.key) && m.latest !== null);
-    return others || visitors.some((m) => now - m.created > SILENT_DAYS * DAY) ? "add" : null;
-  }
-  return now - latest > (SILENT_DAYS + 1) * DAY ? "renew" : null;
-}
-
-/** The kit as bundled: its Metrics' names by key, and the workflow file it offers to copy. */
+/** The kit as bundled: its Metrics' names by key. */
 function kit() {
   const pack = bundledPacks().get(GITHUB_KIT)?.pack;
-  const template = pack?.setUp?.next?.find((s) => s.copy)?.copy;
-  if (!pack || !template) throw new Refused("The GitHub repository Starter Kit is not on this Ziffr.");
-  return { entries: new Map((pack.contents.metrics ?? []).map((m) => [m.key, m.metric.name])), template };
+  if (!pack) throw new Refused("The GitHub repository Starter Kit is not on this Ziffr.");
+  return { entries: new Map((pack.contents.metrics ?? []).map((m) => [m.key, m.metric.name])) };
 }
 
 /** What the page shows for the Workspace the actor is in. Owners and Admins only. */
 export async function githubConnectState(actor: Actor): Promise<GithubConnectState> {
   assertMayConnect(actor);
-  const { entries, template } = kit();
+  const { entries } = kit();
   const connection = await connectionOf(actor.workspaceId);
   const metrics = connection?.feed_id ? await fed(actor, connection.feed_id) : [];
   const made = new Set(metrics.map((m) => m.key));
   const groups = GITHUB_GROUPS.map((g) => ({ title: g.title, numbers: g.keys.flatMap((key) => (entries.has(key) ? [{ key, name: LABELS[key] ?? entries.get(key)!, made: made.has(key) }] : [])) }));
-  const room = connection ? await roomNow(actor, GITHUB_GROUPS.flatMap((g) => g.keys).length) : null;
-  let connected: GithubConnectState["connected"] = null;
-  if (connection && metrics.length) {
-    const url = await address();
-    connected = {
-      visitors: GITHUB_VISITOR_KEYS.some((k) => made.has(k)),
-      arrived: metrics.some((m) => m.latest !== null),
-      notice: visitorNotice(metrics, Date.now()),
-      links: githubLinks(connection.repository, url ? githubWorkflowFile(template, url) : null),
-    };
-  }
-  return { repository: connection?.repository ?? null, groups, room, connected };
-}
-
-/** Only the visitor notice, for the Home page: null for anyone who may not act on it. */
-export async function githubNotice(actor: Actor): Promise<VisitorNotice> {
-  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) return null;
-  const connection = await connectionOf(actor.workspaceId);
-  return connection?.feed_id ? visitorNotice(await fed(actor, connection.feed_id), Date.now()) : null;
+  const [room, site, lives, tiles] = await Promise.all([
+    connection ? roomNow(actor, GITHUB_GROUPS.flatMap((g) => g.keys).length) : null,
+    siteAddress(),
+    connection ? keyLives(actor.workspaceId, connection.key_id) : false,
+    metrics.length ? tilesOf(actor, metrics) : [],
+  ]);
+  const links = connection?.audience && lives && site ? githubLinks(connection.repository, githubWorkflowFile(site, connection.audience)) : null;
+  return { repository: connection?.repository ?? null, links, stopped: connection?.key_id != null && !lives, ran: !!connection?.last_run_at, arrived: tiles.length > 0, tiles, groups, room };
 }
 
 /** A Dashboard Template with only the Slots whose entry was made, and the widgets that still have one. Null when no
@@ -248,7 +360,7 @@ export function onlyMade(t: { slots: Slot[]; body: DashboardTemplateBody }, made
   return { slots, body: { ...t.body, widgets }, fills: slots.map((s) => [made.get(s.suggests!)!]) };
 }
 
-/** Step 2: makes the ticked numbers, a Feed that sends them, and on the first time the dashboards, the deck and the
+/** Makes the numbers asked for, a Feed that sends them, and on the first time the dashboards, the deck and the
  * Workflow, of those numbers only. A later call adds the newly ticked ones to the same Feed. The Workspace Limit is
  * checked here, before anything is made. */
 export async function setUpGithubNumbers(actor: Actor, input: unknown): Promise<void> {
@@ -291,18 +403,19 @@ export async function setUpGithubNumbers(actor: Actor, input: unknown): Promise<
   }
 }
 
-/** Step 3: a new Feed Key for the connected Feed, valid a year. Returned once: the caller shows or copies it and keeps
- * it nowhere. */
-export async function createGithubKey(actor: Actor): Promise<string> {
-  assertMayConnect(actor);
-  const connection = await connectionOf(actor.workspaceId);
-  if (!connection?.feed_id) throw new Refused("Choose the numbers first.");
-  const day = new Date(Date.now() + 364 * DAY).toISOString().slice(0, 10);
-  return (await createFeedKey(actor, connection.feed_id, { name: "GitHub", expiresOn: day })).secret;
-}
-
 /** Whether an install of this Workspace's is of this kit, so "Use this Starter Kit" leads to the page. */
 export async function isGithubKitInstall(actor: Actor, install: number): Promise<boolean> {
   const { data } = await db().from("pack_installs").select("pack_id").eq("workspace_id", actor.workspaceId).eq("id", install).maybeSingle();
   return data?.pack_id === GITHUB_KIT;
+}
+
+/** The link that adds the file for one Workspace of the person's, right after it was connected; null for anyone who is
+ * not its Owner or Admin, or while something is missing. */
+export async function githubAddLink(personId: string, workspaceId: string): Promise<string | null> {
+  const role = await actingRole(personId, workspaceId);
+  if (role !== "owner" && role !== "admin") return null;
+  const connection = await connectionOf(workspaceId);
+  const site = await siteAddress();
+  if (!connection?.audience || !site || !(await keyLives(workspaceId, connection.key_id))) return null;
+  return githubLinks(connection.repository, githubWorkflowFile(site, connection.audience)).add;
 }

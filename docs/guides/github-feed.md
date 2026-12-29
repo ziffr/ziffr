@@ -1,29 +1,32 @@
 # GitHub Feed: your repository's numbers in Ziffr
 
-With the GitHub Feed you can follow your repository's downloads, stars, visitors, commits, issues, pull requests and builds in Ziffr. Use it when you want to keep these numbers longer than GitHub does and see them next to your other numbers.
+With the GitHub Feed you can follow your repository's downloads, stars, commits, issues, pull requests and builds in Ziffr. Use it when you want to keep these numbers longer than GitHub does and see them next to your other numbers.
 
 The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs as a GitHub Action in your own repository, once a day and when you publish a release. It collects nothing about people. A Workspace holds one repository.
 
-## Set it up with the Starter Kit
+## Connect your repository
 
-Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**. One page, **Connect your GitHub repository**, has three steps. Owners and Admins only.
+Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**, or open `/connect-github`. Owners and Admins only.
 
-1. **Your repository.** Write it as `owner/name`. Ziffr creates a Workspace with that name: one Workspace per repository. If your plan allows no further Workspace, the page says so and offers to use the one you are in.
-2. **Your numbers.** Tick the numbers you want. Ten are ticked already. The counter shows how many Metrics your plan holds; only ticked numbers are created, and the dashboards and the deck show only those. The weekly Metrics follow the Workflow **Weekly repository snapshot**, the daily ones follow none; the Workflow's Approvers can see the values of those that follow it.
-3. **Connect GitHub.** Press **Create key** and add it to the repository as the secret `ZIFFR_FEED_KEY`. Then press **Add file on GitHub** and commit the file GitHub opens: your Ziffr's address is already in it. The commit starts the first run, which sends up to 52 weeks of history. The page changes when the first numbers arrive.
+1. Paste your repository's address and press **1 · Add the file on GitHub**. GitHub opens with the file already written.
+2. On GitHub press **2 · Commit changes…** and then **Commit changes**. There is nothing to type.
+3. Come back to Ziffr. The page fills itself: file added, first run, numbers arrived, then your numbers and the dashboard.
 
-You can open the page again at any time (`/connect-github`, or from the Home page notice) to add numbers, add the visitor token or create a new key.
+Ziffr creates a Workspace with the repository's name and ten numbers in it. If your plan has no room for another Workspace, the page offers to use the one you are in. **Choose other numbers** adds more, within your plan. The weekly Metrics follow the Workflow **Weekly repository snapshot**, the daily ones follow none; the Workflow's Approvers can see the values of those that follow it.
 
-## Add visitor numbers
+If your default branch is `master`, press **My branch is called master**.
 
-GitHub shows views, visitors, clones, top referrers and top pages only to people who can push, and the token every Action gets cannot read them. When you tick one of these, step 3 also has:
+### How the repository signs in
 
-1. **Create the token** opens GitHub's form for a fine-grained token, filled in (read access to Administration, 365 days). Choose the repository by hand. You need admin rights on it, and your organisation may have to approve the token.
-2. Add it to the repository as the secret `ZIFFR_TRAFFIC_TOKEN`. The token stays in GitHub; Ziffr never sees it.
+There is no key and no secret. Each run asks GitHub for a signed identity token and sends it to your Ziffr, which checks GitHub's signature, the repository's name an address made only for this connection, and that the run is this very file on your `main` branch (or `master`, if you pressed that link). Ziffr answers with a pass for half an hour that can only send this repository's numbers. Ziffr never reads anything from GitHub.
 
-Without the token every other number still arrives. When visitor numbers never arrive or stop, Ziffr says **Add your GitHub token** or **Renew your GitHub token**. GitHub keeps these numbers only 14 days, so older days are lost.
+To stop the sending, revoke the key named **GitHub** on the Feed's page under [Feeds](https://app.ziffr.net/settings/feeds), or delete the file from the repository.
 
-The workflow file is [`ziffr-github-feed.yml`](../../packages/feed-github/templates/ziffr-github-feed.yml). It pins the Feed's version `0.58.0`; change that number for a newer one. A number you did not tick is skipped by the sender and does not fail the run.
+The file pins `@ziffr/feed-github` to `0.58.0`; change that number for a newer one. A number you did not choose is skipped and does not fail the run.
+
+## Visitor numbers, with a key of your own
+
+The Feed can also send views, visitors, clones, top referrers and top pages when you set it up yourself (below), create those Metrics and add the secret `ZIFFR_TRAFFIC_TOKEN`: a fine-grained GitHub token for the one repository with read access to Administration. The token stays in GitHub. GitHub keeps these numbers only 14 days.
 
 ## Set it up without the Starter Kit
 

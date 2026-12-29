@@ -1,12 +1,11 @@
-// The actions of "Connect your GitHub repository" (spec 0144; GLOSSARY: Starter Kit, Feed Key): each only calls the core,
+// The actions of "Connect your GitHub repository" (spec 0144; GLOSSARY: Starter Kit, Feed): each only calls the core,
 // which checks who asks. Never in the demo.
 "use server";
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { redirect } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
-import { connectRepository, createGithubKey, setUpGithubNumbers } from "@ziffr/core/github-connect";
+import { connectRepository, githubAddLink, githubUseBranch, prepareGithub, setUpGithubNumbers } from "@ziffr/core/github-connect";
 import { attempt } from "@/lib/action-result";
 import { DEMO_COOKIE, isDemo } from "@/lib/auth";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
@@ -24,26 +23,39 @@ const drawnFor = async (workspaceId: string) => {
   return current;
 };
 
-/** Step 1: finds or makes the repository's Workspace and switches to it. */
+/** Finds or makes the repository's Workspace, sets everything up, switches to it and answers the link to GitHub. The
+ * link carries the file, which holds no secret. */
 export async function connect(workspaceId: string, repository: string, useCurrent: boolean) {
   return attempt(async () => {
-    const id = await connectRepository(await drawnFor(workspaceId), repository, useCurrent);
+    const current = await drawnFor(workspaceId);
+    const id = await connectRepository(current, repository, useCurrent);
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
-    redirect("/connect-github");
+    revalidatePath("/connect-github");
+    return { open: await githubAddLink(current.personId, id) };
   });
 }
 
-/** Step 2: makes the ticked numbers. */
+/** Sets up what is still missing, or lets a repository whose key was revoked send again. */
+export async function prepare(workspaceId: string) {
+  return attempt(async () => {
+    await prepareGithub(await drawnFor(workspaceId), { allowAgain: true });
+    revalidatePath("/connect-github");
+  });
+}
+
+/** Stores the branch the person is adding the file to, "main" or "master"; the core refuses anything else. */
+export async function useBranch(workspaceId: string, branch: string) {
+  return attempt(async () => {
+    await githubUseBranch(await drawnFor(workspaceId), branch);
+  });
+}
+
+/** Makes the numbers ticked under "Choose other numbers". */
 export async function makeNumbers(workspaceId: string, keys: string[]) {
   return attempt(async () => {
     await setUpGithubNumbers(await drawnFor(workspaceId), keys);
     revalidatePath("/connect-github");
   });
-}
-
-/** Step 3: a new Feed Key, answered once to the person who asked and kept nowhere else. */
-export async function newKey(workspaceId: string) {
-  return attempt(async () => ({ secret: await createGithubKey(await drawnFor(workspaceId)) }));
 }
