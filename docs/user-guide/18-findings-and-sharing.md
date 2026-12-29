@@ -92,7 +92,7 @@ A **View Link** shows one dashboard to someone outside the team, such as a board
 2. Type who it is **For**, such as "Advisory board, Q4".
 3. Set **Works until** (30 days from today unless changed, at most 90 days).
 4. Under **Shows**, keep **Live numbers, until the link ends** or choose a shown [Snapshot](#snapshots).
-5. Tick **Show names** only for an internal link.
+5. Tick **Show names** only for an internal link; **Show notes** adds notes.
 6. Press **Make link and copy it**.
 
 The link is on your clipboard. The list below shows each link's name, "Live numbers" or "Frozen numbers", and until when it works. Ziffr keeps only a scrambled form, so it shows the address once. If you lose it, press **Revoke** and make a new one.
@@ -102,6 +102,7 @@ The link is on your clipboard. The list below shows each link's name, "Live numb
 | Who can read | Anyone with the link, without signing in, until it ends. |
 | Frozen numbers | Take and show a Snapshot, then pick it under **Shows**. |
 | Names | Off by default. Owners, Submitters, authors and Snapshot people are left out; a name in a title or introduction reads "Someone". **Show names** and **Hide names** change an existing link from the next time it is opened. |
+| Notes | Off by default, a Goal tile's note line included. |
 | Revoking | **Revoke** ends a link at once. Ended and revoked links are crossed out. |
 | Trial | A link ends no later than the trial's last day, and keeps that date if you subscribe. |
 | Contents of a live link | Only what the dashboard held when you made it. Later Widgets and Metrics stay out. A Widget with a Metric you can no longer see is left out whole. |
@@ -123,7 +124,7 @@ Search engines are asked not to list these pages. A deck made by Ziffr opens as 
 
 ## Snapshots
 
-A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards. See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
+A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-year or year. Its numbers never change, even if a value is corrected later. You write its words afterwards.  See also [How your numbers are kept](31-how-your-numbers-are-kept.md).
 
 ### Taking a Snapshot
 
@@ -143,7 +144,7 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 | Which periods | Only finished ones, by today in the Workspace's time zone. A period with no values is marked **(no values)** (values from earlier periods count, and the Snapshot keeps them); one already taken is marked **(taken)**. The latest free period with values is preselected. |
 | One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Closing Snapshot of …** opens the latest one. |
 | Nothing to take | **Take Snapshot** is off. The window says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
-| Contents | The layout and every Metric period complete by the period's last day. |
+| Contents | The layout and every Metric period complete by the period's last day, with its notes. |
 | Fiscal year | Quarters, half-years and years follow it, such as "Q1 FY 2026/27". |
 | Limits | 500 per dashboard unless your Installation sets another limit, at most ten years back. |
 
@@ -274,6 +275,8 @@ A **Finding** is a Widget laid out like an article graphic: a headline that stat
 | **Finding: 7 in 10** | The largest share as ten figures | A Metric with a Breakdown |
 | **Finding: annotated line** | The trend with callouts | Any Metric |
 | **Finding: composed** | A frame around Panels | A Metric per Panel |
+
+A Finding never draws past its card. Ranked bars and the part-of-the-whole legend show as many rows as fit and count the others in a last row, such as **9 more**, with their sum where the rows add up to the total. Point at that row to read their names. A long name is shortened in the middle; point at it to read it in full. A Bridge with more steps than fit adds its smallest steps into one. Make the card larger to see more.
 
 Breakdown Findings are offered only for such Metrics. If the Breakdown goes away, the Finding says how to send one (paste rows on the web form, or label and value lines). A Panel without a Metric, or whose data does not fit, says so.
 

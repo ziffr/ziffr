@@ -29,7 +29,7 @@ export const MCP_TOOLS = [
   "list_actions", "ask_person", "reply_to_action", "set_action_status", "mark_task_done", "self_check", "submit_value", "submit_values", "submit_values_table", "undo_value", "add_value_note", "list_metrics", "list_hierarchies", "get_hierarchy_item", "get_hierarchy", "create_hierarchy", "change_hierarchy", "list_tags", "rename_tag",
   "merge_tags", "find", "get_metric", "get_thread", "delete_metric", "archive_metric", "restore_metric", "list_submitters", "set_submitters", "list_feeds", "list_target_series",
   "set_target_series", "list_projections", "set_projections", "get_unusual_value_check", "set_unusual_value_check", "get_workspace", "update_workspace_settings", "list_workspaces", "set_workspace", "my_schedule", "get_away", "set_away", "clear_away", "period_status", "list_people",
-  "list_dashboards", "get_dashboard", "list_templates", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard", "list_themes", "save_theme", "list_view_designs", "save_view_design",
+  "list_dashboards", "get_dashboard", "list_templates", "list_template_files", "get_template_file", "save_template_file", "get_widget_settings", "save_widget_settings", "create_dashboard_from_template", "create_dashboard", "add_widget", "update_widget", "remove_widget", "update_dashboard", "list_themes", "save_theme", "list_view_designs", "save_view_design",
   "list_view_links", "revoke_view_link",
   "add_finding", "update_finding",
   "create_feed", "rename_feed", "delete_feed",

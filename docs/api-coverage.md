@@ -55,6 +55,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
+- `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
@@ -327,6 +328,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `archiveCells` (hierarchy-cells.ts): archives the cells when a number is removed, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `restoreCells` (hierarchy-cells.ts): brings the cells back when a removed number is, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `setUpGithubNumbers` (github-connect.ts): the steps of the "Connect your GitHub repository" page
+- `createGithubKey` (github-connect.ts): shows a Feed Key once to the person in the app
 
 ## app-only: a person's own settings and channels
 
@@ -917,7 +922,6 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `othersValuesDue` (schedule.ts): the Metrics list chip "asked of someone else" for a Metric's owner and Owners and Admins; a program that may read a teammate's Schedule reads the same there (spec 0080, #1764)
 - `offeredFillSources` (offered-deck.ts): the offered Metrics that fill a Deck Template, read inside `makeDeckFromTemplate` for a member only (spec 0100 ticket 4); it is a step of that operation, not an operation of its own
 - `listOfferedForPicker` (offered-picker.ts): the Offered Metrics a person may pick in the widget and deck pickers (spec 0100 ticket 3); a key gets none, so no API or MCP route reaches it
-- `offeredTiles` (offered-dashboards.ts): the offered block of a person's own Dashboard page (audience member); no API or MCP route reaches it, a key never sees an Offered Metric until spec 0088 ticket 7 (#1994)
 - `bulkContentAction` (content-bulk.ts): revokes the View Links ticked on the Content page, for Owners and Admins (spec 0084 ticket C3); a person's change that no API or MCP route reaches and a key never may
 - `bulkCreateViewLinks` (content-bulk.ts): makes a live View Link for each ticked Dashboard or Deck the person owns, from the Content page (ticket #2083); a person's change that no API or MCP route reaches and a key never may
 - `previewMetricsFromFile` (metrics-from-file-run.ts): shows what a Metric File would make, for a Workspace Owner or Admin signed in as a person (ticket #3040); an upload screen is the only caller and a key never may
@@ -1012,3 +1016,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keepChange` (chat-act-state.ts): stores the one change waiting for a plain yes, used only by chat-waiting.ts
 - `pendingChange` (chat-act-state.ts): reads the change waiting for a plain yes, used only by chat-waiting.ts
 - `cancelChange` (chat-act-state.ts): ends the change waiting for a yes, used only by chat-waiting.ts
+- `withSlideNotes` (deck-read.ts): reading a deck calls it for a table slide with the column "What is behind it", as that reader
+- `captureNotes` (kept-notes.ts): taking a Snapshot and making a View Link call it, as the person doing so

@@ -835,6 +835,46 @@ const ENDPOINTS: Endpoint[] = [
     description: "One dashboard with its introduction and its widgets (Findings with their words, note widgets with their text) in reading order. Metrics are named by slug; values are read per Metric.",
   },
   {
+    method: "get", path: "/dashboards/{id}/widget-settings", scope: "dashboards:read", query: S.widgetSettingsQuery, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Read a widget's settings", description: "One widget's view and the settings that hold no Metric id, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.",
+    errors: [{ status: 404, description: "No such dashboard or widget." }, { status: 422, description: "The widget shows a Metric the key's creator does not see." }],
+  },
+  {
+    method: "post", path: "/dashboards/{id}/widget-settings", scope: "dashboards:write", body: S.PutWidgetSettings, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
+    summary: "Add a widget with settings, or change one", description: "Adds a widget, also a Note, story or View Design widget, or changes the one named in `widget`, with the same checks as the screens; the dashboard keeps its earlier Version. An assistant writes no words on a dashboard that is shown outside (a View Link or Snapshots).",
+    errors: [{ status: 403, description: "The key's creator may not change the dashboard." }, { status: 422, description: "A view or setting a key may not set, or a Metric the creator does not see." }],
+  },
+  {
+    method: "get", path: "/templates/files", scope: "dashboards:read", ok: { status: 200, name: "TemplateFileList", schema: S.ApiTemplateFileList },
+    summary: "List the Dashboard, Widget and Deck Templates with a file", description: "The team's own Dashboard, Widget and Deck Templates, by id, to read one as its template file. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "get", path: "/templates/files/{id}", scope: "dashboards:read", ok: { status: 200, name: "TemplateFile", schema: S.ApiTemplateFile },
+    summary: "Read one of the Dashboard, Widget and Deck Templates as a file", description: "The template file, to write it to another Ziffr. It holds no ids and names no Metric and no person; `leftOut` says what it could not carry. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
+  },
+  {
+    method: "post", path: "/templates/files", scope: "dashboards:write", body: S.PutTemplateFile, ok: { status: 200, name: "TemplateFileWritten", schema: S.TemplateFileWritten },
+    summary: "Add or change one of the Dashboard, Widget and Deck Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
+    errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
+  },
+  {
+    method: "get", path: "/workflow-templates/files", scope: "metrics:read", ok: { status: 200, name: "WorkflowTemplateFileList", schema: S.ApiTemplateFileList },
+    summary: "List the Workflow Templates with a file", description: "The team's own Workflow Templates, by id, to read one as its template file. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "get", path: "/workflow-templates/files/{id}", scope: "metrics:read", ok: { status: 200, name: "WorkflowTemplateFile", schema: S.ApiTemplateFile },
+    summary: "Read one of the Workflow Templates as a file", description: "The template file, to write it to another Ziffr. It holds no ids and names no Metric and no person; `leftOut` says what it could not carry. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
+  },
+  {
+    method: "post", path: "/workflow-templates/files", scope: "workflows:write", body: S.PutTemplateFile, ok: { status: 200, name: "WorkflowTemplateFileWritten", schema: S.TemplateFileWritten },
+    summary: "Add or change one of the Workflow Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
+    errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
+  },
+  {
     method: "get", path: "/themes", scope: "dashboards:read", ok: { status: 200, name: "ThemeList", schema: S.ApiThemeList },
     summary: "List the Themes", description: "The Workspace's Themes with their files. A Guest's key is refused.",
     errors: [{ status: 403, description: "The key's creator is a Guest." }],
