@@ -7,6 +7,15 @@ import { createViewLink } from "./view-links";
 import { deliverPrompt } from "./deliveries";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { opened, workspace } from "./test/db-fixtures";
+import { admitSubmitted } from "./value-admission";
+import { previewValues } from "./paste-values";
+
+// The Workspace's daily limit is Installation-wide, so it is answered here rather than changed in the shared database.
+vi.mock("./value-admission", async (original) => {
+  const real = await original<typeof import("./value-admission")>();
+  return { ...real, admitSubmitted: vi.fn(real.admitSubmitted) };
+});
+const FULL = { ok: false, retryAfter: 60, detail: "Too many values were sent today." } as const;
 
 vi.setConfig({ testTimeout: 240_000, hookTimeout: 120_000 });
 const cleanups: (() => Promise<void>)[] = [];
@@ -63,6 +72,40 @@ describe("sending a paste with new numbers", () => {
     expect(await metricsOn(first.dashboardId!)).toBe(1);
   });
 
+  it("creates nothing when the Workspace's limit for the day is used up", async () => {
+    const w = await ws();
+    const actor = await w.actor(await w.person("member"), "member");
+    vi.mocked(admitSubmitted).mockResolvedValueOnce(FULL);
+    const r = await sendPaste(actor, { text: paste("Cash in bank"), create: [{ name: "Cash in bank", period: "month" }] }, quiet());
+    expect(r).toMatchObject({ ok: false, reason: "daily_limit" });
+    expect(await named(w.id)).toEqual([]);
+  });
+
+  it("names what was created when recording is refused afterwards", async () => {
+    const w = await ws();
+    const actor = await w.actor(await w.person("member"), "member");
+    vi.mocked(admitSubmitted).mockResolvedValueOnce({ ok: true }).mockResolvedValueOnce(FULL);
+    const r = await sendPaste(actor, { text: paste("Cash in bank"), create: [{ name: "Cash in bank", period: "month" }] }, quiet());
+    expect(r).toMatchObject({ ok: false, detail: expect.stringContaining("hold no values yet: Cash in bank") });
+  });
+
+  it("refuses a paste the screen showed for another Workspace", async () => {
+    const w = await ws();
+    const actor = await w.actor(await w.person("member"), "member");
+    const input = { text: paste("Cash in bank"), workspaceId: "d3e00000-0000-4000-8000-00000000ffff" };
+    expect(await previewValues(actor, input)).toMatchObject({ ok: false, reason: "other_workspace" });
+    expect(await sendPaste(actor, { ...input, create: [{ name: "Cash in bank", period: "month" }] }, quiet())).toMatchObject({ ok: false, reason: "other_workspace" });
+    expect(await sendPaste(actor, input, quiet())).toMatchObject({ ok: false, reason: "other_workspace" });
+    expect(await named(w.id)).toEqual([]);
+  });
+
+  it("tells a Guest which names they may not create", async () => {
+    const w = await ws();
+    const actor = await w.actor(await w.person("guest"), "guest");
+    const r = await previewValues(actor, { text: paste("Cash in bank") });
+    expect(r).toMatchObject({ ok: true, mayNotCreate: true, unknown: [{ name: "Cash in bank" }] });
+  });
+
   it("refuses a Guest, who may not create", async () => {
     const w = await ws();
     const actor = await w.actor(await w.person("guest"), "guest");
@@ -81,7 +124,7 @@ describe("sending a paste with new numbers", () => {
     expect(await deliverPrompt({ metricId, submitterId: person, via: "email" })).toBeTruthy();
     const { data } = await db().from("deliveries").select("*").eq("workspace_id", w.id).eq("recipient_id", person).eq("kind", "prompt");
     expect(data).toHaveLength(1);
-    expect(String((await opened("deliveries", w.id, data))[0].body)).toContain("Add my numbers: https://ziffr.example/paste-values");
+    expect(String((await opened("deliveries", w.id, data))[0].body)).toContain(`Add my numbers: https://ziffr.example/paste-values?w=${w.id}`);
   });
 });
 

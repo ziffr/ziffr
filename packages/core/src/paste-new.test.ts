@@ -31,5 +31,7 @@ describe("numbers a paste names that are not known (spec 0146)", () => {
   it("gives the reminder's last line the button Add my numbers", () => {
     const url = appendedLink("Hi\n\nAdd my numbers: https://z.test/paste-values", ["https://z.test"]);
     expect(buttonTo(url!, ["https://z.test"]).label).toBe("Add my numbers");
+    const named = appendedLink("Hi\n\nAdd my numbers: https://z.test/paste-values?w=d3e00000-0000-4000-8000-000000000001", ["https://z.test"]);
+    expect(buttonTo(named!, ["https://z.test"]).label).toBe("Add my numbers");
   });
 });

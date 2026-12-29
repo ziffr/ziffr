@@ -94,7 +94,8 @@ export type PasteReport = {
   approvals: { approver: string | null; name: string | null; count: number }[];
   historyMetrics: { id: number; name: string }[];
   leftToday: number;
-  /** Names Ziffr does not know, each with what creating it would take (spec 0146); none for someone who may not create. */
+  /** Names Ziffr does not know, each with what creating it would take (spec 0146). They are the person's own cells, so
+   * someone who may not create is told them too (`mayNotCreate`). */
   unknown: NewNumber[];
   /** Names are unknown, and the person may not create numbers here. */
   mayNotCreate: boolean;
@@ -105,13 +106,21 @@ export type PasteRefusal = { ok: false; reason: string; detail: string };
 
 /** What the browser sends: the pasted text, the Metric the page was opened for, the layout picked, the places left
  * out, the Metrics to record as history, and (at recording) the outcomes the preview showed, to say what changed. */
-export type PasteInput = { text: string; metricId?: number | null; layout?: string | null; leaveOut?: string[]; asHistory?: number[]; expected?: Record<string, string> };
+export type PasteInput = { text: string; metricId?: number | null; layout?: string | null; leaveOut?: string[]; asHistory?: number[]; expected?: Record<string, string>;
+  /** The Workspace the screen shows the person; the paste is refused when they are in another one by now. */
+  workspaceId?: string };
 
 /** A PasteInput checked for shape and size: it comes from a browser. */
 type Checked = { text: string; metricId: number | null; layout: PasteLayout | null; leaveOut: Set<string>; asHistory: Set<number>; expected: Map<string, PasteOutcome> };
 
 const LAYOUTS: readonly PasteLayout[] = ["wide", "wide_transposed", "long", "one_metric"];
 const PLACE = /^[A-Z]{1,3}[1-9]\d{0,6}$/;
+
+/** The refusal when the screen showed another Workspace than the one the person is in now: switched in another tab. */
+function otherWorkspace(actor: Actor, input: PasteInput): PasteRefusal | null {
+  const shown = input?.workspaceId;
+  return shown === undefined || shown === actor.workspaceId ? null : { ok: false, reason: "other_workspace", detail: "You are in another Workspace now. Reload the page and check where these numbers go. Nothing was recorded." };
+}
 
 /** Checks what a browser sent: a string within the size limit, ids as integers, places as cell names, at most as
  * many of each as a paste may hold. Anything else is refused, never cut or guessed. */
@@ -295,6 +304,8 @@ export async function newNumberCells(actor: Actor, input: PasteInput): Promise<{
 /** Previews a paste for the actor (spec 0026, "The preview"): every value with what it would do under the Metric's
  * In-period Aggregation, Locks, Unusual Value check and Approvals, as of now, without writing anything. */
 export async function previewValues(actor: Actor, input: PasteInput): Promise<PasteReport | PasteRefusal> {
+  const elsewhere = otherWorkspace(actor, input);
+  if (elsewhere) return elsewhere;
   const c = check(input);
   const s = await settingFor(actor);
   const read = readFor(s, c);
@@ -435,7 +446,7 @@ async function report(s: Setting, read: Extract<ReturnType<typeof readPaste>, { 
   const historyMetrics = [...s.history].filter((id) => inPaste.has(id)).map((id) => ({ id, name: s.visible.get(id)!.name }));
   const found = newNumbers(read.values, readContext(s));
   const mayNotCreate = found.length > 0 && !s.mayCreate;
-  return { ok: true, layout: read.layout, alternatives: read.alternatives, metrics: read.metrics, periods: read.periods, rows, counts, approvals, historyMetrics, leftToday: s.leftToday, unknown: s.mayCreate ? found : [], mayNotCreate };
+  return { ok: true, layout: read.layout, alternatives: read.alternatives, metrics: read.metrics, periods: read.periods, rows, counts, approvals, historyMetrics, leftToday: s.leftToday, unknown: found, mayNotCreate };
 }
 
 /** The outcome a recorded value got, from submitValue's. */
@@ -449,6 +460,8 @@ const RECORDED: Record<string, PasteOutcome> = { recorded: "recorded", overwritt
 export async function recordPastedValues(actor: Actor, input: PasteInput, effects: SubmissionEffects = submissionEffects, hooks: { chargeValues?: (values: number) => Promise<void> } = {}): Promise<PasteReport | PasteRefusal> {
   // The day's limit is claimed outside the demo's rows, before any value: refused before it (#271), unless visitors may change the demo (spec 0051).
   refuseInDemo(actor, "paste-actions:recordPaste");
+  const elsewhere = otherWorkspace(actor, input);
+  if (elsewhere) return elsewhere;
   const c = check(input);
   const s = await settingFor(actor);
   const read = readFor(s, c);

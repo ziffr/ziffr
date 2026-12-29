@@ -84,3 +84,15 @@ describe("readFile with a Ziffr tab (spec 0146)", () => {
     expect(await readFile(file())).toMatchObject({ ok: true, sheet: "Salaries" });
   });
 });
+
+describe("readFile on Paste values with several sheets and no Ziffr tab (spec 0146)", () => {
+  const file = () => workbook({ Salaries: [[s("Secret"), n(9)]], Sales: [[s("Revenue"), s("Oct 2026"), n(5)]] });
+
+  it("asks which sheet, reading none of them", async () => {
+    expect(await readFile(file(), null, { style: "1,234.5" })).toEqual({ ok: true, text: "", sheets: ["Salaries", "Sales"], sheet: null, choose: true });
+  });
+
+  it("reads the one chosen", async () => {
+    expect(await readFile(file(), "Sales", { style: "1,234.5" })).toMatchObject({ ok: true, sheet: "Sales", text: "Revenue\tOct 2026\t5" });
+  });
+});

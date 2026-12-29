@@ -10,7 +10,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 export const WORKBOOK_LIMIT = 10 * 1024 * 1024;
 
 /** A file read into the text a paste would be, with the workbook's sheets and the one read; or why not. */
-export type FileReading = { ok: true; text: string; sheets: string[]; sheet: string | null; ziffrTab?: boolean } | { ok: false; error: string };
+export type FileReading = { ok: true; text: string; sheets: string[]; sheet: string | null; ziffrTab?: boolean; choose?: boolean } | { ok: false; error: string };
 
 const WORKBOOK = /\.(xlsx|xlsm|xls|ods)$/i;
 const TEXT = /\.(csv|tsv|txt)$/i;
@@ -47,8 +47,8 @@ function plainCells(XLSX: typeof import("xlsx"), sheet: import("xlsx").WorkSheet
   }
 }
 
-/** Reads a file into cell text: a CSV or text file as it is, a workbook's sheet (the first, or the one named) as rows
- * of tab-separated cells showing what each cell shows, as a paste from the spreadsheet would. */
+/** Reads a file into cell text: a CSV or text file as it is, a workbook's sheet (the one named, else the first; with
+ * `ziffr` the person is asked when there are several) as rows of tab-separated cells showing what each cell shows, as a paste from the spreadsheet would. */
 export async function readFile(file: File, sheet?: string | null, ziffr?: { style: NumberStyle }): Promise<FileReading> {
   if (TEXT.test(file.name) || file.type.startsWith("text/")) {
     if (file.size > PASTE_LIMITS.bytes) return { ok: false, error: "That file is more than 256 KB. Split it, or paste fewer cells at a time." };
@@ -65,6 +65,8 @@ export async function readFile(file: File, sheet?: string | null, ziffr?: { styl
     const own = ziffr ? book.SheetNames.find(isZiffrTab) : undefined;
     const name = own ?? (sheet && book.SheetNames.includes(sheet) ? sheet : book.SheetNames[0]);
     if (!name) return { ok: false, error: "That workbook has no sheets." };
+    // On Paste values several sheets and no Ziffr tab is a question: no sheet is read until the person names it.
+    if (ziffr && !own && book.SheetNames.length > 1 && !(sheet && book.SheetNames.includes(sheet))) return { ok: true, text: "", sheets: book.SheetNames, sheet: null, choose: true };
     if (own && ziffr) plainCells(XLSX, book.Sheets[own], ziffr.style);
     // Tabs between cells and a line break between rows, cells as they are shown, quoted when they hold either.
     const text = XLSX.utils.sheet_to_csv(book.Sheets[name], { FS: "\t", RS: "\n", blankrows: false, strip: true });

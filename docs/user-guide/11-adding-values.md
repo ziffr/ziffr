@@ -192,7 +192,7 @@ Only the Ziffr tab is read and sent, however many tabs the workbook has. In Goog
 
 The preview says what is new, what changed (with the value it had) and what is unchanged. A name Ziffr does not know is offered as **Create**, ticked, with how often it is collected; you need to be allowed to create Metrics, and your plan's limit on Metrics applies. Cells that show `#REF!` or another error are not sent, and the page names them. Press **Yes, send these**, then **Open your dashboard**. New numbers go on your dashboard **My numbers**; if others can already see it, a new private one is made, so nothing is shown to anyone by sending.
 
-Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again.
+Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again. The button belongs to the Workspace the number is in: if you have another one open, Ziffr asks you to switch first. The Workspace's name stands next to **Yes, send these**, and if you switch Workspaces in another tab, nothing is sent until you reload.
 
 ## Paste values from a spreadsheet
 
@@ -217,7 +217,7 @@ Only the people under **Who submits** can paste, Owners too. If a Metric is miss
 
 ### From a file
 
-Drop a file on the box, or choose **Or choose a file**: CSV (.csv, .tsv, .txt), Excel (.xlsx, .xls) or OpenDocument (.ods). Your browser reads the file and sends only its cells, so preview and limits are the same. A workbook's first sheet is read, cells as shown (a cell formatted as 2.5 % reads as 2.5 %). With several sheets, choose another under **sheet**. A CSV file holds at most 256 KB, a workbook at most 10 MB.
+Drop a file on the box, or choose **Or choose a file**: CSV (.csv, .tsv, .txt), Excel (.xlsx, .xls) or OpenDocument (.ods). Your browser reads the file and sends only its cells, so preview and limits are the same. A workbook's cells are read as shown (a cell formatted as 2.5 % reads as 2.5 %). If it has several sheets and no tab named Ziffr, Ziffr asks which **sheet** to read before anything is sent. A CSV file holds at most 256 KB, a workbook at most 10 MB.
 
 ### A template to fill in
 

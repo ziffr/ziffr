@@ -12,6 +12,7 @@ import { newNumberCells, previewValues, recordPastedValues, type PasteInput, typ
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import { trialLimitMessage } from "./trials";
 import type { Period } from "./types";
+import { admitSubmitted } from "./value-admission";
 
 /** The name of the dashboard new numbers from a paste are put on. */
 export const PASTE_DASHBOARD = "My numbers";
@@ -76,7 +77,8 @@ async function onDashboard(actor: Actor, metricIds: number[]): Promise<number | 
 /** Creates the ticked numbers and records the paste (spec 0146). A name is created only when the paste holds it, the
  * person sees no number of that name and at least one of its values can be sent; the person is its owner and its one
  * Submitter, and no Prompt goes out now since the values come with it. At the plan's limit the rest are left out and
- * named. A paste over the day's limit is refused before anything is created. */
+ * named. A paste over the person's or the Workspace's limit for the day is refused before anything is
+ * created. */
 export async function sendPaste(actor: Actor, input: PasteInput & { create?: PasteCreate[] }, effects: SubmissionEffects = submissionEffects, hooks: Parameters<typeof recordPastedValues>[3] = {}, metric: MetricEffects = metricEffects): Promise<PasteSent | PasteRefusal> {
   const wanted = checkCreate(input?.create);
   // Nothing to create: a plain paste, then the way to the person's dashboard.
@@ -101,6 +103,11 @@ export async function sendPaste(actor: Actor, input: PasteInput & { create?: Pas
   // Asked before anything is created: recording refuses such a paste whole, and would leave the numbers empty.
   const sending = plans.reduce((n, p) => n + p.values.length, preview.counts.recorded + preview.counts.history + preview.counts.replaces + preview.counts.adds_up + preview.counts.kept_beside + preview.counts.locked);
   if (sending > preview.leftToday) return { ok: false, reason: "daily_limit", detail: `You may send ${preview.leftToday.toLocaleString("en")} more values today, and this holds ${sending.toLocaleString("en")}. Nothing was recorded.` };
+  // The Workspace's limit too, asked without taking any of it.
+  if (plans.length) {
+    const room = await admitSubmitted({ workspaceId: actor.workspaceId, personId: null, link: null, bulk: true }, sending, true);
+    if (!room.ok) return { ok: false, reason: "daily_limit", detail: room.detail };
+  }
   let full: string | null = null;
   for (const p of plans) {
     if (full) { notMade.push({ name: p.name, why: full }); continue; }
@@ -124,7 +131,8 @@ export async function sendPaste(actor: Actor, input: PasteInput & { create?: Pas
   const expected = Object.fromEntries(Object.entries(input.expected ?? {}).filter(([place]) => !isNew.has(place)));
   // The layout the preview read, so that names now known do not change how the cells are read.
   const report = await recordPastedValues(actor, { ...input, layout: preview.layout, expected }, effects, hooks);
-  if (!report.ok) return report;
   const dashboardId = created.length ? await onDashboard(actor, created.map((c) => c.id)) : null;
+  // Refused after all (someone else used the room meanwhile): the person is told which numbers now wait for values.
+  if (!report.ok) return created.length ? { ...report, detail: `${report.detail} These numbers were created and hold no values yet: ${created.map((c) => c.name).join(", ")}. Send again to fill them.` } : report;
   return { ...report, created: created.map((c) => c.name), notMade, dashboardId };
 }

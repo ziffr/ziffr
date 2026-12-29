@@ -72,7 +72,7 @@ export function appendedLink(text: string, own: OwnAddresses): string | null {
 const BUTTONS: [RegExp, string][] = [
   [/^\/submit\/all\//, "Fill in your numbers"],
   [/^\/submit\//, "Open your form"],
-  [/^\/paste-values$/, "Add my numbers"],
+  [/^\/paste-values(\?w=[0-9a-zA-Z-]+)?$/, "Add my numbers"],
   [/^\/invite\//, "Accept the invitation"],
   [/^\/act#/, "Open without signing in"],
   [/^\/api\/confirm-reply\//, "Check your reply"],

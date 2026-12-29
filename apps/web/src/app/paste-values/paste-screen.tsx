@@ -85,7 +85,7 @@ function approvalWords(rep: PasteReport, done: boolean): string[] {
 }
 
 /** The Paste values screen. `metricId` is the Metric the page was opened for (Paste history). */
-export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metrics: PasteChoice[]; metricId: number | null; numberStyle: NumberStyle }) {
+export function PasteScreen({ metrics, metricId: opened, numberStyle, workspace }: { metrics: PasteChoice[]; metricId: number | null; numberStyle: NumberStyle; workspace: { id: string; name: string | null } }) {
   const [text, setText] = useState("");
   const [metricId, setMetricId] = useState<number | null>(opened);
   // The picker stays out of the way until asked for, and open once a Metric is chosen or the page was opened for one.
@@ -113,7 +113,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
     if (new Blob([t]).size > PASTE_LIMITS.bytes) { setPreview(null); setError("That is more than 256 KB of text. Paste fewer cells at a time."); return; }
     start(async () => {
       const r = await previewPaste({
-        text: t, metricId: next.metricId === undefined ? metricId : next.metricId, layout: next.layout === undefined ? layout : next.layout,
+        text: t, workspaceId: workspace.id, metricId: next.metricId === undefined ? metricId : next.metricId, layout: next.layout === undefined ? layout : next.layout,
         leaveOut: [...(next.leaveOut ?? leaveOut)], asHistory: [...(next.asHistory ?? asHistory)],
       });
       if (isActionError(r)) { setPreview(null); setError(r.error); return; }
@@ -121,7 +121,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
       setError(null);
       setPreview(r);
     });
-  }, [text, metricId, layout, leaveOut, asHistory]);
+  }, [text, metricId, layout, leaveOut, asHistory, workspace.id]);
 
   // Ctrl+V (⌘V) anywhere on the page puts the paste into the text box; a paste into another field stays there.
   useEffect(() => {
@@ -147,6 +147,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
     setFile({ file: f, sheets: r.sheets, sheet: r.sheet, ziffrTab: r.ziffrTab });
     setText(r.text);
     setLeaveOut(new Set());
+    if (r.choose) setError(null);
     read({ text: r.text, leaveOut: new Set() });
   };
 
@@ -164,7 +165,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
     if (!preview) return;
     const expected = Object.fromEntries(preview.rows.filter((r) => !r.leftOut).map((r) => [r.place, r.outcome]));
     start(async () => {
-      const r = await recordPaste({ text, metricId, layout: preview.layout, leaveOut: [...leaveOut], asHistory: [...asHistory], expected, create: creating.map((n) => ({ name: n.name, period: periods[n.name] ?? n.period })) });
+      const r = await recordPaste({ text, workspaceId: workspace.id, metricId, layout: preview.layout, leaveOut: [...leaveOut], asHistory: [...asHistory], expected, create: creating.map((n) => ({ name: n.name, period: periods[n.name] ?? n.period })) });
       if (isActionError(r)) { setError(r.error); return; }
       if (!r.ok) { setError(r.detail); return; }
       setError(null);
@@ -232,12 +233,14 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
               {file.sheets.length > 1 && (
                 <label className="ml-2">
                   , sheet{" "}
-                  <NativeSelect className="min-w-0 w-auto" value={file.sheet ?? ""} disabled={pending} onChange={(e) => void takeFile(file.file, e.target.value)}>
+                  <NativeSelect className="min-w-0 w-auto text-base sm:text-sm" value={file.sheet ?? ""} disabled={pending} onChange={(e) => void takeFile(file.file, e.target.value)}>
+                    {file.sheet === null && <option value="" disabled>Choose a sheet</option>}
                     {file.sheets.map((n) => <option key={n} value={n}>{n}</option>)}
                   </NativeSelect>
                 </label>
               )}
               {file.sheets.length === 1 && file.sheet ? `, sheet ${file.sheet}` : ""}.
+              {file.sheet === null && <span className="block font-medium text-foreground" role="status">Which sheet holds your numbers? Nothing is sent until you choose.</span>}
             </p>
           )}
         </section>
@@ -281,6 +284,7 @@ export function PasteScreen({ metrics, metricId: opened, numberStyle }: { metric
 
           <div className="flex flex-wrap gap-2">
             {!result && <Button className={PHONE_BUTTON} disabled={pending || toSend === 0} onClick={record}>Yes, send these</Button>}
+            {!result && workspace.name && <span className="self-center text-sm text-muted-foreground">to {workspace.name}</span>}
             {result && <Link className={PHONE_LINK_BUTTON} href={result.dashboardId ? `/dashboards/${result.dashboardId}` : "/dashboards"}>{result.dashboardId ? "Open your dashboard" : "See your dashboards"}</Link>}
             {result && <Button variant="outline" className={PHONE_BUTTON} onClick={restart}>Paste more</Button>}
           </div>
