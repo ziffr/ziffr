@@ -78,7 +78,7 @@ Owners also see **Workspace Export**, **Import a Workspace** and Plan settings. 
 
 ### Guests
 
-A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone". **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in), and search finds only themselves. A Theme's Version history is not open to them.
+A Guest sees only what is shared with them, and never who else is in the Workspace: other people's names, emails and Slack handles do not appear anywhere. Whoever owns, edits, approves or comments on what is shared with them reads as "Someone". On a dashboard, **Who can see this** shows them only their own line ("Viewer", or "Viewer through" a Group they are in); a Metric does not offer it to them, and search finds only themselves. A Theme's Version history is not open to them.
 
 A Guest's lists show no buttons for what they cannot do (no **New metric**, **Paste values**, **New deck** or **Create dashboard**). An empty list says "Nothing has been shared with you yet" and "Ask whoever invited you."
 

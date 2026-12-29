@@ -37,8 +37,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pasteTemplate` (paste-template.ts): the template file on the Paste values page in the app; a program reads its Metrics through the API and sends values through a Feed or its own key
 - `setMetricCells` (metric-cells.ts): marks a Metric as a Hierarchy cell (spec 0131); the Hierarchy makes its own cells, a program never marks one by hand
 - `ordinaryTagSight` (tag-sight.ts): what a person may see of the ordinary Metrics, for the Metrics list in the app; a read, a program asks the API for its list of Metrics
-- `setTotalPartPeriods` (total-changes.ts): ending a Metric's counting in a Total, on its page or when it is archived in the app (spec 0058)
-- `removeTotalPart` (total-changes.ts): taking a Metric out of a Total changes past totals; a person does it at the screen (spec 0058)
 - `totalOpening` (total-opening.ts): the lists its owner confirms before opening a Total; no program opens or closes one (spec 0058)
 - `openTotal` (total-opening.ts): only a Total's owner opens it, in the app, never an Access Key or an assistant (spec 0058)
 - `closeTotal` (total-opening.ts): only a Total's owner closes it, in the app, never an Access Key or an assistant (spec 0058)
@@ -333,10 +331,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `duplicateTheme` (workspace-themes.ts): Themes
 - `addStandardTheme` (workspace-themes.ts): Themes
 - `deleteTheme` (workspace-themes.ts): Themes
-- `createMissingCells` (hierarchy-cells.ts): makes the cells inside adding an item or a number to a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
-- `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells inside changing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
-- `archiveCells` (hierarchy-cells.ts): archives the cells inside removing a number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
-- `restoreCells` (hierarchy-cells.ts): brings back the cells inside bringing back a removed number of a Hierarchy, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
+- `createMissingCells` (hierarchy-cells.ts): makes the cells when an item or a number is added, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
+- `rewriteCells` (hierarchy-cells.ts): renames and re-units the cells when a number changes, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
+- `archiveCells` (hierarchy-cells.ts): archives the cells when a number is removed, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
+- `restoreCells` (hierarchy-cells.ts): brings the cells back when a removed number is, inside the Hierarchy code in ee/ (the screens, and since spec 0142 the change route of the API); no route of its own
 - `changeCellSubmitters` (hierarchy-submitters.ts): names or takes off Submitters on many cells inside the Hierarchy page's change for an item and everything below it, for a signed-in Owner or Admin; it is no route of its own, and the API to Hierarchies is a later ticket (spec 0131)
 - `connectRepository` (github-connect.ts): the steps of the "Connect your GitHub repository" page
 - `githubConnectState` (github-connect.ts): the steps of the "Connect your GitHub repository" page

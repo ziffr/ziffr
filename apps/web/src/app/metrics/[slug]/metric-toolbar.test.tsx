@@ -35,7 +35,7 @@ async function mount(node: React.ReactNode) {
 afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); seen.phone = false; seen.search = ""; vi.clearAllMocks(); });
 
 const toolbar = (canEdit: boolean): MetricToolbarProps => ({
-  id: 7, people: [], share: null, metric: { id: 7, name: "Orders", slug: "orders", description: "", unit: "", period: "month" }, mcp: null, record: null, askable: false,
+  id: 7, people: [], share: null, metric: { id: 7, name: "Orders", slug: "orders", description: "", unit: "", period: "month" }, mcp: null, record: null, askable: false, role: "owner",
   canEdit, alert: null, canDuplicate: false, canPaste: false, canCreateDashboard: false, dashboards: [], archive: { allowed: false, archived: false }, canDelete: false,
 });
 const link = () => [...host.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.trim() === "Edit") ?? null;
