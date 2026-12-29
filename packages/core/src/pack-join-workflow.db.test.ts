@@ -61,7 +61,7 @@ const paused = async (flow: number) => (await db().from("workflow_step_runs").se
 /** The weekly numbers are on the Workflow, the daily ones are not, and a day's run leaves nothing waiting. */
 async function expectAsking(t: Awaited<ReturnType<typeof installed>>) {
   const metrics = await metricsOf(t.w.id);
-  expect(metrics.filter((m) => m.period === "week")).toHaveLength(20);
+  expect(metrics.filter((m) => m.period === "week")).toHaveLength(21);
   expect(metrics.filter((m) => m.period === "week" && m.workflow_id !== t.flow)).toEqual([]);
   expect(metrics.filter((m) => m.period === "day" && m.workflow_id === t.flow)).toEqual([]);
   await runWorkflows(t.w.id, today(), t.owner);
@@ -88,7 +88,7 @@ describe("the GitHub repository Starter Kit", () => {
     const names: (string | null)[] = [];
     for (const m of await metricsOf(t.w.id)) names.push(await addFeedToMetric(t.by, m.id, feed.id));
     // The person is told which Workflow, for each weekly one.
-    expect(names.filter((n) => n === "Weekly repository snapshot")).toHaveLength(20);
+    expect(names.filter((n) => n === "Weekly repository snapshot")).toHaveLength(21);
     await expectAsking(t);
   });
 
