@@ -103,7 +103,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 | `create_total` | Create metrics, Read metrics | Makes a Total, not open, from Metrics you own or edit |
 | `get_hierarchy` | Read metrics | A Hierarchy's items and numbers, for Owners and Admins |
 | `create_hierarchy` | Change the workspace | Previews a tree file, then makes the Hierarchy |
-| `change_hierarchy` | Change the workspace | One change to a Hierarchy's items or numbers; who sees an item stays in Ziffr |
+| `change_hierarchy` | Change the workspace | One change to a Hierarchy's items or numbers; moving an item and who sees it stay in Ziffr |
 | `add_to_total` | Change metrics, Read metrics | Adds, ends and takes out Metrics of a Total or chooses where its target comes from; opening a Total and changing an open one stay in Ziffr |
 | `set_metric_workflow` | Change metrics | Gives a Metric one of your own Workflows by id or name (such as "Ask me each day"), or none; only the Metric's owner, and not a Workflow with an Approve or Tell step |
 | `preview_metric_changes` | As the change needs | Says what `change_metrics` would do, per Metric: would change, already has it, or cannot with the reason. Writes nothing |

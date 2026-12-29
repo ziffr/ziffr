@@ -3,9 +3,11 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Forbidden, hierarchyDefinerOf, type Actor, type KeyActor, type Scope } from "@ziffr/core/actor";
 import { actorForKey, createAccessKey } from "@ziffr/core/access-keys";
+import { getItemShares } from "@ziffr/core/hierarchy-access";
 import { logCalls, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { changeHierarchyWithKey, createHierarchyWithKey, HIERARCHY_WRITES_PER_DAY, readHierarchyDefinitionWithKey } from "./api";
 import { getHierarchy } from "./hierarchies";
+import { giveItemAccess } from "./numbers";
 import { readHierarchiesWithKey } from "./table";
 
 type Ws = Awaited<ReturnType<typeof workspace>>;
@@ -50,6 +52,19 @@ describe("Hierarchy definitions through a key", () => {
     expect(await rowsOf("metrics", { hierarchy_number_id: added.id! })).toHaveLength(3);
 
     const nordics = def.items.find((i) => i.name === "Nordics")!.id;
+    // Moving changes who sees the item: access given on the new parent flows down to it.
+    const dach = def.items.find((i) => i.name === "DACH")!.id;
+    await giveItemAccess(owner, { itemId: dach, personId: member.personId });
+    const seen = async () => (await getItemShares(ws.id)).filter((s) => s.user_id === member.personId).length;
+    expect(await seen()).toBe(1);
+    const move = { change: "move_item" as const, version: def.version, from: "2026-04", itemId: nordics, parentId: dach };
+    const sharing = key(owner, "metrics:read", "workspace:write", "shares:write");
+    await expect(changeHierarchyWithKey(writes(owner), id!, move)).rejects.toBeInstanceOf(Forbidden);
+    await expect(changeHierarchyWithKey(sharing, id!, move, { assistant: true })).rejects.toThrow("An assistant does not move");
+    expect(await seen()).toBe(1);
+    await changeHierarchyWithKey(sharing, id!, move);
+    expect(await seen()).toBe(2);
+    def = await readHierarchyDefinitionWithKey(writes(owner), id!);
     await changeHierarchyWithKey(writes(owner), id!, { change: "end_item", version: def.version, from: "2026-05", itemId: nordics });
     await changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! });
     def = await readHierarchyDefinitionWithKey(writes(owner), id!);

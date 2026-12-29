@@ -1354,7 +1354,8 @@ export class Ziffr {
   /** Previews a tree file, or with the preview's `previewKey` makes the Hierarchy (scope workspace:write; Owners and Admins). */
   createHierarchy = async (hierarchy: NewHierarchy): Promise<WrittenHierarchy> => (await this.request<WrittenHierarchy>("POST", "/hierarchies", undefined, hierarchy)).body;
 
-  /** One change to a Hierarchy's items or numbers (scope workspace:write; Owners and Admins). Item Access stays in Ziffr. */
+  /** One change to a Hierarchy's items or numbers (scope workspace:write; Owners and Admins). Item Access stays in Ziffr,
+   * but `move_item` changes who sees the item (access above flows down): it also needs shares:write. */
   changeHierarchy = async (id: string, change: HierarchyChange): Promise<{ id: string | null }> => (await this.request<{ id: string | null }>("POST", `/hierarchies/${encodeURIComponent(id)}/changes`, undefined, change)).body;
 
   /** The Tags the key's creator sees, by name, each with how many Metrics they see it on (scope metrics:read). Deleting
