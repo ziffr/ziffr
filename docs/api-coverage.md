@@ -57,6 +57,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `withdrawPendingShare` (invitation-shares.ts): the Share panel's "Take back" for one of those rows
 - `inviteEveryone` (invitations.ts): the Members page's button for the people of an imported Workspace Export; a program invites through the API's invitations
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
+- `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
 - `saveToPool` (dashboards.ts): the dashboard canvas
 - `deleteSavedWidget` (dashboards.ts): the dashboard canvas
@@ -1012,3 +1013,5 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `keepChange` (chat-act-state.ts): stores the one change waiting for a plain yes, used only by chat-waiting.ts
 - `pendingChange` (chat-act-state.ts): reads the change waiting for a plain yes, used only by chat-waiting.ts
 - `cancelChange` (chat-act-state.ts): ends the change waiting for a yes, used only by chat-waiting.ts
+- `withSlideNotes` (deck-read.ts): reading a deck calls it for a table slide with the column "What is behind it", as that reader
+- `captureNotes` (kept-notes.ts): taking a Snapshot and making a View Link call it, as the person doing so

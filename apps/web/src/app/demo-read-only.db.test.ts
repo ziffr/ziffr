@@ -745,6 +745,7 @@ const CASES: Record<string, Case> = {
   "view-link-actions:tagListsToFix": { reads: (i) => [i.dashboard] },
   "view-link-actions:fixListsForLink": { nothing: "the demo has no View Links, so no list needs fixing", blocked: () => [1] },
   "view-link-actions:setViewLinkNames": { nothing: "the demo has no View Links", blocked: () => [1, true] },
+  "view-link-actions:setViewLinkNotes": { nothing: "the demo has no View Links", blocked: () => [1, true] },
   "view-link-actions:revokeViewLink": { nothing: "the demo has no View Links", blocked: () => [1] },
   "view-link-actions:revokeWorkspaceViewLink": { nothing: "the demo has no View Links", blocked: () => [1] },
   "workflow-actions:saveWorkflow": { blocked: (i) => [i.workflow, "Renamed workflow", i.workflowConfig] },
