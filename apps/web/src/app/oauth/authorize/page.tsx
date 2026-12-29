@@ -6,6 +6,7 @@
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { checkAuthorizationRequest, claimOAuthRequest, DEFAULT_CONNECTION_DAYS, MAX_CONNECTION_WORKSPACES, OAuthError, type AuthorizationRequest } from "@ziffr/core/assistant-connections";
+import { keysAllowed } from "@ziffr/core/access-keys";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { isDemo } from "@/lib/auth";
 import { currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
@@ -56,8 +57,18 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
     );
   }
   // A Guest connects no assistant (a Guest creates nothing): only the workspaces they are more than a Guest in are offered.
-  const open = workspaces.filter((w) => w.role !== "guest");
-  if (!open.length) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
+  const members = workspaces.filter((w) => w.role !== "guest");
+  // A Workspace the core would refuse a key for (a Nordwind or Showcase Workspace) is not offered, so "Select all" never ticks it.
+  const allowed = await Promise.all(members.map((w) => keysAllowed(w.id)));
+  const open = members.filter((_, i) => allowed[i]);
+  if (!members.length && workspaces.some((w) => w.role === "guest")) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
+  if (!open.length) {
+    return (
+      <Message title="Start a workspace first">
+        A Nordwind Workspace takes no assistants: nothing in it is reached from outside Ziffr. <a href="/first-steps" className="underline">Start a workspace</a> of your own, then press Connect in your assistant again.
+      </Message>
+    );
+  }
   const current = await currentWorkspaceId();
   const target = new URL(request.redirectUri);
   return (

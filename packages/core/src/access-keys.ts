@@ -72,11 +72,24 @@ export function checkKeyRequest(actor: Actor, wanted: unknown, expiresOn: unknow
   return { scopes, expires };
 }
 
-/** Refuses a key, a connected assistant or a Feed Key for a Showcase Workspace: a secret that works from outside is a way
- * out of it (the database refuses them too), and for a Practice Workspace, which has no API, MCP or Feed use (spec 0129). */
+/** Why a Workspace takes no key, connected assistant or Feed Key, or null where it may. A Showcase Workspace: a secret
+ * that works from outside is a way out of it (the database refuses them too). A Practice Workspace has no API, MCP or
+ * Feed use (spec 0129). The words name no Workspace, so they read the same whatever it is called. */
+async function keysRefusal(workspaceId: string): Promise<string | null> {
+  if (await isShowcaseWorkspace(workspaceId)) return SHOWCASE_REFUSED;
+  if (await isPracticeWorkspace(workspaceId)) return "This Workspace is for trying Ziffr (a Nordwind Workspace), so it has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.";
+  return null;
+}
+
+/** Whether a Workspace may be offered where a person picks one for a key or a connected assistant. */
+export async function keysAllowed(workspaceId: string): Promise<boolean> {
+  return (await keysRefusal(workspaceId)) === null;
+}
+
+/** Refuses a key, a connected assistant or a Feed Key where `keysAllowed` is false. */
 export async function assertKeysAllowed(workspaceId: string): Promise<void> {
-  if (await isShowcaseWorkspace(workspaceId)) throw new PracticeRefused(SHOWCASE_REFUSED);
-  if (await isPracticeWorkspace(workspaceId)) throw new PracticeRefused("A Nordwind Workspace has no Access Keys, Tokens or connected assistants: nothing in it is reached from outside Ziffr.");
+  const why = await keysRefusal(workspaceId);
+  if (why) throw new PracticeRefused(why);
 }
 
 /** The one Scheduled Export a key with exports:read names, looked up in this Workspace only. */
