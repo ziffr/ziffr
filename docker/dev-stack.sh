@@ -239,7 +239,7 @@ latest_release() {
 # True when release $1 is newer than release $2.
 newer() { [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | tail -n 1)" = "$1" ]; }
 # The release compose.yml starts, or nothing for a build that is no release.
-installed_release() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)} *$|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1; }
+installed_release() { sed -n 's|^ *image: *\${ZIFFR_IMAGE:-ghcr\.io/ziffr/ziffr:\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)[@}].*|\1|p' "$dir/compose.yml" 2> /dev/null | head -n 1; }
 # Says when there is a newer Ziffr than this script installs. Silent offline, and with ZIFFR_UPDATE_CHECK=false.
 update_notice() {
   [ -z "$source_checkout" ] || return 0
@@ -888,7 +888,7 @@ if [ "$command" = start ] && [ -z "$new_install" ] && [ -z "$source_checkout" ] 
     keep_newer=1
     lines "This stack runs Ziffr $running, newer than this script ($ZIFFR_VERSION)." "It stays on $running."
   elif [ -n "$running" ] && newer "$ZIFFR_VERSION" "$running"; then
-    logged curl -fsSL "$RELEASE_URL/update.sh" -o "$dir/update.sh" || die "The setup files did not download." "Check your connection, then run: sh dev-stack.sh"
+    release_file update.sh "$dir/update.sh"
     say "Backing up, then updating from Ziffr $running to $ZIFFR_VERSION. This can take a few minutes."
     # The backup needs the database, also when the stack is stopped.
     logged dc up --no-start --no-recreate && logged dc up -d --wait db || die "The database did not start, so nothing was updated." "What happened is in $(tilde "$log")."

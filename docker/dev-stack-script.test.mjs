@@ -656,7 +656,7 @@ test("an existing stack is backed up before a newer script moves it, never moved
   try {
     assert.equal(s.run().status, 0);
     assert.match(readFileSync(join(s.dir, ".env"), "utf8"), /^ZIFFR_INSTALL_KIND=developer$/m);
-    const compose = (v) => writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:${v}}\n`);
+    const compose = (v) => writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:${v}@sha256:abc}\n`);
     compose("9.8.0");
     const older = s.run({ LATEST: "9.9.0" });
     assert.equal(older.status, 0, older.stderr);
@@ -669,6 +669,23 @@ test("an existing stack is backed up before a newer script moves it, never moved
     assert.match(newer.stdout, /It stays on 10\.0\.0/);
     assert.doesNotMatch(s.logged().slice(before.length), /install\.sh|compose\.yml|update /);
     assert.doesNotMatch(newer.stdout, /is available/);
+  } finally {
+    s.done();
+  }
+});
+
+test("an update.sh that the signed release does not name is not run", () => {
+  const s = stack({ version: "9.8.7" });
+  try {
+    assert.equal(s.run().status, 0);
+    writeFileSync(join(s.dir, "compose.yml"), `    image: \${ZIFFR_IMAGE:-ghcr.io/ziffr/ziffr:9.8.0}\n`);
+    const script = join(s.root, "src", "dev-stack.sh");
+    writeFileSync(script, readFileSync(script, "utf8").replace(/^ZIFFR_RELEASE_KEY=""$/m, 'ZIFFR_RELEASE_KEY="ssh-ed25519 fakekey"'));
+    const r = s.run();
+    assert.notEqual(r.status, 0);
+    assert.match(r.stderr, /could not be checked/);
+    assert.doesNotMatch(s.logged(), /^update /m);
+    assert.ok(!existsSync(join(s.dir, "update.sh")));
   } finally {
     s.done();
   }
