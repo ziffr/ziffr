@@ -528,7 +528,12 @@ export async function installMarketplaceSolution(actor: Actor, packId: string, v
   assertFlowsAccepted(flows, choices?.flows);
   await assertContactAgreed(actor, file, partner, choices?.shareContact);
   const done = await installSolution(actor, file, choices, origin);
-  if (done.workspaces[0]) await keepPackFlows({ ...actor, workspaceId: done.workspaces[0].id }, file, flows, null);
+  const first = done.workspaces[0];
+  if (first) {
+    // Tied to the first part's install, so that uninstalling it removes the flows too.
+    const part = await db().from("pack_installs").select("id").eq("workspace_id", first.id).eq("source", "marketplace").order("id").limit(1).maybeSingle();
+    await keepPackFlows({ ...actor, workspaceId: first.id }, file, flows, part.data ? Number(part.data.id) : null);
+  }
   void signalKit(actor, packId, "installed");
   await shareContact(actor, file, partner, choices?.shareContact, done.workspaces.map((w) => w.id));
   return done;

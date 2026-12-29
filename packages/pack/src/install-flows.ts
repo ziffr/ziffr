@@ -9,6 +9,9 @@ import { checkKit } from "./kit-check.js";
 import { readKitFolder } from "./kit-folder.js";
 import { printedFile, printedMessage } from "./kit-secrets.js";
 
+/** A line holding a flow's own names, printed so that a CI log reads no command in it (`##[…]`, a leading `::`). */
+const forCiLog = (line: string) => line.replace(/##\[/g, "## [").replace(/^(\s*)::/gm, "$1: :");
+
 /** What Ziffr answers about a kit's flows: what became of the offer, what was accepted, and what was installed before. */
 export type KitFlowState = {
   state: "waiting" | "accepted" | "declined" | "withdrawn" | "replaced" | "none";
@@ -162,8 +165,8 @@ export async function installFlows(args: string[], env: Record<string, string | 
       }
       out.push(`${printedFile(file)}: ${WORDS[result]}`);
       // The fixed-rule report of what was installed (spec 0142): the person reads it before switching the flow on.
-      if (result === "installed" || result === "updated") out.push(...flowReportLines(flowReport(local, file, { ziffr: [new URL(ziffr).hostname] })).map((line) => `  ${line}`));
-      for (const node of signInAgain) out.push(`${printedFile(file)}: add the sign-in of “${printedMessage(node)}” again: the node has changed, or its address is decided when it runs.`);
+      if (result === "installed" || result === "updated") out.push(...flowReportLines(flowReport(local, file, { ziffr: [new URL(ziffr).hostname] })).map((line) => `  ${forCiLog(line)}`));
+      for (const node of signInAgain) out.push(forCiLog(`${printedFile(file)}: add the sign-in of “${printedMessage(node)}” again: the node has changed, or its address is decided when it runs.`));
       // A skipped flow keeps the hash of what was installed, so that it stays recognised as changed.
       const skipped = result === "changed" || result === "switched_on";
       await call(fetcher, "Ziffr", url, asZiffr, "POST", { pack, version, installed: [{ file, result, ...(skipped ? {} : { workflowId, hash: kept }) }] });

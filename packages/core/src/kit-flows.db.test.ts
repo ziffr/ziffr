@@ -10,6 +10,8 @@ import { hostedInstallation, organisationIdOf, workspace } from "./test/db-fixtu
 import { downloadFlow, keyKitFlows, listAcceptedFlows, reportKitFlows, waitingOfferFlows } from "./kit-flows";
 import { offerKitWithKey } from "./kit-offers-by-key";
 import { acceptKitOffer, declineKitOffer } from "./kit-offers";
+import { updatePackFile } from "./pack-updates";
+import { installPackReport } from "./packs";
 
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(async () => { process.env.ZIFFR_CLOUD_KEY = "k".repeat(40); cleanups.push(await hostedInstallation()); });
@@ -39,7 +41,28 @@ async function setUp() {
   return { w, owner, key: await makeKey(), makeKey };
 }
 
+/** Flows as an earlier install from the Marketplace left them. */
+const older = (workspaceId: string) => db().from("pack_flows").insert({ workspace_id: workspaceId, pack_id: "acme/sales", name: "Sales", version: "0.9.0", flows: [{ file: "old.json", text: JSON.stringify(flow()), hash: "b".repeat(64) }] }).throwOnError();
+const rows = async (workspaceId: string) => (await db().from("pack_flows").select("pack_id").eq("workspace_id", workspaceId)).data;
+
 describe("flows beside a kit", () => {
+  it("shows the flows of an accepted Kit Offer, not the older ones from the Marketplace", async () => {
+    const { owner, key } = await setUp();
+    const sent = await offerKitWithKey(key, offer());
+    await older(owner.workspaceId);
+    await acceptKitOffer(owner, sent.id, yes);
+    expect(await rows(owner.workspaceId)).toEqual([]);
+    expect((await listAcceptedFlows(owner))[0].flows.map((f) => f.file)).toEqual(["weekly.json"]);
+  });
+
+  it("forgets the Marketplace's flows when the kit is updated from a file", async () => {
+    const { owner } = await setUp();
+    const { id } = await installPackReport(owner, JSON.stringify(kit()), { source: "upload", signed: false }, { unsigned: true, assistantTexts: true });
+    await older(owner.workspaceId);
+    await updatePackFile(owner, id, JSON.stringify(kit("1.1.0")), { unsigned: true, assistantTexts: true });
+    expect(await rows(owner.workspaceId)).toEqual([]);
+  });
+
   it("lets the release job ask and report only with Kit Tools, while offering needs none", async () => {
     const { owner, key } = await setUp();
     await setCloudFeatureOrganisation({ cloud: true } as never, await organisationIdOf(owner.workspaceId), { size: null, overrides: [] });

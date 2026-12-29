@@ -11,7 +11,7 @@ import { checkMarketplaceVersions, findPacks, installFromMarketplace, installLoo
 import { installIncludedPack, bundledPacks } from "./included-packs";
 import { setWorkspaceProfile } from "./workspace-settings";
 import { installPackFile, listInstalledPacks, readPackFile } from "./packs";
-import { updatePackFile } from "./pack-updates";
+import { updatePackFile, uninstallPack } from "./pack-updates";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { PACK } from "./pack.test";
 import { testKeys } from "./test/marketplace-keys";
@@ -543,6 +543,10 @@ describe("a partner's priced Starter Kit", () => {
     const kept = await Promise.all(done.workspaces.map((made) => listAcceptedFlows({ ...w.actor(ann), workspaceId: made.id })));
     expect(kept).toMatchObject([[{ packId: "ziffr/saas-metrics", flows: [{ file: "weekly.json" }] }], []]);
     expect(await listAcceptedFlows(w.actor(ann))).toEqual([]);
+    // Tied to the first part's install: uninstalling that takes the flows along.
+    const first = { ...w.actor(ann), workspaceId: done.workspaces[0].id };
+    await uninstallPack(first, (await listInstalledPacks(first))[0].id);
+    expect(await listAcceptedFlows(first)).toEqual([]);
   });
 
   it("is not installed from an uploaded file either without its terms", async () => {

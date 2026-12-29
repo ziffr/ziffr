@@ -26,3 +26,11 @@ export async function keepPackFlows(actor: Actor, file: string, flows: StoredFlo
     : await db().from("pack_flows").delete().eq("workspace_id", actor.workspaceId).eq("pack_id", id);
   if (done.error) throw new Error("The Starter Kit is added, but its flows could not be kept. Add it again to get them.");
 }
+
+/** Forgets the flows the Marketplace brought for this kit, once another way (a file, a Kit Offer) decides what is
+ * installed: the old ones would otherwise be shown in place of the newer accepted ones. */
+export async function forgetPackFlows(actor: Actor, packId: string): Promise<void> {
+  assertManages(actor);
+  const { error } = await db().from("pack_flows").delete().eq("workspace_id", actor.workspaceId).eq("pack_id", packId);
+  if (error) throw new Error("The Starter Kit is added, but its earlier flows could not be removed. Add it again.");
+}

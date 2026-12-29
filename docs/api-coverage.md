@@ -98,6 +98,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `dashboardPackOffer` (dashboard-pack-offer.ts): the Marketplace
 - `installFromMarketplace` (marketplace.ts): the Marketplace
 - `keepPackFlows` (pack-flows.ts): the Marketplace; keeps the flows of the Starter Kit a person just added
+- `forgetPackFlows` (pack-flows.ts): a file or a Kit Offer; drops the flows an earlier Marketplace install kept
 - `installLookedAtFromMarketplace` (marketplace.ts): the Marketplace; a person adds the file a set-up page showed
 - `installMarketplaceSolution` (marketplace.ts): the Marketplace; a person installs in the app, no program creates Workspaces from it
 - `marketplacePackToStart` (marketplace.ts): the Marketplace

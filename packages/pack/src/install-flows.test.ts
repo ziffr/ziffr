@@ -209,3 +209,14 @@ describe("install-flows", () => {
     expect(await installFlows([], ENV)).toMatchObject({ code: 2 });
   });
 });
+
+it("prints a node name so that a CI log reads no command in it", async () => {
+  const odd = flow();
+  odd.nodes = [node("##[error]x\n::warning::y", "n8n-nodes-base.code")];
+  writeFileSync(join(folder, "flows", "weekly.json"), JSON.stringify(odd));
+  const { out } = await world(await accepted([], odd)).run();
+  const printed = out.join("\n");
+  expect(printed).toContain("## [error]x");
+  expect(printed).not.toContain("##[");
+  expect(printed).not.toMatch(/^\s*::/m);
+});
