@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/subscription-billing",
   "name": "Subscription billing",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "summary": "Recurring revenue after discounts, active, new and cancelled subscriptions, amounts invoiced and collected and overdue receivables, with a monthly dashboard and a month-end Workflow.",
   "author": {
     "name": "Ziffr"
@@ -40,7 +40,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For a business that bills subscriptions: recurring revenue after discounts, subscriptions gained and lost, what was invoiced and collected, and what is overdue. The figures are due on the fifth working day. Unusual ones are approved, then the month is locked."
+        "text": "For a business that bills subscriptions: recurring revenue after discounts, subscriptions gained and lost, what was invoiced and collected, and what is overdue. The figures are due on the fifth working day. Unusual ones are approved, then the month is locked. Slides for the monthly billing review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -435,6 +435,150 @@
               }
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "monthly-billing-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Monthly billing review",
+          "description": "A cover and five slides for the month: headline figures, recurring revenue, subscriptions, cash, what to do next.",
+          "slots": [
+            {
+              "label": "Monthly recurring revenue",
+              "suggests": "mrr"
+            },
+            {
+              "label": "Active subscriptions",
+              "suggests": "active-subscriptions"
+            },
+            {
+              "label": "New subscriptions",
+              "suggests": "new-subscriptions"
+            },
+            {
+              "label": "Cancelled subscriptions",
+              "suggests": "cancelled-subscriptions"
+            },
+            {
+              "label": "Amount invoiced",
+              "suggests": "amount-invoiced"
+            },
+            {
+              "label": "Payments collected",
+              "suggests": "payments-collected"
+            },
+            {
+              "label": "Overdue receivables",
+              "suggests": "receivables-overdue"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 12
+              },
+              "kicker": "Headline figures",
+              "says": "Recurring revenue of {value:0}, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                0,
+                1
+              ],
+              "options": {
+                "periods": 12,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Recurring revenue",
+              "says": "Recurring revenue of {value:0}",
+              "questions": [
+                "What moved recurring revenue this month?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                2,
+                3
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "Why"
+              },
+              "kicker": "Subscriptions",
+              "says": "{value:0} active: {value:1} new, {value:2} cancelled",
+              "questions": [
+                "Why did customers cancel?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                5,
+                6
+              ],
+              "options": {
+                "periods": 12,
+                "side": 2,
+                "ask": "What to watch"
+              },
+              "kicker": "Invoicing and cash",
+              "says": "Collected {value:1}, overdue {value:2}",
+              "questions": [
+                "Which overdue amounts need a call?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                6
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Risks",
+                "next": "Next month"
+              },
+              "kicker": "Next month",
+              "says": "What worked, what did not, and what we do next month",
+              "questions": [
+                "What ran well?",
+                "Which problem did we solve?",
+                "What should we repeat?",
+                "Which customers may leave?",
+                "Which payments are late?",
+                "What would reduce the risk?",
+                "What do we change next month, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "amber",
+          "topic": "Billing",
+          "subtitle": "For the finance team",
+          "about": false
         }
       }
     ],

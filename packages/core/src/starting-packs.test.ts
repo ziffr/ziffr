@@ -191,6 +191,18 @@ describe("the starting Packs", () => {
     expect(c.themes![0].theme.slides?.logo).toBe("pack");
   });
 
+  it("every Pack brings a meeting deck made of the Pack's own Metrics (GitHub repository and the others alike)", () => {
+    for (const file of STARTING_PACKS) {
+      const res = checkPack(startingPack(file));
+      if (!res.ok) throw new Error(`${file} does not pass`);
+      const names = new Map(res.pack.contents.metrics!.map((e) => [e.key, e.metric.name]));
+      expect(res.pack.contents.decks?.length ?? 0, file).toBeGreaterThan(0);
+      if (!["workspace-usage.pack.json", "ziffr-operations.pack.json", "subscription-billing.pack.json"].includes(file)) continue;
+      // Slots are named like the Metrics, so the set-up fills them without questions.
+      for (const s of res.pack.contents.decks![0]!.template.slots) expect(s.label, `${file} ${s.suggests}`).toBe(names.get(s.suggests!));
+    }
+  });
+
   it.each(["saas-metrics", "sales-forecast", "sales", "finance", "online-shop", "customer-support", "fulfilment", "people", "agency", "sports-club"])("%s decks use Placeholders only where the slide has a widget, and Show by only on Metrics that combine", (id) => {
     const res = checkPack(startingPack(`${id}.pack.json`));
     if (!res.ok) throw new Error("does not pass");

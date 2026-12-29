@@ -2,7 +2,7 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/ziffr-operations",
   "name": "Ziffr operations",
-  "version": "1.6.0",
+  "version": "1.7.0",
   "summary": "The figures of the Usage Feed as Metrics, with a dashboard: people, Workspaces, signups, trials, values by Source, calls and views. For whoever runs a Ziffr Installation.",
   "author": {
     "name": "Ziffr"
@@ -28,7 +28,7 @@
     "whatItsFor": [
       {
         "type": "text",
-        "text": "For whoever runs a Ziffr Installation. A program sends the counts once a day, and a dashboard shows people, Workspaces, signups, trials, values, calls and views. Counts only."
+        "text": "For whoever runs a Ziffr Installation. A program sends the counts once a day, and a dashboard shows people, Workspaces, signups, trials, values, calls and views. Counts only. Slides for the weekly operations review fill in from the same figures."
       }
     ],
     "beforeYouStart": [
@@ -1039,6 +1039,154 @@
               "h": 4
             }
           ]
+        }
+      }
+    ],
+    "decks": [
+      {
+        "key": "weekly-operations-review",
+        "template": {
+          "format": "ziffr.deck-template/4",
+          "name": "Weekly Ziffr operations review",
+          "description": "A cover and five slides: headline figures, growth, trials, use, what to do next.",
+          "slots": [
+            {
+              "label": "Workspaces",
+              "suggests": "workspaces"
+            },
+            {
+              "label": "People: active 7d",
+              "suggests": "people-active-7d"
+            },
+            {
+              "label": "Workspaces: active 7d",
+              "suggests": "workspaces-active-7d"
+            },
+            {
+              "label": "Signups",
+              "suggests": "signups"
+            },
+            {
+              "label": "Trials started",
+              "suggests": "trials-started"
+            },
+            {
+              "label": "Trials kept",
+              "suggests": "trials-kept"
+            },
+            {
+              "label": "Values: Feed",
+              "suggests": "values-feed"
+            },
+            {
+              "label": "API calls",
+              "suggests": "api-calls"
+            }
+          ],
+          "slides": [
+            {
+              "type": "cover"
+            },
+            {
+              "type": "table",
+              "slots": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7
+              ],
+              "options": {
+                "cards": 4,
+                "periods": 14
+              },
+              "kicker": "Headline figures",
+              "says": "{value:0} Workspaces, {change:0}"
+            },
+            {
+              "type": "chart",
+              "slots": [
+                3,
+                0
+              ],
+              "options": {
+                "periods": 30,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Growth",
+              "says": "Signups: {value:0}, Workspaces: {value:1}",
+              "questions": [
+                "Where did new people come from?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                4,
+                5
+              ],
+              "options": {
+                "periods": 30,
+                "side": 1,
+                "ask": "Why"
+              },
+              "kicker": "Trials",
+              "says": "Trials started: {value:0}, kept: {value:1}",
+              "questions": [
+                "Why did trials not stay?"
+              ]
+            },
+            {
+              "type": "chart",
+              "slots": [
+                1,
+                2,
+                6
+              ],
+              "options": {
+                "periods": 30,
+                "side": 2,
+                "ask": "What to watch"
+              },
+              "kicker": "Use",
+              "says": "{value:0} people and {value:1} Workspaces active in 7 days",
+              "questions": [
+                "Did anything drop that should not?"
+              ]
+            },
+            {
+              "type": "review",
+              "slots": [
+                0,
+                3
+              ],
+              "options": {
+                "left": "Worked",
+                "right": "Risks",
+                "next": "Next week"
+              },
+              "kicker": "Next week",
+              "says": "What worked, what did not, and what we do next week",
+              "questions": [
+                "What ran well?",
+                "Which problem did we solve?",
+                "What should we repeat?",
+                "Where is use falling?",
+                "What could break?",
+                "What would reduce the risk?",
+                "What do we change next week, and who does it?"
+              ]
+            }
+          ],
+          "design": "kicker",
+          "accent": "teal",
+          "topic": "Operations",
+          "subtitle": "For whoever runs the Installation",
+          "about": false
         }
       }
     ]
