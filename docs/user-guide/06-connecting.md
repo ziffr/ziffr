@@ -266,7 +266,7 @@ To say which Workspace a number goes to, use the same word in every app:
 
 The rules are the same everywhere:
 
-- A number you send without being asked goes to your Current Workspace, and the answer names it.
+- An unasked number goes to your Current Workspace, named in the reply; thanks need none.
 - If you are in several Workspaces and have not chosen one, Ziffr refuses the number, records nothing, and tells you to send `workspace` (or `/workspace`; in Slack only the word, unless the Slack app was added again) to choose. Send the number again afterwards.
 - A reply to a message from Ziffr always goes to the Workspace that sent the question, whatever your Current Workspace is.
 - A Combined Prompt names its Workspace in its first line when you belong to more than one.

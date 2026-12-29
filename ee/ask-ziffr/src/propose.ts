@@ -85,6 +85,7 @@ function refusalWords(r: Exclude<NumberCheckResult, { ok: true }>, l: SummaryLan
     case "scale_unsupported": return say(l, "I can't read that scale. Please write the full number.", "Diese Größenangabe kann ich nicht lesen. Bitte schreibe die ganze Zahl.");
     case "percent_not_allowed": return say(l, "That Metric is not a percentage. Please write the number without %.", "Diese Kennzahl ist kein Prozentwert. Bitte schreibe die Zahl ohne %.");
     case "sign_differs": return say(l, "Please write the number again, with its sign.", "Bitte schreibe die Zahl noch einmal, mit Vorzeichen.");
+    case "dash_unclear": return say(l, "I can't tell whether that dash is a minus sign. For a negative number, write it without a space, like -5. Otherwise leave the dash out.", "Ich kann nicht erkennen, ob der Strich ein Minus ist. Schreibe eine negative Zahl ohne Leerzeichen, etwa -5. Sonst lass den Strich weg.");
     default: return say(l, "I could not match the numbers to your Metrics. Please say each one again, like: Revenue 42.", "Ich konnte die Zahlen nicht zuordnen. Bitte nenne jede noch einmal, zum Beispiel: Umsatz 42.");
   }
 }
@@ -153,7 +154,7 @@ async function proposeRecord(env: ProposeEnv, actor: Actor, source: ProposalSour
     metrics.push(m);
   }
   const checked = checkProposedNumbers(
-    { message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart, metrics: writable.map((m) => ({ key: m.slug, names: [m.name, ...m.otherNames], percent: m.percent })) },
+    { message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart, metrics: writable.map((m) => ({ key: m.slug, names: [m.name, ...m.otherNames], percent: m.percent, unit: m.unit.unit })) },
     items.map((i, at) => ({ metric: metrics[at].slug, value: i.value })),
   );
   if (!checked.ok) return { kind: "ask", words: refusalWords(checked, l) };
@@ -278,7 +279,9 @@ async function proposeChanges(env: ProposeEnv, actor: Actor, source: ProposalSou
   if (limits.some((v) => v !== null && !(typeof v === "number" && Number.isFinite(v)))) return { kind: "retry", result: BAD_INPUT };
   const typedNumbers = limits.filter((v): v is number => v !== null);
   const percent = chosen.every((s) => writable.find((m) => m.slug === s)?.percent);
-  if ((limits.includes(null) && !REMOVE.test(message)) || !checkTypedNumbers({ message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart }, typedNumbers, percent)) {
+  const units = new Set(chosen.map((s) => writable.find((m) => m.slug === s)?.unit.unit));
+  const sharedUnit = units.size === 1 ? [...units][0] ?? undefined : undefined;
+  if ((limits.includes(null) && !REMOVE.test(message)) || !checkTypedNumbers({ message, style: ctx.style, today: ctx.today, yearStart: ctx.yearStart }, typedNumbers, percent, sharedUnit)) {
     return { kind: "ask", words: say(l, "Please write the numbers of the range as they should be.", "Bitte schreib die Zahlen des Bereichs so, wie sie sein sollen.") };
   }
   const words: BulkChangeWords = {
