@@ -3,15 +3,12 @@
 // button of the newest answer is the ask it offered, a stranger gets one plain line, and step 5 calls the paid hook only
 // where the gate is on.
 import { createHmac, randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const access = vi.hoisted(() => ({ value: true }));
-vi.mock("./feature-access", async (original) => ({ ...(await original<typeof import("./feature-access")>()), featureAccess: async () => ({ key: "ask_with_own_key", kind: "flag", value: access.value }) }));
-// cloud-api is cut off here: through trial-end it leads back to the chat code, which would then be loaded while
-// feature-access is being mocked and keep the real plan check.
-vi.mock("./cloud-api", () => ({ cloudEnabled: () => false, cloudUrl: () => null, CloudConflict: class extends Error {}, CloudNotFound: class extends Error {} }));
 vi.mock("./model-key", async (original) => ({ ...(await original<typeof import("./model-key")>()), modelKeyStatus: async () => ({ canManage: false, active: true }) }));
 import { db } from "./db";
+import * as featureAccessModule from "./feature-access";
 import { registerAskOwnKey, unregisterAskOwnKey } from "./ask-ziffr-hook";
 import { connectWhatsApp } from "./whatsapp-connection";
 import { receiveWhatsApp } from "./whatsapp-inbound";
@@ -26,6 +23,8 @@ let meta: Awaited<ReturnType<typeof fakeWhatsApp>>;
 beforeAll(async () => { meta = await fakeWhatsApp(); });
 afterAll(async () => { await meta.stop(); });
 const cleanups: (() => Promise<void>)[] = [];
+// A spy set for each test, not a module mock: through import cycles the code under test could keep the real plan check.
+beforeEach(() => { vi.spyOn(featureAccessModule, "featureAccess").mockImplementation(async () => ({ key: "ask_with_own_key", kind: "flag", value: access.value }) as never); });
 afterEach(async () => { unregisterAskOwnKey(); access.value = true; for (const c of cleanups.splice(0)) await c(); });
 
 const phone = () => `4915${String(Math.floor(Math.random() * 1e9)).padStart(9, "0")}`;

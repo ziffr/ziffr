@@ -26,6 +26,7 @@ function whyWords(why: NotSentWhy, dashboard: string | null): string {
     case "draft": return "The Snapshot of this period is still a draft that someone wrote in. Show it, and it goes at the next run.";
     case "failed": return "Something went wrong while sending. Not everyone got the link.";
     case "late": return "The period was not complete within 60 days, so Ziffr stopped waiting.";
+    case "archived": return `${dashboard ? `“${dashboard}”` : "The dashboard"} is archived, so nothing is sent. Bring it back under Content, and it goes at the next run.`;
     case "setup": return "The step has no dashboard, or nobody to send it to.";
   }
 }

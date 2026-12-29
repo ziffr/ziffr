@@ -115,6 +115,8 @@ A version answer for a partner's Starter Kit names the `partner`. Ziffr names th
 { "file": "{\"format\":\"ziffr.pack/1\", …}", "statement": "{\"format\":\"ziffr.pack-signature/1\", …}", "signature": "…==", "revocations": [] }
 ```
 
+A file that lists flows (`ziffr.pack/9`) comes with `flows`, an array of `{ "file", "text" }`; the signed download has the same field. Ziffr refuses the answer unless the flows are exactly those the file lists, each with its SHA-256 and passing the kit checks (`checkCarriedFlows`), so the signature covers them.
+
 `file` is the Starter Kit file's exact text; one that holds half a character (a lone surrogate) is refused before it is hashed. `statement` is the exact text that was signed, and `signature` is its Ed25519 signature in base64. The statement reads:
 
 ```json
@@ -185,7 +187,7 @@ A person can publish from Ziffr without giving Ziffr a Marketplace password or s
 
 On the person's click the page opens a window under a new name and submits a form into it:
 
-`POST publish`, `application/x-www-form-urlencoded`, these four fields, each once and no other (definition `handOver`):
+`POST publish`, `application/x-www-form-urlencoded`, these fields, each once and no other (definition `handOver`); `flows` only for a file that lists flows:
 
 | Field | What it is |
 | --- | --- |
@@ -193,13 +195,14 @@ On the person's click the page opens a window under a new name and submits a for
 | `pack` | The Starter Kit file's bytes in UTF-8, in base64url without padding. The file is at most 1 MiB |
 | `origin` | The origin of the sending page, as `location.origin` gives it |
 | `nonce` | 32 new random bytes in base64url (43 characters) |
+| `flows` | For a `ziffr.pack/9` file: a JSON array of `{ "file", "text" }` in UTF-8, in base64url. At most 30 flows of 512 KiB, 2 MiB together. The service holds them to the file with `checkCarriedFlows` |
 
 The reasons for these rules:
 
 | Rule | Why |
 | --- | --- |
 | The file travels in base64url | A browser rewrites the line breaks of a form's text, which would change the file and its SHA-256 |
-| The body is at most 1,399,126 bytes (`HAND_OVER_LIMITS.bodyBytes`). A larger one is refused (413) before it is read whole, and too many Hand-overs are refused (429) | The request needs no account |
+| The body is at most 6,996,992 bytes (`HAND_OVER_LIMITS.bodyBytes`). A larger one is refused (413) before it is read whole, and too many Hand-overs are refused (429) | The request needs no account |
 | The request needs no cookie and no Ziffr credential, and publishes nothing | It comes from another site, from an Installation the Marketplace does not know, and any site can send one |
 | `origin` is `https`, or `http` on `localhost`, `127.0.0.1` or `[::1]` | On a plain `http` page elsewhere, anyone on the way could change the file or take the key. An Installation reached that way cannot publish: its owner downloads the file and uploads it on the Marketplace |
 | The request's `Origin` header equals `origin`. A missing or `null` header is refused | In a browser, the Status Key then goes only to the site that sent the file. This holds for browsers only: a program can write any header and post a file under any origin. The check protects people's browsers, and the [window's cookie](#the-window) keeps a program's Hand-over from reaching anyone else. The sending page's referrer policy must send its origin: under `no-referrer` or `same-origin` the browser sends `null` |

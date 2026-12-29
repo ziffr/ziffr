@@ -21,6 +21,8 @@ export const METRICS = {
   uniqueVisitors: { slug: "github-unique-visitors", name: "Unique visitors" },
   clones: { slug: "github-clones", name: "Clones" },
   uniqueCloners: { slug: "github-unique-cloners", name: "Unique cloners" },
+  // Our own checkouts (day): GitHub counts each as a clone, so a calculated Metric can take them off the clones.
+  ciCheckouts: { slug: "github-ci-checkouts", name: "CI checkouts" },
   topReferrers: { slug: "github-top-referrers", name: "Top referring sites" },
   topPages: { slug: "github-top-pages", name: "Top pages" },
   // Code (week): about a year.
@@ -48,6 +50,8 @@ export const METRICS = {
   // Health (week): as of now, no history.
   communityHealth: { slug: "github-community-health", name: "Community health score" },
   codeLanguages: { slug: "github-code-languages", name: "Code by language" },
+  // Copies (week): as of now, no history.
+  publicCopies: { slug: "github-public-copies", name: "Public copies found" },
   // Security (week, off unless switched on): as of now, no history.
   dependencyAlerts: { slug: "github-open-dependency-alerts", name: "Open dependency alerts" },
 } as const;
@@ -63,7 +67,8 @@ export type GithubSettings = {
   /** An optional GitHub token (GITHUB_TOKEN) that lifts the rate limit; it is sent to api.github.com alone. */
   githubToken: string;
   /** The developer's own read-only token (ZIFFR_GITHUB_TRAFFIC_TOKEN) for traffic, which the built-in token cannot read.
-   * Used for the traffic calls only, sent to api.github.com alone, never logged, never sent to Ziffr. */
+   * Used for traffic, the opt-in dependency alerts and the CI checkouts count, sent to api.github.com alone, never
+   * logged, never sent to Ziffr. */
   trafficToken: string;
   /** Whether to send the open dependency alerts (ZIFFR_GITHUB_SECURITY=1). Off by default: a shared dashboard would show
    * them. Read with the same own token as traffic, which then also needs read access to Dependabot alerts. */
@@ -114,7 +119,7 @@ export class GithubError extends Error {
  * and no further calls, once few calls are left. The token goes only to the address named, and never into a message. */
 export type GithubCaller = {
   /** GET one path (under the repository, or `root` for GitHub's own root); a 202 or 204 gives a null body. */
-  get(path: string, o?: { token?: string; accept?: string; root?: boolean }): Promise<{ status: number; body: unknown }>;
+  get(path: string, o?: { token?: string; accept?: string; root?: boolean }): Promise<{ status: number; body: unknown; link?: string | null }>;
 };
 
 /** Calls left at which the Feed stops: enough for the next person using the same token. */
@@ -138,7 +143,7 @@ export function githubCaller(settings: Pick<GithubSettings, "repo" | "githubToke
       if (res.status === 403 || res.status === 429) throw new GithubError("GitHub's rate limit is reached, or it refuses this; the next run tries again.", res.status);
       if (!res.ok) throw new GithubError(`GitHub answered ${res.status}.`, res.status);
       if (res.status === 202 || res.status === 204) return { status: res.status, body: null };
-      return { status: res.status, body: await res.json() };
+      return { status: res.status, body: await res.json(), link: res.headers?.get("link") ?? null };
     },
   };
 }

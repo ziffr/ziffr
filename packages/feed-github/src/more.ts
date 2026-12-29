@@ -3,7 +3,8 @@
 // a figure or a label. Absent is absent: what GitHub will not give, has not computed yet, or no longer lists for a
 // period is sent as nothing, never as zero. Every GitHub answer is untrusted: shapes, sizes and label lengths are
 // checked, and one malformed row makes the whole figure absent rather than wrong. The traffic token is used for the
-// traffic calls (and the opt-in dependency alerts) only, sent to api.github.com alone and never put into a message.
+// traffic calls, the opt-in dependency alerts and the CI checkouts count (workflow runs and their jobs, with the job's
+// token where it may not read those), sent to api.github.com alone and never put into a message.
 import type { BreakdownRow, FetchResult, MetricSource } from "@ziffr/feed-kit";
 import { METRICS, type GithubCaller, type GithubSettings } from "./index.js";
 
@@ -122,9 +123,20 @@ export type Extras = {
   languages?: () => Promise<BreakdownRow[] | null>;
   /** Open dependency alerts, as of now; only given when the developer switched it on. */
   alerts?: () => Promise<number | null>;
+  /** Successful checkout steps in the workflow runs started on one day (YYYY-MM-DD). */
+  checkouts?: (day: string) => Promise<number | null>;
+  /** How many other public repositories hold commits of this one, as of now. */
+  publicCopies?: () => Promise<number | null>;
   /** The clock, for tests. */
   now?: () => number;
 };
+
+/** How many finished days back the checkouts are counted. */
+const CHECKOUT_DAYS = 3;
+/** Most GitHub calls one run spends on checkouts with the traffic token (5,000 an hour): a call per workflow run, plus pages. */
+const MAX_CHECKOUT_CALLS = 2000;
+/** The same with only the job's token (1,000 an hour), which leaves room for the other figures. */
+const MAX_JOB_TOKEN_CHECKOUT_CALLS = 500;
 
 /** The Metrics for traffic, code, issues and pull requests, from loaders that read GitHub at most once each. */
 export function extraMetrics(extras: Extras): Record<string, MetricSource> {
@@ -141,15 +153,32 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
   const deployments = lazy(extras.deployments);
   const floor = () => now() - HISTORY_DAYS * DAY_MS;
 
+  /** The first day of the UTC day `ago` days before today. */
+  const utcDay = (ago: number) => day(now() - ago * DAY_MS);
   const daily = (pick: (t: Traffic) => Map<string, TrafficDay> | null, field: "count" | "uniques"): MetricSource => ({
+    // GitHub finishes a day's figures late and a recorded day is not asked for again: only days two days old.
+    settle: 2,
+    lookBack: 3,
     fetch: async ({ period }) => {
+      // By GitHub's days (UTC) too: the Workspace's clock may be ahead.
+      if (period >= utcDay(1)) return null;
       const t = await traffic();
       const m = t && pick(t);
       // GitHub leaves days without traffic out of its answer: inside the 14-day window that means none; outside, unknown.
-      if (!m || period < t.fromDay || period > day(now())) return null;
+      if (!m || period < t.fromDay) return null;
       return m.get(period)?.[field] ?? 0;
     },
   });
+  // Only finished days (a recorded day is not asked for again), and only the last few: a busy day is hundreds of calls.
+  const checkouts: MetricSource = {
+    // Today is not over, so from yesterday.
+    settle: 1,
+    lookBack: 2,
+    fetch: async ({ period }) => {
+      if (period >= utcDay(0) || !extras.checkouts || startOf(period) < now() - (CHECKOUT_DAYS + 1) * DAY_MS) return null;
+      return extras.checkouts(period).catch(() => null);
+    },
+  };
   const top = (pick: (t: Traffic) => BreakdownRow[] | null): MetricSource => ({
     // The top lists cover the last 14 days as of now and have no history: only today's period gets them.
     fetch: async ({ current }): Promise<FetchResult> => {
@@ -290,6 +319,10 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     [METRICS.prsOpen.slug]: openAt("pr", pulls),
     [METRICS.prFirstReviewHours.slug]: toFirst(pulls),
     [METRICS.prMergeHours.slug]: toEnd(pulls, "merged"),
+    // Last: its searches count against GitHub's small search limit, and a stop there must not starve the other figures.
+    [METRICS.publicCopies.slug]: nowOnly(async () => (extras.publicCopies ? extras.publicCopies() : null)),
+    // Very last: a call per workflow run.
+    [METRICS.ciCheckouts.slug]: checkouts,
   };
 }
 
@@ -372,6 +405,48 @@ export function parseDeployments(body: unknown): number[] | null {
   return out;
 }
 
+/** The successful checkout steps in a list of jobs (their clean-up steps left out). A job that a re-run did not run
+ * again is listed again with the same start, and counts once. */
+export function countCheckouts(jobs: unknown[]): number {
+  const seen = new Set<string>();
+  let n = 0;
+  for (const raw of jobs) {
+    const job = rec(raw);
+    const key = JSON.stringify([job.run_id, job.name, job.started_at]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const s of Array.isArray(job.steps) ? job.steps : []) {
+      const { name, conclusion } = rec(s);
+      if (conclusion === "success" && typeof name === "string" && /checkout/i.test(name) && !/^post /i.test(name)) n++;
+    }
+  }
+  return n;
+}
+
+/** The commits searched for copies, as positions in the default branch's list (1 is the newest, `total` the oldest): the
+ * oldest, which a copy of any later time holds, and four newer ones. At most five. */
+export function samplePositions(total: number): number[] {
+  return [...new Set([1, 0.75, 0.5, 0.25, 0.1].map((f) => Math.max(Math.ceil(total * f), 1)))];
+}
+
+/** A repository name made of GitHub's name characters only, so it is safe to print into an Action's log. */
+const FULL_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
+
+/** Maps a commit search answer to the repositories in it; null when it is not as expected, incomplete, or has more
+ * matches than the one page read. */
+export function parseCommitSearch(body: unknown): { name: string; fork: boolean; isPrivate: boolean }[] | null {
+  const { items, incomplete_results: incomplete, total_count: total } = rec(body);
+  const all = count(total);
+  if (incomplete !== false || !Array.isArray(items) || items.length > 100 || all === null || all > items.length) return null;
+  const out: { name: string; fork: boolean; isPrivate: boolean }[] = [];
+  for (const item of items) {
+    const r = rec(rec(item).repository);
+    if (typeof r.full_name !== "string" || !FULL_NAME.test(r.full_name) || typeof r.fork !== "boolean" || typeof r.private !== "boolean") return null;
+    out.push({ name: r.full_name, fork: r.fork, isPrivate: r.private });
+  }
+  return out;
+}
+
 /** Maps the languages answer (bytes per language) to Breakdown rows, the biggest first, label cut to 200 characters; null
  * when it is not as expected or empty. */
 export function parseLanguages(body: unknown): BreakdownRow[] | null {
@@ -387,8 +462,9 @@ export function parseLanguages(body: unknown): BreakdownRow[] | null {
 }
 
 /** Reads traffic, code, issues and pull requests from GitHub. Each loader says in one line why it gave nothing, through
- * `log`, and returns null; the Feed's other figures are not affected. */
-export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken" | "securityAlerts">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number } = {}): Extras {
+ * `log`, and returns null; the Feed's other figures are not affected. The checkouts have a caller of their own
+ * (`checkoutCaller`), so its rate-limit stop does not stop the others. */
+export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken" | "securityAlerts">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number; checkoutCaller?: GithubCaller } = {}): Extras {
   const log = options.log ?? (() => {});
   const wait = options.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
@@ -415,6 +491,67 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
       return { views, clones, referrers, pages, fromDay: day(now() - 13 * DAY_MS) };
     } catch (e) {
       log(`GitHub traffic: ${why(e)} Nothing is sent for traffic.`);
+      return null;
+    }
+  }
+
+  const checkoutCaller = options.checkoutCaller ?? caller;
+  let checkoutCalls = 0;
+  // The traffic token allows many more calls than the job's, but a fine-grained one with Administration alone may not
+  // read the Actions of a private repository: then the job's token (the caller's own) is used from there on.
+  let ownToken = Boolean(settings.trafficToken);
+  async function actions(path: string): Promise<unknown> {
+    const spend = () => {
+      // The token in use decides, so a refused traffic token leaves the job's lower cap.
+      const cap = ownToken ? MAX_CHECKOUT_CALLS : MAX_JOB_TOKEN_CHECKOUT_CALLS;
+      if (++checkoutCalls > cap) throw new Error(`This run's ${cap} calls for checkouts are used up.`);
+    };
+    if (ownToken) {
+      spend();
+      try {
+        return (await checkoutCaller.get(path, { token: settings.trafficToken })).body;
+      } catch (e) {
+        const status = (e as { status?: number }).status;
+        if (status !== 403 && status !== 404) throw e;
+        ownToken = false;
+      }
+    }
+    spend();
+    return (await checkoutCaller.get(path)).body;
+  }
+
+  /** Every row of a paged list of Actions. */
+  async function paged(path: string, key: "workflow_runs" | "jobs"): Promise<unknown[]> {
+    const rows: unknown[] = [];
+    for (let page = 1; page <= 10; page++) {
+      const got = rec(await actions(`${path}&per_page=100&page=${page}`))[key];
+      if (!Array.isArray(got) || got.length > 100) throw new Error("GitHub's answer is not as expected.");
+      rows.push(...got);
+      if (got.length < 100) return rows;
+    }
+    // GitHub lists at most 1,000; a count that may be cut short is not a count.
+    throw new Error("GitHub lists only the first 1,000.");
+  }
+
+  // One day after the other, so the oldest empty day gets the calls first.
+  let counting: Promise<unknown> = Promise.resolve();
+  function checkouts(on: string): Promise<number | null> {
+    const next = counting.then(() => countDay(on));
+    counting = next;
+    return next;
+  }
+
+  async function countDay(on: string): Promise<number | null> {
+    try {
+      const jobs: unknown[] = [];
+      for (const run of await paged(`/actions/runs?created=${on}`, "workflow_runs")) {
+        const id = count(rec(run).id);
+        if (id === null) throw new Error("GitHub's answer is not as expected.");
+        jobs.push(...(await paged(`/actions/runs/${id}/jobs?filter=all`, "jobs")));
+      }
+      return countCheckouts(jobs);
+    } catch (e) {
+      log(`CI checkouts ${on}: ${why(e)} Nothing is sent for that day.`);
       return null;
     }
   }
@@ -547,6 +684,45 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
+  // Commit search knows default branches only. The found names go to the job's log alone; Ziffr gets the number.
+  async function publicCopies(): Promise<number | null> {
+    const unexpected = () => new Error("GitHub's answer is not as expected.");
+    const commitAt = async (position: number) => {
+      const got = await caller.get(`/commits?per_page=1&page=${position}`);
+      const sha = Array.isArray(got.body) ? rec(got.body[0]).sha : null;
+      if (typeof sha !== "string" || !/^[0-9a-f]{40,64}$/.test(sha)) throw unexpected();
+      return { sha, link: got.link };
+    };
+    try {
+      const newest = await commitAt(1);
+      // With one commit per page, the last page's number is the number of commits. No link header: there is one page.
+      let total = 1;
+      if (newest.link) {
+        const last = Number(/[?&]page=(\d{1,8})>; rel="last"/.exec(newest.link)?.[1]);
+        if (!last) throw new Error("GitHub does not say where the oldest commit is.");
+        total = last;
+      }
+      const found = new Map<string, string>();
+      let sawItself = false;
+      for (const position of samplePositions(total)) {
+        const { sha } = position === 1 ? newest : await commitAt(position);
+        const repos = parseCommitSearch((await caller.get(`/search/commits?q=hash:${sha}&per_page=100`, { root: true })).body);
+        if (!repos) throw new Error("GitHub's search answered incompletely, with too many matches or not as expected.");
+        for (const r of repos) {
+          if (r.name.toLowerCase() === settings.repo.toLowerCase()) sawItself = true;
+          else if (!r.fork && !r.isPrivate) found.set(r.name.toLowerCase(), r.name);
+        }
+      }
+      // A public repository that its own commits do not turn up is not indexed: then "none found" says nothing.
+      if (!found.size && !sawItself && rec((await caller.get("")).body).private !== true) throw new Error("GitHub's search does not find this repository's own commits yet.");
+      for (const name of found.values()) log(`Public copy found: ${name}`);
+      return found.size;
+    } catch (e) {
+      log(`Public copies: ${why(e)} Nothing is sent for it.`);
+      return null;
+    }
+  }
+
   // Dependabot alerts: the built-in token cannot read them (it has no Dependabot permission). Only asked when switched on.
   async function alerts(): Promise<number | null> {
     if (!settings.trafficToken) {
@@ -570,5 +746,5 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
-  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, health, languages, alerts: settings.securityAlerts ? alerts : undefined, now };
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, publicCopies, alerts: settings.securityAlerts ? alerts : undefined, now };
 }

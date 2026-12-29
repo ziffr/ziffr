@@ -12,43 +12,26 @@ import { effectiveLimit } from "./limits";
 
 /** The most ids one call takes. */
 export const CONTENT_BULK_MAX = 50;
-/** What can be done to many items at once. */
-export const CONTENT_BULK_ACTIONS = ["revoke_view_links", "archive"] as const;
-/** One of the bulk actions. */
-export type ContentBulkAction = (typeof CONTENT_BULK_ACTIONS)[number];
-/** Kinds of Content that can be archived. None of the listed kinds has an archive yet (only Metrics, which are not in the
- * list), so `archive` says so for every id until one does. */
-export const ARCHIVABLE_KINDS: readonly string[] = [];
-
 /** How one id went: done, or why not in plain words. */
 export type ContentBulkResult = { id: number; ok: boolean; message: string };
 /** The answer: one result per distinct id, in the order given, and how many were done. */
-export type ContentBulkAnswer = { action: ContentBulkAction; done: number; results: ContentBulkResult[] };
+export type ContentBulkAnswer = { done: number; results: ContentBulkResult[] };
 
 const NOT_YOURS = "Not found, or you may not change it.";
 
-/** Revokes the View Links, or archives the items, that the Owner or Admin chose. Refuses a bad shape or a Role that may not
+/** Revokes the View Links that the Owner or Admin chose. Refuses a bad shape or a Role that may not
  * (a Member, a Guest, any Access Key) before anything is read; otherwise answers one result per id. */
-export async function bulkContentAction(actor: Actor, input: { action: string; ids: unknown; kind?: string }): Promise<ContentBulkAnswer> {
+export async function bulkContentAction(actor: Actor, input: { ids: unknown }): Promise<ContentBulkAnswer> {
   refuseInDemo(actor);
   if (actor.key || !actor.personId || !actor.workspaceId) throw new Forbidden();
   if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
   if (!input || typeof input !== "object") throw new Forbidden();
-  const action = input.action;
-  if (!(CONTENT_BULK_ACTIONS as readonly string[]).includes(action)) throw new Forbidden();
   const ids = input.ids;
   if (!Array.isArray(ids) || ids.length === 0 || ids.length > CONTENT_BULK_MAX || !ids.every((x) => Number.isInteger(x) && x > 0 && x < 2 ** 31)) {
     throw new Error(`Choose between 1 and ${CONTENT_BULK_MAX} items.`);
   }
   const distinct = [...new Set(ids as number[])];
   const results: ContentBulkResult[] = [];
-
-  if (action === "archive") {
-    // Nothing in the list can be archived yet: refused for each, whatever the ids.
-    const kind = typeof input.kind === "string" ? input.kind : "";
-    for (const id of distinct) results.push({ id, ok: false, message: ARCHIVABLE_KINDS.includes(kind) ? NOT_YOURS : "This kind of item cannot be archived yet." });
-    return { action: "archive", done: 0, results };
-  }
 
   // One read for the lot, in this Workspace only: what is not in it is the same as what does not exist.
   const ws = actor.workspaceId;
@@ -78,7 +61,7 @@ export async function bulkContentAction(actor: Actor, input: { action: string; i
       results.push({ id, ok: false, message: e instanceof Forbidden ? "Only the owner of what it shows can revoke it." : "Could not be revoked. Try again." });
     }
   }
-  return { action: "revoke_view_links", done: results.filter((r) => r.ok).length, results };
+  return { done: results.filter((r) => r.ok).length, results };
 }
 
 /** What can get a View Link from Content. */

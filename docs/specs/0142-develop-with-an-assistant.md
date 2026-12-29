@@ -129,6 +129,33 @@ The stack today asks for about 1 GB of free memory without its optional parts (`
 
 Safety is not traded for size: nothing that protects data or keys is dropped to save memory.
 
+## 5. Automations in the Marketplace
+
+A Starter Kit's automations are listed, downloaded and installed with it (owner, 2026-12-28). This is the format the Marketplace and the partner portal are built against.
+
+### The file
+
+`ziffr.pack/9` is `ziffr.pack/8` plus `flows`: 1 to 30 entries `{ "file": "weekly.json", "sha256": "<64 hex>" }`. `file` is the name under `flows/`, each once (ignoring case); `sha256` is over the flow's exact text in UTF-8. The file states `"ziffr": ">=0.59"`, so an older Ziffr refuses it in words. The Marketplace signs the SHA-256 of the file, so the signature covers every flow listed. Earlier formats carry no flows and keep working.
+
+### Travelling
+
+The flows travel beside the file as `[{ "file", "text" }]`:
+
+| Where | How |
+| --- | --- |
+| Hand-over (`POST publish`) | An extra field `flows`: the array as JSON, in UTF-8, in base64url. Only for a /9 file |
+| Version answer and signed download | An extra field `flows`: the array |
+
+Limits: 30 flows, 512 KiB each, 2 MiB together. A receiver holds them to the file with `checkCarriedFlows` (`@ziffr/pack/carried-flows`): exactly the listed names, each with its hash, and the rules of `check-kit` (no credentials, no run data, no secret, no personal address). **The Marketplace runs it on every Hand-over and upload**, before it keeps or signs anything; `readHandOver` holds the transport only.
+
+### Held for a person
+
+The Marketplace builds each flow's report with `flowReport` and decides with `heldFlows` (`@ziffr/pack/flow-hold`): a listing is held when a report flags anything (another destination, a copy, code, an address it cannot tell, a step it does not know), unless the same publisher’s earlier approved version of this Starter Kit had the same flow. An update goes through unheld only if the flagged automation is unchanged: its name, destinations, flags, installed steps (where they sit on the canvas and their ids aside), wiring and settings. A model's second opinion may only add warnings. No automation is called safe.
+
+### Installing
+
+Ziffr checks the signature, then the flows against the file, shows the same report as for a Kit Offer and installs only after the person confirmed the flows. They are downloaded and put in with `install-flows`, switched off and without credentials.
+
 ## How we know it is done
 
 On two fresh self-hosted stacks, with an assistant and no shell on either server:

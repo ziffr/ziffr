@@ -2,6 +2,7 @@
 // The Dashboard and Workflow Templates picked in Set up from this Pack, for the whole set or once for each line of a
 // Repeat (GLOSSARY: Dashboard Template, Slot, Workflow Template, Approver, Repeat), and the Slots and Approvers a pick
 // still asks for. The core checks every choice again.
+import { DAILY_NOT_APPROVED } from "@ziffr/core/pack-join-words";
 import type { PackSetupOptions } from "@ziffr/core/pack-setup";
 import { openSlots } from "./setup-defaults";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -44,13 +45,15 @@ export function DashboardPick({ options, of, value, onChange, making, fills, onF
 }
 
 /** One Workflow of those offered for a scope, or none, with the Approvers to pick where no Position names them. */
-export function WorkflowPick({ options, of, value, onChange, approvers, onApprovers }: {
-  options: PackSetupOptions; of: { key: string; name: string } | null; value: string; onChange: (key: string) => void;
+export function WorkflowPick({ options, of, value, onChange, approvers, onApprovers, making }: {
+  options: PackSetupOptions; /** The entries being made. */ making: ReadonlySet<string>; of: { key: string; name: string } | null; value: string; onChange: (key: string) => void;
   approvers: (flow: Flow) => string[]; onApprovers: (flow: string, ids: string[]) => void;
 }) {
   const offered = options.workflows.filter((w) => w.repeat === (of?.key ?? null));
   if (!offered.length) return null;
   const flow = offered.find((w) => w.key === value);
+  // Daily numbers being made never reach the Approve step of a Workflow that sends a Snapshot.
+  const daily = options.entries.some((e) => e.period === "day" && !e.derived && making.has(e.key));
   const label = of ? `Workflow for each ${of.name}` : "Workflow";
   const picked = flow ? approvers(flow) : [];
   return (
@@ -63,6 +66,7 @@ export function WorkflowPick({ options, of, value, onChange, approvers, onApprov
         </NativeSelect>
       </label>
       {flow && flow.approvers > 0 && <p className="text-xs text-muted-foreground">Its Approve step asks for {flow.approvers === 1 ? "an Approver" : `${flow.approvers} Approvers, in order`}, members of this Workspace.</p>}
+      {flow?.skipsDaily && daily && <p className="text-xs text-muted-foreground">{DAILY_NOT_APPROVED}</p>}
       {picked.map((a, i) => {
         const name = `Approver ${i + 1}${of ? ` of the Workflow for each ${of.name}` : ""}`;
         return (

@@ -723,7 +723,7 @@ You built a Workspace and its automations on your own [developer stack](../../pa
 2. Export each automation, then write it into the folder: `ziffr-stack-helper export dev "Monthly figures"`, then `ziffr-stack-helper kit automations/monthly-figures.json kits/monthly`. An assistant can do this with the helper's tool `add_to_starter_kit`.
 3. Read each file in `flows/`. Credentials and webhook ids are gone. Settings texts, ids, picked sheets or channels, mapped values, web paths of your own and expressions with written text in them are replaced by `<fill in ...>` or emptied. Names, notes, other expressions and other text you typed into nodes stay.
 4. Check the folder: `ziffr-pack check-kit kits/monthly`. Fix what it names and check again. It also prints the [flow report](#the-flow-report) of each flow.
-5. Publish it yourself, on screen. A registered partner uploads the folder to the partner portal as a draft and presses **Publish** there. The Marketplace lists the Starter Kit file; the automations are not part of the listing.
+5. Publish it yourself, on screen. In Ziffr, upload `pack.json` as a draft and, on the publishing tab, choose the files of `flows/`: they go with that version ([Flows in the Marketplace](#flows-in-the-marketplace-ziffrpack9)). A registered partner can also upload the folder to the partner portal as a draft and press **Publish** there.
 
 ### Flows
 
@@ -744,6 +744,16 @@ For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads fro
 - a node of a kind it does not know, such as a community node
 
 It returns `needsPerson`, true as soon as anything is flagged. It never calls a flow safe: fixed rules cannot show what a service does with what it gets. `check-kit`, the stack helper's `kit` command and the Kit offers screen show it.
+
+#### Flows in the Marketplace (`ziffr.pack/9`)
+
+A kit of format `ziffr.pack/9` lists each flow as `{ "file": "weekly.json", "sha256": "…" }` in `pack.json`, so the signature of the file covers the flows. It needs `"ziffr": ">=0.59"`; an older Ziffr refuses it. The flow files travel beside `pack.json` to the Marketplace and back. When you publish from Ziffr, choose the files on the publishing tab: Ziffr checks them, shows what each one does and writes the list into the file. The draft does not keep them, so choose them again for each update. Whoever adds such a kit reads the report of each flow first, and nothing gets credentials.
+
+#### Your own Ziffr address stays out
+
+A flow is installed beside someone else's Ziffr. `check-kit` refuses a flow that calls Ziffr's API (`/api/v1/…`) on a written address other than ziffr.net, also when that address sits in a `ziffrUrl` value of the Settings node: use the Settings value, left as `<ziffrUrl>`, which whoever installs fills in. The stack helper's `kit` command does this for the addresses in its own settings: it replaces them with `<ziffrUrl>` wherever they are written and lists the node under `toFill`.
+
+A listing in the Marketplace with a flagged flow waits for a person. An update goes through without that wait only if the flagged flow is unchanged.
 
 In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
 

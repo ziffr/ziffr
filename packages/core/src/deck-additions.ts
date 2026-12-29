@@ -16,7 +16,7 @@ const MAX_DECKS = 30;
  * old editor takes nothing, as does a description Ziffr cannot read. Nothing for a Guest, who changes no deck. */
 export async function deckTargets(actor: Actor): Promise<DeckTarget[]> {
   if (!can(actor, "create")) return [];
-  const editable = (await visibleDecks(actor.workspaceId, actor.personId)).filter((d) => d.role === "owner" || d.role === "editor").slice(0, MAX_DECKS);
+  const editable = (await visibleDecks(actor.workspaceId, actor.personId)).filter((d) => !d.archived_at && (d.role === "owner" || d.role === "editor")).slice(0, MAX_DECKS);
   if (!editable.length) return [];
   const { data } = await db().from("decks").select("id, document, made").eq("workspace_id", actor.workspaceId).in("id", editable.map((d) => d.id));
   const made = new Set((data ?? []).filter((d) => describedDeck(d.document, d.made)).map((d) => d.id as number));

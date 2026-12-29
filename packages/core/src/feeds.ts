@@ -18,6 +18,7 @@ import type { NoteSaved } from "./value-note-store";
 import { audit } from "./audit-log";
 import { normalizeMetric } from "./metric-row";
 import { editableMetric } from "./metrics";
+import { joinKitWorkflow } from "./pack-join-workflow";
 import { isLocked, submissionEffects, submitFeedSet, submitValue, type SubmissionEffects } from "./submissions";
 import { canonicalRows, FEED_STATE_MAX, FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount, feedSetKey, feedSetRecording, holdsRolledUp, lastSetFingerprint, liveSetFingerprint, PERIOD_EDITED_WORDS, setFingerprints, tellOwnersFeedReplaced, tellOwnersPeriodEdited, type FeedUpdateMode, type ReplaceWish } from "./feed-state";
 import type { BreakdownInput } from "./record-value";
@@ -229,8 +230,9 @@ export async function feedNames(actor: Actor, ids: readonly string[]): Promise<R
 }
 
 /** Makes a Feed a Submitter of a Metric, for the Metric's owner and Editors, and turns its API Source on, since a
- * Feed sends nothing else. A Derived Metric takes no values. */
-export async function addFeedToMetric(actor: Actor, metricId: number, feedId: string): Promise<void> {
+ * Feed sends nothing else. A Derived Metric takes no values. A Metric newly connected may join its Starter Kit's
+ * Workflow: the answer is that Workflow's name, else null. `join: false` leaves that to the caller. */
+export async function addFeedToMetric(actor: Actor, metricId: number, feedId: string, opts: { join?: boolean } = {}): Promise<string | null> {
   const m = await editableMetric(actor, Number(metricId), "who submits");
   if (m.formula) throw new Error("A Derived Metric is computed; it takes no values.");
   const feed = await liveFeed(actor.workspaceId, feedId);
@@ -242,7 +244,9 @@ export async function addFeedToMetric(actor: Actor, metricId: number, feedId: st
   }
   const sources = (m.sources ?? []) as string[];
   if (!sources.includes("api")) await db().from("metrics").update({ sources: [...sources, "api"] }).eq("id", m.id).eq("workspace_id", actor.workspaceId);
+  const joined = existing || opts.join === false ? null : await joinKitWorkflow(actor, m);
   await recordVersion("metric", m.id, actor.personId, { message: `Takes values from the Feed “${feed.name}”` });
+  return joined;
 }
 
 /** Stops a Feed submitting to a Metric, for the Metric's owner and Editors. Its earlier values stay. */

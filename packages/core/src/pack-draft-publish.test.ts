@@ -3,6 +3,7 @@
 import { NEXT_SINCE } from "@ziffr/pack";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { flowRef } from "@ziffr/pack/carried-flows";
 import { TAGS_SINCE } from "@ziffr/pack/pack-tag";
 import { THEME_3_SINCE } from "@ziffr/pack/theme-file";
 import { checkPack } from "./pack";
@@ -56,6 +57,14 @@ describe("the prepared file", () => {
     expect(prepared).toMatchObject({ id: "unpublished/finance", version: "1.0.0" });
     expect(checkPack(prepared.file).ok).toBe(true);
     expect(JSON.parse(prepared.file)).toMatchObject({ id: "unpublished/finance", version: "1.0.0" });
+  });
+  it("lists exactly the flows that travel with it, and never ones the draft's file carried", () => {
+    const carried = { ...doc("finance"), flows: [{ file: "old.json", sha256: "0".repeat(64) }] } as unknown as Doc;
+    expect(JSON.parse(preparedPackFile(carried).file).flows).toBeUndefined();
+    const flows = [{ file: "weekly.json", text: "{}" }];
+    const { file } = preparedPackFile(carried, undefined, undefined, flows);
+    expect(JSON.parse(file)).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: flowRef(flows[0]).sha256 }] });
+    expect(checkPack(file).ok).toBe(true);
   });
   it("takes the lowest format its content fits", () => {
     const bare = { format: "ziffr.pack/3", id: "unpublished/bare", name: "Bare", version: "1.0.0", summary: "One number.", author: { name: "Someone" }, license: "CC-BY-4.0" } as const;

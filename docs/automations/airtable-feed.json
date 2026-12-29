@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Airtable to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional).\n2. Add the credentials: Airtable on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on Send to Ziffr. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
+        "content": "Airtable to Ziffr: values\n\n1. Fill in the Settings node: your Ziffr address and which base and table hold the figures (and, if the table already exists, which fields to read: Metric field, Value field, Period field, Period unit and Metric map, all optional).\n2. Add the credentials: Airtable on the read node, and a Header Auth credential named \"Ziffr Feed Key\" (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr. A file downloaded in Ziffr holds this credential or names it already: see its note Start here. Make the key in Ziffr under Connectors → Coming in → Feeds, and add the Feed under Who submits on each Metric.\n3. Press Execute workflow once to try it, then activate it: it runs every day at 9 (UTC).\n\nThe rows of one Airtable table: a field metric (the Metric's slug), a field value (a number), and optionally a field period (a date field holding the period's first day). A table with other field names is read by naming its fields, a Metric map and a Period unit in the Settings node, all optional.",
         "width": 460,
         "height": 340
       },
@@ -106,7 +106,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendQuery": true,
@@ -209,7 +209,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/feed/observations",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/feed/observations",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "sendHeaders": true,
@@ -407,7 +407,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $('Settings').first().json.ziffrUrl.replace(/\\/+$/, '') }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/idempotency/{{ encodeURIComponent($json.key) }}",
         "authentication": "genericCredentialType",
         "genericAuthType": "httpHeaderAuth",
         "options": {
@@ -458,7 +458,7 @@
     },
     {
       "parameters": {
-        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
+        "content": "Settings\n\nYour Ziffr address (the address you open Ziffr at, with no / at the end) and the other lines this template asks for, each marked REPLACE-WITH. Add a line here for each further Metric.",
         "width": 210,
         "height": 190
       },
@@ -518,7 +518,7 @@
     },
     {
       "parameters": {
-        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. Put the Header Auth credential with the Feed Key here.",
+        "content": "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).",
         "width": 660,
         "height": 190
       },
@@ -711,7 +711,7 @@
     },
     {
       "parameters": {
-        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for its time, Every day at 9 as shipped) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.",
+        "content": "How it updates (switch nodes on or off, nothing else changes)\n\nOn a schedule: only the schedule node (named for the time it runs) is on.\nWhen something changes: switch on Airtable pings and Keep the webhook alive, switch off the schedule node.\nBoth: switch all three on; the schedule node is then the full read that catches anything a ping missed.\n\nThe table is mapped the same way in every case. Needs an Airtable plan that has webhooks, a token that also has the scope webhook:manage, and the webhook made as the guide says. Airtable ends a webhook after 7 days without a refresh: Keep the webhook alive refreshes it every day.",
         "width": 520,
         "height": 240
       },

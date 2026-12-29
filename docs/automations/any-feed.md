@@ -23,12 +23,12 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 <!-- steps:start n8n/any (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->
 
 1. In Ziffr open **Connections, Coming in, Feeds** and make a Feed Key for your Feed, with an end date within a year. Copy it at once: Ziffr shows it only once. The files in these guides hold no key; an n8n or Make file downloaded in Ziffr with a new key holds it already.
-2. Make the Metrics (`metric-slug`) and let them take values from the Feed.
-3. In n8n choose **Workflows, Import from file** and pick `any-feed.json`.
+2. Make sure the Metrics (`metric-slug`) take values from the Feed (downloading the file in Ziffr does this already).
+3. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `any-feed.json`.
 4. Open the **Settings** node: the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.
-5. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Then edit the code of **Figures** to turn what was read into rows, or let your last node output `metric` and `value` fields.
+5. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Let your last node output the fields `metric` and `value`, and leave **Figures** as it is; only if your rows look different, edit its code. Until there is a row, the run fails and says so: nothing is sent.
 6. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
-7. Press **Execute workflow** once. Then activate the workflow, and change the schedule if every day at 9 is not what you want.
+7. Press **Execute workflow** once. Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs: change it there if you want another time.
 8. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
 On the first run, watch for:
@@ -53,7 +53,7 @@ On the first run, watch for:
 | `value` | A number. |
 | `period` | Optional: the period's first day as `YYYY-MM-DD`. Without it the row is for the current period. A past period that already has a value is left out. |
 
-3. Press **Execute workflow** once. As shipped, with no rows of yours, it sends one example row for the Metric named in **Settings**. Use a Metric made for testing.
+3. Press **Execute workflow** once. Until your nodes hand over a row with a `metric` and a `value`, the run fails and says so, and nothing is sent. This also holds later: if your system returns no row, the run fails.
 
 ## The yellow notes
 

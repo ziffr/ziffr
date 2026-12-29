@@ -69,8 +69,9 @@ export async function revokeFeedKey(keyId: number) {
 /** Makes a Feed a Submitter of a Metric (its owner and Editors). */
 export async function addFeedToMetric(metricId: number, feedId: string) {
   return attempt(async () => {
-    await feeds.addFeedToMetric(await currentActor(), Number(metricId), String(feedId));
+    const joined = await feeds.addFeedToMetric(await currentActor(), Number(metricId), String(feedId));
     revalidatePath("/metrics/[slug]", "page");
+    return joined;
   });
 }
 

@@ -9,7 +9,7 @@ import { addToPackDraft, createPackDraftFromWorkspace, previewPackDraftRetake, r
 import { previewPackDraftRemoval, removePackDraftItem } from "@ziffr/core/pack-draft-remove";
 import { savePackDraftClassification } from "@ziffr/core/pack-draft-classification";
 import { savePackDraftMadeFor } from "@ziffr/core/pack-draft-made-for";
-import { keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
+import { checkPackFlows, keepPackStatusKey, preparePackHandOver, refreshPackStatus, refreshPackStatuses } from "@ziffr/core/pack-draft-publish";
 import { savePackDraftAbout, savePackDraftSetUp, type PackDraftAboutInput } from "@ziffr/core/pack-draft-steps";
 import type { PackSetUpChoice } from "@ziffr/core/pack-export-set-up";
 
@@ -93,9 +93,15 @@ export async function saveDraftMadeFor(id: string, input: { seen: string; sizes:
   });
 }
 
-/** Prepares one Hand-over of the viewer's own draft: the file, a nonce and the Marketplace's address for the form. */
-export async function prepareDraftHandOver(id: string, whatsNew?: string) {
-  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? ""), whatsNew === undefined ? undefined : String(whatsNew)));
+/** Prepares one Hand-over of the viewer's own draft: the file, its flows, a nonce and the Marketplace's address for the
+ * form. */
+export async function prepareDraftHandOver(id: string, whatsNew?: string, flows?: Record<string, string>) {
+  return attempt(async () => preparePackHandOver(await currentActor(), String(id ?? ""), whatsNew === undefined ? undefined : String(whatsNew), flows));
+}
+
+/** What the flows the viewer chose for their own draft do, before anything leaves. */
+export async function checkDraftFlows(id: string, flows: Record<string, string>) {
+  return attempt(async () => checkPackFlows(await currentActor(), String(id ?? ""), flows));
 }
 
 /** Keeps the Status Key the Marketplace's window answered with. It goes to the server and never comes back. */
