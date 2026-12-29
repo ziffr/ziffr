@@ -50,7 +50,9 @@ const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigge
 const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
-const URL_RUN = /https?:[\\/]{2}[^\s"'`?#{}]*/gi;
+const URL_RUN = /https?:[\\/]*[^\s"'`?#{}]*/gi;
+// Longer than any real host: not worth parsing, and not Ziffr's.
+const LONGEST_HOST = 300;
 // A Settings value named for Ziffr's address.
 const ADDRESS_NAME = /^ziffr(?:base)?(?:url|address)$/i;
 // ziffr.net, or the unfilled placeholder of Ziffr's own automation templates, which names no one.
@@ -72,12 +74,14 @@ function parsed(address: string): URL | null {
 }
 
 /** Whether a text calls Ziffr's API on a written host that is not ziffr.net. The text is untrusted: one pass cuts out
- * the addresses, and each is then parsed. */
+ * the addresses, and each is then parsed. A value that is one address also loses its tabs and line breaks, as the call does. */
 function callsOwnZiffr(text: string): boolean {
-  return [...text.matchAll(URL_RUN)].some(([run]) => {
-    const url = parsed(run);
-    if (!url || isZiffrNet(url.hostname)) return false;
-    const path = url.pathname.toLowerCase();
+  const read = /^=?https?:[^ ]*$/i.test(text) ? text.replace(/[\t\r\n]/g, "") : text;
+  return [...read.matchAll(URL_RUN)].some(([run]) => {
+    const long = run.replace(/^https?:[\\/]*/i, "").split(/[\\/]/)[0]!.length > LONGEST_HOST;
+    const url = long ? null : parsed(run);
+    if (!long && (!url || isZiffrNet(url.hostname))) return false;
+    const path = (url ? url.pathname : run).replace(/%([0-9a-f]{2})/gi, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))).toLowerCase().replace(/[\\/]+/g, "/");
     for (let at = path.indexOf("/api/v1"); at >= 0; at = path.indexOf("/api/v1", at + 1)) {
       const after = path.slice(at + "/api/v1".length, at + "/api/v1".length + 40);
       if (/[\w.-]/.test(after.charAt(0))) continue;
@@ -88,18 +92,35 @@ function callsOwnZiffr(text: string): boolean {
   });
 }
 
-/** Whether a node holds a Ziffr address setting with a host written into it, in whatever order its fields come. */
+/** Whether a Ziffr address setting names another host than ziffr.net. Empty, a place left to fill in and a value the
+ * flow works out as a whole name none; a host an expression could add to is not taken for ziffr.net. */
+function foreignAddress(value: string): boolean {
+  const written = value.replace(/^=/, "").replace(/[\t\r\n]/g, "").trim();
+  if (!written || /^(?:https?:\/\/)?<[^<>]*>(?:[/?#]|$)/i.test(written)) return false;
+  const head = written.split("{{")[0]!;
+  // An address quoted inside an expression is written just as much.
+  if (head !== written && [...written.matchAll(URL_RUN)].some(([run]) => !isZiffrNet(parsed(run)?.hostname ?? "ziffr.net"))) return true;
+  if (/^(?:https?:[\\/]*)?$/i.test(head)) return false;
+  if (head !== written && !/[\\/?#]/.test(head.replace(/^https?:[\\/]*/i, ""))) return true;
+  if (head.length > LONGEST_HOST) return true;
+  const url = parsed(/^https?:/i.test(head) ? head : `https://${head}`);
+  return !url || !isZiffrNet(url.hostname);
+}
+
+/** Whether a node holds a Ziffr address setting with a host written into it, in whatever order its fields come, also
+ * in a Set node's JSON text. Code that puts an address together is past what a check can read. */
 function holdsOwnAddress(node: unknown): boolean {
-  const foreign = (value: unknown) => {
-    const url = typeof value === "string" ? parsed(value.replace(/^=/, "").trim()) : null;
-    return !!url && /^https?:$/.test(url.protocol) && !isZiffrNet(url.hostname);
-  };
   let found = false;
-  JSON.stringify(node, (_, value: unknown) => {
+  JSON.stringify(node, (key, raw: unknown) => {
+    let value = raw;
+    if (key === "jsonOutput" && typeof value === "string") {
+      const inner = parseJson(value.replace(/^=/, ""), { maxBytes: KIT_LIMITS.flowBytes, maxDepth: KIT_LIMITS.flowDepth });
+      if (inner.ok) value = inner.value;
+    }
     if (value && typeof value === "object" && !Array.isArray(value)) {
       const o = value as Record<string, unknown>;
       const pair = typeof o.name === "string" && ADDRESS_NAME.test(o.name);
-      found ||= Object.entries(o).some(([k, v]) => ((pair && PAIR_VALUE.test(k)) || ADDRESS_NAME.test(k)) && foreign(v));
+      found ||= Object.entries(o).some(([k, v]) => ((pair && PAIR_VALUE.test(k)) || ADDRESS_NAME.test(k)) && typeof v === "string" && foreignAddress(v));
     }
     return value;
   });
