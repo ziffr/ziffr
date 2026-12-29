@@ -52,9 +52,9 @@ const READ = "Read the cells";
 const startHere = (tool: SheetTool) =>
   [
     "## Start here",
-    `1. Double-click the box **${SIGN_IN_BOX[tool]}** and, next to Credential, sign in to ${tool === "excel" ? "Microsoft" : "Google"}.`,
-    "2. Press Execute workflow at the bottom.",
-    "3. Press Publish at the top right (older n8n: switch Active on).",
+    `1. Double-click the box **${SIGN_IN_BOX[tool]}**, press **Connect to ${tool === "excel" ? "Microsoft Excel" : "Google Sheets"}** and sign in.`,
+    "2. Press the Execute button at the bottom.",
+    "3. Press Publish at the top right and Publish again in the small window (older n8n: switch Active on).",
     "",
     "This file holds your Ziffr key: keep it to yourself. In Ziffr you can cancel the key at any time.",
   ].join("\n");

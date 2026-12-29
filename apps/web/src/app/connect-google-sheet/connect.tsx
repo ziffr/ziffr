@@ -23,8 +23,8 @@ const FEEDS = "/connectors/coming-in/feeds";
 
 // The words that differ between the two spreadsheets. The box names are those in the downloaded file.
 const WORDS = {
-  excel: { account: "Microsoft", who: "your Microsoft work account", box: "Read my Excel file", json: "ziffr-excel.json", copy: "Drop a copy of your workbook. It stays on your computer.", link: "Paste its link from Excel, OneDrive or SharePoint", example: "https://contoso.sharepoint.com/:x:/s/..." },
-  google: { account: "Google", who: "your Google account", box: "Read my Google Sheet", json: "ziffr-google-sheet.json", copy: "In Google Sheets choose File, Download, Microsoft Excel (.xlsx). Drop that copy here. It stays on your computer.", link: "Paste your sheet’s link from the address bar", example: "https://docs.google.com/spreadsheets/d/..." },
+  excel: { account: "Microsoft", who: "your Microsoft work account", box: "Read my Excel file", button: "Microsoft Excel", json: "ziffr-excel.json", copy: "Drop a copy of your workbook. It stays on your computer.", link: "Paste its link from Excel, OneDrive or SharePoint", example: "https://contoso.sharepoint.com/:x:/s/..." },
+  google: { account: "Google", who: "your Google account", box: "Read my Google Sheet", button: "Google Sheets", json: "ziffr-google-sheet.json", copy: "In Google Sheets choose File, Download, Microsoft Excel (.xlsx). Drop that copy here. It stays on your computer.", link: "Paste your sheet’s link from the address bar", example: "https://docs.google.com/spreadsheets/d/..." },
 } as const;
 
 type Line = { key: string; id: string; name: string; period: string; place: Place; history: Pick["history"]; cell: string };
@@ -183,20 +183,20 @@ export function ConnectSheet({ tool, workspaceId, state, automationUrl }: { tool
               )}
             </Step>
             <Step n={2} title="Open n8n and start a new workflow">
-              <p>Press Create workflow. You see an empty page.</p>
+              <p>Press Create workflow (on a brand new n8n: Build a workflow). You see an empty page.</p>
               {automationUrl && <a href={automationUrl} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", className: TAP })}>Open n8n</a>}
             </Step>
             <Step n={3} title="Bring the file in">
-              <p>Top right, press ···, then Import from file. Choose {words.json}. Boxes joined by lines appear.</p>
+              <p>At the top, next to the workflow’s name, press ···, then Import JSON. Choose {words.json}. If n8n asks about AI tools, press Skip. Boxes joined by lines appear.</p>
             </Step>
             <Step n={4} title={`Sign in to ${words.account}`}>
-              <p>Double-click the box <strong>{words.box}</strong>. Next to Credential, choose Create new credential, then sign in with {words.who}. Close the box.</p>
+              <p>Double-click the box <strong>{words.box}</strong>. Press Connect to {words.button} and sign in with {words.who}, or pick the sign-in your IT set up. If it asks for a Client ID, that part is for your IT. Close the box with the X.</p>
             </Step>
             <Step n={5} title="Try it">
-              <p>At the bottom, press Execute workflow. Every box that ran gets a green tick.</p>
+              <p>At the bottom, press the black Execute button (on some versions: Execute workflow). Every box that ran gets a green tick.</p>
             </Step>
             <Step n={6} title="Switch it on">
-              <p>Top right, press Publish (older versions: the Active switch). n8n then sends your numbers every day.</p>
+              <p>Top right, press Publish, and Publish again in the small window (older versions: the Active switch). n8n then sends your numbers every day.</p>
             </Step>
           </ol>
           <div role="status" className="border-t pt-4 text-sm">
