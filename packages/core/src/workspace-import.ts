@@ -1229,7 +1229,7 @@ export class ValueWriter {
   get waiting(): number { return this.rows.length; }
   constructor(private readonly workspaceId: string, private readonly keepSource = false, private readonly guard?: { job: string; run: string }) {}
   private channel(sourceId: ValueRecord["source"]): { source: string; imported: boolean } {
-    return this.keepSource && sourceId && sourceId !== "import" && sourceId !== "whatsapp" ? { source: sourceId, imported: false } : { source: "web_form", imported: true };
+    return this.keepSource && sourceId && sourceId !== "import" ? { source: sourceId, imported: false } : { source: "web_form", imported: true };
   }
   async add(metric: number, r: ValueRecord): Promise<void> {
     this.rows.push({ metric, r });
@@ -1245,7 +1245,7 @@ export class ValueWriter {
     let next = 0;
     const observations = batch.map((b, i) => ({
       id: ids[i], metric_id: b.metric, period_start: b.r.period, ...written(cipher, "observations", ids[i], b.r.value),
-      // Every value is an Import (history), whatever Source the file says; only a Showcase build keeps a channel the app stores (no WhatsApp value exists yet, so that stays an Import).
+      // Every value is an Import (history), whatever Source the file says; only a Showcase build keeps the channel.
       submitter_id: null, ...this.channel(b.r.source), created_at: b.r.recordedAt ?? new Date().toISOString(),
       // Who sent it stays as a name, sealed for the value's row (an id of the old Workspace would mean nothing here).
       submitted_by_name: b.r.submittedBy === undefined ? null : cipher.seal({ table: "observations", column: "submitted_by_name", row: ids[i] }, b.r.submittedBy),

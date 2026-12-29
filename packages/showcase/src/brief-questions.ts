@@ -159,7 +159,7 @@ export const BRIEF_QUESTIONS: readonly BriefQuestion[] = [
     ),
     fields: ["workspaces[].people[].source", "workspaces[].people[].mix", "workspaces[].metrics[].points"],
     research: "tools the company mentions: Slack, Microsoft Teams, WhatsApp, Excel, a form, an ERP export",
-    challenge: "If they use WhatsApp: the format has no WhatsApp value, so Telegram stands in. Which channel does each role use most?",
+    challenge: "Which channel does each role use most?",
   },
   {
     id: "arrival",
