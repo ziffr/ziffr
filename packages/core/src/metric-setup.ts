@@ -71,11 +71,14 @@ export async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): 
   return ids.flatMap((id) => (feed.has(id) ? [{ name: feed.get(id)!, self: id === actor.personId, system: true }] : person.has(id) ? [{ name: person.get(id)!, self: id === actor.personId }] : [])).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Who sees the Metric and why, from the sharing panel's own answer: the owner, and those it is shared with or through a Group. */
+/** Who sees the Metric and why, from the sharing panel's own answer: the owner, and those it is shared with or through a Group.
+ * Only for its Metric Owner and the Workspace Owners; anyone else is told only that it is shared with them: no names, no counts. */
 async function whoSees(actor: Actor, metric: Pick<Metric, "id" | "owner_id">): Promise<{ screen: string; say: string }> {
-  const a = await audience(actor.workspaceId, "metric", metric.id, actor.personId, actor.role);
-  // A Guest does not see who else is in the Workspace: they are told only that it is shared with them.
-  if (!a || actor.role === "guest") return { screen: "It is shared with you.", say: "It is shared with the person asking." };
+  // The rule of maySeeMetricAccess on what the page has already read: the Metric is one the actor sees, and the role is
+  // this request's. Asking again would cost reads on every Metric page.
+  const may = actor.role !== "guest" && (metric.owner_id === actor.personId || actor.role === "owner");
+  const a = may ? await audience(actor.workspaceId, "metric", metric.id, actor.personId, actor.role) : null;
+  if (!a) return { screen: "It is shared with you.", say: "It is shared with the person asking." };
   const people = new Map((await peopleFor(actor)).map((p) => [p.id, p.name]));
   const ownerName = people.get(a.owner) ?? "its owner";
   const mine = a.owner === actor.personId;

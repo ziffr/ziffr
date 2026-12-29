@@ -91,8 +91,10 @@ describe("accessWays: every way a person has access to a Metric", () => {
     expect(JSON.stringify(seen)).not.toContain(`"id":${secret}`);
     // Ben has access through it: said as a hidden way with no id and no name, so the panel never shows Ben as without access.
     expect(seen.find((a) => a.personId === ben)?.ways).toEqual([{ kind: "on", type: "dashboard", hidden: true }]);
-    // Zed sees their own dashboard, so for Zed asking, it is named.
-    expect(JSON.stringify(await accessWays(w.actor(zed, "member"), "metric", m.id))).toContain("Zed private plan");
+    // Zed sees their own dashboard, so for Zed asking, it is named; a Viewer gets their own ways only.
+    const own = await accessWays(w.actor(zed, "member"), "metric", m.id);
+    expect(own.map((a) => a.personId)).toEqual([zed]);
+    expect(JSON.stringify(own)).toContain("Zed private plan");
   });
 
   it("finds a way through a widget past the first thousand rows", async () => {
@@ -144,6 +146,14 @@ describe("accessWays: every way a person has access to a Metric", () => {
     const seen = await accessWays(w.actor(gus, "guest"), "metric", m.id);
     expect(seen.map((a) => a.personId)).toEqual([gus]);
     expect(seen[0].ways.map((x) => x.kind)).toEqual(["direct"]);
+  });
+
+  it("gives a Viewer Member nobody else, whatever they ask for or claim, and a Workspace Owner who sees it everyone", async () => {
+    const w = await ws(); const sara = await w.person("member"); const ben = await w.person("member"); const boss = await w.person("owner");
+    const m = await w.metric(sara); await w.share(m.id, ben); await w.share(m.id, boss);
+    expect((await accessWays(w.actor(ben, "owner"), "metric", m.id)).map((a) => a.personId)).toEqual([ben]);
+    expect(await accessWays(w.actor(ben, "member"), "metric", m.id, [sara, boss])).toEqual([]);
+    expect((await accessWays(w.actor(boss, "owner"), "metric", m.id)).map((a) => a.personId).sort()).toEqual([sara, ben, boss].sort());
   });
 
   it("refuses someone who does not see the thing, and another Workspace", async () => {
