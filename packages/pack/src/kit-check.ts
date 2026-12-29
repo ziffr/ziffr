@@ -49,6 +49,13 @@ const PAIR_VALUE = /^(?:value|stringValue|numberValue|booleanValue|arrayValue|ob
 const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/;
 const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 
+// A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
+const API_CALL = /https?:\/\/(?:[^/?#\s"'`\\@]*@)?([^/?#\s"'`\\:{}<>]+)(?::\d+)?(?:\/[^\s"'`?#{}]*?)?\/api\/v1(?![\w.-])/gi;
+// A Settings value named for Ziffr's address with a host written into it.
+const ZIFFR_SETTING = /"name":"ziffr(?:base)?(?:url|address)","(?:value|stringValue)":"=?https?:\/\/([^/?#"\\:]+)/gi;
+const isZiffrNet = (host: string) => /(?:^|\.)ziffr\.net$/i.test(host);
+const OWN_ADDRESS = "calls a Ziffr address written into it: use the Settings value for the Ziffr address, which the installer fills in.";
+
 type Visit = (path: string, text: string, secret: boolean, isNumber: boolean) => void;
 
 /** Reads every text, number and field name of a JSON value, each with its path; `secret` holds for all below a
@@ -85,7 +92,7 @@ function checkFlow(file: string, text: string, add: Add) {
   if (!flow || typeof flow !== "object" || !Array.isArray(flow.nodes) || !flow.connections || typeof flow.connections !== "object")
     return add(file, "is not an n8n workflow: it needs “nodes” and “connections”.");
   if (flow.nodes.length > KIT_LIMITS.nodes) return add(file, `has ${flow.nodes.length} nodes; at most ${KIT_LIMITS.nodes} are allowed.`, "nodes", line("nodes"));
-  const names = flow.nodes.map((node) => (node as { name: string }).name);
+  const names = flow.nodes.map((node) => (node as { name?: unknown } | null)?.name);
   const twice = names.findIndex((name, i) => names.indexOf(name) !== i);
   if (twice >= 0) add(file, "has two nodes with the same name.", `nodes[${twice}].name`, line(`nodes[${twice}].name`));
   flow.nodes.forEach((node, i) => {
@@ -109,16 +116,41 @@ function checkFlow(file: string, text: string, add: Add) {
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
   walk(flow, "", (path, value, secret) => {
     if (secret && !FILLED_IN.test(value)) add(file, "has a credential written into it.", path, line(path));
+    if ([...value.matchAll(API_CALL)].some((m) => !isZiffrNet(m[1]))) add(file, OWN_ADDRESS, path, line(path));
   });
+  // The same address left in a Settings value, which a call then reads it from.
+  for (const node of flow.nodes) {
+    const pairs = JSON.stringify(node).matchAll(ZIFFR_SETTING);
+    if ([...pairs].some((m) => !isZiffrNet(m[1]))) add(file, OWN_ADDRESS, "nodes");
+  }
   scan(file, flow, parsed.lines, () => "flow", add);
 }
+
+/** The first thing wrong with any of these flows, or null. Each flow has its own list, so that no other file's problems
+ * can crowd a flow's out of the capped list, and a flow that cannot be checked is refused. */
+export function flowProblem(flows: { file: string; text: string }[]): KitProblem | null {
+  for (const { file, text } of flows) {
+    const problems: KitProblem[] = [];
+    const add = adding(problems);
+    const name = `flows/${file}`;
+    try {
+      checkFlow(name, text, add);
+    } catch {
+      add(name, "cannot be checked.");
+    }
+    if (problems[0]) return problems[0];
+  }
+  return null;
+}
+
+// Every problem passes here, so that no name or value from a file is printed as it stands.
+const adding = (problems: KitProblem[]): Add => (file, message, path = "", line = null) =>
+  void (problems.length < KIT_LIMITS.problems && problems.push({ file: printedFile(file), path: printedPath(path), line, message: printedMessage(message) }));
 
 /** Checks a kit folder, given as each file's path in the folder and its text. `ziffr` also checks the Ziffr needed. */
 export function checkKit(files: Record<string, string>, ziffr?: string): KitCheck {
   const problems: KitProblem[] = [];
-  // Every problem passes here, so that no name or value from a file is printed as it stands.
-  const add: Add = (file, message, path = "", line = null) =>
-    void (problems.length < KIT_LIMITS.problems && problems.push({ file: printedFile(file), path: printedPath(path), line, message: printedMessage(message) }));
+  const add = adding(problems);
   const names = Object.keys(files).sort();
   if (names.length > KIT_LIMITS.files) return { ok: false, problems: [{ file: "", path: "", line: null, message: `The kit holds ${names.length} files; at most ${KIT_LIMITS.files} are allowed.` }] };
   const flows = names.filter((n) => FLOW.test(n));

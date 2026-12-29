@@ -148,7 +148,7 @@ Limits: 30 flows, 512 KiB each, 2 MiB together. A receiver holds them to the fil
 
 ### Held for a person
 
-The Marketplace builds each flow's report with `flowReport` and decides with `heldFlows` (`@ziffr/pack/flow-hold`): a listing is held when a report flags anything (another destination, a copy, code, an address it cannot tell, a step it does not know), unless the same publisher’s earlier approved version of this Starter Kit had a flow of the same name with exactly the same destinations and flags. For code, an address it cannot tell or an unknown step, the words of a flag do not change when the behaviour does, so the flow’s steps and wiring must be unchanged too. A model's second opinion may only add warnings. No automation is called safe.
+The Marketplace builds each flow's report with `flowReport` and decides with `heldFlows` (`@ziffr/pack/flow-hold`): a listing is held when a report flags anything (another destination, a copy, code, an address it cannot tell, a step it does not know), unless the same publisher’s earlier approved version of this Starter Kit had the same flow. An update goes through unheld only if the flagged automation is unchanged: its name, destinations, flags, installed steps (where they sit on the canvas and their ids aside), wiring and settings. A model's second opinion may only add warnings. No automation is called safe.
 
 ### Installing
 

@@ -570,7 +570,7 @@ function versionProblems(v: VersionAnswer, keys: MarketplaceKeys | undefined, at
   if (!pack.ok) at("file", `is not a Starter Kit Ziffr installs: ${pack.problems[0].path} ${pack.problems[0].message}`.trim());
   else if (!FREE_LICENSES.includes(pack.pack.license) && !pack.pack.price) at("file", "has a paid license and names no price.");
   if (pack.ok) {
-    const flows = checkCarriedFlows(v.file, pack.pack, v.flows);
+    const flows = checkCarriedFlows(pack.pack, v.flows);
     if (!flows.ok) at("flows", flows.problem);
   }
   const read = readSigned<PackStatement>(v.statement, MARKETPLACE_SCHEMAS.statement);

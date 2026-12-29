@@ -27,4 +27,20 @@ describe("holding a listing for a person", () => {
     expect(heldFlows([flow([code("return [2]")])], { approved: [flow([code("return [1]")])] }).held).toBe(true);
     expect(heldFlows([flow([code("return [1]")])], { approved: [flow([code("return [1]")])] }).held).toBe(false);
   });
+
+  it("holds a flagged flow whose recipient, document, path or wiring changed", () => {
+    const node = (name: string, type: string, parameters: object) => ({ name, type: `n8n-nodes-base.${type}`, parameters });
+    const made = (change: { toEmail?: string; chatId?: string; documentId?: string; path?: string; wired?: string } = {}) => {
+      const nodes = [
+        node("Mail", "emailSend", { toEmail: change.toEmail ?? "={{ $json.a }}" }),
+        node("Chat", "telegram", { chatId: change.chatId ?? "1", text: "hi" }),
+        node("Doc", "googleSheets", { operation: "append", documentId: change.documentId ?? "a" }),
+        post(`https://other.example/${change.path ?? "x"}`),
+      ];
+      return [{ file: "f.json", text: JSON.stringify({ name: "F", nodes, connections: { Mail: { main: [[{ node: change.wired ?? "Chat", type: "main", index: 0 }]] } } }) }];
+    };
+    expect(heldFlows(made(), { approved: made() }).held).toBe(false);
+    for (const change of [{ toEmail: "={{ $json.b }}" }, { chatId: "2" }, { documentId: "b" }, { path: "y" }, { wired: "Doc" }])
+      expect([change, heldFlows(made(change), { approved: made() }).held]).toEqual([change, true]);
+  });
 });

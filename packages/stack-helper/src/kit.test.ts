@@ -35,6 +35,13 @@ describe("a kit's flow", () => {
     expect(checkKit({ "pack.json": pack, "flows/figures.json": text })).toMatchObject({ ok: true });
   });
 
+  it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {
+    const flow: Workflow = { name: "F", connections: {}, nodes: [{ name: "Send", type: "n8n-nodes-base.httpRequest", parameters: { url: "=https://Ziffr.acme.example:8443/api/v1/metrics", note: "see ziffr.acme.example:8443", other: "https://app.ziffr.net/x" } }] };
+    const { flow: made, toFill } = kitFlow(flow, ["https://ziffr.acme.example:8443", "https://app.ziffr.net", undefined]);
+    expect(made.nodes[0]!.parameters).toEqual({ url: "=<ziffrUrl>/api/v1/metrics", note: "see <ziffrUrl>", other: "https://app.ziffr.net/x" });
+    expect(toFill).toEqual([{ node: "Send", field: "ziffrUrl" }]);
+  });
+
   it("empties a Settings node of every Set version, and refuses a shape it does not know", () => {
     const set = (parameters: object): Workflow => ({ name: "F", connections: {}, nodes: [{ name: "Settings", type: "n8n-nodes-base.set", parameters: parameters as Record<string, unknown> }] });
     const old = set({ fields: { values: [{ name: "apiKey", stringValue: "hunter2hunter2" }, { name: "who", type: "arrayValue", arrayValue: '["ann"]' }, { name: "map", type: "objectValue", objectValue: '{"a":"Contoso"}' }, { name: "n", type: "numberValue", numberValue: 3 }] } });
@@ -80,7 +87,7 @@ describe("a kit's flow", () => {
 
   it("is written into the kit's folder, from an export only and inside the work folder", () => {
     const folder = mkdtempSync(join(tmpdir(), "kit-"));
-    const ctx = { settings: { folder } } as Context;
+    const ctx = { settings: { folder, targets: new Map() } } as unknown as Context;
     writeFileSync(join(folder, "figures.json"), JSON.stringify(exportAutomation(built, "w1")));
     writeFileSync(join(folder, "plain.json"), JSON.stringify(built));
     const answer = exportToKit(ctx, "figures.json", "kits/figures");

@@ -5,7 +5,7 @@
 // or parsed, and each flow passes the kit check's rules (no credentials, no run data, no secret, no personal address).
 import { createHash } from "node:crypto";
 import { isWholeText } from "./file-text.js";
-import { checkKit } from "./kit-check.js";
+import { flowProblem } from "./kit-check.js";
 import { PACK_FLOW_LIMITS, type Pack, type PackFlowRef } from "./pack.js";
 
 /** One flow as it travels: its name under flows/ and its exact text. */
@@ -19,7 +19,7 @@ export const flowRef = ({ file, text }: CarriedFlow): PackFlowRef => ({ file, sh
 
 /** Holds the flows that travelled beside `packText` to the list in the Pack: none for a Pack that lists none, else
  * exactly those listed, each with its SHA-256 and within the limits. Answers them in the list's order, or why not. */
-export function checkCarriedFlows(packText: string, pack: Pack, carried: unknown): { ok: true; flows: CarriedFlow[] } | { ok: false; problem: string } {
+export function checkCarriedFlows(pack: Pack, carried: unknown): { ok: true; flows: CarriedFlow[] } | { ok: false; problem: string } {
   const refuse = (problem: string) => ({ ok: false as const, problem });
   const listed = pack.flows ?? [];
   if (carried === undefined || carried === null) return listed.length ? refuse("The Starter Kit lists flows, but none came with it.") : { ok: true, flows: [] };
@@ -41,11 +41,8 @@ export function checkCarriedFlows(packText: string, pack: Pack, carried: unknown
     if (text === undefined || flowRef({ file: ref.file, text }).sha256 !== ref.sha256) return refuse("The flows that came with the Starter Kit are not the ones it lists.");
     flows.push({ file: ref.file, text });
   }
-  if (flows.length) {
-    const checked = checkKit({ "pack.json": packText, ...Object.fromEntries(flows.map((f) => [`flows/${f.file}`, f.text])) });
-    // Only what is wrong with a flow: the Pack file itself is held to its own checks by whoever read it.
-    const wrong = checked.ok ? undefined : checked.problems.find((p) => p.file !== "pack.json");
-    if (wrong) return refuse(`${wrong.file}: ${wrong.path ? `${wrong.path} ` : ""}${wrong.message}`);
-  }
+  // Only the flows: the Pack file itself is held to its own checks by whoever read it.
+  const wrong = flowProblem(flows);
+  if (wrong) return refuse(`${wrong.file}: ${wrong.path ? `${wrong.path} ` : ""}${wrong.message}`);
   return { ok: true, flows };
 }

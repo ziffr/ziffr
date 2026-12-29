@@ -39,6 +39,8 @@ const calculated = (v: unknown): boolean => (typeof v === "string" ? v.startsWit
 const FROM_SETTINGS = /^=\s*\{\{\s*\$\(\s*['"]([^'"{}]{1,128})['"]\s*\)(?:\.item|\.first\(\)|\.last\(\))\.json(?:\.([A-Za-z_]\w{0,60})|\[\s*['"]([\w -]{1,64})['"]\s*\])\s*\}\}(?=$|[/?])/;
 const LITERAL = /^(?:https?|wss?|ftps?):\/\/[^/?#\s"'<>\\{}]+(?=[/?#]|$)/i;
 const PLACEHOLDER = /^(?:<[^<>]*>|)$/;
+// Where Ziffr's address is left for the installer to write, as the Stack Helper's kit export does.
+const ZIFFR_FILL_IN = /^=?<ziffr(?:base)?(?:url|address)>(?=$|[/?#])/i;
 
 const text = (v: unknown): string => (typeof v === "string" ? v : "");
 const plain = (v: unknown): v is Item => !!v && typeof v === "object" && !Array.isArray(v);
@@ -116,6 +118,7 @@ function addressOf(value: unknown, settings: Map<string, Map<string, unknown>>, 
   if (typeof value !== "string" || !value.trim()) return UNKNOWN_ADDRESS;
   const known = (host: string) => (host === "ziffr.net" || host.endsWith(".ziffr.net") || ziffr.has(host) ? ZIFFR : host === "unknown address" ? UNKNOWN_ADDRESS : host);
   const text = value.trim();
+  if (ZIFFR_FILL_IN.test(text)) return ZIFFR;
   if (!calculated(text)) return PLACEHOLDER.test(text) ? "an address you fill in" : known(hostOf(text));
   if (!text.startsWith("=")) return UNKNOWN_ADDRESS;
   const literal = LITERAL.exec(text.slice(1));

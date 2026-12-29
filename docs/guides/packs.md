@@ -743,6 +743,12 @@ For each flow, `flowReport` (exported by `@ziffr/pack`) lists where it reads fro
 
 It returns `needsPerson`, true as soon as anything is flagged. It never calls a flow safe: fixed rules cannot show what a service does with what it gets. `check-kit`, the stack helper's `kit` command and the Kit offers screen show it.
 
+#### Your own Ziffr address stays out
+
+A flow is installed beside someone else's Ziffr. `check-kit` refuses a flow that calls Ziffr's API (`/api/v1/…`) on a written address other than ziffr.net, also when that address sits in a `ziffrUrl` value of the Settings node: use the Settings value, left as `<ziffrUrl>`, which whoever installs fills in. The stack helper's `kit` command does this for the addresses in its own settings: it replaces them with `<ziffrUrl>` wherever they are written and lists the node under `toFill`.
+
+A listing in the Marketplace with a flagged flow waits for a person. An update goes through without that wait only if the flagged flow is unchanged.
+
 In the n8n that runs other people's flows, set `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`, so that no expression or code node can read the server's environment variables (its encryption key among them). Newer n8n versions do this unless you switch it off; older ones allow the access.
 
 The release job of the kit's repository then installs what was accepted:

@@ -10,18 +10,16 @@ type Flow = { file: string; text: string };
 /** Whether a person has to look, and the report on each flow. */
 export type FlowHold = { held: boolean; reports: ({ file: string } & FlowReport)[] };
 
-// Flags whose words stay the same while what the node does changes: for these the flow's steps must be unchanged too.
-const BLIND = new Set(["code", "cannot-tell", "unknown-node"]);
-
-/** What must be the same for an approved flow to pass again: its destinations, its flags and, where a flag cannot show a
- * change, the steps and their wiring. */
+/** What must be the same for an approved flow to pass again: its destinations and flags and, for a flagged flow, the
+ * steps, their wiring and the settings as installed. A flag's words cannot show who a mail goes to or which document is
+ * written, so only an unchanged flagged flow passes. */
 function approvalMark({ file, text }: Flow, ziffr?: string[]): { report: FlowReport; mark: string } | null {
   try {
     const flow = JSON.parse(text) as unknown;
     const report = flowReport(flow, file, { ziffr });
     const payload = flowPayload(flow, file);
-    const steps = report.flags.some((f) => BLIND.has(f.kind))
-      ? { nodes: (payload.nodes as Record<string, unknown>[]).map(({ position: _, id: __, ...node }) => node), connections: payload.connections }
+    const steps = report.needsPerson
+      ? { nodes: (payload.nodes as Record<string, unknown>[]).map(({ position: _, id: __, ...node }) => node), connections: payload.connections, settings: payload.settings }
       : null;
     return { report, mark: canonical({ file, reads: report.reads, sends: report.sends, flags: report.flags.map((f) => canonical(f)).sort(), steps }) };
   } catch {
@@ -31,8 +29,8 @@ function approvalMark({ file, text }: Flow, ziffr?: string[]): { report: FlowRep
 
 /**
  * Whether the listing is held. It is when a flow's report flags anything, unless `approved` (the flows of the same
- * publisher's earlier approved version of this Starter Kit, which the caller looks up) held a flow of the same name with
- * exactly the same destinations and flags. A flow that cannot be read holds the listing. `ziffr` names hosts that are
+ * publisher's earlier approved version of this Starter Kit, which the caller looks up) held the same flagged flow: same name,
+ * destinations, flags, steps, wiring and settings. A flow that cannot be read holds the listing. `ziffr` names hosts that are
  * this Ziffr besides ziffr.net.
  */
 export function heldFlows(flows: Flow[], options: { approved?: Flow[]; ziffr?: string[] } = {}): FlowHold {

@@ -185,10 +185,43 @@ function emptySettings(node: Node, kit: Kit): Record<string, unknown> {
   return out;
 }
 
+/** The flow with the builder's own Ziffr address, wherever it is written, replaced by a place to fill in. ziffr.net
+ * stays: it is everyone's. */
+function withoutOwnZiffr(flow: Workflow, ziffrUrls: (string | undefined)[], toFill: { node: string; field: string }[]): Workflow {
+  const hosts = ziffrUrls.flatMap((url) => {
+    try {
+      const { host, hostname } = new URL(url ?? "");
+      return /(?:^|\.)ziffr\.net$/i.test(hostname) ? [] : [host.replace(/[.[\]]/g, "\$&")];
+    } catch {
+      return [];
+    }
+  });
+  if (!hosts.length) return flow;
+  const own = new RegExp(`(?:https?://|(?<![\w.@-]))(?:${hosts.join("|")})(?![\w-]|\.\w|:\d)`, "gi");
+  let found = false;
+  const clean = (value: unknown): unknown => {
+    if (typeof value === "string") {
+      const out = value.replace(own, "<ziffrUrl>");
+      found ||= out !== value;
+      return out;
+    }
+    if (Array.isArray(value)) return value.map(clean);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([k, v]) => [clean(k) as string, clean(v)]));
+    return value;
+  };
+  const nodes = flow.nodes.map((node) => {
+    found = false;
+    const out = clean(node) as Node;
+    if (found) toFill.push({ node: out.name, field: "ziffrUrl" });
+    return out;
+  });
+  return { ...(clean({ ...flow, nodes: [] }) as Workflow), nodes };
+}
+
 /** An exported automation as a flow of a Starter Kit, for other people's stacks: no credential, not even its name, no
  * Settings text, nothing picked in the builder's accounts, no web address of its own. It does not replace the kit check,
  * which also refuses what this cannot recognise, nor reading the file: other written text stays. */
-export function kitFlow(exported: Workflow): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[] } {
+export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = []): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[] } {
   const toFill: { node: string; field: string }[] = [];
   const logins: { node: string; type: string }[] = [];
   const names = new Set(exported.nodes.map((n) => n.name));
@@ -206,7 +239,8 @@ export function kitFlow(exported: Workflow): { flow: Workflow; toFill: { node: s
     return node;
   });
   const settings = omit(pick(exported.settings ?? {}, SETTINGS_KEYS), STACK_SETTINGS);
-  return { flow: { name: exported.name, nodes, connections: exported.connections, settings }, toFill, logins };
+  const flow = withoutOwnZiffr({ name: exported.name, nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
+  return { flow, toFill, logins };
 }
 
 /** Which live node a node of the file is: the same id and type, else the same name and type. Each live node once. */
