@@ -42,6 +42,16 @@ export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Visitors", keys: GITHUB_VISITOR_KEYS },
 ];
 
+/** What the tick-list calls each number: shorter than the Metric's name, which says GitHub everywhere else. */
+const LABELS: Record<string, string> = {
+  stars: "Stars", forks: "Forks", downloads: "Downloads", watchers: "Watchers", "releases-published": "Releases published",
+  commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health",
+  "issues-open": "Issues open", "issues-closed": "Issues closed", "issues-opened": "Issues opened", "issues-first-answer-hours": "Hours to first answer", "issues-close-hours": "Hours to close",
+  "prs-merged": "Pull requests merged", "prs-merge-hours": "Hours to merge", "prs-opened": "Pull requests opened", "prs-open": "Pull requests open", "prs-first-review-hours": "Hours to first review",
+  "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments",
+  views: "Views", "unique-visitors": "Unique visitors", clones: "Clones", "unique-cloners": "Unique cloners", "top-referrers": "Top referring sites", "top-pages": "Top pages",
+};
+
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
 const NAME = /^[A-Za-z0-9_.-]{1,100}$/;
 
@@ -195,7 +205,7 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
   const connection = await connectionOf(actor.workspaceId);
   const metrics = connection?.feed_id ? await fed(actor, connection.feed_id) : [];
   const made = new Set(metrics.map((m) => m.key));
-  const groups = GITHUB_GROUPS.map((g) => ({ title: g.title, numbers: g.keys.flatMap((key) => (entries.has(key) ? [{ key, name: entries.get(key)!, made: made.has(key) }] : [])) }));
+  const groups = GITHUB_GROUPS.map((g) => ({ title: g.title, numbers: g.keys.flatMap((key) => (entries.has(key) ? [{ key, name: LABELS[key] ?? entries.get(key)!, made: made.has(key) }] : [])) }));
   const room = connection ? await roomNow(actor, GITHUB_GROUPS.flatMap((g) => g.keys).length) : null;
   let connected: GithubConnectState["connected"] = null;
   if (connection && metrics.length) {
