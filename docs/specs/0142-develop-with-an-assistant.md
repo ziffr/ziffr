@@ -1,5 +1,7 @@
 # 0142: Develop with an assistant, then move the work
 
+> **2026-12-29:** the owner removed every "signed in recently" requirement, together with the second factor. The current session is enough; where this spec asks for a recent sign-in or a code, read that. Role checks, typed names, rate limits and audit lines stay.
+
 **Status:** in progress. Approved by the owner 2026-12-28. Tracking issue: #3807. Keys and what an assistant may do get a security review.
 
 ## Why
