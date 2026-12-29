@@ -2,10 +2,11 @@
 // paths, only PNG, JPEG and WebP by content, within the limits, and only for those who manage Starter Kits.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const market = vi.hoisted(() => ({ request: vi.fn(), marketplaceConfig: vi.fn() }));
-vi.mock("./marketplace", () => ({ marketplaceConfig: market.marketplaceConfig, marketplaceTransport: { request: market.request } }));
+const market = vi.hoisted(() => ({ request: vi.fn(), marketplaceConfig: vi.fn(), strictRead: vi.fn() }));
+vi.mock("./marketplace", async (real) => ({ ...(await real<typeof import("./marketplace")>()), marketplaceConfig: market.marketplaceConfig, marketplaceTransport: { request: market.request } }));
+vi.mock("./marketplace-set-up", () => ({ marketplaceSetUpFinished: async () => true }));
 vi.mock("./packs", () => ({ assertManages: (a: { role: string }) => { if (a.role !== "owner") throw new Error("Not allowed."); } }));
-vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({}) }));
+vi.mock("./settings-in-effect", () => ({ settingsInEffect: async () => ({ ZIFFR_MARKETPLACE_URL: "https://market.example.com/" }), settingsInEffectStrict: market.strictRead }));
 
 import { forgetListed, rememberListed } from "./marketplace-listed";
 import { forgetMarketplacePictures, MARKETPLACE_PICTURES as LIMITS, marketplacePicture, pictureType } from "./marketplace-pictures";
@@ -21,6 +22,7 @@ beforeEach(() => {
   forgetListed();
   forgetMarketplacePictures();
   market.request.mockReset();
+  market.strictRead.mockReset().mockResolvedValue({});
   market.marketplaceConfig.mockReset().mockReturnValue({ on: true, url: new URL("https://market.example.com/") });
   answers(PNG);
   list("pictures/1", "shots/a.webp", "packs/a/b/logo?version=1.0.0");
@@ -58,6 +60,14 @@ describe("marketplacePicture", () => {
     market.marketplaceConfig.mockReturnValue({ on: false, url: null });
     expect(await marketplacePicture(owner, "pictures/1")).toBeNull();
     market.marketplaceConfig.mockReturnValue({ on: true, url: new URL("https://other.example.com/") });
+    expect(await marketplacePicture(owner, "pictures/1")).toBeNull();
+    expect(market.request).not.toHaveBeenCalled();
+  });
+
+  it("sends no request when the stored settings cannot be read: the connection may be off", async () => {
+    const { marketplaceConfig } = await vi.importActual<typeof import("./marketplace")>("./marketplace");
+    market.marketplaceConfig.mockImplementation(marketplaceConfig);
+    market.strictRead.mockRejectedValue(new Error("database away"));
     expect(await marketplacePicture(owner, "pictures/1")).toBeNull();
     expect(market.request).not.toHaveBeenCalled();
   });
