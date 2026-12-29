@@ -44,7 +44,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "post", path: "/hierarchies/{hierarchyId}/changes", scope: "workspace:write", body: S.PostHierarchyChange, ok: { status: 200, name: "HierarchyChanged", schema: S.ChangedHierarchy },
-    summary: "Change a Hierarchy", description: "One change to its items (from a month on) or its numbers. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Item Access cannot be given or removed here. `move_item` changes who sees the item and everything below it (access on the items above flows down), so it also needs shares:write, and an assistant cannot do it.",
+    summary: "Change a Hierarchy", description: "One change to its items (from a month on) or its numbers. Only an Owner's or Admin's key (403), on a plan with Hierarchies. Item Access cannot be given or removed here. `move_item` and `end_item` change who sees an item (access on the items above flows down), so they also need shares:write, and an assistant cannot do them.",
   },
   {
     method: "get", path: "/hierarchies/items/{itemId}", scope: "metrics:read", query: S.hierarchyItemQuery, ok: { status: 200, name: "HierarchyItemView", schema: S.HierarchyItemView },

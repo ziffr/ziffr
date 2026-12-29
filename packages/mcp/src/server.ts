@@ -999,20 +999,20 @@ function registerHierarchyTools(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("change_hierarchy", {
     title: "Change a Hierarchy",
-    description: "One change to a Hierarchy's items or numbers (Owners and Admins only). Items: add_item (version, from, name, parent_id or null for the top, owner_email), end_item (version, from, item_id); earlier months keep what they had. Numbers: add_number (name, rule added_up or own, and optionally kind, period, aggregation, format, unit, unit_position, polarity, decimals, scale), edit_number (number_id and what changes of name, rule, unit, period), restore_number (number_id), set_roll_up (number_id, own_counts, from), set_tell_leads (number_id, on false; turning it on is done in Ziffr). Ids and version come from get_hierarchy. Only when the user asks, after they confirmed exactly what changes. Who sees an item cannot be changed here: moving an item changes who sees it, so that is done in Ziffr too. So is removing a number.",
+    description: "One change to a Hierarchy's items or numbers (Owners and Admins only). Items: add_item (version, from, name, parent_id or null for the top, owner_email), earlier months keep what they had. Numbers: add_number (name, rule added_up or own, and optionally kind, period, aggregation, format, unit, unit_position, polarity, decimals, scale), edit_number (number_id and what changes of name, rule, unit, period), restore_number (number_id), set_roll_up (number_id, own_counts, from), set_tell_leads (number_id, on false; turning it on is done in Ziffr). Ids and version come from get_hierarchy. Only when the user asks, after they confirmed exactly what changes. Who sees an item cannot be changed here: moving or ending an item changes who sees it, so that is done in Ziffr too. So is removing a number.",
     inputSchema: {
       hierarchy_id: z.string().max(64),
-      change: z.enum(["add_item", "end_item", "add_number", "edit_number", "restore_number", "set_roll_up", "set_tell_leads"]),
+      change: z.enum(["add_item", "add_number", "edit_number", "restore_number", "set_roll_up", "set_tell_leads"]),
       version: z.number().int().optional(), from: z.string().max(10).optional().describe("The month the change applies from, yyyy-mm."),
-      name: z.string().max(200).optional(), item_id: z.string().max(64).optional(), parent_id: z.string().max(64).nullable().optional(), owner_email: z.string().max(320).optional(),
+      name: z.string().max(200).optional(), parent_id: z.string().max(64).nullable().optional(), owner_email: z.string().max(320).optional(),
       number_id: z.string().max(64).optional(), rule: z.enum(["added_up", "own"]).optional(), kind: z.enum(["number", "rating"]).optional(), period: z.string().max(20).optional(),
       aggregation: z.string().max(20).optional(), format: z.string().max(20).optional(), unit: z.string().max(20).optional(), unit_position: z.string().max(10).optional(), polarity: z.string().max(20).optional(), decimals: z.number().int().min(0).max(6).optional(), scale: z.record(z.string(), z.unknown()).optional(),
       own_counts: z.boolean().optional(), on: z.literal(false).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: false },
-  }, ({ hierarchy_id, item_id, parent_id, owner_email, number_id, unit_position, own_counts, ...rest }) => guarded(async () => {
+  }, ({ hierarchy_id, parent_id, owner_email, number_id, unit_position, own_counts, ...rest }) => guarded(async () => {
     // Only what was given is sent: the API refuses a field that does not belong to the change.
-    const change = Object.fromEntries(Object.entries({ ...rest, itemId: item_id, parentId: parent_id, ownerEmail: owner_email, numberId: number_id, unitPosition: unit_position, ownCounts: own_counts }).filter(([, v]) => v !== undefined));
+    const change = Object.fromEntries(Object.entries({ ...rest, parentId: parent_id, ownerEmail: owner_email, numberId: number_id, unitPosition: unit_position, ownCounts: own_counts }).filter(([, v]) => v !== undefined));
     return answer({ ...(await ziffr.changeHierarchy(hierarchy_id, change as HierarchyChange)) });
   }));
 }

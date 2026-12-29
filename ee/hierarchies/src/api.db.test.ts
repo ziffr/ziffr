@@ -67,7 +67,10 @@ describe("Hierarchy definitions through a key", () => {
     await changeHierarchyWithKey(sharing, id!, move);
     expect(await seen()).toBe(2);
     def = await readHierarchyDefinitionWithKey(writes(owner), id!);
-    await changeHierarchyWithKey(writes(owner), id!, { change: "end_item", version: def.version, from: "2026-05", itemId: nordics });
+    const end = { change: "end_item" as const, version: def.version, from: "2026-05", itemId: nordics };
+    await expect(changeHierarchyWithKey(writes(owner), id!, end)).rejects.toBeInstanceOf(Forbidden);
+    await expect(changeHierarchyWithKey(sharing, id!, end, { assistant: true })).rejects.toThrow("An assistant does not end");
+    await changeHierarchyWithKey(sharing, id!, end);
     await expect(changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! }, { assistant: true })).rejects.toThrow("An assistant does not remove");
     expect((await readHierarchyDefinitionWithKey(writes(owner), id!)).removedNumbers).toEqual([]);
     await changeHierarchyWithKey(writes(owner), id!, { change: "remove_number", numberId: added.id! });
@@ -82,7 +85,7 @@ describe("Hierarchy definitions through a key", () => {
     await expect(changeHierarchyWithKey(writes(otherOwner), id!, { change: "restore_number", numberId: added.id! })).rejects.toThrow("not found");
   });
 
-  it("keeps an assistant's key from moving, removing and the message to leads, however the call came in", async () => {
+  it("keeps an assistant's key from moving, ending, removing and the message to leads, however the call came in", async () => {
     const preview = await createHierarchyWithKey(writes(owner), { ...tree, name: "Kinds" });
     const { id } = await createHierarchyWithKey(writes(owner), { ...tree, name: "Kinds", previewKey: preview.preview!.previewKey });
     const { id: numberId } = await changeHierarchyWithKey(writes(owner), id!, { change: "add_number", name: "Cost", rule: "added_up" });
@@ -97,6 +100,7 @@ describe("Hierarchy definitions through a key", () => {
     const actor: KeyActor = { ...owner, key: { id: helper, scopes: ["metrics:read", "workspace:write", "shares:write"] } };
 
     await expect(changeHierarchyWithKey(actor, id!, { change: "move_item", version: def.version, from: "2026-04", itemId, parentId: null })).rejects.toThrow("An assistant does not move");
+    await expect(changeHierarchyWithKey(actor, id!, { change: "end_item", version: def.version, from: "2026-01", itemId })).rejects.toThrow("An assistant does not end");
     await expect(changeHierarchyWithKey(actor, id!, { change: "remove_number", numberId: numberId! })).rejects.toThrow("An assistant does not remove");
     await expect(changeHierarchyWithKey(actor, id!, { change: "set_tell_leads", numberId: numberId!, on: true })).rejects.toThrow("An assistant does not turn on");
     const after = await readHierarchyDefinitionWithKey(writes(owner), id!);
