@@ -16,10 +16,11 @@ const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
 const CODE_FIELD = /^(?:jsCode|pythonCode|functionCode|query)$/;
 // A value read from elsewhere when the flow runs, as the kit check knows references.
 const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;
-// Nothing of the author's own: references only, or exactly one of the blanks to fill in. Never "contains a blank".
+// Nothing of the author's own: references only, or exactly one of the blanks Ziffr and its templates write. A text
+// that merely looks like a blank ("<Jane Smith>", "replace-with-care") is a value. Never "contains a blank".
+const SCHEME = String.raw`(?:(?:[Bb]earer|[Bb]asic|[Tt]oken)\s+)?`;
 const BLANK = new RegExp(
-  String.raw`^(?:=\s*(?:(?:Bearer|Basic|Token)\s+)?(?:\{\{\s*${REF}\s*\}\}\s*)+|(?:(?:Bearer|Basic|Token)\s+)?\{\{\s*${REF}\s*\}\}|<[A-Za-z _-]{0,60}>|\$\{[A-Za-z_][\w.]{0,60}\}|(?:(?:Bearer|Basic|Token)\s+)?(?:[a-z]{1,6}_)?(?:your[_-][a-z_-]+|x{3,}|\.{3})|https?://replace-with-your-ziffr-address(?:/api/v1/[a-z-]{1,30})?|replace[-_]with(?:[-_][a-z]{1,20}){0,8}|)$`,
-  "i",
+  String.raw`^(?:=\s*${SCHEME}(?:\{\{\s*${REF}\s*\}\}\s*)+|${SCHEME}\{\{\s*${REF}\s*\}\}|<your (?:value|key|words)>|<fill in [A-Za-z]{1,40}>|\$\{[A-Z_][A-Z0-9_]{0,60}\}|${SCHEME}(?:zk_your_feed_key|x{3,}|\.{3})|https://replace-with-your-ziffr-address(?:/api/v1/[a-z-]{1,30})?|)$`,
 );
 const WEBHOOK_NODE = /(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/i;
 
@@ -45,6 +46,7 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
   };
   try {
     for (const [key, words] of [["pinData", "Pinned test data"], ["staticData", "Data n8n saved while the flow ran"], ["meta", "Details of your n8n"], ["id", "The flow’s id in your n8n"], ["versionId", "The flow’s version id"], ["shared", "Who the flow is shared with"], ["tags", "Your n8n tags"]] as const) drop(flow, key, words);
+    if (isObj(flow.settings)) for (const key of ["errorWorkflow", "callerIds"]) drop(flow.settings, key, "Links to other flows in your n8n");
     for (const node of flow.nodes) {
       if (!isObj(node)) continue;
       const name = typeof node.name === "string" ? node.name.slice(0, 80) : "A node";
@@ -79,6 +81,16 @@ function walk(value: unknown, node: string, removed: Set<string>, depth: number)
     return;
   }
   if (!isObj(value)) return;
+  // A document, sheet, channel or flow picked from the author's account: the installer picks their own.
+  if (value.__rl === true) {
+    delete value.cachedResultName;
+    delete value.cachedResultUrl;
+    if (value.value !== undefined && !(typeof value.value === "string" && BLANK.test(value.value))) {
+      value.value = "";
+      removed.add(`Something chosen from your account in “${node}” (the installer chooses their own)`);
+    }
+    return;
+  }
   const pair = typeof value.name === "string" ? value.name : typeof value.key === "string" ? value.key : "";
   for (const [key, v] of Object.entries(value)) {
     if (typeof v !== "string") {

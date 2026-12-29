@@ -18,6 +18,14 @@ describe("cleanFlow", () => {
     expect(removed.length).toBeGreaterThan(0);
   });
 
+  it("removes what was picked from the author's account", () => {
+    const flow = { settings: { errorWorkflow: "abc123" }, nodes: [{ name: "Sheet", type: "n8n-nodes-base.googleSheets", parameters: { documentId: { __rl: true, mode: "list", value: "1AbCdEf", cachedResultName: "Jane's salaries", cachedResultUrl: "https://docs.google.com/x" }, sheetName: { __rl: true, mode: "name", value: "={{ $json.tab }}" } } }] };
+    const { text, removed } = cleanFlow(JSON.stringify(flow));
+    for (const gone of ["abc123", "1AbCdEf", "salaries", "docs.google.com"]) expect(text).not.toContain(gone);
+    expect(text).toContain("$json.tab");
+    expect(removed).toHaveLength(2);
+  });
+
   it("shows the author's own values and writes new ones", () => {
     const flows = [{ file: "a.json", text: cleanFlow(raw).text }];
     const values = ownValues(flows);
@@ -38,7 +46,7 @@ describe("what an author typed into Edit Fields", () => {
   it("takes only whole references and whole blanks for no value", () => {
     expect(values(one("={{ $json.a }} {{ $json.b }}"))).toEqual([]);
     expect(values(one("<your value>"))).toEqual([]);
-    for (const typed of ["=17", "=Total {{ $json.a }}", "={{ 17 }}", "Jane, replace-with-care"]) expect(values(one(typed))).toEqual([typed]);
+    for (const typed of ["=17", "=Total {{ $json.a }}", "={{ 17 }}", "Jane, replace-with-care", "<Jane Smith>", "replace-with-care", "your_salary"]) expect(values(one(typed))).toEqual([typed]);
   });
 
   it("shows long values whole and lists every one", () => {

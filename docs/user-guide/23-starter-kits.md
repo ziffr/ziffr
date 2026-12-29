@@ -398,7 +398,7 @@ Each row shows its name, version and [where it stands](#publish), and one main b
 **Where the numbers come from.** Below the draft's contents, **What's in it** has a section for this:
 
 - **A Feed.** Owners and Admins choose one of the Workspace's Feeds and the Feed template that fits your system, then **Add the Feed**. The Metrics the Feed fills join the draft, and whoever adds the Starter Kit is offered that template under "Where the numbers come from". The Feed's name and Feed Key are not put in the file.
-- **An n8n workflow.** Upload the file n8n exports, as it is. Ziffr removes webhook ids, credentials, the Feed Key and other secrets, and the details of your n8n, and lists what it removed. **Remove** takes a workflow out again.
+- **An n8n workflow.** Upload the file n8n exports, as it is. Ziffr removes webhook ids, credentials, the Feed Key and other secrets, and the details of your n8n, and lists what it removed. A document, sheet or channel you picked from your own account is emptied, so whoever installs picks their own. **Remove** takes a workflow out again.
 - **Your own values.** Values you typed into the workflow, such as a test number, are listed. Change what you do not want to publish, then choose **Confirm these values**. A draft with unconfirmed values cannot be published.
 
 The workflows stay with the draft and are published with each version. Their names are shown in the Marketplace.

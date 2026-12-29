@@ -121,7 +121,7 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
           {kept.values.map((v, i) => (
             <div key={v.id} className="space-y-1">
               <label htmlFor={`${base}-v${i}`} className="block">{v.node}: {v.field} <span className="text-muted-foreground">({v.file})</span></label>
-              <Textarea id={`${base}-v${i}`} className="min-h-11 text-base break-all md:text-sm" rows={Math.min(8, Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 40)))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
+              <Textarea id={`${base}-v${i}`} className="min-h-11 text-base break-all md:text-sm" rows={Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 30))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
             </div>
           ))}
           <Button type="button" className={LONG_BUTTON} disabled={pending} onClick={() => run(async () => { unwrap(await confirmDraftValues(draftId, values, kept.fingerprint)); setValues({}); })}>Confirm these values</Button>
