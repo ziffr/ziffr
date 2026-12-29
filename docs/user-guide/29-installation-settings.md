@@ -56,7 +56,7 @@ A list on the left of every page leads to the others. On a phone it is one **Ins
 
 The [review queue for **Feedback**](#feedback) exists only in the central version (ziffr.net).
 
-**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health).
+**Overview** lists **Needs you**: mail not working, messages late or failed, background jobs that failed, trials ending within 7 days, people who signed up over a day ago and never signed in, and account deletions waiting or failed. Each item opens the right field or page. Below it are numbers (Users, Workspaces, active Workspaces, running trials, values of the day) and a line on [Health](#health). With `ZIFFR_DOGFOOD_DASHBOARD_URL` set on the server, **Numbers** also links to your dogfood dashboard.
 
 Old links such as `/installation#mail` still work. With the phone block on, a phone says "This page needs a larger screen." on these pages.
 
