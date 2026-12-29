@@ -1671,7 +1671,9 @@ export class Ziffr {
       }
       if (res.ok) return { body: (await (asText ? res.text() : res.json())) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
-      const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      // A Retry-After that is no number of seconds (an HTTP date from a proxy) waits 10, so the limits below still hold.
+      const header = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      const retryAfter = header === null || Number.isFinite(header) ? header : 10;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);
       // 409 in_progress with a key: the first try still runs (a proxy gave up on it, or it was cut off). Asking again with
       // the same key records nothing twice: it gets the stored answer, or takes over a try that stopped. Not counted

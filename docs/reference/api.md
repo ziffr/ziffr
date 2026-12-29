@@ -2365,7 +2365,7 @@ For a program that lost its connection after sending values: asks whether the ca
 | `state` | `"running"`, `"done"` | yes | `running`: the call has not answered yet. `done`: it answered, and `results` is its answer. |
 | `items_total` | integer | yes | How many items the call holds (1 for a single value). |
 | `items_done` | integer | yes | How many of them have a result. |
-| `results` | array of any | yes | One result per item taken so far, in order: for a batch, the items of its answer; for a single value, its answer. Empty when the answer was an error. |
+| `results` | array of any | yes | One result per item taken so far: for a batch, the items of its answer; for a single value, its answer. Once `done`, a batch's results are in the order sent. While a Feed batch is `running` they are not, because Metrics are recorded side by side: a result with `at` belongs to the item at that place (from 0); without `at` they are in the order sent. Empty when the answer was an error. |
 | `updated_at` | string | yes | When the call last made progress (running) or answered (done), ISO 8601. |
 
 **Errors**

@@ -12,7 +12,7 @@ import { track } from "./analytics";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
-import { FEED_SCOPE, Forbidden, type Actor, type FeedActor } from "./actor";
+import { FEED_SCOPE, Forbidden, Refused, type Actor, type FeedActor } from "./actor";
 import { insertKey } from "./internal/key-store";
 import { ownNoteProblem, REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
 import type { NoteSaved } from "./value-note-store";
@@ -474,7 +474,12 @@ async function recordFeedBatch(feed: FeedActor, items: FeedItem[], effects: Subm
   // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again. Metrics run
   // side by side, so a stored result names its item (`at`); state mode stores them in order.
   const results: FeedItemResult[] = [];
-  for (const [at, r] of storedByItem(resumedResults(progress, items.length))) results[at] = r;
+  const stored = resumedResults(progress, items.length);
+  // Events stores results by item (`at`), in any order; a State set is carried on by position, which would leave gaps.
+  if (mode === "state" && stored.some((r) => "at" in (r as object))) {
+    throw new Refused("This Feed changed from events to state while this batch was unfinished, so it cannot be carried on. Ask GET /api/v1/idempotency/{key} what was recorded, then send the current values with a new Idempotency-Key.");
+  }
+  for (const [at, r] of storedByItem(stored)) results[at] = r;
   // One progress write after the other: each names how many are stored already.
   let written = Promise.resolve();
   const add = async (at: number, r: FeedItemResult) => {

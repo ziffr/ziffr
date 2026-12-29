@@ -229,8 +229,8 @@ async function openIntakeWorkspace(workspaceId: string | undefined): Promise<str
 async function intakeRows(workspaceId: string) {
   const [profiles, { data: tokens }, { data: metricRows }] = await Promise.all([
     peopleIn(workspaceId, { contactDetails: true }),
-    db().from("tokens").select("*").eq("workspace_id", workspaceId),
-    db().from("metrics").select("*").eq("workspace_id", workspaceId),
+    mustFind(db().from("tokens").select("*").eq("workspace_id", workspaceId)),
+    mustFind(db().from("metrics").select("*").eq("workspace_id", workspaceId)),
   ]);
   const opened = await openRows("metrics", workspaceId, metricRows);
   const metrics = opened.map(normalizeMetric) as Metric[];
@@ -266,7 +266,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // Everything is looked up inside one workspace only, so a message can never land in another one.
   const byToken = input.source === "web_form" || input.source === "api";
   if (byToken) {
-    const t = await batchRead(`token:${input.sender}`, async () => (await db().from("tokens").select("workspace_id").eq("code", input.sender).maybeSingle()).data);
+    // A read that failed throws, so a batch never keeps "nothing" for it.
+    const t = await batchRead(`token:${input.sender}`, async () => (await mustFind(db().from("tokens").select("workspace_id").eq("code", input.sender).maybeSingle())).data);
     if (!t) return log({ ok: false, outcome: "rejected_no_token", detail: "This form link doesn’t match any Token." });
     workspaceId = t.workspace_id;
   }
@@ -877,16 +878,18 @@ const peopleOnce = memoised("people", (ws: string) => readPeople(ws, false));
 async function readPeople(ws: string, contactDetails: boolean): Promise<Profile[]> {
   // The details are not even loaded unless asked for, so they cannot slip into a page.
   const columns: string = contactDetails ? "workspace_id, person_id, email, slack_handle, phone" : "workspace_id, person_id";
+  // With contact details this is intake's read, which a batch keeps: a failed read throws rather than pass for nobody.
   const [members, { data: contacts }] = await Promise.all([
-    memberRows(ws),
-    db().from("contacts").select(columns).eq("workspace_id", ws),
+    memberRows(ws, contactDetails),
+    contactDetails ? mustFind(db().from("contacts").select(columns).eq("workspace_id", ws)) : db().from("contacts").select(columns).eq("workspace_id", ws),
   ]);
   // A Contact's details are sealed (spec 0028): opened here, the one place they are loaded.
   const opened = contactDetails ? await openRows("contacts", ws, (contacts ?? []) as unknown as Record<string, unknown>[]) : (contacts ?? []);
   const rows = (opened as unknown as Partial<ContactRow>[]).map((c) => ({ email: null, slack_handle: null, phone: null, ...c }) as ContactRow);
   const ids = [...members.map((m) => m.user_id as string), ...rows.map((c) => c.person_id)];
   if (!ids.length) return [];
-  const { data } = await db().from("profiles").select("*").in("id", ids);
+  const read = db().from("profiles").select("*").in("id", ids);
+  const { data } = contactDetails ? await mustFind(read) : await read;
   const memberIds = new Set(members.map((m) => m.user_id as string));
   // Security (AGENTS.md rule 3): pages hand these profiles to the browser, so a member's email, Slack handle and phone,
   // and the sign-in account behind them, are not loaded unless `contactDetails` asks for them (intake, Prompts).
@@ -921,11 +924,18 @@ function importFloor(current: string, period: Metric["period"]): string {
   return shiftPeriod(current, period, -1000);
 }
 
+/** A read that must not pass for "not there" when it failed: it throws, so intake neither refuses on it nor keeps it. */
+async function mustFind<T extends { error: unknown }>(read: PromiseLike<T>): Promise<T> {
+  const answer = await read;
+  if (answer.error) throw new Error("Ziffr could not read what it needs to take the value. Try again in a moment.");
+  return answer;
+}
+
 /** A Feed of this workspace that is not deleted, as the person it is (GLOSSARY: Feed), or null. */
 async function liveFeed(ws: string, personId: string): Promise<Profile | null> {
-  const { data: f } = await db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", personId).is("deleted_at", null).maybeSingle();
+  const { data: f } = await mustFind(db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", personId).is("deleted_at", null).maybeSingle());
   if (!f) return null;
-  const { data: p } = await db().from("profiles").select("*").eq("id", f.person_id).maybeSingle();
+  const { data: p } = await mustFind(db().from("profiles").select("*").eq("id", f.person_id).maybeSingle());
   return (p as Profile | null) ?? null;
 }
 

@@ -10,7 +10,6 @@ import { awayAmong } from "./away-counts";
 import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
-import { batchRead } from "./batch-reads";
 import { db } from "./db";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
 import { sentBackNote } from "./period-still-asked";
@@ -59,10 +58,9 @@ type Ctx = { m: Metric; wf: Workflow; period: string; yearStart: YearStart; numb
 
 /** The Metric and its Workflow for a period, or null when it has none. */
 async function metricCtx(metricId: number, period: string): Promise<Ctx | null> {
-  const row = await batchRead(`metric-row:${metricId}`, async () => {
-    const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
-    return openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
-  });
+  // Read afresh every time, never kept for a batch: a Workflow attached meanwhile must still judge the value just written.
+  const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
+  const row = await openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
   if (!row?.workflow_id) return null;
   const wf = await openWorkflowRow(String(row.workspace_id), (await db().from("workflows").select("*").eq("id", row.workflow_id).single()).data);
   const m = normalizeMetric(row) as Metric;
@@ -787,10 +785,8 @@ async function judgeValue(metricId: number, period: string, submitterId: string,
   const found = await metricCtx(metricId, period);
   if (!found) {
     // With no Workflow nothing has checked this value: the period waits neither for a Lock nor for a Due Date.
-    // Asked only where the row read above holds something to release: most values have no waiting period at all.
-    const row = held as { lock_waits?: boolean; so_far?: boolean } | null | undefined;
-    if (row?.lock_waits) await stopWaiting([metricId], period).catch((e) => console.error("A waiting period could not be released:", e));
-    if (row?.so_far) await releaseRunningTotals([metricId], period).catch((e) => console.error("A running total could not be released:", e));
+    await stopWaiting([metricId], period).catch((e) => console.error("A waiting period could not be released:", e));
+    await releaseRunningTotals([metricId], period).catch((e) => console.error("A running total could not be released:", e));
     return [];
   }
   const ctx: Ctx = { ...found, asOf: opts.asOf };

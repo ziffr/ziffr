@@ -126,7 +126,7 @@ Networks fail, and tools retry. Send an `Idempotency-Key` header (1 to 200 visib
 | the same key after a 429 or 500 | Handles it as new. |
 
 - The stored answer includes refused items. After you fix what refused them, use a new key.
-- A call with several items keeps each result as it is taken. If it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". At most the one value in hand when the call died can be taken twice.
+- A call with several items keeps each result as it is taken. If it dies after item 34, send the same call again with the same key: the first 34 are not recorded twice, even under "add up". Only a value being recorded at the moment the call died can be taken twice: at most one for `POST /observations`, and at most 5 for a Feed batch that sends events, which records up to 5 Metrics side by side. Under "add up" such a value counts twice.
 - Without a key, or after 24 hours, a repeat is a new value, and the In-period Aggregation applies again: under "add up" it counts twice.
 
 ### After a lost connection
@@ -176,7 +176,7 @@ Every ready Feed template sends its values with an `Idempotency-Key` made from t
 
 **Ziffr did not take the values** is the one node where a failed delivery ends. It fails the run with the reason, key included, so n8n's Error Trigger or an error workflow can tell you. To send a Slack message or a mail yourself, open that node, turn on its setting that continues after an error, and wire it on. Values recorded, waiting for approval or proposed as a correction count as taken.
 
-If Ziffr dies after taking 34 of 40 values, the run waits, sends the same values with the same key, gets 409 `in_progress` with `items_done` while the dead call is fresh, and after 60 seconds Ziffr records the other 6 and answers 200. Nothing is counted twice. If the run gives up first, **What Ziffr recorded** asks for the key's result, and the error says "Ziffr has 34 of 40 items recorded" and names the refused items. Fix those by hand and do not send the recorded ones again. A 409 `idempotency_conflict` stops the run at once: "The same Idempotency-Key was used for other numbers."
+If Ziffr dies after taking 34 of 40 values, the run waits, sends the same values with the same key, gets 409 `in_progress` with `items_done` while the dead call is fresh, and after 60 seconds Ziffr records the other 6 and answers 200. The 34 are not counted again; of the other 6, at most 5 that were being recorded when the call died can be taken twice. If the run gives up first, **What Ziffr recorded** asks for the key's result, and the error says "Ziffr has 34 of 40 items recorded" and names the refused items. Fix those by hand and do not send the recorded ones again. A 409 `idempotency_conflict` stops the run at once: "The same Idempotency-Key was used for other numbers."
 
 ## Zapier
 

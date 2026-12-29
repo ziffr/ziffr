@@ -734,7 +734,7 @@ export const IdempotencyStatusAnswer = z.object({
   state: z.enum(["running", "done"]).describe("`running`: the call has not answered yet. `done`: it answered, and `results` is its answer."),
   items_total: z.number().int().describe("How many items the call holds (1 for a single value)."),
   items_done: z.number().int().describe("How many of them have a result."),
-  results: z.array(z.unknown()).describe("One result per item taken so far, in order: for a batch, the items of its answer; for a single value, its answer. Empty when the answer was an error."),
+  results: z.array(z.unknown()).describe("One result per item taken so far: for a batch, the items of its answer; for a single value, its answer. Once `done`, a batch's results are in the order sent. While a Feed batch is `running` they are not, because Metrics are recorded side by side: a result with `at` belongs to the item at that place (from 0); without `at` they are in the order sent. Empty when the answer was an error."),
   updated_at: z.string().describe("When the call last made progress (running) or answered (done), ISO 8601."),
 }).meta({ examples: [{ state: "running", items_total: 50, items_done: 34, results: [], updated_at: "2026-12-09T10:15:00.000Z" }] });
 

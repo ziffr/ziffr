@@ -121,6 +121,15 @@ describe("a call whose first try is still running", () => {
     expect(times).toHaveLength(21);
     expect(gaps(times).every((g) => g === 5000)).toBe(true);
   });
+  it("waits 10 seconds for a Retry-After that is no number, and still gives up after 10 minutes", async () => {
+    const dated = () => json(409, { error: { code: "in_progress", message: "still running" } }, { "retry-after": "Wed, 21 Oct 2026 07:28:00 GMT" });
+    const { ziffr, times } = client(Array.from({ length: 500 }, dated));
+    const p = expect(post(ziffr)).rejects.toMatchObject({ code: "in_progress" });
+    await vi.runAllTimersAsync();
+    await p;
+    expect(times).toHaveLength(61);
+    expect(gaps(times).every((g) => g === 10_000)).toBe(true);
+  });
   it("is given up after 10 minutes, and at once with maxRetries 0 or for another 409", async () => {
     const long = client(Array.from({ length: 500 }, running));
     const p = expect(post(long.ziffr)).rejects.toMatchObject({ status: 409, code: "in_progress" });
