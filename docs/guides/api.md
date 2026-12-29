@@ -50,9 +50,17 @@ An assistant's own sign-in (a connected assistant, not a key you made) changes o
 
 Themes and View Designs have the same line: such a call may add a Theme or change its colours, fonts and slide sizes, but the footer stays as stored and a new or different one is refused (422), because it goes into mail, public forms and decks. It may add a View Design, and a name that exists is refused (422): a View Design has no Versions.
 
+## Templates as files
+
+`GET /templates/files` lists your Workspace's Dashboard, Widget and Deck Templates, `GET /templates/files/{id}` gives one as its file, and `POST /templates/files` stores a file (`{"file": {...}}`). Workflow Templates have the same three under `/workflow-templates/files`. A file with the kind and name of a template you made changes that template, and its history keeps the earlier one; otherwise it adds a new one. Another person's template is never changed. A View Design written into a file is taken from any writer only when your Workspace already has it or the template you are replacing held it; a new one needs an Owner or Admin and the scope `workspace:write`. Each call counts towards the key's daily changes. What a file cannot hold (a Theme, fonts, some shapes and widgets) is named in `leftOut`. The files are the ones a Starter Kit holds, so moving a template from a development Ziffr to a live one is a `GET` there and a `POST` here.
+
 Ending the hold on what goes out takes two calls. The first, `{"holds_what_goes_out": false}`, changes nothing and answers 422 with `error.would_be_sent` and `error.confirm_token`. Send the same change again with `confirm_token` within 10 minutes. The token fits only that change, and only until the hold is next switched.
 
 Only in the app: letting assistants act after a yes, anything about Ask Ziffr (on or off, its key, its limits), deleting the Workspace, renaming the Organisation, and applying a Retention to Metrics that exist.
+
+## Widget settings
+
+`GET /dashboards/{id}/widget-settings?widget=` reads one widget's view and settings; `POST` to the same path adds a widget (also a Note, story or View Design widget) or changes the one named in `widget`, with the screen's checks. Metrics are named by slug and a View Design by name. Only settings that hold no Metric id travel; `leftOut` names the others. An assistant writes no words on a dashboard shown outside through a View Link or Snapshots.
 
 ## Submitting values
 

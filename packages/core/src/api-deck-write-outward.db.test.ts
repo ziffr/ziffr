@@ -9,10 +9,13 @@ import { createDerivedMetric } from "./derived-metrics";
 import { recomputeCalculatedMetric } from "./calculated-values";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
-import { makeDeckAgain, makeMadeDeckFromSnapshot } from "./deck-write";
+import { makeDeckAgain, makeDeckFromDashboard, makeMadeDeckFromSnapshot } from "./deck-write";
 import { readDeck } from "./deck-read";
 import { assertSeesForCopy } from "./offered-copies";
 import { showSnapshot, takeSnapshot } from "./snapshots";
+import { listSavedAnalysesWithKey, saveAnalysisWithKey } from "./api-saved-analyses";
+import { saveToPool } from "./dashboards";
+import { saveDeckTemplate } from "./templates";
 import { must, offeredSetup } from "./test/offered-fixtures";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
@@ -78,5 +81,35 @@ describe("decks and numbers closed to programs", () => {
     expect(JSON.stringify(read)).not.toContain(made.slug);
     expect(JSON.stringify(read)).not.toContain("Doubled");
     expect(Object.keys(read.kept ?? {})).toHaveLength(1);
+  });
+
+  it("makes no slides for a key from a dashboard, a widget or a template that would hold one, and saves no analysis of it", async () => {
+    const s = await offeredSetup(cleanups);
+    await s.offer({ allow_calculations: true, beyond_members: false });
+    const made = await createDerivedMetric(s.mine, { name: "Doubled", formula: `{offered:${s.metric.id}} * 2` });
+    await recomputeCalculatedMetric(made.id);
+    const board = await createDashboard(s.mine, "Numbers");
+    const widget = await placeWidget(s.mine, board, { type: "spec", template: "number", metricIds: [made.id] });
+    const { secret } = await createAccessKey(s.mine, { name: "Assistant", scopes: ["decks:write", "decks:read", "dashboards:read", "dashboards:write", "metrics:read"], expiresOn: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10) });
+    const key = (await actorForSecret(secret)) as KeyActor;
+    const count = async () => (await must(db().from("decks").select("id").eq("workspace_id", s.target)))!.length;
+
+    // The person may make a deck of it; their key may not.
+    await makeDeckFromDashboard(s.mine, board);
+    const plain = await makeDeckFromDashboard(s.mine, await (async () => {
+      const b = await createDashboard(s.mine, "Own");
+      await placeWidget(s.mine, b, { type: "spec", template: "number", metricIds: [s.own.id] });
+      return b;
+    })());
+    const template = await saveDeckTemplate(s.mine, { deckId: plain, name: "One number", description: "", labels: [], choices: {} });
+    const before = await count();
+    await expect(createDeckWithKey(key, { from: "dashboard", dashboard_id: board })).rejects.toThrow();
+    await expect(createDeckWithKey(key, { from: "widget", widget_id: widget })).rejects.toThrow();
+    await expect(createDeckWithKey(key, { from: "template", template_id: template, fills: [[made.slug]] })).rejects.toThrow();
+    expect(await count()).toBe(before);
+
+    await saveToPool(s.mine, { type: "spec", template: "line", metricIds: [made.id] }, "Mine");
+    await expect(saveAnalysisWithKey(key, { name: "x", method: "forecast", slots: { metric: [made.slug] } })).rejects.toThrow();
+    expect(JSON.stringify(await listSavedAnalysesWithKey(key))).not.toContain(made.slug);
   });
 });

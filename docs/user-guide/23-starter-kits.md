@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/starter-kits/** -->
+<!-- screens: apps/web/src/app/settings/starter-kits/**, apps/web/src/app/connect-github/** -->
 <!-- covers: packages/core/src/pack*.ts; terms: Starter Kit, Slot, Placeholder -->
 # Starter Kits
 
@@ -101,6 +101,10 @@ Some Starter Kits end with steps you do outside Ziffr, such as adding a workflow
 3. Where the Starter Kit gets numbers from a system, an Owner or Admin can press **Create my Feed Key**. It makes one Feed and key with your own permission, and shows the key once in a field of its own. The key is not saved in the Starter Kit. There is one such Feed per installed Starter Kit: opening the step again names the Feed instead of making another. If you no longer have it, make a new one under **Connections → Coming in → Feeds**.
 
 Ziffr fills in your Workspace's name and the address numbers are sent to. The preview shows these steps before anything is installed, and names any web address in a text to copy that is not your own Ziffr. On a dashboard, an empty view of a Metric this Feed fills reads **Waiting for the first run** to Owners and Admins until the first value arrives.
+
+### The GitHub repository Starter Kit
+
+**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. Write the repository as owner/name (Ziffr creates a Workspace for it), tick the numbers you want within your plan's limit, then copy the Feed Key into GitHub and add the workflow file there. The page changes when the first numbers arrive. Views and clones need a GitHub token of your own; when they stop arriving, Home says to renew it. The steps are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Made-up numbers in a Nordwind Workspace
 
