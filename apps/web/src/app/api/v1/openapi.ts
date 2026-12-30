@@ -591,7 +591,8 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/workspaces", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "CreatedWorkspace", schema: S.CreatedWorkspace },
     summary: "Create a Workspace",
-    description: "For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead.",
+    description: "For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead. Rate limited per person, over all their keys: 10 new Workspaces an hour and 30 a day unless the Installation sets otherwise; only Workspaces that were made count, and a repeat with the same Idempotency-Key is not one.",
+    errors: [{ status: 429, description: "`rate_limited`: the person's keys have created as many Workspaces as they may this hour or day, or the key made too many calls; nothing was made. Wait for `Retry-After` seconds." }],
   },
   {
     method: "post", path: "/assistant/proposals/workspace", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },

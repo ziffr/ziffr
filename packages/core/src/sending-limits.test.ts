@@ -40,6 +40,9 @@ const REVIEW: [string, string, number, number, number][] = [
   ["assistantInvitationsPerPerson", "ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY", 1, 5, 5],
   ["assistantSharesPerPerson", "ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY", 1, 20, 20],
   ["assistantAddressesPerPerson", "ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY", 1, 5, 5],
+  // Scripts that create Workspaces through the API (spec 0134, section 9).
+  ["programWorkspacesPerHour", "ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_HOUR", 1, 1_000, 10],
+  ["programWorkspacesPerDay", "ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_DAY", 1, 10_000, 30],
 ];
 
 describe("the sending limits", () => {

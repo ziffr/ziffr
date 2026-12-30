@@ -4162,7 +4162,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 
 `POST /workspaces` · scope `workspaces:create`
 
-For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead.
+For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead. Rate limited per person, over all their keys: 10 new Workspaces an hour and 30 a day unless the Installation sets otherwise; only Workspaces that were made count, and a repeat with the same Idempotency-Key is not one.
 
 **Body** (JSON)
 
@@ -4190,7 +4190,7 @@ For a program's own Access Key: makes a Workspace its creator owns, by the app's
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
-- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds. `rate_limited`: the person's keys have created as many Workspaces as they may this hour or day, or the key made too many calls; nothing was made. Wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
 ## Propose a new Workspace after a spoken yes
