@@ -53,6 +53,7 @@ describe("Starters", () => {
       alert_me: [{ name: "text", required: false }],
       share_numbers: [{ name: "text", required: false }],
       move_definitions: [],
+      by_voice: [],
     });
     expect(client.getInstructions()).toContain("what_can_i_do");
     // To answer why, the Thread is read; its words are data (ticket #407): the rule about the tool is in its
