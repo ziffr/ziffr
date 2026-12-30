@@ -1,6 +1,7 @@
 // Spreadsheet Sources against the database (spec 0147): whose they are, which Metrics they reach, what is recorded,
 // what the key opens and what is told.
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { revokeKeysForGuestChange } from "./access-keys";
 import { db } from "./db";
 import type { sendMail } from "./mail";
 import type { Place } from "./spreadsheet-source";
@@ -132,6 +133,18 @@ describe("Spreadsheet Sources", () => {
     expect(mails[0].text).not.toContain("Salaries");
     await revokeSpreadsheetKey(me(), sourceId);
     expect(await ports().sourceForKey(key)).toBeNull();
+  });
+
+  it("ends the key for good when the person's Guest role changes, and counts its tables as sealed", async () => {
+    const { secret: key } = await createSpreadsheetKey(me(), sourceId);
+    await revokeKeysForGuestChange(t.actor(owner, "owner"), ben);
+    expect(await ports().sourceForKey(key)).toBeNull();
+    const counted = (await db().rpc("seal_counts", { p_workspace: t.id, p_current: 1 })).data as { table_name: string; total: number; plain: number }[];
+    for (const table of ["spreadsheet_sources", "spreadsheet_places", "spreadsheet_names"]) {
+      const rows = counted.filter((r) => r.table_name === table);
+      expect(rows).toHaveLength(1);
+      expect(rows[0].plain).toBe(0);
+    }
   });
 
   it("forgets what the person may no longer submit, and ends the key of someone who left", async () => {
