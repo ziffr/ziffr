@@ -114,6 +114,7 @@ Nothing is sent at once: the screen names the day Ziffr first asks. Without emai
 - **Finish later**, once there is a Metric, opens Ziffr. So does choosing a place in the sidebar or the bar at the bottom.
 - If you closed First Steps without doing either, Home leads you to it once.
 - While a step is open, Home shows it in the **Next step** card, with **Continue**, and a small button that hides the card. In a trial the card also says that invitations stay closed. No other page repeats it.
+- After you connect a GitHub repository, Home says that its numbers are on their way until the first ones arrive (Owners and Admins).
 - Coming back while your first value is still missing opens **Now send your first value** again.
 - **Continue setting up** in **Help** brings you back, also after you hid the card.
 
