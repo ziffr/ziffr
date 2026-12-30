@@ -11,6 +11,9 @@ value from product code.
   `{"file", "metric": {"id", "name", "otherNames"}, "pick": {"tab", "cell"}, "settings", "today", "next": [file names],
   "values": [{"period", "value"}]}`. `values` is what the last file must read.
 
+- `big.test.ts` reads the thirty large finance workbooks in `packages/core/src/test/workbooks/big/` (`generate.py --big`):
+  the suggestions and every version of each.
+
 - `real.test.ts` reads copies saved by Excel and Google Sheets (test table G) from
   `packages/core/src/test/workbooks/real/`; it is skipped while that folder holds none. How they are made: its README.
 

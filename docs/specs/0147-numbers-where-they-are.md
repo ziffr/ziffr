@@ -187,6 +187,8 @@ Test files are in `apps/web/src/spreadsheet-source/` unless a path says otherwis
 
 The generator's files imitate Excel and Google Sheets. So a selection covering every trait of A is also opened and saved by the real applications: Excel (Microsoft 365) and Google Sheets, with its `.xlsx` export. The saved copies are committed in `packages/core/src/test/workbooks/real/`, beside the generated originals, and read against the same truth. Pivot tables, conditional formats and number styles that only the real application writes are added there by hand, once. This runs when the files are made, not on every build, because it needs a sign-in.
 
+The committed copies are from Google Sheets only; no Excel was at hand. The same run is to be repeated with real Excel, and the hand-made additions (pivot table, conditional format, Accounting style) are still to be made.
+
 ## Not covered
 
 Adding up lines (Ziffr records, it does not calculate), pivot tables whose row or column headings change meaning on refresh (read only where their labels match), scanned or PDF reports, password-protected files.
