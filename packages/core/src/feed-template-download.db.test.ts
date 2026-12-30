@@ -376,6 +376,7 @@ describe("the Feed's schedule in the file", () => {
     const start = file.nodes.find((n) => n.name === "Start here")!.parameters.content!;
     expect(start).toContain("**What is filled** and press **Connect to Header Auth**");
     expect(start).toContain("Put your system here");
+    expect(start).toContain("**Something changed**: it needs a second login, **Ziffr change call**");
     expect(file.nodes.flatMap((n) => (n.credentials?.httpHeaderAuth.name.includes("Feed Key") ? [n.credentials.httpHeaderAuth.name] : []))).toEqual(Array(3).fill("Not set up yet: Ziffr Feed Key: Site"));
   });
 

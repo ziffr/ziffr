@@ -288,7 +288,7 @@
       "reads": "Whatever you put in: read your own system with its n8n node and hand over plain rows, a metric (the Metric's slug), a value and, if you like, the period's first day. Everything on the Ziffr side is done for you.",
       "needs": "An n8n node or credential that can read your system, read only.",
       "usesFeedSchedule": true,
-      "hash": "697b74fb535d",
+      "hash": "281dfa163da8",
       "tried": null
     }
   ],

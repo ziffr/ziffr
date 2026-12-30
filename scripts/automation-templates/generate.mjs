@@ -944,6 +944,8 @@ Four things to do:
 3. The Feed Key, unless the file holds it already: add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on every step that calls Ziffr.
 4. Press Execute workflow once, then turn on the schedule (newer n8n: Publish). Until your nodes hand over a row, the run fails and says so, and nothing is sent.
 
+Only if you switch on Something changed: it needs a second login, Ziffr change call, that you make yourself. The note How it updates says what goes in it. On the schedule alone, leave it.
+
 What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
 const anyFeed = () => {
   const w = feedFlow({

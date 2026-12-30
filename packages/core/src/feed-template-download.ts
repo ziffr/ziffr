@@ -112,18 +112,21 @@ export function feedCredentialName(feedName: string): string {
 }
 
 /** The "Start here" note in the file: the three things left to do, in plain words, with no key and no address of a person. */
-export function startHereText(credential: string, keyInFile = false, of: { step?: string; ownRows?: boolean } = {}): string {
+export function startHereText(credential: string, keyInFile = false, of: { step?: string; ownRows?: boolean; changeCall?: boolean } = {}): string {
   // The Any system file has no other system's login to choose: it has an empty step to replace, named as n8n shows it.
   const source = of.ownRows
     ? "Replace the empty step **Put your system here** with your own steps. They end in plain rows: metric, value and, if you like, period."
     : "Connect the other system: open its nodes and choose or create its login.";
   const run = "Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.";
   const list = (items: string[]) => items.map((item, i) => `${i + 1}. ${item}`);
+  // The second login of the file belongs to the change trigger, which is shipped switched off: no step of the list.
+  const later = of.changeCall ? [`Only if you switch on **Something changed**: it needs a second login, **${CHANGE_CREDENTIAL}**, that you make yourself. The note How it updates says what goes in it. On the schedule alone, leave it.`] : [];
   if (keyInFile) {
     return [
       "## Start here",
       "Ziffr has already filled in its address, the Feed, your new Feed Key and the way it asks which Metrics to fill. Two things are left:",
       ...list([source, run]),
+      ...later,
       "This file holds your Feed Key: do not share it. Whoever has it can send values for this Feed's Metrics until you revoke the key in Ziffr.",
     ].join("\n");
   }
@@ -132,6 +135,7 @@ export function startHereText(credential: string, keyInFile = false, of: { step?
     "## Start here",
     "Ziffr has already filled in its address, the Feed and the way it asks which Metrics to fill. Three things are left:",
     ...list([login, source, run]),
+    ...later,
     "Your Feed Key is never in this file. A Metric added to the Feed later needs no new download.",
   ].join("\n");
 }
@@ -500,7 +504,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   file.nodes.push({
     name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
     position: [Math.min(...xs) - 620, Math.min(...ys)],
-    parameters: { content: startHereText(credential, key !== null, { step: keyStep, ownRows }), height: 320, width: 560, color: 4 },
+    parameters: { content: startHereText(credential, key !== null, { step: keyStep, ownRows, changeCall: file.nodes.some((n) => n.credentials && Object.values(n.credentials).some((c) => c.name === CHANGE_CREDENTIAL)) }), height: 320, width: 560, color: 4 },
   });
 
   // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.
