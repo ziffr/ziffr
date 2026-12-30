@@ -268,7 +268,7 @@ const REFUSALS: Record<string, string> = {
   gone: GONE,
   owner_gone: "The person who offered it is no longer an Owner of that Workspace. Ask an Owner to offer it again.",
   not_movable: NOT_MOVABLE,
-  paid_plan: HOLDS_PLAN,
+  paid_plan: "This Workspace cannot move right now. Ask its Owner.",
   blocked: "Someone in that Workspace is blocked in your Organisation. Unblock them, or ask the Owner to remove them, then accept again.",
   slack_shared: "Its Slack connection is also used by other Workspaces of its Organisation. An Owner has to disconnect Slack first.",
   slack_taken: "Your Organisation already has Slack connected. An Owner of that Workspace has to disconnect its Slack first.",
