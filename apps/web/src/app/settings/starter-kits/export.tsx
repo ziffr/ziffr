@@ -111,8 +111,9 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg" className="flex flex-col">
           <DialogTitle>{{ pick: "Export as Starter Kit", who: "Who does what", describe: "Describe your Starter Kit", names: "Check the words" }[step]}</DialogTitle>
-          <DialogDescription>{step === "who" ? "Name a Position for each line, such as a job title, or leave it empty. The same name on two lines makes them one Position. The names of people and Groups shown here never go into the file." : step === "names" ? "These texts name a person or a Group of this Workspace. Change them for this file, or confirm the word is not about a person. What you write here changes only the file." : step === "describe" ? "Say where each number comes from and, if you like, what the Starter Kit is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Starter Kit. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
+          {/* The explanation scrolls with the step: fixed above it, it would leave little room on a small phone. */}
           <div key={step} className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 text-sm">
+            <DialogDescription>{step === "who" ? "Name a Position for each line, such as a job title, or leave it empty. The same name on two lines makes them one Position. The names of people and Groups shown here never go into the file." : step === "names" ? "These texts name a person or a Group of this Workspace. Change them for this file, or confirm the word is not about a person. What you write here changes only the file." : step === "describe" ? "Say where each number comes from and, if you like, what the Starter Kit is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Starter Kit. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
             {step === "who" ? <WhoStep who={who} names={positionNames} onChange={setPositionNames} />
               : step === "names" ? <NamesStep hits={hits} texts={texts} notPeople={notPeople} onText={(path, text) => setTexts((t) => ({ ...t, [path]: text }))} onNotPeople={setNotPeople} />
               : step === "describe" ? <DescribeStep state={description.state} setState={description.setState} /> : <>
@@ -130,28 +131,28 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
               <div className="sm:col-span-2"><PackTagsField value={m.tags} onChange={(tags) => setM({ ...m, tags })} /></div>
             </div>
             {GROUPS.filter(([k]) => options[k].length).map(([k, label]) => (
-              <fieldset key={k}>
+              <fieldset key={k} className="min-w-0">
                 <legend className="mb-1 text-xs font-medium">{label}</legend>
-                <ul className="grid gap-1 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {options[k].map((o) => (
-                    <li key={o.id}><label className="flex items-start gap-2"><NativeCheckbox checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5" /><span>{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
+                    <li key={o.id}><label className="flex items-start gap-2 max-md:min-h-11 max-md:py-3"><NativeCheckbox checked={(picked[k] ?? []).includes(o.id)} onChange={() => toggle(k, o.id)} className="mt-0.5" /><span className="min-w-0 [overflow-wrap:anywhere]">{o.name}{o.detail && <span className="block text-xs text-muted-foreground">{o.detail}</span>}</span></label></li>
                   ))}
                 </ul>
               </fieldset>
             ))}
             {options.hierarchies.length > 0 && (
-              <fieldset>
+              <fieldset className="min-w-0">
                 <legend className="mb-1 text-xs font-medium">Hierarchies, with their numbers but no Owners or values</legend>
-                <ul className="grid gap-1 sm:grid-cols-2">
+                <ul className="grid grid-cols-1 gap-1 sm:grid-cols-2">
                   {options.hierarchies.map((o) => (
-                    <li key={o.id}><label className="flex items-start gap-2"><NativeCheckbox checked={(picked.hierarchies ?? []).includes(o.id)} onChange={() => setPicked({ ...picked, hierarchies: (picked.hierarchies ?? []).includes(o.id) ? picked.hierarchies!.filter((x) => x !== o.id) : [...(picked.hierarchies ?? []), o.id] })} className="mt-0.5" /><span>{o.name}<span className="block text-xs text-muted-foreground">{o.detail}</span></span></label></li>
+                    <li key={o.id}><label className="flex items-start gap-2 max-md:min-h-11 max-md:py-3"><NativeCheckbox checked={(picked.hierarchies ?? []).includes(o.id)} onChange={() => setPicked({ ...picked, hierarchies: (picked.hierarchies ?? []).includes(o.id) ? picked.hierarchies!.filter((x) => x !== o.id) : [...(picked.hierarchies ?? []), o.id] })} className="mt-0.5" /><span className="min-w-0 [overflow-wrap:anywhere]">{o.name}<span className="block text-xs text-muted-foreground">{o.detail}</span></span></label></li>
                   ))}
                 </ul>
               </fieldset>
             )}
             <PackLogoField themes={options.themes.filter((t) => t.hasLogo)} value={logo} onChange={setLogo} author={m.author} />
             {options.metrics.length > 0 && (
-              <label className="flex items-start gap-2 text-xs"><NativeCheckbox checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
+              <label className="flex items-start gap-2 text-xs max-md:min-h-11 max-md:py-2"><NativeCheckbox checked={withTags} onChange={(e) => setWithTags(e.target.checked)} className="mt-0.5" /><span>Carry the Tags of the Metrics you pick<span className="block text-muted-foreground">Up to 5 per entry, only Tags you see on those Metrics. Untick to leave them out.</span></span></label>
             )}
             </>}
             {leftOut.length > 0 && (

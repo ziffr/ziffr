@@ -20,7 +20,7 @@ export function WhoStep({ who, names, onChange }: { who: WhoDoesWhat; names: Rec
             <p className="font-medium [overflow-wrap:anywhere]">{l.holders.join(", ")}</p>
             <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{l.places.join("; ")}</p>
             <label className="mt-2 block text-xs font-medium">Position name
-              <Input list="position-names" maxLength={60} value={names[l.id] ?? ""} onChange={(e) => onChange({ ...names, [l.id]: e.target.value })} placeholder="e.g. Finance lead; empty leaves it open" className="mt-1 max-sm:min-h-11 max-sm:text-base" />
+              <Input list="position-names" maxLength={60} value={names[l.id] ?? ""} onChange={(e) => onChange({ ...names, [l.id]: e.target.value })} placeholder="e.g. Finance lead" className="mt-1 max-sm:min-h-11 max-sm:text-base" />
             </label>
           </li>
         ))}

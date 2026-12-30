@@ -28,7 +28,7 @@ export async function checkWords(ws: string): Promise<CheckWords> {
   const [people, current, groups, lines] = await Promise.all([
     peopleToHide(ws),
     peopleIn(ws),
-    getGroups(ws),
+    getGroups(ws, true),
     db().from("pack_setup_lines").select("id, repeat_key, name").eq("workspace_id", ws),
   ]);
   if (lines.error) throw lines.error;
@@ -46,13 +46,24 @@ export async function checkWords(ws: string): Promise<CheckWords> {
   };
 }
 
-/** The words found in one text. */
+/** A stored phone number: digits and the signs numbers are written with, nothing else. */
+const isPhone = (w: string) => /^\+?[\d\s.\-/()]+$/.test(w) && w.replace(/\D/g, "").length >= 6;
+// What may stand between two digits of a number as people write it, the "(0)" of an international number included.
+const BETWEEN = "(?:\\(0\\)|[\\s\\p{Pd}./()\\[\\]])*";
+const whole = (body: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])@?(?:${body})(?![\\p{L}\\p{N}])`, flags);
+
+/** The words found in one text. A phone number written another way is reported as it is stored, so that what is hidden
+ * stays hidden. */
 export function wordsIn(text: string, words: CheckWords): string[] {
   const found = new Set<string>();
-  for (const [list, flags] of [[words.any, "giu"], [words.exact, "gu"]] as const) {
+  const phones = words.any.filter(isPhone);
+  for (const [list, flags] of [[words.any.filter((w) => !isPhone(w)), "giu"], [words.exact, "gu"]] as const) {
     if (!list.length) continue;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])@?(?:${list.map(escape).join("|")})(?![\\p{L}\\p{N}])`, flags);
-    for (const [hit] of text.matchAll(re)) found.add(hit.replace(/^@/, ""));
+    for (const [hit] of text.matchAll(whole(list.map(escape).join("|"), flags))) found.add(hit.replace(/^@/, ""));
+  }
+  if (phones.length) {
+    const body = phones.map((p) => `(\\+?${p.replace(/\D/g, "").split("").join(BETWEEN)})`).join("|");
+    for (const hit of text.matchAll(whole(body, "gu"))) found.add(phones[hit.slice(1).findIndex((g) => g !== undefined)]);
   }
   return [...found];
 }

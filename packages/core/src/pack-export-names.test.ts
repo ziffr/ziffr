@@ -1,6 +1,6 @@
 // The name check of Export as Pack on its own (spec 0058; GLOSSARY: Pack): keys made from names are made again.
 import { describe, expect, it } from "vitest";
-import { checkNames } from "./pack-export-names";
+import { checkNames, wordsIn } from "./pack-export-names";
 import type { Pack } from "./pack";
 
 describe("keys made from a name", () => {
@@ -25,5 +25,24 @@ describe("keys made from a name", () => {
     const pack = { id: "northwind/x", summary: "About Vantongeren", contents: {} } as unknown as Pack;
     const hits = checkNames(pack, { exact: [], any: ["vantongeren"], hidden: new Set(["vantongeren"]) }, { notPeople: ["Vantongeren"] });
     expect(hits).toMatchObject([{ restricted: true, words: [] }]);
+  });
+});
+
+describe("a stored phone number", () => {
+  const words = { exact: [], any: ["+4915112345678"], hidden: new Set(["+4915112345678"]) };
+
+  it("is found however its digits are spaced", () => {
+    for (const written of ["+4915112345678", "+49 151 1234 5678", "+49.151.123.45678", "+49-151-12345678", "+49 151/12 34 56 78", "+49 (151) 1234-5678", "+49 [151] 12345678", "+49 (0) 151 12345678", "49 151 12345678"])
+      expect(wordsIn(`Call ${written} today`, words), written).toEqual(["+4915112345678"]);
+  });
+
+  it("is not found in another or a longer number", () => {
+    for (const other of ["+49 151 1234 5679", "14915112345678", "+49 151 1234, 5678"])
+      expect(wordsIn(other, words), other).toEqual([]);
+  });
+
+  it("stays hidden when written another way", () => {
+    const pack = { id: "northwind/x", summary: "Call +49 151 1234 5678", contents: {} } as unknown as Pack;
+    expect(checkNames(pack, words, { notPeople: ["+49 151 1234 5678"] })).toMatchObject([{ restricted: true, words: [] }]);
   });
 });
