@@ -24,7 +24,7 @@ vi.mock("../../rows", () => ({
 describe("Scheduled Export pages", () => {
   it("warns when nobody fetches", async () => {
     const Page = (await import("./page")).default;
-    expect(renderToStaticMarkup(await Page())).toContain("Warehouse: Run 3 was never fetched");
+    expect(renderToStaticMarkup(await Page())).toContain("Warehouse: Run 3 was not fetched in full");
   });
 
   it("does not say files past their time are kept", async () => {

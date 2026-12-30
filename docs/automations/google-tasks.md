@@ -8,7 +8,7 @@ This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that
 
 | File | Direction | What it does |
 |---|---|---|
-| [`google-tasks-from-ziffr.json`](google-tasks-from-ziffr.json) | Ziffr to Google Tasks | A Task given to you becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
+| [`google-tasks-from-ziffr.json`](google-tasks-from-ziffr.json) | Ziffr to Google Tasks | A Task given to you becomes a task; a Task handed over to you arrives too; a Task done in Ziffr is ticked off. |
 | [`google-tasks-to-ziffr.json`](google-tasks-to-ziffr.json) | Google Tasks to Ziffr | Ticking a task marks the Task done, un-ticking it reopens it, and a `Reply:` line in the task's details becomes a message in the Thread. |
 
 You can use one file or both. Without the first, tasks carry no ref, so the second has nothing to report.
@@ -18,14 +18,16 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
 
 1. In n8n, import both files (**Workflows → Import from file**).
-2. Find the id of the task list: `@default` is your main list. Others are listed by `GET https://tasks.googleapis.com/tasks/v1/users/@me/lists`.
+2. Find the id of the task list. `@default` is your main list. For another one, first add the credential of step 3, then add an HTTP Request node in n8n for a moment: **GET** `https://tasks.googleapis.com/tasks/v1/users/@me/lists`, **Authentication** *Predefined Credential Type*, *Google Tasks OAuth2 API*. Press **Execute step**, copy the `id` next to your list's `title` and delete the node.
 3. Turn on the Google Tasks API in the Google Cloud project of your OAuth client. Add the credential **Google Tasks OAuth2 API** and choose it in the HTTP Request nodes (*List tasks*, *Create task*, *Update task*).
 4. In the *Ziffr to Google Tasks* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
 5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
 6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
-7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret, your own Ziffr email address as **assigneeEmail** and the id from step 2.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the id from step 2. In *Ziffr to Google Tasks* also fill in your own Ziffr email address as **assigneeEmail**; *Google Tasks to Ziffr* has no such field.
 8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
 9. Turn on the *Google Tasks to Ziffr* workflow.
+
+A Workspace holds at most 5 Webhooks, unless whoever runs your Ziffr changed that. Each task template takes one and [Scheduled Exports](exports.md) one more, so all five task services and an export do not fit. A Webhook of your own (below) is counted apart, at most 3 for each person.
 
 You now have both directions running. New Tasks arrive within about five minutes, and so do your ticks and replies.
 
@@ -33,9 +35,11 @@ You now have both directions running. New Tasks arrive within about five minutes
 
 ## Work on a Task
 
+To give a Task, open a dashboard, open a Widget's **⋯** menu (or right-click the Widget) and choose **Assign a task…**. Write the task, choose who under **Assign to** (**Me** for yourself), set **Due** and press **Assign task**. A Metric's own page does not give Tasks. Ziffr cannot edit a Task's text or due date afterwards.
+
 Example: in the Northwind Workspace a Task "Check the late deliveries" is given to you on the Metric Average delivery time.
 
-1. Within about five minutes a task with that heading appears in your Google task list. The details shows the Metric and period, the value (with the day it was last recorded) and Target, the last values, the latest comment in the Thread, who asked, the Due Date and the Workspace. It ends with a link to Ziffr and the line with the ref that says where to write a reply.
+1. Within about five minutes a task with that heading appears in your Google task list. The details show the Metric and period, the value (with the day it was last recorded) and Target, the last values, the latest comment in the Thread, who asked, the Due Date and the Workspace. It ends with a link to Ziffr and the line with the ref that says where to write a reply.
 2. To answer, add a line under the line that ends with `write "Reply: your text" below this line.`, for example `Reply: Two orders were held at customs`. It appears in the Task's Thread in Ziffr, marked as coming through the Webhook.
 3. Tick the task in Google Tasks. Ziffr marks the Task done.
 

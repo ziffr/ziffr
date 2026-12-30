@@ -190,6 +190,12 @@
             "response": {
               "responseFormat": "file"
             }
+          },
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 500
+            }
           }
         }
       },
