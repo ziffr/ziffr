@@ -9,12 +9,12 @@ import { DEMO_WORKSPACE_ID as demo } from "./team";
 const SECTIONS: Record<string, string[]> = {
   "Goals": ["Where we stand", "Needs attention", "Over time", "Each Goal"],
   "Monthly overview": ["This month", "Detail"],
-  "Finance monthly": ["This month", "Over the months", "Against target"],
-  "Sales monthly": ["This month", "Over the months"],
-  "Weekly forecast meeting": ["This quarter", "Week by week", "Coverage and commit"],
-  "Operations weekly": ["This week", "Shipping", "Production"],
-  "Support weekly": ["Right now", "Over the weeks", "Tickets in and out"],
-  "People monthly": ["This month", "Team over time"],
+  "Finance monthly": ["This month", "Over the months", "Against target", "Goal"],
+  "Sales monthly": ["This month", "Over the months", "Goal"],
+  "Weekly forecast meeting": ["This quarter", "Week by week", "Coverage and commit", "Goal"],
+  "Operations weekly": ["This week", "Shipping", "Production", "Goal"],
+  "Support weekly": ["Right now", "Over the weeks", "Tickets in and out", "Goal"],
+  "People monthly": ["This month", "Team over time", "Goal"],
 };
 
 type Row = { id: number; dashboard_id: number; template: string; title: string | null; settings: { sectionFolded?: boolean }; x: number; y: number; w: number; h: number };

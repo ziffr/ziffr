@@ -5,7 +5,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { installPackFile, listInstalledPacks } from "./packs";
-import { setUpFromPack } from "./pack-setup";
+import { packSetupOptions, setUpFromPack } from "./pack-setup";
+import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { metricCatalog } from "./page-data";
 import { STARTING_PACKS, startingPack } from "./starting-packs.test";
 import { workspace } from "./test/db-fixtures";
@@ -34,12 +35,12 @@ describe("installing the starting Packs", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const ann = await w.person("owner");
     const install = await installPackFile(w.actor(ann), startingPack("saas-metrics.pack.json"), { unsigned: true, assistantTexts: true });
-    const keys = ["mrr", "arr", "new-mrr", "expansion-mrr", "churned-mrr", "customers", "logo-churn", "nrr", "cac", "cac-payback", "arpa", "cash", "runway"];
+    const keys = ["mrr", "arr", "new-mrr", "expansion-mrr", "churned-mrr", "customers", "logo-churn", "nrr", "cac", "cac-payback", "arpa", "cash", "runway", "happy-customers"];
     const made = await setUpFromPack(w.actor(ann), install, { metrics: keys, dashboard: { key: "saas-monthly" }, workflow: { key: "quarter-close", approvers: [ann] } });
     expect(made.metrics).toHaveLength(keys.length);
     expect(made.tagsLeftOut).toEqual([]);
     const { data: widgets } = await db().from("widgets").select("id").eq("dashboard_id", made.dashboardId!);
-    expect(widgets!.length).toBe(20);
+    expect(widgets!.length).toBe(22);
     expect(made.workflowId).not.toBeNull();
   });
 
@@ -56,5 +57,27 @@ describe("installing the starting Packs", () => {
     const { data: widgets } = await db().from("widgets").select("id").eq("dashboard_id", made.dashboardId!);
     expect(widgets!.length).toBe(pack.contents.dashboards[0].template.widgets.length);
     expect(made.workflowId).not.toBeNull();
+  });
+
+  it("sets the sales Pack up without its Goal on a plan without Goals, and leaves no heading over nothing", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const actor = w.actor(await w.person("owner"));
+    const pack = JSON.parse(startingPack("sales.pack.json")) as { contents: { metrics: { key: string }[]; dashboards: { key: string; template: { widgets: { view: string }[] } }[] } };
+    const install = await installPackFile(actor, startingPack("sales.pack.json"), { unsigned: true, assistantTexts: true });
+    const caller = { cloud: true } as const;
+    const size = `no-goals-${w.id}`;
+    process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+    cleanups.push(async () => { delete process.env.ZIFFR_CLOUD_KEY; await db().from("feature_access_sizes").delete().eq("size", size); });
+    await setCloudFeatureSize(caller, { size, values: { goals_ratings: false } });
+    await setCloudFeatureAccount(caller, { account: actor.personId, size, overrides: [] });
+    const options = await packSetupOptions(actor, install);
+    expect(options.goalsLeftOut).toContain("“Enough in the pipeline for next quarter”");
+    const keys = options.entries.map((e) => e.key);
+    expect(keys).toEqual(pack.contents.metrics.map((m) => m.key).filter((k) => k !== "enough-pipeline"));
+    const made = await setUpFromPack(actor, install, { metrics: keys, dashboard: { key: pack.contents.dashboards[0].key } });
+    expect(made.metrics).toHaveLength(keys.length);
+    const { data: widgets } = await db().from("widgets").select("id").eq("dashboard_id", made.dashboardId!);
+    // The Goal tile and the heading over it are gone.
+    expect(widgets!.length).toBe(pack.contents.dashboards[0].template.widgets.length - 2);
   });
 });

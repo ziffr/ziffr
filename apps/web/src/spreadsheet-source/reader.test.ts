@@ -4,9 +4,15 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 
+<<<<<<< HEAD
 import { expectReading, file, mapCase, open, reader, readVersion, truth } from "./corpus";
 
 describe("reading the corpus", () => {
+=======
+import { BUILT, WAITING, expectReading, file, mapCase, open, reader, readVersion, truth } from "./corpus";
+
+describe.skipIf(!BUILT)(`reading the corpus${WAITING}`, () => {
+>>>>>>> origin/main
   let api: Awaited<ReturnType<typeof reader>>;
   beforeAll(async () => {
     api = await reader();

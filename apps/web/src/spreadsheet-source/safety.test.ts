@@ -4,6 +4,7 @@
  */
 import type { Place, PlaceSettings, SpreadsheetReader } from "@ziffr/core/spreadsheet-source";
 import { beforeAll, describe, expect, it } from "vitest";
+<<<<<<< HEAD
 import * as XLSX from "xlsx";
 
 import { open, reader } from "./corpus";
@@ -24,6 +25,11 @@ import {
   type BiffRecord,
   type MadeCell,
 } from "./hostile";
+=======
+
+import { BUILT, WAITING, open, reader } from "./corpus";
+import { HOSTILE_LABELS, monthHeaders, passwordProtected, workbookOf, zipBomb, type MadeCell } from "./hostile";
+>>>>>>> origin/main
 
 const SETTINGS: PlaceSettings = { scale: 1, sign: 1, percent: false, periodLength: "month", actuals: { kind: "up_to_last_completed" } };
 const TODAY = "2026-04-15";
@@ -37,7 +43,11 @@ describe("the hostile files of these tests", () => {
   });
 });
 
+<<<<<<< HEAD
 describe("reading untrusted files", () => {
+=======
+describe.skipIf(!BUILT)(`reading untrusted files${WAITING}`, () => {
+>>>>>>> origin/main
   let api: SpreadsheetReader;
   beforeAll(async () => {
     api = await reader();
@@ -48,6 +58,7 @@ describe("reading untrusted files", () => {
     return result.ok ? null : result.refusal;
   };
 
+<<<<<<< HEAD
   it("reads the link to another file that Google Sheets writes without an Id, and no tab through one", async () => {
     const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
     const link = `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" TargetMode="External"/>`;
@@ -59,6 +70,8 @@ describe("reading untrusted files", () => {
     expect(await refusal(xlsxOf(row, "", "", { "xl/workbook.xml": workbook }))).toBe("unreadable");
   });
 
+=======
+>>>>>>> origin/main
   it.each([
     ["a file too large", "too_large", { fileBytes: 100 }],
     ["too many tabs", "too_many_tabs", { tabs: 1 }],
@@ -119,6 +132,7 @@ describe("reading untrusted files", () => {
     expect(JSON.stringify(out)).not.toMatch(/Salary|98765|Board|5555|7001|7002|Confidential|Secret/);
   });
 });
+<<<<<<< HEAD
 
 describe("files that are small and expand or grind", () => {
   let api: Awaited<ReturnType<typeof reader>>;
@@ -435,3 +449,5 @@ describe("shapes from real workbooks", () => {
     await open(api, bytesOf({ Formulas: formulas, Figures: figures }));
   }, 30_000);
 });
+=======
+>>>>>>> origin/main

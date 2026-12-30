@@ -9,7 +9,14 @@ import type { DashboardTemplateBody } from "./types";
 function withoutGoalWidgets(t: TemplateRow, gone: ReadonlySet<string>): TemplateRow | null {
   const widgets = (t.body as DashboardTemplateBody).widgets ?? [];
   const slots = t.slots ?? [];
-  const kept = widgets.filter((w) => !isGoalView(w.view));
+  // A heading that stood over Goal widgets only goes with them; one with anything else under it stays.
+  const headsOnlyGoals = (h: (typeof widgets)[number]) => {
+    const across = (w: typeof h) => w.x < h.x + h.w && h.x < w.x + w.w;
+    const end = Math.min(...widgets.filter((w) => w.view === "section" && w.y > h.y && across(w)).map((w) => w.y), Infinity);
+    const under = widgets.filter((w) => w.view !== "section" && w.y > h.y && w.y < end && across(w));
+    return under.length > 0 && under.every((w) => isGoalView(w.view));
+  };
+  const kept = widgets.filter((w) => !isGoalView(w.view) && !(w.view === "section" && headsOnlyGoals(w)));
   const open = slots.map((s, i) => ({ s, i })).filter(({ s }) => !gone.has(s.suggests ?? ""));
   if (kept.length === widgets.length && open.length === slots.length) return t;
   if (!kept.some((w) => w.view !== "section")) return null;

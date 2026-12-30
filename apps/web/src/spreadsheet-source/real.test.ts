@@ -8,7 +8,11 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+<<<<<<< HEAD
 import { BIG, CORPUS, contextOf, expectReading, file, mapCase, open, reader, truth } from "./corpus";
+=======
+import { BUILT, CORPUS, WAITING, contextOf, corpusCase, expectReading, file, mapCase, open, reader } from "./corpus";
+>>>>>>> origin/main
 
 /** The folder of the real copies, beside the generated ones: the generator never touches it. */
 const REAL = join(CORPUS, "../real");
@@ -17,6 +21,7 @@ const APPS = ["excel", "google"];
 const folders = (path: string) =>
   existsSync(path) ? readdirSync(path, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
 
+<<<<<<< HEAD
 // The large workbooks have a truth table of their own.
 const cases = [...truth(), ...truth(BIG)];
 const caseOf = (id: string) => {
@@ -26,6 +31,8 @@ const caseOf = (id: string) => {
 };
 const folderOf = (id: string) => (id.startsWith("big-") ? BIG : CORPUS);
 
+=======
+>>>>>>> origin/main
 /** One saved version: `<application>/<case id>/v<number>/`. */
 const copies = APPS.flatMap((app) =>
   folders(join(REAL, app)).flatMap((id) =>
@@ -35,13 +42,18 @@ const copies = APPS.flatMap((app) =>
 
 it("holds, among the real copies, only versions and files of the corpus", () => {
   for (const c of copies) {
+<<<<<<< HEAD
     const version = caseOf(c.id).versions[c.index];
+=======
+    const version = corpusCase(c.id).versions[c.index];
+>>>>>>> origin/main
     expect(version, c.folder).toBeDefined();
     const names = version.files.map((f) => f.name);
     for (const name of readdirSync(join(REAL, c.folder))) expect(names, c.folder).toContain(name);
   }
 });
 
+<<<<<<< HEAD
 const why = !copies.length ? " [skipped: no copies in workbooks/real/ yet; its README says how they are made]" : "";
 
 describe.skipIf(!copies.length)(`copies saved by the real applications${why}`, () => {
@@ -50,6 +62,16 @@ describe.skipIf(!copies.length)(`copies saved by the real applications${why}`, (
     const api = await reader();
     const c = caseOf(copy.id);
     const places = await mapCase(api, c, folderOf(copy.id));
+=======
+const why = !copies.length ? " [skipped: no copies in workbooks/real/ yet; its README says how they are made]" : WAITING;
+
+describe.skipIf(!BUILT || !copies.length)(`copies saved by the real applications${why}`, () => {
+  // With no copies there is nothing to list, and a suite without a test is an error: the placeholder is skipped.
+  it.each(copies.length ? copies : [{ app: "none", id: "none", index: 0, folder: "none" }])("$folder", async (copy) => {
+    const api = await reader();
+    const c = corpusCase(copy.id);
+    const places = await mapCase(api, c);
+>>>>>>> origin/main
     const version = c.versions[copy.index];
     const present = readdirSync(join(REAL, copy.folder));
     const workbooks = await Promise.all(

@@ -2,7 +2,11 @@
  * Hostile and small hand-made workbooks for the Spreadsheet Source tests (spec 0147, safety and D8). Made when a test
  * runs rather than committed. No test runner is imported here: the browser tests use it too.
  */
+<<<<<<< HEAD
 import { Zip, ZipDeflate, strToU8, zipSync } from "fflate";
+=======
+import { Zip, ZipDeflate, strToU8 } from "fflate";
+>>>>>>> origin/main
 import * as XLSX from "xlsx";
 
 /** A cell of a hand-made sheet: a text, a number, empty, or a formula with its saved result. */
@@ -87,6 +91,7 @@ export const monthHeaders = (count: number): MadeCell[] => [
   "",
   ...Array.from({ length: count }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}-01`),
 ];
+<<<<<<< HEAD
 
 const zipped = (parts: Record<string, string | Uint8Array>): Uint8Array =>
   zipSync(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, typeof part === "string" ? strToU8(part) : part])));
@@ -142,3 +147,5 @@ export function xlsOf(streams: Record<string, number[]>): Uint8Array {
 
 /** A number record of an .xls, of the type given (BIFF8 is 0x0203). */
 export const biffNumber = (row: number, column: number, type = 0x0203): BiffRecord => [type, [...word(row), ...word(column), 0, 0, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f]];
+=======
+>>>>>>> origin/main

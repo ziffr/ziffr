@@ -59,6 +59,19 @@ describe("the demo's roles", () => {
     }
   });
 
+  it("shows each role's Goal with check-ins of its Scale", async () => {
+    const goals = (await rows("metrics", "id, kind, scale, owner_id")).filter((m) => m.kind === "rating" && DEMO_ROLES.some((r) => r.lead === m.owner_id));
+    const tiles = (await rows("widgets", "template, metric_ids")).filter((w) => w.template === "goal").flatMap((w) => w.metric_ids as number[]);
+    const mine = goals.filter((g) => tiles.includes(Number(g.id)));
+    expect(mine.length).toBeGreaterThanOrEqual(DEMO_ROLES.filter((r) => r.dashboard).length);
+    for (const g of mine) {
+      const { data } = await db().from("observations").select("value").eq("workspace_id", demo).eq("metric_id", Number(g.id)).throwOnError();
+      const steps = (g.scale as { value: number | null }[]).map((s) => s.value);
+      expect(data?.length, String(g.id)).toBeGreaterThan(0);
+      expect(data!.filter((o) => !steps.includes(Number(o.value))), String(g.id)).toEqual([]);
+    }
+  });
+
   it("keeps the shared demo's name through a reset", async () => {
     const { data } = await db().from("workspaces").select("name").eq("id", demo).single().throwOnError();
     expect(data?.name).toBe("Northwind Goods (shared demo)");

@@ -8,7 +8,11 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 
+<<<<<<< HEAD
 import { BIG, CORPUS, file, generated, truth, type Evidence, type TruthCase, type TruthValue } from "./corpus";
+=======
+import { CORPUS, file, generated, truth, type Evidence, type TruthCase, type TruthValue } from "./corpus";
+>>>>>>> origin/main
 
 const words = (s: string) => s.split(" ");
 
@@ -155,6 +159,7 @@ describe("the Spreadsheet Source corpus", () => {
     });
   });
 
+<<<<<<< HEAD
   it("the large workbooks hold their truth, stay a few megabytes and are what the generator writes", { timeout: 120_000 }, async () => {
     expect(bytes(BIG)).toBeLessThan(8 * 1024 * 1024);
     const large = truth(BIG);
@@ -162,6 +167,8 @@ describe("the Spreadsheet Source corpus", () => {
     await generated(["--big"], (folder) => expect(truth(folder)).toEqual(large));
   });
 
+=======
+>>>>>>> origin/main
   it("the random workbooks hold their truth too", { timeout: 60_000 }, async () => {
     await generated(["--random", "50"], (folder) => {
       const random = truth(folder);

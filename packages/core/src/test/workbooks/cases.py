@@ -163,6 +163,7 @@ def a3_sections():
 
 
 @case
+<<<<<<< HEAD
 def a3_block_titles():
     # The same lines in three blocks under one header; only a title left of the labels tells the blocks apart.
     def make():
@@ -196,6 +197,8 @@ def a3_parent_row():
 
 
 @case
+=======
+>>>>>>> origin/main
 def a3_near_identical():
     c = Case("a3-near-identical", ["A3.near_identical"])
     across(c, c.sheet("P&L"), [("interco", "Intercompany sales"), ("sales", "Sales"), ("returns", "Sales returns")], H1)
@@ -352,7 +355,11 @@ def a5_prior_year():
 
 def numbers(trait, kinds, **kw):
     c = Case("a6-" + trait, ["A6." + trait])
+<<<<<<< HEAD
     across(c, c.sheet("P&L"), [("m%d" % i, "Line %s" % k + (" %d" % (i + 1) if kinds.count(k) > 1 else ""), {"number": k, **kw}) for i, k in enumerate(kinds)], H1)
+=======
+    across(c, c.sheet("P&L"), [("m%d" % i, "Line %s" % k, {"number": k, **kw}) for i, k in enumerate(kinds)], H1)
+>>>>>>> origin/main
     return c
 
 

@@ -104,6 +104,16 @@ const wobble = (slug: string, i: number) => {
 type Entry = ReturnType<typeof storedItems>["catalog"][number];
 type Rhythm = keyof typeof HISTORY;
 
+/** A Goal's check-ins (GLOSSARY: Rating, Check-in), oldest first, ending with the last complete period: mostly the second best
+ * step, now and then the one above or below it. A step without a number ("Not applicable") is never picked. */
+function checkIns(slug: string, scale: { value: number | null }[], period: Rhythm, today: string): { start: string; value: number }[] {
+  const steps = scale.flatMap((s) => (s.value === null ? [] : [s.value])).sort((a, b) => b - a);
+  return completePeriods(period, today, 12, JANUARY).reverse().map((p, i) => {
+    const w = wobble(slug, i);
+    return { start: p.start, value: steps[w > 0.4 ? 0 : w < -0.7 ? 2 : 1] ?? steps[0] };
+  });
+}
+
 /** The values of one Metric, oldest first, ending with the last complete period before `today`. */
 function history(slug: string, key: string, period: Rhythm, decimals: number, today: string): { start: string; value: number }[] {
   // Won value is the deals won at about 4,800 each, so the average deal size stays believable.
@@ -233,6 +243,8 @@ async function seed(today: string): Promise<void> {
         target_min: entry.target_min, target_max: entry.target_max, ...LIMITS[entry.key], sources: formula ? [] : ["web_form"], aggregation: entry.aggregation,
         ...(total ? { formula, total_targets: total.targets, inputs_checked: true } : {}),
         calculation_note: "calculation_note" in entry ? entry.calculation_note : null,
+        // A Goal is a Rating: without its kind and Scale its Goal tile would be refused.
+        ...(entry.kind === "rating" ? { kind: "rating", scale: entry.scale } : {}),
       }).select("id").single().throwOnError();
       const id = Number(data!.id);
       const tag = tagIds.get(role.tag);
@@ -241,8 +253,8 @@ async function seed(today: string): Promise<void> {
         // The seed writes the list itself: createTotal refuses the demo to everyone, and that stays so.
         const first = firstValueMark(period, JANUARY);
         await db().from("total_parts").insert((ids.get(total.of!) ?? []).map((part) => ({ total_id: id, part_id: part, workspace_id: demo, first_period: first }))).throwOnError();
-      } else if (!formula && VALUES[entry.key]) {
-        const rows = (own ?? support[entry.key as keyof typeof support] ?? history(slug, entry.key, period, entry.decimals, today)).map((v) => {
+      } else if (!formula && (VALUES[entry.key] || entry.kind === "rating")) {
+        const rows = (own ?? support[entry.key as keyof typeof support] ?? (entry.kind === "rating" ? checkIns(slug, entry.scale ?? [], period, today) : history(slug, entry.key, period, entry.decimals, today))).map((v) => {
           const sent = new Date(`${v.start}T09:00:00Z`);
           sent.setUTCDate(sent.getUTCDate() + (period === "week" ? 7 : period === "month" ? 32 : 93));
           return { workspace_id: demo, metric_id: id, period_start: v.start, value: v.value, submitter_id: role.lead, source: "web_form", created_at: new Date(Math.min(sent.getTime(), Date.now())).toISOString() };

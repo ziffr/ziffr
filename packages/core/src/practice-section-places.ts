@@ -38,7 +38,7 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
     ],
   },
   "Finance monthly": {
-    sections: [["This month", 0], ["Over the months", 5], ["Against target", 18]],
+    sections: [["This month", 0], ["Over the months", 5], ["Against target", 18], ["Goal", 37]],
     cards: [
       ["number", "Revenue", 0, 1, 3, 4],
       ["gauge", "Gross margin", 3, 1, 3, 4],
@@ -50,10 +50,11 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["variance-table", "Revenue", 0, 19, 12, 9],
       ["streak", "Gross margin", 0, 28, 6, 9],
       ["running-total", "Revenue", 6, 28, 6, 9],
+      ["goal", "Enough cash for the months ahead", 0, 38, 6, 6],
     ],
   },
   "Sales monthly": {
-    sections: [["This month", 0], ["Over the months", 5]],
+    sections: [["This month", 0], ["Over the months", 5], ["Goal", 18]],
     cards: [
       ["number", "Deals won", 0, 1, 3, 4],
       ["number", "Closed-won value", 3, 1, 3, 4],
@@ -62,10 +63,11 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["line", "Closed-won value", 0, 6, 8, 6],
       ["number", "Sales cycle", 8, 6, 4, 6],
       ["bars", "New leads", 0, 12, 12, 6],
+      ["goal", "Enough in the pipeline for next quarter", 0, 19, 6, 6],
     ],
   },
   "Weekly forecast meeting": {
-    sections: [["This quarter", 0], ["Week by week", 9], ["Coverage and commit", 22]],
+    sections: [["This quarter", 0], ["Week by week", 9], ["Coverage and commit", 22], ["Goal", 30]],
     cards: [
       ["number", "Team commit", 0, 1, 3, 4],
       ["number", "Quota", 3, 1, 3, 4],
@@ -79,10 +81,11 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["line", "Team best case", 6, 16, 6, 6],
       ["line", "Pipeline coverage", 0, 23, 6, 7],
       ["progress", "Commit, North", 6, 23, 6, 7],
+      ["goal", "The quarter is on track", 0, 31, 6, 6],
     ],
   },
   "Operations weekly": {
-    sections: [["This week", 0], ["Shipping", 5], ["Production", 12]],
+    sections: [["This week", 0], ["Shipping", 5], ["Production", 12], ["Goal", 19]],
     cards: [
       ["number", "Orders shipped", 0, 1, 3, 4],
       ["gauge", "On-time delivery", 3, 1, 3, 4],
@@ -91,10 +94,11 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["line", "Orders shipped", 0, 6, 8, 6],
       ["number", "Downtime", 8, 6, 4, 6],
       ["bars", "Units produced", 0, 13, 12, 6],
+      ["goal", "Ready for the coming weeks", 0, 20, 6, 6],
     ],
   },
   "Support weekly": {
-    sections: [["Right now", 0], ["Over the weeks", 5], ["Tickets in and out", 12]],
+    sections: [["Right now", 0], ["Over the weeks", 5], ["Tickets in and out", 12], ["Goal", 19]],
     cards: [
       ["number", "Open tickets", 0, 1, 3, 4],
       ["number", "First response time", 3, 1, 3, 4],
@@ -104,10 +108,11 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["line", "First response time", 6, 6, 6, 6],
       ["bars", "Support tickets", 0, 13, 6, 6],
       ["bars", "Tickets closed", 6, 13, 6, 6],
+      ["goal", "Customers get help in good time", 0, 20, 6, 6],
     ],
   },
   "People monthly": {
-    sections: [["This month", 0], ["Team over time", 5]],
+    sections: [["This month", 0], ["Team over time", 5], ["Goal", 18]],
     cards: [
       ["number", "Headcount", 0, 1, 3, 4],
       ["number", "Hires", 3, 1, 3, 4],
@@ -117,19 +122,22 @@ export const PRACTICE_SECTION_PLACES: Readonly<Record<string, { sections: readon
       ["gauge", "Absence rate", 6, 6, 3, 6],
       ["number", "Open roles", 9, 6, 3, 6],
       ["bars", "Leavers", 0, 12, 12, 6],
+      ["goal", "The team is doing well", 0, 19, 6, 6],
     ],
   },
 };
 
-const finance = PRACTICE_SECTION_PLACES["Finance monthly"]!;
-/** The cards added since: all of them sit below the others, under a heading of their own, so nothing else moves. */
-const added = ["variance-table", "streak", "running-total"];
-const addedFrom = Math.min(...finance.cards.filter(([template]) => added.includes(template)).map((c) => c[3]));
+/** A dashboard's places as they were before cards of these kinds were added: those sit below the others, under a heading of their own,
+ * so nothing else moves. */
+function before(name: string, added: string[]) {
+  const { sections, cards } = PRACTICE_SECTION_PLACES[name]!;
+  const from = Math.min(...cards.filter(([template]) => added.includes(template)).map((c) => c[3]));
+  return { sections: sections.filter(([, y]) => y < from - 1), cards: cards.filter(([template]) => !added.includes(template)) };
+}
 
-/** The places of dashboards that have had cards added since: an older copy still holds only the earlier cards. */
-export const PRACTICE_EARLIER_PLACES: typeof PRACTICE_SECTION_PLACES = {
-  "Finance monthly": {
-    sections: finance.sections.filter(([, y]) => y < addedFrom - 1),
-    cards: finance.cards.filter(([template]) => !added.includes(template)),
-  },
-};
+/** The places of dashboards that have had cards added since: an older copy still holds only the earlier cards. First the copies
+ * from before the Goal tiles, then "Finance monthly" from before its comparisons too. */
+export const PRACTICE_EARLIER_PLACES: readonly (typeof PRACTICE_SECTION_PLACES)[] = [
+  Object.fromEntries(Object.keys(PRACTICE_SECTION_PLACES).filter((n) => PRACTICE_SECTION_PLACES[n]!.sections.some(([title]) => title === "Goal")).map((n) => [n, before(n, ["goal"])])),
+  { "Finance monthly": before("Finance monthly", ["goal", "variance-table", "streak", "running-total"]) },
+];

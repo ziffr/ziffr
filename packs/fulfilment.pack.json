@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/fulfilment",
   "name": "Operations and fulfilment",
-  "version": "1.10.0",
-  "whatsNew": "Targets for orders shipped, output and stock-outs, headings on the dashboard, a Shipping growth dashboard and an Excel automation.",
+  "version": "1.11.0",
+  "whatsNew": "Targets for orders shipped, output and stock-outs, headings on the dashboard, a Shipping growth dashboard and an Excel automation. Also new: a Goal to check in (paid plan): “Ready for the coming weeks”.",
   "summary": "Orders shipped, on-time delivery, backlog, stock, stock-outs, output, defects and downtime, with a weekly dashboard, a weekly operations review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "industries": ["ecommerce", "retail", "wholesale", "manufacturing", "logistics"], "functions": ["operations"], "any": ["employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -39,7 +39,8 @@
         "items": [
           "Orders shipped, on-time delivery, backlog, stock value and stock-outs.",
           "Units produced, defect rate and downtime.",
-          "Room for 8 Metrics in your Workspace."
+          "Room for 8 Metrics in your Workspace.",
+          "On a paid plan, your answer each week to “Ready for the coming weeks”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -59,9 +60,7 @@
     "metrics": [
       {
         "key": "orders-shipped",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Orders shipped",
@@ -90,9 +89,7 @@
       },
       {
         "key": "on-time",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "On-time delivery",
@@ -126,9 +123,7 @@
       {
         "ask": { "question": "How large may the order backlog be at most, each week this quarter?", "name": "Order backlog limit", "every": "quarter" },
         "key": "backlog",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Order backlog",
@@ -155,9 +150,7 @@
       },
       {
         "key": "stock-value",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock value",
@@ -186,9 +179,7 @@
       },
       {
         "key": "stock-outs",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Stock-outs",
@@ -216,9 +207,7 @@
       },
       {
         "key": "output",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Units produced",
@@ -246,9 +235,7 @@
       },
       {
         "key": "defect-rate",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Defect rate",
@@ -281,9 +268,7 @@
       },
       {
         "key": "downtime",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Downtime",
@@ -297,6 +282,51 @@
           "unitPosition": "after",
           "valueFormat": "number",
           "decimals": 1,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Operations"
+          ]
+        }
+      },
+      {
+        "key": "ready-ahead",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Ready for the coming weeks",
+          "description": "Whether stock, people and machines are enough for the orders expected in the coming weeks.",
+          "calculationNote": "Your own judgement on the week, with stock, backlog and known busy times in mind. Ziffr works out nothing.",
+          "category": "Operations",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
           "submissionRule": "overwrite",
           "sources": [
             "web_form",
@@ -342,6 +372,10 @@
             {
               "label": "Downtime",
               "suggests": "downtime"
+            },
+            {
+              "label": "Ready for the coming weeks",
+              "suggests": "ready-ahead"
             }
           ],
           "widgets": [
@@ -423,6 +457,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 19,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6
             }
           ]
         }

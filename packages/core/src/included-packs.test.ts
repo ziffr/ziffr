@@ -31,7 +31,7 @@ describe("the Packs that come with Ziffr", () => {
   it("say what they bring as counts and the first names, from the file only", () => {
     const saas = bringsOf(bundledPacks().get("ziffr/saas-metrics")!.pack, 3);
     const metrics = saas.find((b) => b.kind === "metric")!;
-    expect(metrics.count).toBe(13);
+    expect(metrics.count).toBe(14);
     expect(metrics.names).toHaveLength(3);
     expect(saas.map((b) => b.kind)).toEqual(expect.arrayContaining(["metric", "dashboard", "deck", "workflow", "theme"]));
   });

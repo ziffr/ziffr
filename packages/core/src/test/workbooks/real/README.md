@@ -2,6 +2,7 @@
 
 The generated workbooks (`../corpus/`) imitate Excel and Google Sheets. Spec 0147 (Numbers where they are), test table G,
 also wants a selection that the real applications have opened and saved, read against the same truth by
+<<<<<<< HEAD
 `apps/web/src/spreadsheet-source/real.test.ts`.
 
 `google/` holds copies made by Google Sheets (imported into Drive with `rclone --drive-import-formats xlsx` and exported
@@ -9,13 +10,21 @@ with `--drive-export-formats xlsx`): the `.xlsx` cases of the list below and eig
 Two cases are left out because Google changes a saved value: `a7-external_link` (the value of a link it cannot follow is
 lost) and `a7-no_saved_result` (Google calculates one). No Excel was at hand, so `excel/` is empty: the same run is to be
 repeated with real Excel, and the hand-made additions below are still to be made.
+=======
+`apps/web/src/spreadsheet-source/real.test.ts`. No copies are here yet: making them needs a person signed in to
+Microsoft 365 and to Google, and it is done when the corpus files change, not on every build.
+>>>>>>> origin/main
 
 Only copies of the generated files go here. Real company files are never committed.
 
 ## How a copy is made
 
 Keep the file name. Save to `excel/<case id>/v<version>/` or `google/<case id>/v<version>/`, with the case id and the
+<<<<<<< HEAD
 version folder of the original in `../corpus/` or, for `big-` cases, `../big/`. Do version 1 of every case below, and the later versions where the
+=======
+version folder of the original in `../corpus/`. Do version 1 of every case below, and the later versions where the
+>>>>>>> origin/main
 case has them.
 
 - **Excel (Microsoft 365):** open the file, let it recalculate, and save it in the same format (`.xlsx`, `.xlsm`, `.xls`,
