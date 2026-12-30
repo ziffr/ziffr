@@ -582,6 +582,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "metrics/offered/[id]/notes-actions:startThread",
     "metrics/offered/[id]/notes-actions:replyThread",
     "metrics/offered/[id]/notes-actions:deleteNote",
+    // The demo has no Webhooks, so no ready-made workflow is offered for one there.
+    "webhook-workflow-actions:downloadWebhookWorkflow",
     // The demo asks for each figure in a message of its own, so no combined form link exists there (spec 0064).
     "actions:submitCombinedWebForm",
     // The demo takes no note, so it asks for none and no form holds a code to save one with (spec 0064).
