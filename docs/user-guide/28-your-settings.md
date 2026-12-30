@@ -308,6 +308,8 @@ For Claude Code and Claude Desktop with an Access Key instead, the page shows th
 
 **Propose Feeds.** Owners and Admins can also tick **Propose Feeds**, which **Select all** leaves out. The assistant only proposes; see [Feeds your assistant proposes](27-connections-and-data.md#feeds-your-assistant-proposes).
 
+**With no Workspace yet.** Where assistants may act after your yes, you can connect one before you belong to any Workspace. It can then only create your first one: see [First Steps](02-getting-started.md#first-steps).
+
 ### Several Workspaces in one assistant
 
 One connection reaches several Workspaces; you do not add it again for each. Say which one you mean: "How many orders in Sales?". Without a name it reads the **Default** (**Make default** moves it). Anything it changes needs the Workspace named, or Ziffr refuses. Check the name in each answer.
