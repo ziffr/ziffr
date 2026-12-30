@@ -76,9 +76,9 @@ describe("connecting a spreadsheet", () => {
     const { feedId } = await download(w.me, "google", [revenue]);
     await createFeedKey(w.me, feedId, { name: "By hand", expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
     await download(w.me, "google", [revenue]);
-    const { data } = await db().from("access_keys").select("name, revoked_at").eq("workspace_id", w.me.workspaceId).order("id");
+    const { data } = await db().from("access_keys").select("name, revoked_at, sheet_tool").eq("workspace_id", w.me.workspaceId).order("id");
     const name = `Google Sheet page, ${await workspaceToday(w.me.workspaceId)}`;
-    expect(data!.map((k) => [k.name, !!k.revoked_at])).toEqual([[name, true], ["By hand", false], [name, false]]);
+    expect(data!.map((k) => [k.name, !!k.revoked_at, k.sheet_tool])).toEqual([[name, true, "google"], ["By hand", false, null], [name, false, "google"]]);
   });
 
   it("changes nothing when the download fails", async () => {

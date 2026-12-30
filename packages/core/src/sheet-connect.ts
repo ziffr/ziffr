@@ -230,11 +230,9 @@ export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unkno
   const earlier = await earlierKeys(actor.workspaceId, tool, feedId);
   const keyName = keyPrefix(tool) + (await workspaceToday(actor.workspaceId));
   // Adds the ticked Metrics to the Feed, after its own checks of each, and makes the key.
-  const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase, keyName);
+  const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase, keyName, tool);
   // Only after the new key and file are made: a failure before leaves the running workflow as it was, what it sends
   // and its key.
-  const { error } = await db().from("access_keys").update({ sheet_tool: tool }).eq("workspace_id", actor.workspaceId).eq("id", made.key!.id);
-  if (error) throw new Error("The key could not be saved.");
   for (const m of dropped) await removeFeedFromMetric(actor, m.id, feedId);
   for (const key of earlier) await revokeFeedKey(actor, key.id);
   return { fileName: SHEET_FILE_NAME[tool], workflow: beginnerFile(made.workflow, tool, where), feedId, keyExpiresOn: made.key?.expiresOn ?? null, signIn: where.signIn };
