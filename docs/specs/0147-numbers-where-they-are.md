@@ -19,7 +19,7 @@ Builds on [0146](0146-add-your-numbers-from-excel.md) (the `Ziffr` tab, which st
 
 | Shape | The number | Its date | What identifies it |
 | --- | --- | --- | --- |
-| Across | a row, one column per period | a header row | tab, section headings above, row label |
+| Across | a row, one column per period | a header row | tab, section headings above, row label; where those are there twice, also the block title left of the labels, or else the first line of its group |
 | Down | a column, one row per period | a date column | tab, table heading, column header |
 | Single | one cell, overwritten | a date cell in the file, or a rule: last completed period, or current period | tab, section, the label left of or above it |
 

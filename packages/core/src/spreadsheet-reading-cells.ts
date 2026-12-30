@@ -5,13 +5,17 @@ import type { HeldReason, PlaceSettings } from "./spreadsheet-source";
 
 /** A label as compared: spaces and line breaks collapsed, footnote marks and case ignored. */
 export function labelKey(text: string): string {
-  return text
+  const key = text
     .replace(/[⁰¹²³⁴-⁹]+/g, "")
     .normalize("NFKC")
     .replace(/\s+/g, " ")
-    .trim()
-    .replace(/ ?\*+\)?$/, "")
-    .toLowerCase();
+    .trim();
+  // Footnote stars at the end, by hand: a pattern for them is slow on a long run of stars in a made-up file.
+  let end = key.endsWith(")") ? key.length - 1 : key.length;
+  const stop = end;
+  while (key[end - 1] === "*") end--;
+  if (end === stop) return key.toLowerCase();
+  return key.slice(0, key[end - 1] === " " ? end - 1 : end).toLowerCase();
 }
 
 const MISSING = new Set(["", "-", "–", "—", "n/a", "n.a.", "na"]);
@@ -162,7 +166,10 @@ const STYLES = {
 
 /** A number typed as text, read only in the convention the Place says. */
 function textNumber(text: string, settings: PlaceSettings): number | null {
-  let t = text.trim().replace(/^(CHF|EUR|USD|GBP|€|\$|£)\s*/, "").replace(/\s*(CHF|EUR|USD|GBP|€|\$|£)$/, "");
+  let t = text.trim().replace(/^(CHF|EUR|USD|GBP|€|\$|£)\s*/, "");
+  // What ends the text is cut off without a leading `\s*`, which is slow on a long run of spaces.
+  const currency = /(CHF|EUR|USD|GBP|€|\$|£)$/.exec(t);
+  if (currency) t = t.slice(0, currency.index).trimEnd();
   let sign = 1;
   const bracket = /^\((.*)\)$/.exec(t);
   if (bracket) {
@@ -175,7 +182,7 @@ function textNumber(text: string, settings: PlaceSettings): number | null {
     t = t.replace(/^[-−]|[-−]$/, "");
   }
   t = t.replace(/^(CHF|EUR|USD|GBP|€|\$|£)\s*/, "").trim();
-  if (settings.percent) t = t.replace(/\s*%$/, "");
+  if (settings.percent && t.endsWith("%")) t = t.slice(0, -1).trimEnd();
   const style = settings.numberStyle ? STYLES[settings.numberStyle] : null;
   if (!style) return /^\d+$/.test(t) ? sign * Number(t) : null;
   const pattern = new RegExp(`^(?:\\d{1,3}(?:${style.group}\\d{3})+|\\d+)(?:${style.decimal}\\d+)?$`);

@@ -19,7 +19,7 @@ const tagOf = (anchors: string[], tag: string) =>
   anchors.find((anchor) => anchor.startsWith(tag + SEPARATOR))?.slice(tag.length + 1);
 
 /** The labels among a Place's anchors, the nearest one first. */
-export const labelsOf = (anchors: string[]) => anchors.filter((anchor) => !/^(tab|section|date|datetab|offset)\u001f/.test(anchor));
+export const labelsOf = (anchors: string[]) => anchors.filter((anchor) => !/^(tab|section|title|lead|date|datetab|offset)\u001f/.test(anchor));
 
 /** A cell, or the first cell of the merged area that covers it. */
 function cellAt(work: Work, sheet: Sheet, r: number, c: number): Cell | undefined {
@@ -60,7 +60,7 @@ function viewOf(work: Work, sheet: Sheet, down: boolean): View {
   };
 }
 
-type Ctx = { book: Book; settings: PlaceSettings; today: number; work: Work };
+type Ctx = { book: Book; settings: PlaceSettings; today: number; work: Work; kind: string };
 type Cache = Map<number, Map<number, Dated>>;
 
 // How far above a line its header, or the name of its section, is looked for.
@@ -68,7 +68,47 @@ const LOOK_UP = 5_000;
 // Excel's own limit of a formula.
 const FORMULA_CHARS = 8_192;
 
-const label = (ctx: Ctx, cell: Cell | undefined) => isLabel(cell, ctx.settings, ctx.book.date1904);
+/** What of the settings decides how a cell's text is read. */
+const kindOf = (s: PlaceSettings) => JSON.stringify([s.periodLength, s.numberStyle, s.fiscalYear]);
+
+// A file is untrusted: what a text says is paid for by its length and worked out once per cell and kind of settings.
+const labels = new WeakMap<Cell, Map<string, boolean>>();
+const dates = new WeakMap<Cell, Map<string, Dated | null>>();
+const keys = new WeakMap<Work, Map<string, string>>();
+
+function once<T>(ctx: Ctx, memo: WeakMap<Cell, Map<string, T>>, cell: Cell, read: () => T): T {
+  spend(ctx.work);
+  let byKind = memo.get(cell);
+  if (!byKind) memo.set(cell, (byKind = new Map()));
+  let found = byKind.get(ctx.kind);
+  if (found === undefined) {
+    spend(ctx.work, cell.s!.length);
+    byKind.set(ctx.kind, (found = read()));
+  }
+  return found;
+}
+
+const label = (ctx: Ctx, cell: Cell | undefined) =>
+  cell?.t === "s" && once(ctx, labels, cell, () => isLabel(cell, ctx.settings, ctx.book.date1904));
+
+/** `dated` for the cells of a sheet. */
+function dateOf(ctx: Ctx, cell: Cell | undefined, settings = ctx.settings): Dated | null {
+  const read = () => dated(cell, settings, ctx.book.date1904);
+  return cell?.t === "s" && settings === ctx.settings ? once(ctx, dates, cell, read) : read();
+}
+
+/** `labelKey`, paid for and worked out once per text. */
+function keyOf(ctx: Ctx, text: string): string {
+  spend(ctx.work);
+  let memo = keys.get(ctx.work);
+  if (!memo) keys.set(ctx.work, (memo = new Map()));
+  let found = memo.get(text);
+  if (found === undefined) {
+    spend(ctx.work, text.length);
+    memo.set(text, (found = labelKey(text)));
+  }
+  return found;
+}
 
 /** The dates a header line holds, by position. A lone number that only might be a date does not count. */
 function headerDates(ctx: Ctx, view: View, line: number, cache: Cache): Map<number, Dated> {
@@ -77,7 +117,7 @@ function headerDates(ctx: Ctx, view: View, line: number, cache: Cache): Map<numb
   found = new Map();
   let serials = 0;
   for (const pos of view.filled(line)) {
-    const value = dated(view.at(line, pos), ctx.settings, ctx.book.date1904);
+    const value = dateOf(ctx, view.at(line, pos));
     if (!value) continue;
     found.set(pos, value);
     if (value.kind === "date" && value.serial) serials++;
@@ -145,25 +185,105 @@ function labelsBefore(ctx: Ctx, view: View, header: number, line: number, first:
   return out;
 }
 
+// What one row says to the three searches above a line, per tab: every line under a header asks the same rows.
+const rowsRead = new WeakMap<Sheet, Map<string, Map<number, unknown>>>();
+
+/**
+ * Reads each row above a line once for the same header, label column and positions. The positions of a table are those
+ * with dates after its label column up to where it ends, so their number names them.
+ */
+function rowReader<T>(ctx: Ctx, view: View, what: string, header: number, lc: number, positions: number[], read: (r: number, wanted: Set<number>) => T): (r: number) => T {
+  let byKey = rowsRead.get(view.sheet);
+  if (!byKey) rowsRead.set(view.sheet, (byKey = new Map()));
+  const key = `${what}|${ctx.kind}|${header}|${lc}|${positions.length}`;
+  let rows = byKey.get(key) as Map<number, T> | undefined;
+  if (!rows) byKey.set(key, (rows = new Map()));
+  spend(ctx.work, positions.length);
+  const wanted = new Set(positions);
+  return (r) => {
+    spend(ctx.work);
+    let found = rows.get(r);
+    if (found === undefined && !rows.has(r)) rows.set(r, (found = read(r, wanted)));
+    return found as T;
+  };
+}
+
 /** The section a line of a table "across" stands under: a text with nothing else in its row. */
 function sectionOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
   if (view.down) return undefined;
-  const wanted = new Set(positions);
-  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
-    spend(ctx.work);
+  const row = rowReader(ctx, view, "section", header, lc, positions, (r, wanted) => {
     const cell = view.own(r, lc);
-    if (!label(ctx, cell)) continue;
-    let bare = true;
+    if (cell?.t !== "s") return undefined;
     for (const pos of view.sheet.rows.get(r)!.keys()) {
       spend(ctx.work);
-      if (wanted.has(pos)) bare = false;
+      if (wanted.has(pos)) return undefined;
     }
-    if (bare) return cell!.s;
+    return label(ctx, cell) ? cell.s : undefined;
+  });
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    const section = row(r);
+    if (section !== undefined) return section;
   }
   return undefined;
 }
 
 // Plan and variance columns under the same month are not the figure that happened.
+/**
+ * The title of the block a line is in, where it stands left of the labels: the nearest row above with a text there and
+ * no figure of its own. One header over several blocks with the same lines.
+ */
+function titleOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
+  if (view.down) return undefined;
+  const row = rowReader(ctx, view, "title", header, lc, positions, (r, wanted) => {
+    const cells = view.sheet.rows.get(r);
+    if (!cells) return undefined;
+    for (const [c, cell] of cells) {
+      spend(ctx.work);
+      if (wanted.has(c) && (cell.t !== "s" || cell.f)) return undefined;
+    }
+    let title: { c: number; text: string } | undefined;
+    for (const [c, cell] of cells) {
+      spend(ctx.work);
+      if (c < lc && label(ctx, cell) && !(title && title.c < c)) title = { c, text: cell.s! };
+    }
+    return title?.text;
+  });
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    const title = row(r);
+    if (title !== undefined) return title;
+  }
+  return undefined;
+}
+
+/**
+ * The first line of the group a line is in, a group being the rows since the last empty one: a line with figures of its
+ * own can head the lines below it without being a section heading. None for the first line itself.
+ */
+function leadOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
+  if (view.down) return undefined;
+  const row = rowReader(ctx, view, "lead", header, lc, positions, (r, wanted) => {
+    let text: { c: number; text: string } | undefined;
+    let used = false;
+    for (const [c, cell] of view.sheet.rows.get(r) ?? []) {
+      spend(ctx.work);
+      if (c > lc && !wanted.has(c)) continue;
+      used = true;
+      if (c <= lc && label(ctx, cell) && !(text && text.c > c)) text = { c, text: cell.s! };
+    }
+    return { used, text: text?.text };
+  });
+  let lead: string | undefined;
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    const found = row(r);
+    if (!found.used) return lead;
+    lead = found.text;
+  }
+  return lead;
+}
+
+// What tells a line apart where its labels and section are there twice, tried in this order when it is mapped.
+const TELLING = [["title", titleOf], ["lead", leadOf]] as const;
+
 const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook|var|variance|varianz|abw|abweichung|delta|diff|Δ)([^\p{L}]|$)/iu;
 
 /** The header texts of a position: the header itself, what stands above it, and sub-headers below it. */
@@ -400,12 +520,19 @@ function candidates(ctx: Ctx, down: boolean, anchors: string[]): Candidate[] {
       const before = labelsBefore(ctx, view, header, line, positions[0]!, cache);
       if (before.indexOf(lc) < 0) continue;
       spend(ctx.work, before.length * labels.length);
-      const texts = new Set(before.map((pos) => labelKey(view.at(line, pos)!.s!)));
+      const texts = new Set(before.map((pos) => keyOf(ctx, view.at(line, pos)!.s!)));
       if (!labels.every((l) => texts.has(l))) continue;
       if (section !== undefined) {
         const under = sectionOf(ctx, view, header, line, lc, positions);
-        if (under === undefined || labelKey(under) !== labelKey(section)) continue;
+        if (under === undefined || keyOf(ctx, under) !== keyOf(ctx, section)) continue;
       }
+      const told = TELLING.every(([tag, of]) => {
+        const wanted = tagOf(anchors, tag);
+        if (wanted === undefined) return true;
+        const found = of(ctx, view, header, line, lc, positions);
+        return found !== undefined && keyOf(ctx, found) === keyOf(ctx, wanted);
+      });
+      if (!told) continue;
       out.push({ sheet, line, lc, header, positions });
       // Two on one tab already mean "found twice", whatever else there is.
       if (out.filter((o) => o.sheet === sheet).length > 1) break;
@@ -480,7 +607,9 @@ function singlePeriod(ctx: Ctx, sheet: Sheet, labelAt: { r: number; c: number },
     r = only.r;
     c = rightOf(sheet, only.r, only.c).c;
   }
-  const value = dated(sheet.rows.get(r)?.get(c), { ...ctx.settings, periodLength: "month" }, ctx.book.date1904);
+  const cell = sheet.rows.get(r)?.get(c);
+  spend(ctx.work, cell?.s?.length ?? 1);
+  const value = dateOf(ctx, cell, { ...ctx.settings, periodLength: "month" });
   if (value?.kind !== "date") return "period_missing";
   return value.time > ctx.today ? "period_ambiguous" : periodStart(value.time, length);
 }
@@ -504,7 +633,7 @@ function locateSingle(ctx: Ctx, anchors: string[]): Located {
 export function locate(book: Book, place: Place, today: string, work: Work = newWork()): Located {
   const time = fromIso(today);
   if (time === null || labelsOf(place.anchors).length === 0) return { found: false };
-  const ctx: Ctx = { book, settings: place.settings, today: time, work };
+  const ctx: Ctx = { book, settings: place.settings, today: time, work, kind: kindOf(place.settings) };
   try {
     return lookUp(ctx, place);
   } catch (error) {
@@ -539,7 +668,7 @@ export function mapPlace(
   const sheet = book.sheets.find((s) => s.name === pick.tab);
   const at = address(pick.cell);
   if (time === null || !sheet || !at) return { ok: false, reason: "not_found" };
-  const ctx: Ctx = { book, settings, today: time, work: newWork() };
+  const ctx: Ctx = { book, settings, today: time, work: newWork(), kind: kindOf(settings) };
   try {
     return placeFrom(ctx, sheet, at, metricId, today);
   } catch (error) {
@@ -584,7 +713,7 @@ function placeFrom(
   }
 
   // The dates are above the cell (a table across) or left of it (a table down): the nearer header with a label wins.
-  let best: { down: boolean; anchors: string[]; distance: number } | null = null;
+  let best: { down: boolean; anchors: string[]; distance: number; told: () => string[] } | null = null;
   for (const down of [false, true]) {
     const view = viewOf(ctx.work, sheet, down);
     const cache: Cache = new Map();
@@ -600,9 +729,27 @@ function placeFrom(
     const before = labelsBefore(ctx, view, header, line, first, cache);
     if (before.length === 0 || (best && best.distance <= line - header)) continue;
     const anchors = before.map((j) => view.at(line, j)!.s!);
-    const section = sectionOf(ctx, view, header, line, before[0]!, block(ctx, view, header, line, before[0]!, cache));
+    const lc = before[0]!;
+    const positions = block(ctx, view, header, line, lc, cache);
+    const section = sectionOf(ctx, view, header, line, lc, positions);
     if (section !== undefined) anchors.push(tagged("section", section));
-    best = { down, anchors: [...anchors, tab], distance: line - header };
+    const told = () =>
+      TELLING.flatMap(([tag, of]) => {
+        const text = of(ctx, view, header, line, lc, positions);
+        return text === undefined ? [] : [tagged(tag, text)];
+      });
+    best = { down, anchors: [...anchors, tab], distance: line - header, told };
   }
-  return best ? done(best.down ? "down" : "across", best.anchors) : { ok: false, reason: "not_found" };
+  if (!best) return { ok: false, reason: "not_found" };
+  const shape = best.down ? "down" : "across";
+  const plain = done(shape, best.anchors);
+  if (plain.ok || plain.reason !== "found_twice") return plain;
+  // One more thing is remembered only where it is needed, and only if it then means the clicked line and no other.
+  for (const more of best.told()) {
+    const anchors = [...best.anchors, more];
+    const found = onTab(ctx, anchors, candidates(ctx, best.down, anchors));
+    const only = found.length === 1 ? found[0]! : undefined;
+    if (only?.sheet === sheet && only.line === (best.down ? at.c : at.r)) return done(shape, anchors);
+  }
+  return plain;
 }
