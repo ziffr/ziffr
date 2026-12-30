@@ -72,6 +72,7 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/cloud-handover.ts": "a handover is for the person and one Organisation, not a Workspace; the account is asked first, the Organisation Block with the role (organisation_person_holds_role)",
   "packages/core/src/tips.ts": "a tip goes to the account, not to a Workspace",
   "packages/core/src/organisations.ts": "the operator path of organisationActor: an Installation Admin with a blocked account is refused; no Workspace is in hand",
+  "packages/core/src/workspace-transfer.ts": "an Organisation Admin answers an offer with no Workspace of the offered one in hand: the account is asked here, the Organisation Block of each Organisation by its own organisation_blocks query",
   "packages/core/src/showcase-keys.ts": "Showcase keys belong to the Showcase, not to an Organisation",
 };
 

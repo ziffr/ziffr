@@ -104,6 +104,24 @@ describe("answering", () => {
     expect(await s.where()).toBe(s.from);
   });
 
+  it("moves it into the Organisation the answer names, for an Admin of two", async () => {
+    const s = await setup();
+    const other = await adminSetup({ hosted: false });
+    cleanups.push(async () => {
+      await db().from("organisation_log").delete().eq("organisation_id", other.organisation);
+      await other.cleanup();
+      await db().from("organisations").delete().eq("id", other.organisation);
+    });
+    const { id } = await s.offer();
+    // Not an Admin there yet: naming that Organisation gets nowhere.
+    const there = { personId: s.admin.personId, organisationId: other.organisation };
+    await expect(acceptWorkspaceTransfer(there, id)).rejects.toBeInstanceOf(Forbidden);
+    expect(await s.where()).toBe(s.from);
+    await db().from("organisation_admins").insert({ organisation_id: other.organisation, person_id: s.admin.personId }).throwOnError();
+    await acceptWorkspaceTransfer(there, id);
+    expect(await s.where()).toBe(other.organisation);
+  });
+
   it("declines without moving anything", async () => {
     const s = await setup();
     await declineWorkspaceTransfer(s.admin, (await s.offer()).id);
