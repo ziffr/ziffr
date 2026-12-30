@@ -23,7 +23,7 @@ import { inviteByEmail } from "./invitations";
 import { mailOn, type MailTransport } from "./mail";
 import { addSubmitters, removeSubmitters } from "./metrics";
 import { assertStillOpen, packAfter, type AfterMetric, type PackAfter } from "./pack-after";
-import { unprovided } from "./pack-after-providers";
+import { unasked } from "./pack-after-providers";
 import { listed } from "./pack-places";
 import { wordsForPeople } from "./pack-setup";
 import { setupPeople } from "./pack-setup-build";
@@ -160,7 +160,7 @@ export async function packInvite(actor: Actor, installId: number): Promise<PackI
   }
   return {
     pack: a.name,
-    first: gate.state === "waiting" ? { you: gate.you, numbers: gate.you ? await firstNumbers(actor, a) : [], choose: unprovided(a).length > 0 } : null,
+    first: gate.state === "waiting" ? { you: gate.you, numbers: gate.you ? await firstNumbers(actor, a) : [], choose: unasked(a).length > 0 } : null,
     checks, closed: closedWords(gate, practice), people, places, mail,
   };
 }

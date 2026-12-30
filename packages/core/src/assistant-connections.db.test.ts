@@ -7,11 +7,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { actorForSecret, listAccessKeys, revokeAccessKey } from "./access-keys";
 import {
-  actorForAssistantToken, assistantDoor, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyAssistantCards, listMyConnections, mcpResource, OAuthError, registerClient,
+  actorForAssistantToken, assistantDoor, countAssistantRequest, countKeyRequest, REQUESTS_PER_CALL, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyAssistantCards, listMyConnections, mcpResource, OAuthError, registerClient,
   REGISTRATIONS_PER_NETWORK, revokeToken, tokenRequest, type TokenAnswer,
 } from "./assistant-connections";
 import { removeMember } from "./handover";
-import { admitCall } from "./access-log";
+import { admitCall, CONNECTION_CALL_FACTOR, REQUESTS_PER_MINUTE } from "./access-log";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace, opened } from "./test/db-fixtures";
 
@@ -574,5 +574,42 @@ describe("a connection's calls, per Workspace", () => {
     await db().from("access_log").insert(rows);
     const actor = (await actorForAssistantToken(t.access_token, choice(s.w.id)))!;
     expect((await admitCall(actor)).ok).toBe(false);
+  });
+});
+
+describe("requests to the assistant address", () => {
+  it("are counted per connection, across a refresh, and start again after a minute", async () => {
+    const s = await setup();
+    const first = await exchange(s, (await consent(s)).code);
+    const other = await setup();
+    const elsewhere = await exchange(other, (await consent(other)).code);
+    const limit = REQUESTS_PER_MINUTE * CONNECTION_CALL_FACTOR * REQUESTS_PER_CALL;
+    for (let i = 0; i < limit - 1; i++) expect(await countAssistantRequest(first.access_token)).toBe(0);
+    const second = await refresh(s, first);
+    expect(await countAssistantRequest(second.access_token)).toBe(0);
+    const wait = await countAssistantRequest(second.access_token);
+    expect(wait).toBeGreaterThan(0);
+    expect(wait).toBeLessThanOrEqual(60);
+    expect(await countAssistantRequest(elsewhere.access_token)).toBe(0);
+    await db().from("assistant_request_counts").update({ window_started: new Date(Date.now() - 61_000).toISOString() }).gte("requests", limit);
+    expect(await countAssistantRequest(second.access_token)).toBe(0);
+  }, 60_000);
+
+  it("are counted per Access Key, apart from its Access Log, and unused rows are deleted", async () => {
+    const limit = REQUESTS_PER_MINUTE * CONNECTION_CALL_FACTOR * REQUESTS_PER_CALL;
+    const id = Math.floor(Math.random() * 1e12) + 1e12;
+    const actor = { key: { id } } as unknown as Parameters<typeof countKeyRequest>[0];
+    const stale = `key:${id + 1}`;
+    await db().from("assistant_request_counts").insert({ subject: stale, window_started: new Date(Date.now() - 2 * 86_400_000).toISOString() });
+    expect(await countKeyRequest(actor)).toBe(0);
+    expect((await db().from("assistant_request_counts").select("subject").eq("subject", stale)).data).toEqual([]);
+    expect((await db().from("access_log").select("at").eq("key_id", id)).data).toEqual([]);
+    await db().from("assistant_request_counts").update({ requests: limit }).eq("subject", `key:${id}`);
+    expect(await countKeyRequest(actor)).toBeGreaterThan(0);
+  });
+
+  it("count nothing for a token that is not one", async () => {
+    expect(await countAssistantRequest("zat_" + "a".repeat(43))).toBe(0);
+    expect(await countAssistantRequest("zk_not_a_token")).toBe(0);
   });
 });

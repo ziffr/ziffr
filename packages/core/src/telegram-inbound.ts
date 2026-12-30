@@ -22,12 +22,12 @@ import { settingsInEffect } from "./settings-in-effect";
 import { callTelegram, telegramEnabled, telegramOn, telegramPolling, telegramWebhookSecret } from "./telegram-api";
 import { telegramOnIn } from "./telegram-connection";
 import { routeWords } from "./chat-router";
-import { cancelWaitingTelegram, isCapturePress, pressedCapture, sendersOf, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
+import { cancelWaitingTelegram, forgetTelegram, isCapturePress, pressedCapture, sendersOf, takeUnaskedTelegram, takeWorkspaceCommandTelegram, telegramKnows } from "./telegram-capture";
 import { forgetTelegramUser, isTelegramId, linkTelegramByCode, personOfTelegramUser, type TelegramLinkOutcome } from "./telegram-people";
 import { isTelegramTestCode, takeTelegramTestAnswer, takeTelegramTestStart } from "./installation-telegram-test";
 import { trialEnded } from "./trials";
 import { mayAnswer } from "./practice";
-import { personBlockedIn } from "./user-block";
+import { personBlockedIn, sendingHeldBack } from "./user-block";
 
 /** Largest update taken, in bytes; real ones are far smaller. */
 export const MAX_TELEGRAM_BYTES = 64 * 1024;
@@ -160,8 +160,10 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
     // The person's own words, replying to nothing, are a value sent without being asked. A forwarded message, one sent
     // through another bot or a command is not.
     // /ziffr, /ziffr week and /ziffr my week are the one command that is taken as words (spec 0119): the router answers them.
+    const forgot = ownWords(msg, text) ? await forgetTelegram({ userId, chatId, messageId: Number(msg.message_id) || undefined, text }) : null;
+    if (forgot) return forgot;
     // A plain message right after a Channel Test is its reply (spec 0129), whatever it says, and is read no further.
-    if (await takeTelegramChannelTest(userId, chatId, null, Number(msg.message_id) || undefined)) return none("replied");
+    if (await takeTelegramChannelTest(userId, chatId, Number(msg.message_id) || undefined)) return none("replied");
     const ziffr = routed.step === 2 && (routed.command === "round_up" || routed.command === "my_week") && /^\/ziffr(?:@\w{1,64})?(?:\s|$)/i.test(text);
     // /away and /back are taken as words too (chat-away.ts), typed by the person themselves and replying to nothing.
     const away = /^\/(?:away|back)(?:@\w{1,64})?(?:\s|$)/i.test(text) && ownWords(msg, "away");
@@ -186,9 +188,10 @@ async function handle(u: Obj, userId: number | null, effects: { submission?: Sub
   return reply(userId, chatId, repliedTo, Number(msg.message_id) || undefined, text, effects);
 }
 
-/** A message that is the reply to this person's waiting Channel Test, in each Workspace their account is linked in: thanked once, taken by nothing else. */
-async function takeTelegramChannelTest(userId: number, chatId: number, _unused: null, messageId: number | undefined): Promise<boolean> {
+/** A message that is the reply to this person's waiting Channel Test, in each Workspace their account is linked in: thanked once, taken by nothing else. A blocked or held-back sender gets no answer. */
+async function takeTelegramChannelTest(userId: number, chatId: number, messageId: number | undefined): Promise<boolean> {
   for (const a of await sendersOf(userId, chatId)) {
+    if (await sendingHeldBack(a.workspaceId, a.personId)) continue;
     if (!(await takeChannelTestReply({ workspaceId: a.workspaceId, personId: a.personId, channel: "telegram" }))) continue;
     await answerIn(a.workspaceId, chatId, await channelTestThanks(a.workspaceId), messageId);
     return true;

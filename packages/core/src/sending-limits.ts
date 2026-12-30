@@ -12,7 +12,8 @@ export type SendingLimitKey =
   | "invitationsPerWorkspace" | "valuesPerKey" | "valuesPerFeed" | "callsPerKey" | "webhooksPerWorkspace" | "webhookSendsPerWorkspace"
   | "signInLinksPerNetwork" | "contactsPerWorkspace" | "snapshotsPerDashboard" | "alertsPerPerson" | "alertMessagesPerPerson"
   | "valuesPerPerson" | "valuesPerWorkspace" | "valuesPerWorkspaceBulk" | "valuesPerWorkspaceLinks" | "valuesPerFormLink" | "formValuesPerPerson"
-  | "assistantInvitationsPerPerson" | "assistantSharesPerPerson" | "assistantAddressesPerPerson";
+  | "assistantInvitationsPerPerson" | "assistantSharesPerPerson" | "assistantAddressesPerPerson"
+  | "programWorkspacesPerHour" | "programWorkspacesPerDay";
 
 /** One sending limit: its environment variable, its words on the page, its range and its default (today's value). */
 export type SendingLimit = { key: SendingLimitKey; name: string; label: string; help: string; min: number; max: number; default: number };
@@ -71,6 +72,10 @@ export const SENDING_LIMITS: SendingLimit[] = [
     help: "The Shares one person's assistants may give in 24 hours after a spoken yes." },
   { key: "assistantAddressesPerPerson", name: "ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY", label: "New outside addresses by spoken yes per person per day", min: 1, max: 5, default: 5,
     help: "The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together." },
+  { key: "programWorkspacesPerHour", name: "ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_HOUR", label: "Workspaces created by programs per person per hour", min: 1, max: 1_000, default: 10,
+    help: "The Workspaces one person's Access Keys may create through the API in any hour, all keys together. Creating in the app or through an assistant does not count." },
+  { key: "programWorkspacesPerDay", name: "ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_DAY", label: "Workspaces created by programs per person per day", min: 1, max: 10_000, default: 30,
+    help: "The same, in any 24 hours." },
 ];
 
 /** The limit with this key. */

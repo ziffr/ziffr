@@ -72,7 +72,7 @@ describe("Connect n8n: what is taken", () => {
     const out = fillKitFlow(flow, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
     const logins = out.flow.nodes.filter((n) => n.credentials && !n.disabled).map((n) => [n.name, (n.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name]);
     // Only the step that sends is called "Send to Ziffr"; the two that read say what they ask for.
-    expect(logins).toEqual(["Ask Ziffr what is filled", "Send to Ziffr", "Ask Ziffr what it recorded"].map((n) => [n, "Ziffr key 1234"]));
+    expect(logins).toEqual(["Ask Ziffr what is filled", "Send to Ziffr", "Ask Ziffr what it recorded"].map((n) => [n, "Not set up yet: Ziffr key 1234"]));
   });
 
   it("names an export flow's login after what it is, and belongs its last line to no step", () => {
@@ -99,7 +99,7 @@ describe("Connect n8n: what is taken", () => {
     const names = new Set(out.flow.nodes.map((n) => n.name));
     const connections = out.flow.connections as Record<string, { main: { node: string }[][] }>;
     for (const [from, { main }] of Object.entries(connections)) for (const to of [from, ...main.flat().map((t) => t.node)]) expect(names.has(to), to).toBe(true);
-    expect(out.todo[0]!.text).toContain("Ask Ziffr what is filled, Send to Ziffr, Ask Ziffr what it recorded.");
+    expect(out.todo[0]!.text).toContain("puts it on Send to Ziffr and Ask Ziffr what it recorded too.");
     expect(out.todo.find((t) => t.node === "Put your system here")!.text).toContain("\u201cmetric\u201d (\u201cwon\u201d) and \u201cvalue\u201d");
   });
 

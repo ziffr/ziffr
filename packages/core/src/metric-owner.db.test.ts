@@ -13,7 +13,7 @@ import { applyImportPlan } from "./workspace-import-people";
 import { setPreference } from "./questions";
 import { finishSlackInstall, startSlackInstall } from "./slack-connection";
 import { fakeSlack } from "./test/fake-slack";
-import { opened, workspace } from "./test/db-fixtures";
+import { auditRowsOf, opened, workspace } from "./test/db-fixtures";
 
 let slack: Awaited<ReturnType<typeof fakeSlack>>;
 beforeAll(async () => { slack = await fakeSlack(); });
@@ -120,6 +120,25 @@ describe("a hand-over the database refuses", () => {
   });
 });
 
+describe("an import's audit that fails", () => {
+  it("never interrupts joining, and logs the kind only", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara);
+    const client = db();
+    const from = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => { if (table === "profiles") throw new Error("boom with a name"); return from(table); }) as never);
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await applyImportPlan(w.id, ben, "member", { name: "Ben", groups: [], shares: [], submits: [], owns: [m.id] });
+      expect(log.mock.calls).toEqual([["Audit Log: could not record metric.handed_over"]]);
+    } finally {
+      spy.mockRestore();
+      log.mockRestore();
+    }
+    expect(await ownerOf(m.id)).toBe(ben);
+  });
+});
+
 describe("a stale mark of taking by role", () => {
   it("never matches a new owner set by another path", async () => {
     const w = await ws(); await w.person("owner"); const ad = await w.person("admin"); const ben = await w.person("member"); const ann = await w.person("member");
@@ -139,8 +158,11 @@ describe("an import's ownership move", () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const m = await w.metric(sara);
     await db().from("metrics").update({ owner_taken_by: sara }).eq("id", m.id);
-    await applyImportPlan(w.id, ben, "member", { name: "Ben", groups: [], shares: [], submits: [], owns: [m.id] });
+    const theirs = await w.metric(ben);
+    await applyImportPlan(w.id, ben, "member", { name: "Ben", groups: [], shares: [], submits: [], owns: [m.id, theirs.id] });
     expect(await ownerOf(m.id)).toBe(ben);
+    // Only the Metric that really moved is on the Audit Log: the other was Ben's already.
+    expect((await auditRowsOf(w.id, "metric.handed_over")).map((r) => r.details)).toMatchObject([{ from_id: sara, to_id: ben }]);
     expect((await db().from("metrics").select("owner_taken_by").eq("id", m.id).single()).data!.owner_taken_by).toBeNull();
   });
 });

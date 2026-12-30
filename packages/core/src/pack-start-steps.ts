@@ -231,7 +231,8 @@ export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
   const fromSystem = numbers.filter((m) => m.comesFrom === "system");
   // Where every number comes from a system, nobody is picked and the system is preselected.
   const allSystem = numbers.length > 0 && fromSystem.length === numbers.length;
-  const unplaced = numbers.filter((m) => !m.submitters?.length);
+  // A number a system sends is not asked about here: the source step below says where it comes from.
+  const unplaced = numbers.filter((m) => !m.submitters?.length && m.comesFrom !== "system");
   const asks = d.metrics.flatMap((m) => {
     if (!m.ask || !m.takesValues || !askFits(m.period, m.ask.every)) return [];
     const total = d.metrics.find((x) => x.total?.targets === "parts" && totalParts(x.total).includes(m.key));
@@ -242,7 +243,7 @@ export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
     preview,
     ...lines,
     ...who,
-    ...(unplaced.length ? [{ step: "providers" as const, metrics: unplaced.map(short), preselected: allSystem ? ("nobody" as const) : ("me" as const), max: START_PROVIDERS_MAX }] : []),
+    ...(unplaced.length ? [{ step: "providers" as const, metrics: unplaced.map(short), preselected: "me" as const, max: START_PROVIDERS_MAX }] : []),
     ...(asks.length ? [{ step: "numbers" as const, asks }] : []),
     ...(fromSystem.length ? [{ step: "source" as const, metrics: fromSystem.map(short), preselected: allSystem ? ("system" as const) : ("typed" as const), templates }] : []),
     { step: "check" },

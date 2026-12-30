@@ -433,6 +433,8 @@ Generated from the code, with the range each may be set to and its normal value 
 | `ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY` | Invitations by spoken yes per person per day | 1 to 5 | 5 | The invitations one person's assistants may make in 24 hours after a spoken yes, over all connections. |
 | `ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY` | Shares by spoken yes per person per day | 1 to 20 | 20 | The Shares one person's assistants may give in 24 hours after a spoken yes. |
 | `ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY` | New outside addresses by spoken yes per person per day | 1 to 5 | 5 | The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together. |
+| `ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_HOUR` | Workspaces created by programs per person per hour | 1 to 1,000 | 10 | The Workspaces one person's Access Keys may create through the API in any hour, all keys together. Creating in the app or through an assistant does not count. |
+| `ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_DAY` | Workspaces created by programs per person per day | 1 to 10,000 | 30 | The same, in any 24 hours. |
 <!-- /generated:sending-limits -->
 
 An Installation whose API keys together send more than 10,000 values a day should raise the Workspace limit. Alerts per person and Alert messages per person per day are ceilings that a Workspace's Owners and each person may lower, never raise (see [Workspace settings](25-workspace-settings.md#limits)); a lower ceiling here applies over a higher Workspace value. A person can have only two sends from a Metric's page under way; a third is refused with "Slow down a little: try again in 2 seconds".

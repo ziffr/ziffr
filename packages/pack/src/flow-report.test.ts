@@ -161,6 +161,11 @@ describe("the flow report", () => {
     expect(held(call(headers("Idempotency-Key", "={{ $json.key }}")))).toBe(false);
     expect(held(call({ sendQuery: true, queryParameters: { parameters: [{ name: "limit", value: "100" }] } }))).toBe(false);
   });
+  it("passes a body and a query that name no sign-in, whatever their encoding", () => {
+    expect(held(call({ jsonBody: '{"name":"x","values":[1,2]}' }))).toBe(false);
+    expect(held(call({ url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values?a%zz=1&%=2" }))).toBe(false);
+    expect(held(call({ jsonBody: `${"[".repeat(20000)}${"]".repeat(20000)}` }))).toBe(false);
+  });
   it.each([
     ["a written key", headers("Authorization", `Bearer ${key}`)],
     ["a key from Settings", headers("authorization", "={{ 'Bearer ' + $('Settings').item.json.other }}")],
@@ -176,6 +181,18 @@ describe("the flow report", () => {
     ["a key in the query", { sendQuery: true, queryParameters: { parameters: [{ name: "access_token", value: "x" }] } }],
     ["a key in the body", { sendBody: true, bodyParameters: { parameters: [{ name: "apiKey", value: "x" }] } }],
     ["a key in a JSON body", { jsonBody: `={{ JSON.stringify({ note: '${key}' }) }}` }],
+    ["a written field in a JSON body", { jsonBody: '{"token":"x"}' }],
+    ["a written field in an expression body", { jsonBody: '={"password":"x"}' }],
+    ["a written field in a text body", { body: 'password="x"' }],
+    ["a field name after a line break", { body: "a\nsecret\n= x" }],
+    ["an escaped field name in a JSON body", { jsonBody: '{"\\u0074oken":"x"}' }],
+    ["an escaped field name, nested", { jsonBody: '={"a":[{"\\u0074oken":"x"}]}' }],
+    ["a field name in an object body", { body: { a: [{ client_secret: "x" }] } }],
+    ["a written field in a body value", { bodyParameters: { parameters: [{ name: "data", value: '{"token":"x"}' }] } }],
+    ["a written field in a query value", { queryParameters: { parameters: [{ name: "filter", value: "token=x" }] } }],
+    ["a written field in an old query list", { queryParametersUi: { parameter: [{ name: "filter", value: "token=x" }] } }],
+    ["an encoded name in the address", { url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values?to%6ben=x" }],
+    ["an encoded name after a bad encoding", { url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values?a%zz=1&api%5Fkey=x" }],
     ["a key in the address", { url: "={{ $('Settings').item.json.ziffrUrl }}/api/v1/values?token=abc" }],
     ["a header while following pages", { options: { pagination: { pagination: { parameters: { parameters: [{ type: "headers", name: "Authorization", value: "x" }] } } } } }],
   ])("holds a call to Ziffr with %s", (_, parameters) => {

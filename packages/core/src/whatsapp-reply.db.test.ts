@@ -2,6 +2,8 @@
 // reply or a button press goes to the Delivery it names and nowhere else; a plain number is taken only for the one Prompt
 // that waits for it; "Correction:" proposes; an Approval is never decided from WhatsApp; "Stop these" stops Prompts and
 // reminders on WhatsApp alone, tells the owners and is honoured by sending.
+import { rememberedTurn } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -227,5 +229,17 @@ describe("WhatsApp: a held-back person", () => {
     } finally {
       await db().from("organisation_blocks").delete().eq("person_id", x.ann);
     }
+  });
+});
+
+describe("\"forget this\" (spec 0128)", () => {
+  it.each([false, true])("erases either way, and says nothing to a held-back person (held: %s)", async (held) => {
+    const x = await setup();
+    await rememberedTurn({ personId: x.ann, workspaceId: x.w.id, role: "member" }, "whatsapp");
+    if (held) cleanups.push(await blockInOrganisationOf(x.w.id, x.ann));
+    const before = said().length;
+    await typed(x, "forget this");
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", x.w.id)).data).toEqual([]);
+    expect(said()).toHaveLength(before + (held ? 0 : 1));
   });
 });

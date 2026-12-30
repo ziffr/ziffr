@@ -8,6 +8,7 @@ import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { resolveGuestAllowance } from "./guest-allowance";
+import { isInstallationAdmin } from "./installation-admins";
 import { listOrganisationAdmins, organisationActor } from "./organisations";
 import { assertOrganisationAdminScreens } from "./organisation-gate";
 import { writeOrganisationLog } from "./organisation-log";
@@ -20,6 +21,14 @@ import { personBlockedIn } from "./user-block";
 /** The longest note an Admin may leave with a block, in characters. */
 export const BLOCK_NOTE_MAX = 300;
 const ASK_AGAIN_MS = 86_400_000;
+
+/** Why an Admin is not blocked: in the implicit Organisation an Installation Admin counts as one, and taking the Organisation Admin role away would not help them. */
+async function adminRefusal(organisationId: string, personId: string): Promise<Refused> {
+  const { data: org } = await db().from("organisations").select("implicit").eq("id", organisationId).maybeSingle();
+  return new Refused(org?.implicit && (await isInstallationAdmin({ personId }))
+    ? "An Installation Admin cannot be blocked. Their Installation Admin role has to be removed first."
+    : "An Organisation Admin cannot be blocked. Take the role away first.");
+}
 
 type Place = { workspaceId: string; workspaceName: string; role: string };
 
@@ -74,7 +83,7 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   const reason = cleanNote(note);
   if (personId === admin.personId) throw new Refused("You cannot block yourself.");
   const admins = await listOrganisationAdmins(admin);
-  if (admins.some((a) => a.personId === personId)) throw new Refused("An Organisation Admin cannot be blocked. Take the role away first.");
+  if (admins.some((a) => a.personId === personId)) throw await adminRefusal(admin.organisationId, personId);
   const places = await placesOf(admin.organisationId, personId);
   if (!places.length) throw new Refused("This person does not work in the Organisation.");
   // One database step under the Organisation's lock: it re-checks "not an Organisation Admin", "already blocked" and the last
@@ -82,7 +91,7 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   const { data: result, error } = await db().rpc("block_organisation_person", { p_org: admin.organisationId, p_person: personId, p_by: admin.personId, p_note: reason });
   if (error || typeof result !== "string") throw new Error("The block could not be saved.");
   if (result === "already") return; // blocked at the same moment by another Admin: nothing changed, nothing to write or tell
-  if (result === "admin") throw new Refused("An Organisation Admin cannot be blocked. Take the role away first.");
+  if (result === "admin") throw await adminRefusal(admin.organisationId, personId);
   if (result === "none") throw new Refused("This person does not work in the Organisation.");
   if (result.startsWith("last:")) throw new Refused(`${result.slice(5)} would be left without an Owner who is not blocked. Make another Owner there first.`);
   if (result !== "blocked") throw new Error("The block could not be saved.");

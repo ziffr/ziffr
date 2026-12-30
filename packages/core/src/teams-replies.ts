@@ -19,7 +19,7 @@ import { openRows } from "./sealed-columns";
 import { submissionEffects, type SubmissionEffects } from "./submissions";
 import type { TeamsEvent } from "./teams-activity";
 import { languageOf, routeWords, thanksReply } from "./chat-router";
-import { cancelWaitingTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, sendersOf as teamsSendersOf, type TeamsLink } from "./teams-capture";
+import { cancelWaitingTeams, forgetTeams, takeUnaskedTeams, takeWorkspaceCommandTeams, teamsLinksOf, sendersOf as teamsSendersOf, type TeamsLink } from "./teams-capture";
 import { teamsTenantOf } from "./teams-confirm";
 import { explainTeamsToPerson, explainTeamsToStranger } from "./teams-explain";
 import type { TeamsRequest } from "./teams-inbound";
@@ -216,6 +216,7 @@ export async function takeTeamsTyped(request: TeamsRequest, event: Extract<Teams
   await cancelWaitingTeams(event, event.text);
   // An account nobody is linked to is told only what to do about that.
   if (!links.length) return explainTeamsToStranger(request, event, activityKey, event.text);
+  if (await forgetTeams(request, event, links)) return;
   // A message right after the person's own Channel Test is its reply (spec 0129; a Teams chat has no threads): thanked once, read no further.
   // Only the accounts proven as for any capture (tenant, account and chat as linked now, not blocked): sendersOf.
   for (const a of await teamsSendersOf(links, event)) {

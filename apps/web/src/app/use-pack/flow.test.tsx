@@ -258,17 +258,14 @@ describe("a Starter Kit without Positions", () => {
     await show(data(board), actions);
     expect(host.querySelector('[data-testid="slides-drawing"]')).not.toBeNull();
     await press("Use this Starter Kit");
-    expect(heading()).toBe("Who provides these numbers?");
-    expect(field(/^Nobody for now/).checked).toBe(true);
-    await press("Continue");
     expect(heading()).toBe("Where do the numbers come from?");
     expect(button(/^From our system/).getAttribute("aria-pressed")).toBe("true");
     expect(text()).toContain("Google Sheets");
-    expect(text()).toContain("You named nobody for them");
+    expect(text()).toContain("Nobody is asked for them");
     expect(text()).not.toContain("the people you named");
     await press("Continue");
     await press("Set it up");
-    expect(actions.takeStep.mock.calls[0][0]).toMatchObject({ providers: [], source: "system" });
+    expect(actions.takeStep.mock.calls[0][0]).toMatchObject({ source: "system" });
     expect(host.querySelector('[data-testid="n8n"]')?.textContent).toBe("1/1");
     // Somebody provides it, so the done screen says which ways that opens.
     expect(text()).toContain("it can be typed in too.");
@@ -278,7 +275,7 @@ describe("a Starter Kit without Positions", () => {
   it("does not mention people at the end when nobody was named", async () => {
     const actions = server(board, [{ done: true, result: result({ dashboards: [], source: "system", unasked: [{ id: 1, slug: "revenue", name: "Revenue" }] }) }]);
     await show(data(board), actions);
-    for (const step of ["Use this Starter Kit", "Continue", "Continue", "Set it up"]) await press(step);
+    for (const step of ["Use this Starter Kit", "Continue", "Set it up"]) await press(step);
     expect(text()).toContain("Revenue: no values until your system sends them.");
     expect(text()).not.toContain("remove the people");
   });

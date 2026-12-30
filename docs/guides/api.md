@@ -559,6 +559,7 @@ Errors are `{ "error": { "code": "...", "message": "..." } }`.
 
 - **Lists page with a cursor.** `limit` is 1 to 100 (default 50); pass the previous page's `next` as `cursor`. `next` is null on the last page. Treat cursors as opaque.
 - **Limits.** About 60 calls a minute per key; over that, 429 with `Retry-After` in seconds (refused calls do not count). 1,000 values per key in any 24 hours. A person and a Workspace also have a daily limit on submitted values, whatever the way (an Installation may raise it): over it, 429 and nothing of the call is recorded.
+- **New Workspaces.** `POST /api/v1/workspaces` makes at most 10 Workspaces an hour and 30 a day for one person, over all their keys (an Installation may set other numbers); over that, 429 with `Retry-After`, and nothing is made. A repeat with the same `Idempotency-Key` does not count.
 - **When Ziffr is down** (a refused connection, a timeout, 502, 503 or 504), try again with growing waits and the same `Idempotency-Key`; see [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
 - **Every call is logged** in the key's Access Log: time, method, route (`/api/v1/metrics/{slug}`, without query or slug) and status, never what was sent. You see it under **Your settings → Access Keys**; Owners and Admins see every key under **Connections → Going out → Access Keys**. Entries are kept 90 days.
 - **Nothing is cached** (`Cache-Control: no-store`) and the API sends no CORS headers: call it from a server or script, never from a web page, which would expose the key.

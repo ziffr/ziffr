@@ -17,9 +17,13 @@ Where the sidebar does not list it for you (a Member while My Starter Kits is of
 
 ## The views of the Starter Kits page
 
-| Tab | Who has it | What is there |
+While this page is open, the sidebar shows it instead of its usual menu: **‹ Workspace** to go back, the search field **Kit or system**, the views below and, under **Filter**, the [filters](#browse-starter-kits). On a phone, and where you have shrunk the sidebar to icons, the views are tabs above the list and the search field and **Filter** button stand with the list.
+
+At the top of the page are the number of kits shown, **Sort by** and, for Owners and Admins, **Import from file** and **From PowerPoint or PDF?**.
+
+| View | Who has it | What is there |
 | --- | --- | --- |
-| **All** | Owners and Admins. It opens first. | Every Starter Kit: [from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. **Import from file** is at the top right (under the title on a phone). A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
+| **All** | Owners and Admins. It opens first. | Every Starter Kit: [from the Marketplace](#from-the-marketplace), or [Ziffr's own](#ziffrs-own-starter-kits) while the Marketplace connection is off. A line names each installed Starter Kit that was withdrawn or has a newer version, with **See Installed**. |
 | **Favourites** | Everyone but Guests; not in the demo. | The Starter Kits you marked with the heart. |
 | **Installed** | Everyone but Guests. The number says how many there are. | [The installed Starter Kits](#the-installed-starter-kits), new versions offered and, where My Starter Kits is off, [Export as Starter Kit](#export-as-starter-kit). |
 | **Made by us** | Owners, Admins and Members, where [My Starter Kits](#my-starter-kits) is switched on. | The installed Starter Kits you published, and a way to your Starter Kit Drafts (**My Starter Kits**, under **Developer → Starter Kits**). |
@@ -32,9 +36,9 @@ Owners and Admins are also led here from empty pages: an empty Dashboards, Metri
 
 Each Starter Kit is a card with a screenshot (where the publisher added none, a quiet box that says **No screenshot**, with its logo, else a package icon, or Ziffr's mark for its kits), its name, who made it (with a check mark for Ziffr and partners), one line, its tags, its price unless free, and whether it is installed or has an update. Its rating, what it contains and which systems it works with are on its page. The heart marks it as a **Favourite**; only you see your Favourites.
 
-Filter with the column on the left (on a phone, **Filter**): **Business function**, **Works with**, **Industry**, **Contains**, **Created by** (From Ziffr, Partner, Community) and **Price**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters stay as you change tabs.
+Type in **Kit or system** to find a kit by its name or by a system it works with; with the Marketplace connection on, the Marketplace searches. Filter with the groups in the sidebar, which fold open and closed (on a phone, **Filter**): **Business function**, **Works with**, **Industry**, **Contains**, **Created by** (From Ziffr, Partner, Community) and **Price**. Each value shows how many Starter Kits it leaves. A group shows five values; **More** shows the rest. **Unclassified** is for Starter Kits whose maker gave no answer. You can tick several values: within a group any of them fits, across groups all must. **Clear filters** unticks everything. Sort by **Suggested**, **A to Z**, **Newest**, **Most favourited**, **Most downloaded** (by installs) or **Best rated**. The last three appear only where the Marketplace gives the counts. **Best rated** pulls a kit with few ratings towards the middle, so one 5-star rating does not lead; unrated kits come last. The same filters and search stay as you change views.
 
-A Starter Kit from the Marketplace shows Partner and its date only where the Marketplace says them. **Works with** in the filter column offers systems Ziffr has an Automation Template for, and systems that at least two publishers name.
+A Starter Kit from the Marketplace shows Partner and its date only where the Marketplace says them. **Works with** among the filters offers systems Ziffr has an Automation Template for, and systems that at least two publishers name.
 
 ### Ratings, comments and counts
 
@@ -68,7 +72,7 @@ You see who was asked and what became of it, or who is asked and when, with a bu
 | Preview | First, for one of Ziffr's own that is not installed. For a Marketplace Starter Kit, its page under **All** is the preview. For a file, its [preview](#installing-from-a-file) comes first. | Nothing |
 | A list, such as your sales team | For each Repeat | A name and email address for each line, or someone already here |
 | A place, such as who approves | For each other Position that is used | **I do**, **Someone already here** or **Someone else** |
-| **Who provides these numbers?** | When no Position submits them | **I do**, other people (up to 5) or **Nobody for now** |
+| **Who provides these numbers?** | When no Position submits them and no system sends them | **I do**, other people (up to 5) or **Nobody for now** |
 | A number, such as a quota | When the Starter Kit asks one | A figure for each line, or one. It becomes the Metric's target |
 | **Where do the numbers come from?** | When a number can come from a system | People type them, or your system or a spreadsheet |
 | **Ready to start?** | Last | A check of everything, and anything you have to confirm |
@@ -90,7 +94,7 @@ The preview says which limit is too small before you answer anything, for exampl
 
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
-**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
+**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them** (for numbers a system sends that nothing fills yet: **Have someone type them for now**), **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
 
 ### To finish, do this
 
@@ -106,11 +110,11 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 
 **Connect your repository** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. The button is on the kit's card and on its page, for Owners and Admins, also after the kit has been added.
 
-1. Paste your repository's address and press **1 · Add the file on GitHub**.
+1. Paste your repository's address and press **1 · Add the file on GitHub**. In the installed app, press **Get your file ready**, then **1 · Add the file on GitHub**.
 2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
 3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
 
-You copy no key and no password. **Choose other numbers** adds more. The details are in the [GitHub Feed guide](../guides/github-feed.md).
+You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits). If GitHub shows **404**, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step. The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Numbers that live in a spreadsheet
 
@@ -401,7 +405,7 @@ Unchanged, unused items are removed. Items you changed and Themes in use stay, n
 
 ## My Starter Kits
 
-**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then under **Developer → Starter Kits** for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number; **My Starter Kits** under the **Made by us** tab of the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, **Developer → Test** checks a draft or a file for mistakes and shows what it brings, without changing anything, and lets you try a draft in your Nordwind Workspace. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
+**My Starter Kits** is off unless whoever runs the Installation switches it on ([Installation settings](29-installation-settings.md#my-starter-kits)). It is then under **Developer → Starter Kits** for Owners, Admins and Members (not Guests or the demo), listing your **Starter Kit Drafts** with their number; **My Starter Kits** under the **Made by us** view of the Starter Kits page leads there. With [Developer tools](02-getting-started.md) switched on, **Developer → Test** checks a draft or a file for mistakes and shows what it brings, without changing anything, and lets you try a draft in your Nordwind Workspace. Only you see your drafts, not even an Owner. A new one says **Draft** until it is published. As a Guest you do not see them; they are back when you are a Member again.
 
 Each row shows its name, version and [where it stands](#publish), and one main button: **Continue**, **Update** (once a version is published) or **Finish publishing** (while the Marketplace waits for you). **More** (⋯) holds the rest, and **Create a Starter Kit** and **Import** are at the top. Open a draft from its row (**Workspace → Starter Kits → draft name**). **Delete** removes a draft for good and changes nothing else. Your drafts are deleted if you are removed from the Workspace.
 

@@ -44,6 +44,10 @@ export type PackSetupInput = {
   metrics: string[];
   /** Who submits the Metrics whose entry names no Position for that. */
   submitters?: string[];
+  /** Entry keys a system sends: `submitters` above does not apply to them. */
+  fromSystem?: string[];
+  /** The person setting up types those `fromSystem` numbers that no Position submits. Never anyone else. */
+  typesThem?: boolean;
   /** The person setting up chooses to be asked also for the numbers the Pack says another system sends or are set as
    * a target, where they would submit them. Without it nobody is asked for those, and nobody else is either way. */
   askElsewhere?: boolean;
@@ -411,7 +415,7 @@ function guidedMetric(m: PlannedMetric): PlannedMetric {
 
 /** The Metrics to make: those outside every Repeat, then line by line; in each part what takes values before what is
  * computed from it. `beside` submit an entry that names no Position for that; `ask` says who is asked. */
-function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkflow[], beside: string[], ask: Asked, to: AddingTo | null, guided: boolean): { metrics: PlannedMetric[]; made: Made } {
+function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkflow[], beside: string[], ask: Asked, to: AddingTo | null, guided: boolean, sent: ReadonlySet<string> = new Set(), typing: string[] = []): { metrics: PlannedMetric[]; made: Made } {
   const metrics: PlannedMetric[] = [];
   const byPlace = new Map<string, PlannedMetric>();
   const perOf = (key: string) => f.places.metrics.get(key)?.per;
@@ -434,7 +438,7 @@ function plannedMetrics(f: Filling, entries: EntryRow[], workflows: PlannedWorkf
       const name = suffixed(entry.name, line);
       if ([...name].length > 120) f.problems.push(`“${name}” is longer than a Metric's name may be, 120 characters: shorten the line's name.`);
       const plain = !isComputed(entry);
-      const { submitters, elsewhere, left } = plain ? ask(entry.pack_key, place?.submitters ? holders(f, place.submitters, line) : beside) : { submitters: [], elsewhere: null, left: [] };
+      const { submitters, elsewhere, left } = plain ? ask(entry.pack_key, place?.submitters ? holders(f, place.submitters, line) : sent.has(entry.pack_key) ? typing : beside) : { submitters: [], elsewhere: null, left: [] };
       // Nobody stands in for a number nobody types: a Stand-in would be asked for it.
       let standIn = plain && !elsewhere ? holders(f, place?.standIn, line)[0] ?? null : null;
       if (standIn && submitters.includes(standIn)) {
@@ -588,7 +592,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
   const { workflows, sends } = plannedWorkflows(filling, flows);
   const most = guided ? MAX_PROVIDERS : MAX_SUBMITTERS;
   const beside = strings(input.submitters, most);
-  const { metrics, made } = plannedMetrics(filling, entries, workflows, beside, asking(actor, p, input, guided), to, guided);
+  const { metrics, made } = plannedMetrics(filling, entries, workflows, beside, asking(actor, p, input, guided), to, guided, new Set(guided && Array.isArray(input.fromSystem) ? input.fromSystem.map(String) : []), guided && input.typesThem === true ? [actor.personId] : []);
   const { dashboards, offered } = plannedDashboards(filling, boards, made);
   connectSends(filling, sends, dashboards);
   // Adding a line: one computed from a Metric that is not there to compute from is a problem said already, so its

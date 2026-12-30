@@ -124,7 +124,7 @@ describe("choosing providers and who approves", () => {
     expect(text()).toContain("People can also type values for Revenue.");
     expect(save).not.toHaveBeenCalled();
     await press("Save");
-    expect(save).toHaveBeenCalledWith([{ who: "me" }]);
+    expect(save).toHaveBeenCalledWith([{ who: "me" }], [1]);
     expect(text()).toContain("Nothing was sent just now.");
   });
 

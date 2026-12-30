@@ -531,6 +531,8 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | `ZIFFR_LIMIT_ASSISTANT_INVITATIONS_PER_PERSON_PER_DAY` | Invitations by spoken yes per person per day | `5` | The invitations one person's assistants may make in 24 hours after a spoken yes, over all connections. 1 to 5; empty: 5. |
 | `ZIFFR_LIMIT_ASSISTANT_SHARES_PER_PERSON_PER_DAY` | Shares by spoken yes per person per day | `20` | The Shares one person's assistants may give in 24 hours after a spoken yes. 1 to 20; empty: 20. |
 | `ZIFFR_LIMIT_ASSISTANT_NEW_ADDRESSES_PER_PERSON_PER_DAY` | New outside addresses by spoken yes per person per day | `5` | The new outside addresses one person's assistants may reach in 24 hours after a spoken yes, all ways together. 1 to 5; empty: 5. |
+| `ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_HOUR` | Workspaces created by programs per person per hour | `10` | The Workspaces one person's Access Keys may create through the API in any hour, all keys together. Creating in the app or through an assistant does not count. 1 to 1,000; empty: 10. |
+| `ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_DAY` | Workspaces created by programs per person per day | `30` | The same, in any 24 hours. 1 to 10,000; empty: 30. |
 
 **How long logs are kept**
 

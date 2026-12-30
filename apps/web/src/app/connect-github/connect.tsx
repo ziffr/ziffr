@@ -5,7 +5,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import type { GithubConnectState } from "@ziffr/core/github-connect";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -17,6 +17,11 @@ import { connect, makeNumbers, prepare, useBranch as saveBranch } from "./action
 const TAP = "max-sm:min-h-11";
 const BIG = "h-auto min-h-11 whitespace-normal py-3 text-base";
 const QUIET = "inline-flex min-h-11 items-center self-start text-sm underline";
+
+/** Whether Ziffr runs as the installed app. A window it opens stays inside the app, with cookies of its own, so GitHub
+ * there is not signed in and shows a private repository as 404. iOS says so in its own property. */
+const installed = () => window.matchMedia("(display-mode: standalone)").matches || !!(navigator as Navigator & { standalone?: boolean }).standalone;
+const unchanging = () => () => {};
 
 function Step({ done, children }: { done: boolean; children: React.ReactNode }) {
   return (
@@ -37,6 +42,7 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
   const [choosing, setChoosing] = useState(false);
   const [ticked, setTicked] = useState<string[]>([]);
   const { repository, links, ran, arrived, tiles, room } = state;
+  const inApp = useSyncExternalStore(unchanging, installed, () => false);
   const full = !!room && room.left !== null && ticked.length >= room.left;
   const waiting = !!links && !arrived;
 
@@ -55,14 +61,18 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
       after?.(failed ? null : r);
     });
 
-  // The tab is opened by the press itself, before the answer is there: a browser blocks one opened later.
+  // The tab is opened by the press itself, before the answer is there: a browser blocks one opened later. The installed
+  // app opens none: the next screen has a link, which the device's own browser opens.
   const add = (useCurrent: boolean) => {
-    const tab = window.open("", "_blank");
+    const own = installed();
+    const tab = own ? null : window.open("", "_blank");
     if (tab) tab.opener = null;
     run(() => connect(workspaceId, address, useCurrent), (r) => {
       const url = r && typeof r === "object" && "open" in r ? r.open : null;
       if (typeof url === "string") tab?.location.replace(url);
       else tab?.close();
+      // Also leaves "?new=1", which would keep the question up instead of the link.
+      if (own && r !== null) router.replace("/connect-github");
     });
   };
 
@@ -87,8 +97,8 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
               <Input value={address} onChange={(e) => setAddress(e.target.value)} placeholder="https://github.com/you/webshop" className={`text-base text-foreground ${TAP}`} required maxLength={300} inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} />
             </label>
             {problem}
-            <Button type="submit" className={BIG} disabled={busy}>{busy ? "Getting your file ready…" : "1 · Add the file on GitHub"}</Button>
-            <p className="text-sm text-muted-foreground">GitHub opens with the file already written. Come back here afterwards.</p>
+            <Button type="submit" className={BIG} disabled={busy}>{busy ? "Getting your file ready…" : inApp ? "Get your file ready" : "1 · Add the file on GitHub"}</Button>
+            <p className="text-sm text-muted-foreground">{inApp ? "Next, you press a link to open GitHub." : "GitHub opens with the file already written. Come back here afterwards."}</p>
             {error && <Button type="button" variant="outline" className={BIG} disabled={busy} onClick={() => add(true)}>Use the Workspace I am in instead</Button>}
           </form>
         </CardContent>
@@ -120,6 +130,7 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
               {!ran && !arrived && (
                 <>
                   <a href={links.add} target="_blank" rel="noreferrer" onClick={() => run(() => saveBranch(workspaceId, "main"))} className={buttonVariants({ className: BIG })}>1 · Add the file on GitHub</a>
+                  <p className="text-sm text-muted-foreground">If GitHub shows “404”, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step.</p>
                   <p className="text-sm">On GitHub, press the green button <strong>2 · Commit changes…</strong> at the top right. GitHub asks once more: press <strong>Commit changes</strong>. There is nothing to type or change.</p>
                   <a href={links.addOnMaster} target="_blank" rel="noreferrer" onClick={() => run(() => saveBranch(workspaceId, "master"))} className={QUIET}>My branch is called master</a>
                 </>

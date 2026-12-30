@@ -44,19 +44,30 @@ export function setupCodeHash(typed: string): string {
 }
 
 // The proven address and sign-in of a person: profiles keep an address only when a way of signing in proved it.
-async function personOf(personId: string) {
-  const { data } = await db().from("profiles").select("id, name, email, auth_user_id").eq("id", String(personId).slice(0, 64)).maybeSingle();
+async function personOf(personId: string, strict = false) {
+  const { data, error } = await db().from("profiles").select("id, name, email, auth_user_id").eq("id", String(personId).slice(0, 64)).maybeSingle();
+  if (strict && error) throw new Error("The account could not be read.");
   return data as { id: string; name: string; email: string | null; auth_user_id: string | null } | null;
 }
 
 /** Whether the person is an Installation Admin: added on the page, or signed in with an address the server names. */
 export async function isInstallationAdmin(actor: InstallationActor): Promise<boolean> {
+  return readInstallationAdmin(actor, false);
+}
+
+/** The same question where "no" lets something irreversible go on: a failed read throws instead of answering no. */
+export async function isInstallationAdminOrThrow(actor: InstallationActor): Promise<boolean> {
+  return readInstallationAdmin(actor, true);
+}
+
+async function readInstallationAdmin(actor: InstallationActor, strict: boolean): Promise<boolean> {
   if (!actor?.personId) return false;
-  const { data } = await db().from("installation_admins").select("person_id").eq("person_id", String(actor.personId).slice(0, 64)).maybeSingle();
+  const { data, error } = await db().from("installation_admins").select("person_id").eq("person_id", String(actor.personId).slice(0, 64)).maybeSingle();
+  if (strict && error) throw new Error("The Installation Admins could not be read.");
   if (data) return true;
   const named = serverAdminAddresses();
   if (!named.length) return false;
-  const person = await personOf(actor.personId);
+  const person = await personOf(actor.personId, strict);
   // Only someone who signed in: a Contact or a made-up demo person may carry an address but has no sign-in.
   return Boolean(person?.auth_user_id && person.email && named.includes(person.email.toLowerCase()));
 }
