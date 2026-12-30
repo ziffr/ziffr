@@ -13,7 +13,10 @@ import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
 import { ZIFFR_VERSION } from "./ziffr-version";
-import { visibleMetricIds } from "./access";
+import { visibleDashboards, visibleMetricIds } from "./access";
+import { gatherLive, type LiveChoice, type LiveGathered } from "./pack-export-live";
+import { offeredPositionNames, placePositions, whoLines, type ExportPosition, type WhoDoesWhat, type WhoPicked } from "./pack-export-who";
+import { checkNames, checkWords, type NameDecisions, type NameHit } from "./pack-export-names";
 import { tagSight } from "./tag-sight";
 import { normaliseTagName, tagKey, tagNameProblem, TAGS_PER_ENTRY } from "./tag-names";
 import { getMetrics } from "./workspace-data";
@@ -52,7 +55,7 @@ export type ExportOption = { id: number; name: string; detail: string; /** True 
 export type ExportOptions = Record<ExportKind, ExportOption[]> & { /** Hierarchies, listed only where the person may use them; their ids are text. */ hierarchies: { id: string; name: string; detail: string }[] };
 /** A kind of thing picked by its number. */
 export type ExportKind = keyof ExportKinds;
-type ExportKinds = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[] };
+type ExportKinds = { metrics: ExportOption[]; catalog: ExportOption[]; dashboards: ExportOption[]; decks: ExportOption[]; workflows: ExportOption[]; designs: ExportOption[]; themes: ExportOption[]; /** Saved App Looks, by their number. */ looks: ExportOption[]; /** Dashboards the person may change (spec 0058). */ liveDashboards: ExportOption[]; /** Their own decks. */ liveDecks: ExportOption[]; /** The Workspace's Workflows. */ liveWorkflows: ExportOption[] };
 /** What the person picked, by kind, as ids. */
 export type ExportChoice = Partial<Record<ExportKind, number[]>> & { /** Hierarchies, by id. */ hierarchies?: string[] };
 /** The logo the person chose for the Pack (spec 0039): the logo of one of the Workspace's Themes, or a picture they
@@ -156,14 +159,19 @@ export async function seenMetrics(actor: Actor): Promise<Map<number, Metric>> {
 export async function exportOptions(actor: Actor): Promise<ExportOptions> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
-  const [metrics, cat, tpl, des, thm, lks] = await Promise.all([
+  const [metrics, cat, tpl, des, thm, lks, boards, ownDecks, flows] = await Promise.all([
     seenMetrics(actor),
     db().from("catalog_metrics").select("id, name, category").eq("workspace_id", ws).order("name"),
     db().from("team_templates").select("id, kind, name, body").eq("workspace_id", ws).in("kind", ["dashboard", "deck", "workflow"]).order("name"),
     db().from("view_designs").select("id, name").eq("workspace_id", ws).order("name"),
     db().from("themes").select("id, name, slides").eq("workspace_id", ws).order("name"),
     db().from("app_looks").select("num, name").eq("workspace_id", ws).order("name"),
+    visibleDashboards(ws, actor.personId),
+    db().from("decks").select("id, name").eq("workspace_id", ws).eq("owner_id", actor.personId).is("archived_at", null).order("name"),
+    db().from("workflows").select("id, name").eq("workspace_id", ws).order("name"),
   ]);
+  // Only what the person may turn into a template: a dashboard they may change, their own decks, the Workspace's Workflows.
+  const editable = boards.filter((d) => !d.archived_at && (d.role === "owner" || d.role === "editor") && (d as { kind?: string }).kind !== "story");
   const opt = (rows: { id: unknown; name: unknown }[] | null, detail: (r: Record<string, unknown>) => string = () => "") => (rows ?? []).map((r) => ({ id: Number(r.id), name: String(r.name), detail: detail(r as Record<string, unknown>) }));
   // A template made from an Offered Metric is listed only while its Offers still reach beyond the members.
   const safeTpl = await packSafeTemplates(actor, tpl.data ?? []);
@@ -173,6 +181,7 @@ export async function exportOptions(actor: Actor): Promise<ExportOptions> {
     catalog: opt(cat.data, (r) => String(r.category)),
     dashboards: opt(of("dashboard")), decks: opt(of("deck")), workflows: opt(of("workflow")),
     designs: opt(des.data),
+    liveDashboards: opt(editable.map((d) => ({ id: d.id, name: d.name }))), liveDecks: opt(ownDecks.data), liveWorkflows: opt(flows.data),
     // Only a flag per Theme goes with the page: the picture comes through `themeLogoForExport` when one is picked.
     looks: (lks.data ?? []).map((r) => ({ id: Number(r.num), name: String(r.name), detail: "" })),
     hierarchies: (await exportHierarchyOptions(actor)).map((h) => ({ id: h.id, name: h.name, detail: `${h.items} Item${h.items === 1 ? "" : "s"}` })),
@@ -195,7 +204,7 @@ export async function themeLogoForExport(actor: Actor, themeId: number): Promise
  * `guide` is what they wrote under "Describe your Pack", `comesFrom` where each number comes from, by what was
  * picked (a number it does not name is typed by a person; without it the file says nothing of numbers), and `setUp`
  * what they wrote under "Set-up questions". */
-export type ExportOptionsChosen = { /** False leaves Totals over a Repeat out, where the rest of the kit cannot hold a Repeat. */ repeats?: boolean; tags?: boolean; guide?: PackGuideText; comesFrom?: ComesFromChoice; setUp?: PackSetUpChoice };
+export type ExportOptionsChosen = { /** False leaves Totals over a Repeat out, where the rest of the kit cannot hold a Repeat. */ repeats?: boolean; tags?: boolean; guide?: PackGuideText; comesFrom?: ComesFromChoice; setUp?: PackSetUpChoice; /** "Who does what": a Position name per line. */ positions?: ExportPosition[]; /** What the person decided about the name check. */ names?: NameDecisions };
 
 // A manifest that passes, so that the checks which need the whole file are reached before the person's own is complete.
 const CHECKED_AS: ExportManifest = { id: "check/set-up", name: "Check", version: "1.0.0", summary: "Check", author: "Check", license: "CC-BY-4.0" };
@@ -213,6 +222,17 @@ export async function checkExportSetUp(actor: Actor, choice: ExportChoice, setUp
  * questions make it ziffr.pack/3; without any of them it stays ziffr.pack/1.
  * Checked as any Pack before it is given out. */
 export async function exportPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<ExportResult> {
+  const { result, hits } = await built(actor, manifest, choice, chosen);
+  if (hits.length) throw new Error(`The Starter Kit cannot be downloaded yet: it names ${[...new Set(hits.flatMap((h) => h.words))].slice(0, 10).map((w) => `“${w}”`).join(", ")}. Change the text, or confirm that the word is not about a person.`);
+  return result();
+}
+
+/** The file as `exportPack` would hand it out, and what the name check finds in it. */
+export async function builtPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<ExportResult> {
+  return (await built(actor, manifest, choice, chosen)).result();
+}
+
+async function built(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen): Promise<{ hits: NameHit[]; result: () => ExportResult }> {
   assertMayExport(actor);
   const { guide, problems } = guideFromText(chosen?.guide);
   if (problems.length) {
@@ -232,10 +252,14 @@ export async function exportPack(actor: Actor, manifest: ExportManifest, choice:
     ...(!asked.used && asked.pack.format === PACK_FORMAT && (guide || said) ? { format: PACK_FORMAT_2 } : {}),
     ...(guide ? { guide } : {}),
   };
-  const text = `${JSON.stringify(pack, null, 2)}\n`;
-  const res = checkPack(text);
-  if (!res.ok) throw new Error(`The Starter Kit cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
-  return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
+  const hits = checkNames(pack, await checkWords(actor.workspaceId), chosen?.names);
+  const result = () => {
+    const text = `${JSON.stringify(pack, null, 2)}\n`;
+    const res = checkPack(text);
+    if (!res.ok) throw new Error(`The Starter Kit cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+    return { text, fileName: `${pack.id.split("/").pop() || "pack"}.pack.json`, leftOut };
+  };
+  return { hits, result };
 }
 
 /** Totals over a Repeat that a kit brought (spec 0058): which entry is made once per line, from the places kept with
@@ -329,11 +353,23 @@ const formatOf = (ask: unknown, note: unknown) => (ask ? "ziffr.metric/5" : note
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
  * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
-export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string> }> {
+export async function gatherPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}, from: PackGatherFrom = {}): Promise<{ pack: Pack; leftOut: ExportResult["leftOut"]; picked: Map<string, string>; sources: Map<string, string>; who: WhoPicked }> {
   assertMayExport(actor);
   const ws = actor.workspaceId;
-  const ids = (k: ExportKind) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
   const leftOut: ExportResult["leftOut"] = [];
+  const seen = await seenMetrics(actor);
+  // Live things picked (spec 0058) become templates in memory, and the Metrics they show come along. A Pack Draft brings
+  // its own rows.
+  const live = from.templates ? null : await gatherLive(actor, choice ?? {}, seen);
+  leftOut.push(...(live?.leftOut ?? []));
+  const liveRows = (kind: string) => (live?.rows ?? []).filter((r) => r.kind === kind).map((r) => r.id);
+  const asPicked = (k: ExportKind) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
+  const ids = (k: ExportKind) => {
+    if (k === "metrics") return [...new Set([...asPicked(k), ...(live?.metricIds ?? [])])];
+    const added = k === "dashboards" ? liveRows("dashboard") : k === "decks" ? liveRows("deck") : k === "workflows" ? liveRows("workflow") : [];
+    // Only live rows have ids below zero: a browser cannot name one.
+    return [...asPicked(k).filter((id) => id > 0 || Boolean(from.templates)), ...added];
+  };
   const used = new Set<string>(from.taken);
   const sources = new Map<string, string>();
   /** The Pack's own things of one kind, by the Workspace id they were taken from. */
@@ -351,7 +387,6 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const { data } = await db().from(table).select(cols).eq("workspace_id", ws).in("id", idList).order("id");
     return (data ?? []) as unknown as Row[];
   };
-  const seen = await seenMetrics(actor);
   const installs = new Map(((await db().from("pack_installs").select("id, manifest").eq("workspace_id", ws)).data ?? []).map((r) => [Number(r.id), (r.manifest ?? {}) as { name?: string; places?: unknown }]));
 
   // The Pack's one logo: a Theme's of this Workspace or an uploaded picture, held to the checks every logo meets.
@@ -450,7 +485,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 
-  const tpl: Row[] = from.templates ?? (await packSafeTemplates(actor, await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")], "id, kind, name, description, slots, body, pack_key")));
+  const tpl: Row[] = from.templates ?? [...(await packSafeTemplates(actor, await rows("team_templates", [...ids("dashboards"), ...ids("decks"), ...ids("workflows")].filter((id) => id > 0), "id, kind, name, description, slots, body, pack_key"))), ...(live?.rows ?? [])];
   const dashboards: Pack["contents"]["dashboards"] = [];
   const decks: Pack["contents"]["decks"] = [];
   const workflows: Pack["contents"]["workflows"] = [];
@@ -510,8 +545,80 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
   if (pack.repeats) pack.format = PACK_FORMAT_2;
+  const who = whoPicked(pack, picked, sources, seen, live);
+  if (live) linkLive(pack, who, sources);
+  if (live && chosen.positions?.length) await placePositions(ws, actor.personId, pack, who, new Map([...[...picked].map(([key, ref]) => [ref, key] as const), ...[...sources].map(([key, ref]) => [ref, key] as const)]), chosen.positions, leftOut);
   holdToContent(pack);
-  return { pack, leftOut, picked, sources };
+  return { pack, leftOut, picked, sources, who };
+}
+
+/** A Snapshot step of a live Workflow names the dashboard of the same file it sends; that, and a Tell step, need the
+ * second format of a Workflow Template and of the Pack. */
+function linkLive(pack: Pack, who: WhoPicked, sources: ReadonlyMap<string, string>) {
+  const keyOf = new Map([...sources].map(([key, ref]) => [ref, key]));
+  for (const x of pack.contents.workflows ?? []) {
+    const flow = who.workflows.find((w) => w.ref === sources.get(x.key));
+    for (const { at, step } of flow?.steps ?? []) {
+      const file = x.template.steps[at] as { type?: string; dashboard?: string } | undefined;
+      if (step.type !== "send_snapshot" || file?.type !== "send_snapshot") continue;
+      const key = keyOf.get(`dashboard:-${step.dashboardId}`);
+      if (!key) continue;
+      file.dashboard = key;
+      x.template.format = "ziffr.workflow-template/2";
+    }
+    if (x.template.steps.some((s) => s.type === "tell")) x.template.format = "ziffr.workflow-template/2";
+  }
+  if ((pack.contents.workflows ?? []).some((x) => x.template.format === "ziffr.workflow-template/2")) pack.format = PACK_FORMAT_2;
+}
+
+/** What of the file has places for people: its Metrics, and the live dashboards and Workflows in it. */
+function whoPicked(pack: Pack, picked: ReadonlyMap<string, string>, sources: ReadonlyMap<string, string>, seen: ReadonlyMap<number, Metric>, live: LiveGathered | null): WhoPicked {
+  const metrics = new Map<string, Metric>();
+  for (const ref of picked.values()) {
+    const m = ref.startsWith("metric:") ? seen.get(Number(ref.slice(7))) : undefined;
+    if (m) metrics.set(ref, m);
+  }
+  const rows = new Map((live?.rows ?? []).map((r) => [`${r.kind}:${r.id}`, r]));
+  const inFile = new Set([...(pack.contents.dashboards ?? []), ...(pack.contents.workflows ?? [])].map((x) => x.key));
+  const refs = [...sources].filter(([key]) => inFile.has(key)).flatMap(([, ref]) => (rows.has(ref) ? [ref] : []));
+  return {
+    metrics,
+    dashboards: refs.filter((r) => r.startsWith("dashboard:")).map((ref) => ({ ref, id: -rows.get(ref)!.id, name: rows.get(ref)!.name })),
+    workflows: refs.filter((r) => r.startsWith("workflow:")).map((ref) => ({ ref, name: rows.get(ref)!.name, steps: live!.steps.get(-rows.get(ref)!.id) ?? [] })),
+  };
+}
+
+/** What the dialog shows before the download: "Who does what" for this pick, with the Position names of the Packs it
+ * came from. Nothing is written. */
+export async function exportWho(actor: Actor, choice: ExportChoice): Promise<WhoDoesWhat> {
+  const { who } = await gatherPack(actor, CHECKED_AS, choice);
+  const installs = await installsOf(actor.workspaceId, [...who.metrics.values()].map((m) => m.id));
+  return { lines: await whoLines(actor.workspaceId, actor.personId, who), offered: await offeredPositionNames(actor.workspaceId, installs) };
+}
+
+/** The installed Packs these Metrics came from: by the entry they were made from, and by the record of a Set up. */
+async function installsOf(ws: string, metricIds: number[]): Promise<number[]> {
+  if (!metricIds.length) return [];
+  const [made, items] = await Promise.all([
+    db().from("metrics").select("from_catalog_id").eq("workspace_id", ws).in("id", metricIds),
+    db().from("pack_setup_items").select("setup_id").eq("workspace_id", ws).eq("kind", "metric").in("object_id", metricIds),
+  ]);
+  if (made.error) throw made.error;
+  if (items.error) throw items.error;
+  const entries = (made.data ?? []).flatMap((r) => (r.from_catalog_id ? [Number(r.from_catalog_id)] : []));
+  const setups = (items.data ?? []).map((r) => Number(r.setup_id));
+  const [fromEntries, fromSetups] = await Promise.all([
+    db().from("catalog_metrics").select("pack_install_id").eq("workspace_id", ws).in("id", entries),
+    db().from("pack_setups").select("install_id").eq("workspace_id", ws).in("id", setups),
+  ]);
+  if (fromEntries.error) throw fromEntries.error;
+  if (fromSetups.error) throw fromSetups.error;
+  return [...new Set([...(fromEntries.data ?? []).map((r) => r.pack_install_id), ...(fromSetups.data ?? []).map((r) => r.install_id)].flatMap((id) => (id ? [Number(id)] : [])))];
+}
+
+/** The name check for this pick as it would be written now, for the dialog; nothing is written. */
+export async function checkExportNames(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<NameHit[]> {
+  return (await built(actor, manifest, choice, chosen)).hits;
 }
 
 /** The picked saved App Looks as a Pack holds them: only looks of the actor's Workspace, by number, at most the cap. */

@@ -504,12 +504,17 @@ Make a file of things from your Workspace to share or keep. Everyone but Guests 
 Anna Weber exports Northwind's sales Metrics and dashboard so the next office can use them:
 
 1. On **Starter Kits**, open **Installed** and choose **Export as Starter Kit…**.
-2. Tick Metrics, Metric Catalog entries from Starter Kits, Dashboard, Deck and Workflow Templates, View Designs and Themes.
+2. Tick Metrics, Metric Catalog entries from Starter Kits, Dashboard, Deck and Workflow Templates, View Designs and Themes. Under **Dashboards**, **Decks** and **Workflows** you can also tick the ones you use: they go in as templates, with the Metrics they show.
 3. Enter the name, an id such as `northwind/saas-metrics`, the version, summary, author and license.
 4. Choose **Next: describe it**.
-5. Fill what you like in [Describe your Starter Kit](#describe-your-starter-kit), then choose **Download Starter Kit**.
+5. Where people or Groups submit, approve, stand in, are told or have a Share on what you picked, **Who does what** comes first: see below.
+6. Fill what you like in [Describe your Starter Kit](#describe-your-starter-kit), then choose **Download Starter Kit**.
 
-The file holds descriptions and layouts, never a value or a person, and only Metrics you see.
+The file holds descriptions and layouts, never a value or a person, and only Metrics you see. You can pick a dashboard you may change, your own decks and the Workspace's Workflows. Shares are offered only for what you own; a Checklist item kept to a Group stays out.
+
+**Who does what.** Each line shows one person or Group, or several who hold the same places, and what those places are, such as "submits Revenue; approves Weekly close". Type a Position name, such as *Finance lead*, or leave it empty. The same name on two lines makes them one Position. The names you see on this screen never go into the file, and Ziffr never fills a Position name from a person's or Group's name. Position names of an installed Starter Kit you picked from are suggested.
+
+**Check the words.** Before the download, every text of the file is searched for the names, email addresses, handles and phone numbers of everyone in the Workspace (former members and Contacts too), for Group names and for the line names of a Set up. Each find is shown with where it is. Change the text for this file, or tick that the word is not about a person (a month called *May*, say). The download waits until nothing is left; your Workspace is not changed.
 
 | Goes in | Stays out (and is listed) |
 | --- | --- |

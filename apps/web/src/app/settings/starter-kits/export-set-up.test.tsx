@@ -14,11 +14,11 @@ vi.mock("@/components/fill-from-zapier", () => ({ FillFromZapier: () => null }))
 vi.mock("@/components/fill-from-n8n", () => ({ FillFromN8n: () => null }));
 // Every server action the dialog or the screens could reach.
 const actions = vi.hoisted(() => ({
-  exportAsPack: vi.fn(), tryAsPack: vi.fn(), themeLogoPreview: vi.fn(),
+  exportAsPack: vi.fn(), tryAsPack: vi.fn(), exportWhoDoesWhat: vi.fn(), exportNameCheck: vi.fn(), themeLogoPreview: vi.fn(),
   describePack: vi.fn(), checkPackDescription: vi.fn(),
   checkPackStart: vi.fn(), takePackStartStep: vi.fn(),
 }));
-vi.mock("@/app/pack-actions", () => ({ exportAsPack: actions.exportAsPack, tryAsPack: actions.tryAsPack, themeLogoPreview: actions.themeLogoPreview }));
+vi.mock("@/app/pack-actions", () => ({ exportAsPack: actions.exportAsPack, tryAsPack: actions.tryAsPack, exportWhoDoesWhat: actions.exportWhoDoesWhat, exportNameCheck: actions.exportNameCheck, themeLogoPreview: actions.themeLogoPreview }));
 vi.mock("@/app/pack-guide-actions", () => ({ describePack: actions.describePack, checkPackDescription: actions.checkPackDescription }));
 vi.mock("@/app/use-pack/actions", () => ({ checkPackStart: actions.checkPackStart, takePackStartStep: actions.takePackStartStep }));
 import { ExportPack } from "./export";
@@ -36,7 +36,7 @@ const made: PackExportTry = {
   drawing: { sample: { pack: "northwind/sales", metrics: [] }, dashboard: { name: "Sales board", slots: [], body: { widgets: [] } }, deck: null },
   assistantTexts: [],
 };
-const options = { metrics: [{ id: 1, name: "Sales", detail: "by week" }], catalog: [], dashboards: [], decks: [], workflows: [], designs: [], themes: [], looks: [], hierarchies: [] };
+const options = { metrics: [{ id: 1, name: "Sales", detail: "by week" }], catalog: [], dashboards: [], decks: [], workflows: [], designs: [], themes: [], looks: [], hierarchies: [], liveDashboards: [], liveDecks: [], liveWorkflows: [] };
 
 let host: HTMLElement; let root: Root;
 const tick = () => act(async () => { await new Promise((r) => setTimeout(r, 20)); });
@@ -69,6 +69,8 @@ async function describing() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  actions.exportWhoDoesWhat.mockResolvedValue({ lines: [], offered: [] });
+  actions.exportNameCheck.mockResolvedValue([]);
   actions.describePack.mockResolvedValue({
     contents: "", installed: [], numbers: [{ ref: "metric:1", name: "Sales", period: "week", said: null }, { ref: "metric:2", name: "Revenue", period: "year", said: null }],
     setUps: [{ installId: 3, name: "Shop", version: "1.2.0", setUp: { line: "A shop's week.", happens: ["You are asked"] } }],
@@ -178,5 +180,23 @@ describe("Try it", () => {
     expect(headings()).toEqual(["There are no questions to try"]);
     await press("Back to the export");
     expect(headings()).toEqual([]);
+  });
+});
+
+describe("who does what and the name check", () => {
+  it("asks a Position name for each line and downloads only once no text names a person", async () => {
+    actions.exportWhoDoesWhat.mockResolvedValue({ lines: [{ id: "abc", holders: ["Anna Berger"], places: ["submits Sales"] }], offered: ["Sales lead"] });
+    actions.checkPackDescription.mockResolvedValue({ guide: [], numbers: [], setUp: [] });
+    actions.exportNameCheck.mockResolvedValue([{ path: "[\"summary\"]", where: "Summary", text: "Ask Anna", words: ["Anna"] }]);
+    await describing();
+    expect(text()).toContain("Anna Berger");
+    expect(control(/Position name/).value).toBe("");
+    await type(control(/Position name/), "Sales lead");
+    await press(/Next: describe it/);
+    await press(/Download Starter Kit/);
+    expect(text()).toContain("Check the words");
+    expect(text()).toContain("Ask Anna");
+    expect(actions.exportAsPack).not.toHaveBeenCalled();
+    expect(actions.exportNameCheck.mock.calls[0][3].positions).toEqual([{ line: "abc", name: "Sales lead" }]);
   });
 });

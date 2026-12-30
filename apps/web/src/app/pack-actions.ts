@@ -14,7 +14,7 @@ import { comparePackDraftUpload, downloadPackDraft, replacePackDraftFromUpload, 
 import { findPacks, installFromMarketplace, installLookedAtFromMarketplace, installMarketplaceSolution, kitComments, readMarketplaceUpdate, updateFromMarketplace, type MarketplaceFilters } from "@ziffr/core/marketplace";
 import { marketplaceDrawings } from "@ziffr/core/marketplace-drawings";
 import { dashboardPackOffer } from "@ziffr/core/dashboard-pack-offer";
-import { exportPack, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
+import { checkExportNames, exportPack, exportWho, themeLogoForExport, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "@ziffr/core/pack-export";
 import { tryExportedPack } from "@ziffr/core/pack-export-try";
 import { installIncludedPack, readIncludedPack, readIncludedUpdate, updateIncludedPack } from "@ziffr/core/included-packs";
 import { readPackUpdate, readUninstall, takeNewVersion, uninstallPack, updatePackFile } from "@ziffr/core/pack-updates";
@@ -92,9 +92,9 @@ export async function installPack(text: string, confirmed: { unsigned: boolean; 
   });
 }
 
-type Described = Pick<ExportOptionsChosen, "guide" | "comesFrom" | "setUp">;
+type Described = Pick<ExportOptionsChosen, "guide" | "comesFrom" | "setUp" | "positions" | "names">;
 /** What the browser sent of "Describe your Pack"; the set-up questions only while the guided set-up is switched on. */
-const chosen = (withTags: boolean, described: Described): ExportOptionsChosen => ({ tags: withTags !== false, guide: described?.guide, comesFrom: described?.comesFrom, setUp: described?.setUp });
+const chosen = (withTags: boolean, described: Described): ExportOptionsChosen => ({ tags: withTags !== false, guide: described?.guide, comesFrom: described?.comesFrom, setUp: described?.setUp, positions: described?.positions, names: described?.names });
 
 /** A Pack of what the viewer picked in their Workspace, as its file's text, and what had to stay out. */
 export async function exportAsPack(manifest: ExportManifest, choice: ExportChoice, withTags = true, described: Described = {}) {
@@ -104,6 +104,16 @@ export async function exportAsPack(manifest: ExportManifest, choice: ExportChoic
 /** What the guided set-up would read of that file, for "Try it"; nothing is written. */
 export async function tryAsPack(manifest: ExportManifest, choice: ExportChoice, withTags = true, described: Described = {}) {
   return attempt(async () => tryExportedPack(await currentActor(), manifest, choice, chosen(withTags, described)));
+}
+
+/** "Who does what" for this pick (spec 0058): who holds which place, to name Positions; nothing is written. */
+export async function exportWhoDoesWhat(choice: ExportChoice) {
+  return attempt(async () => exportWho(await currentActor(), choice));
+}
+
+/** The names, addresses and Group names the file would still carry, with where; nothing is written. */
+export async function exportNameCheck(manifest: ExportManifest, choice: ExportChoice, withTags = true, described: Described = {}) {
+  return attempt(async () => checkExportNames(await currentActor(), manifest, choice, chosen(withTags, described)));
 }
 
 /** The logo of one of the viewer's Themes, as the Export dialog previews it. */

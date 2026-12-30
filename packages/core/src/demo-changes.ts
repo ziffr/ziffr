@@ -210,6 +210,8 @@ const OUTSIDE: readonly string[] = [
   "installation-feedback-actions:rejectFeedbackAction",
   "oauth/authorize/actions:answerConsent",
   "pack-actions:tryAsPack",
+  "pack-actions:exportWhoDoesWhat",
+  "pack-actions:exportNameCheck",
   "settings-actions:setAppearance",
   "settings-actions:setAppLookChoice",
   "try/n8n/actions:makeN8nKey",

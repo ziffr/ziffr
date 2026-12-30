@@ -9,13 +9,16 @@ import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { exportAsPack, tryAsPack } from "@/app/pack-actions";
+import { exportAsPack, exportNameCheck, exportWhoDoesWhat, tryAsPack } from "@/app/pack-actions";
 import { checkPackDescription, describePack } from "@/app/pack-guide-actions";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
 import { DescribeStep, useDescription } from "./describe";
 import { PackLogoField, type LogoChoice } from "./logo-field";
 import { PackTagsField } from "./tags-field";
 import { TryIt } from "./try-it";
+import { NamesStep, WhoStep } from "./who-and-names";
+import type { WhoDoesWhat } from "@ziffr/core/pack-export-who";
+import type { NameHit } from "@ziffr/core/pack-export-names";
 import { PACK_LICENSES } from "@ziffr/core/pack";
 import type { ExportChoice, ExportKind, ExportOptions } from "@ziffr/core/pack-export";
 import type { PackExportTry } from "@ziffr/core/pack-export-try";
@@ -23,7 +26,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
 
-const GROUPS: [ExportKind, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Starter Kits"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"], ["looks", "App Looks"]];
+const GROUPS: [ExportKind, string][] = [["metrics", "Metrics, as Metric Catalog entries"], ["catalog", "Metric Catalog entries from Starter Kits"], ["dashboards", "Dashboard Templates"], ["decks", "Deck Templates"], ["workflows", "Workflow Templates"], ["designs", "View Designs"], ["themes", "Themes"], ["looks", "App Looks"], ["liveDashboards", "Dashboards, with the Metrics they show"], ["liveDecks", "Decks, with the Metrics they show"], ["liveWorkflows", "Workflows"]];
 
 /** The Export as Pack button and its dialog. */
 export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }: { options: ExportOptions; defaultAuthor?: string; viewer: string; numberStyle: NumberStyle }) {
@@ -36,14 +39,22 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
   const [logo, setLogo] = useState<LogoChoice>({ none: true });
   const [pending, start] = useTransition();
   // The dialog's two steps: what goes in and the Pack's name, then "Describe your Pack".
-  const [describing, setDescribing] = useState(false);
+  const [step, setStep] = useState<"pick" | "who" | "describe" | "names">("pick");
+  // "Who does what" for the pick, and what the person typed there; the name check's hits and what was decided on them.
+  const [who, setWho] = useState<WhoDoesWhat>({ lines: [], offered: [] });
+  const [positionNames, setPositionNames] = useState<Record<string, string>>({});
+  const [hits, setHits] = useState<NameHit[]>([]);
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const [notPeople, setNotPeople] = useState<string[]>([]);
   const description = useDescription();
   const count = Object.values(picked).reduce((n, xs) => n + (xs?.length ?? 0), 0);
   const toggle = (k: ExportKind, id: number) => setPicked({ ...picked, [k]: (picked[k] ?? []).includes(id) ? picked[k]!.filter((x) => x !== id) : [...(picked[k] ?? []), id] });
   const next = () => start(async () => {
     try {
+      const found = unwrap(await exportWhoDoesWhat(picked));
       description.drafted(unwrap(await describePack(m.id, picked)));
-      setDescribing(true);
+      setWho(found);
+      setStep(found.lines.length ? "who" : "describe");
     } catch (e) {
       toast.error("The next step could not be opened", { description: shown(e) });
     }
@@ -61,7 +72,9 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
     first?.focus();
     return !above && !setUp.length;
   };
-  const file = () => [{ ...m, ...("data" in logo || "themeId" in logo ? { logo } : {}) }, picked, withTags, { guide: description.guide, comesFrom: description.comesFrom, setUp: description.setUp }] as const;
+  const file = () => [{ ...m, ...("data" in logo || "themeId" in logo ? { logo } : {}) }, picked, withTags, { guide: description.guide, comesFrom: description.comesFrom, setUp: description.setUp,
+    positions: who.lines.flatMap((l) => (positionNames[l.id]?.trim() ? [{ line: l.id, name: positionNames[l.id].trim() }] : [])),
+    names: { texts: Object.entries(texts).map(([path, text]) => ({ path, text })), notPeople } }] as const;
   const tryIt = () => start(async () => {
     try {
       if (await described()) setTried(unwrap(await tryAsPack(...file())));
@@ -71,7 +84,11 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
   });
   const make = () => start(async () => {
     try {
-      if (!(await described())) return;
+      if (step === "describe" && !(await described())) return;
+      const found = unwrap(await exportNameCheck(...file()));
+      setHits(found);
+      // Nothing is downloaded while a text still names a person or a Group.
+      if (found.length) return setStep("names");
       const res = unwrap(await exportAsPack(...file()));
       const url = URL.createObjectURL(new Blob([res.text], { type: "application/json" }));
       const a = Object.assign(document.createElement("a"), { href: url, download: res.fileName });
@@ -90,13 +107,15 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
     <section aria-labelledby="export-pack">
       <h2 id="export-pack" className="text-sm font-medium">Export as Starter Kit</h2>
       <p className="mb-2 text-sm text-muted-foreground">Make a Starter Kit of things in this Workspace to share or publish. It holds their descriptions and layouts, never a value or a person.</p>
-      <Button variant="outline" onClick={() => { setDescribing(false); setOpen(true); }}><PackagePlus aria-hidden /> Export as Starter Kit…</Button>
+      <Button variant="outline" onClick={() => { setStep("pick"); setTexts({}); setNotPeople([]); setOpen(true); }}><PackagePlus aria-hidden /> Export as Starter Kit…</Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent size="lg" className="flex flex-col">
-          <DialogTitle>{describing ? "Describe your Starter Kit" : "Export as Starter Kit"}</DialogTitle>
-          <DialogDescription>{describing ? "Say where each number comes from and, if you like, what the Starter Kit is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Starter Kit. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
-          <div key={describing ? "describe" : "pick"} className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 text-sm">
-            {describing ? <DescribeStep state={description.state} setState={description.setState} /> : <>
+          <DialogTitle>{{ pick: "Export as Starter Kit", who: "Who does what", describe: "Describe your Starter Kit", names: "Check the words" }[step]}</DialogTitle>
+          <DialogDescription>{step === "who" ? "Name a Position for each line, such as a job title, or leave it empty. The same name on two lines makes them one Position. The names of people and Groups shown here never go into the file." : step === "names" ? "These texts name a person or a Group of this Workspace. Change them for this file, or confirm the word is not about a person. What you write here changes only the file." : step === "describe" ? "Say where each number comes from and, if you like, what the Starter Kit is for and how to start. Whoever gets it reads this before installing and in Help." : "Pick what goes in and name the Starter Kit. Words you wrote in templates go in as written; words with web addresses or markup, images and drawings stay out, and so does every logo but the one you choose below, and Ziffr says so."}</DialogDescription>
+          <div key={step} className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1 text-sm">
+            {step === "who" ? <WhoStep who={who} names={positionNames} onChange={setPositionNames} />
+              : step === "names" ? <NamesStep hits={hits} texts={texts} notPeople={notPeople} onText={(path, text) => setTexts((t) => ({ ...t, [path]: text }))} onNotPeople={setNotPeople} />
+              : step === "describe" ? <DescribeStep state={description.state} setState={description.setState} /> : <>
             <div className="grid gap-3 sm:grid-cols-2">
               {field("name", "Name", "e.g. SaaS metrics")}
               {field("id", "Id: your handle and a slug", "e.g. northwind/saas-metrics")}
@@ -143,11 +162,21 @@ export function ExportPack({ options, defaultAuthor = "", viewer, numberStyle }:
             )}
           </div>
           <div className="flex flex-wrap justify-end gap-2">
-            {describing
+            {step === "describe"
               ? <>
-                  <Button variant="outline" className={TEXT_BUTTON} onClick={() => setDescribing(false)} autoFocus><ArrowLeft aria-hidden /> Back</Button>
+                  <Button variant="outline" className={TEXT_BUTTON} onClick={() => setStep(who.lines.length ? "who" : "pick")} autoFocus><ArrowLeft aria-hidden /> Back</Button>
                   <Button variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={tryIt}><Play aria-hidden /> Try it</Button>
                   <Button className={TEXT_BUTTON} disabled={pending} onClick={make}><FileDown aria-hidden /> Download Starter Kit</Button>
+                </>
+              : step === "names"
+              ? <>
+                  <Button variant="outline" className={TEXT_BUTTON} onClick={() => setStep("describe")}><ArrowLeft aria-hidden /> Back</Button>
+                  <Button className={TEXT_BUTTON} disabled={pending} onClick={make}><FileDown aria-hidden /> Check again and download</Button>
+                </>
+              : step === "who"
+              ? <>
+                  <Button variant="outline" className={TEXT_BUTTON} onClick={() => setStep("pick")}><ArrowLeft aria-hidden /> Back</Button>
+                  <Button className={TEXT_BUTTON} onClick={() => setStep("describe")}>Next: describe it <ArrowRight aria-hidden /></Button>
                 </>
               : <>
                   <Button variant="outline" className={TEXT_BUTTON} onClick={() => setOpen(false)}>Close</Button>
