@@ -13,7 +13,9 @@ workflow**. Your Ziffr address, the folder and a new key are already in the file
 3. Press **Execute workflow** once, then **Publish**.
 
 The file holds the key: keep it to yourself. Downloading again ends the earlier key, and you can cancel the key on the
-same page. A Microsoft folder needs the Microsoft OneDrive credential, which also reads the SharePoint libraries you can
+same page. A key ends a year after it was made; the page shows the day, and downloading the workflow again makes a new
+one. Owners and Admins can revoke it under Connectors, Going out, Keys, where they see whose it is and its dates, not the
+spreadsheet. A Microsoft folder needs the Microsoft OneDrive credential, which also reads the SharePoint libraries you can
 open. Signing in to Microsoft and Google is tried by hand: your IT may have to set it up or approve it once.
 
 ## Set it up by hand
@@ -31,8 +33,9 @@ The same workflows without your details: [OneDrive](spreadsheet-onedrive-feed.js
 
 Once a day it looks at one folder and hands over the spreadsheet that changed since the last look. If two changed, both
 are sent, and Ziffr holds any number they disagree on. Ziffr reads a file in memory, keeps only the values at your
-confirmed places and does not store or log the file. What it holds back is reported to whoever looks after the Source.
+confirmed places and does not store or log the file. What it holds back is reported to whoever looks after the Source, in at most 3 mails a day for each.
+On a Metric that adds values up, a period that already has a figure, also one waiting for approval, is left as it is.
 
 If a file does not get to Ziffr, the run shows as failed and the files are sent again on the next run.
-Ziffr takes at most 30 calls an hour per key and 60 per person, one delivery at a time per person and per Workspace, and files of at most 20 MB. A reverse proxy in front of your own Ziffr
+Ziffr takes at most 30 calls an hour per key and 60 per person, one delivery at a time per person and per Workspace and two at a time for the whole server, and files of at most 20 MB. A reverse proxy in front of your own Ziffr
 must allow a request of about 40 MB.

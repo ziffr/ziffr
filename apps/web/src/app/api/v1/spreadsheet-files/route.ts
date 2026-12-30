@@ -1,6 +1,6 @@
 // POST /api/v1/spreadsheet-files (GLOSSARY: Spreadsheet Source; spec 0147): an automation hands the newest file of a
-// folder over with the key of the person's Source. Outside input: the key is checked and the call counted before a byte
-// of the body is read, the body has a ceiling, and the files are read in memory and never stored or logged. Errors are
+// folder over with the key of the person's Source. Outside input: the key is checked, a place for
+// holding the delivery taken and the call counted before a byte of the body is read, the body has a ceiling, and the files are read in memory and never stored or logged. Errors are
 // a code and fixed words; the answer holds counts only, never a name or a figure.
 //
 // The path is left out of the middleware's matcher: Next would otherwise cut the body off at 10 MB for it.
@@ -23,10 +23,13 @@ const invalid = () => apiError("invalid_request", "Send `file` and `modified` as
 /** Takes up to two files and records what their confirmed places hold. */
 export const POST = async (req: Request): Promise<Response> => {
   const key = /^Bearer\s+(\S+)\s*$/i.exec(req.headers.get("authorization") ?? "")?.[1];
+  let release: (() => void) | undefined;
   try {
     const admitted = key ? await admitSpreadsheetUpload(key) : "wrong_key";
     if (admitted === "wrong_key") return apiError("unauthorized", "wrong_key", { "www-authenticate": "Bearer" });
     if (admitted === "limited") return apiError("rate_limited", "rate_limited", { "retry-after": "3600" });
+    if (admitted === "busy") return apiError("rate_limited", "busy", { "retry-after": "60" });
+    release = admitted.release;
     const type = req.headers.get("content-type") ?? "";
     if (!/^multipart\/form-data\s*;/i.test(type)) return invalid();
     const body = await readBytesLimited(req, BODY_BYTES, SLOW_MS);
@@ -52,6 +55,8 @@ export const POST = async (req: Request): Promise<Response> => {
     // The kind of error only: its words could repeat what was in a file.
     console.error("spreadsheet upload failed", e instanceof Error ? e.name : typeof e);
     return apiError("internal", "Something went wrong.");
+  } finally {
+    release?.();
   }
 };
 

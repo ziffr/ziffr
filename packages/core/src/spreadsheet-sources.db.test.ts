@@ -10,7 +10,9 @@ import {
   createSpreadsheetKey, createSpreadsheetSource, deleteSpreadsheetSource, getSpreadsheetSource, listSpreadsheetMetrics,
   listSpreadsheetSources, recordSpreadsheetValues, removeSpreadsheetPlace, renameSpreadsheetSource, revokeSpreadsheetKey,
   saveSpreadsheetName, saveSpreadsheetPlace, spreadsheetPorts, spreadsheetReadingContext,
+  listSpreadsheetKeys, revokeWorkspaceSpreadsheetKey, SPREADSHEET_MAILS_A_DAY,
 } from "./spreadsheet-sources";
+import { submitValue, submissionEffects } from "./submissions";
 import { spreadsheetWorkflow } from "./spreadsheet-workflow";
 import { workspace } from "./test/db-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
@@ -28,6 +30,13 @@ const mails: { to: string; text: string }[] = [];
 const send = (async (mail: { to: string; text: string }) => { mails.push(mail); }) as unknown as typeof sendMail;
 const ports = () => spreadsheetPorts({ send, log: () => {} });
 const me = () => t.actor(ben, "member");
+/** Asks to have a delivery admitted and gives its place straight back. */
+const admit = async (key: string) => {
+  const got = await admitSpreadsheetUpload(key);
+  if (typeof got === "string") return got;
+  got.release();
+  return "ok";
+};
 const values = async (metricId: number) => (await db().from("observations").select("period_start").eq("metric_id", metricId).order("period_start")).data!.map((r) => r.period_start as string);
 
 // Sealing is on, so that the test shows what is stored.
@@ -142,21 +151,21 @@ describe("Spreadsheet Sources", () => {
     const { secret: before } = await createSpreadsheetKey(me(), sourceId);
     // A wrong link makes nothing: the key in use stays.
     await expect(spreadsheetWorkflow(me(), sourceId, "google-drive", "https://evil.example/x", "https://ziffr.example")).rejects.toThrow("folder");
-    expect(await admitSpreadsheetUpload(before)).toBe("ok");
+    expect(await admit(before)).toBe("ok");
     await expect(spreadsheetWorkflow(t.actor(owner, "owner"), sourceId, "google-drive", link, "https://ziffr.example")).rejects.toThrow();
     const { workflow } = await spreadsheetWorkflow(me(), sourceId, "google-drive", link, "https://ziffr.example");
-    expect(await admitSpreadsheetUpload(before)).toBe("wrong_key");
+    expect(await admit(before)).toBe("wrong_key");
     const key = /Bearer (zs_[A-Za-z0-9_-]+)/.exec(workflow)![1];
-    for (let i = 0; i < SPREADSHEET_UPLOADS_AN_HOUR; i++) expect(await admitSpreadsheetUpload(key)).toBe("ok");
-    expect(await admitSpreadsheetUpload(key)).toBe("limited");
+    for (let i = 0; i < SPREADSHEET_UPLOADS_AN_HOUR; i++) expect(await admit(key)).toBe("ok");
+    expect(await admit(key)).toBe("limited");
     await revokeSpreadsheetKey(me(), sourceId);
-    expect(await admitSpreadsheetUpload(key)).toBe("wrong_key");
+    expect(await admit(key)).toBe("wrong_key");
     // The person's hour counts every key they had, so a new key does not start it again.
     const { secret: next } = await createSpreadsheetKey(me(), sourceId);
-    expect(await admitSpreadsheetUpload(next)).toBe("ok");
+    expect(await admit(next)).toBe("ok");
     const full = { spreadsheet_window_started_at: new Date().toISOString(), spreadsheet_window_calls: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON };
     await db().from("profiles").update(full).eq("id", ben);
-    expect(await admitSpreadsheetUpload(next)).toBe("limited");
+    expect(await admit(next)).toBe("limited");
     await db().from("profiles").update({ spreadsheet_window_calls: 0 }).eq("id", ben);
   }, 60_000);
 
@@ -185,6 +194,78 @@ describe("Spreadsheet Sources", () => {
       await deleteSpreadsheetSource(me(), id);
     }
   });
+
+  it("holds a place for one delivery at a time per person", async () => {
+    await db().from("profiles").update({ spreadsheet_window_calls: 0 }).eq("id", ben);
+    const { secret: key } = await createSpreadsheetKey(me(), sourceId);
+    const first = await admitSpreadsheetUpload(key);
+    expect(await admitSpreadsheetUpload(key)).toBe("busy");
+    (first as { release: () => void }).release();
+    expect(await admit(key)).toBe("ok");
+  });
+
+  it("ends a key after a year, and lets an Owner or Admin see and revoke it without seeing the Source", async () => {
+    const { secret: key } = await createSpreadsheetKey(me(), sourceId);
+    const boss = t.actor(owner, "owner");
+    const [live] = await listSpreadsheetKeys(boss);
+    expect(Object.keys(live).sort()).toEqual(["createdAt", "endsOn", "id", "lastUsedAt", "personId"]);
+    expect(live.personId).toBe(ben);
+    expect(live.endsOn).toBe(new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10));
+    await expect(listSpreadsheetKeys(me())).rejects.toThrow();
+    await expect(revokeWorkspaceSpreadsheetKey(me(), live.id)).rejects.toThrow();
+    await db().from("spreadsheet_keys").update({ expires_on: "2020-01-01" }).eq("id", live.id);
+    expect(await ports().sourceForKey(key)).toBeNull();
+    expect(await admit(key)).toBe("wrong_key");
+    expect((await listSpreadsheetSources(me())).find((x) => x.id === sourceId)).toMatchObject({ hasKey: false, keyEndsOn: "2020-01-01" });
+    expect(await listSpreadsheetKeys(boss)).toEqual([]);
+    const { secret: next } = await createSpreadsheetKey(me(), sourceId);
+    await revokeWorkspaceSpreadsheetKey(boss, (await listSpreadsheetKeys(boss))[0].id);
+    expect(await ports().sourceForKey(next)).toBeNull();
+    await expect(revokeWorkspaceSpreadsheetKey(boss, live.id.replace(/^./, live.id.startsWith("0") ? "1" : "0"))).rejects.toThrow("could not be found");
+  });
+
+  it("adds nothing up twice when two deliveries arrive at once, or when a figure appeared meanwhile", async () => {
+    const at = (value: number) => recordSpreadsheetValues(me(), sourceId, { values: [{ metricId: sums.id, period: "2026-02-01", value }] });
+    const both = await Promise.all([at(5), at(6)]);
+    expect(both.flatMap((r) => (r.ok ? r.results.map((x) => x.outcome) : [])).filter((o) => o === "adds_up")).toHaveLength(1);
+    const sum = async () => (await db().from("observations").select("value").eq("metric_id", sums.id).eq("period_start", "2026-02-01")).data!.map((r) => Number(r.value));
+    expect(await sum()).toHaveLength(1);
+    const before = await sum();
+    const token = (await db().from("tokens").select("code").eq("metric_id", sums.id).eq("submitter_id", ben).single()).data!;
+    const late = await submitValue({ source: "web_form", sender: token.code as string, workspaceId: t.id, text: "9", value: { value: 9 }, period: "2026-02-01", typed: true, onlyIfNone: true }, submissionEffects);
+    expect(late.outcome).toBe("rejected_duplicate");
+    expect(await sum()).toEqual(before);
+  });
+
+  it("does not add on top of a figure a Guest cannot see, and does not tell it", async () => {
+    await t.token(sums.id, guest);
+    await t.share(sums.id, guest);
+    const visitor = t.actor(guest, "guest");
+    const { id } = await createSpreadsheetSource(visitor, "Visitor file");
+    await saveSpreadsheetPlace(visitor, id, place(sums.id));
+    await db().from("observations").insert({ workspace_id: t.id, metric_id: sums.id, period_start: "2026-01-01", value: 4321, source: "api" });
+    await db().from("period_states").insert({ workspace_id: t.id, metric_id: sums.id, period_start: "2026-01-01", state: "approval" });
+    const sent = await recordSpreadsheetValues(visitor, id, { values: [{ metricId: sums.id, period: "2026-01-01", value: 1 }] });
+    expect(sent.ok && sent.results[0].outcome).toBe("adds_up");
+    expect(JSON.stringify(sent)).not.toMatch(/4321|already a figure|approv/i);
+    expect((await db().from("observations").select("id").eq("metric_id", sums.id).eq("period_start", "2026-01-01")).data).toHaveLength(1);
+  });
+
+  it("keeps a long list of held figures short, mails it once, and at most a few times a day", async () => {
+    const { secret: key } = await createSpreadsheetKey(me(), sourceId);
+    const p = ports();
+    await p.sourceForKey(key);
+    await db().from("spreadsheet_sources").update({ last_held: [], last_held_digest: null, mail_day: null, mails_today: 0 }).eq("id", sourceId);
+    mails.length = 0;
+    const held = (year: number, n: number) => Array.from({ length: n }, (_, i) => ({ metricId: sums.id, period: new Date(Date.UTC(year, 0, 1 + i)).toISOString().slice(0, 10), reason: "broken" as const, message: "x" }));
+    await p.report(sourceId, held(2000, 2000));
+    await p.report(sourceId, held(2000, 2000));
+    expect(mails).toHaveLength(1);
+    const kept = (await db().from("spreadsheet_sources").select("last_held").eq("id", sourceId).single()).data!.last_held as unknown[];
+    expect(kept).toHaveLength(200);
+    for (let year = 2010; year < 2016; year++) await p.report(sourceId, held(year, 2));
+    expect(mails).toHaveLength(SPREADSHEET_MAILS_A_DAY);
+  }, 60_000);
 
   it("forgets what the person may no longer submit, and ends the key of someone who left", async () => {
     const { secret: key } = await createSpreadsheetKey(me(), sourceId);

@@ -61,7 +61,7 @@ const CASES: Record<string, Case> = {
   // Spreadsheet Sources (spec 0147): the demo has none and may start none.
   "sources/spreadsheet/actions:savePlacesAction": { blocked: () => [null, [], []] },
   "sources/spreadsheet/actions:sendValuesAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1, [], []] },
-  "sources/spreadsheet/actions:readingContextAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1] },
+  "sources/spreadsheet/actions:readingContextAction": { reads: () => [1] },
   "sources/spreadsheet/actions:renameSourceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1, "Visitor"] },
   "sources/spreadsheet/actions:deleteSourceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1] },
   "sources/spreadsheet/actions:removePlaceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: (i) => [1, i.ownMetric] },
@@ -427,6 +427,7 @@ const CASES: Record<string, Case> = {
   "webhook-actions:sendTestWebhook": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "webhook-actions:resendWebhookSend": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },
   "key-actions:createKey": { blocked: () => [{ name: "Visitor key", scopes: ["metrics:read"], expiresOn: day(30) }] },
+  "key-actions:revokeSpreadsheetKeyOfWorkspace": { blocked: () => ["00000000-0000-0000-0000-000000000000"] },
   "key-actions:revokeKey": { nothing: "the demo has no Access Keys", blocked: () => [1] },
   "oauth/authorize/actions:answerConsent": { outside: "connects an assistant to one's own Workspace; refused during a demo visit" },
   "metric-about-actions:metricAboutAction": { reads: () => [1] },

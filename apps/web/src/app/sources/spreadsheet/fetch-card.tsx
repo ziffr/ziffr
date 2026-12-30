@@ -15,6 +15,8 @@ import { cancelFetchKey, downloadFetchWorkflow } from "./fetch-actions";
 
 const TAP = "max-sm:min-h-11";
 
+const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+
 const PLACES = {
   onedrive: { label: "OneDrive", account: "Microsoft", how: "In OneDrive, choose Copy link on the folder.", example: "https://1drv.ms/f/..." },
   sharepoint: { label: "SharePoint or Teams", account: "Microsoft", how: "In SharePoint or Teams, choose Copy link on the folder.", example: "https://contoso.sharepoint.com/:f:/s/..." },
@@ -22,9 +24,9 @@ const PLACES = {
 } as const;
 type Place = keyof typeof PLACES;
 
-/** The card on a Spreadsheet Source's page. `workspaceId` is the Workspace the page was drawn for, `hasKey` and
- * `lastFetchedAt` are the Source's summary, `automationUrl` is this Installation's n8n, when it has one. */
-export function FetchCard({ workspaceId, sourceId, hasKey, lastFetchedAt, automationUrl }: { workspaceId: string; sourceId: number; hasKey: boolean; lastFetchedAt: string | null; automationUrl?: string | null }) {
+/** The card on a Spreadsheet Source's page. `workspaceId` is the Workspace the page was drawn for, `hasKey`, `keyEndsOn`
+ * and `lastFetchedAt` are the Source's summary, `automationUrl` is this Installation's n8n, when it has one. */
+export function FetchCard({ workspaceId, sourceId, hasKey, keyEndsOn, lastFetchedAt, automationUrl }: { workspaceId: string; sourceId: number; hasKey: boolean; keyEndsOn: string | null; lastFetchedAt: string | null; automationUrl?: string | null }) {
   const router = useRouter();
   const [place, setPlace] = useState<Place>("onedrive");
   const [link, setLink] = useState("");
@@ -87,7 +89,9 @@ export function FetchCard({ workspaceId, sourceId, hasKey, lastFetchedAt, automa
         )}
         <div className="flex flex-col gap-2 border-t pt-4">
           <p>
-            {!hasKey ? "No key is in use." : lastFetchedAt ? `A key is in use. The last file came on ${new Date(lastFetchedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.` : "A key is in use. No file has come yet."}
+            {!hasKey
+              ? keyEndsOn ? `The key ended on ${day(keyEndsOn)}. Download your workflow again for a new one.` : "No key is in use."
+              : `A key is in use${keyEndsOn ? ` until ${day(keyEndsOn)}` : ""}. ${lastFetchedAt ? `The last file came on ${day(lastFetchedAt)}.` : "No file has come yet."}`}
           </p>
           {hasKey && (asking ? (
             <div className="flex flex-col gap-2">

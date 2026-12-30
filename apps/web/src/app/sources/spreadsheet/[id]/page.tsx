@@ -75,7 +75,7 @@ export default async function SpreadsheetSourcePage({ params }: { params: Promis
           ))}
         </ul>
       </section>
-      <FetchCard workspaceId={actor.workspaceId} sourceId={summary.id} hasKey={summary.hasKey} lastFetchedAt={summary.lastFetchedAt} automationUrl={AUTOMATION_URL} />
+      <FetchCard workspaceId={actor.workspaceId} sourceId={summary.id} hasKey={summary.hasKey} keyEndsOn={summary.keyEndsOn} lastFetchedAt={summary.lastFetchedAt} automationUrl={AUTOMATION_URL} />
       <SourceActions id={summary.id} name={summary.name} after="/sources/spreadsheet" />
       <Link href="/sources/spreadsheet" className="inline-flex min-h-11 items-center self-start underline">All your spreadsheets</Link>
     </div>

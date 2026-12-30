@@ -217,7 +217,7 @@ For a spreadsheet whose numbers you have confirmed once, Ziffr can take each new
 2. Choose **Download my workflow**. The file is ready for n8n, a separate tool: nothing to type. It holds a key, so keep it to yourself.
 3. In n8n, import it, sign in to Microsoft or Google in the two boxes that ask, try it once and publish it. These sign-ins are done by hand, and your IT may have to approve them once.
 
-n8n then looks every day and hands over the newest file. Ziffr takes your confirmed numbers and does not keep the file. A new download ends the earlier key; **Cancel the key** ends it at once.
+n8n then looks every day and hands over the newest file. Ziffr takes your confirmed numbers and does not keep the file. A new download ends the earlier key; **Cancel the key** ends it at once. A key also ends a year after it was made: the page shows the day, and a new download makes the next one. Owners and Admins can revoke it under [Connections → Going out → Access Keys](app:/connectors/going-out/keys), where they see whose it is and its dates, never the spreadsheet. On a Metric that adds values up, a new file never adds to a period that has a figure already, also one waiting for approval. The mail about what was left out comes at most 3 times a day for a spreadsheet.
 
 ## Paste values from a spreadsheet
 

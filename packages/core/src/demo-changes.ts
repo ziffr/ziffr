@@ -303,6 +303,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feedback-actions:sendFeedback",
     "key-actions:createKey",
     "key-actions:revokeKey",
+    "key-actions:revokeSpreadsheetKeyOfWorkspace",
     "pack-actions:favouriteStarterKit",
     "pack-actions:drawMarketplacePacks",
     "pack-actions:offerDashboardPacks",

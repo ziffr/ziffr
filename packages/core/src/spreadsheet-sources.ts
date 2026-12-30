@@ -26,6 +26,7 @@ import type {
   CellAddress, FetchedFilePorts, HeldFigure, HeldReason, NamePairing, Place, PlaceMetric, PlaceSettings, ReadingContext,
   SpreadsheetSource, SpreadsheetValue,
 } from "./spreadsheet-source";
+import { takeUploadPlace } from "./spreadsheet-upload-places";
 import { submissionEffects, submitValue, type SubmissionEffects } from "./submissions";
 import { trialEnded } from "./trials";
 import type { Metric } from "./types";
@@ -46,6 +47,8 @@ export type SpreadsheetSourceSummary = {
   places: number;
   /** A key a workflow can hand files over with is live. */
   hasKey: boolean;
+  /** The last day of the newest key that was not cancelled, past or to come. */
+  keyEndsOn: string | null;
   lastFetchedAt: string | null;
   /** What the last fetched file held back, for Metrics the person may still submit. */
   lastHeld: HeldCode[];
@@ -131,16 +134,17 @@ export async function listSpreadsheetSources(actor: Actor): Promise<SpreadsheetS
     settingFor(actor),
     openRows("spreadsheet_sources", ws, data),
     db().from("spreadsheet_places").select("source_id, metric_id").in("source_id", ids),
-    db().from("spreadsheet_keys").select("source_id").in("source_id", ids).is("revoked_at", null),
+    db().from("spreadsheet_keys").select("source_id, expires_on").in("source_id", ids).is("revoked_at", null),
   ]);
   const may = submittable(s);
-  const live = new Set((keys.data ?? []).map((k) => k.source_id as number));
+  const ends = new Map((keys.data ?? []).map((k) => [k.source_id as number, k.expires_on as string]));
   return rows.map((r) => ({
     id: r.id as number,
     name: r.name as string,
     updatedAt: r.updated_at as string,
     places: (places.data ?? []).filter((p) => p.source_id === r.id && may.has(p.metric_id as number)).length,
-    hasKey: live.has(r.id as number),
+    hasKey: (ends.get(r.id as number) ?? "") >= today(),
+    keyEndsOn: ends.get(r.id as number) ?? null,
     lastFetchedAt: (r.last_fetched_at as string | null) ?? null,
     lastHeld: ((r.last_held ?? []) as HeldCode[]).filter((h) => may.has(h.metricId)),
   }));
@@ -367,24 +371,48 @@ function cleanValues(v: unknown): SpreadsheetValue[] {
   });
 }
 
+const addsUp = (m: Metric): boolean => !["overwrite", "reject", "keep_both"].includes(m.submission_rule);
+const ADDS_UP = "There is already a figure for this period and the Metric adds values up. Change it on the Metric's page.";
+/** Said where the figure there may not be known to the sender. */
+const NOT_RECORDED = "Nothing was recorded for this period. Look at it on the Metric's page.";
+
+/** One recording at a time in a Workspace, so that two deliveries cannot both find a period empty. Per server process. */
+const recording = new Map<string, Promise<unknown>>();
+async function inTurn<T>(workspaceId: string, work: () => Promise<T>): Promise<T> {
+  const mine = (recording.get(workspaceId) ?? Promise.resolve()).catch(() => {}).then(work);
+  recording.set(workspaceId, mine);
+  try {
+    return await mine;
+  } finally {
+    if (recording.get(workspaceId) === mine) recording.delete(workspaceId);
+  }
+}
+
 /**
  * Records figures from a Source the way values typed by hand are recorded, through the person's own Token or one they
  * stand in with. A Source states a period's figure: the same figure again writes nothing, and a different one is never
  * added on top of a figure of a Metric that adds values up.
  */
-async function recordFor(actor: Actor, source: SpreadsheetSource, s: Setting, values: SpreadsheetValue[], effects: SubmissionEffects): Promise<SpreadsheetRecordResult[] | { refused: string }> {
+function recordFor(actor: Actor, source: SpreadsheetSource, s: Setting, values: SpreadsheetValue[], effects: SubmissionEffects) {
+  return inTurn(s.ws, () => recordNow(actor, source, s, values, effects));
+}
+
+async function recordNow(actor: Actor, source: SpreadsheetSource, s: Setting, values: SpreadsheetValue[], effects: SubmissionEffects): Promise<SpreadsheetRecordResult[] | { refused: string }> {
   const may = submittable(s);
   const placed = new Set(source.places.map((p) => p.metricId));
   const results: SpreadsheetRecordResult[] = [];
   const no = (v: SpreadsheetValue, outcome: string, detail: string, ok = false) => results.push({ metricId: v.metricId, period: v.period, ok, outcome, detail });
   const ids = [...new Set(values.map((v) => v.metricId).filter((id) => may.has(id) && placed.has(id)))];
-  const [latest, back] = ids.length
+  const [latest, everything, back] = ids.length
     ? await Promise.all([
         getLatestObservations(s.ws, { metricIds: ids, withHeld: !s.guest }),
+        // A Guest is not shown a figure awaiting approval, but nothing may be added on top of it either.
+        s.guest ? getLatestObservations(s.ws, { metricIds: ids, withHeld: true }) : null,
         db().from("period_states").select("metric_id, period_start").eq("workspace_id", s.ws).in("metric_id", ids).eq("rejected", true),
       ])
-    : [[], { data: [] }];
+    : [[], null, { data: [] }];
   const stored = new Map(latest.map((o) => [`${o.metric_id} ${o.period_start}`, Number(o.value)]));
+  const taken = new Set((everything ?? latest).map((o) => `${o.metric_id} ${o.period_start}`));
   const sentBack = new Set((back.data ?? []).map((x) => `${x.metric_id} ${x.period_start}`));
   const seen = new Set<string>();
   const go: SpreadsheetValue[] = [];
@@ -396,7 +424,7 @@ async function recordFor(actor: Actor, source: SpreadsheetSource, s: Setting, va
     else if (periodStart(v.period, m.period, s.yearStart) !== v.period) no(v, "wrong_period", "Nothing was recorded: this is not the first day of a period of this Metric.");
     else if (seen.has(key)) no(v, "twice", "Nothing was recorded: this period was sent twice.");
     else if (!sentBack.has(key) && stored.get(key) === v.value) no(v, "unchanged", "Already there: nothing to record.", true);
-    else if (!sentBack.has(key) && stored.has(key) && !["overwrite", "reject", "keep_both"].includes(m.submission_rule)) no(v, "adds_up", "There is already a figure for this period and the Metric adds values up. Change it on the Metric's page.");
+    else if (!sentBack.has(key) && taken.has(key) && addsUp(m)) no(v, "adds_up", stored.has(key) ? ADDS_UP : NOT_RECORDED);
     else go.push(v);
     seen.add(key);
   }
@@ -406,8 +434,11 @@ async function recordFor(actor: Actor, source: SpreadsheetSource, s: Setting, va
   if ((await claimPasted(actor, go.length)) < 0) return { refused: "That is more than you may send in a day. Nothing was recorded. Try again tomorrow." };
   // Oldest first, so that what follows from a value sees the periods before it.
   for (const v of [...go].sort((a, b) => (a.period < b.period ? -1 : 1))) {
-    const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true }, effects);
-    no(v, r.outcome, r.detail, r.ok);
+    // Where nothing was there just now, the database refuses to add, should a figure have arrived since.
+    const onlyIfNone = addsUp(may.get(v.metricId)!) && !sentBack.has(`${v.metricId} ${v.period}`);
+    const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true, onlyIfNone }, effects);
+    if (onlyIfNone && r.outcome === "rejected_duplicate") no(v, "adds_up", NOT_RECORDED);
+    else no(v, r.outcome, r.detail, r.ok);
   }
   return results;
 }
@@ -450,6 +481,10 @@ export async function recordSpreadsheetValues(
 
 // ---- The key ----
 
+/** How long a key lasts, as an Access Key at the most. */
+const KEY_DAYS = 365;
+const today = () => new Date().toISOString().slice(0, 10);
+
 const KEY = /^zs_([0-9a-f]{12})_[A-Za-z0-9_-]{43}$/;
 
 /** Whether the person may have a key for their Sources here: not a Guest, and not where nothing is reached from outside. */
@@ -469,7 +504,7 @@ export async function createSpreadsheetKey(actor: Actor, sourceId: number): Prom
   await endKeys(row.id);
   const prefix = randomBytes(6).toString("hex");
   const secret = `zs_${prefix}_${randomBytes(32).toString("base64url")}`;
-  const { error } = await db().from("spreadsheet_keys").insert({ source_id: row.id, workspace_id: actor.workspaceId, prefix, secret_hash: hashed(secret) });
+  const { error } = await db().from("spreadsheet_keys").insert({ source_id: row.id, workspace_id: actor.workspaceId, prefix, secret_hash: hashed(secret), expires_on: new Date(Date.now() + KEY_DAYS * 86_400_000).toISOString().slice(0, 10) });
   if (error) throw new Error("The key could not be created.");
   await audit(actor, { kind: "spreadsheet_key.made", object: { type: "person", id: actor.personId } });
   return { secret };
@@ -492,8 +527,8 @@ export async function revokeSpreadsheetKey(actor: Actor, sourceId: number): Prom
 async function keyHolder(key: unknown): Promise<{ actor: Actor; sourceId: number } | null> {
   const prefix = typeof key === "string" ? KEY.exec(key)?.[1] : undefined;
   if (!prefix) return null;
-  const { data: k } = await db().from("spreadsheet_keys").select("id, source_id, workspace_id, secret_hash, revoked_at").eq("prefix", prefix).maybeSingle();
-  if (!k || k.revoked_at || !timingSafeEqual(Buffer.from(hashed(key as string)), Buffer.from(k.secret_hash as string))) return null;
+  const { data: k } = await db().from("spreadsheet_keys").select("id, source_id, workspace_id, secret_hash, revoked_at, expires_on").eq("prefix", prefix).maybeSingle();
+  if (!k || k.revoked_at || (k.expires_on as string) < today() || !timingSafeEqual(Buffer.from(hashed(key as string)), Buffer.from(k.secret_hash as string))) return null;
   const ws = k.workspace_id as string;
   if (ws === DEMO_WORKSPACE_ID || (await isPracticeWorkspace(ws)) || (await trialEnded(ws))) return null;
   const { data: source } = await db().from("spreadsheet_sources").select("person_id").eq("id", k.source_id).eq("workspace_id", ws).maybeSingle();
@@ -505,6 +540,43 @@ async function keyHolder(key: unknown): Promise<{ actor: Actor; sourceId: number
   return { actor: { personId, workspaceId: ws, role: membership.role as WorkspaceRoleName }, sourceId: k.source_id as number };
 }
 
+/** A live key as an Owner or Admin sees it: whose it is and its dates, nothing of the Spreadsheet Source. */
+export type SpreadsheetKeyRow = { id: string; personId: string; createdAt: string; lastUsedAt: string | null; endsOn: string };
+
+function assertKeyKeeper(actor: Actor): void {
+  assertPerson(actor);
+  if (actor.role !== "owner" && actor.role !== "admin") throw new Forbidden();
+}
+
+/** The Workspace's keys that still work, for Owners and Admins. A Source is its person's alone, so neither its name nor
+ * anything in it is read. */
+export async function listSpreadsheetKeys(actor: Actor): Promise<SpreadsheetKeyRow[]> {
+  assertKeyKeeper(actor);
+  const { data, error } = await db().from("spreadsheet_keys").select("id, created_at, last_used_at, expires_on, spreadsheet_sources!inner(person_id)")
+    .eq("workspace_id", actor.workspaceId).is("revoked_at", null).gte("expires_on", today()).order("created_at", { ascending: false });
+  if (error) throw unreadable();
+  return data.map((k) => ({
+    id: k.id as string,
+    personId: (k.spreadsheet_sources as unknown as { person_id: string }).person_id,
+    createdAt: k.created_at as string,
+    lastUsedAt: (k.last_used_at as string | null) ?? null,
+    endsOn: k.expires_on as string,
+  }));
+}
+
+/** Ends a key of anyone in the Workspace, by an Owner or Admin. */
+export async function revokeWorkspaceSpreadsheetKey(actor: Actor, keyId: string): Promise<void> {
+  assertKeyKeeper(actor);
+  refuseInDemo(actor);
+  if (typeof keyId !== "string" || !/^[0-9a-f-]{36}$/.test(keyId)) throw new Refused("That key could not be found.");
+  const { data, error } = await db().from("spreadsheet_keys").update({ revoked_at: new Date().toISOString() })
+    .eq("id", keyId).eq("workspace_id", actor.workspaceId).is("revoked_at", null).select("source_id");
+  if (error) throw new Error("The key could not be revoked. Try again.");
+  if (!data.length) throw new Refused("That key could not be found.");
+  const { data: source } = await db().from("spreadsheet_sources").select("person_id").eq("id", data[0].source_id).maybeSingle();
+  if (source) await audit(actor, { kind: "spreadsheet_key.revoked", object: { type: "person", id: source.person_id as string } });
+}
+
 // ---- The automatic way ----
 
 /** How often one key may hand files over in an hour. A workflow calls once a day. */
@@ -513,16 +585,26 @@ export const SPREADSHEET_UPLOADS_AN_HOUR = 30;
 export const SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON = 60;
 
 /** Whether an upload with this key may be read at all, asked before its body is: the key is checked as each time it is
- * used, and the call counted against its hour and its person's. `wrong_key` says nothing about why. */
-export async function admitSpreadsheetUpload(key: unknown): Promise<"ok" | "wrong_key" | "limited"> {
-  if (!(await keyHolder(key))) return "wrong_key";
-  const { data, error } = await db().rpc("count_spreadsheet_call", {
-    p_prefix: KEY.exec(key as string)![1],
-    p_limit: SPREADSHEET_UPLOADS_AN_HOUR,
-    p_person_limit: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON,
-  });
-  if (error) throw unreadable();
-  return data === true ? "ok" : "limited";
+ * used, a place for holding the delivery is taken (`busy` when there is none) and the call counted against its hour and
+ * its person's. An admitted caller gives the place back with `release`. `wrong_key` says nothing about why. */
+export async function admitSpreadsheetUpload(key: unknown): Promise<{ release: () => void } | "wrong_key" | "limited" | "busy"> {
+  const found = await keyHolder(key);
+  if (!found) return "wrong_key";
+  const release = takeUploadPlace(found.actor);
+  if (!release) return "busy";
+  let admitted = false;
+  try {
+    const { data, error } = await db().rpc("count_spreadsheet_call", {
+      p_prefix: KEY.exec(key as string)![1],
+      p_limit: SPREADSHEET_UPLOADS_AN_HOUR,
+      p_person_limit: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON,
+    });
+    if (error) throw unreadable();
+    admitted = data === true;
+  } finally {
+    if (!admitted) release();
+  }
+  return admitted ? { release } : "limited";
 }
 
 /** A held list as it is kept: known reasons for Metrics of the Source, without `no_value`, which is not a problem. */
@@ -536,13 +618,22 @@ function heldCodes(held: { metricId: number; period: string | null; reason: stri
   return [...out.keys()].sort().map((k) => out.get(k)!);
 }
 
-/** Mails the person who looks after a Source what was not recorded, in our own words: nothing from the file is sent. */
-async function tell(actor: Actor, sourceId: number, name: string, s: Setting, held: HeldCode[], send: typeof sendMail): Promise<void> {
+/** How many mails about figures left out one Source may set off in a day. */
+export const SPREADSHEET_MAILS_A_DAY = 3;
+/** How much of the list of figures left out is kept; the digest beside it stands for the whole list. */
+const HELD_KEPT = 200;
+
+/** Mails the person who looks after a Source what was not recorded, in our own words: nothing from the file is sent.
+ * False when the day's mails are used up, so that it is said with a later file. */
+async function tell(actor: Actor, sourceId: number, name: string, s: Setting, held: HeldCode[], send: typeof sendMail): Promise<boolean> {
   const ws = actor.workspaceId;
-  if (await sendingHeldBack(ws, actor.personId)) return;
+  if (await sendingHeldBack(ws, actor.personId)) return true;
   const { data: who } = await db().from("profiles").select("id, name, email").eq("id", actor.personId).maybeSingle();
   const to = (who as { email?: string | null } | null)?.email;
-  if (!to) return;
+  if (!to) return true;
+  const { data: within, error } = await db().rpc("count_spreadsheet_mail", { p_source: sourceId, p_limit: SPREADSHEET_MAILS_A_DAY });
+  if (error) throw unreadable();
+  if (within !== true) return false;
   const first = String((await openNames(ws, who ? [who] : []))[0]?.name ?? "").split(" ")[0];
   const lines = held.slice(0, 30).map((h) => {
     const m = s.visible.get(h.metricId)!;
@@ -553,6 +644,7 @@ async function tell(actor: Actor, sourceId: number, name: string, s: Setting, he
   const action = { label: "Look at your spreadsheet", url: linkTo(`/sources/spreadsheet?source=${sourceId}`) };
   const body = `Hello${first ? ` ${first}` : ""},\n\nwe read the newest file for "${name}". Some figures were left out, so that nothing wrong gets in:\n\n${lines.join("\n")}\n\nOpen the spreadsheet in Ziffr and drop the file there to sort these out.`;
   await send({ to, subject: `Some figures from "${name}" need a look`, text: `${body}\n\n${action.url}`, action, ...(await brandedParts(ws, { text: body, action })) }, ws);
+  return true;
 }
 
 /**
@@ -593,22 +685,26 @@ export function spreadsheetPorts(options: { log?: (line: string) => void; effect
       const { data } = await db().from("spreadsheet_sources").select("held_digest").eq("id", row.id).maybeSingle();
       if (data?.held_digest === digest) return;
       const [named] = await openRows("spreadsheet_sources", actor.workspaceId, [row]);
-      await tell(actor, row.id, named.name as string, s, left, send);
-      await db().from("spreadsheet_sources").update({ held_digest: digest }).eq("id", row.id);
+      if (!(await tell(actor, row.id, named.name as string, s, left, send))) return;
+      const { error } = await db().from("spreadsheet_sources").update({ held_digest: digest }).eq("id", row.id);
+      if (error) console.error("Spreadsheet Source: what was mailed about could not be kept.");
     },
     async report(sourceId, held: HeldFigure[]) {
       const { actor, row, s, source } = await session(sourceId);
       const codes = heldCodes(Array.isArray(held) ? held : [], new Set(source.places.map((p) => p.metricId)));
-      const { data, error } = await db().from("spreadsheet_sources").select("last_held").eq("id", row.id).maybeSingle();
+      const digest = hashed(JSON.stringify(codes));
+      const { data, error } = await db().from("spreadsheet_sources").select("last_held_digest").eq("id", row.id).maybeSingle();
       if (error) throw unreadable();
-      const before = heldCodes((data?.last_held ?? []) as HeldCode[], new Set(source.places.map((p) => p.metricId)));
-      if (JSON.stringify(before) === JSON.stringify(codes)) return;
+      if (data?.last_held_digest === digest) return;
+      let told = true;
       if (codes.length) {
         const [named] = await openRows("spreadsheet_sources", actor.workspaceId, [row]);
-        await tell(actor, row.id, named.name as string, s, codes, send);
+        told = await tell(actor, row.id, named.name as string, s, codes, send);
       }
-      // Kept after the mail went, so that a mail that failed is tried again with the next file.
-      await db().from("spreadsheet_sources").update({ last_held: codes }).eq("id", row.id);
+      // Kept after the mail went, so that a mail that failed is tried again with the next file; without the digest when
+      // the day's mails are used up. The day's limit bounds the repeats should this fail.
+      const { error: unkept } = await db().from("spreadsheet_sources").update({ last_held: codes.slice(0, HELD_KEPT), ...(told ? { last_held_digest: digest } : {}) }).eq("id", row.id);
+      if (unkept) console.error("Spreadsheet Source: what was held could not be kept.");
     },
     log,
   };
