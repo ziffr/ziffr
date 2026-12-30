@@ -67,7 +67,6 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
           {webhooks.map((w) => <WebhookRow key={w.id} hook={w} log={logs[w.id] ?? []} pending={pending} run={run} onSecret={(value) => setSecret({ name: w.name, value })} />)}
         </ul>
       </SettingsSection>
-      {webhooks.length < limits.most && <AddForm pending={pending} run={run} onSecret={setSecret} />}
     </>
   );
 }
@@ -87,15 +86,15 @@ export function Events({ chosen, onChange, disabled, list = EVENTS }: { chosen: 
   );
 }
 
-function AddForm({ pending, run, onSecret }: { pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
+/** The form for a Webhook of the whole Workspace (Owners and Admins); `whom` is the choice it was picked with. */
+export function WorkspaceAddForm({ whom, pending, run, onSecret }: { whom: React.ReactNode; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["action.created", "action.done"]);
-  const [open, setOpen] = useState(false);
-  if (!open) return <Button type="button" variant="outline" className="self-start" onClick={() => setOpen(true)}>New Webhook</Button>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createWebhook({ name, url, events })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); }, "Webhook added"); }}>
       <SettingsSection title="New Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
+        {whom}
         <Field>
           <FieldLabel htmlFor="new-webhook-name">Name</FieldLabel>
           <Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Microsoft To Do" maxLength={80} />

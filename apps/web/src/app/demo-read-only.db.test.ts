@@ -399,6 +399,7 @@ const CASES: Record<string, Case> = {
   "installation-actions:startReplyTest": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:replyTestStatus": { outside: "the Installation, not the demo Workspace" },
   "installation-actions:telegramTestStatus": { outside: "the Installation, not the demo Workspace" },
+  "webhook-workflow-actions:downloadWebhookWorkflow": { nothing: "the demo has no Webhooks", blocked: () => ["todoist-to-ziffr.json"] },
   "personal-webhook-actions:createPersonalWebhook": { blocked: () => [{ name: "Visitor hook", url: "https://example.test/hook", events: ["action.done"], metricIds: [] }] },
   "personal-webhook-actions:updatePersonalWebhook": { blocked: () => ["00000000-0000-4000-8000-000000000001", { name: "Renamed" }] },
   "personal-webhook-actions:replacePersonalWebhookSecret": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },

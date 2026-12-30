@@ -30,7 +30,8 @@ const EVENTS: { id: string; label: string }[] = [
   { id: "alert.fired", label: "One of your Alerts fires (choose this Webhook on the Alert)" },
 ];
 const VALUE_EVENTS = ["value.recorded", "value.unusual"];
-type Pick = { id: number; name: string };
+/** A Metric as the picker names it. */
+export type Pick = { id: number; name: string };
 
 /** The person's own Webhooks and a form to add one. */
 export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webhooks: PersonalWebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; metrics: Pick[]; names: Pick[]; limits: { most: number; workspaceMost: number; perDay: number; metrics: number; days: number; trial: boolean } }) {
@@ -59,7 +60,7 @@ export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webho
           </ul>
         )}
       </SettingsSection>
-      {webhooks.length < limits.most && <AddForm metrics={metrics} max={limits.metrics} pending={pending} run={run} onSecret={setSecret} />}
+      {webhooks.length < limits.most && <PersonalAddForm metrics={metrics} max={limits.metrics} pending={pending} run={run} onSecret={setSecret} />}
     </>
   );
 }
@@ -83,15 +84,17 @@ function Metrics({ metrics, chosen, onChange, max, hidden = 0 }: { metrics: Pick
   );
 }
 
-function AddForm({ metrics, max, pending, run, onSecret }: { metrics: Pick[]; max: number; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
+/** The form for a Personal Webhook; on the Workspace's Webhooks page `whom` is the choice it was picked with. */
+export function PersonalAddForm({ whom, metrics, max, pending, run, onSecret }: { whom?: React.ReactNode; metrics: Pick[]; max: number; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createPersonalWebhook({ name, url, events, metricIds: events.some((x) => VALUE_EVENTS.includes(x)) ? picked : [] })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); setEvents([]); setPicked([]); }, "Webhook added"); }}>
-      <SettingsSection title="Add a Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
-        <Field><FieldLabel htmlFor="new-webhook-name">New Webhook</FieldLabel><Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My task list" maxLength={80} /></Field>
+      <SettingsSection title={whom ? "New Webhook" : "Add a Webhook"} footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
+        {whom}
+        <Field><FieldLabel htmlFor="new-webhook-name">{whom ? "Name" : "New Webhook"}</FieldLabel><Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My task list" maxLength={80} /></Field>
         <Field><FieldLabel htmlFor="new-webhook-url">Address (https)</FieldLabel><Input id="new-webhook-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://n8n.example.com/webhook/…" maxLength={2000} autoComplete="off" /></Field>
         <Events chosen={events} onChange={setEvents} list={EVENTS} />
         {events.some((x) => VALUE_EVENTS.includes(x)) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} />}
