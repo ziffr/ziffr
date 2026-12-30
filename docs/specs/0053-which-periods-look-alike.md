@@ -1,6 +1,8 @@
 # 0053 Which months look alike? Periods put into a few kinds, the same way every time, named by what marks them
 
-**Status:** accepted, not started. The owner asked on 2026-11-23 to include it; the tickets below are opened once this merges and will carry `spec:0053`. Part of #693 (spec 0041). Each result can be saved as a widget, as #1021 asks of every Method.
+**Status:** parked (owner, 2026-12-30): its open tickets are closed as not planned; what is already on `main` stays.
+
+Before it was parked: accepted, not started. The owner asked on 2026-11-23 to include it; the tickets below are opened once this merges and will carry `spec:0053`. Part of #693 (spec 0041). Each result can be saved as a widget, as #1021 asks of every Method.
 
 ## Problem Statement
 
