@@ -18,16 +18,21 @@ export const GITHUB_PASS_MINUTES = 30;
 
 const hashOf = (pass: string) => createHash("sha256").update(pass).digest("hex");
 
-// The same path as GITHUB_WORKFLOW_PATH (github-connect.ts), which this module does not load: access-keys imports it.
-const WORKFLOW = ".github/workflows/ziffr-github-feed.yml";
+/** The one file name every connection had before each got its own; accepted only for those (`shared_file`). */
+const SHARED_WORKFLOW = ".github/workflows/ziffr-github-feed.yml";
+
+/** Where a connection's workflow file goes in the repository. GitHub takes no second file of one name, so the name ends
+ * in the last characters of the connection's audience: the same for this connection every time, and only hex. It lives
+ * here because github-connect.ts cannot be loaded from this module (access-keys imports it). */
+export const githubWorkflowPath = (audience: string) => `.github/workflows/ziffr-github-feed-${audience.slice(-12)}.yml`;
 // Runs that stand on the branch. No release or tag: a tag's claims cannot show that it is on that branch.
 const EVENTS = ["push", "schedule", "workflow_dispatch"];
 
-/** Whether the run is the Ziffr file of this repository on the connection's branch. Another workflow file, a pull
+/** Whether the run is this connection's file in this repository on the connection's branch. Another workflow file, a pull
  * request, a tag, another branch or a workflow of another repository gets nothing, whatever `id-token` rights it has. */
-function isOurRun(c: GithubClaims, branch: string): boolean {
+function isOurRun(c: GithubClaims, branch: string, paths: string[]): boolean {
   const ref = `refs/heads/${branch}`;
-  return EVENTS.includes(c.event) && c.refType === "branch" && c.ref === ref && c.workflowRef === `${c.repository}/${WORKFLOW}@${ref}`;
+  return EVENTS.includes(c.event) && c.refType === "branch" && c.ref === ref && paths.some((path) => c.workflowRef === `${c.repository}/${path}@${ref}`);
 }
 
 // The only shape `prepareGithub` writes. Printable ASCII only, so a stranger's text never reaches the database otherwise.
@@ -77,7 +82,7 @@ async function swap(token: unknown, deps: JwksDeps): Promise<GithubPass | null> 
   if (typeof token !== "string") return null;
   const audience = claimedAudience(token);
   if (!audience) return null;
-  const { data: c, error } = await db().from("github_connections").select("workspace_id, repository, repository_id, key_id, branch").eq("audience", audience).maybeSingle();
+  const { data: c, error } = await db().from("github_connections").select("workspace_id, repository, repository_id, key_id, branch, shared_file").eq("audience", audience).maybeSingle();
   if (error) throw new Error("The connection could not be read.");
   if (!c?.key_id) return null;
   const now = (deps.now ?? Date.now)();
@@ -91,7 +96,8 @@ async function swap(token: unknown, deps: JwksDeps): Promise<GithubPass | null> 
   if (!JTI.test(claims.jti) || claims.exp * 1000 - now > MAX_PROOF_MS) return null;
   if (claims.repository.toLowerCase() !== (c.repository as string).toLowerCase()) return null;
   if (c.repository_id !== null && Number(c.repository_id) !== claims.repositoryId) return null;
-  if (!isOurRun(claims, c.branch as string)) return null;
+  const paths = [githubWorkflowPath(audience), ...(c.shared_file ? [SHARED_WORKFLOW] : [])];
+  if (!isOurRun(claims, c.branch as string, paths)) return null;
   const k = await keyRow(Number(c.key_id));
   if (!k || k.workspace_id !== c.workspace_id || k.revoked_at) return null;
   // The key ends within a year like every key; a repository that still proves itself keeps it going.

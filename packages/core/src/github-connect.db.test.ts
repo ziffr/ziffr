@@ -8,7 +8,7 @@ import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepo
 import { workspace } from "./test/db-fixtures";
 import { actorForSecret } from "./access-keys";
 import { revokeFeedKey } from "./feeds";
-import { actorForGithubPass, githubPass, GithubPassLimited } from "./github-connect-token";
+import { actorForGithubPass, githubPass, GithubPassLimited, githubWorkflowPath } from "./github-connect-token";
 import { resetGithubKeysCache } from "./showcase-oidc-keys";
 import { claims, fakeJwks, makeKey, sign } from "./test/oidc-fixtures";
 
@@ -28,7 +28,7 @@ describe("parseRepository", () => {
   it("takes owner/name and a github.com address, and nothing else", () => {
     expect(parseRepository(" https://github.com/acme/webshop.git/ ")).toBe("acme/webshop");
     for (const bad of ["acme", "acme/web shop", "acme/x/y", "acme/..", "a'b/c", "acme/x?y=1", 7]) expect(parseRepository(bad)).toBeNull();
-    expect(githubLinks("acme/webshop", "x").addOnMaster).toContain("/acme/webshop/new/master?");
+    expect(githubLinks("acme/webshop", "https://ziffr.example.test", `x/github/${"a".repeat(32)}`).addOnMaster).toContain("/acme/webshop/new/master?");
   });
 });
 
@@ -59,6 +59,11 @@ describe("setting up a repository", () => {
     const at = new URL(state.links!.add);
     const link = `${at.origin}${at.pathname}\n${at.searchParams.get("value")}`;
     expect(link).toContain(`https://github.com/${name}/new/main\n`);
+    const path = at.searchParams.get("filename")!;
+    expect(path).toMatch(/^\.github\/workflows\/ziffr-github-feed-[0-9a-f]{12}\.yml$/);
+    expect(link).toContain(`paths: ["${path}"]`);
+    // The same every time for this connection.
+    expect(new URL((await githubConnectState(actor)).links!.add).searchParams.get("filename")).toBe(path);
     expect(link).toContain("id-token: write");
     expect(link).toContain("env -u ACTIONS_ID_TOKEN_REQUEST_TOKEN -u ACTIONS_ID_TOKEN_REQUEST_URL npx");
     expect(link).not.toMatch(/secrets\.ZIFFR|zfk_/);
@@ -100,7 +105,7 @@ describe("a repository signing in with GitHub's token", () => {
     const { data } = await db().from("github_connections").select("audience, key_id").eq("workspace_id", actor.workspaceId).single();
     const good = (over: Record<string, unknown> = {}) => {
       const all = claims(now, { aud: data!.audience, repository: name, ...over }) as Record<string, unknown>;
-      return { ...all, job_workflow_ref: over.job_workflow_ref ?? `${all.repository}/.github/workflows/ziffr-github-feed.yml@${all.ref}` };
+      return { ...all, job_workflow_ref: over.job_workflow_ref ?? `${all.repository}/${githubWorkflowPath(data!.audience)}@${all.ref}` };
     };
     return { actor, name, keyId: String(data!.key_id), audience: data!.audience as string, good };
   }
@@ -116,6 +121,9 @@ describe("a repository signing in with GitHub's token", () => {
     const other = await owner();
     await connectRepository(other.actor, c.name, true);
     expect((await actorForSecret(got!.pass))!.workspaceId).not.toBe(other.actor.workspaceId);
+    // Its file has another name, so the one repository can hold both.
+    const names = await Promise.all([c.actor, other.actor].map(async (a) => new URL((await githubConnectState(a)).links!.add).searchParams.get("filename")));
+    expect(names[0]).not.toBe(names[1]);
     expect((await githubConnectState(other.actor)).ran).toBe(false);
     // Half an hour later it is over.
     expect(await actorForGithubPass(got!.pass, now + 31 * 60_000)).toBeNull();
@@ -181,15 +189,19 @@ describe("a repository signing in with GitHub's token", () => {
 
   it("is refused for another workflow file, repository's workflow, event or branch", async () => {
     const c = await connected();
+    const own = githubWorkflowPath(c.audience).split("/").pop()!;
     const file = (path: string, ref = "refs/heads/main", of = c.name) => `${of}/.github/workflows/${path}@${ref}`;
     const bad = [
       c.good({ job_workflow_ref: file("other.yml") }),
-      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/main", "evil/lib") }),
-      c.good({ job_workflow_ref: file("ziffr-github-feed.yml", "refs/heads/dev") }),
+      // The one shared name of old connections, and the file of another connection, are not this connection's.
+      c.good({ job_workflow_ref: file("ziffr-github-feed.yml") }),
+      c.good({ job_workflow_ref: file("ziffr-github-feed-000000000000.yml") }),
+      c.good({ job_workflow_ref: file(own, "refs/heads/main", "evil/lib") }),
+      c.good({ job_workflow_ref: file(own, "refs/heads/dev") }),
       c.good({ event_name: "pull_request" }),
       c.good({ event_name: "pull_request_target" }),
       c.good({ ref: "refs/heads/dev" }),
-      c.good({ ref: "refs/pull/1/merge", job_workflow_ref: file("ziffr-github-feed.yml") }),
+      c.good({ ref: "refs/pull/1/merge", job_workflow_ref: file(own) }),
       c.good({ event_name: "release" }),
     ];
     for (const payload of bad) expect(await githubPass(sign(signing, payload), deps())).toBeNull();
@@ -204,6 +216,15 @@ describe("a repository signing in with GitHub's token", () => {
     expect(await githubPass(sign(signing, c.good()), deps())).toBeNull();
     expect(await githubPass(sign(signing, c.good({ ref: "refs/heads/master" })), deps())).not.toBeNull();
     await expect(githubUseBranch(c.actor, "dev")).rejects.toThrow(/main or master/);
+  });
+
+  it("keeps a connection made with the shared file name sending, under that name and its own", async () => {
+    const c = await connected();
+    await db().from("github_connections").update({ shared_file: true }).eq("workspace_id", c.actor.workspaceId).throwOnError();
+    const file = (path: string) => `${c.name}/.github/workflows/${path}@refs/heads/main`;
+    expect(await githubPass(sign(signing, c.good({ job_workflow_ref: file("ziffr-github-feed.yml") })), deps())).not.toBeNull();
+    expect(await githubPass(sign(signing, c.good()), deps())).not.toBeNull();
+    expect(await githubPass(sign(signing, c.good({ job_workflow_ref: file("other.yml") })), deps())).toBeNull();
   });
 
   it("is refused to a blocked person and in a closed Workspace", async () => {
