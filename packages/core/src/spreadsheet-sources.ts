@@ -105,9 +105,9 @@ function submittable(s: Setting): Map<number, Metric> {
 const placeMetric = (m: Metric): PlaceMetric => ({ id: m.id, name: m.name, otherNames: otherNamesFrom(m.other_names) });
 
 /** The Metrics the person may submit, as the reader is given them to suggest places for. */
-export async function listSpreadsheetMetrics(actor: Actor): Promise<PlaceMetric[]> {
+export async function listSpreadsheetMetrics(actor: Actor): Promise<(PlaceMetric & { period: Metric["period"] })[]> {
   assertPerson(actor);
-  return [...submittable(await settingFor(actor)).values()].map(placeMetric);
+  return [...submittable(await settingFor(actor)).values()].map((m) => ({ ...placeMetric(m), period: m.period }));
 }
 
 // ---- Sources ----

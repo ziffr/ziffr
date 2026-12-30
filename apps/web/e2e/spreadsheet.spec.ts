@@ -1,6 +1,5 @@
 // Numbers where they are (GLOSSARY: Metric, Workspace; spec 0147, test table D): a person shows Ziffr once where each
-// number is in a workbook, and later versions are read by themselves. Every test is `test.fixme` until the screens are
-// built: change `todo` below to `test` then. The controls are named in ./spreadsheet.testids, the expected figures come
+// number is in a workbook, and later versions are read by themselves. The controls are named in ./spreadsheet.testids, the expected figures come
 // from the corpus's truth table, and "today" is fixed per file version.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +12,7 @@ import { ROUTE, ids } from "./spreadsheet.testids";
 import { stack } from "./support/stack";
 import { adminClient, type MetricRef } from "./support/world";
 
-const todo = test.fixme;
+const todo = test;
 
 const CORPUS = path.join(__dirname, "../../../packages/core/src/test/workbooks/corpus");
 type Figure = { metric: string; period: string; value: number; change?: string };
@@ -295,7 +294,8 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
     }
   });
 
-  todo("D12 a name that fits two Metrics sends nothing, is asked once and then remembered", async ({ page, people }) => {
+  todo("D12 a name that fits two Metrics sends nothing, is asked once and then remembered", async ({ people }) => {
+    const page = people.admin;
     const first = await people.metric("Sales", { submitters: ["admin"] });
     const second = await people.metric("Sales", { submitters: ["admin"] });
     const ziffrTab = (value: number) => {
