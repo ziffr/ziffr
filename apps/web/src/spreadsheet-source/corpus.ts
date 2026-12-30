@@ -21,7 +21,7 @@ import type {
 import { expect } from "vitest";
 
 /** The generator's folder. */
-export const WORKBOOKS = join(__dirname, "../../../../packages/core/src/test/workbooks");
+const WORKBOOKS = join(__dirname, "../../../../packages/core/src/test/workbooks");
 /** The committed corpus. */
 export const CORPUS = join(WORKBOOKS, "corpus");
 
@@ -35,7 +35,7 @@ export type Evidence = CellAddress & { raw: number | string | null; formula: boo
 /** A figure that must (or may) be sent. */
 export type TruthValue = { metric: string; period: string; value: number; change: string; at: Evidence; dateAt: Evidence | null };
 /** A figure that must (or may) be held. */
-export type TruthHeld = { metric: string; period: string | null; reason: string; required: boolean; at: Evidence | null };
+type TruthHeld = { metric: string; period: string | null; reason: string; required: boolean; at: Evidence | null };
 /** One version of a case: the files of it and what reading them must give. */
 export type TruthVersion = {
   files: { path: string; name: string; format: string }[];
@@ -121,7 +121,7 @@ export async function mapCase(api: SpreadsheetReader, c: TruthCase, folder = COR
 }
 
 /** Everything that was sent once version `index` had been read. */
-export function sentUpTo(c: TruthCase, index: number | null): SpreadsheetValue[] {
+function sentUpTo(c: TruthCase, index: number | null): SpreadsheetValue[] {
   if (index === null) return [];
   const version = c.versions[index];
   const all = new Map(sentUpTo(c, version.previous).map((v) => [`${v.metricId}|${v.period}`, v]));
