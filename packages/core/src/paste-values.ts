@@ -148,7 +148,7 @@ function check(input: unknown): Checked {
 }
 
 /** Everything a paste is read and judged with, for this person in their Workspace. */
-type Setting = {
+export type Setting = {
   ws: string;
   actorId: string;
   /** An Owner or Admin of the Workspace. */
@@ -172,7 +172,7 @@ type Setting = {
 };
 
 /** Loads the setting: only a signed-in person, never a key; only their Workspace's Metrics they may see. */
-async function settingFor(actor: Actor): Promise<Setting> {
+export async function settingFor(actor: Actor): Promise<Setting> {
   if (actor.key || !actor.personId) throw new Forbidden();
   const ws = actor.workspaceId;
   const metrics = await getMetrics(ws);
@@ -212,7 +212,7 @@ async function leftTodayFor(actor: Actor): Promise<number> {
 /** Claims `count` values of the person's daily limit in one locked step in the database, so two pastes at once never
  * both pass on the same count. Returns how many are left after it, or, when the claim would cross the limit, a
  * negative number: -1 minus how many were left, and nothing is claimed. */
-async function claimPasted(actor: Actor, count: number): Promise<number> {
+export async function claimPasted(actor: Actor, count: number): Promise<number> {
   const { data, error } = await db().rpc("claim_pasted_values", { p_person: actor.personId, p_count: count, p_limit: await dailyLimit(actor) });
   if (error || typeof data !== "number") {
     console.error("claim_pasted_values failed:", error?.message ?? "no answer");

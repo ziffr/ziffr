@@ -92,8 +92,9 @@ export type SubmissionInput = {
    * Metric Owner or an Owner or Admin chose to record it as history: for a past period with no value yet it is an
    * Import. Honoured on the web form only, the Source a signed-in person's own values arrive on. */
   paste?: { import?: boolean };
-  /** Set only by recordOwnValue (record-own-value.ts), never from what a browser sends: the value and period were typed
-   * on the Metric's own page by a signed-in Submitter and are already read into `value` and `period`. Honoured on the
+  /** Set only by recordOwnValue (record-own-value.ts) and spreadsheet-sources.ts, never from what a browser sends: the
+   * value and period are the signed-in Submitter's own (typed on the Metric's page, or confirmed from their Spreadsheet
+   * Source) and are already read into `value` and `period`. Honoured on the
    * web form only. Unlike `paste`, it marks nothing and gives no right to record history. */
   typed?: boolean;
   /** Set only by fillInValue (fill-in.ts), never from what a browser sends: the Metric's owner or the Workflow's owner
