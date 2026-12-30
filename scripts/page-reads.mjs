@@ -5,7 +5,8 @@
 import { readFileSync } from "node:fs";
 
 /** Path (or how to find it) and the most reads one load may make. Raise a limit only for a page that shows something new.
- * Each leaves a few reads of room over a run on a fresh demo; the Metric list most, as CI also reads Installation settings there. */
+ * Each leaves a few reads of room over a run on a fresh demo; the Metric list most.
+ * The timed re-read of the stored Installation Settings is not counted (scripts/page-reads-counter.mjs). */
 const PAGES = [
   { name: "Home", path: "/", limit: 82 },
   { name: "Metric list", path: "/metrics", limit: 60 },
