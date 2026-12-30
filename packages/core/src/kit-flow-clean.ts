@@ -3,6 +3,9 @@
 // words that never repeat what was removed. Also lists everything the author wrote into the flow, so none ships unnoticed.
 // Security: untrusted input, bounded by the caller. This only tidies; flowProblem stays the gate that refuses what is left.
 import { refusedIn } from "@ziffr/pack/kit-secrets";
+import { startHereText } from "./feed-template-download";
+import { N8N_NOTE_KEY } from "./n8n-workflow";
+import { sheetStartHere } from "./sheet-connect-file";
 
 /** What stands where a secret or a private value was. */
 export const YOUR_VALUE = "<your value>";
@@ -53,6 +56,7 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
     if (typeof flow.name === "string") flow.name = cleanText(flow.name, "the name of the flow", "the flow", removed);
     if (isObj(flow.settings)) drop(flow.settings, "timezone", "Your time zone");
     const renamed = renameNodes(flow.nodes, removed);
+    const keyed: Obj[] = [];
     if (flow.connections !== undefined) flow.connections = connectionsOf(flow.connections, flow.nodes, renamed);
     for (const node of flow.nodes) {
       if (!isObj(node)) continue;
@@ -63,6 +67,12 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
       if (typeof node.notes === "string") node.notes = cleanText(node.notes, "a note", name, removed);
       const p = node.parameters;
       if (!isObj(p)) continue;
+      if (node.type === STICKY_NOTE && typeof p.content === "string") {
+        const content = withoutKeyClaim(p.content);
+        if (content !== p.content) removed.add(`Ziffr’s words in the note “${name}” that the file holds your key`);
+        p.content = content;
+      }
+      if (node.type === HTTP_REQUEST && ownKeyHeader(p)) keyed.push(p);
       if (typeof node.type === "string" && WEBHOOK_NODE.test(node.type)) {
         const plain = `ziffr-${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "webhook"}`;
         for (const [o, key] of [[p, "path"], [p, "webhookSuffix"], [p.options, "path"], [p.options, "webhookSuffix"]] as const) {
@@ -74,10 +84,93 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
       }
       walk(p, name, removed, 0, false);
     }
+    // After every node is cleaned, so a Settings step's address is read as it will be shipped.
+    for (const p of keyed) if (callsBlankZiffr(p.url, flow.nodes)) useOwnSignIn(p);
   } catch {
     return { text, removed: [] };
   }
   return { text: JSON.stringify(flow), removed: [...removed] };
+}
+
+const HTTP_REQUEST = "n8n-nodes-base.httpRequest";
+const STICKY_NOTE = "n8n-nodes-base.stickyNote";
+
+const OWN_KEY_STEP = "open the steps that call Ziffr and give them a Header Auth credential of your own: name Authorization, value the word Bearer, a space and your Feed Key.";
+const SHEET_CLAIM = "This file holds your Ziffr key: keep it to yourself. In Ziffr you can cancel the key at any time.";
+
+// Ziffr's own notes that say the file holds a key, each with what is true once it is gone. Only Ziffr's exact words are
+// changed: what a publisher wrote is theirs, and is listed for them to read.
+function withoutKeyClaim(note: string): string {
+  if (note === startHereText("", true)) {
+    return [
+      "## Start here",
+      "This file holds no Feed Key. Three things are left:",
+      `1. Check your Ziffr address in the Settings node, then ${OWN_KEY_STEP}`,
+      "2. Connect the other system: open its nodes and choose or create its login.",
+      "3. Press Execute workflow, then switch the workflow on.",
+    ].join("\n");
+  }
+  for (const [tool, signIn] of [["google", "google"], ["excel", "excel"], ["excel", "sharepoint"]] as const) {
+    if (note === sheetStartHere(tool, signIn)) return note.replace(SHEET_CLAIM, `This file holds no Ziffr key: ${OWN_KEY_STEP}`);
+  }
+  return note.startsWith("## Send a number to Ziffr\n") ? note.replace(N8N_NOTE_KEY, `This file holds no Feed Key: ${OWN_KEY_STEP}`) : note;
+}
+const KEY_HEADER = /^Bearer (?:zk|zfr|ziffr)_[A-Za-z0-9_-]{8,}$/;
+
+const headersOf = (p: Obj): Obj[] => {
+  const list = isObj(p.headerParameters) ? p.headerParameters.parameters : undefined;
+  return Array.isArray(list) ? list.filter(isObj) : [];
+};
+const isAuthorization = (h: Obj) => typeof h.name === "string" && h.name.toLowerCase() === "authorization";
+
+// No pagination, or the kind the shipped templates use: the same address again with another query value.
+function staysOnAddress(pagination: unknown): boolean {
+  if (pagination === undefined) return true;
+  const how = isObj(pagination) ? pagination.pagination : undefined;
+  if (!isObj(how) || how.paginationMode !== "updateAParameterInEachRequest") return false;
+  const list = isObj(how.parameters) ? how.parameters.parameters : undefined;
+  return Array.isArray(list) && list.every((x) => isObj(x) && x.type === "qs");
+}
+
+// The shape Ziffr's own download writes: one Authorization header holding a Ziffr key and no other sign-in.
+function ownKeyHeader(p: Obj): boolean {
+  if ((p.authentication !== undefined && p.authentication !== "none") || p.nodeCredentialType !== undefined) return false;
+  // A proxy sees the header, and a next page may be any address: neither may carry the installer's key.
+  if (p.options !== undefined && (!isObj(p.options) || p.options.proxy !== undefined || !staysOnAddress(p.options.pagination))) return false;
+  const auth = headersOf(p).filter(isAuthorization);
+  return auth.length === 1 && typeof auth[0]!.value === "string" && KEY_HEADER.test(auth[0]!.value);
+}
+
+// Only the address the installer fills in with their own Ziffr: their key must never be offered to any other.
+function callsBlankZiffr(url: unknown, nodes: unknown[]): boolean {
+  if (typeof url !== "string") return false;
+  if (url.replace(/^=/, "").startsWith(`${ADDRESS}/api/v1/`)) return true;
+  const ref = /^=\{\{\s*\$\('([^'{}]{1,80})'\)\.(?:first\(\)|item)\.json\.(\w{1,60})\s*\}\}\/api\/v1\//.exec(url);
+  if (!ref) return false;
+  const held = nodes.filter((n): n is Obj => isObj(n) && n.name === ref[1]);
+  const p = held.length === 1 && isPlainSet(held[0]!) ? (held[0]!.parameters as Obj) : undefined;
+  const set = p && isObj(p.assignments) ? p.assignments.assignments : undefined;
+  const values = Array.isArray(set) ? set.filter((a) => isObj(a) && a.name === ref[2]) : [];
+  return values.length === 1 && (values[0] as Obj).value === ADDRESS;
+}
+
+// Only an Edit Fields step that hands on exactly what its fields list says.
+function isPlainSet(n: Obj): boolean {
+  const p = n.parameters;
+  return n.type === "n8n-nodes-base.set" && !n.disabled && typeof n.typeVersion === "number" && n.typeVersion >= 3.3 &&
+    isObj(p) && (p.mode === undefined || p.mode === "manual") && p.jsonOutput === undefined;
+}
+
+// The key is gone, so the step asks for the installer's own credential instead of carrying a blank header.
+function useOwnSignIn(p: Obj) {
+  const rest = headersOf(p).filter((h) => !isAuthorization(h));
+  if (rest.length) p.headerParameters = { parameters: rest };
+  else {
+    delete p.headerParameters;
+    delete p.sendHeaders;
+  }
+  p.authentication = "genericCredentialType";
+  p.genericAuthType = "httpHeaderAuth";
 }
 
 // A step's name holding a key or a private value is replaced; answers old and new, for the connections.
@@ -195,7 +288,7 @@ function walk(value: unknown, node: string, removed: Set<string>, depth: number,
       const bearer = /authorization/i.test(field);
       value[key] = bearer ? `Bearer ${YOUR_KEY}` : YOUR_VALUE;
       removed.add(`${bearer ? "The Feed Key or other sign-in" : "A secret"} in “${node}”, field “${field}”`);
-    } else if (isValue && /^ziffr(?:base)?(?:url|address)$/i.test(pair) && /^=?https?:\/\/(?!replace-with)/i.test(text) && !/^=?https?:\/\/(?:[^/]*\.)?ziffr\.net(?![\w.-])/i.test(text)) {
+    } else if (isValue && /^ziffr(?:base)?(?:url|address)$/i.test(pair) && /^=?https?:\/\/(?!replace-with)/i.test(text)) {
       value[key] = ADDRESS;
       removed.add(`Your Ziffr address in “${node}”`);
     } else {

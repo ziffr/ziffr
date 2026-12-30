@@ -72,7 +72,8 @@ const READ_URL: Record<SheetTool, string> = {
   excel: "=https://graph.microsoft.com/v1.0/shares/{{ $('Settings').first().json.workbookId }}/driveItem/workbook/worksheets('Ziffr')/usedRange(valuesOnly=true)?$select=values,numberFormat,rowIndex",
 };
 
-const startHere = (tool: SheetTool, signIn: SheetSignIn) =>
+/** The "Start here" note of the file the Google Sheets and Excel pages hand out, which holds the key. */
+export const sheetStartHere = (tool: SheetTool, signIn: SheetSignIn) =>
   [
     "## Start here",
     `1. Double-click the box **${SIGN_IN_BOX[tool]}**, press the Connect button and sign in.${SIGN_IN[signIn].scope ? ` Scope: ${SIGN_IN[signIn].scope}` : ""}`,
@@ -115,6 +116,6 @@ export function beginnerFile(workflow: string, tool: SheetTool, where: { locatio
     credentials: { [credential]: { id: null, name: account } },
   } as Node);
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
-  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: startHere(tool, where.signIn), height: 280, width: 520, color: 4 } });
+  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: sheetStartHere(tool, where.signIn), height: 280, width: 520, color: 4 } });
   return JSON.stringify(file, null, 2) + "\n";
 }
