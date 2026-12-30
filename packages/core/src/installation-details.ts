@@ -9,6 +9,7 @@ import { assertInstallationAdmin, serverAdminAddresses, type InstallationActor }
 import { noRoles, rolesOfPeople, type RoleCounts, type UserStatus } from "./installation-users";
 import { installationWorkspaces, type InstallationWorkspace } from "./installation-workspaces";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { personBlocked } from "./user-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The most audit lines a detail page shows. */
@@ -25,6 +26,9 @@ export type InstallationUserDetail = {
    * only Owners' names are the operator's), only the counts in `roles`. */
   workspaces: { workspaceId: string; name: string; role: keyof RoleCounts }[];
   roles: RoleCounts;
+  /** The Organisations they are an Organisation Admin of, with how many Workspaces and Admins each has. Empty on a
+   * self-hosted Installation. */
+  organisations: { organisationId: string; name: string; workspaces: number; admins: number; needsAdmin: boolean; canNameSuccessor: boolean }[];
   /** How many of each they made, over all their Workspaces; ended ones are not counted. */
   made: { viewLinks: number; webhooks: number; feeds: number };
   audit: DetailAuditLine[];
@@ -32,9 +36,31 @@ export type InstallationUserDetail = {
 
 /** The audit lines about one subject (an account's or a Workspace's id), newest first. */
 async function auditAbout(subject: string): Promise<DetailAuditLine[]> {
-  const { data, error } = await db().from("installation_audit_events").select("at, actor_name, kind").eq("subject", subject).order("id", { ascending: false }).limit(DETAIL_AUDIT_LINES);
+  const { data, error } = await db().from("installation_audit_events").select("at, actor_name, kind").like("subject", `${subject}%`).order("id", { ascending: false }).limit(DETAIL_AUDIT_LINES);
   if (error) throw new Error("The audit could not be read.");
   return (data ?? []).map((e) => ({ at: e.at as string, actorName: e.actor_name as string, kind: e.kind as string }));
+}
+
+/** The Organisations one person administers, with counts only. The implicit one of a self-hosted Installation is left out,
+ * and so are Practice Workspaces in the count. */
+async function organisationsAdministered(personId: string): Promise<InstallationUserDetail["organisations"]> {
+  const { data, error } = await db().from("organisation_admins").select("organisations!inner(id, name, implicit)").eq("person_id", personId).eq("organisations.implicit", false);
+  if (error) throw new Error("The Organisations could not be read.");
+  const mine = (data ?? []).map((r) => r.organisations as unknown as { id: string; name: string }).sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
+  // Those where no other Admin counts (a blocked one does not), so an Installation Admin can name one.
+  const { data: left, error: leftError } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+  if (leftError) throw new Error("The Organisations could not be read.");
+  const needs = new Set(((left ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
+  // An Installation Admin names a successor only for someone who cannot act themselves.
+  const blocked = needs.size > 0 && (await personBlocked(personId));
+  return Promise.all(mine.map(async (o) => {
+    const [ws, admins] = await Promise.all([
+      db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", o.id).is("practice_for", null).neq("id", DEMO_WORKSPACE_ID),
+      db().from("organisation_admins").select("person_id", { count: "exact", head: true }).eq("organisation_id", o.id),
+    ]);
+    if (ws.error || admins.error) throw new Error("The Organisations could not be read.");
+    return { organisationId: o.id, name: o.name, workspaces: ws.count ?? 0, admins: admins.count ?? 0, needsAdmin: needs.has(o.id), canNameSuccessor: blocked && needs.has(o.id) };
+  }));
 }
 
 /** One account's facts, Workspaces with Roles, counts of what they made and the audit lines about them. Installation
@@ -76,12 +102,22 @@ export async function installationUserDetail(actor: InstallationActor, userId: s
   return {
     userId, name: (person?.name as string | undefined) || null, email: u.email ?? null, signedUpAt: u.created_at ?? null, lastSignInAt: u.last_sign_in_at ?? null,
     status: blocked ? "blocked" : u.last_sign_in_at ? "active" : "never_signed_in", installationAdmin: admin, you: personId === actor.personId,
-    workspaces, roles, made, audit: await auditAbout(userId),
+    workspaces, roles, organisations: personId ? await organisationsAdministered(personId) : [], made, audit: await auditAbout(userId),
   };
 }
 
 /** A Workspace as an Installation Admin sees it: its row of the list, with the audit lines about it. */
-export type InstallationWorkspaceDetail = { workspace: InstallationWorkspace; limitsPinned: boolean; audit: DetailAuditLine[] };
+export type InstallationWorkspaceDetail = {
+  workspace: InstallationWorkspace; limitsPinned: boolean; audit: DetailAuditLine[];
+  /** Who administers its Organisation: name and address, account facts. Empty where there is no Organisation to show. */
+  organisationAdmins: { name: string; email: string | null }[];
+};
+
+async function adminsOf(organisationId: string): Promise<InstallationWorkspaceDetail["organisationAdmins"]> {
+  const { data, error } = await db().from("organisation_admins").select("profiles!inner(name, email)").eq("organisation_id", organisationId).order("created_at").order("person_id");
+  if (error) throw new Error("The Organisation Admins could not be read.");
+  return (data ?? []).map((r) => r.profiles as unknown as { name: string; email: string | null });
+}
 
 /** One Workspace's facts (as the list gives them) and the audit lines about it. Installation Admins only; a malformed id,
  * the demo, a Practice Workspace or a Workspace that is gone are all "not found" (Forbidden). */
@@ -94,5 +130,6 @@ export async function installationWorkspaceDetail(actor: InstallationActor, work
   const list = await installationWorkspaces(actor, { workspaceId });
   const row = list.rows[0];
   if (!row) throw new Forbidden();
-  return { workspace: row, limitsPinned: list.limitsPinned, audit: await auditAbout(workspaceId) };
+  const [organisationAdmins, audit] = await Promise.all([row.organisation ? adminsOf(row.organisation.organisationId) : [], auditAbout(workspaceId)]);
+  return { workspace: row, limitsPinned: list.limitsPinned, organisationAdmins, audit };
 }

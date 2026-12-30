@@ -11,6 +11,7 @@ import { isInstallationAdmin } from "./installation-admins";
 import { personBlocked } from "./user-block";
 import { recordAudit } from "./audit-log";
 import { HIDDEN_CHARACTERS } from "./profile";
+import { DEMO_WORKSPACE_ID } from "./team";
 
 /** Whether this Installation is told it is hosted (installation_settings ZIFFR_HOSTED, read by the database too; absent means
  * self-hosted, which has one implicit Organisation and the operator as its Admin: spec 0086 decision 11). */
@@ -174,7 +175,15 @@ export async function listOrganisationWorkspaces(actor: OrganisationActor): Prom
 export async function addOrganisationAdmin(actor: OrganisationActor, personId: string): Promise<void> {
   await assertNotMadeUp(actor, "do that in a Showcase");
   await organisationActor(actor, actor.organisationId);
-  const { data: ws, error } = await db().from("workspaces").select("id").eq("organisation_id", actor.organisationId);
+  await assertCanBeOrganisationAdmin(actor.organisationId, personId);
+  await insertOrganisationAdmin(actor.organisationId, personId);
+}
+
+/** Who may be made an Organisation Admin: a role (not Guest) in one of the Organisation's Workspaces, and an account that is not
+ * blocked. Checks the person only: the caller has decided who may make one. */
+export async function assertCanBeOrganisationAdmin(organisationId: string, personId: string): Promise<void> {
+  // Practice Workspaces and the demo give nobody a place in the Organisation.
+  const { data: ws, error } = await db().from("workspaces").select("id").eq("organisation_id", organisationId).is("practice_for", null).neq("id", DEMO_WORKSPACE_ID);
   if (error) throw new Error("The Workspaces could not be read.");
   const ids = (ws ?? []).map((w: Record<string, unknown>) => w.id as string);
   const { data: m, error: e2 } = ids.length
@@ -182,8 +191,13 @@ export async function addOrganisationAdmin(actor: OrganisationActor, personId: s
     : { data: [], error: null };
   if (e2) throw new Error("The people could not be read.");
   if (!m?.length) throw new Refused("That person holds no role in this Organisation's Workspaces.");
+  if (await personBlocked(personId)) throw new Refused("That person cannot be made an Admin at the moment.");
+}
+
+/** Writes the Admin row, after `assertCanBeOrganisationAdmin` and after the caller has decided that they may. */
+export async function insertOrganisationAdmin(organisationId: string, personId: string): Promise<void> {
   // Under the Organisation's block lock: a person who is blocked (or blocked meanwhile) is never made an Admin.
-  const { data: added, error: e3 } = await db().rpc("add_organisation_admin_unblocked", { p_org: actor.organisationId, p_person: personId });
+  const { data: added, error: e3 } = await db().rpc("add_organisation_admin_unblocked", { p_org: organisationId, p_person: personId });
   if (e3) throw new Error("The Admin could not be added.");
   if (added !== true) throw new Refused("This person is blocked in the Organisation. Unblock them first.");
 }

@@ -29,7 +29,9 @@ export type WorkspaceKind = "workspace" | "size" | "trial" | "trial_ended" | "cl
 /** One Workspace as the panel lists it: the limit's row, with its kind, Owners, counts and dates. `deletedAt` is the
  * day an ended or closed one is deleted; `extendable` says whether its trial may be given more days now. */
 export type InstallationWorkspace = WorkspaceLimitRow & {
-  kind: WorkspaceKind; roles: RoleCounts; owners: { name: string; email: string | null }[]; people: number; dashboards: number;
+  kind: WorkspaceKind; roles: RoleCounts; owners: { name: string; email: string | null }[];
+  /** Its Organisation, or null on a self-hosted Installation. */
+  organisation: { organisationId: string; name: string } | null; people: number; dashboards: number;
   createdAt: string; lastUsedAt: string | null; trialEndsAt: string | null; daysLeft: number | null; deletedAt: string | null; extendable: boolean;
   /** Closed by an Installation Admin (nobody signs in, nothing acts; data kept), and whom its members are told to ask. */
   closedByAdmin: boolean; closedContact: string | null;
@@ -55,6 +57,20 @@ export async function ownersOf(ids: string[]): Promise<Map<string, { name: strin
     owners.set(id, [...(owners.get(id) ?? []), { name: p.name, email: p.email }]);
   }
   return owners;
+}
+
+/** The Organisation of each of these Workspaces: its id and name, account facts like an Owner's name. The self-hosted
+ * Installation's one implicit Organisation is left out, as it says nothing. For Installation Admins only. */
+export async function organisationsOf(ids: string[]): Promise<Map<string, { organisationId: string; name: string }>> {
+  const out = new Map<string, { organisationId: string; name: string }>();
+  if (!ids.length) return out;
+  const { data, error } = await db().from("workspaces").select("id, organisations!inner(id, name, implicit)").in("id", ids).eq("organisations.implicit", false);
+  if (error) throw new Error("The Organisations could not be read.");
+  for (const w of data ?? []) {
+    const o = w.organisations as unknown as { id: string; name: string };
+    out.set(w.id as string, { organisationId: o.id, name: o.name });
+  }
+  return out;
 }
 
 /** The filters the Workspaces list takes, each a fixed word: a running trial, a running trial ending within 7 days. */
@@ -92,7 +108,7 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
     (search, offset) => db().rpc("installation_workspaces", { p_search: search, p_filters: filters, p_limit: WORKSPACES_PER_PAGE, p_offset: offset, p_workspace_id: query.workspaceId ?? null }),
     async (found) => {
       const ids = found.map((w) => w.workspace_id);
-      const [limits, owners, shut, roles] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids), rolesOfWorkspaces(ids)]);
+      const [limits, owners, shut, roles, organisations] = await Promise.all([limitRows(found), ownersOf(ids), closedByAdmin(ids), rolesOfWorkspaces(ids), organisationsOf(ids)]);
       return found.map((w, i) => {
         const ends = w.trial_ends_at ? new Date(w.trial_ends_at) : null;
         const over = ends !== null && ends.getTime() <= now.getTime();
@@ -100,7 +116,7 @@ export async function installationWorkspaces(actor: InstallationActor, query: { 
         // As the cleanup counts it: never fewer days than were promised when it closed.
         const grace = w.trial_grace_days === null ? graceNow : Math.max(w.trial_grace_days, graceNow);
         return {
-          ...limits[i], kind, roles: roles.get(w.workspace_id) ?? noRoles(), owners: owners.get(w.workspace_id) ?? [], people: Number(w.people), dashboards: Number(w.dashboards),
+          ...limits[i], kind, roles: roles.get(w.workspace_id) ?? noRoles(), owners: owners.get(w.workspace_id) ?? [], organisation: organisations.get(w.workspace_id) ?? null, people: Number(w.people), dashboards: Number(w.dashboards),
           createdAt: w.created_at, lastUsedAt: w.last_used_at, trialEndsAt: w.trial_ends_at,
           daysLeft: kind === "trial" && ends ? Math.max(0, Math.ceil((ends.getTime() - now.getTime()) / DAY_MS)) : null,
           deletedAt: ends && (kind === "closed" || (kind === "trial_ended" && !keeps)) ? new Date(ends.getTime() + grace * DAY_MS).toISOString() : null,

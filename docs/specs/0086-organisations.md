@@ -4,6 +4,10 @@
 
 Decisions 4 (roster), 5 (one-step offboarding) and 7 (billing held by the Admins together) are replaced by spec 0114 (the Organisation Admin screens, 2026-12-13).
 
+**Step 5 is dropped** (decisions 8 and 9: domain claims and joining by domain), by spec 0114 decision 5: "No domain claims, no e-mail-domain auto-join."
+
+**Step 6, built:** the deletion rule of decision 12, and the Organisation on the Installation Admin pages. **Decided (owner, 2026-12-30):** the free trial stays with the person, as spec 0072 built it (one person's trial may hold up to three Workspaces); it replaces decision 10's one live trial per Organisation. An Admin who is blocked (as a User or by the Organisation) does not count as another Admin. Where the last one cannot name a successor, an Installation Admin does (never naming themselves), audited and only then, meaning the last one is blocked; someone without a Workspace names one on Download my data.
+
 Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 are approved to build as an invisible foundation; steps 4 to 6 wait for a customer who needs them.
 
 ## Owner decisions that shape this spec
@@ -72,7 +76,7 @@ value, note, comment, dashboard or Contact in any Workspace (the line Installati
 9. **Joining by domain is an invitation, never a pull.** A person signing in on the claimed domain may be offered Workspaces that opted
    in; their Owners or Admins approve. Nobody is put into a Workspace, and no Workspace is taken, because of an email address.
    Optional rule: an Organisation Admin may require addresses on the domain for new Members (existing Guests are listed and kept).
-10. **Trials** are an Organisation state (one live trial per Organisation, replacing "per person"); the Trial Limits are unchanged.
+10. **Trials** (replaced by the owner 2026-12-30): the free trial belongs to the person, as spec 0072 has it (up to three Workspaces), not to the Organisation; the Trial Limits are unchanged.
 11. **Self-hosted Installations** have one implicit Organisation for everything; the operator is its Admin. There is no hosted-style
     billing hierarchy to carry. The licence (spec 0087, #1953) caps Workspaces or Metrics as it needs to, never the number of people.
 12. **Account deletion (spec 0071)** keeps its rule in the new words: nobody is deleted while the last Admin of an Organisation that
@@ -101,8 +105,8 @@ the number of people.
 2. `payerOf` returns the Organisation; Feature Access keyed by Organisation; Cloud API v2 routes (contract and doc first).
 3. The pool: counting across Workspaces, optional cap per Workspace, limit checks.
 4. The Organisation screen: roster and invitations (desktop-first); offboarding in one step (Opus review).
-5. Domain: generalise the Publisher Domain proof; join-by-domain invitation; optional domain rule.
-6. Trials per Organisation; deletion rule update; Installation Admin pages show the Organisation.
+5. Domain: generalise the Publisher Domain proof; join-by-domain invitation; optional domain rule. (Dropped, see the top.)
+6. Deletion rule update (trials stay per person, decision 10); Installation Admin pages show the Organisation.
 Steps 1 to 3 shape the Cloud repo and ship invisibly; 4 to 6 wait for a customer who needs them.
 
 ## Security and review

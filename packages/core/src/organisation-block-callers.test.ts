@@ -64,6 +64,8 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/assistant-connections.ts": "approving a connection for a person with no Workspace asks the account; with a Workspace in hand it asks personBlockedIn",
   "packages/core/src/welcome-mail.ts": "a mail about the account, before any Workspace",
   "packages/core/src/installation-account-deletion-request.ts": "the Installation's own account step, outside any Organisation",
+  "packages/core/src/installation-details.ts": "whether the account itself cannot act, for the Installation Admin's button to name a successor; an Organisation Admin cannot be blocked by their Organisation and no Workspace is in hand",
+  "packages/core/src/organisation-people.ts": "naming a successor: the person acts on their own account with no Workspace in hand, and a candidate or sole Admin is asked account-wide; the Organisation's own blocks are read from organisation_blocks beside it",
   "packages/core/src/installation-users.ts": "the Installation Admin's list of accounts",
   "packages/core/src/trial-summary.ts": "a mail to a Trial's person about the trial, which has no Organisation of its own",
   "packages/core/src/email-opt-out.ts": "an opt-out must always work for the address, whatever the Organisation says",
