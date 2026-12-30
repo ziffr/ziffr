@@ -15,7 +15,8 @@
       // Stryker loads the mutation test config by the name in stryker.config.mjs, which knip does not follow.
       "entry": ["vitest.mutation.config.ts", "mutation-part-checker.mjs"],
       // The Marketplace's test makes a TLS certificate for its own server with the system's openssl, when there is one.
-      "ignoreBinaries": ["openssl"]
+      // The Raw Record volume test seeds its rows with the system's psql, against the local database.
+      "ignoreBinaries": ["openssl", "psql"]
     },
     "apps/web": {
       // The service worker is served from public/ and registered by its address, not imported.
