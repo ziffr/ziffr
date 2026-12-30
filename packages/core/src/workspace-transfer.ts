@@ -17,6 +17,7 @@ import { assertOrganisationAdminScreens, organisationAdminScreensOn, organisatio
 import { writeOrganisationLog } from "./organisation-log";
 import { mailFacts, mailOrganisationName, tell } from "./organisation-people";
 import { organisationActor } from "./organisations";
+import { personBlocked } from "./user-block";
 import { refreshPeopleAllowance } from "./people-allowance";
 import { openSecretRotating, sealSecret, slackOrganisationContext, whatsappOrganisationContext } from "./secrets";
 import { refreshWorkspaceAllowance } from "./workspace-allowance";
@@ -66,6 +67,7 @@ async function owner(actor: Actor, what: string): Promise<Space> {
   if (!(await organisationScreensSwitchedOn())) throw new Forbidden(NOT_MOVABLE);
   const space = await movable(actor.workspaceId);
   if (!space) throw new Refused(NOT_MOVABLE);
+  if (await blockedThere(space.organisation_id, actor.personId)) throw new Forbidden(NOT_ASKABLE);
   return space;
 }
 
@@ -149,7 +151,28 @@ async function waitingFor(organisationId: string): Promise<Waiting[]> {
   const { data, error: e3 } = await db().from("workspace_transfers").select("id, workspace_id, from_organisation_id, offered_by, expires_at")
     .eq("state", "waiting").in("to_email", emails).neq("from_organisation_id", organisationId).gt("expires_at", new Date().toISOString()).order("created_at").limit(100);
   if (e3) throw new Error("The offers could not be read.");
-  return (data ?? []).map((r) => ({ id: r.id as string, workspaceId: r.workspace_id as string, from: r.from_organisation_id as string, offeredBy: r.offered_by as string, expiresAt: r.expires_at as string }));
+  const offers: Waiting[] = [];
+  // An offer whose maker may no longer make it is as if it were not there: checked before anything about the Workspace is read.
+  for (const r of data ?? []) {
+    const offer = { id: r.id as string, workspaceId: r.workspace_id as string, from: r.from_organisation_id as string, offeredBy: r.offered_by as string, expiresAt: r.expires_at as string };
+    if (await mayStillOffer(offer)) offers.push(offer);
+  }
+  return offers;
+}
+
+/** Whether the person who made the offer is still an Owner of the Workspace and not blocked, there or anywhere. */
+async function mayStillOffer(offer: Waiting): Promise<boolean> {
+  const { data, error } = await db().from("memberships").select("role").eq("workspace_id", offer.workspaceId).eq("user_id", offer.offeredBy).maybeSingle();
+  if (error) throw new Error("The offers could not be read.");
+  return data?.role === "owner" && !(await blockedThere(offer.from, offer.offeredBy));
+}
+
+/** Whether the person is blocked on the Installation or in this Organisation. */
+async function blockedThere(organisationId: string, personId: string): Promise<boolean> {
+  if (await personBlocked(personId)) return true;
+  const { data, error } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", organisationId).eq("person_id", personId).maybeSingle();
+  if (error) throw new Error("The offers could not be read.");
+  return !!data;
 }
 
 /** The acting Organisation Admin, behind the screens' gate. */

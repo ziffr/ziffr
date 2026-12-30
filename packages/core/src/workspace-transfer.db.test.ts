@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { Forbidden, creatorOf } from "./actor";
-import { blockInOrganisationOf, adminSetup, screensOn } from "./test/organisation-admin-fixtures";
+import { blockInOrganisationOf, adminSetup } from "./test/organisation-admin-fixtures";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
 import { organisationLog } from "./organisation-log-screen";
 import { slackOrganisationContext, sealSecret, openSecret } from "./secrets";
@@ -101,10 +101,34 @@ describe("answering", () => {
     const unblock = await blockInOrganisationOf(s.company.w.id, s.anna);
     await expect(acceptWorkspaceTransfer(s.admin, seen.id)).rejects.toThrow("blocked");
     await unblock();
-    await db().from("installation_settings").upsert({ name: "ZIFFR_ORGANISATION_ADMIN", value: "true" }).throwOnError();
     const { error } = await db().rpc("accept_workspace_transfer", { p_transfer: seen.id, p_org: s.from, p_admin: s.anna });
     expect(error?.code).toBe("ZF0O2");
     expect(await s.where()).toBe(s.from);
+  });
+
+  it("ends an offer whose maker is blocked there, and the database refuses it too", async () => {
+    const s = await setup();
+    const seen = await s.offer();
+    cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("organisation_id", s.from); });
+    await db().from("organisation_blocks").insert({ organisation_id: s.from, person_id: s.anna, blocked_by: s.anna }).throwOnError();
+    expect((await db().from("workspace_transfers").select("state").eq("id", seen.id).single()).data!.state).toBe("withdrawn");
+    await expect(offerWorkspaceTransfer(s.own.actor(s.anna), { email: s.boss })).rejects.toBeInstanceOf(Forbidden);
+    await db().from("workspace_transfers").update({ state: "waiting", to_email: s.boss }).eq("id", seen.id).throwOnError();
+    expect(await incomingWorkspaceTransfers(s.admin)).toEqual([]);
+    await expect(acceptWorkspaceTransfer(s.admin, seen.id)).rejects.toThrow("no longer waiting");
+    const { error } = await db().rpc("accept_workspace_transfer", { p_transfer: seen.id, p_org: s.company.organisation, p_admin: s.company.owner });
+    expect(error?.message).toBe("not_movable");
+    expect(await s.where()).toBe(s.from);
+  });
+
+  it("ends an offer whose maker is no longer an Owner, and shows the Admin nothing of it", async () => {
+    const s = await setup();
+    const seen = await s.offer();
+    await s.own.person("owner");
+    await s.own.setRole(s.anna, "member");
+    expect((await db().from("workspace_transfers").select("state").eq("id", seen.id).single()).data!.state).toBe("withdrawn");
+    await db().from("workspace_transfers").update({ state: "waiting", to_email: s.boss }).eq("id", seen.id).throwOnError();
+    expect(await incomingWorkspaceTransfers(s.admin)).toEqual([]);
   });
 
   it("takes its own chat connection along, sealed for the new Organisation", async () => {
@@ -123,6 +147,5 @@ describe("answering", () => {
     const s = await setup();
     const { error } = await db().from("workspaces").update({ organisation_id: s.company.organisation }).eq("id", s.own.id);
     expect(error?.code).toBe("ZF0O1");
-    await screensOn(s.from);
   });
 });

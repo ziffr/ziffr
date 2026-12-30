@@ -46,6 +46,31 @@ create trigger workspace_transfer_address_erased after update on profiles
   for each row when (new.erased_at is not null and old.erased_at is null and old.email is not null)
   execute function workspace_transfer_address_erased();
 
+-- An offer is only as good as the person who made it: it ends when they stop being an Owner there, or are blocked in the
+-- Organisation the Workspace is in. Both end it here, whatever wrote the change.
+create function workspace_transfer_owner_left() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.role = 'owner' and new.user_id = old.user_id and new.workspace_id = old.workspace_id then return null; end if;
+  update workspace_transfers set state = 'withdrawn', answered_at = now(), to_email = null
+    where state = 'waiting' and workspace_id = old.workspace_id and offered_by = old.user_id;
+  return null;
+end $$;
+revoke execute on function workspace_transfer_owner_left() from public, anon, authenticated;
+create trigger workspace_transfer_owner_left after update or delete on memberships
+  for each row when (old.role = 'owner') execute function workspace_transfer_owner_left();
+
+create function workspace_transfer_offerer_blocked() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  update workspace_transfers set state = 'withdrawn', answered_at = now(), to_email = null
+    where state = 'waiting' and from_organisation_id = new.organisation_id and offered_by = new.person_id;
+  return null;
+end $$;
+revoke execute on function workspace_transfer_offerer_blocked() from public, anon, authenticated;
+create trigger workspace_transfer_offerer_blocked after insert on organisation_blocks
+  for each row execute function workspace_transfer_offerer_blocked();
+
 -- 2. The link stays fixed, except inside accept_workspace_transfer, which names the one Workspace it moves for its own transaction.
 create or replace function workspace_organisation_fixed() returns trigger
 language plpgsql set search_path = public as $$
@@ -109,6 +134,12 @@ begin
   end if;
   if not exists (select 1 from memberships m where m.workspace_id = w.id and m.user_id = t.offered_by and m.role = 'owner') then
     raise exception 'owner_gone' using errcode = 'ZF0O2';
+  end if;
+  -- A move is no way out of a block: not for the offering Owner, not for anyone in the Workspace. The words are the plain
+  -- "cannot be moved", so the other Organisation learns nothing about this one's blocks.
+  if person_blocked(t.offered_by) or organisation_blocked(v_from, t.offered_by)
+     or exists (select 1 from memberships m where m.workspace_id = w.id and organisation_blocked(v_from, m.user_id)) then
+    raise exception 'not_movable' using errcode = 'ZF0O2';
   end if;
   if w.id = 'd3e00000-0000-4000-8000-000000000001'::uuid or w.practice_for is not null or w.showcase_id is not null
      or w.closed_because is not null or w.closed_by_admin_at is not null or w.importing_at is not null or w.deleting_at is not null

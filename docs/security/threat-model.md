@@ -428,6 +428,18 @@ A stopped import can be continued by giving a file again. Only the Owner of the 
 | Resuming past the limit of running imports | A resume claims its job under the same database lock that counts the running imports at a first start (`resume_workspace_import`), so resumes and starts made at once cannot pass `MAX_RUNNING_IMPORTS`. |
 | **Not covered** | The check before a write that cannot be repeated is not in the same database step as the write. A process stalled in that instant can still write that one record after the job was ended. No resume can run beside it: the checkpoint is removed before the first such write, and a job without one is undone, not continued. |
 
+### Workspace Transfer (spec 0114, ticket #3969)
+
+An Owner offers their Workspace to another Organisation and its Admin accepts. The harm to prevent: a Workspace taken without its Owner, content read by an Admin, a block escaped, or an address tested for being an Admin.
+
+| Threat | Mitigation |
+| --- | --- |
+| **A key, assistant or Admin moves a Workspace** (elevation) | Offer and withdraw need the signed-in Owner; accept and decline a signed-in Organisation Admin of the addressed Organisation. The link changes only inside one service-role function; a direct update is refused by the database. |
+| **An address is tested** (information disclosure) | The offer answers the same for every address, is rate limited, and the mail goes out without the caller waiting. |
+| **The Admin learns more than a member of their Organisation may** | Before accepting they see the name, people and roles and a count; after it they gain no role. An offer whose maker is no longer an Owner or is blocked shows nothing. |
+| **A move escapes a block** (elevation) | An offer ends when the Owner is blocked there. Accepting is refused while the Owner or a member is blocked in either Organisation, in words that name neither. |
+| **Chat secrets sealed for the old Organisation** | They are sealed again for the new one as part of the move; a connection shared with other Workspaces blocks it. |
+
 ### Organisation Requests: add people (spec 0114, ticket 2)
 
 An Organisation Admin may not read a Workspace, so they ask for people to be added and the Workspace's Owners and Admins answer. The harm to prevent: an Admin who gets someone into a Workspace without its Owners, learns what the Owners decided about people, or floods them.

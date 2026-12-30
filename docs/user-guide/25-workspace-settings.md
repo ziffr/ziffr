@@ -275,6 +275,15 @@ On a person's row:
 
 **Organisation Requests** (under **Settings**, for Owners and Admins of a Workspace) holds what Admins asked. **Say yes** sends ordinary invitations from you (your limits apply); **Say no** sends nothing and drops the addresses. A removal request (Owners only) shows the counts, asks who takes over, and offers **Remove** and **Not now**. Owners (not Admins) also have the switch **Organisation Admins may add people here without asking**, off by default. When on, Member and Guest requests are carried out at once as your invitations, and you are told each time. The people added can read everything in the Workspace, and an Admin could add a second address of their own, so switch it on only if you trust every Admin. Owner and Admin requests still wait.
 
+### Move to another Organisation
+
+The signed-in Owner of a Workspace sees this card where Organisation screens are switched on. Use it when your company takes over a Workspace you started on your own.
+
+1. Type the email address of an Organisation Admin of the other Organisation and choose **Offer the Workspace**. Ziffr never says whether the address belongs to an Admin.
+2. That Admin opens **Workspace moves** (from the Organisation card in Workspace settings) and chooses **Accept** or **Decline** within 30 days. Until then you can **Withdraw the offer**.
+
+Everything in the Workspace stays: Metrics, values, people, roles, Feeds, Connections, keys, plan and billing. The new Organisation's blocks, removals and allowances apply from then on, and Offers to and from the Workspace end. Its Admins see the name, the people with their roles and counts, never your numbers. To move back, do the same two steps the other way round. You get an email about each step. A demo, Nordwind or Showcase Workspace cannot be moved.
+
 ### Encryption
 
 Owners see at the end of the page: "Encrypted with a key of its own. Deleting this Workspace destroys it." The Workspace's words and numbers (Thread replies, questions and tasks, Contacts, Metric names, values, notes, the Outbox, the Audit log, the Slack token) are encrypted with that key as they are written; older data is encrypted as Ziffr gets to it. So a copy of the database alone does not show encrypted data. Ziffr itself still reads it: this is not end-to-end encryption. On deletion the key goes first, and backups become unreadable once their retention ends.
