@@ -35,20 +35,35 @@ const HARMLESS = /^(?:accept|accept-encoding|accept-language|content-type|limit|
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 
+const read = (text: string): { name?: unknown; id?: unknown } => {
+  try {
+    return (JSON.parse(text) as { name?: unknown; id?: unknown } | null) ?? {};
+  } catch {
+    return {};
+  }
+};
+// Short enough for the kit check's file name, with the mark behind it.
+const fileBase = (cleaned: string) => String(read(cleaned).name ?? "").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 70).replace(/-+$/, "") || "automation";
+const hashMark = (of: string) => createHash("sha256").update(of).digest("hex").slice(0, 6);
+
+/** The short mark at the end of a kept file's name, the same for the same flow whatever it is called; "" for none. */
+export const keptMark = (file: string): string => /-([0-9a-f]{6})(?:-\d+)?\.json$/.exec(file)?.[1] ?? "";
+
 /** The file name an uploaded export is kept under: always after the cleaned flow, never the sent file's own name, which
  * n8n takes from the flow and so may name a Metric or Workspace. The short mark of the flow's id (else of the cleaned
  * text) keeps two downloads of one template apart and lets the same one sent again replace itself. */
 export function keptFileName(raw: string, cleaned: string): string {
-  const read = (text: string): { name?: unknown; id?: unknown } => {
-    try {
-      return (JSON.parse(text) as { name?: unknown; id?: unknown } | null) ?? {};
-    } catch {
-      return {};
-    }
-  };
-  // Short enough for the kit check's file name, with the mark behind it.
-  const base = String(read(cleaned).name ?? "").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 70).replace(/-+$/, "") || "automation";
-  return `${base}-${createHash("sha256").update(String(read(raw).id ?? cleaned)).digest("hex").slice(0, 6)}.json`;
+  return `${fileBase(cleaned)}-${hashMark(String(read(raw).id ?? cleaned))}.json`;
+}
+
+/** The file name of a kept flow whose workflow name was changed: after the new name by the same rules, the old file's
+ * mark staying, so the old name does not travel on. Counted up past a name in `taken`. */
+export function renamedFileName(file: string, before: string, after: string, taken: ReadonlySet<string>): string {
+  if (read(before).name === read(after).name) return file;
+  const stem = `${fileBase(after)}-${keptMark(file) || hashMark(after)}`;
+  let next = `${stem}.json`;
+  for (let n = 2; taken.has(next); n++) next = `${stem}-${n}.json`;
+  return next;
 }
 
 /** One raw export, cleaned: the text and what was removed. A text that is not a flow comes back as it is, for the

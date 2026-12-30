@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { type Actor, Refused } from "./actor";
 import { attachedFlows, flowEntries, shownFlows, type ShownFlow } from "./kit-flow-files";
-import { cleanFlow, keptFileName, ownValues, withValues, type OwnValue } from "./kit-flow-clean";
+import { cleanFlow, keptFileName, keptMark, ownValues, renamedFileName, withValues, type OwnValue } from "./kit-flow-clean";
 import { assertMayHaveDrafts, readPackDraft } from "./pack-drafts";
 import { workspaceName } from "./workspace-settings";
 import { keepPublishing, readPublishing, type Publishing } from "./pack-draft-record";
@@ -73,7 +73,9 @@ export async function addPackDraftFlows(actor: Actor, id: string, input: unknown
     return { file: keptFileName(text, out.text), text: out.text, removed: out.removed };
   });
   const names = new Set(cleaned.map((f) => f.file));
-  await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file)), ...cleaned.map(({ file, text }) => ({ file, text }))]);
+  // By the mark too: a flow renamed since it was added is still the same one.
+  const marks = new Set(cleaned.map((f) => keptMark(f.file)));
+  await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file) && !marks.has(keptMark(f.file))), ...cleaned.map(({ file, text }) => ({ file, text }))]);
   return cleaned.map(({ file, removed }) => ({ file, removed }));
 }
 
@@ -95,7 +97,14 @@ export async function confirmPackDraftValues(actor: Actor, id: string, replace: 
     const listed = new Set(ownValues(flows).filter((v) => !v.fixed).map((v) => v.id));
     if (entries.some(([key]) => !listed.has(key))) throw new Refused("One of the values to replace is not in your automations.");
     // A new value is as untrusted as the file was: the same cleaning goes over the result.
-    return flows.map(({ file, text }) => ({ file, text: cleanFlow(withValues(file, text, next)).text }));
+    const taken = new Set(flows.map((f) => f.file));
+    return flows.map(({ file, text }) => {
+      const out = cleanFlow(withValues(file, text, next)).text;
+      // A changed workflow name renames the file too, which may still carry what the creator just took out.
+      const named = renamedFileName(file, text, out, taken);
+      taken.add(named);
+      return { file: named, text: out };
+    });
   }, mark);
 }
 

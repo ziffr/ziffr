@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkKit } from "../../pack/src/kit-check.js";
 import { exportAutomation, kitFlow, type Workflow } from "./automation.js";
-import { exportToKit } from "./automations.js";
+import { applyAutomation, exportToKit } from "./automations.js";
 import type { Context } from "./context.js";
 
 const pack = JSON.stringify({
@@ -46,6 +46,21 @@ describe("a kit's flow", () => {
     const out = kitFlow(flow);
     expect(out.confirm.join()).toContain("Weekly sales · Secret margin · Acme");
     expect(out.flow).not.toHaveProperty("tags");
+  });
+
+  it("asks in the confirm message about a name with the separator that goes to another target", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "kit-"));
+    const name = "Weekly sales · Secret margin · Acme";
+    const ctx = { settings: { folder, home: join(folder, "home"), targets: new Map([["prod", { name: "prod", n8nUrl: "http://localhost:5678", n8nApiKey: "k" }]]) } } as unknown as Context;
+    writeFileSync(join(folder, "named.json"), JSON.stringify(exportAutomation({ name, connections: {}, nodes: [{ name: "Wait", type: "n8n-nodes-base.wait", parameters: {} }] }, "w1")));
+    // A stand-in n8n: nothing there yet, and what is created comes back.
+    let made = "";
+    vi.stubGlobal("fetch", async (url: string, init: { method: string; body?: string }) => {
+      if (init.method === "POST") made = JSON.stringify({ ...JSON.parse(init.body!), id: "n1", active: false });
+      return new Response(url.includes("/workflows/n1") || init.method === "POST" ? made : '{"data":[]}');
+    });
+    const answer = await applyAutomation(ctx, "prod", "named.json").finally(() => vi.unstubAllGlobals());
+    expect(answer.message).toContain(`“${name}”, may hold the name of a Metric or Workspace. Change it in the file if it does, before you apply it elsewhere or publish it.`);
   });
 
   it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {

@@ -168,6 +168,25 @@ describe("publishing a Pack Draft", () => {
     expect((await preparePackHandOver(actor, id)).flows).toEqual([]);
   });
 
+  it("renames a kept flow's file when its workflow name is changed, without a clash", async () => {
+    const actor = await member();
+    const { id } = await createPackDraft(actor, sales);
+    await look(actor, id);
+    const flow = (name: string) => JSON.stringify({ name, id: "n8n-1", connections: {}, nodes: [{ name: "Wait", type: "n8n-nodes-base.wait", parameters: {} }] });
+    // Two copies of one n8n flow, so their files carry the same mark.
+    const added = await addPackDraftFlows(actor, id, { "a.json": flow("Secret margin figures"), "b.json": flow("Acme figures") });
+    const { values, fingerprint } = await packDraftFlows(actor, id);
+    const names = values.filter((v) => v.field === "name of the workflow");
+    await confirmPackDraftValues(actor, id, Object.fromEntries(names.map((v) => [v.id, "Weekly figures"])), fingerprint);
+    const kept = await packDraftFlows(actor, id);
+    const mark = added[0].file.slice(-11, -5);
+    expect(kept.flows.map((f) => f.file).sort()).toEqual([`weekly-figures-${mark}-2.json`, `weekly-figures-${mark}.json`]);
+    expect(kept.confirmed).toBe(true);
+    // The same export sent again still replaces what was renamed.
+    await addPackDraftFlows(actor, id, { "a.json": flow("Secret margin figures") });
+    expect((await packDraftFlows(actor, id)).flows.map((f) => f.file)).toEqual([added[0].file]);
+  });
+
   it("takes a Feed with its template, for Owners and Admins only", async () => {
     const owner = w.actor(await w.person("owner"), "owner");
     const { id } = await createPackDraft(owner, sales);
