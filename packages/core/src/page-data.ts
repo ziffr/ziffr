@@ -283,9 +283,10 @@ export async function workflowsView(actor: Actor) {
  * which only setting the Pack up (#277) turns into Metrics. Never another Workspace's entries. */
 export async function metricCatalog(actor: Pick<Actor, "workspaceId">) {
   const cols = "id, category, name, description, calculation_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, tags, pack_install_id, ask_note, hidden_from_lists";
+  // A Rating entry is left out too: the new-Metric form would make a Number of it. Setting its Pack up makes it.
   const [shared, own] = await Promise.all([
-    db().from("catalog_metrics").select(cols).is("workspace_id", null).is("formula", null).is("total", null).order("category").order("id"),
-    db().from("catalog_metrics").select(cols).eq("workspace_id", actor.workspaceId).is("formula", null).is("total", null).order("category").order("id"),
+    db().from("catalog_metrics").select(cols).eq("kind", "number").is("workspace_id", null).is("formula", null).is("total", null).order("category").order("id"),
+    db().from("catalog_metrics").select(cols).eq("kind", "number").eq("workspace_id", actor.workspaceId).is("formula", null).is("total", null).order("category").order("id"),
   ]);
   return [...(shared.data ?? []), ...(own.data ?? [])];
 }

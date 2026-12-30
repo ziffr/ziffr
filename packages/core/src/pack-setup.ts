@@ -57,6 +57,8 @@ export type SetupEntry = { key: string; name: string; period: string; unit: stri
  * Metrics this person sees to fill a Slot no entry fills. Names and ids only. */
 export type PackSetupOptions = {
   install: { id: number; name: string; version: string };
+  /** Which Goals the plan leaves out, in plain words; null when none are. */
+  goalsLeftOut: string | null;
   /** The Automation Templates the Pack says fill its entries (spec 0043), by template id and entry key. */
   suggestedFeeds: { template: string; fills: string[] }[];
   /** What the Pack brings and where its numbers come from, or null for an install that keeps none. */
@@ -150,6 +152,7 @@ export async function packSetupOptions(actor: Actor, installId: number): Promise
   const numbers = new Map((p.overview?.numbers ?? []).map((n) => [n.key, n]));
   return {
     install: p.install,
+    goalsLeftOut: p.goalsLeftOut ?? null,
     suggestedFeeds: p.feeds,
     overview: p.overview,
     entries: [...p.entries.values()].map((e) => ({ key: e.pack_key, name: e.name, period: e.period, unit: e.unit, derived: isComputed(e), total: entryTotal(e) !== null, inputs: entryInputs(e, formulaInputs), tags: tagNamesOf(e.tags, TAGS_PER_ENTRY), repeat: places.metrics.get(e.pack_key)?.per ?? null, asksPosition: Boolean(places.metrics.get(e.pack_key)?.submitters), comesFrom: numbers.get(e.pack_key) ?? null })),
@@ -214,6 +217,7 @@ export async function makeMetrics(actor: Actor, b: Blueprint, todo: PlannedMetri
     const m = entryTotal(e) ? await makeTotal(actor, planned, planned.parts!.map((x) => done.metrics.get(x)!.id)) : await createMetric(actor, {
       name: planned.name, description: e.description, calculationNote: e.calculation_note, askNote: e.ask_note ?? undefined, hidden: e.hidden_from_lists === true, unit: e.unit, unitPosition: e.unit_position, format: e.format, decimals: e.decimals, period: e.period,
       submissionRule: e.submission_rule, polarity: e.polarity, aggregation: e.aggregation, targetMin: e.target_min, targetMax: e.target_max,
+      ...(e.kind === "rating" ? { kind: "rating" as const, scale: e.scale } : {}),
       // A Derived Metric takes no values, so no Source and no Workflow.
       // One that takes values and has no Workflow of this run may join the one ticked of what was set up before.
       sources: e.formula ? [] : planned.sources ?? e.sources, fromCatalogId: e.id, workflowId: planned.workflow ? done.workflows.get(planned.workflow)! : e.formula ? null : b.additions.join,

@@ -33,8 +33,12 @@ export type LogoPosition = "top-left" | "top-right" | "bottom-left" | "bottom-ri
 
 /** The Views a template's widget may use: every built-in View but the Free Layout, and "design" for a View Design. */
 export const TEMPLATE_VIEWS = ["number", "big-number", "line", "bars", "gauge", "table", "forecast", "correlation", "matrix", "drivers", "scoreboard", "progress", "bullet", "stacked", "pareto", "slope", "running-total", "bump", "heatmap", "histogram", "control", "funnel", "cohort", "ranked", "share", "pictogram", "story", "design", "section", "streak", "variance-table", "story-line"] as const;
-/** One of TEMPLATE_VIEWS. */
-export type TemplateView = (typeof TEMPLATE_VIEWS)[number];
+/** The Goal tile and the Goals widgets (GLOSSARY: Goals; specs 0122, 0124): only a Dashboard Template takes them, and in a Pack only for its own Ratings. */
+export const GOAL_TEMPLATE_VIEWS = ["goal", "goals-overview", "goals-below-target", "goals-changes", "goals-check-ins", "goals-then-now", "goals-heatmap"] as const;
+/** Whether a template's view is the Goal tile or a Goals widget. */
+export const isGoalView = (view: string): boolean => (GOAL_TEMPLATE_VIEWS as readonly string[]).includes(view);
+/** One of TEMPLATE_VIEWS, or a Goal view. */
+export type TemplateView = (typeof TEMPLATE_VIEWS)[number] | (typeof GOAL_TEMPLATE_VIEWS)[number];
 /** Where a note sits: the highest or lowest value, the latest or first period shown, or the biggest change. */
 export type AnchorRule = "max" | "min" | "last" | "first" | "largest-step";
 /** What a story's Panel shows of a Metric. */

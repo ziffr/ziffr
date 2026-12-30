@@ -94,20 +94,27 @@
               "section",
               "streak",
               "variance-table",
-              "story-line"
+              "story-line",
+              "goal",
+              "goals-overview",
+              "goals-below-target",
+              "goals-changes",
+              "goals-check-ins",
+              "goals-then-now",
+              "goals-heatmap"
             ],
-            "description": "The View it is drawn with; “design” for a View Design. Free Layouts stay out of templates."
+            "description": "The View it is drawn with; “design” for a View Design, “goal” and “goals-…” for Ratings. Free Layouts stay out of templates."
           },
           "slots": {
             "type": "array",
-            "maxItems": 4,
+            "maxItems": 12,
             "items": {
               "type": "integer",
               "minimum": 0,
               "maximum": 11,
               "description": "A Slot of the template, counted from 0."
             },
-            "description": "The Slots that fill it, in order."
+            "description": "The Slots that fill it, in order; only a Goals widget takes more than 4."
           },
           "title": {
             "type": "string",
@@ -320,6 +327,21 @@
             "$ref": "#/$defs/panel"
           },
           "description": "A story's Panels."
+        },
+        "thenNowScale": {
+          "type": "string",
+          "maxLength": 400,
+          "description": "A Then and now only: the Scale it draws, as its key."
+        },
+        "heatmapPeriod": {
+          "enum": [
+            "day",
+            "week",
+            "month",
+            "quarter",
+            "year"
+          ],
+          "description": "A Goals heatmap only: the cadence of its columns."
         },
         "design": {
           "description": "For the view “design”: a View Design (ziffr.view/1) written out, or in a Pack the key of one of its View Designs.",

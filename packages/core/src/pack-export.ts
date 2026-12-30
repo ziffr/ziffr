@@ -3,6 +3,7 @@
 // Security: a Pack is shown to whoever gets the file, so it holds only Metric Descriptions of Metrics the person sees
 // (never a value, an owner, a Submitter or a Token), templates, View Designs and Themes of the Workspace, and every
 // text is held to the Pack's plain-text rules: what does not fit is left out, and said so, never sent as it is.
+import { isGoalView, PACK_FORMAT_10, RATINGS_SINCE } from "@ziffr/pack";
 import { totalParts, type PackRepeat, type PackTotal } from "@ziffr/pack";
 import { PACK_HIERARCHY_LIMITS, type PackHierarchy } from "@ziffr/pack/pack-hierarchies";
 import { PACK_POSITION_LIMITS } from "@ziffr/pack";
@@ -444,7 +445,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const usable = leaveOutOfferedCalculations(ids("metrics"), seen, leftOut);
   const metricRows = ids("metrics").filter((id) => usable.has(id)).map((id) => usable.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
-  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, ask_note, hidden_from_lists, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
+  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, ask_note, hidden_from_lists, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id, kind, scale");
   const entries = [
     ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(from.preferred?.get(`metric:${m.id}`), m.name), slugOrKey: m.slug })),
     ...catRows.map((r) => ({ src: "catalog" as const, m: r, key: keyFor(r.pack_key, String(r.name)), slugOrKey: String(r.pack_key ?? "") })),
@@ -484,7 +485,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const hidden = m.hidden_from_lists === true;
     const file: MetricFile = {
       // The newer format only for an entry that says how it is calculated or when to ask for a note, so an older Ziffr reads every other (specs 0060, 0064).
-      ...formatOf(ask, note, hidden), name, ...(ask ? { askForNote: ask } : {}),
+      ...formatOf(ask, note, hidden), name, ...(m.kind === "rating" ? { kind: "rating" as const, scale: m.scale as MetricFile["scale"] } : {}), ...(ask ? { askForNote: ask } : {}),
       ...(description ? { description } : {}),
       ...(note ? { calculationNote: note } : {}),
       ...(category ? { category } : {}),
@@ -511,6 +512,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const usedRepeats = repeats.filter((r) => metrics.some((x) => x.per === r.key));
   const hierarchies = await gatherHierarchies(actor, choice, leftOut);
   const hiddenKeys = new Set(metrics.filter((x) => x.metric.hidden).map((x) => x.key));
+  const ratingKeys = new Set(metrics.filter((x) => x.metric.kind === "rating").map((x) => x.key));
   const suggestFor = (s: Slot) => {
     // A hidden Metric is drawn nowhere (spec 0119), so no Slot suggests its entry.
     if (s.suggests && entryKeys.has(s.suggests) && !hiddenKeys.has(s.suggests)) return s.suggests;
@@ -535,11 +537,12 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       const body = r.body as DashboardTemplateBody;
       const file: DashboardTemplateFile = {
         format: "ziffr.dashboard-template/1", ...head, slots: slotsOf(r.slots as Slot[]),
-        widgets: body.widgets.filter((w) => (TEMPLATE_VIEWS as readonly string[]).includes(w.view)).map((w) => ({
+        widgets: body.widgets.filter((w) => (TEMPLATE_VIEWS as readonly string[]).includes(w.view) || isGoalView(w.view)).map((w) => ({
           view: w.view as DashboardTemplateFile["widgets"][number]["view"], slots: w.metricSlots, ...titleOf(w.title), x: w.x, y: w.y, w: w.w, h: w.h, ...settingsOf(w.settings, designKey),
         })),
       };
-      if (keep(file, checkDashboardTemplateFileValue(file), name, leftOut)) { dashboards.push({ key, template: file }); sources.set(key, `dashboard:${r.id}`); noteFonts(body, name, leftOut); }
+      const bound = ownGoalsOnly(file, ratingKeys, name, leftOut);
+      if (bound && keep(bound, checkDashboardTemplateFileValue(bound), name, leftOut)) { dashboards.push({ key, template: bound }); sources.set(key, `dashboard:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "deck" && ids("decks").includes(Number(r.id))) {
       const body = r.body as DeckTemplateBody;
       const theme = body.themeId ? themeKey.get(Number(body.themeId)) : undefined;
@@ -673,6 +676,28 @@ export function widgetFile(head: { name: string; description?: string }, slots: 
   };
 }
 
+/** A dashboard of a Starter Kit with its Goal widgets bound to the kit's own Goals only, and no Rating anywhere else:
+ * a widget that breaks either is left out, said, with the Slots only it filled. Nothing of another Rating is carried. */
+function ownGoalsOnly(file: DashboardTemplateFile, ratings: ReadonlySet<string>, name: string, leftOut: ExportResult["leftOut"]): DashboardTemplateFile | null {
+  const isRating = (i: number) => ratings.has(file.slots[i]?.suggests ?? "");
+  const usedBy = (w: DashboardTemplateFile["widgets"][number]) => [...w.slots, ...(w.settings?.panels ?? []).flatMap((p) => p.slot ?? [])];
+  const kept = file.widgets.filter((w) => w.view === "section" || (isGoalView(w.view) ? usedBy(w).every(isRating) : !usedBy(w).some(isRating)));
+  if (kept.length === file.widgets.length) return file;
+  leftOut.push({ name, why: "Some of its widgets show Goals that are not in the Starter Kit, or a Rating outside a Goals widget, so they are left out. Add the Goals to take them along." });
+  if (!kept.some((w) => w.view !== "section")) return null;
+  const used = [...new Set(kept.filter((w) => w.view !== "section").flatMap(usedBy))].sort((a, b) => a - b);
+  const at = new Map(used.map((i, n) => [i, n]));
+  return {
+    ...file,
+    slots: used.map((i) => file.slots[i]),
+    widgets: kept.map((w) => ({
+      ...w,
+      slots: w.slots.flatMap((i) => at.get(i) ?? []),
+      ...(w.settings?.panels ? { settings: { ...w.settings, panels: w.settings.panels.map(({ slot, ...p }) => ({ ...p, ...(slot !== undefined && at.has(slot) ? { slot: at.get(slot)! } : {}) })) } } : {}),
+    })),
+  };
+}
+
 /** Raises a Pack to the format and Ziffr its content needs, and never lowers either: Pack Tags, `madeFor` and a
  * ziffr.theme/3 Theme need the first Ziffr that reads them, and a Widget Template needs ziffr.pack/4 and the first
  * Ziffr that reads that. */
@@ -682,6 +707,16 @@ export function holdToContent(pack: { format: string; ziffr?: string; tags?: str
   if (pack.madeFor !== undefined) atLeast(MADE_FOR_SINCE);
   if (holdsTheme3(pack.contents.themes)) atLeast(THEME_3_SINCE);
   if (pack.contents.decks?.some((d) => (d.template as { format?: string } | null)?.format === DECK_TEMPLATE_FORMAT_4)) atLeast(DESCRIBED_DECKS_SINCE);
+  // A Rating needs the newest format of all, which holds everything the others do.
+  if (pack.contents.metrics?.some((m) => (m as { metric?: { kind?: string } }).metric?.kind === "rating")) {
+    pack.format = PACK_FORMAT_10;
+    atLeast(RATINGS_SINCE);
+    if (pack.contents.looks?.length) atLeast(LOOKS_SINCE);
+    if (pack.setUp?.next !== undefined) atLeast(NEXT_SINCE);
+    if (pack.contents.widgets?.length) atLeast(WIDGETS_SINCE);
+    if (pack.hierarchies?.length || pack.contents.metrics.some((m) => m.total?.parts)) atLeast(TOTAL_LISTS_SINCE);
+    return;
+  }
   // Hierarchies, and a Total with a list, need the newest format, which holds everything the others do.
   if (pack.hierarchies?.length || pack.contents.metrics?.some((m) => m.total?.parts)) {
     pack.format = PACK_FORMAT_7;
@@ -758,6 +793,8 @@ export function settingsOf(s: WidgetSettings | undefined, designKey: ReadonlyMap
   for (const k of ["showTarget", "showForecast", "fullPeriods"] as const) if (s[k] !== undefined) out[k] = s[k];
   if (s.numberLook) out.numberLook = s.numberLook;
   if (s.rows !== undefined) out.rows = s.rows;
+  if (s.thenNowScale) out.thenNowScale = s.thenNowScale;
+  if (s.heatmapPeriod) out.heatmapPeriod = s.heatmapPeriod;
   // An empty list is a choice of its own (no period Comparisons), so it is kept.
   if (s.compare) out.compare = s.compare;
   // Written only when the target is hidden: left out means shown.

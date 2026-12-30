@@ -10,6 +10,7 @@ import type { PackWorkspace } from "./pack-solutions.js";
  * then the things beside `contents`. */
 export const CONTAINS_LABELS = {
   metrics: "Metrics",
+  goals: "Goals",
   dashboards: "Dashboards",
   decks: "Decks",
   workflows: "Workflows",
@@ -38,6 +39,7 @@ export function packContains(pack: Pick<Pack, "contents" | "hierarchies" | "feed
     for (const [kind, list] of Object.entries(part.contents)) if (Array.isArray(list) && list.length) found.add(kind);
     if (part.hierarchies?.length) found.add("hierarchies");
     if (part.feeds?.length) found.add("feeds");
+    if (part.contents.metrics?.some((m) => m.metric?.kind === "rating")) found.add("goals");
   }
   if ((pack.workspaces?.length ?? 0) > 1) found.add("workspaces");
   if (pack.offers?.length) found.add("offers");

@@ -175,6 +175,8 @@ export function storedItems(pack: Pack) {
       ...(m.askForNote && m.askForNote !== "always" ? { ask_note: m.askForNote } : {}),
       // Hidden from lists (spec 0119): only an entry that says so has the field, so no earlier hash changes.
       ...(m.hidden === true ? { hidden_from_lists: true } : {}),
+      // A Rating (spec 0122): only a Rating entry has the fields, so no earlier hash changes.
+      ...(m.kind === "rating" ? { kind: "rating", scale: m.scale } : {}),
       // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
       ...(m.otherNames?.length ? { other_names: packOtherNames(m.otherNames, m.name) } : {}),
     };

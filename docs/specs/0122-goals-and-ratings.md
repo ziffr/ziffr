@@ -89,7 +89,7 @@ Nothing new. A Rating is a Metric: the same Shares, Groups, Tokens, Stand-ins, V
 
 - **API and MCP:** a Rating Metric lists with `kind: "rating"` and its `scale`; values are sent as the Step's number (or `null` with `not_applicable: true`), optionally with a label that must match. An unknown Step is refused with the allowed ones listed. `create_metric` takes a kind and a scale; there is no way to update either afterwards, and the tool says so.
 - **Export (CSV, Workspace Export, record download):** a Rating's value column carries the label and the number side by side; the Scale is in the Metric's description file. The export format version rises by one, as each such change does.
-- **Import and Packs:** the Scale travels with the Metric in a Pack and in a Workspace Export; `@ziffr/pack` validates it with the limits above. A Pack that includes a Rating needs the new format version.
+- **Import and Packs:** the Scale travels with the Metric in a Pack and in a Workspace Export; `@ziffr/pack` validates it with the limits above. A Pack that includes a Rating needs the new format version (`ziffr.pack/10`, Ziffr 0.61). Set-up on a plan without `goals_ratings` leaves the Ratings and their widgets out, says which, and makes the rest.
 - **Older Ziffrs:** an Installation that does not know the Rating kind must refuse such a file with a clear sentence ("This file has a Rating Metric; update Ziffr to import it"), never import it as a number. The feed and the API for programs return `kind` so older clients can ignore a kind they do not know; an unknown kind is never shown as a plain number.
 - **Feeds and Workflows** that send values to a Rating must send Steps; a Feed template for this is not part of the first slices.
 

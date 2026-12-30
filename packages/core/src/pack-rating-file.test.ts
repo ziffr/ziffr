@@ -38,10 +38,24 @@ describe("a Rating in a Metric file", () => {
 });
 
 describe("a Rating in a Pack", () => {
-  it("is refused: the catalog holds no kind or Scale, so it would arrive as a Number", async () => {
+  const pack = (format: string, more: object = {}, extra: object = {}) => ({ format, id: "ziffr/r", name: "R", version: "1.0.0", summary: "S", author: { name: "A" }, license: "MIT", ...more, contents: { metrics: [{ key: "mood", metric: { ...base, scale: steps } }], ...extra } });
+  const problems = async (p: object) => {
     const { checkPackValue } = await import("./pack");
-    const text = JSON.stringify({ format: "ziffr.pack/1", id: "ziffr/r", name: "R", version: "1.0.0", summary: "S", author: { name: "A" }, license: "MIT", contents: { metrics: [{ key: "mood", metric: { ...base, scale: steps } }] } });
-    const r = checkPackValue(JSON.parse(text));
-    expect(r.ok ? "" : JSON.stringify(r.problems)).toMatch(/A Rating cannot be part of a Pack/);
+    const r = checkPackValue(JSON.parse(JSON.stringify(p)));
+    return r.ok ? "" : JSON.stringify(r.problems);
+  };
+  const dashboard = (view: string, suggests?: string) => ({ dashboards: [{ key: "d", template: { format: "ziffr.dashboard-template/1", name: "D", slots: [{ label: "Mood", ...(suggests ? { suggests } : {}) }], widgets: [{ view, slots: [0], x: 0, y: 0, w: 4, h: 3 }] } }] });
+
+  it("is read in ziffr.pack/10, which an older Ziffr refuses as a format it does not know", async () => {
+    expect(await problems(pack("ziffr.pack/10", { ziffr: ">=0.61" }, dashboard("goal", "mood")))).toBe("");
+  });
+  it("is refused in an older format, which would make a Number of it", async () => {
+    expect(await problems(pack("ziffr.pack/1"))).toMatch(/A Rating needs ziffr\.pack\/10/);
+    expect(await problems(pack("ziffr.pack/10"))).toMatch(/needs the field “ziffr”/);
+  });
+  it("shows only on Goal widgets, and a Goal widget only the kit's own Ratings", async () => {
+    const at = { ziffr: ">=0.61" };
+    expect(await problems(pack("ziffr.pack/10", at, dashboard("number", "mood")))).toMatch(/only on a Goal tile/);
+    expect(await problems(pack("ziffr.pack/10", at, dashboard("goals-overview")))).toMatch(/only Ratings of this Starter Kit/);
   });
 });

@@ -2,6 +2,7 @@
 // Template, Deck Template, Workflow Template): everyone in the Workspace uses them, only
 // their creator changes them. A template is seen by the whole team, so only someone who may change the widget and
 // sees every Metric it draws publishes it. Every function takes the Actor first.
+import { isGoalView } from "@ziffr/pack";
 import { openWorkflowRow } from "./workflow-rows";
 import { db } from "./db";
 import { mayReadItem } from "./checklist-rules";
@@ -349,8 +350,8 @@ export async function saveDashboardTemplate(actor: Actor, input: { dashboardId: 
  * dashboard and sees every Metric on it; anyone else is Forbidden. For saving a template, and for a Pack Draft. */
 export async function dashboardAsTemplate(actor: Actor, dashboardId: number, labels: string[] = [], opts: { forPack?: boolean } = {}) {
   const { name, widgets, fonts } = await templatableDashboard(actor, Number(dashboardId));
-  const prep = await offeredPrep(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
-  const t = toDashboardTemplate(widgets, prep.metrics, cleanLabels(actor, labels), await tagNamesFor(actor));
+  const prep = await offeredPrep(actor, widgets.flatMap((w) => (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template) && !(opts.forPack && isGoalView(w.template)) ? [] : widgetMetricIds(w.metric_ids ?? [], w.settings))));
+  const t = toDashboardTemplate(widgets, prep.metrics, cleanLabels(actor, labels), await tagNamesFor(actor), { goals: opts.forPack });
   if (!t.body.widgets.length) throw new Refused("This dashboard has nothing a template can keep.");
   if (t.body.widgets.length > MAX_DASHBOARD_TEMPLATE.widgets || JSON.stringify(t.body).length > MAX_DASHBOARD_TEMPLATE.bytes) throw new Refused("This dashboard is too large to save as a template.");
   return { name, slots: ownExamples(t.slots, prep.foreign), body: { ...t.body, ...(opts.forPack ? {} : prep.mark), ...(fonts ? { fontSet: fonts } : {}) }, leftOut: t.leftOut, notices: t.notices, offered: [...prep.foreign] };
