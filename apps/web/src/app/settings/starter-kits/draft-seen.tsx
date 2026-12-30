@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 const LIT = "bg-primary/10 ring-2 ring-primary";
 
 /** A field's number. Decoration for the eye: a screen reader has the labels and headings. */
-export function Num({ n }: { n: number }) {
+function Num({ n }: { n: number }) {
   return <span aria-hidden data-num={n} className="inline-grid size-5 shrink-0 place-items-center rounded-full bg-primary text-[0.6875rem] font-semibold text-primary-foreground">{n}</span>;
 }
 
