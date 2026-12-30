@@ -87,7 +87,7 @@ A Workspace setting, **Assistants act after a yes**, lets an Owner or Admin swit
 **Reaching the new Workspace.** Spec 0089 says an assistant can never add a Workspace to its connection. This is the one exception: a Workspace that this connection created is added to it in the same transaction.
 
 - Its key gets only the scopes the person ticked beforehand under "In Workspaces this assistant creates". The ticks shown first are read, submit values, and create and change Metrics. The scopes of section 2, and `setup:apply` of spec 0135, can be added there but are not pre-ticked.
-- The limit of ten Workspaces per connection is checked before anything is made.
+- A connection has no limit on the Workspaces it reaches (owner decision of 2026-12-30): every Workspace its assistant creates joins it. The consent screen keeps a limit of ten on how many are ticked at once.
 - A connection holding `workspaces:create` always gets the tool list for several Workspaces, so the `workspace` argument does not appear halfway through a conversation. The Default Workspace does not change.
 - An older connection with a single key must be upgraded or connected again first.
 
@@ -155,7 +155,7 @@ Counted in the database under a lock, across all of a person's connections and A
 
 Existing limits (invitation emails, Deck Mails, View Link emails) still apply, and the smaller one wins. An Installation Admin can lower these numbers within a range and never switch them off.
 
-Owner decision of 2026-12-30: there is no cap on how many Workspaces an assistant or a program creates (it was 1 a day and 3 in 30 days). Trial rules, the Workspace Allowance, ten Workspaces per connection, the proposals made a day and the invitation limit in a new Workspace still apply.
+Owner decision of 2026-12-30: there is no cap on how many Workspaces an assistant or a program creates (it was 1 a day and 3 in 30 days). Trial rules, the Workspace Allowance, the proposals made a day and the invitation limit in a new Workspace still apply. A connection has no limit on the Workspaces it reaches. Scripts are rate limited instead: `POST /api/v1/workspaces` makes at most 10 Workspaces an hour and 30 in 24 hours for one person, over all their keys, counted in the database under a lock per person; only Workspaces that were made count, past it the answer is 429 with `Retry-After`, and an Installation adjusts both (`ZIFFR_LIMIT_PROGRAM_WORKSPACES_PER_PERSON_PER_HOUR` and `_PER_DAY`). Assistants and the app are not limited this way.
 
 ### 10. Speaking plainly
 

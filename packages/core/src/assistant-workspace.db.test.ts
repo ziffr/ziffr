@@ -11,7 +11,7 @@ import { addWorkspaceToConnection, listMyAssistantCards, setConnectionWorkspaceS
 import { thisWasNotMe, undoAssistantAction } from "./assistant-held";
 import { proposeInvitation } from "./assistant-invitation";
 import { confirmAssistantProposal } from "./assistant-proposals";
-import { createWorkspaceByProgram, proposeWorkspace, workspaceHandler } from "./assistant-workspace";
+import { createWorkspaceByProgram, proposeWorkspace, workspaceHandler, WorkspacesRateLimited } from "./assistant-workspace";
 import { db } from "./db";
 import { setCloudFeatureOrganisation } from "./feature-access";
 import { sendMail } from "./mail";
@@ -98,6 +98,21 @@ describe("a Workspace by spoken yes", () => {
     expect((await db().from("assistant_workspace_creations").select("id").eq("person_id", me)).data).toHaveLength(4);
   });
 
+  it("has no cap per connection: the eleventh Workspace joins the same connection", async () => {
+    const { me, actor, assistant } = await setup();
+    const { key, connectionId } = await assistant(["metrics:read", "workspaces:create"]);
+    await setNewWorkspaceScopes(actor, connectionId, ["metrics:read"]);
+    for (let n = 1; n <= 11; n++) {
+      const p = await proposeWorkspace(key, { ...request, name: `Many ${n}` });
+      await age(me);
+      expect((await confirmAssistantProposal(key, p.id)).state).toBe("done");
+    }
+    const { data } = await db().from("access_keys").select("id").eq("connection_id", connectionId).is("revoked_at", null);
+    expect(data!.length).toBeGreaterThan(11);
+    const [card] = await listMyAssistantCards(actor);
+    expect(card.rows.length).toBe(data!.length);
+  }, 60_000);
+
   it("is refused without the permission", async () => {
     const { assistant } = await setup();
     const { key } = await assistant(["metrics:read"]);
@@ -116,6 +131,37 @@ describe("a Workspace by a program's key", () => {
     const { key } = await assistant(["metrics:read", "workspaces:create"]);
     await expect(createWorkspaceByProgram(key, request)).rejects.toThrow(/propose_workspace/);
   });
+
+  it("is rate limited per person over all their keys; only Workspaces made count", async () => {
+    const { me, actor, actorFor, assistant } = await setup();
+    const script = async (name: string) => {
+      const { id } = await createAccessKey(actor, { name, scopes: ["workspaces:create"], expiresOn: inAMonth() });
+      cleanups.push(async () => { await db().from("access_keys").delete().eq("id", id); });
+      return actorFor(id);
+    };
+    const first = await script("One");
+    const second = await script("Two");
+    // An assistant's Workspace and a refused call take nothing from the program's room.
+    const a = await assistant(["metrics:read", "workspaces:create"]);
+    await setNewWorkspaceScopes(actor, a.connectionId, ["metrics:read"]);
+    const p = await proposeWorkspace(a.key, request);
+    await age(me);
+    await confirmAssistantProposal(a.key, p.id);
+    await expect(createWorkspaceByProgram(first, { name: "No zone" })).rejects.toThrow();
+    for (let n = 1; n <= 10; n++) await createWorkspaceByProgram(n % 2 ? first : second, { ...request, name: `Script ${n}` });
+    const before = (await db().from("assistant_workspace_creations").select("id").eq("person_id", me)).data!.length;
+    for (const key of [first, second]) {
+      const refused = await createWorkspaceByProgram(key, request).catch((e: unknown) => e);
+      expect(refused).toBeInstanceOf(WorkspacesRateLimited);
+      expect((refused as WorkspacesRateLimited).retryAfter).toBeGreaterThan(3000);
+    }
+    expect((await db().from("assistant_workspace_creations").select("id").eq("person_id", me)).data).toHaveLength(before);
+    // Calls at the same moment cannot both take the last place.
+    await db().from("assistant_workspace_creations").update({ created_at: new Date(Date.now() - 2 * 3600_000).toISOString() }).eq("person_id", me);
+    for (let n = 1; n <= 9; n++) await createWorkspaceByProgram(first, { ...request, name: `Later ${n}` });
+    const both = await Promise.allSettled([createWorkspaceByProgram(first, request), createWorkspaceByProgram(second, request)]);
+    expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+  }, 60_000);
 
   it("tells its creator by email and writes it into the key's Workspace without naming the new one", async () => {
     const { w, me, actor, actorFor } = await setup();

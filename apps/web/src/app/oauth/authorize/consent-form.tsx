@@ -147,7 +147,7 @@ export function ConsentForm({ request, clientName, returnHost, onThisComputer, w
               );
             })}
           </RadioGroup>
-          <p className="mt-2 text-xs text-muted-foreground">The default is the workspace the assistant reads from when you do not name one. Every change the assistant makes names the workspace it is for.{workspaces.length > maxWorkspaces && ` One connection holds at most ${maxWorkspaces} Workspaces.`}</p>
+          <p className="mt-2 text-xs text-muted-foreground">The default is the workspace the assistant reads from when you do not name one. Every change the assistant makes names the workspace it is for.{workspaces.length > maxWorkspaces && ` Tick at most ${maxWorkspaces} here. You can add more afterwards in your settings.`}</p>
         </section>
       )}
       <section aria-labelledby="may-h">

@@ -1,6 +1,7 @@
 // A new Workspace from an assistant or a program (spec 0134, section 3, ticket #3604; GLOSSARY: Workspace, Assistant Connection,
 // Assistant Proposal). Security: the rules of the app's own New workspace apply; the key the connection gets there holds only what
-// the person ticked beforehand; the connection's limit is counted in the database, in the same transaction that makes the Workspace.
+// the person ticked beforehand; a program's rate limit is counted in the database, in the same
+// transaction that makes the Workspace.
 import { assertMayActAfterYes } from "./after-a-yes";
 import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { assertScope, ASSISTANT_SCOPES, creatorOf, Forbidden, Refused, SCOPE_LABEL, type Actor, type KeyActor, type Scope } from "./actor";
@@ -13,6 +14,7 @@ import { db } from "./db";
 import { setYearStart } from "./fiscal-year";
 import type { MailTransport } from "./mail";
 import { sendProgramWorkspaceNotice } from "./assistant-notices";
+import { sendingLimit } from "./sending-limit";
 import { unlinked } from "./mail-links";
 import { newWorkspacePlacement, NOT_YOUR_ORGANISATION } from "./new-workspace-placement";
 import { createWorkspace } from "./page-data";
@@ -23,8 +25,13 @@ import { knownTimeZone, setWorkspaceClock, workspaceClock } from "./workspace-cl
 import { checkProfile } from "./workspace-profile";
 import { setWorkspaceProfile, workspaceProfile } from "./workspace-settings";
 
-/** The most Workspaces one connection reaches (spec 0089). */
-const PER_CONNECTION = 10;
+/** A program has made as many Workspaces as it may for now (429); `retryAfter` is the seconds until there is room. */
+export class WorkspacesRateLimited extends Refused {
+  constructor(message: string, readonly retryAfter: number) {
+    super(message);
+    this.name = "WorkspacesRateLimited";
+  }
+}
 
 /** What a new Workspace is asked for, checked. `timeZone` is empty only where it was not given. */
 export type NewWorkspaceArgs = { name: string; organisation: string | null; timeZone: string; weekStart: 0 | 1; yearStartMonth: number; currency: string | null };
@@ -83,11 +90,6 @@ async function checked(actor: Omit<Maker, "key">, keyOfActor: () => Promise<Key>
   if (args.currency && !checkProfile({ currency: args.currency }).ok) throw refuse("invalid", 'That currency is not on the list. Give a code such as "EUR" or "USD", or leave it out.');
   const key = await keyOfActor();
   if (key.kind === "assistant" && !key.connectionId) throw refuse("failed", "This connection is an older one. Connect the assistant again in Ziffr, then it can create Workspaces.");
-  if (key.connectionId) {
-    const { count, error } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", key.connectionId).is("revoked_at", null);
-    if (error || count === null) throw new Error("The connection could not be read.");
-    if (count >= PER_CONNECTION) throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can. Remove one from it in Ziffr first.`);
-  }
   const placement = await newWorkspacePlacement(actor.personId);
   if (placement.kind === "full") throw refuse("limit", workspaceAllowanceRefusal(placement.allowance, placement.allowance));
   const choices = placement.kind === "pick" ? placement.organisations : placement.kind === "one" ? [placement.organisation] : [];
@@ -141,14 +143,22 @@ async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (
   };
   const workspaceId = await createWorkspace(actor.personId, f.name, f.organisationId ?? undefined, async (w) => {
     // Without a key yet, the database also checks that this is still the one first Workspace of this connection.
-    const { data, error } = await db().rpc(key.id === null ? "assistant_first_workspace_make" : "assistant_workspace_make", {
-      p_person: actor.personId, p_name: w.name, p_org: w.org, p_trial_days: w.trial?.days ?? null, p_trial_max: w.trial?.max ?? null, p_allowance: w.allowance,
-      p_daily: null, p_monthly: null, p_connection: key.connectionId, p_key_name: key.name, p_prefix: parts?.prefix ?? null, p_secret_hash: parts?.secret_hash ?? null, p_scopes: f.scopes,
-    });
+    const what = { p_person: actor.personId, p_name: w.name, p_org: w.org, p_trial_days: w.trial?.days ?? null, p_trial_max: w.trial?.max ?? null, p_allowance: w.allowance };
+    // A program's key is rate limited per person over all their keys; an assistant and the app are not.
+    const limits = key.kind === "program" ? { perHour: await sendingLimit("programWorkspacesPerHour"), perDay: await sendingLimit("programWorkspacesPerDay") } : null;
+    const { data, error } = limits
+      ? await db().rpc("program_workspace_make", { ...what, p_per_hour: limits.perHour, p_per_day: limits.perDay })
+      : await db().rpc(key.id === null ? "assistant_first_workspace_make" : "assistant_workspace_make", {
+        ...what, p_daily: null, p_monthly: null, p_connection: key.connectionId, p_key_name: key.name, p_prefix: parts?.prefix ?? null, p_secret_hash: parts?.secret_hash ?? null, p_scopes: f.scopes,
+      });
     if (error) return { data: null, error };
-    const r = data as { answer: string; workspace_id?: string; key_id?: number | null };
+    const r = data as { answer: string; workspace_id?: string; key_id?: number | null; retry_after?: number };
     if (r.answer === "have_one") throw refuse("failed", "You have a Workspace by now. Connect the assistant again in Ziffr.");
-    if (r.answer === "ten") throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can.`);
+    if (limits && (r.answer === "hourly" || r.answer === "daily")) {
+      const [most, per] = r.answer === "hourly" ? [limits.perHour, "an hour"] : [limits.perDay, "a day"];
+      const wait = r.retry_after ?? 3600;
+      throw new WorkspacesRateLimited(`Programs may create ${most} Workspaces ${per} for one person, over all their keys, and that many have been created. Try again in ${wait < 120 ? "2 minutes" : wait < 7200 ? `${Math.ceil(wait / 60)} minutes` : `${Math.ceil(wait / 3600)} hours`}.`, wait);
+    }
     keyId = r.key_id ?? null;
     if (r.answer === "ok") existing = r.workspace_id!;
     // Written down as soon as it exists, so it can be taken back even if what follows fails.
@@ -226,7 +236,8 @@ export async function proposeWorkspace(actor: KeyActor, input: unknown): Promise
 }
 
 /** A program makes a Workspace at once (POST /api/v1/workspaces): no spoken yes, so never for an assistant's connection, which
- * proposes and confirms instead. The same rules and limits apply; the key does not reach the new Workspace. */
+ * proposes and confirms instead. The same rules and limits apply, and a rate limit per person over all their keys
+ * (`WorkspacesRateLimited`); the key does not reach the new Workspace. */
 export async function createWorkspaceByProgram(actor: KeyActor, input: unknown, transport?: MailTransport): Promise<NewWorkspaceMade> {
   if (!AFTER_A_YES_OFFERED) throw new Forbidden("Creating a Workspace by key is not offered yet. Create it in Ziffr.");
   assertScope(actor, "workspaces:create");

@@ -184,7 +184,8 @@ export function redirectBack(req: Pick<AuthorizationRequest, "redirectUri" | "st
 export type ConnectionChoice =
   | { scopes: unknown; endsOn: unknown; newWorkspaceScopes?: unknown }
   | { workspaces: { id: unknown; scopes: unknown }[]; defaultId: unknown; endsOn: unknown; newWorkspaceScopes?: unknown };
-/** The most Workspaces one connection may hold. */
+/** The most Workspaces ticked at once on the consent screen. A connection grows past it: with each Workspace its
+ * assistant creates (spec 0134) and each one the person adds afterwards. */
 export const MAX_CONNECTION_WORKSPACES = 10;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
@@ -493,8 +494,9 @@ export async function listMyConnections(actor: Actor): Promise<MyConnection[]> {
   const names = new Map((memberships ?? []).map((m) => [m.workspace_id as string, (m.workspaces as unknown as { name: string } | null)?.name ?? ""]));
   if (!names.size) return [];
   const { data } = await db().from("access_keys").select("id, name, workspace_id, scopes, created_at, last_used_at, expires_on")
-    .eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).gte("expires_on", today).in("workspace_id", [...names.keys()]).order("id", { ascending: false });
-  return (data ?? []).map((k) => ({ id: k.id, name: k.name, workspaceId: k.workspace_id, workspaceName: names.get(k.workspace_id) ?? "", scopes: k.scopes, createdAt: k.created_at, lastUsedAt: k.last_used_at, expiresOn: k.expires_on }));
+    .eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).gte("expires_on", today).order("id", { ascending: false });
+  // Narrowed here, not in the query: a list of many ids would not fit in its address.
+  return (data ?? []).filter((k) => names.has(k.workspace_id)).map((k) => ({ id: k.id, name: k.name, workspaceId: k.workspace_id, workspaceName: names.get(k.workspace_id) ?? "", scopes: k.scopes, createdAt: k.created_at, lastUsedAt: k.last_used_at, expiresOn: k.expires_on }));
 }
 
 /** One Workspace of an assistant as its person sees it: the key there, what it may do, and when it does not work, why. */
@@ -511,8 +513,10 @@ export async function listMyAssistantCards(actor: Actor): Promise<AssistantCard[
   const { data: memberships } = await db().from("memberships").select("workspace_id, workspaces(name, closed_by_admin_at, importing_at)").eq("user_id", actor.personId).neq("workspace_id", DEMO_WORKSPACE_ID);
   const mine = new Map((memberships ?? []).map((m) => [m.workspace_id as string, (m.workspaces as unknown as { name: string; closed_by_admin_at: string | null; importing_at: string | null } | null) ?? { name: "", closed_by_admin_at: null, importing_at: null }]));
   if (!mine.size) return [];
-  const { data: keys } = await db().from("access_keys").select("id, name, workspace_id, scopes, created_at, last_used_at, expires_on, connection_id")
-    .eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).in("workspace_id", [...mine.keys()]).order("id", { ascending: true });
+  const { data: all } = await db().from("access_keys").select("id, name, workspace_id, scopes, created_at, last_used_at, expires_on, connection_id")
+    .eq("created_by", actor.personId).eq("kind", "assistant").is("revoked_at", null).order("id", { ascending: true });
+  // Narrowed here, not in the query: a list of many ids would not fit in its address.
+  const keys = (all ?? []).filter((k) => mine.has(k.workspace_id));
   const connectionIds = [...new Set((keys ?? []).map((k) => k.connection_id as string | null).filter((c): c is string => Boolean(c)))];
   const { data: parents } = connectionIds.length ? await db().from("assistant_connections").select("id, default_workspace_id, new_workspace_scopes").in("id", connectionIds).eq("person_id", actor.personId).is("revoked_at", null) : { data: [] };
   const defaults = new Map((parents ?? []).map((c) => [c.id as string, c.default_workspace_id as string | null]));
@@ -601,6 +605,9 @@ export type ConnectionView = { connectionId: string | null; multi: boolean; defa
 /** The door of /mcp for an access token: an Actor for the request and the connection's shape. */
 export type AssistantDoor = { actor: KeyActor; view: ConnectionView };
 
+/** A list cut into runs of at most `size`. */
+const chunks = <T>(all: T[], size: number): T[][] => Array.from({ length: Math.ceil(all.length / size) }, (_, i) => all.slice(i * size, (i + 1) * size));
+
 /** Why a key does not work, in a plain class (never more: it tells nothing of other Workspaces). */
 async function whyNot(k: KeyRow): Promise<string> {
   if (k.revoked_at) return "removed from this assistant";
@@ -626,15 +633,21 @@ export async function assistantDoor(token: string): Promise<AssistantDoor | null
     if (!live) return null;
     return { actor: withoutKeyOnly(live.actor), view: { connectionId, multi: false, defaultWorkspaceId: loaded.defaultWorkspaceId, workspaces: [] } };
   }
-  const { data: names } = await db().from("workspaces").select("id, name").in("id", wsIds);
-  const nameOf = new Map((names ?? []).map((w) => [w.id as string, w.name as string]));
+  const names = await Promise.all(chunks(wsIds, 100).map((ids) => db().from("workspaces").select("id, name").in("id", ids)));
+  const nameOf = new Map(names.flatMap((n) => n.data ?? []).map((w) => [w.id as string, w.name as string]));
   const workspaces: ConnectionWorkspace[] = [];
   let door: KeyActor | null = null;
   // Looking is not using: no key is marked as used by this check, only by the call that follows.
-  for (const k of loaded.keys) {
-    const a = await actorOfKey(k, { touch: false });
-    const live = a && !("feed" in a) ? withoutKeyOnly(a) : null;
-    const reason = live ? null : await whyNot(k);
+  // A few at a time: a connection may hold many Workspaces, and this runs on every request.
+  const looked: { k: KeyRow; live: KeyActor | null; reason: string | null }[] = [];
+  for (const some of chunks(loaded.keys, 10)) {
+    looked.push(...(await Promise.all(some.map(async (k) => {
+      const a = await actorOfKey(k, { touch: false });
+      const live = a && !("feed" in a) ? withoutKeyOnly(a) : null;
+      return { k, live, reason: live ? null : await whyNot(k) };
+    }))));
+  }
+  for (const { k, live, reason } of looked) {
     if (live && (!door || k.workspace_id === loaded.defaultWorkspaceId)) door = live;
     workspaces.push({
       id: k.workspace_id, name: reason === "no longer a member" ? "(a workspace you left)" : nameOf.get(k.workspace_id) ?? "", role: live?.role ?? null,
@@ -732,7 +745,7 @@ export async function addWorkspaceToConnection(actor: Actor, to: { connectionId:
   const { data: id, error } = await db().rpc("add_key_to_connection", { p_connection: connectionId, p_person: actor.personId, p_workspace: ws, p_name: name, p_prefix: parts.prefix, p_secret_hash: parts.secret_hash, p_scopes: checked.scopes });
   if (error || typeof id !== "number") {
     const why = error?.message ?? "";
-    throw new Error(trialLimitMessage(error?.code) ?? (/already in/.test(why) ? "This assistant is already in that workspace." : /at most ten/.test(why) ? `At most ${MAX_CONNECTION_WORKSPACES} workspaces.` : "The workspace could not be added. Try again."));
+    throw new Error(trialLimitMessage(error?.code) ?? (/already in/.test(why) ? "This assistant is already in that workspace." : "The workspace could not be added. Try again."));
   }
   await audit(inThere, { kind: "assistant.connected", object: { type: "access_key", id, name }, details: { scopes: checked.scopes, expires_on: c?.expires_on ?? null, added_later: true } });
   return id;
