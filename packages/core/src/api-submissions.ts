@@ -385,25 +385,27 @@ export async function once(actor: KeyActor | FeedActor, idempotencyKey: string, 
     resumed = true;
   }
   let recorded = done.length;
-  // When this call last proved it still holds the key: a progress write that was accepted.
+  // When this call last proved it still holds the key: when it sent a progress write that was accepted (no later than the database's own time).
   let heardAt = 0;
   const run: BatchRun = {
     done, resumed, claimed,
     claimValues: (count) => claimForBatch(actor as KeyActor, idem, owner, count),
     record: async (result) => {
+      const sent = Date.now();
       const { data: ok, error: e } = await db().rpc("append_idempotency_progress", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_result: result });
       if (e) throw new Error("The progress of the batch could not be stored.");
       // Not ours any more (taken over, or out of order): stop before taking another item.
       if (!ok) throw new LostBatch();
       recorded += 1;
-      heardAt = Date.now();
+      heardAt = sent;
     },
     recordMany: async (results) => {
+      const sent = Date.now();
       const { data: ok, error: e } = await db().rpc("append_idempotency_progress_many", { p_key: keyId, p_idem: idem, p_owner: owner, p_index: recorded, p_results: results });
       if (e) throw new Error("The progress of the batch could not be stored.");
       if (!ok) throw new LostBatch();
       recorded += results.length;
-      heardAt = Date.now();
+      heardAt = sent;
     },
     // Asked before each item: a call another has taken over stops here, so at most the item in hand can be written twice.
     // Right after an accepted progress write there is nothing to ask: nobody takes a key over before BATCH_STALE_SECONDS.
