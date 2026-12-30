@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/sales",
   "name": "Sales",
-  "version": "1.9.0",
-  "whatsNew": "Targets for closed-won value and win rate, headings on the dashboard, a Sales growth dashboard, and forecast automations for HubSpot, Salesforce, Pipedrive and Zoho CRM.",
+  "version": "1.10.0",
+  "whatsNew": "Targets for closed-won value and win rate, headings on the dashboard, a Sales growth dashboard, and forecast automations for HubSpot, Salesforce, Pipedrive and Zoho CRM. Also new: a Goal to check in (paid plan): “Enough in the pipeline for next quarter”.",
   "summary": "New and qualified leads, deals won and lost, closed-won value, pipeline, sales cycle, win rate and average deal size, with a monthly dashboard, a monthly sales review deck and a Workflow that asks for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "functions": ["sales"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -38,7 +38,8 @@
         "type": "list",
         "items": [
           "From your sales system or a spreadsheet: new and qualified leads, deals won and lost, closed-won value, pipeline value and sales cycle.",
-          "Room for 9 Metrics in your Workspace."
+          "Room for 9 Metrics in your Workspace.",
+          "On a paid plan, your answer each month to “Enough in the pipeline for next quarter”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -299,6 +300,51 @@
             "Sales"
           ]
         }
+      },
+      {
+        "key": "enough-pipeline",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Enough in the pipeline for next quarter",
+          "description": "Whether the open deals are enough to reach next quarter's sales.",
+          "calculationNote": "Your own judgement at the end of the month, from the size and the age of the open deals. Ziffr works out nothing.",
+          "category": "Sales",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Sales"
+          ]
+        }
       }
     ],
     "dashboards": [
@@ -332,6 +378,10 @@
             {
               "label": "Sales cycle",
               "suggests": "sales-cycle"
+            },
+            {
+              "label": "Enough in the pipeline for next quarter",
+              "suggests": "enough-pipeline"
             }
           ],
           "widgets": [
@@ -412,6 +462,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 18,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 19,
+              "w": 6,
+              "h": 6
             }
           ]
         }

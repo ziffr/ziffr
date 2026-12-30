@@ -215,7 +215,8 @@ describe("people", () => {
     const flow = (await openWorkflowRows(t.id, (await db().from("workflows").select("id, config").eq("workspace_id", t.id)).data))[0].config as WorkflowConfig;
     expect(flow.steps.flatMap((s) => (s.type === "approve" ? s.approvers : []))).toEqual([mia]);
     // Nothing was shared with her: as Approver and Stand-in she sees a Metric only once she is asked about it.
-    expect((await visibleMetricIds(t.id, mia, await getMetrics(t.id))).size).toBe(0);
+    // The one she does see is the Goal she checks in herself.
+    expect((await visibleMetricIds(t.id, mia, await getMetrics(t.id))).size).toBe(1);
 
     const u = await space();
     const lead = await u.person("member");
@@ -341,15 +342,15 @@ describe("a set-up that stops half way", () => {
     expect(options.unfinished!.made.length).toBeGreaterThan(0);
 
     const result = await setUp(t.by, FORECAST, choices);
-    expect(result.metrics).toHaveLength(4 * 2 + 8);
-    expect(await count("metrics", t.id)).toBe(16);
+    expect(result.metrics).toHaveLength(4 * 2 + 9);
+    expect(await count("metrics", t.id)).toBe(17);
     expect(await count("contacts", t.id)).toBe(2);
     expect(await count("workflows", t.id)).toBe(1);
     expect(await count("dashboards", t.id)).toBe(1);
     expect(await count("decks", t.id)).toBe(1);
     expect(await count("pack_setups", t.id)).toBe(1);
     // Every figure of every line has its Submitter, also those made before the stop.
-    expect(await count("tokens", t.id)).toBe(8);
+    expect(await count("tokens", t.id)).toBe(9);
     await nothingSent(t.id);
   });
 
@@ -391,7 +392,7 @@ describe("a set-up that stops half way", () => {
     const choices = { providers: [{ who: "me" as const }], ...confirmed };
     const both = await Promise.allSettled([1, 2].map(() => startPackStep(t.by, { included: "ziffr/sports-club" }, choices)));
     expect(both.some((r) => r.status === "fulfilled")).toBe(true);
-    expect(await count("metrics", t.id)).toBe(6);
+    expect(await count("metrics", t.id)).toBe(7);
     expect(await count("dashboards", t.id)).toBe(1);
     expect(await count("pack_setups", t.id)).toBe(1);
   });
@@ -469,7 +470,7 @@ describe("who is refused", () => {
     await expect(startPackStep(t.by, FORECAST, forecast({ who: "me" }, ...sellers(5)))).rejects.toThrow(/room for 4/);
     expect(await count("contacts", t.id)).toBe(0);
     const result = await setUp(t.by, FORECAST, forecast(someone("Lead"), ...sellers(4)));
-    expect(result.metrics).toHaveLength(24);
+    expect(result.metrics).toHaveLength(25);
     expect(result.needsFirstValue).toBe(true);
     expect(result.invite.filter((i) => i.role === "guest")).toHaveLength(4);
     expect(result.notes.join(" ")).toContain("places");

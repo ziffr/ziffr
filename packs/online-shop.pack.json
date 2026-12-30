@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/online-shop",
   "name": "Online shop",
-  "version": "1.10.0",
-  "whatsNew": "Targets for revenue, orders and return rate, headings on the dashboard, a Revenue growth dashboard and a Google Sheets automation.",
+  "version": "1.11.0",
+  "whatsNew": "Targets for revenue, orders and return rate, headings on the dashboard, a Revenue growth dashboard and a Google Sheets automation. Also new: a Goal to check in (paid plan): “Shoppers are happy with what they get”.",
   "summary": "Orders, revenue by channel, average order value, conversion, returns and sessions, with a weekly dashboard, a weekly trading review deck and a Workflow that asks for the week's numbers on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "industries": ["ecommerce", "retail"], "segments": ["b2c"], "any": ["functions", "employeeBands"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -39,7 +39,8 @@
         "type": "list",
         "items": [
           "From your shop and your analytics: orders, online revenue, visits, conversion rate and return rate.",
-          "Room for 6 Metrics in your Workspace."
+          "Room for 6 Metrics in your Workspace.",
+          "On a paid plan, your answer each week to “Shoppers are happy with what they get”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -59,9 +60,7 @@
     "metrics": [
       {
         "key": "orders",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Orders",
@@ -92,9 +91,7 @@
       },
       {
         "key": "revenue",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Online revenue",
@@ -144,9 +141,7 @@
       },
       {
         "key": "conversion",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Conversion rate",
@@ -178,9 +173,7 @@
       },
       {
         "key": "return-rate",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Return rate",
@@ -213,9 +206,7 @@
       },
       {
         "key": "sessions",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Sessions",
@@ -239,6 +230,51 @@
             "slack",
             "telegram",
             "api"
+          ]
+        }
+      },
+      {
+        "key": "happy-shoppers",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Shoppers are happy with what they get",
+          "description": "Whether shoppers were pleased with their orders in the week.",
+          "calculationNote": "Your own judgement on the week, from returns, reviews and messages. Ziffr works out nothing.",
+          "category": "Online shop",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Shop"
           ]
         }
       }
@@ -274,6 +310,10 @@
             {
               "label": "Sessions",
               "suggests": "sessions"
+            },
+            {
+              "label": "Shoppers are happy with what they get",
+              "suggests": "happy-shoppers"
             }
           ],
           "widgets": [
@@ -370,6 +410,25 @@
                 "window": 13,
                 "showTarget": true
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 19,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6
             }
           ]
         }

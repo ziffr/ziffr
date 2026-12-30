@@ -12,13 +12,15 @@ import type { Doc } from "./pack-draft-items";
 import { nextPackVersion, preparedPackFile } from "./pack-draft-publish";
 import { STANDARD_THEMES } from "./standard-themes";
 import { repoFile } from "./test/repo-file";
+import { withoutKitGoals } from "./test/without-goals";
 import { themeToFile } from "./theme-file";
 
-// Without whom it is for: Ziffr's own kits say “Any”, which alone raises the minimum these cases are about.
+// Without whom it is for and without its Goal: Ziffr's own kits say “Any” and bring a Rating, which each raise the minimum
+// these cases are about.
 const doc = (name: string) => {
   const d = JSON.parse(readFileSync(repoFile(`packs/${name}.pack.json`), "utf8")) as Doc;
   delete d.audience;
-  return d;
+  return withoutKitGoals(d);
 };
 
 // A kit's deck asks for a later Ziffr than its tags do, which would hide what a case is about.

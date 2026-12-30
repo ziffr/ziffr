@@ -70,7 +70,7 @@ async function signIn(personId: string) {
 
 const priced = (more: Record<string, unknown> = {}) => JSON.stringify({
   ...JSON.parse(readFileSync(repoFile("packs/online-shop.pack.json"), "utf8")),
-  format: "ziffr.pack/8", ziffr: ">=0.56", price: { amount: 4900, currency: "EUR", per: "month" }, price_description: "Per team.",
+  format: "ziffr.pack/10", ziffr: ">=0.61", price: { amount: 4900, currency: "EUR", per: "month" }, price_description: "Per team.",
   partner_links: [{ title: "Course", description: "First steps.", url: "https://learn.acme.io/trial", opens: "trial" }, { title: "Community", description: "Members.", url: "https://acme.io/members" }],
   ...more,
 });
@@ -88,7 +88,7 @@ async function installed(board = false) {
   await forget(); cleanups.push(forget);
   const install = await installPackFile(actor, priced(), await yes(actor, priced()));
   const made = await setUpFromPack(actor, install, board
-    ? { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [sara] }
+    ? { metrics: ["orders", "aov", "conversion", "return-rate", "sessions", "happy-shoppers"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [sara] }
     : { metrics: ["orders"], dashboard: undefined, submitters: [sara] });
   const own = await createMetric(actor, { name: "Our own number", period: "month", submitters: [sara] });
   return { w, actor, sara, kit: made.metrics[0]!.id, kitAll: made.metrics.map((m) => m.id), own: own.id };
@@ -189,7 +189,7 @@ describe("a priced Starter Kit", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const [sara, bob] = [await w.person("owner"), await w.person("admin")];
     const install = await installPackFile(w.actor(bob), priced(), await yes(w.actor(bob), priced()));
-    const made = await setUpFromPack(w.actor(bob), install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [bob] });
+    const made = await setUpFromPack(w.actor(bob), install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions", "happy-shoppers"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [bob] });
     // A step that names bob, so that his removal has to rewrite the Workflow.
     const flow = (await db().from("workflows").select("id, config").eq("workspace_id", w.id).single().throwOnError()).data!;
     const config = flow.config as { steps: unknown[] };
@@ -222,7 +222,7 @@ describe("a priced Starter Kit", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
     const install = await installPackFile(actor, priced(), await yes(actor, priced()));
-    const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [actor.personId] });
+    const made = await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions", "happy-shoppers"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [actor.personId] });
     const flow = (await db().from("workflows").select("id").eq("workspace_id", w.id).single().throwOnError()).data!.id as number;
     const metric = made.metrics[0]!.id;
     await setMetricWorkflow(actor, metric, flow);
@@ -282,7 +282,7 @@ describe("a Locked Kit's values", () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const actor = w.actor(await w.person("owner"));
     const install = await installPackFile(actor, priced(), await yes(actor, priced()));
-    await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [actor.personId] });
+    await setUpFromPack(actor, install, { metrics: ["orders", "aov", "conversion", "return-rate", "sessions", "happy-shoppers"], dashboard: { key: "shop-weekly", name: "Our week" }, submitters: [actor.personId] });
     const dashboard = (await db().from("dashboards").select("id").eq("workspace_id", w.id).eq("name", "Our week").single().throwOnError()).data!.id as number;
     const token = await createViewLink(actor, "dashboard", dashboard, { label: "Board", expires: new Date(Date.now() + 86400000).toISOString().slice(0, 10), frozen: false });
     expect(await openViewLink(token)).not.toBeNull();

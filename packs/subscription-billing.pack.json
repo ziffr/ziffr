@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/subscription-billing",
   "name": "Subscription billing",
-  "version": "1.2.0",
-  "whatsNew": "Targets for recurring revenue and new subscriptions, headings on the dashboard, an MRR growth dashboard and a Stripe automation.",
+  "version": "1.3.0",
+  "whatsNew": "Targets for recurring revenue and new subscriptions, headings on the dashboard, an MRR growth dashboard and a Stripe automation. Also new: a Goal to check in (paid plan): “Invoicing runs without trouble”.",
   "summary": "Recurring revenue after discounts, active, new and cancelled subscriptions, amounts invoiced and collected and overdue receivables, with a monthly dashboard and a month-end Workflow.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": {
     "functions": [
       "finance"
@@ -51,7 +51,8 @@
         "items": [
           "Your billing figures, or a Zuora account that may run Data Query.",
           "Who sends the figures, and who approves unusual ones.",
-          "Room for 7 Metrics in your Workspace."
+          "Room for 7 Metrics in your Workspace.",
+          "On a paid plan, your answer each month to “Invoicing runs without trouble”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -94,9 +95,7 @@
     "metrics": [
       {
         "key": "mrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Monthly recurring revenue",
@@ -127,9 +126,7 @@
       },
       {
         "key": "active-subscriptions",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Active subscriptions",
@@ -157,9 +154,7 @@
       },
       {
         "key": "new-subscriptions",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "New subscriptions",
@@ -188,9 +183,7 @@
       },
       {
         "key": "cancelled-subscriptions",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cancelled subscriptions",
@@ -218,9 +211,7 @@
       },
       {
         "key": "amount-invoiced",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Amount invoiced",
@@ -250,9 +241,7 @@
       },
       {
         "key": "payments-collected",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Payments collected",
@@ -282,9 +271,7 @@
       },
       {
         "key": "receivables-overdue",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Overdue receivables",
@@ -309,6 +296,51 @@
           "tags": [
             "Billing",
             "Monthly report"
+          ]
+        }
+      },
+      {
+        "key": "billing-smooth",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Invoicing runs without trouble",
+          "description": "Whether customers were invoiced correctly and on time in the month.",
+          "calculationNote": "Your own judgement on the month, from corrections, credit memos and complaints about invoices. Ziffr works out nothing.",
+          "category": "Finance",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Billing"
           ]
         }
       }
@@ -348,6 +380,10 @@
             {
               "label": "Overdue receivables",
               "suggests": "receivables-overdue"
+            },
+            {
+              "label": "Invoicing runs without trouble",
+              "suggests": "billing-smooth"
             }
           ],
           "widgets": [
@@ -442,6 +478,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 19,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                7
+              ],
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6
             }
           ]
         }

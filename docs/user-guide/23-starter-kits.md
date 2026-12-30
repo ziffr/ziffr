@@ -129,7 +129,9 @@ You copy no key and no password. **Choose other numbers** adds more, among them 
 
 A Starter Kit can bring Goals (Ratings), each with its Scale, and dashboards with Goal tiles and Goals widgets. Its card and screen say **Goals** under what it contains. Setting it up asks who owns each Goal and who checks in, as for any Metric.
 
-Ratings and Goals are part of a paid plan. On a plan without them, the set-up makes everything else and names the Goals it left out, with their tiles and widgets. A dashboard that shows nothing else is not made.
+Most of Ziffr's own Starter Kits bring one, such as **Enough cash for the months ahead** in the finance kit, on the main dashboard. The GitHub repository, Workspace usage and Ziffr operations kits have none, since no person is asked for anything there.
+
+Ratings and Goals are part of a paid plan. On a plan without them, the set-up makes everything else and names the Goals it left out, with their tiles and widgets and any heading that stood over them only. A dashboard that shows nothing else is not made.
 
 When you create or export a Starter Kit, the Goals you pick travel with it. A Goals widget goes along only when every Goal on it is in the kit; one set to **all my Ratings** is left out and named. A kit with a Goal needs Ziffr 0.61 or later.
 

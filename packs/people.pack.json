@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/people",
   "name": "People and HR",
-  "version": "1.10.0",
-  "whatsNew": "Targets for headcount, time to hire and attrition, and headings on the dashboard.",
+  "version": "1.11.0",
+  "whatsNew": "Targets for headcount, time to hire and attrition, and headings on the dashboard. Also new: a Goal to check in (paid plan): “The team is doing well”.",
   "summary": "Headcount, hires, leavers, open roles, time to hire, absence and engagement, with attrition worked out, a monthly dashboard, a monthly people report deck and a Workflow that asks HR for the month's figures.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "functions": ["people"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -40,7 +40,8 @@
         "items": [
           "Monthly: headcount, hires, leavers, open roles, time to hire and absence rate.",
           "Quarterly: the engagement score.",
-          "Room for 8 Metrics in your Workspace."
+          "Room for 8 Metrics in your Workspace.",
+          "On a paid plan, your answer each month to “The team is doing well”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -60,9 +61,7 @@
     "metrics": [
       {
         "key": "headcount",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Headcount",
@@ -92,9 +91,7 @@
       },
       {
         "key": "hires",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Hires",
@@ -121,9 +118,7 @@
       },
       {
         "key": "leavers",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Leavers",
@@ -151,9 +146,7 @@
       },
       {
         "key": "open-roles",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open roles",
@@ -180,9 +173,7 @@
       },
       {
         "key": "time-to-hire",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Time to hire",
@@ -212,9 +203,7 @@
       },
       {
         "key": "absence-rate",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Absence rate",
@@ -247,9 +236,7 @@
       },
       {
         "key": "engagement",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Engagement score",
@@ -298,6 +285,51 @@
             "Board"
           ]
         }
+      },
+      {
+        "key": "team-doing-well",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "The team is doing well",
+          "description": "Whether people are well and able to do their work.",
+          "calculationNote": "Your own judgement on the month, from talks with the team, absence and engagement. It is not a survey of each person.",
+          "category": "People",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "People"
+          ]
+        }
       }
     ],
     "dashboards": [
@@ -331,6 +363,10 @@
             {
               "label": "Open roles",
               "suggests": "open-roles"
+            },
+            {
+              "label": "The team is doing well",
+              "suggests": "team-doing-well"
             }
           ],
           "widgets": [
@@ -421,6 +457,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 18,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 19,
+              "w": 6,
+              "h": 6
             }
           ]
         }

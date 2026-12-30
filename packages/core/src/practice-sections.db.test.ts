@@ -86,8 +86,8 @@ describe("a Practice Workspace's Sections", () => {
     await db().from("workspaces").update({ created_at: new Date(Date.now() - 86_400_000).toISOString() }).eq("id", ws).throwOnError();
     await db().from("versions").delete().eq("object_type", "dashboard").in("object_id", dashboards.map((d) => d.id as number)).throwOnError();
     await db().from("versions").insert({ object_type: "dashboard", object_id: idOf("Sales monthly"), version: 1, snapshot: {}, author_id: person }).throwOnError();
-    // And one with a card of their own removed.
-    const card = (await db().from("widgets").select("id").eq("dashboard_id", idOf("Support weekly")).limit(1).single().throwOnError()).data!;
+    // And one with a card of their own removed (not the Goal tile: without it the cards are an older copy's).
+    const card = (await db().from("widgets").select("id").eq("dashboard_id", idOf("Support weekly")).neq("template", "goal").limit(1).single().throwOnError()).data!;
     await db().from("widgets").delete().eq("id", card.id).throwOnError();
     const cards = async () => (await db().from("widgets").select("id", { count: "exact", head: true }).eq("workspace_id", ws).neq("template", "section")).count;
     const before = await cards();
@@ -106,9 +106,9 @@ describe("a Practice Workspace's Sections", () => {
     expect((await sections(ws))["Finance monthly"]).toBeUndefined();
 
     // A copy from before "Finance monthly" had its newest cards gets the places of the cards it holds.
-    await db().from("widgets").delete().eq("dashboard_id", idOf("Finance monthly")).in("template", ["variance-table", "streak", "running-total"]).throwOnError();
+    await db().from("widgets").delete().eq("dashboard_id", idOf("Finance monthly")).in("template", ["variance-table", "streak", "running-total", "goal"]).throwOnError();
     await db().from("workspaces").update({ practice_sections_due: true }).eq("id", ws).throwOnError();
     expect((await placePracticeSections()).failed).toBe(0);
-    expect((await places(ws))["Finance monthly"]).toEqual(PRACTICE_EARLIER_PLACES["Finance monthly"]);
+    expect((await places(ws))["Finance monthly"]).toEqual(PRACTICE_EARLIER_PLACES[1]!["Finance monthly"]);
   });
 });

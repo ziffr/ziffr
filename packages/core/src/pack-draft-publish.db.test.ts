@@ -156,7 +156,7 @@ describe("publishing a Pack Draft", () => {
 
     const prepared = await preparePackHandOver(actor, id);
     const file = JSON.parse(prepared.file);
-    expect(file).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: added.file, sha256: flowRef(prepared.flows[0]).sha256 }] });
+    expect(file).toMatchObject({ format: "ziffr.pack/10", ziffr: ">=0.61", flows: [{ file: added.file, sha256: flowRef(prepared.flows[0]).sha256 }] });
     expect(prepared.flows[0].text).not.toMatch(/"17"|credentials|instanceId|pinData/);
     const fields = handOverFields(prepared.file, SITE, prepared.nonce, prepared.flows);
     if (!fields.ok) throw new Error(fields.problems[0].message);

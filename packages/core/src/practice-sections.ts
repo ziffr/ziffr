@@ -46,7 +46,7 @@ async function place(workspaceId: string, made: number, copy: Board): Promise<bo
   if (copy.cards.some((c) => c.template === "section")) return false;
   const keys = (list: { key: string }[]) => JSON.stringify(list.map((c) => c.key).sort());
   // Today's cards or, in an older copy, the earlier ones: whichever the dashboard holds exactly.
-  const match = [PRACTICE_SECTION_PLACES, PRACTICE_EARLIER_PLACES]
+  const match = [PRACTICE_SECTION_PLACES, ...PRACTICE_EARLIER_PLACES]
     .flatMap((places) => (Object.hasOwn(places, copy.name) ? [places[copy.name]!] : []))
     .map((want) => ({ want, cards: want.cards.map(([template, metric, x, y, w, h]) => ({ key: `${template} ${metric}`, x, y, w, h })) }))
     .find((m) => keys(m.cards) === keys(copy.cards));
