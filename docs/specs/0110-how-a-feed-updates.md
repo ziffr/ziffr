@@ -265,7 +265,29 @@ Order is the build order. Sizes in Claude Code time: **S** under an hour, **M** 
 - **Floor for the biggest plans (for the owner).** A Workspace whose plan has no Metric limit, and any Workspace inside an Organisation Metric pool (no plan limit of its own), gets the floor of 100,000, so the largest customers get the smallest allowance. The rule is unchanged here; a suggested alternative is a high floor (for example 10,000,000) for unlimited plans.
 - **Told once.** `claim_raw_allowance_notice` marks the allowance number told (`raw_allowance_told`), so the Owners get one notice (in app and by their Delivery Preference) for each number; raising the allowance and reaching the new one tells again.
 - Not built: no screen sets the allowance yet (core function `setRawAllowance`, Installation Admins only, audited).
-- Not measured yet: the 30,000-value volume run (rows stored per period are at most K + 8 by construction).
+- The volume run and the measured record size are in ticket 10 below.
+
+## Ticket 10: the volume run, the budgets and the real run (#2681)
+
+Measured on 2026-12-30 on an Apple laptop against a local Supabase, sealed, in `raw-records-volume.db.test.ts`. A CI runner is slower, so each budget is far above its measured time.
+
+| Case | Measured | Budget (the test fails above it) |
+|---|---|---|
+| Read and open 30,000 live Raw Records of a period | 250 to 370 ms | 30 s |
+| A write that reads 30,000 and folds them | 0.8 s | 30 s |
+| A write on a folded period (K = 300) | 125 ms | 5 s |
+| The roll-up at the Lock | 22 ms | 15 s |
+| A write on a period of 300 values that folds (K = 300) | 100 to 150 ms | 5 s |
+| A 10,000-item State call | 100 ms | 30 s |
+| A write, and a changed State call, beside a set and 30,000 values | 0.57 s | 30 s |
+
+- **11,000 real writes into one monthly period** (a sum): 39 to 45 ms a write from the first thousand to the last, 308 Raw Records and 300 history entries stored, the figure equal to the model at every 1,100th write. The test stops at 11,000 because the local test script ends a run after 15 minutes; `ZIFFR_VOLUME=30000` runs the full month (about 20 minutes of writes) where there is no such limit. The daily limits are lifted for that run.
+- **Record size.** 213 bytes for a sealed Raw Record with its indexes (`pg_total_relation_size` of 30,000 rows in a fresh table), so the default allowance of 100,000 is about 21 MB per Workspace.
+- **Memory.** The test process stays at about 260 to 450 MB resident, with no growth that follows the number of values.
+- **No sequential scan.** The test analyses the table with 30,000 rows of another Workspace in it, then runs a write, the rolling fold, a Feed replacement, a whole fold and the roll-up at the Lock, and fails if Postgres's `seq_scan` counter for `raw_records` moved. The nightly roll-up's search for periods that are due (`rollup_candidates`) reads the whole table and is not one of these. Neither is the allowance count of a Workspace that holds nearly every row of the table: Postgres then reads the table because that is cheaper.
+- **Keys.** Without the Workspace Key the fold and the write refuse and every row stays as it was. A key that changes while a folding write is on its way leaves rows under both versions and the same figure.
+- **Found and fixed.** The write path, the Feed replacement and the check for a rolled-up period read a period's live Raw Records in one call, which the database API cuts off (1,000 rows on a self-hosted Installation, 20,000 on the development stack). A period that holds a Feed's set is never folded, so it can pass that; every later write then failed. They now read in pages (`raw-live-read.ts`).
+- **The real run** (section 6) is `scripts/airtable-real-run.mjs`, run by hand; its comment says what it needs. Not run yet.
 
 ## Notes from ticket 7 (State and Events with replacement)
 

@@ -4,6 +4,7 @@
 // keyed fingerprint of its sorted values, so an identical set is told from a changed one without keeping or comparing the values
 // themselves (they are sealed, and a fingerprint of them is a keyed one: no plain hash of values is ever stored). A set of one value
 // may carry a Breakdown (GLOSSARY: Breakdown): it is part of what "the same set" means, and is kept on the period's figure like any other.
+import { liveRawRows } from "./raw-live-read";
 import { kitLockRefusal } from "./kit-lock";
 import { createHmac } from "node:crypto";
 import { db } from "./db";
@@ -123,9 +124,8 @@ export const isRolledUp = (r: { summary_part: string | null; write_id: number | 
 
 /** Whether the period holds a live rolled-up summary or baseline that no Feed owns: with "Feed wins over other channels" on, the Feed's changed set is then refused, because the summary cannot be split into people's and programs' values. */
 export async function holdsRolledUp(workspaceId: string, metricId: number, period: string): Promise<boolean> {
-  const { data, error } = await db().from("raw_records").select("id, summary_part, write_id").eq("workspace_id", workspaceId).eq("metric_id", metricId).eq("period_start", period).eq("state", "live").is("feed_id", null);
-  if (error) throw new Error("The period's values did not read.");
-  return ((data ?? []) as { id: number; summary_part: string | null; write_id: number | null }[]).some(isRolledUp);
+  const data = await liveRawRows(workspaceId, metricId, period, "id, summary_part, write_id, feed_id");
+  return (data as unknown as { id: number; summary_part: string | null; write_id: number | null; feed_id: string | null }[]).filter((r) => r.feed_id === null).some(isRolledUp);
 }
 
 /** What a Feed's set asks of its recording: `wins` (the switch is on), `afterPerson` (it sent a set before), and, filled in by the recording, `replaced` (people's rows were taken). */
@@ -195,8 +195,8 @@ export function feedSetRecording(feedId: string, set: SetWrite, wish: ReplaceWis
       const latest = ((data ?? []) as { id: number; value?: unknown; value_sealed?: unknown }[])[0] ?? null;
       const earlier = count ?? (latest ? 1 : 0);
       const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
-      const { data: rawData } = await db().from("raw_records").select("id, value, value_sealed, summary_part, feed_id, source, write_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-      const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, source: r.source, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+      const rawData = await liveRawRows(workspaceId, metric.id, period, "id, value, value_sealed, summary_part, feed_id, source, write_id");
+      const rawRows = (rawData as unknown as { id: number; summary_part: string | null; feed_id: string | null; source: string | null; write_id: number | null }[]).map((r) => ({ id: Number(r.id), part: r.summary_part, feed: r.feed_id, source: r.source, mixed: isRolledUp(r), person: r.feed_id === null && !isRolledUp(r) && PEOPLE_SOURCES.includes(String(r.source)), value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
       // Re-decided at every try: the Feed's own rows may have come back, or gone, since the last one.
       const replacePeople = metric.submission_rule === "overwrite" && wish.wins && wish.afterPerson && !rawRows.some((r) => r.feed === feedId);
       // A rolled-up summary or baseline may hold people's and programs' values together and cannot be split: takeSet refuses before this; if one appeared meanwhile, nothing is written.

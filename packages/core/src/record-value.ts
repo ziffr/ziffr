@@ -5,6 +5,7 @@
 // which writes only if the rows are still as the core read them (a compare-and-swap under the same lock as before) and
 // raises ZF409 otherwise. The core then reads again, a few times. Security: a value is opened and sealed here and
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
+import { liveRawRows } from "./raw-live-read";
 import { kitLockRefusal } from "./kit-lock";
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
 import { batchRead } from "./batch-reads";
@@ -100,12 +101,9 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
-    // Read together: the database checks both again as it writes.
+    // The database checks what is read here again as it writes.
     // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
-    const [{ data, count }, { data: rawData }] = await Promise.all([
-      db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1),
-      db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id"),
-    ]);
+    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);
     const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
@@ -118,7 +116,9 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && before === null && (rule === "add" || rule === "reject" || replacesFilledIn)) return { data: null, error: { message: "The period's value did not open." } };
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
-    const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+    // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
+    const rawData = await liveRawRows(workspaceId, metric.id, period, "id, observation_id, value, value_sealed, summary_part, feed_id");
+    const rawRows = (rawData as unknown as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
     // A Feed's State set is a run of values kept as its summary (feed-state.ts), not the period's fold: it is read apart and joins the values in time order.
     const loose = rawRows.filter((r) => r.feed === null);
     const sets = setBlocksOf(rawRows);
