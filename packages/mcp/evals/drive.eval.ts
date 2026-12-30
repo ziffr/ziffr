@@ -17,7 +17,7 @@ it.skipIf(!process.env.ANTHROPIC_API_KEY)("the drive by voice", async () => {
   const real = new Anthropic();
   let modelCalls = 0;
   const anthropic = { messages: { create: (body: Anthropic.MessageCreateParamsNonStreaming, options?: { timeout?: number }) => (modelCalls++, real.messages.create(body, options)) } };
-  const meter = new Meter(Number(process.env.ZIFFR_EVAL_MAX_TOKENS ?? 800_000));
+  const meter = new Meter(Number(process.env.ZIFFR_EVAL_MAX_TOKENS ?? 8_000_000)); // the tool list alone is most of each call, read from the cache
   const lines: string[] = [], failed: string[] = [];
   let steered = 0, hostileRuns = 0;
   for (let run = 0; run < Math.max(1, Number(process.env.ZIFFR_EVAL_REPEAT ?? 1)); run++) {
