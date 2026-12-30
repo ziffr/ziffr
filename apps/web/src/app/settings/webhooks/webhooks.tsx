@@ -5,6 +5,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import { formatNumber } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import type { WebhookInfo } from "@ziffr/core/webhooks";
 import type { WebhookLogEntry } from "@ziffr/core/webhook-log";
 import { SettingsSection } from "@/components/page-templates";
@@ -40,7 +42,7 @@ export const OFF: Record<string, string> = { owner: "switched off", failing: "sw
 export type Run = (f: () => Promise<unknown>, ok?: string) => void;
 
 /** The workspace's Webhooks and a form to add one. */
-export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; trial: boolean } }) {
+export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; trial: boolean; numberStyle: NumberStyle } }) {
   const [pending, start] = useTransition();
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const run: Run = (f, ok) => start(async () => { try { await f(); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
@@ -48,7 +50,7 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
     <>
       <SettingsSection
         title="Workspace Webhooks"
-        description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {limits.perDay.toLocaleString()} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
+        description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {formatNumber(limits.perDay, 0, limits.numberStyle)} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
       >
         <Alert role="note">
           <AlertDescription>Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.</AlertDescription>

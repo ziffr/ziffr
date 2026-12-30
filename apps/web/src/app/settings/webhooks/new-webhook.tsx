@@ -50,7 +50,7 @@ export function NewWebhook({ workspaceWhyNot, onlyMeWhyNot, canAllow, metrics, m
     <FieldSet className="gap-0">
       <FieldLegend variant="label">Who it is for</FieldLegend>
       <RadioGroup value={chosen} onValueChange={(v) => setPicked(v as Whom)} className="gap-0">
-        {choice("workspace", "The whole Workspace", "Hears only what every Member may see.", workspaceWhyNot)}
+        {choice("workspace", "The whole Workspace", "Hears what every Member may see; of other tasks only the outline, without the words.", workspaceWhyNot)}
         {choice("me", "Only me", "Hears what you may see, and acts as you.", onlyMeWhyNot)}
       </RadioGroup>
       {canAllow && <Button type="button" variant="outline" size="sm" className="self-start max-md:h-11" disabled={pending} onClick={() => run(async () => unwrap(await setPersonalWebhooksAllowed(true)), "People may add their own Webhooks")}>Allow people to add their own Webhooks</Button>}

@@ -12,6 +12,7 @@ import { daysNow } from "@ziffr/core/keep-days";
 import { PERSONAL_WEBHOOKS_PER_PERSON } from "@ziffr/core/webhook-limits";
 import { PERSONAL_WEBHOOK_PICKED_METRICS_MAX } from "@ziffr/core/personal-webhook-hearing";
 import { webhookWorkflows } from "@ziffr/core/webhook-workflows";
+import { getNumberStyle } from "@/lib/data";
 import { Webhooks } from "@/app/settings/webhooks/webhooks";
 import { PersonalWebhooks } from "@/app/settings/webhooks/personal-webhooks";
 import { NewWebhook } from "@/app/settings/webhooks/new-webhook";
@@ -61,7 +62,7 @@ export default async function WebhooksSubPage() {
   const personalLogs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(personal.map(async (w) => [w.id, await personalWebhookLogForAdmin(actor, w.id)] as const)));
   return (
     <SubPage tab="going-out">
-      <Webhooks webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), perDay: rules.sendsPerDay, trial: rules.trial }} />
+      <Webhooks webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), numberStyle: await getNumberStyle(), perDay: rules.sendsPerDay, trial: rules.trial }} />
       {add(hooks.length < rules.maxWebhooks ? null : `This Workspace has ${rules.maxWebhooks} Webhooks, the most it may.`)}
       {yours}
       <ReadyWorkflows workflows={webhookWorkflows(true)} />

@@ -2,6 +2,7 @@
 // next to Connected assistants. Without the Workspace's switch the page says so and names none. A Guest, a Contact and
 // the demo have none. The core returns the address masked and never a secret, and the Metrics offered for picking are
 // only those this person sees now; a picked Metric they no longer see is counted, never named.
+import { getNumberStyle } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { listOwnPersonalWebhooks, ownPersonalWebhookLog } from "@ziffr/core/personal-webhooks";
@@ -39,7 +40,7 @@ export default async function YourWebhooksPage() {
         logs={logs}
         metrics={metrics}
         names={names}
-        limits={{ most: PERSONAL_WEBHOOKS_PER_PERSON, workspaceMost: rules.maxWebhooks, perDay: Math.min(PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, rules.sendsPerDay), metrics: PERSONAL_WEBHOOK_PICKED_METRICS_MAX, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), trial: rules.trial }}
+        limits={{ most: PERSONAL_WEBHOOKS_PER_PERSON, workspaceMost: rules.maxWebhooks, perDay: Math.min(PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, rules.sendsPerDay), metrics: PERSONAL_WEBHOOK_PICKED_METRICS_MAX, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), trial: rules.trial, numberStyle: await getNumberStyle() }}
       />
       <ReadyWorkflows workflows={webhookWorkflows(false)} />
     </FormPage>
