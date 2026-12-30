@@ -10,7 +10,7 @@ export default async function PackDraftQuestionsPage({ params }: { params: Promi
   if (!draft) return <DraftRefused says={says!} />;
   const numberStyle = await numberStyleOf(actor.workspaceId);
   return (
-    <DraftFrame id={draft.id} name={draft.tried.pack.name} step={3}>
+    <DraftFrame id={draft.id} name={draft.tried.pack.name} step={3} wide>
       {/* A saved draft starts the fields anew, from what was saved. */}
       <DraftQuestions key={draft.updatedAt} draft={draft} viewer={actor.personId} numberStyle={numberStyle} />
     </DraftFrame>

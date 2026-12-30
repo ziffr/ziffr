@@ -13,6 +13,8 @@ import { saveDraftSetUp } from "@/app/pack-draft-actions";
 import { TEXT_BUTTON } from "@/app/use-pack/parts";
 import type { PackDraftSetUp } from "@ziffr/core/pack-draft-steps";
 import type { NumberStyle } from "@ziffr/core/number-style";
+import { SeenBeside } from "./draft-seen";
+import { SetUpSeen, setUpMarks } from "./draft-set-up-seen";
 import { PackSetUpFields, type SetUpState } from "./describe-set-up";
 import { DraftFile } from "./draft-upload";
 import { LONG_BUTTON, stepPath } from "./draft-steps";
@@ -44,9 +46,10 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
       toast.error("Not saved", { description: shown(e) });
     }
   });
+  const [at, setAt] = useState<string | null>(null);
   const whole = state.setUpProblems.filter((p) => p.field === "");
   return (
-    <div className="max-w-2xl space-y-8 text-sm [overflow-wrap:anywhere]">
+    <div className="space-y-6 text-sm [overflow-wrap:anywhere]">
       {draft.positions.length === 0 && draft.repeats.length === 0 && (
         <details className="rounded-[var(--radius-control)] bg-muted px-3">
           <summary className="cursor-pointer py-3 font-medium">Roles and lists are added in the draft’s file</summary>
@@ -56,9 +59,10 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
           </div>
         </details>
       )}
-      <p>Whoever sets your Starter Kit up answers these, so that it fits their own team.</p>
+      <p>Whoever sets your Starter Kit up answers these, one screen each. All optional. Leave out names and email addresses.</p>
+      <SeenBeside preview={<SetUpSeen declarations={draft.tried.declarations} state={state} at={at} />} onAt={setAt}>
       <form id="set-up" ref={form} noValidate className="phone-fields space-y-5" onSubmit={(e) => { e.preventDefault(); save(stepPath(draft.id, 4)); }}>
-        <PackSetUpFields state={state} setState={setState} />
+        <PackSetUpFields state={state} setState={setState} marks={setUpMarks(state)} />
         {state.setUpProblems.length > 0 && (
           <div role="alert" className="space-y-1 text-destructive">
             <p className="font-medium">Nothing was saved. Change {state.setUpProblems.length === 1 ? "this" : "these"} first:</p>
@@ -71,6 +75,7 @@ export function DraftQuestions({ draft, viewer, numberStyle }: { draft: PackDraf
           <Button type="button" variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={() => save()}>Save and stay here</Button>
         </div>
       </form>
+      </SeenBeside>
       <section aria-labelledby="installer-screens" className="space-y-2">
         <h2 id="installer-screens" className="font-medium">The installer&rsquo;s screens</h2>
         <p className="text-muted-foreground">Walk through what whoever gets your Starter Kit sees, with made-up people. It shows what is saved. Nothing is made or sent.</p>

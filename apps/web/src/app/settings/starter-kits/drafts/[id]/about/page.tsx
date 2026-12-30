@@ -8,7 +8,7 @@ export default async function PackDraftAboutPage({ params }: { params: Promise<{
   const { read: about, says } = await readOrSay(packDraftAbout(actor, id));
   if (!about) return <DraftRefused says={says!} />;
   return (
-    <DraftFrame id={about.id} name={about.name} step={2}>
+    <DraftFrame id={about.id} name={about.name} step={2} wide>
       {/* A saved draft starts the fields anew, from what was saved. */}
       <DraftAbout key={about.updatedAt} about={about} />
     </DraftFrame>

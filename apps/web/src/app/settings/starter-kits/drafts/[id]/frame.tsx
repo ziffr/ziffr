@@ -40,9 +40,9 @@ export function DraftRefused({ says }: { says: string }) {
 
 /** One step of a draft: the way back, the draft's name, the steps, what to do now and what comes next, and the step
  * itself. `says` replaces the step's own words; `stay` leaves out every way off the page. */
-export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, children }: { id: string; name: string; step: DraftStep; says?: StepSays; stay?: boolean; children: React.ReactNode }) {
+export function DraftFrame({ id, name, step, says = STEP_SAYS[step], stay, wide, children }: { id: string; name: string; step: DraftStep; says?: StepSays; stay?: boolean; /** Room for a preview beside the fields. */ wide?: boolean; children: React.ReactNode }) {
   return (
-    <ListPage title={name} sub="A Starter Kit Draft. Only you see it.">
+    <ListPage title={name} sub="A Starter Kit Draft. Only you see it." wide={wide}>
       <DesktopOnly path={stepPath(id, step)} />
       <DraftSteps id={id} step={step} stay={stay} />
       <div className="mb-5 max-w-2xl space-y-1 [overflow-wrap:anywhere]">
