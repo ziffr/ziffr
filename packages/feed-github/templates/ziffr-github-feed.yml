@@ -16,10 +16,11 @@ on:
         default: "0"
 permissions:
   contents: read
+  actions: read
 jobs:
   send:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
@@ -37,5 +38,5 @@ jobs:
         run: |
           case "$BACKFILL" in *[!0-9]*) echo "backfill must be a number"; exit 1;; esac
           # On your own Ziffr, use the same version number as your Ziffr.
-          VERSION=0.58.0
+          VERSION=0.60.0
           npx -y "@ziffr/feed-github@$VERSION" run --backfill "$BACKFILL"

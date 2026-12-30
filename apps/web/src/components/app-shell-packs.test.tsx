@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Packs in the sidebar and under More (spec 0072; GLOSSARY: Pack): there only when the layout says so, and on its pages
-// it is the one row marked.
+// Starter Kits in the sidebar and under More (spec 0072; GLOSSARY: Starter Kit): there only when the layout says so, the
+// one row marked on a kit's page; on the list itself the sidebar holds the list's views and filters instead of the menu.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -38,13 +38,26 @@ const settingsList = () => document.querySelector('main nav:not([aria-label="bre
 
 describe("Packs in the sidebar", () => {
   it("is a row of the Workspace group before Settings, the one row marked, and shows no Settings list beside the page", async () => {
-    await show(true);
+    await show(true, "/settings/starter-kits/installed");
     const r = rows(sidebar());
     expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connections") + 1);
     expect(r.slice(r.indexOf("Starter Kits") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
     expect(sidebar().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
     expect(marked()).toEqual(["Starter Kits"]);
     expect(settingsList()).toBeNull();
+  });
+
+  it("gives its list the sidebar, with a way back to the Workspace and no menu", async () => {
+    for (const packs of [true, false]) {
+      await show(packs);
+      const bar = document.querySelector('aside[aria-label="Sidebar"]')!;
+      expect(bar.querySelector('nav[aria-label="Main"]')).toBeNull();
+      expect([...bar.querySelectorAll("a")].map((a) => a.textContent!.trim())).toContain("Workspace");
+      // The Settings list stays for phones only, never as a second column.
+      if (settingsList()) expect(settingsList()!.closest(".md\\:hidden")).not.toBeNull();
+      await act(async () => root.unmount()); document.body.innerHTML = "";
+    }
+    await show(true);
   });
 
   it("is also in the Workspace part of More on a phone, not beside Analyze", async () => {
@@ -58,7 +71,7 @@ describe("Packs in the sidebar", () => {
   });
 
   it("stays in the Settings list for everyone else", async () => {
-    await show(false);
+    await show(false, "/settings/starter-kits/installed");
     expect(rows(sidebar())).not.toContain("Starter Kits");
     expect(settingsList()!.querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
   });

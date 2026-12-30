@@ -50,7 +50,7 @@ export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
 /** What the tick-list calls each number: shorter than the Metric's name, which says GitHub everywhere else. */
 const LABELS: Record<string, string> = {
   stars: "Stars", forks: "Forks", downloads: "Downloads", watchers: "Watchers", "releases-published": "Releases published",
-  commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health", "public-copies": "Public copies found",
+  commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health", "public-copies": "Public copies",
   "issues-open": "Issues open", "issues-closed": "Issues closed", "issues-opened": "Issues opened", "issues-first-answer-hours": "Hours to first answer", "issues-close-hours": "Hours to close",
   "prs-merged": "Pull requests merged", "prs-merge-hours": "Hours to merge", "prs-opened": "Pull requests opened", "prs-open": "Pull requests open", "prs-first-review-hours": "Hours to first review",
   "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments",

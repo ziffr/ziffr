@@ -157,6 +157,45 @@ const SIGN_IN_IN_TEXT = /\bzk_[A-Za-z0-9]+_|(?:authorization|api[_-]?key|access[
 /** A user name or a key written into an address. */
 const SIGN_IN_IN_ADDRESS = /\/\/[^/?#\s]*@|[?&#](?:access_token|token|api_?key|key|secret|password|sig|signature|auth|authorization)=/i;
 
+/** The object or list a text holds when it reads as JSON, also after the "=" n8n writes before an expression. */
+function parsed(value: string): object | undefined {
+  try {
+    const held: unknown = JSON.parse(value.replace(/^\s*=/, ""));
+    return held !== null && typeof held === "object" ? held : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Whether a sign-in is written anywhere in a part of a request. Each text is tested as it is, since escaping it would hide
+ * matches; a key is tested with what follows it in JSON; a text that reads as JSON is also read decoded. No recursion: the
+ * flow is untrusted and may nest deeply.
+ */
+function writtenSignIn(part: unknown): boolean {
+  const open: unknown[] = [part];
+  while (open.length) {
+    const value = open.pop();
+    if (typeof value === "string") {
+      if (SIGN_IN_IN_TEXT.test(value)) return true;
+      const held = parsed(value);
+      if (held) open.push(held);
+    } else if (value && typeof value === "object") {
+      for (const [key, inner] of Object.entries(value)) {
+        if (!Array.isArray(value) && SIGN_IN_IN_TEXT.test(`${key}":`)) return true;
+        open.push(inner);
+      }
+    }
+  }
+  return false;
+}
+
+/** Whether an address holds a user name or a key, with its query names also read percent-decoded. A bad encoding stays. */
+function signInInAddress(address: string): boolean {
+  const decoded = address.replace(/([?&#])([^=&#?]*)=/g, (_, mark: string, name: string) => `${mark}${name.replace(/%([0-9a-f]{2})/gi, (__, hex: string) => String.fromCharCode(parseInt(hex, 16)))}=`);
+  return SIGN_IN_IN_ADDRESS.test(address) || SIGN_IN_IN_ADDRESS.test(decoded);
+}
+
 /** The entries of one of the HTTP Request's name and value lists; null when it is in a shape that is not known. */
 function listed(value: unknown): Item[] | null {
   if (value === undefined) return [];
@@ -179,12 +218,12 @@ function ownSignInOnly(p: Item, settings: Map<string, Map<string, unknown>>): bo
   const next = object(object(object(p.options).pagination).pagination);
   const paged = listed(next.parameters);
   if (!named(paged, notSignIn) || paged!.some((e) => e.type !== undefined && e.type !== "qs" && e.type !== "body")) return false;
-  if ([p.body, p.jsonBody, p.queryParameters, p.bodyParameters].some((v) => v !== undefined && SIGN_IN_IN_TEXT.test(JSON.stringify(v)))) return false;
+  if ([p.body, p.jsonBody, p.queryParameters, p.queryParametersUi, p.bodyParameters, p.bodyParametersUi, next.parameters].some(writtenSignIn)) return false;
   const addresses = [p.url, next.nextURL].flatMap((v) => {
     const ref = FROM_SETTINGS.exec(text(v).trim());
     return ref ? [v, settings.get(ref[1]!)?.get((ref[2] ?? ref[3])!)] : [v];
   });
-  return !addresses.some((v) => SIGN_IN_IN_ADDRESS.test(text(v)));
+  return !addresses.some((v) => signInInAddress(text(v)));
 }
 
 /** What a node does with one outside address. `pure`: nothing from the run goes along with the request. */

@@ -11,6 +11,7 @@ import { AppearanceMenuGroup, PhoneAppearance } from "@/components/appearance-me
 import { INSTALLATION, MAIN, SERVER, PhoneSignOut, PhoneWorkspaceSwitch, WorkspaceChoices, YOU, type Account, type NavItem } from "@/components/nav-parts";
 import { PinnedDashboards, type Pinned } from "@/components/pinned-dashboards";
 import { useShownPins } from "@/components/demo-visit-prefs";
+import { KitSidebarMenu, KitSidebarProvider } from "@/components/kit-sidebar";
 import { SettingsNav } from "@/components/settings-nav";
 import { inSettings, onPage, type TreeLink } from "@/lib/settings-links";
 import { OPEN_SEARCH, SearchDialog } from "@/components/search-dialog";
@@ -133,15 +134,19 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
       <GuideProvider value={guide}>
       <SetupOpener />
       <SidebarProvider defaultCollapsed={collapsed}>
+      <KitSidebarProvider>
         <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:rounded-md focus:bg-background focus:px-3 focus:py-2 focus:text-sm">Skip to the page</a>
         <ShellSearch account={account} />
-        <Sidebar aria-label="Sidebar">
+        <ShellSidebar kits={path === "/settings/starter-kits"}>
           <SidebarHeader>
             <SidebarBrand />
+            <OffKitList kits={path === "/settings/starter-kits"}>
             <WorkspaceSwitcher account={account} logo={brand?.logo ?? null} />
             <SidebarItem icon={<Search aria-hidden />} label="Search" tooltip="Search (Ctrl+K)" onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH))} aria-keyshortcuts="Control+K Meta+K" className="border border-sidebar-border" hintOnly badge={<kbd className="font-sans text-xs text-muted-foreground">⌘K</kbd>} />
+            </OffKitList>
           </SidebarHeader>
           <SidebarContent>
+            <OffKitList kits={path === "/settings/starter-kits"} instead={<KitSidebarMenu back={workspace.find((l) => l.href !== "/settings/starter-kits")?.href ?? "/"} />}>
             <nav aria-label="Main" className="flex flex-col gap-3">
               <SidebarGroup>
                 <WaitingCount due={due}>{(n) => (
@@ -160,6 +165,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
               </SidebarGroup>
               <WorkspaceGroup workspace={phone.list(workspace)} settings={settings.map((g) => ({ ...g, links: phone.list(g.links) })).filter((g) => g.links.length > 0)} path={path} />
             </nav>
+            </OffKitList>
           </SidebarContent>
           <SidebarFooter>
             {upgrade && <SidebarUpgradeBox offer={upgrade} />}
@@ -169,7 +175,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             {account && <UserMenu account={account} />}
             {people && <DemoMenu people={people} />}
           </SidebarFooter>
-        </Sidebar>
+        </ShellSidebar>
         <SidebarInset>
           <header className="flex min-h-13 flex-wrap items-center gap-x-3 gap-y-1 px-4 max-md:border-b max-md:border-border md:min-h-12 md:px-3">
             <SidebarTrigger className="hidden md:flex" />
@@ -191,7 +197,10 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
             {stage && <p className="hidden justify-end md:mb-1 md:flex"><StageMark stage={stage} /></p>}
             <PageTrail nav={{ workspace, settings, yours: account || people ? yourPages(account) : [] }} />
             {/* The Settings page's own grouped list, or the list of Your settings; the pages of the Workspace group carry none. */}
-            {inSettings(path, settings) ? (
+            {path === "/settings/starter-kits" && inSettings(path, settings) ? (
+              // The Starter Kits list has its own sidebar, so no second column; a phone keeps the Section choice.
+              <div className="space-y-6"><div className="md:hidden"><SettingsNav groups={settings} /></div><div className="phone-fields min-w-0">{children}</div></div>
+            ) : inSettings(path, settings) ? (
               // The Appearance editors take the whole width: the trail and Back still lead to the other settings.
               path === "/settings/appearance" ? <div className="phone-fields">{children}</div> : (
                 <div className="grid gap-8 md:grid-cols-[12rem_minmax(0,1fr)]">
@@ -209,6 +218,7 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
         </SidebarInset>
         <PhoneTabs due={due} dashboardsHref={dashboardsHref} pinned={pinned} workspace={phone.list(workspace)} account={account} guide={guide} demoPages={Boolean(people)} upgrade={upgrade} onUpdate={update ? () => setUpdateOpen(true) : undefined} />
         {update && <UpdateDialog update={update} open={updateOpen} onOpenChange={setUpdateOpen} />}
+      </KitSidebarProvider>
       </SidebarProvider>
       </GuideProvider>
       </TrailProvider>
@@ -216,6 +226,18 @@ function Shell({ workspace, settings, pinned: pinnedByServer, due, dashboardsHre
       </SetupProvider>
     </TooltipProvider>
   );
+}
+
+/** The sidebar, a little wider on the Starter Kits list, where it holds the filters. */
+function ShellSidebar({ kits, children }: { kits: boolean; children: React.ReactNode }) {
+  const { collapsed } = useSidebar();
+  return <Sidebar aria-label="Sidebar" className={cn(kits && !collapsed && "w-62 [color-scheme:dark] [&_[data-slot=sidebar-content]]:[scrollbar-color:var(--sidebar-border)_transparent] [&_[data-slot=sidebar-content]]:[scrollbar-width:thin]")}>{children}</Sidebar>;
+}
+
+/** The usual menu, which the Starter Kits list replaces with its own; a sidebar shrunk to icons keeps the menu. */
+function OffKitList({ kits, instead = null, children }: { kits: boolean; instead?: React.ReactNode; children: React.ReactNode }) {
+  const { collapsed } = useSidebar();
+  return <>{kits && !collapsed ? instead : children}</>;
 }
 
 /** The upgrade box, which needs to know whether the sidebar is shrunk to icons. */

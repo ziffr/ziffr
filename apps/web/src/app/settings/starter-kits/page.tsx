@@ -58,10 +58,10 @@ export default async function PacksPage({ searchParams }: { searchParams?: Promi
   // The viewer's own Favourites, pack ids only; the demo, shared by everyone looking, has none.
   const favourites = demo ? null : await listKitFavourites(actor);
   return (
-    <ListPage wide title="Starter Kits" sub="Ready-made for your kind of work. A Starter Kit is a file of things to add to a Workspace, such as Metrics and dashboards, with no code."
-      actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}>
-      {!demo && <KitTerms actor={actor} manages={manages} />}
+    <ListPage wide title="Starter Kits">
       <PacksScreen
+        actions={manages ? <ImportFromFile viewer={actor.personId} numberStyle={numberStyle} /> : undefined}
+        terms={demo ? null : <KitTerms actor={actor} manages={manages} />}
         // Only the installer's name goes to the browser, never the rest of a profile.
         installed={installed.map((p) => ({ ...p, installedBy: p.installedBy ? people[p.installedBy]?.name ?? null : null }))}
         manages={manages}
