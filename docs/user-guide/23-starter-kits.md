@@ -5,7 +5,7 @@
 
 A **Starter Kit** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes, and no code. Here you set one up to get a working dashboard, deck and Workflow in a few minutes, or make your own to give to other people. What the Starter Kits are changes over time: each one's preview and guide say what is in it. The [Marketplace guide](../guides/marketplace-guide.md) explains the kinds there are and how to share one.
 
-Open **Starter Kits** in the sidebar, under **Analyze**. On a phone it is under **More**, in **Work**. The Workspace menu (the Workspace's name, at the top) also has **Browse Starter Kits**, next to **New workspace**.
+Open **Starter Kits** at the foot of the sidebar, above **Help**. On a phone it is under **More**, above **Help**. The Workspace menu (the Workspace's name, at the top) also has **Browse Starter Kits**, next to **New workspace**.
 
 | Who | What they can do |
 | --- | --- |
@@ -53,6 +53,13 @@ When the Marketplace connection is on, your server tells the Marketplace that a 
 This sets up a Starter Kit one question at a time. Owners and Admins can do it. It makes one dashboard (one for each Repeat); the last screens name the others, which you add with [Choose parts yourself](#set-up-with-positions). Nothing is made and nobody is asked before you press the last button. The one exception is a Starter Kit from a file, which is installed on its preview.
 
 For example, Sara Lindqvist, founder of Northwind, sets up a Starter Kit for her weekly sales meeting. Which questions come up depends on the Starter Kit.
+
+Before a Starter Kit is set up, an Owner or Admin is asked **Where should it go?**
+
+- **A new Workspace** (chosen for you): it takes the kit's name, which you can change. The line below says how many more Workspaces you can have. **Create Workspace and continue** makes it, moves you there and goes on with the set-up.
+- **This Workspace**: the set-up goes on where you are.
+
+Nothing is made until you press the button. With no Workspace left, only **This Workspace** can be chosen; **See plans** shows how to get more. You are not asked from First Steps, for a Starter Kit that is already installed here, for one that makes its own Workspaces, or in the demo.
 
 1. Open **Starter Kits**. Under **All**, find the one you want and choose **Use this Starter Kit**.
 2. Look at the preview: the name, a sentence about it, its first dashboard with Sample Data, what happens and what to have ready. Choose **Use this Starter Kit** again.

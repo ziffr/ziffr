@@ -165,7 +165,6 @@ function Shell({ kits = false, workspace, settings, pinned: pinnedByServer, due,
                     ))}
                   </>
                 )}</WaitingCount>
-                {kits && phone.list([KITS]).map((l) => <SidebarItem key={l.href} render={<Link href={l.href} onClick={() => go(l.href)} />} icon={ICONS[l.href]} label={l.label} active={on(l.href, isOn(path, l.href))} />)}
               </SidebarGroup>
               <WorkspaceGroup workspace={phone.list(workspace)} settings={settings.map((g) => ({ ...g, links: phone.list(g.links) })).filter((g) => g.links.length > 0)} path={path} />
             </nav>
@@ -174,6 +173,12 @@ function Shell({ kits = false, workspace, settings, pinned: pinnedByServer, due,
           <SidebarFooter>
             {upgrade && <SidebarUpgradeBox offer={upgrade} />}
             {update && <UpdateSidebarItem onOpen={() => setUpdateOpen(true)} />}
+            {/* Starter Kits belong to no one Workspace: at the foot, apart from what is in this one. */}
+            {kits && phone.list([KITS]).length > 0 && (
+              <div className="mb-1 border-y border-sidebar-border py-1">
+                <SidebarItem render={<Link href={KITS.href} onClick={() => go(KITS.href)} />} icon={ICONS[KITS.href]} label={KITS.label} active={on(KITS.href, isOn(path, KITS.href))} />
+              </div>
+            )}
             <HelpSidebarItem guide={guide} />
             {account?.developer && <SidebarItem render={<Link href="/developer-tools" onClick={() => go("/developer-tools")} />} icon={<Code2 aria-hidden />} label="Developer" active={on("/developer-tools", isOn(path, "/developer-tools"))} />}
             {account && <UserMenu account={account} />}
@@ -519,7 +524,7 @@ function PhoneTabs({ kits, due, dashboardsHref, pinned, workspace, account, guid
 }
 
 /** What More lists (#529): only what the tabs do not (no Home, Dashboards, Metrics or Schedule). Pinned dashboards (#509); "Work" (Decks,
- * Analyze, Starter Kits); "This Workspace" (the current Workspace, which opens switching, its settings pages, Help, which holds the
+ * Analyze); "This Workspace" (the current Workspace, which opens switching, its settings pages, Help, which holds the
  * Setup Guide); "You" (Your settings, Plan and billing, Installation settings for admins, Sign out last). Every row has an icon. */
 function MoreRows({ kits, pinned, workspace, account, guide, demoPages, onHelp, onUpdate }: { kits: boolean; onUpdate?: () => void; pinned: Pinned[]; workspace: TreeLink[]; account: Account | null; guide: string; demoPages: boolean; onHelp: () => void }) {
   const path = usePathname();
@@ -538,7 +543,6 @@ function MoreRows({ kits, pinned, workspace, account, guide, demoPages, onHelp, 
   const shownWorkspace = phone.list(workspace);
   // A Guest has Decks in the bar.
   const shownPages = forGuest(phone.list([{ href: "/decks", label: "Decks" }, { href: "/analyze", label: "Analyze" }]), account?.guest, 0).filter((l) => !(account?.guest && l.href === "/decks"));
-  if (kits) shownPages.push(...phone.list([KITS]));
   return (
     <>
       {pinned.length > 0 && (
@@ -564,6 +568,8 @@ function MoreRows({ kits, pinned, workspace, account, guide, demoPages, onHelp, 
             {pages && <ul id="more-workspace" className="ml-5 border-l border-border pl-2">{shownWorkspace.map((l) => link(l, ICONS[l.href] ?? <Blocks aria-hidden />))}</ul>}
           </li>
         )}
+        {/* Starter Kits belong to no one Workspace: apart from the rows above (as at the foot of the sidebar). */}
+        {kits && phone.list([KITS]).map((l) => <li key={l.href} className="my-1 border-y border-border py-1"><MenuRow render={<Link href={l.href} />} icon={ICONS[l.href]} active={isOn(path, l.href)}>{l.label}</MenuRow></li>)}
         {/* Help opens in the side panel; More closes first so the panel is the only sheet on screen. */}
         <li><MenuRow icon={<CircleHelp aria-hidden />} aria-haspopup="dialog" onClick={() => { onHelp(); openHelp("contents"); }}>Help</MenuRow></li>
         {onUpdate && <li><MenuRow icon={<CircleArrowUp aria-hidden />} aria-haspopup="dialog" onClick={onUpdate}>{UPDATE_LABEL}</MenuRow></li>}

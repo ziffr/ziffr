@@ -8,9 +8,11 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { GITHUB_KIT, isGithubKitInstall } from "@ziffr/core/github-connect";
+import { workspaceNameOf } from "@ziffr/core/chat-people";
 import { feedTemplates } from "@ziffr/core/feed-template-download";
 import { feedChoices } from "@ziffr/core/feeds";
 import { listAcceptedFlows } from "@ziffr/core/kit-flows";
+import { kitWorkspaceOffer } from "@ziffr/core/kit-workspace";
 import { marketplaceOn, MarketplaceUnavailable } from "@ziffr/core/marketplace";
 import { isInstallationAdmin } from "@ziffr/core/installation-admins";
 import { installationActor } from "@/lib/installation";
@@ -25,10 +27,11 @@ import { draftKey } from "../draft";
 import { packRefOf } from "../paths";
 import { PackUnread } from "../unread";
 import { UsePack } from "../use-pack";
+import { WhereTo } from "../where";
 
 export const metadata: Metadata = { title: "Use this Starter Kit" };
 
-export default async function UsePackPage({ params }: { params: Promise<{ ref: string }> }) {
+export default async function UsePackPage({ params, searchParams }: { params: Promise<{ ref: string }>; searchParams: Promise<{ from?: string; where?: string }> }) {
   if (await isDemo()) notFound();
   const segment = (await params).ref;
   const ref = packRefOf(segment);
@@ -59,8 +62,14 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
     return <PackUnread why={screen} />;
   }
   const { options, drawing, view } = screen;
-  const [feeds, numberStyle, kitFlows] = await Promise.all([feedChoices(actor), numberStyleOf(actor.workspaceId), listAcceptedFlows(actor)]);
+  // "Where should it go?" for a kit that is new here; not asked again once answered, from First Steps, or to finish one.
+  const { from, where } = await searchParams;
+  const asked = !("install" in ref) && !options.pack.installId && !options.unfinished && where !== "here" && from !== "first-steps";
+  const [feeds, numberStyle, kitFlows, offer, hereName] = await Promise.all([
+    feedChoices(actor), numberStyleOf(actor.workspaceId), listAcceptedFlows(actor), asked ? kitWorkspaceOffer(actor) : null, asked ? workspaceNameOf(actor.workspaceId) : "",
+  ]);
   return (
+    <WhereTo offer={offer} kit={options.pack.name} here={hereName}>
     <UsePack
       segment={segment}
       keep={draftKey(actor.personId, actor.workspaceId, options.pack.id)}
@@ -70,5 +79,6 @@ export default async function UsePackPage({ params }: { params: Promise<{ ref: s
         templates: Object.fromEntries(feedTemplates().map((t) => [t.id, t.label])),
       }}
     />
+    </WhereTo>
   );
 }

@@ -5,6 +5,7 @@
 import { revalidatePath } from "next/cache";
 import type { Actor } from "@ziffr/core/actor";
 import { noteFirstStepsLeft } from "@ziffr/core/first-steps";
+import { makeKitWorkspace } from "@ziffr/core/kit-workspace";
 import { changePackHolder, packHolderPlan, type PackHolderPick } from "@ziffr/core/pack-after-holder";
 import { askAfterSetUp } from "@ziffr/core/pack-after-ask";
 import { confirmPackNumber, invitePackPeople, packInvite, sendFirstPackNumber } from "@ziffr/core/pack-after-invite";
@@ -14,10 +15,11 @@ import { makePackFeedKey, packNextState } from "@ziffr/core/pack-set-up-next";
 import { checkStart, setUpPackHierarchies, startPackStep, type PackStartRef } from "@ziffr/core/pack-start";
 import type { SetupRun } from "@ziffr/core/pack-setup";
 import type { StartChoices, StartPerson } from "@ziffr/core/pack-start-steps";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { attempt } from "@/lib/action-result";
+import { DEMO_COOKIE } from "@/lib/auth";
 import { SITE_URL } from "@/lib/sign-in";
-import { currentActor } from "@/lib/viewer";
+import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 
 // A read after the set-up, and a change after it, whose pages are read again once it ends: one stopped half way has
 // changed things too.
@@ -31,6 +33,17 @@ async function changed<T>(work: (actor: Actor) => Promise<T>) {
     } finally {
       revalidatePath("/", "layout");
     }
+  });
+}
+
+/** Makes the new Workspace a Starter Kit goes into and switches to it; the core checks who may and reads the name. */
+export async function makeWorkspaceForKit(name: string) {
+  return changed(async (actor) => {
+    const id = await makeKitWorkspace(actor, name);
+    const jar = await cookies();
+    jar.set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
+    jar.delete(DEMO_COOKIE);
+    return { made: true };
   });
 }
 

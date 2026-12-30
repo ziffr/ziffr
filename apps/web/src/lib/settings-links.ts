@@ -59,7 +59,7 @@ export function workspaceTree(role: WorkspaceRoleName): TreeLink[] {
   ];
 }
 
-/** Whether Starter Kits has a top entry of its own in the sidebar (under Analyze; under More, Work, on a phone), not a row of the Settings list (spec 0072): for an
+/** Whether Starter Kits has a top entry of its own in the sidebar (at the foot, above Help; under More on a phone), not a row of the Settings list (spec 0072): for an
  * Owner or Admin, and for a Member where My Packs is switched on (`packDrafts`). Never in the demo; never for Guests.
  * It only moves the link: who may open the page and what it shows is decided by the page and the core. */
 export function packsInSidebar(role: WorkspaceRoleName, { demo, packDrafts }: { demo: boolean; packDrafts: boolean }): boolean {

@@ -5,6 +5,5 @@
   { "label": "Schedule", "href": "/schedule", "icon": "calendar-clock" },
   { "label": "Decks", "href": "/decks", "icon": "presentation" },
   { "label": "Analyze", "href": "/analyze", "icon": "flask-conical" },
-  { "label": "Starter Kits", "href": "/settings/starter-kits", "icon": "package" },
   { "label": "Workspace", "href": "/team", "icon": "building-2" }
 ]
