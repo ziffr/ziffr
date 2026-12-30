@@ -46,7 +46,7 @@ import { assertKeepsTotals } from "./total-parts";
 import { announceDefaultRetention, assertRetentionFits, defaultRetentionFor } from "./retention-setting";
 import { chargeNewRows } from "./demo-creation";
 import { DemoTextRefused, inDemoVisit, visitorOptionalText, visitorText } from "./demo-visitor-words";
-import { baseSlug, metricSlug, offRoutes } from "./metric-slug";
+import { baseSlug, offRoutes } from "./metric-slug";
 import { visitorMembersOnly, visitorNumber, visitorSeries, visitorSlug } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { calculationNoteFrom } from "./calculation-note";
@@ -213,9 +213,10 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // The words a Pack's author gave the entry (#2507): taken unless another Metric of the Workspace answers to them already.
   const fromEntry = fromCatalog && fromCatalogId !== null ? await otherNamesFromEntry(actor, name, fromCatalog.other_names) : { names: [], leftOut: [], hidden: 0 };
   const otherNames = storedOtherNames([...ownOtherNames, ...fromEntry.names.filter((n) => !ownOtherNames.some((o) => otherNameKey(o) === otherNameKey(n)))].slice(0, OTHER_NAMES_MAX));
-  // A visitor's slug already carries a suffix, so it can never be one of the routes.
-  const slugged = inDemoVisit(actor) ? visitorSlug(baseSlug(name), randomBytes(3).toString("hex")) : metricSlug(name);
-  let slug = offRoutes(slugged);
+  let slug = baseSlug(name);
+  if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
+  // A visitor's slug already carries a suffix, so it is never one of the routes.
+  slug = offRoutes(slug);
   const { data: clash } = await db().from("metrics").select("id").eq("slug", slug).eq("workspace_id", actor.workspaceId);
   if (clash?.length) slug = `${slug}-${Date.now().toString(36)}`;
   const format = isRating ? "number" : pick(input.format, FORMATS, "number");
