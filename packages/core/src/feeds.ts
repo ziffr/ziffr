@@ -303,8 +303,8 @@ function assertOwnSignIn(actor: Actor): void {
 }
 
 /** Creates a Feed Key (Owners and Admins), working through the end of a day within a year. It acts for the Feed, not
- * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
-/** `sheetTool` marks a key the sheet pages made, written with the key itself; it is never taken from the browser. */
+ * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. `sheetTool` marks a key
+ * the sheet pages made, written with the key itself; it is never taken from the browser. */
 export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }, sheetTool?: "google" | "excel"): Promise<{ id: number; secret: string }> {
   await assertNotMadeUp(actor, "make a Feed Key");
   assertManagesFeeds(actor);
