@@ -10,6 +10,7 @@ import { metricSeriesFor, peopleFor, readableActions, systemTextFor, visibleMetr
 import { approvalQuestionForWeb } from "./approval-question";
 import { yearStartOf } from "./fiscal-year";
 import { periodLabel, periodStart } from "./periods";
+import { workspaceToday } from "./workspace-clock";
 import { QUICK_LOOK_REFUSAL } from "./quick-look";
 import { whoCanBeAsked } from "./questions";
 import type { Action } from "./types";
@@ -88,7 +89,7 @@ export async function quickLookTimeline(actor: Actor, slug: string, before: stri
   const open = actions.filter((a) => a.status === "open").sort(newest);
   const settled = actions.filter((a) => a.status !== "open").sort(newest);
   const values = new Map((series[metric.slug] ?? []).map((p) => [p.period, p.value]));
-  const running = periodStart(new Date(), metric.period, yearStart);
+  const running = periodStart(await workspaceToday(ws), metric.period, yearStart);
   const forecastNotes = new Map(forecasts.flatMap((f) => (f.note ? [[f.period, f.note] as const] : [])));
 
   const all = [...new Set([...values.keys(), ...settled.map((a) => a.period_start), ...forecastNotes.keys()])]

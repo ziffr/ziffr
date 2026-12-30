@@ -223,7 +223,10 @@ describe("a Metric with no value yet", () => {
     const m = await w.metric(sara); await w.share(m.id, ben);
     expect((await quickLookTimeline(w.actor(ben, "member"), m.slug)).unvalued?.period).toBe(month);
     for (const kind of ["task", "question"] as const) expect(await ask(w.actor(ben, "member"), { metricId: m.id, period: month, assigneeId: sara, text: "Please", kind })).toBeGreaterThan(0);
-    await expect(ask(w.actor(ben, "member"), { metricId: m.id, period: "", assigneeId: sara, text: "Please", kind: "task" })).rejects.toThrow(/Choose the period/);
+    await expect(ask(w.actor(ben, "member"), { metricId: m.id, period: "soon", assigneeId: sara, text: "Please", kind: "task" })).rejects.toThrow(/Choose the period/);
+    // The form of such a Metric sends no period: the running one.
+    const id = await ask(w.actor(ben, "member"), { metricId: m.id, period: "", assigneeId: sara, text: "Please", kind: "task" });
+    expect((await db().from("actions").select("period_start").eq("id", id).single()).data?.period_start).toBe(month);
     // Who does not see the Metric still cannot.
     await expect(ask(w.actor(ann, "member"), { metricId: m.id, period: month, assigneeId: sara, text: "Please", kind: "task" })).rejects.toThrow();
     await w.value(m.id, month, 5, sara);

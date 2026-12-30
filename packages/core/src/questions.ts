@@ -100,11 +100,19 @@ async function insertWithinLimits(actor: Actor, row: Record<string, unknown>, re
   return Number(r.id);
 }
 
+/** The running period of a Metric, by the Workspace's day. Only called once the actor is known to see it. */
+async function runningPeriod(ws: string, metricId: number): Promise<string> {
+  const { data } = await db().from("metrics").select("period").eq("id", metricId).eq("workspace_id", ws).single();
+  const span = data!.period as Period;
+  return periodStart(await workspaceToday(ws), span, await yearStartFor(ws, span));
+}
+
 /** Asks a member about a value of a Metric the actor sees, or assigns them a task on it. Returns the Action's id. */
 export async function ask(actor: Actor, input: AskInput, opts: { /** The way in (API or MCP), told to the Webhooks that hear `action.created`. */ source?: ChangeSource; /** Who the words came through (a key's name, already `viaName`): kept at the end of the question as "(via …)", so every message about the Action says it, a reminder too. */ viaLabel?: string; /** Called at once when the Action is saved, before anyone is told, so a caller can keep its id. */ onSaved?: (id: number) => Promise<void> | void; /** An Action id reserved with `reserveIds` before, used for this Action so a retry can find exactly it. */ reservedId?: number } = {}): Promise<number> {
   const kind: ActionKind = input.kind ?? "question";
   if (kind !== "question" && kind !== "task") throw new Forbidden();
-  if (!DAY.test(String(input.period))) throw new Refused("Choose the period it is about.");
+  // An empty period means the running one, by the Workspace's day: the form of a Metric with no value has none to name.
+  if (input.period !== "" && !DAY.test(String(input.period))) throw new Refused("Choose the period it is about.");
   if (input.due && !DAY.test(String(input.due))) throw new Error("Pick a due date.");
   // A visitor of the demo (spec 0051, ticket 11): the words pass the text rules and a Task is due within a year; only the demo's made-up
   // Members are asked (checked below, as for everyone). Nothing changes outside a visit.
@@ -119,7 +127,8 @@ export async function ask(actor: Actor, input: AskInput, opts: { /** The way in 
   await assertAssigneeSees(actor, Number(input.metricId), String(input.assigneeId));
   // A question is answered with a value or a Correction: never of a period further ahead than the Metric takes (spec 0131).
   // A Task asks for no value, so it may be about any period; a Correction proposed in its Thread is checked there.
-  const period = kind === "question" ? await assertPeriodTaken(ws, Number(input.metricId), input.period) : input.period;
+  const named = input.period || await runningPeriod(ws, Number(input.metricId));
+  const period = kind === "question" ? await assertPeriodTaken(ws, Number(input.metricId), named) : named;
   const { data: obs } = await db().from("observations").select("id").eq("metric_id", input.metricId).eq("period_start", period).eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1);
   const group = input.readGroupId ? (await db().from("groups").select("id").eq("id", input.readGroupId).eq("workspace_id", ws).maybeSingle()).data : null;
   const id = await insertWithinLimits(actor, {
