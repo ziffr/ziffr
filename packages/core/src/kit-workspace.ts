@@ -42,7 +42,6 @@ function asks(actor: Actor): boolean {
 async function placeOf(actor: Actor): Promise<{ more: number | null; organisationId?: string; into?: { id?: string; name: string } }> {
   const placement = await newWorkspacePlacement(actor.personId);
   if (placement.kind === "full") return { more: 0 };
-  let organisationId: string | undefined;
   let into: { id?: string; name: string } | undefined;
   if (placement.kind === "new") into = { name: placement.name };
   if (placement.kind === "one") into = placement.organisation;
@@ -51,7 +50,7 @@ async function placeOf(actor: Actor): Promise<{ more: number | null; organisatio
     const here = (await organisationOfWorkspaceId(actor.workspaceId)).id;
     into = placement.organisations.find((o) => o.id === here) ?? placement.organisations.find((o) => o.id === placement.preselected);
   }
-  organisationId = into?.id;
+  const organisationId = into?.id;
   if ((await newWorkspaceOffer(actor.personId, organisationId)).refused) return { more: 0, organisationId, into };
   const paid = organisationId ? await organisationHasPaidPlan(organisationId) : false;
   const trials = await trialSettingsInEffect();
