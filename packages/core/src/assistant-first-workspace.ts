@@ -84,7 +84,7 @@ export async function confirmFirstWorkspace(c: FirstConnection, id: unknown, tra
     const { error: e } = await db().from("assistant_proposals").insert({
       id: rowId, code_hash: sha256(id), person_id: c.personId, access_key_id: keyId, connection_id: c.connectionId, workspace_id: null, kind: "workspace",
       args: await seal({ id: rowId, workspaceId: null }, "args", JSON.stringify(checked.args)), fingerprint: row.first_fingerprint as string,
-      state: "confirmed", decided_at: now, confirmed_at: now, uses: { workspaces: 1 }, made: soFar,
+      state: "confirmed", decided_at: now, confirmed_at: now, made: soFar,
     });
     if (e) throw new Error("What was made could not be written down.");
     kept = true;

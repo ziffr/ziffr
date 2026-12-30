@@ -1,5 +1,5 @@
 // A new Workspace by spoken yes and by a program's key, against the database (spec 0134, ticket #3604; GLOSSARY: Assistant Proposal,
-// Assistant Connection): the owner, the key in the same connection with the ticks made beforehand, the limits and the refusals.
+// Assistant Connection): the owner, the key in the same connection with the ticks made beforehand, the connection's limit and the refusals.
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
@@ -56,7 +56,7 @@ const age = async (person: string) => {
 const request = { name: "Night shift", timeZone: "Europe/Berlin", weekStart: "sunday", yearStartMonth: 4, currency: "EUR" };
 
 describe("a Workspace by spoken yes", () => {
-  it("reads back, makes it, and gives the connection the ticked permissions there; three invitations at first, one Workspace a day", async () => {
+  it("reads back, makes it, and gives the connection the ticked permissions there; three invitations at first", async () => {
     const { me, actor, actorFor, assistant } = await setup();
     const { key, connectionId } = await assistant(["metrics:read", "workspaces:create"]);
     await setNewWorkspaceScopes(actor, connectionId, ["metrics:read", "people:invite", "workspaces:create"]);
@@ -84,9 +84,18 @@ describe("a Workspace by spoken yes", () => {
       await confirmAssistantProposal(newKey, i.id);
     }
     await expect(proposeInvitation(newKey, { email: `new-4-${me}@example.test` })).rejects.toThrow();
+  });
 
-    const second = await proposeWorkspace(key, { ...request, name: "Day shift" }).then(async (s) => { await age(me); return confirmAssistantProposal(key, s.id); }).catch((e: Error) => e);
-    expect((second as Error).message).toMatch(/day/i);
+  it("has no cap on the number: a second and a fourth Workspace are made the same day", async () => {
+    const { me, actor, assistant } = await setup();
+    const { key, connectionId } = await assistant(["metrics:read", "workspaces:create"]);
+    await setNewWorkspaceScopes(actor, connectionId, ["metrics:read"]);
+    for (const n of [1, 2, 3, 4]) {
+      const p = await proposeWorkspace(key, { ...request, name: `Shift ${n}` });
+      await age(me);
+      expect((await confirmAssistantProposal(key, p.id)).state).toBe("done");
+    }
+    expect((await db().from("assistant_workspace_creations").select("id").eq("person_id", me)).data).toHaveLength(4);
   });
 
   it("is refused without the permission", async () => {

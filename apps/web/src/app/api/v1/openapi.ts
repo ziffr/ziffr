@@ -591,7 +591,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/workspaces", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "CreatedWorkspace", schema: S.CreatedWorkspace },
     summary: "Create a Workspace",
-    description: "For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. At most 1 a day and 3 in 30 days per person. The key does not reach the new Workspace. Assistants propose and confirm instead.",
+    description: "For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead.",
   },
   {
     method: "post", path: "/assistant/proposals/workspace", scope: "workspaces:create", body: S.NewWorkspace, ok: { status: 201, name: "AssistantProposal", schema: S.AssistantProposal },

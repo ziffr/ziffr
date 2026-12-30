@@ -1,12 +1,12 @@
 // A new Workspace from an assistant or a program (spec 0134, section 3, ticket #3604; GLOSSARY: Workspace, Assistant Connection,
 // Assistant Proposal). Security: the rules of the app's own New workspace apply; the key the connection gets there holds only what
-// the person ticked beforehand; limits are counted in the database, in the same transaction that makes the Workspace.
+// the person ticked beforehand; the connection's limit is counted in the database, in the same transaction that makes the Workspace.
 import { assertMayActAfterYes } from "./after-a-yes";
 import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
 import { assertScope, ASSISTANT_SCOPES, creatorOf, Forbidden, Refused, SCOPE_LABEL, type Actor, type KeyActor, type Scope } from "./actor";
 import { checkKeyRequest, revokeAccessKey } from "./access-keys";
 import { keyParts } from "./assistant-connections";
-import { assistantLimits, proposeChange, refuse, type AssistantProposal, type AssistantProposalHandler } from "./assistant-proposals";
+import { proposeChange, refuse, type AssistantProposal, type AssistantProposalHandler } from "./assistant-proposals";
 import { quoted } from "./assistant-invitation";
 import { audit } from "./audit-log";
 import { db } from "./db";
@@ -16,7 +16,6 @@ import { sendProgramWorkspaceNotice } from "./assistant-notices";
 import { unlinked } from "./mail-links";
 import { newWorkspacePlacement, NOT_YOUR_ORGANISATION } from "./new-workspace-placement";
 import { createWorkspace } from "./page-data";
-import { sendingLimit } from "./sending-limit";
 import { newWorkspaceOffer, TrialRefused } from "./trials";
 import { personBlockedIn } from "./user-block";
 import { workspaceAllowanceRefusal } from "./workspace-allowance";
@@ -125,8 +124,6 @@ export type NewWorkspaceMade = { workspaceId: string; name: string; reached: boo
 
 /** Makes the Workspace by the app's own rules, with the connection's key in the same transaction, then its settings. */
 async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (soFar: NewWorkspaceMade, keyId: number | null) => Promise<void>): Promise<NewWorkspaceMade> {
-  const limits = await assistantLimits();
-  const monthly = await sendingLimit("assistantWorkspacesPerMonth");
   const parts = key.connectionId ? keyParts() : null;
   let keyId: number | null = null;
   // A trial refused by the database (someone was quicker) is a limit like the others, not a fault.
@@ -146,13 +143,11 @@ async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (
     // Without a key yet, the database also checks that this is still the one first Workspace of this connection.
     const { data, error } = await db().rpc(key.id === null ? "assistant_first_workspace_make" : "assistant_workspace_make", {
       p_person: actor.personId, p_name: w.name, p_org: w.org, p_trial_days: w.trial?.days ?? null, p_trial_max: w.trial?.max ?? null, p_allowance: w.allowance,
-      p_daily: limits.workspaces, p_monthly: monthly, p_connection: key.connectionId, p_key_name: key.name, p_prefix: parts?.prefix ?? null, p_secret_hash: parts?.secret_hash ?? null, p_scopes: f.scopes,
+      p_daily: null, p_monthly: null, p_connection: key.connectionId, p_key_name: key.name, p_prefix: parts?.prefix ?? null, p_secret_hash: parts?.secret_hash ?? null, p_scopes: f.scopes,
     });
     if (error) return { data: null, error };
     const r = data as { answer: string; workspace_id?: string; key_id?: number | null };
     if (r.answer === "have_one") throw refuse("failed", "You have a Workspace by now. Connect the assistant again in Ziffr.");
-    if (r.answer === "daily") throw refuse("limit", "That is as many Workspaces as a day allows. Try again tomorrow, or create it in Ziffr.");
-    if (r.answer === "monthly") throw refuse("limit", `That is as many Workspaces as 30 days allow (${monthly}). Create it in Ziffr.`);
     if (r.answer === "ten") throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can.`);
     keyId = r.key_id ?? null;
     if (r.answer === "ok") existing = r.workspace_id!;
@@ -206,8 +201,6 @@ export const workspaceHandler: AssistantProposalHandler<NewWorkspaceArgs, NewWor
     const { facts } = await checked(actor, () => keyOf(actor), wire);
     return { readBack: readBack(facts), facts };
   },
-  /** One Workspace of the day's limit. */
-  uses: () => ({ workspaces: 1 }),
   /** What the person is told by email. */
   // No link: Settings opens whichever Workspace the browser last had, so the words say to switch first.
   notice: (args) => ({ what: `created the Workspace ${quoted(args.name)}. If you did not want it, you delete it yourself: switch to the Workspace ${quoted(args.name)}, then open Settings, then Workspace.` }),

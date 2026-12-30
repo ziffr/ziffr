@@ -93,7 +93,7 @@ A Workspace setting, **Assistants act after a yes**, lets an Owner or Admin swit
 
 **Someone with no Workspace yet** (their own practice workspace does not count, and stays closed to assistants) may connect an assistant with only `workspaces:create`. The consent screen and the check that a connection has a working key both need a case for this.
 
-**API.** `POST /api/v1/workspaces` for a program's key with `workspaces:create`, with a required idempotency key and the same limits. A program's key is bound to one Workspace and does not reach the new one; the answer says so. The same holds for the MCP Server on the person's own computer.
+**API.** `POST /api/v1/workspaces` for a program's key with `workspaces:create`, with a required idempotency key and the same rules. A program's key is bound to one Workspace and does not reach the new one; the answer says so. The same holds for the MCP Server on the person's own computer.
 
 **Undo.** An assistant never deletes a Workspace. The notice links to where the Owner deletes it, and the rules for unused and trial Workspaces apply as usual.
 
@@ -147,7 +147,6 @@ Counted in the database under a lock, across all of a person's connections and A
 
 | What | Limit |
 | --- | --- |
-| Workspaces created | 1 a day, 3 in 30 days, beside trial rules and allowances |
 | Invitations | 5 a day per person; 3 in a Workspace's first 24 hours if an assistant created it |
 | Shares given | 20 a day per person |
 | Figures Messages | 20 a day per person, of which 5 to addresses outside |
@@ -155,6 +154,8 @@ Counted in the database under a lock, across all of a person's connections and A
 | Proposals made | 60 a day per person |
 
 Existing limits (invitation emails, Deck Mails, View Link emails) still apply, and the smaller one wins. An Installation Admin can lower these numbers within a range and never switch them off.
+
+Owner decision of 2026-12-30: there is no cap on how many Workspaces an assistant or a program creates (it was 1 a day and 3 in 30 days). Trial rules, the Workspace Allowance, ten Workspaces per connection, the proposals made a day and the invitation limit in a new Workspace still apply.
 
 ### 10. Speaking plainly
 
