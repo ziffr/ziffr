@@ -62,11 +62,10 @@ describe("the steps of every Starter Kit Ziffr ships", () => {
     expect(step(steps, "providers").preselected).toBe("me");
   });
 
-  it("preselects nobody and the system where every number comes from a system", () => {
+  it("asks nobody who provides a number a system sends, and preselects the system", () => {
     for (const id of ["workspace-usage", "ziffr-operations"]) {
       const steps = startSteps(stored(id), UNLIMITED);
-      expect(kinds(steps)).toEqual(["preview", "providers", "source", "check"]);
-      expect(step(steps, "providers").preselected).toBe("nobody");
+      expect(kinds(steps)).toEqual(["preview", "source", "check"]);
       expect(step(steps, "source").preselected).toBe("system");
     }
   });

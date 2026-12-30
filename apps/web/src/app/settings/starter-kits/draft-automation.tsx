@@ -15,6 +15,20 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { shown, unwrap } from "@/lib/action-error";
 import { LONG_BUTTON } from "./draft-steps";
 
+const PLAIN_FIELDS: Record<string, string> = {
+  url: "Web address", jsCode: "Code", jsonBody: "What is sent", jsonOutput: "What the step hands on",
+  "assignments › name": "Name of a column this step sets", "assignments › value": "What a column is set to",
+  "queryParameters › name": "Name of a part of the web address", "headerParameters › name": "Name of a header", "bodyParameters › name": "Name of a part of what is sent",
+  "conditions › leftValue": "What is compared", "conditions › rightValue": "What it is compared with",
+};
+/** A field's place in the workflow, in plain words. A column's own name, as the author typed it, stays as it is. */
+function plainField(field: string): string {
+  if (Object.hasOwn(PLAIN_FIELDS, field)) return PLAIN_FIELDS[field];
+  if (!field.includes(" › ")) return field;
+  const words = field.split(" › ").map((part) => part.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()).join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
 /** The most all chosen files may weigh before they are read; the server holds the real limits. */
 const FLOW_BYTES = 2 * 1024 * 1024;
 
@@ -157,10 +171,10 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
             <fieldset key={step} className="min-w-0 space-y-2 border-t border-border pt-2">
               <legend className="float-left w-full font-medium">{list[0].node || "The workflow"} <span className="font-normal text-muted-foreground">({list[0].file})</span></legend>
               {list.map((v) => v.fixed ? (
-                v.field !== "name of the step" && <p key={v.id} className="clear-both whitespace-pre-wrap break-all"><span className="text-muted-foreground">{v.field}:</span> {v.value}</p>
+                v.field !== "name of the step" && <p key={v.id} className="clear-both whitespace-pre-wrap break-all"><span className="text-muted-foreground">{plainField(v.field)}:</span> {v.value}</p>
               ) : (
                 <label key={v.id} className="clear-both block space-y-1">
-                  <span className="block">{v.field}</span>
+                  <span className="block">{plainField(v.field)}</span>
                   <Textarea className="min-h-11 text-base break-all md:text-sm" rows={Math.min(12, Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 30)))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
                 </label>
               ))}

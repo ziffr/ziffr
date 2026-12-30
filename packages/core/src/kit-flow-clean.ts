@@ -101,12 +101,13 @@ const SHEET_CLAIM = "This file holds your Ziffr key: keep it to yourself. In Zif
 // Ziffr's own notes that say the file holds a key, each with what is true once it is gone. Only Ziffr's exact words are
 // changed: what a publisher wrote is theirs, and is listed for them to read.
 function withoutKeyClaim(note: string): string {
-  if (note === startHereText("", true)) {
+  const any = note === startHereText("", true, { ownRows: true });
+  if (any || note === startHereText("", true)) {
     return [
       "## Start here",
       "This file holds no Feed Key. Three things are left:",
       `1. Check your Ziffr address in the Settings node, then ${OWN_KEY_STEP}`,
-      "2. Connect the other system: open its nodes and choose or create its login.",
+      any ? "2. Replace the empty step Put your system here with your own steps." : "2. Connect the other system: open its nodes and choose or create its login.",
       "3. Press Execute workflow, then switch the workflow on.",
     ].join("\n");
   }

@@ -208,6 +208,7 @@ describe("notes that said the file holds a key", () => {
 
   it.each([
     startHereText("Ziffr Feed Key", true),
+    startHereText("Ziffr Feed Key", true, { ownRows: true }),
     sheetStartHere("google", "google"),
     sheetStartHere("excel", "excel"),
     sheetStartHere("excel", "sharepoint"),

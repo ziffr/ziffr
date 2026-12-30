@@ -51,8 +51,9 @@ export function ConnectN8n({ offerId, file, name }: { offerId: string; file: str
           <>
             <p>Your key is shown this once (valid until {made.key.expiresOn}). It is not in the file. In n8n, make the login for it:</p>
             <ol className="list-decimal space-y-1 pl-5">
-              <li>Open “Credentials”, then “Create credential”, and choose “Header Auth”.</li>
-              <li className="break-words">Call it <span className="font-medium">{made.credential.name}</span>.</li>
+              <li>Import the file first. Then open the first step that calls Ziffr, named under “Still to do” below.</li>
+              <li>Press “Connect to Header Auth”. If n8n shows “Select Credential” instead, open it and choose “Create new credential”.</li>
+              <li className="break-words">Click the name at the top and call the login <span className="font-medium">{made.credential.name}</span>. n8n puts it on the other Ziffr steps too.</li>
               <li>In “Name” type Authorization. In “Value” paste the text below.</li>
               <li className="break-words">Set “Allowed HTTP Request Domains” to “Specific Domains” and in “Allowed Domains” type <span className="font-medium">{made.credential.host}</span>, so that n8n sends the key nowhere else. Save.</li>
             </ol>

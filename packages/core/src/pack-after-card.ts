@@ -46,7 +46,8 @@ async function cardOf(actor: Actor, installId: number, seen: ReadonlySet<number>
     setUp: states.some((s) => s.finished || s.made > 0),
     dashboard: a.made.find((m) => m.kind === "dashboard" && seen.has(Number(m.id)))?.id ?? null,
     finish: open ? (open.by === actor.personId ? "you" : "someone") : null,
-    providers: unprovided(a).length,
+    // A number a system sends is not missing a person.
+    providers: unprovided(a).filter((m) => m.entry?.comesFrom !== "system").length,
     numbers: numbersLabel(askedMetrics(a)),
     approver: approver > 0,
     invite: invitees.filter((p) => p.state === "open").length,

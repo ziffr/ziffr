@@ -48,6 +48,7 @@ import type { Period } from "./types";
 import { db } from "./db";
 import { feedScheduleOf } from "./feed-schedule";
 import { n8nScheduleRule, scheduleSentence, type FeedScheduleSetting } from "./feed-schedule-rules";
+import { unsetLogin } from "./kit-connect-fill";
 
 /** What the picker shows of a template. */
 export type FeedTemplateInfo = {
@@ -111,22 +112,26 @@ export function feedCredentialName(feedName: string): string {
 }
 
 /** The "Start here" note in the file: the three things left to do, in plain words, with no key and no address of a person. */
-export function startHereText(credential: string, keyInFile = false): string {
+export function startHereText(credential: string, keyInFile = false, of: { step?: string; ownRows?: boolean } = {}): string {
+  // The Any system file has no other system's login to choose: it has an empty step to replace, named as n8n shows it.
+  const source = of.ownRows
+    ? "Replace the empty step **Put your system here** with your own steps. They end in plain rows: metric, value and, if you like, period."
+    : "Connect the other system: open its nodes and choose or create its login.";
+  const run = "Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.";
+  const list = (items: string[]) => items.map((item, i) => `${i + 1}. ${item}`);
   if (keyInFile) {
     return [
       "## Start here",
       "Ziffr has already filled in its address, the Feed, your new Feed Key and the way it asks which Metrics to fill. Two things are left:",
-      "1. Connect the other system: open its nodes and choose or create its login.",
-      "2. Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.",
+      ...list([source, run]),
       "This file holds your Feed Key: do not share it. Whoever has it can send values for this Feed's Metrics until you revoke the key in Ziffr.",
     ].join("\n");
   }
+  const login = `Open the step ${of.step ? `**${of.step}**` : "that says Ziffr"} and press **Connect to Header Auth** (if it shows Select Credential, open that and choose Create new credential). Call the login **${credential}**, put Authorization in Name and, in Value, the word Bearer, a space and your Feed Key. n8n puts it on the other Ziffr steps too.`;
   return [
     "## Start here",
     "Ziffr has already filled in its address, the Feed and the way it asks which Metrics to fill. Three things are left:",
-    `1. Open the credential **${credential}** on the nodes that say Ziffr. Choose Create new credential, give it the name Authorization and, as value, the word Bearer, a space and your Feed Key.`,
-    "2. Connect the other system: open its nodes and choose or create its login.",
-    "3. Press Execute workflow, then switch the workflow on. In Ziffr, open the Feed to see that its last call shows changed.",
+    ...list([login, source, run]),
     "Your Feed Key is never in this file. A Metric added to the Feed later needs no new download.",
   ].join("\n");
 }
@@ -475,10 +480,18 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   // The credential slot: a named, empty one on each node that talks to Ziffr (id null: n8n asks the person to create it).
   // The Metric list is not in the file: the flow asks Ziffr which Metrics the Feed fills.
   const credential = feedCredentialName(feed.name);
+  let keyStep: string | undefined;
   for (const n of file.nodes) {
     if (n.credentials?.httpHeaderAuth?.name !== SHIPPED_CREDENTIAL || !JSON.stringify(n.parameters).includes("ziffrUrl")) continue;
+    keyStep ??= n.name;
     if (key) putKey(n, key.secret);
-    else n.credentials.httpHeaderAuth = { id: null, name: credential };
+    else n.credentials.httpHeaderAuth = { id: null, name: unsetLogin(credential) };
+  }
+  // The Any system file's own "Read me" is for a file imported from the docs. Beside "Start here" it was a second list.
+  const ownRows = template.id === "any";
+  if (ownRows) {
+    file.nodes = file.nodes.filter((n) => n.name !== "Read me");
+    for (const n of file.nodes) if (typeof n.parameters.content === "string") n.parameters.content = n.parameters.content.replace("(see Read me)", "(see Start here)");
   }
   const changeAddress = webhookAddress(webhookBase, await ownAddresses(actor, feed.id, file));
   const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
@@ -487,7 +500,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   file.nodes.push({
     name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
     position: [Math.min(...xs) - 620, Math.min(...ys)],
-    parameters: { content: startHereText(credential, key !== null), height: 320, width: 560, color: 4 },
+    parameters: { content: startHereText(credential, key !== null, { step: keyStep, ownRows }), height: 320, width: 560, color: 4 },
   });
 
   // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.

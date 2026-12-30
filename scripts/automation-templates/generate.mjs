@@ -938,7 +938,7 @@ const ANY_READ_ME = `Any system to Ziffr: values
 
 What it does: on a schedule it asks Ziffr which periods already hold a value, takes the rows your system hands over, checks them, sends them to a Feed with a stable key, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused.
 
-Downloaded in Ziffr? Follow the note Start here: it lists what is left, the login included. From the docs, four things to do:
+Four things to do:
 1. Fill in the Settings node.
 2. Put your system in: replace the node "Put your system here" with your own nodes, ending in plain rows.
 3. The Feed Key, unless the file holds it already: add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on every step that calls Ziffr.

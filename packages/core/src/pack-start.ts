@@ -471,6 +471,7 @@ function setupInput(d: StartDeclarations, plan: StartPlan, choices: StartChoices
   return {
     metrics: d.metrics.map((m) => m.key),
     submitters: plan.providers.map(id),
+    fromSystem: choices.source === "system" ? d.metrics.filter((m) => m.comesFrom === "system").map((m) => m.key) : [],
     workflow: flows.once ? flow(flows.once) : null,
     lineWorkflows: flows.lines.map(flow),
     dashboard: boards.once ? { key: boards.once.key } : null,

@@ -366,6 +366,19 @@ describe("the Feed's schedule in the file", () => {
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
 
+  it("gives the Any system file one list of what is left, naming its empty step and a login that is not chosen yet", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const a = await w.metric(sara, { name: "Visitors" });
+    const { id: feedId } = await createFeed(w.actor(sara), "Site");
+    const r = await automationTemplateFor(w.actor(sara), SITE, { template: "any", metrics: [a.id], feed: { id: feedId }, makeKey: false });
+    const file = JSON.parse(r.workflow) as { nodes: { name: string; parameters: { content?: string }; credentials?: { httpHeaderAuth: { name: string } } }[] };
+    expect(file.nodes.map((n) => n.name)).not.toContain("Read me");
+    const start = file.nodes.find((n) => n.name === "Start here")!.parameters.content!;
+    expect(start).toContain("**What is filled** and press **Connect to Header Auth**");
+    expect(start).toContain("Put your system here");
+    expect(file.nodes.flatMap((n) => (n.credentials?.httpHeaderAuth.name.includes("Feed Key") ? [n.credentials.httpHeaderAuth.name] : []))).toEqual(Array(3).fill("Not set up yet: Ziffr Feed Key: Site"));
+  });
+
   it("gives the Attio template the Feed's schedule (State mode), the credential slot and the Start here note, with no Metric list and no key in the file", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const a = await w.metric(sara, { name: "Pipeline" });
@@ -378,7 +391,7 @@ describe("the Feed's schedule in the file", () => {
     expect(triggers(r.workflow).some((t) => /Every day at 6/.test(t.name))).toBe(false);
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
-    expect(r.workflow).toContain("Ziffr Feed Key: Attio");
+    expect(r.workflow).toContain("Not set up yet: Ziffr Feed Key: Attio");
     expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });

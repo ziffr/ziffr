@@ -160,7 +160,7 @@ export async function packInvite(actor: Actor, installId: number): Promise<PackI
   }
   return {
     pack: a.name,
-    first: gate.state === "waiting" ? { you: gate.you, numbers: gate.you ? await firstNumbers(actor, a) : [], choose: unprovided(a).length > 0 } : null,
+    first: gate.state === "waiting" ? { you: gate.you, numbers: gate.you ? await firstNumbers(actor, a) : [], choose: unprovided(a).some((m) => m.entry?.comesFrom !== "system") } : null,
     checks, closed: closedWords(gate, practice), people, places, mail,
   };
 }
