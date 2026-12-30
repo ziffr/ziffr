@@ -1,6 +1,7 @@
 // The reader of a Spreadsheet Source (spec 0147, "Numbers where they are"), for the browser and the server alike. The
 // rule above everything: a value is sent only when the reader is sure; otherwise it is held with the reason.
 import { openBook, type Book } from "./spreadsheet-reading-file";
+import { newWork } from "./spreadsheet-reading-index";
 import { hasTab, labelsOf, locate, mapPlace, type Located } from "./spreadsheet-reading-places";
 import { suggest } from "./spreadsheet-reading-suggest";
 import type {
@@ -32,6 +33,7 @@ const MESSAGES: Record<HeldReason, string> = {
   formula_zero: "A formula shows 0 because the cells it uses are empty. Confirm it if 0 is right.",
   single_period_unconfirmed: "Confirm the period of this figure.",
   single_unchanged_without_date: "The figure has not changed and the file has no date for it. Confirm it for the new period.",
+  too_complex: "This file is too large or too involved to read safely. Use a smaller file that holds the figures.",
   files_disagree: "Two files fit and they disagree. Nothing is taken from either until only one is left.",
 };
 
@@ -63,7 +65,9 @@ function matchName(name: string, metrics: PlaceMetric[], pairings: NamePairing[]
 
 /** What one file holds, before it is compared with what was sent. Null when the file is not this source's. */
 function readFile(book: Book, source: SpreadsheetSource, today: string): Located[] | null {
-  const located = source.places.map((place) => locate(book, place, today));
+  // One budget for the whole file, however many Places are looked up in it.
+  const work = newWork();
+  const located = source.places.map((place) => locate(book, place, today, work));
   // With one Place only, a renamed label would otherwise make the whole file a stranger.
   const known = located.some((l) => l.found) || (source.places.length === 1 && hasTab(book, source.places[0]!));
   return known ? located : null;

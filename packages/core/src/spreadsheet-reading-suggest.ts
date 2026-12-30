@@ -2,6 +2,7 @@
 // and the everyday finance words of a few languages. Only a suggestion: a person confirms every Place.
 import { isLabel, labelKey } from "./spreadsheet-reading-cells";
 import type { Book, Sheet } from "./spreadsheet-reading-file";
+import { columnOf } from "./spreadsheet-reading-index";
 import { cellName } from "./spreadsheet-reading-places";
 import type { CellAddress, PlaceMetric, PlaceSettings } from "./spreadsheet-source";
 
@@ -34,7 +35,8 @@ export function suggest(book: Book, metrics: PlaceMetric[]): { metricId: number;
     const names = [metric.name, ...metric.otherNames].map(labelKey);
     const translated = WORDS.filter((group) => group.some((word) => names.includes(word))).flat();
     const spots = [...names, ...translated].flatMap((key) => labels.get(key) ?? []);
-    for (const spot of spots) {
+    // A label written over and over is not tried everywhere.
+    for (const spot of spots.slice(0, 50)) {
       const at = valueCell(spot.sheet, spot.r, spot.c);
       if (!at) continue;
       out.push({ metricId: metric.id, at: { tab: spot.sheet.name, cell: at } });
@@ -46,11 +48,15 @@ export function suggest(book: Book, metrics: PlaceMetric[]): { metricId: number;
 
 /** The last number in the label's row; for the head of a column, the last number below it. */
 function valueCell(sheet: Sheet, r: number, c: number): string | null {
-  const row = [...(sheet.rows.get(r) ?? [])].filter(([col, cell]) => col > c && (cell.t === "n" || /^(\s|\(|−|-|CHF|EUR|USD|GBP|[€$£])*\d/.test(cell.s ?? "")));
-  const below = [...sheet.rows].filter(([line, cells]) => line > r && cells.get(c)?.t === "n");
+  let row = -1;
+  for (const [col, cell] of sheet.rows.get(r) ?? []) {
+    if (col > c && col > row && (cell.t === "n" || /^(\s|\(|−|-|CHF|EUR|USD|GBP|[€$£])*\d/.test(cell.s ?? ""))) row = col;
+  }
+  let below = -1;
+  for (const [line, cell] of columnOf(sheet, c) ?? []) if (line > r && line > below && cell.t === "n") below = line;
   const right = sheet.rows.get(r)?.get(c + 1);
   // A head of a column has another head, or nothing, beside it.
-  if (below.length > 0 && (right === undefined || right.t === "s")) return cellName(Math.max(...below.map(([line]) => line)), c);
-  if (row.length > 0) return cellName(r, Math.max(...row.map(([col]) => col)));
-  return below.length > 0 ? cellName(Math.max(...below.map(([line]) => line)), c) : null;
+  if (below >= 0 && (right === undefined || right.t === "s")) return cellName(below, c);
+  if (row >= 0) return cellName(r, row);
+  return below >= 0 ? cellName(below, c) : null;
 }

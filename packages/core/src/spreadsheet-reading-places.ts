@@ -3,6 +3,7 @@
 // one set of rules serves both.
 import { type Dated, dated, figure, fromIso, iso, isLabel, isoWeek, labelKey, lastCompleted, periodStart, yearOf } from "./spreadsheet-reading-cells";
 import type { Book, Cell, Sheet } from "./spreadsheet-reading-file";
+import { filled, merged, newWork, spend, textCells, TooMuchWork, type Work } from "./spreadsheet-reading-index";
 import type { HeldReason, Place, PlaceSettings } from "./spreadsheet-source";
 
 /** One period of a Place: its figure, or why it is held (a value goes with a hold that a person can lift). */
@@ -20,14 +21,12 @@ const tagOf = (anchors: string[], tag: string) =>
 /** The labels among a Place's anchors, the nearest one first. */
 export const labelsOf = (anchors: string[]) => anchors.filter((anchor) => !/^(tab|section|date|datetab|offset)\u001f/.test(anchor));
 
-const merged = (sheet: Sheet, r: number, c: number) =>
-  sheet.merges.find((m) => r >= m.r && r <= m.r2 && c >= m.c && c <= m.c2);
-
 /** A cell, or the first cell of the merged area that covers it. */
-function cellAt(sheet: Sheet, r: number, c: number): Cell | undefined {
+function cellAt(work: Work, sheet: Sheet, r: number, c: number): Cell | undefined {
+  spend(work);
   const own = sheet.rows.get(r)?.get(c);
   if (own) return own;
-  const area = merged(sheet, r, c);
+  const area = merged(work, sheet, r, c);
   return area ? sheet.rows.get(area.r)?.get(area.c) : undefined;
 }
 
@@ -36,39 +35,48 @@ type View = {
   down: boolean;
   lines: number;
   positions: number;
+  /** The positions of a line that hold something, merged areas included, in order. */
+  filled(line: number): number[];
   at(line: number, pos: number): Cell | undefined;
   own(line: number, pos: number): Cell | undefined;
   /** True when the merged area of this cell reaches the other line too. */
   spans(line: number, pos: number, other: number): boolean;
 };
 
-function viewOf(sheet: Sheet, down: boolean): View {
+function viewOf(work: Work, sheet: Sheet, down: boolean): View {
   return {
     sheet,
     down,
     lines: (down ? sheet.lastCol : sheet.lastRow) + 1,
     positions: (down ? sheet.lastRow : sheet.lastCol) + 1,
-    at: (line, pos) => (down ? cellAt(sheet, pos, line) : cellAt(sheet, line, pos)),
+    filled: (line) => filled(work, sheet, down, line),
+    at: (line, pos) => (down ? cellAt(work, sheet, pos, line) : cellAt(work, sheet, line, pos)),
     own: (line, pos) => (down ? sheet.rows.get(pos)?.get(line) : sheet.rows.get(line)?.get(pos)),
     spans: (line, pos, other) => {
-      const area = down ? merged(sheet, pos, line) : merged(sheet, line, pos);
+      const area = down ? merged(work, sheet, pos, line) : merged(work, sheet, line, pos);
       if (!area) return false;
       return down ? other >= area.c && other <= area.c2 : other >= area.r && other <= area.r2;
     },
   };
 }
 
-type Ctx = { book: Book; settings: PlaceSettings; today: number };
+type Ctx = { book: Book; settings: PlaceSettings; today: number; work: Work };
+type Cache = Map<number, Map<number, Dated>>;
+
+// How far above a line its header, or the name of its section, is looked for.
+const LOOK_UP = 5_000;
+// Excel's own limit of a formula.
+const FORMULA_CHARS = 8_192;
 
 const label = (ctx: Ctx, cell: Cell | undefined) => isLabel(cell, ctx.settings, ctx.book.date1904);
 
 /** The dates a header line holds, by position. A lone number that only might be a date does not count. */
-function headerDates(ctx: Ctx, view: View, line: number, cache: Map<number, Map<number, Dated>>): Map<number, Dated> {
+function headerDates(ctx: Ctx, view: View, line: number, cache: Cache): Map<number, Dated> {
   let found = cache.get(line);
   if (found) return found;
   found = new Map();
   let serials = 0;
-  for (let pos = 0; pos < view.positions; pos++) {
+  for (const pos of view.filled(line)) {
     const value = dated(view.at(line, pos), ctx.settings, ctx.book.date1904);
     if (!value) continue;
     found.set(pos, value);
@@ -80,8 +88,12 @@ function headerDates(ctx: Ctx, view: View, line: number, cache: Map<number, Map<
 }
 
 /** The nearest line above `line` that dates a position after `after`. */
-function headerAbove(ctx: Ctx, view: View, line: number, test: (dates: Map<number, Dated>) => boolean, cache: Map<number, Map<number, Dated>>): number {
-  for (let h = line - 1; h >= 0; h--) if (test(headerDates(ctx, view, h, cache))) return h;
+function headerAbove(ctx: Ctx, view: View, line: number, test: (dates: Map<number, Dated>) => boolean, cache: Cache): number {
+  for (let h = line - 1; h >= Math.max(0, line - LOOK_UP); h--) {
+    const dates = headerDates(ctx, view, h, cache);
+    spend(ctx.work, dates.size + 1);
+    if (test(dates)) return h;
+  }
   return -1;
 }
 
@@ -90,10 +102,14 @@ const otherLabel = (ctx: Ctx, view: View, header: number, line: number, pos: num
   view.at(header, pos) === undefined && label(ctx, view.at(line, pos));
 
 /** The dated positions of the table that starts after `lc`. */
-function block(ctx: Ctx, view: View, header: number, line: number, lc: number, cache: Map<number, Map<number, Dated>>): number[] {
+function block(ctx: Ctx, view: View, header: number, line: number, lc: number, cache: Cache): number[] {
   const dates = headerDates(ctx, view, header, cache);
   const out: number[] = [];
-  for (let pos = lc + 1; pos < view.positions; pos++) {
+  // Only a dated position or one with a cell on this line can matter.
+  const spots = [...new Set([...dates.keys(), ...view.filled(line)])].sort((a, b) => a - b);
+  spend(ctx.work, spots.length);
+  for (const pos of spots) {
+    if (pos <= lc) continue;
     if (dates.has(pos)) out.push(pos);
     else if (out.length > 0 && otherLabel(ctx, view, header, line, pos)) break;
   }
@@ -101,11 +117,16 @@ function block(ctx: Ctx, view: View, header: number, line: number, lc: number, c
 }
 
 /** The label positions before the first dated position of a table, nearest first. */
-function labelsBefore(ctx: Ctx, view: View, header: number, line: number, first: number, cache: Map<number, Map<number, Dated>>): number[] {
+function labelsBefore(ctx: Ctx, view: View, header: number, line: number, first: number, cache: Cache): number[] {
   const dates = headerDates(ctx, view, header, cache);
   const out: number[] = [];
-  for (let pos = first - 1; pos >= 0; pos--) {
-    if (dates.has(pos)) break;
+  let stop = -1;
+  for (const pos of dates.keys()) if (pos < first && pos > stop) stop = pos;
+  const spots = view.filled(line);
+  spend(ctx.work, spots.length + dates.size);
+  for (let i = spots.length - 1; i >= 0 && spots[i]! > stop; i--) {
+    const pos = spots[i]!;
+    if (pos >= first) continue;
     // A text that also covers the header line is the title of the table, not the name of this line.
     if (label(ctx, view.at(line, pos)) && !view.spans(line, pos, header)) out.push(pos);
   }
@@ -115,31 +136,44 @@ function labelsBefore(ctx: Ctx, view: View, header: number, line: number, first:
 /** The section a line of a table "across" stands under: a text with nothing else in its row. */
 function sectionOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
   if (view.down) return undefined;
-  for (let r = line - 1; r > header; r--) {
+  const wanted = new Set(positions);
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    spend(ctx.work);
     const cell = view.own(r, lc);
     if (!label(ctx, cell)) continue;
     let bare = true;
-    for (const pos of positions) if (view.own(r, pos)) bare = false;
+    for (const pos of view.sheet.rows.get(r)!.keys()) {
+      spend(ctx.work);
+      if (wanted.has(pos)) bare = false;
+    }
     if (bare) return cell!.s;
   }
   return undefined;
 }
 
-const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook)([^\p{L}]|$)/iu;
+// Plan and variance columns under the same month are not the figure that happened.
+const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook|var|variance|varianz|abw|abweichung|delta|diff|Δ)([^\p{L}]|$)/iu;
 
 /** The header texts of a position: the header itself, what stands above it, and sub-headers below it. */
-function stack(ctx: Ctx, view: View, header: number, line: number, lc: number, pos: number): string[] {
-  const out: string[] = [];
+function stacks(ctx: Ctx, view: View, header: number, line: number, lc: number): (pos: number) => string[] {
+  const levels: number[] = [];
   for (let h = Math.max(0, header - 3); h < line; h++) {
+    spend(ctx.work);
     if (h > header && view.own(h, lc) !== undefined) continue;
-    const cell = view.at(h, pos);
-    if (cell?.t === "s") out.push(cell.s!);
+    if (view.filled(h).length > 0) levels.push(h);
   }
-  return out;
+  return (pos) => {
+    const out: string[] = [];
+    for (const h of levels) {
+      const cell = view.at(h, pos);
+      if (cell?.t === "s") out.push(cell.s!);
+    }
+    return out;
+  };
 }
 
 /** The periods of the positions of a table, or why the whole line is held. */
-function periods(ctx: Ctx, view: View, header: number, positions: number[], cache: Map<number, Map<number, Dated>>): Map<number, number> | HeldReason {
+function periods(ctx: Ctx, view: View, header: number, positions: number[], cache: Cache): Map<number, number> | HeldReason {
   const { settings } = ctx;
   const dates = headerDates(ctx, view, header, cache);
   const out = new Map<number, number>();
@@ -157,7 +191,7 @@ function periods(ctx: Ctx, view: View, header: number, positions: number[], cach
     if (year === null && settings.yearCell) {
       const at = address(settings.yearCell.cell);
       const sheet = ctx.book.sheets.find((s) => s.name === settings.yearCell!.tab) ?? view.sheet;
-      year = at ? yearOf(cellAt(sheet, at.r, at.c)) : null;
+      year = at ? yearOf(cellAt(ctx.work, sheet, at.r, at.c)) : null;
     } else if (year === null && settings.year !== undefined) {
       year = settings.year;
       assumed = true;
@@ -175,21 +209,70 @@ function periods(ctx: Ctx, view: View, header: number, positions: number[], cach
   return out;
 }
 
+/**
+ * Whether a text holds one of the words. A file is untrusted: each different text is paid for by its length times the
+ * number of words before it is read, and read only once.
+ */
+function wordTest(work: Work, words: string[]): (text: string) => boolean {
+  const wanted = words.map(labelKey);
+  const read = new Map<string, boolean>();
+  return (text) => {
+    spend(work);
+    let found = read.get(text);
+    if (found === undefined) {
+      spend(work, text.length * wanted.length);
+      const parts = new Set(labelKey(text).split(/[^\p{L}\p{N}]+/u));
+      read.set(text, (found = wanted.some((word) => parts.has(word))));
+    }
+    return found;
+  };
+}
+
+// The status lines found further off, per tab: every Metric of a table would otherwise search for the same one.
+const statusLines = new WeakMap<Sheet, Map<string, number[]>>();
+
+/**
+ * The lines across the table that say something for every position, one of the words among it: a status column beside
+ * a table that was moved further off.
+ */
+function farFlags(ctx: Ctx, view: View, header: number, positions: number[], words: string[], has: (text: string) => boolean): number[] {
+  let cache = statusLines.get(view.sheet);
+  if (!cache) statusLines.set(view.sheet, (cache = new Map()));
+  const key = JSON.stringify([view.down, header, positions[0], positions.length, words]);
+  let found = cache.get(key);
+  if (!found) {
+    found = filled(ctx.work, view.sheet, !view.down, positions[0]!).filter(
+      (l) => positions.every((pos) => textOf(view.at(l, pos)) !== "") && positions.some((pos) => has(textOf(view.at(l, pos)))),
+    );
+    cache.set(key, found);
+  }
+  return found;
+}
+
 /** Which positions are actual figures, or why the line is held. */
 function actualPositions(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): number[] | HeldReason {
   const rule = ctx.settings.actuals;
-  const has = (text: string, words: string[]) => words.some((word) => labelKey(text).split(/[^\p{L}\p{N}]+/u).includes(labelKey(word)));
-  if (rule.kind === "header_words") return positions.filter((pos) => stack(ctx, view, header, line, lc, pos).some((t) => has(t, rule.words)));
-  const planned = positions.filter((pos) => stack(ctx, view, header, line, lc, pos).some((t) => PLAN.test(t)));
+  const stack = stacks(ctx, view, header, line, lc);
+  if (rule.kind === "header_words") {
+    const has = wordTest(ctx.work, rule.words);
+    return positions.filter((pos) => stack(pos).some(has));
+  }
+  const planned = new Set(positions.filter((pos) => stack(pos).some((t) => PLAN.test(t))));
   if (rule.kind === "up_to_last_completed") {
     // Where every column says "plan", the word is the title of the table.
-    return planned.length === positions.length ? positions : positions.filter((pos) => !planned.includes(pos));
+    return planned.size === positions.length ? positions : positions.filter((pos) => !planned.has(pos));
   }
   const at = address(rule.cell.cell);
   const given = at ? (view.down ? at.c : at.r) : -1;
   const near = [given, header - 1, header - 2, header + 1];
-  const flags = near.find((l) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos)), rule.words)));
-  return flags === undefined ? "period_ambiguous" : positions.filter((pos) => has(textOf(view.at(flags, pos)), rule.words));
+  const has = wordTest(ctx.work, rule.words);
+  const flagged = (l: number) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos))));
+  let flags = near.find(flagged);
+  if (flags === undefined && positions.length > 0) {
+    const found = farFlags(ctx, view, header, positions, rule.words, has).filter((l) => l !== line);
+    if (found.length === 1) flags = found[0];
+  }
+  return flags === undefined ? "period_ambiguous" : positions.filter((pos) => has(textOf(view.at(flags, pos))));
 }
 
 const textOf = (cell: Cell | undefined) => (cell?.t === "s" ? cell.s! : "");
@@ -212,6 +295,8 @@ export function cellName(r: number, c: number): string {
 /** True when a formula shows 0 only because every cell it points to is empty. */
 function zeroFromNothing(ctx: Ctx, sheet: Sheet, cell: Cell): boolean {
   if (cell.t !== "n" || cell.n !== 0 || !cell.f) return false;
+  // Longer than any spreadsheet allows: not read, and the 0 is held.
+  if (cell.f.length > FORMULA_CHARS) return true;
   const formula = cell.f.replace(/"[^"]*"/g, "");
   const refs = /(\[[^\]]*\])?(?:('(?:[^']|'')+'|[\p{L}\p{N}_.]+)!)?\$?\b([A-Z]{1,3})\$?(\d+)(?::\$?([A-Z]{1,3})\$?(\d+))?(?![\p{L}\p{N}_(!])/gu;
   let pointed = false;
@@ -223,8 +308,14 @@ function zeroFromNothing(ctx: Ctx, sheet: Sheet, cell: Cell): boolean {
     const to = col2 ? address(col2 + row2!) : from;
     if (!target || !from || !to) return false;
     pointed = true;
-    for (const [r, cells] of target.rows) {
-      if (r < from.r || r > to.r) continue;
+    // Walk whichever is smaller: the rows of the area, or the rows of the tab.
+    const few = to.r - from.r < target.rows.size;
+    const rows = few ? Array.from({ length: Math.max(0, to.r - from.r + 1) }, (_, i) => from.r + i) : [...target.rows.keys()];
+    spend(ctx.work, rows.length);
+    for (const r of rows) {
+      const cells = r >= from.r && r <= to.r ? target.rows.get(r) : undefined;
+      if (!cells) continue;
+      spend(ctx.work, cells.size);
       for (const [c, other] of cells) if (c >= from.c && c <= to.c && !(other.t === "s" && other.s === "")) return false;
     }
   }
@@ -245,8 +336,8 @@ type Candidate = { sheet: Sheet; line: number; lc: number; header: number; posit
 
 /** The figures of one found line, for every completed period. */
 function lineFigures(ctx: Ctx, c: Candidate, down: boolean): Located {
-  const view = viewOf(c.sheet, down);
-  const cache = new Map<number, Map<number, Dated>>();
+  const view = viewOf(ctx.work, c.sheet, down);
+  const cache = new Map() as Cache;
   const actual = actualPositions(ctx, view, c.header, c.line, c.lc, c.positions);
   if (typeof actual === "string") return { found: true, line: actual };
   const dates = periods(ctx, view, c.header, actual, cache);
@@ -255,7 +346,9 @@ function lineFigures(ctx: Ctx, c: Candidate, down: boolean): Located {
   const byPeriod = new Map<number, number[]>();
   for (const [pos, period] of dates) {
     if (period > newest) continue;
-    byPeriod.set(period, [...(byPeriod.get(period) ?? []), pos]);
+    const list = byPeriod.get(period);
+    if (list) list.push(pos);
+    else byPeriod.set(period, [pos]);
   }
   const figures = [...byPeriod]
     .sort(([a], [b]) => a - b)
@@ -271,25 +364,29 @@ function candidates(ctx: Ctx, down: boolean, anchors: string[]): Candidate[] {
   const section = tagOf(anchors, "section");
   const out: Candidate[] = [];
   for (const sheet of ctx.book.sheets) {
-    const view = viewOf(sheet, down);
-    const cache = new Map<number, Map<number, Dated>>();
-    for (const [r, cells] of sheet.rows) {
-      for (const [col, cell] of cells) {
-        if (cell.t !== "s" || labelKey(cell.s!) !== labels[0] || !label(ctx, cell)) continue;
-        const [line, lc] = down ? [col, r] : [r, col];
-        const header = headerAbove(ctx, view, line, (dates) => [...dates.keys()].some((pos) => pos > lc), cache);
-        if (header < 0) continue;
-        const positions = block(ctx, view, header, line, lc, cache);
-        if (!positions.some((pos) => view.own(line, pos))) continue;
-        const before = labelsBefore(ctx, view, header, line, positions[0]!, cache);
-        const texts = before.map((pos) => labelKey(view.at(line, pos)!.s!));
-        if (before.indexOf(lc) < 0 || !labels.every((l) => texts.includes(l))) continue;
-        if (section !== undefined) {
-          const under = sectionOf(ctx, view, header, line, lc, positions);
-          if (under === undefined || labelKey(under) !== labelKey(section)) continue;
-        }
-        out.push({ sheet, line, lc, header, positions });
+    const view = viewOf(ctx.work, sheet, down);
+    const cache: Cache = new Map();
+    for (const { r, c: col, cell } of textCells(sheet, labels[0]!)) {
+      spend(ctx.work);
+      if (!label(ctx, cell)) continue;
+      const [line, lc] = down ? [col, r] : [r, col];
+      const header = headerAbove(ctx, view, line, (dates) => [...dates.keys()].some((pos) => pos > lc), cache);
+      if (header < 0) continue;
+      const positions = block(ctx, view, header, line, lc, cache);
+      spend(ctx.work, positions.length);
+      if (!positions.some((pos) => view.own(line, pos))) continue;
+      const before = labelsBefore(ctx, view, header, line, positions[0]!, cache);
+      if (before.indexOf(lc) < 0) continue;
+      spend(ctx.work, before.length * labels.length);
+      const texts = new Set(before.map((pos) => labelKey(view.at(line, pos)!.s!)));
+      if (!labels.every((l) => texts.has(l))) continue;
+      if (section !== undefined) {
+        const under = sectionOf(ctx, view, header, line, lc, positions);
+        if (under === undefined || labelKey(under) !== labelKey(section)) continue;
       }
+      out.push({ sheet, line, lc, header, positions });
+      // Two on one tab already mean "found twice", whatever else there is.
+      if (out.filter((o) => o.sheet === sheet).length > 1) break;
     }
   }
   return out;
@@ -316,20 +413,21 @@ function labelCells(ctx: Ctx, text: string): { sheet: Sheet; r: number; c: numbe
   const wanted = labelKey(text);
   const out: { sheet: Sheet; r: number; c: number }[] = [];
   for (const sheet of ctx.book.sheets) {
-    for (const [r, cells] of sheet.rows) {
-      for (const [c, cell] of cells) if (cell.t === "s" && labelKey(cell.s!) === wanted && label(ctx, cell)) out.push({ sheet, r, c });
+    for (const { r, c, cell } of textCells(sheet, wanted)) {
+      spend(ctx.work);
+      if (label(ctx, cell)) out.push({ sheet, r, c });
     }
   }
   return out;
 }
 
 /** True when the cell right of the label is a column of a table with dates above it. */
-function inTable(ctx: Ctx, sheet: Sheet, r: number, lc: number): boolean {
-  const view = viewOf(sheet, false);
+function inTable(ctx: Ctx, sheet: Sheet, r: number, lc: number, cache: Cache): boolean {
+  const view = viewOf(ctx.work, sheet, false);
   const c = rightOf(sheet, r, lc).c;
-  for (let h = r - 1; h >= 0 && view.at(h, lc + 1) !== undefined; h--) {
+  for (let h = r - 1; h >= Math.max(0, r - LOOK_UP) && view.at(h, lc + 1) !== undefined; h--) {
     // One date alone is a date cell beside a figure, not the head of a table.
-    const dates = headerDates(ctx, view, h, new Map());
+    const dates = headerDates(ctx, view, h, cache);
     if (dates.size > 1 && dates.has(c)) return true;
   }
   return false;
@@ -366,7 +464,9 @@ function singlePeriod(ctx: Ctx, sheet: Sheet, labelAt: { r: number; c: number },
 }
 
 function locateSingle(ctx: Ctx, anchors: string[]): Located {
-  const all = labelCells(ctx, labelsOf(anchors)[0] ?? "").filter((found) => !inTable(ctx, found.sheet, found.r, found.c));
+  const caches = new Map<Sheet, Cache>();
+  const cacheOf = (sheet: Sheet) => caches.get(sheet) ?? caches.set(sheet, new Map()).get(sheet)!;
+  const all = labelCells(ctx, labelsOf(anchors)[0] ?? "").filter((found) => !inTable(ctx, found.sheet, found.r, found.c, cacheOf(found.sheet)));
   const found = onTab(ctx, anchors, all);
   if (found.length === 0) return { found: false };
   if (found.length > 1) return { found: true, line: "found_twice" };
@@ -379,10 +479,19 @@ function locateSingle(ctx: Ctx, anchors: string[]): Located {
 // --- find and map ----------------------------------------------------------------------------------------------------
 
 /** Looks a Place up in one opened file. */
-export function locate(book: Book, place: Place, today: string): Located {
+export function locate(book: Book, place: Place, today: string, work: Work = newWork()): Located {
   const time = fromIso(today);
   if (time === null || labelsOf(place.anchors).length === 0) return { found: false };
-  const ctx: Ctx = { book, settings: place.settings, today: time };
+  const ctx: Ctx = { book, settings: place.settings, today: time, work };
+  try {
+    return lookUp(ctx, place);
+  } catch (error) {
+    if (error instanceof TooMuchWork) return { found: true, line: "too_complex" };
+    throw error;
+  }
+}
+
+function lookUp(ctx: Ctx, place: Place): Located {
   if (place.shape === "single") return place.settings.dateRule ? locateSingle(ctx, place.anchors) : { found: false };
   const down = place.shape === "down";
   const found = onTab(ctx, place.anchors, candidates(ctx, down, place.anchors));
@@ -408,7 +517,23 @@ export function mapPlace(
   const sheet = book.sheets.find((s) => s.name === pick.tab);
   const at = address(pick.cell);
   if (time === null || !sheet || !at) return { ok: false, reason: "not_found" };
-  const ctx: Ctx = { book, settings, today: time };
+  const ctx: Ctx = { book, settings, today: time, work: newWork() };
+  try {
+    return placeFrom(ctx, sheet, at, metricId, today);
+  } catch (error) {
+    if (error instanceof TooMuchWork) return { ok: false, reason: "too_complex" };
+    throw error;
+  }
+}
+
+function placeFrom(
+  ctx: Ctx,
+  sheet: Sheet,
+  at: { r: number; c: number },
+  metricId: number,
+  today: string,
+): ReturnType<typeof mapPlace> {
+  const { book, settings } = ctx;
   const tab = tagged("tab", sheet.name);
   const done = (shape: Place["shape"], anchors: string[]) => {
     const place: Place = { metricId, shape, settings, anchors };
@@ -439,8 +564,8 @@ export function mapPlace(
   // The dates are above the cell (a table across) or left of it (a table down): the nearer header with a label wins.
   let best: { down: boolean; anchors: string[]; distance: number } | null = null;
   for (const down of [false, true]) {
-    const view = viewOf(sheet, down);
-    const cache = new Map<number, Map<number, Dated>>();
+    const view = viewOf(ctx.work, sheet, down);
+    const cache: Cache = new Map();
     const [line, pos] = down ? [at.c, at.r] : [at.r, at.c];
     const header = headerAbove(ctx, view, line, (dates) => dates.has(pos), cache);
     if (header < 0) continue;
