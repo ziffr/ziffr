@@ -3,13 +3,20 @@
 // file as it is in the browser: nothing is sent, and what a cell says is shown as text only.
 import { useState } from "react";
 import type { Book, Cell } from "@ziffr/core/spreadsheet-reading-file";
-import { cellName } from "@ziffr/core/spreadsheet-reading-places";
 import type { CellAddress } from "@ziffr/core/spreadsheet-source";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
 const ROWS = 100;
 const COLS = 60;
+
+/** A row and column from 0 as "B7". Written here so that drawing the grid does not load the whole reader. */
+function cellName(r: number, c: number): string {
+  let letters = "";
+  for (let n = c + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters;
+  return letters + (r + 1);
+}
 
 /** What a cell shows: dates as dates, percentages as percentages, anything else as it stands. */
 function shown(cell: Cell | undefined, date1904: boolean): string {
@@ -40,28 +47,28 @@ export function Grid({ book, mark, onPick }: { book: Book; mark?: CellAddress; o
           </Button>
         ))}
       </div>
-      <div className="max-h-[60vh] max-w-full overflow-auto rounded-[var(--radius-control)] border border-border">
-        <table className="border-collapse text-sm">
-          <tbody>
+      <div className="max-h-[60vh] max-w-full overflow-auto [&>[data-slot=table-container]]:overflow-visible rounded-[var(--radius-control)] border border-border">
+        <Table className="w-auto border-collapse text-sm">
+          <TableBody>
             {Array.from({ length: Math.max(0, rows - from) }, (_, i) => from + i).map((r) => (
-              <tr key={r}>
-                <th scope="row" className="border border-border bg-muted px-2 font-normal text-muted-foreground">{r + 1}</th>
+              <TableRow key={r}>
+                <TableHead scope="row" className="border border-border bg-muted px-2 font-normal text-muted-foreground">{r + 1}</TableHead>
                 {Array.from({ length: cols }, (_, c) => {
                   const cell = sheet.rows.get(r)?.get(c);
                   const address = cellName(r, c);
                   const chosen = mark?.tab === sheet.name && mark.cell === address;
                   return (
-                    <td key={c} className="border border-border p-0">
-                      <button type="button" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("block h-11 w-full min-w-24 max-w-52 truncate px-2 text-left hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", cell?.t === "n" && "text-right", cell?.struck && "line-through", chosen && "bg-primary/15 font-semibold")}>
-                        {shown(cell, book.date1904)}
-                      </button>
-                    </td>
+                    <TableCell key={c} className="border border-border p-0">
+                      <Button type="button" variant="ghost" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("h-11 w-full min-w-24 max-w-52 justify-start rounded-none px-2 font-normal focus-visible:-outline-offset-2", cell?.t === "n" && "justify-end", cell?.struck && "line-through", chosen && "bg-primary/15 font-semibold")}>
+                        <span className="truncate">{shown(cell, book.date1904)}</span>
+                      </Button>
+                    </TableCell>
                   );
                 })}
-              </tr>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
+          </TableBody>
+        </Table>
       </div>
       {(from > 0 || rows <= sheet.lastRow) && (
         <div className="flex flex-wrap gap-2">

@@ -21,9 +21,9 @@ export function ActualsChoice({ kind, picking, words, onWords, onLine, onRule }:
       <legend className="sr-only">Which figures are actual</legend>
       <p className="font-medium" aria-hidden="true">Which figures are actual, not planned?</p>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" className={PHONE_BUTTON} variant={kind === "up_to_last_completed" ? "default" : "outline"} aria-pressed={kind === "up_to_last_completed"} data-testid="spreadsheet-actuals" data-kind="up_to_last_completed" onClick={() => onRule({ kind: "up_to_last_completed" })}>Everything up to the last finished period</Button>
-        <Button type="button" className={PHONE_BUTTON} variant={kind === "header_words" ? "default" : "outline"} aria-pressed={kind === "header_words"} data-testid="spreadsheet-actuals" data-kind="header_words" onClick={() => onRule({ kind: "header_words", words: list })}>Columns headed with a word</Button>
-        <Button type="button" className={PHONE_BUTTON} variant={picking || kind === "flag_line" ? "default" : "outline"} aria-pressed={picking || kind === "flag_line"} data-testid="spreadsheet-actuals" data-kind="flag_line" onClick={onLine}>A line marks them</Button>
+        <Button type="button" className={`${PHONE_BUTTON} h-auto min-h-11 whitespace-normal py-2`} variant={kind === "up_to_last_completed" ? "default" : "outline"} aria-pressed={kind === "up_to_last_completed"} data-testid="spreadsheet-actuals" data-kind="up_to_last_completed" onClick={() => onRule({ kind: "up_to_last_completed" })}>Everything up to the last finished period</Button>
+        <Button type="button" className={`${PHONE_BUTTON} h-auto min-h-11 whitespace-normal py-2`} variant={kind === "header_words" ? "default" : "outline"} aria-pressed={kind === "header_words"} data-testid="spreadsheet-actuals" data-kind="header_words" onClick={() => onRule({ kind: "header_words", words: list })}>Columns headed with a word</Button>
+        <Button type="button" className={`${PHONE_BUTTON} h-auto min-h-11 whitespace-normal py-2`} variant={picking || kind === "flag_line" ? "default" : "outline"} aria-pressed={picking || kind === "flag_line"} data-testid="spreadsheet-actuals" data-kind="flag_line" onClick={onLine}>A line marks them</Button>
       </div>
       <label className="flex flex-col gap-1 text-sm">
         The word that means actual

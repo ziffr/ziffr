@@ -1,6 +1,7 @@
 "use client";
 // One Place in a file being shown or changed (spec 0147; GLOSSARY: Place in a file): the values as Ziffr would record
 // them, and the settings of the Place, visible before it is saved.
+import { useEffect, useRef } from "react";
 import type { PlaceResult, PlaceSettings } from "@ziffr/core/spreadsheet-source";
 import type { Period } from "@ziffr/core/types";
 import { PHONE_BUTTON } from "@/app/setup/phone";
@@ -23,8 +24,11 @@ export function PlaceEditor({ metric, picked, shown, target, onChange, onDateCel
 }) {
   const settings = shown?.settings;
   const preview = shown?.result.ok ? shown.result.preview : [];
+  // On a phone the editor opens well below the button that was pressed.
+  const top = useRef<HTMLDivElement>(null);
+  useEffect(() => { top.current?.scrollIntoView({ block: "nearest" }); }, [metric.id]);
   return (
-    <div className={CARD}>
+    <div ref={top} className={CARD}>
       <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{metric.name}</h2>
       <p className="text-sm">{!picked ? "Tap the cell with the number, or the label of its row, in the file below." : "Is this right? These values are what Ziffr would record."}</p>
       {shown && !shown.result.ok && <p role="alert" className="text-destructive">We cannot read a period there. Tap another cell, or change the settings below.</p>}

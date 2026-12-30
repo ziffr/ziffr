@@ -58,6 +58,13 @@ const day = (n = 0) => new Date(Date.now() + n * 86400000).toISOString().slice(0
 // later ticket of spec 0051 moves an action here and in demo-changes.ts together). The class must agree with demo-changes.ts.
 type Case = { blocked: (i: Ids) => unknown[] } | { open: (i: Ids) => unknown[]; nothing?: string } | { reads: (i: Ids) => unknown[] } | { nothing: string; blocked: (i: Ids) => unknown[] } | { outside: string };
 const CASES: Record<string, Case> = {
+  // Spreadsheet Sources (spec 0147): the demo has none and may start none.
+  "sources/spreadsheet/actions:savePlacesAction": { blocked: () => [null, [], []] },
+  "sources/spreadsheet/actions:sendValuesAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1, [], []] },
+  "sources/spreadsheet/actions:readingContextAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1] },
+  "sources/spreadsheet/actions:renameSourceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1, "Visitor"] },
+  "sources/spreadsheet/actions:deleteSourceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: () => [1] },
+  "sources/spreadsheet/actions:removePlaceAction": { nothing: "the demo holds no Spreadsheet Source, so the answer is that it was not found", blocked: (i) => [1, i.ownMetric] },
   "approval-hand-over-actions:approvalTakers": { reads: (i) => [i.approval] },
   "approval-hand-over-actions:handOverApproval": { blocked: (i) => [i.approval, "someone"] },
   "access-actions:whoCanSee": { reads: (i) => ["dashboard", i.dashboard] },

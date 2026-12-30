@@ -194,6 +194,21 @@ The preview says what is new, what changed (with the value it had) and what is u
 
 Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again. The button belongs to the Workspace the number is in: if you have another one open, Ziffr asks you to switch first. The Workspace's name stands next to **Yes, send these**, and if you switch Workspaces in another tab, nothing is sent until you reload.
 
+## Send numbers from your spreadsheet
+
+Keep your figures in your own spreadsheet and hand Ziffr the file as it is: no template, no columns to move. Open **Connections** and choose **Or send a whole spreadsheet**. It takes .xlsx, .xls, .ods and .csv files.
+
+1. **Choose the file.** It is read on your device and stays there. Only the values you check are sent, together with the words next to them that say where they are (a row's label, a column's heading), so that Ziffr finds them again.
+2. **Show where each number is.** For numbers Ziffr thinks it has found, press **Look**; for the others press **Show where** and tap the number or the label of its row. You see the values as Ziffr would record them before you say **Yes, save this**. If they are a thousand times off, choose **thousands** or **millions**; you can also flip the sign or read a percent. **More settings** covers how often, how numbers are written, the year, a fiscal year and a single figure without a date.
+3. **Say which figures are actual**, if the file also holds plans or forecasts: everything up to the last finished period, the columns with a word such as "Actual", or a line in the file that says it.
+4. **Check** and press **Send these values**. A changed earlier figure is a correction and goes the usual way.
+
+A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please look** with the reason, for example a renamed row, or a single figure without a date that has not changed. **Show where it is now** fixes a place, and you can tick a figure to send it anyway where that is offered.
+
+**Next time**, choose the new file on the same page: Ziffr knows it by what is in it and finds the numbers again. If your file has a tab called **Ziffr**, the names listed there are used; where a name fits two Metrics, you are asked which.
+
+**Your spreadsheets** are listed below the file field. Each has its own page, where you can see what was not sent last time, rename it, delete it or forget a single place. Deleting it keeps the recorded values. An email about held figures leads straight to it. Only you see your spreadsheets.
+
 ## Paste values from a spreadsheet
 
 Use this for values you already keep in a spreadsheet, for example three months of Revenue.
