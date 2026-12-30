@@ -196,11 +196,11 @@ function linesProblem(step: LinesStep, answers: Answers): string | null {
   return null;
 }
 
-function providersProblem({ providers }: Answers): string | null {
+function providersProblem({ providers }: Answers, nobody: boolean): string | null {
   if (providers.nobody) return null;
   const others = providers.others ? providers.people.filter((p) => !blankPerson(p)) : [];
   if (providers.others && !others.length) return "Add the other people, or untick Other people.";
-  if (!providers.me && !others.length) return "Say who provides these numbers, or choose Nobody for now.";
+  if (!providers.me && !others.length) return nobody ? "Say who provides these numbers, or choose Nobody for now." : "Say who provides these numbers.";
   if (others.length > START_PROVIDERS_MAX) return `Add at most ${START_PROVIDERS_MAX} other people.`;
   for (const [i, p] of others.entries()) {
     const problem = personProblem(p, `person ${i + 1}`);
@@ -209,11 +209,11 @@ function providersProblem({ providers }: Answers): string | null {
   return null;
 }
 
-/** Why this screen cannot go on yet, in words to show beside its button, or null. */
-export function stepProblem(step: StartStep, answers: Answers, style: NumberStyle = "1,234.5"): string | null {
+/** Why this screen cannot go on yet, in words to show beside its button, or null. `nobody`: the screen offers "Nobody for now". */
+export function stepProblem(step: StartStep, answers: Answers, style: NumberStyle = "1,234.5", nobody = true): string | null {
   if (step.step === "lines") return linesProblem(step, answers);
   if (step.step === "who") return personProblem(answers.who[step.position] ?? meDraft(), step.name);
-  if (step.step === "providers") return providersProblem(answers);
+  if (step.step === "providers") return providersProblem(answers, nobody);
   if (step.step === "numbers") {
     const bad = Object.entries(answers.numbers).find(([key, text]) => text.trim() && step.asks.some((a) => key.startsWith(`${a.metric}|`)) && readNumber(text, style) === null);
     return bad ? `“${bad[1].trim().slice(0, 30)}” is not a number. Correct it, or clear the field.` : null;
