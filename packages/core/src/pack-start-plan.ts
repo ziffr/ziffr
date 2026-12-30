@@ -96,8 +96,8 @@ function asLineName(name: string): string {
 }
 
 type Planning = {
-  /** Whether "from our system" was chosen: nobody is then asked for a system's number unless a Position names them. */
-  sends: boolean;
+  /** Whether "People type them" was chosen for the numbers a system sends. */
+  typed: boolean;
   d: StartDeclarations; room: StartRoom; ctx: StartContext;
   people: Map<string, PlanPerson>;
   plan: StartPlan;
@@ -262,8 +262,9 @@ function plannedMetrics(p: Planning): PlannedOne[] {
     for (const m of p.d.metrics.filter((x) => x.per === line?.repeat)) {
       const name = withLine(m.name, line);
       if ([...name].length > METRIC_NAME_MAX) p.plan.problems.push(`“${name}” is longer than a Metric's name may be, ${METRIC_NAME_MAX} characters: shorten the line's name.`);
-      // A number set as a target is asked of nobody.
-      const submitters = !m.takesValues || m.comesFrom === "target" ? [] : m.submitters?.length ? holders(p, m.submitters, line) : p.sends && m.comesFrom === "system" ? [] : p.plan.providers;
+      // A number set as a target is asked of nobody. A system's number was not in "Who provides these numbers?", so the
+      // people picked there never get it: with "People type them" it is the person setting up's.
+      const submitters = !m.takesValues || m.comesFrom === "target" ? [] : m.submitters?.length ? holders(p, m.submitters, line) : m.comesFrom === "system" ? (p.typed ? [ME] : []) : p.plan.providers;
       const pack = p.plan.workflows.some((w) => (line && w.line === line.name && p.d.workflows?.find((x) => x.key === w.key)?.per === line.repeat) || w.line === null);
       out.push({ key: m.key, name, line: line?.name ?? null, submitters, workflow: !submitters.length ? null : pack ? "pack" : "period", entry: m });
     }
@@ -335,7 +336,7 @@ const emptyPlan = (): StartPlan => ({ problems: [], people: [], contacts: [], fi
  * what is wrong. */
 export function planProviders(room: StartRoom, ctx: StartContext, choices: StartPerson[]): Pick<StartPlan, "problems" | "people" | "contacts" | "providers" | "invite"> {
   const plan = emptyPlan();
-  const p: Planning = { sends: false, d: { name: "", metrics: [] }, room, ctx, people: new Map(), plan };
+  const p: Planning = { typed: false, d: { name: "", metrics: [] }, room, ctx, people: new Map(), plan };
   personOf(p, { who: "me" });
   plannedProviders(p, choices);
   if (!plan.providers.length && !plan.problems.length) plan.problems.push("Say who provides these numbers.");
@@ -345,7 +346,7 @@ export function planProviders(room: StartRoom, ctx: StartContext, choices: Start
 /** What the answers would make of this Pack here. */
 export function planStart(d: StartDeclarations, room: StartRoom, choices: StartChoices, ctx: StartContext): StartPlan {
   const plan = emptyPlan();
-  const p: Planning = { d, room, ctx, people: new Map(), plan, sends: choices.source === "system" };
+  const p: Planning = { d, room, ctx, people: new Map(), plan, typed: choices.source === "typed" };
   const steps = startSteps(d, room);
   const selection = startSelection(d);
   personOf(p, { who: "me" });
@@ -367,8 +368,6 @@ export function planStart(d: StartDeclarations, room: StartRoom, choices: StartC
   if ((choices.lines ?? []).some((l) => !steps.some((s) => s.step === "lines" && s.repeat === l.repeat))) plan.problems.push("Add lines to the Repeats of this Starter Kit.");
 
   for (const w of selection.workflows) plannedWorkflow(p, w);
-  // "People type them", where only systems send and so nobody was asked who: the person setting up types them.
-  if (choices.source === "typed" && !steps.some((s) => s.step === "providers") && d.metrics.some((m) => m.takesValues && m.comesFrom === "system" && !m.submitters?.length)) plannedProviders(p, [{ who: "me" }]);
   const metrics = plannedMetrics(p);
   plan.metrics = metrics.map(({ entry: _entry, ...m }) => m); // eslint-disable-line @typescript-eslint/no-unused-vars
   plan.dashboards = selection.dashboards.flatMap((t) => linesOf(p, t.per).map((line) => ({ key: t.key, name: withLine(t.name, line), line: line?.name ?? null })));

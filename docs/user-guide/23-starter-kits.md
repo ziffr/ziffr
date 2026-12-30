@@ -90,7 +90,7 @@ The preview says which limit is too small before you answer anything, for exampl
 
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
-**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
+**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them** (for numbers a system sends that nothing fills yet: **Have someone type them for now**), **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
 
 ### To finish, do this
 

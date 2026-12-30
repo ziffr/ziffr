@@ -1,14 +1,16 @@
 import { describe, expect, it } from "vitest";
 import type { PackAfter } from "./pack-after";
-import { unprovided } from "./pack-after-providers";
+import { unasked, unprovided } from "./pack-after-providers";
 
 describe("who provides, after a Pack's set-up", () => {
-  it("leaves out a number a system sends, unless the Pack names a Position for it", () => {
+  it("says a system's number is missing nobody, but keeps it choosable until something fills it", () => {
     const metric = (id: number, entry: object | null) => ({ id, provided: true, mine: true, entry });
     const after = {
-      metrics: [metric(1, { comesFrom: "system" }), metric(2, { comesFrom: "system", submitters: ["lead"] }), metric(3, {}), metric(4, null)],
-      submitters: [],
+      metrics: [metric(1, { comesFrom: "system" }), metric(2, { comesFrom: "system", submitters: ["lead"] }), metric(3, {}), metric(4, null), metric(5, { comesFrom: "system" })],
+      // A Feed fills the last one.
+      submitters: [{ metric: 5, person: "feed", standIn: null }],
     } as unknown as PackAfter;
-    expect(unprovided(after).map((m) => m.id)).toEqual([2, 3, 4]);
+    expect(unasked(after).map((m) => m.id)).toEqual([2, 3, 4]);
+    expect(unprovided(after).map((m) => m.id)).toEqual([1, 2, 3, 4]);
   });
 });

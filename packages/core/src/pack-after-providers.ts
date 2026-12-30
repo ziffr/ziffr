@@ -22,11 +22,18 @@ import type { WorkflowConfig } from "./types";
 import { openWorkflowRows } from "./workflow-rows";
 import { setMetricWorkflow, workflowSchedule } from "./workflows";
 
-// A number a system sends is not missing a person, unless the Pack names a Position to provide it (as at set-up).
+// A number a system sends is not asked about, unless the Pack names a Position to provide it (as at set-up).
 const systemSends = (m: AfterMetric) => m.entry?.comesFrom === "system" && !m.entry.submitters?.length;
 
-/** The numbers a person may choose providers for here: their own, which take values, wait for no system and nobody submits. */
-export const unprovided = (a: PackAfter): AfterMetric[] => a.metrics.filter((m) => m.provided && m.mine && !systemSends(m) && !a.submitters.some((s) => s.metric === m.id));
+/** The numbers a person may choose providers for here: their own, which take values and nobody submits. A connected Feed
+ * is a Submitter, so a system's number counts only while nothing fills it, and can still be given to someone. */
+export const unprovided = (a: PackAfter): AfterMetric[] => a.metrics.filter((m) => m.provided && m.mine && !a.submitters.some((s) => s.metric === m.id));
+
+/** Those of them Ziffr says are missing a person: not the ones a system is to send. */
+export const unasked = (a: PackAfter): AfterMetric[] => unprovided(a).filter((m) => !systemSends(m));
+
+// One choice gives every listed number to the same people, so a system's numbers are listed only once no other is left.
+const choosable = (a: PackAfter): AfterMetric[] => (unasked(a).length ? unasked(a) : unprovided(a));
 
 type OwnFlow = { id: number; name: string; config: WorkflowConfig };
 
@@ -71,7 +78,7 @@ export async function packProviders(actor: Actor, installId: number): Promise<Pa
   const me = people.get(actor.personId)!;
   return {
     pack: a.name,
-    numbers: unprovided(a).map((m) => ({
+    numbers: choosable(a).map((m) => ({
       id: m.id, name: m.name, opens: !m.metric.sources.includes("web_form"),
       workflow: m.workflowId ? null : flowFor(a, flows, m)?.name ?? askingFor(m.metric.period).name,
     })),
@@ -115,14 +122,14 @@ async function askedFrom(actor: Actor, ids: number[]): Promise<string | null> {
   return (await openWorkflowRows(ws, data)).map((w) => nextRun(w.config as WorkflowConfig, clock)).sort()[0] ?? null;
 }
 
-/** Makes the chosen people (up to five others, and the person themself) the Submitters of every number this set-up made
+/** Makes the chosen people (up to five others, and the person themself) the Submitters of the numbers this set-up made
  * that nobody provides. `providers` is a browser's: its shape, size and every person are checked here. */
 export async function setPackProviders(actor: Actor, installId: number, providers: unknown): Promise<PackProvidersSet> {
   const a = await packAfter(actor, installId);
   await assertStillOpen(actor);
   if (!Array.isArray(providers) || providers.length > START_PROVIDERS_MAX + 1) throw new Refused("Say who provides these numbers.");
   const choices = { providers: providers.map(cleanPerson) };
-  const todo = unprovided(a);
+  const todo = choosable(a);
   if (!todo.length) throw new Refused("Somebody provides each of these numbers already. Change it on a Metric's page.");
   const plan = planProviders(await roomOf(actor, 0), await contextOf(actor, choices), choices.providers);
   const why = plan.problems[0] ?? (await contactRoom(actor, plan.contacts.length));
