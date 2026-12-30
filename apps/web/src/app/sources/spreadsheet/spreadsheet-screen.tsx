@@ -3,7 +3,7 @@
 // number is, check the values and send them. The file is read here in the browser and never sent. Only confirmed values,
 // their periods and the labels of confirmed Places leave; the core checks who may send what.
 import Link from "next/link";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CellAddress, NamePairing, Place, PlaceSettings, ReadingContext, ReadRefusal, Workbook } from "@ziffr/core/spreadsheet-source";
 import type { Book } from "@ziffr/core/spreadsheet-reading-file";
 import type { SpreadsheetRecordResult } from "@ziffr/core/spreadsheet-sources";
@@ -24,7 +24,7 @@ export type KnownSource = { id: number; places: Place[]; names: NamePairing[]; c
 type Tools = typeof import("@ziffr/core/spreadsheet-reading") & typeof import("@ziffr/core/spreadsheet-reading-file") & { cellName: (row: number, col: number) => string };
 type Loaded = { tools: Tools; books: Workbook[]; book: Book; today: string };
 type Question = { name: string; at: CellAddress; ids: number[] };
-type Editing = { metricId: number; pick?: CellAddress; override: Partial<PlaceSettings>; fromCheck: boolean };
+type Editing = { metricId: number; pick?: CellAddress; override: Partial<PlaceSettings> };
 type Target = "value" | "dateCell" | "flagLine";
 
 const REFUSALS: Record<ReadRefusal, string> = {
@@ -60,9 +60,11 @@ function placeFrom(loaded: Loaded, metric: ScreenMetric, pick: CellAddress, sett
   const good = tries.find((t) => t.result.ok && t.result.preview.length > 0) ?? tries.find((t) => t.result.ok);
   if (good) return { ...good, settings };
   const last = tries[0];
-  if (!settings.dateRule && last.result.ok === false && last.result.reason === "period_missing") {
+  // No dates above or beside it: one single figure, if it has a label to its left.
+  if (!settings.dateRule && !last.result.ok && (last.result.reason === "period_missing" || last.result.reason === "not_found")) {
     const single: PlaceSettings = { ...settings, dateRule: { kind: "last_completed" } };
-    return { at: last.at, settings: single, result: reader.placeAt(loaded.books[0], metric, last.at, single, loaded.today) };
+    const result = reader.placeAt(loaded.books[0], metric, last.at, single, loaded.today);
+    if (result.ok) return { at: last.at, settings: single, result };
   }
   return { ...last, settings };
 }
@@ -114,6 +116,17 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
   const [notKnown, setNotKnown] = useState(false);
   const [sent, setSent] = useState<{ recorded: number; results: SpreadsheetRecordResult[] } | null>(null);
   const fileId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  // Saves run one after the other, so that a second one adds to the Source the first one created.
+  const saved = useRef<Promise<unknown>>(Promise.resolve());
+  const savedId = useRef<number | null>(null);
+
+  // A file chosen before the page was ready to hear of it is read once it is.
+  useEffect(() => {
+    const files = input.current?.files;
+    if (files?.length) void drop([...files]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const metricOf = (id: number) => metrics.find((m) => m.id === id);
   const nameOf = (id: number) => metricOf(id)?.name ?? "A number";
@@ -177,6 +190,7 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     const suggestions = reader.suggestPlaces(file.books[0], metrics).filter((s) => !next.some((p) => p.metricId === s.metricId));
     setLoaded(file);
     setSourceId(known?.id ?? null);
+    savedId.current = known?.id ?? null;
     setContext(known?.context ?? { today: file.today, previous: [], confirmed: [] });
     setPlaces(next);
     setDirty(changed);
@@ -225,17 +239,22 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
   }
 
   /** Saves what changed; answers the Source's id, or null when it was refused. */
-  async function save(extra: Place[], names: NamePairing[]): Promise<number | null> {
+  function save(extra: Place[], names: NamePairing[]): Promise<number | null> {
     const changed = places.filter((p) => dirty.includes(p.metricId) && !extra.some((e) => e.metricId === p.metricId));
-    const saved = await savePlacesAction(sourceId, [...extra, ...changed], names);
-    if ("error" in saved) {
-      setError(saved.error);
-      return null;
-    }
-    setSourceId(saved.id);
-    setDirty([]);
-    setNewNames([]);
-    return saved.id;
+    const next = saved.current.then(async () => {
+      const done = await savePlacesAction(savedId.current, [...extra, ...changed], names);
+      if ("error" in done) {
+        setError(done.error);
+        return null;
+      }
+      savedId.current = done.id;
+      setSourceId(done.id);
+      setDirty([]);
+      setNewNames([]);
+      return done.id;
+    });
+    saved.current = next.catch(() => null);
+    return next;
   }
 
   async function run(work: () => Promise<void>) {
@@ -254,18 +273,22 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
   const shownPlace = loaded && editing && metric ? settingsFor(loaded, metric, editing, actuals) : null;
   const change = (patch: Partial<PlaceSettings>) => setEditing((e) => (e ? { ...e, override: { ...(shownPlace?.settings ?? {}), ...patch } } : e));
 
+  /** Shows the Place as confirmed at once and saves it behind; a refusal takes it back. */
   function savePlace() {
     if (!shownPlace?.result.ok || !editing) return;
     const { place } = shownPlace.result;
-    const back = editing.fromCheck;
-    void run(async () => {
-      const id = await save([place], newNames);
-      if (id === null) return;
-      setPlaces((p) => [...p.filter((x) => x.metricId !== place.metricId), place]);
-      setEditing(null);
-      await freshContext(id);
-      if (back) setStage("check");
-    });
+    const before = places.find((p) => p.metricId === place.metricId);
+    const without = (all: Place[]) => all.filter((p) => p.metricId !== place.metricId);
+    setPlaces((all) => [...without(all), place]);
+    setEditing(null);
+    setTarget("value");
+    setError(null);
+    void save([place], newNames)
+      .then(async (id) => {
+        if (id === null) return setPlaces((all) => (before ? [...without(all), before] : without(all)));
+        await freshContext(id);
+      })
+      .catch(() => setError("That did not work. Check your connection and try again."));
   }
 
   function pickCell(at: CellAddress) {
@@ -305,7 +328,8 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     if (!loaded || !reading) return;
     const out = loaded.tools.spreadsheetReader.outgoing({ recognised: true, values: reading.values, held: reading.held }, reading.source);
     void run(async () => {
-      const id = dirty.length || newNames.length || sourceId === null ? await save([], newNames) : sourceId;
+      await saved.current;
+      const id = dirty.length || newNames.length || savedId.current === null ? await save([], newNames) : savedId.current;
       if (id === null) return;
       const result = await sendValuesAction(id, out.values, reading.extra);
       if ("error" in result) return setError(result.error);
@@ -324,7 +348,7 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
       ) : (
         <div className={CARD}>
           <label htmlFor={fileId} className="font-medium">{loaded ? "Choose another file" : "Choose your spreadsheet"}</label>
-          <Input id={fileId} type="file" multiple data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" className="h-auto min-h-11 py-2 text-base" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
+          <Input ref={input} id={fileId} type="file" multiple data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" className="h-auto min-h-11 py-2 text-base" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
           <p className="text-sm text-muted-foreground">The file stays on this device. Only the values you check are sent.</p>
           {busy && <p role="status">Working…</p>}
           {refusal && <p role="alert" className="text-destructive" data-testid="spreadsheet-refusal" data-code={refusal}>{REFUSALS[refusal]}</p>}
@@ -367,9 +391,9 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
                       <span className="text-sm text-muted-foreground">{confirmed ? "Done" : state === "suggested" ? "We think we found it" : "Not shown yet"}</span>
                     </span>
                     {state === "suggested" && (
-                      <Button type="button" className="h-11" data-testid="spreadsheet-confirm" aria-label={`Look at what we found for ${m.name}`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, pick: drafts.get(m.id), override: {}, fromCheck: false }); }}>Look</Button>
+                      <Button type="button" className="h-11" data-testid="spreadsheet-confirm" aria-label={`Look at what we found for ${m.name}`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, pick: drafts.get(m.id), override: {} }); }}>Look</Button>
                     )}
-                    <Button type="button" variant="outline" className="h-11" data-testid="spreadsheet-pick" aria-label={`Show where ${m.name} is`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, override: places.find((p) => p.metricId === m.id)?.settings ?? {}, fromCheck: false }); }}>{confirmed ? "Change" : "Show where"}</Button>
+                    <Button type="button" variant="outline" className="h-11" data-testid="spreadsheet-pick" aria-label={`Show where ${m.name} is`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, override: places.find((p) => p.metricId === m.id)?.settings ?? {} }); }}>{confirmed ? "Change" : "Show where"}</Button>
                   </li>
                 );
               })}
@@ -377,15 +401,6 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
           </div>
 
           <ActualsChoice kind={actualsKind} picking={target === "flagLine"} words={words} onWords={setWords} onLine={() => setTarget("flagLine")} onRule={(rule) => { setTarget("value"); chooseActuals(rule); }} />
-
-          {editing && metric && (
-            <PlaceEditor
-              metric={metric} picked={!!editing.pick} shown={shownPlace} busy={busy} target={target}
-              onChange={change} onDateCell={() => setTarget("dateCell")} onSave={savePlace} onClose={() => { setEditing(null); setTarget("value"); }}
-            />
-          )}
-
-          {(editing || target !== "value") && <Grid key={editing?.metricId ?? "line"} book={loaded.book} mark={editing?.pick} onPick={pickCell} />}
 
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-check" disabled={busy || places.length === 0} onClick={() => { setEditing(null); setStage("check"); }}>Check the values</Button>
@@ -396,9 +411,22 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
       {loaded && stage === "check" && reading && (
         <CheckStage
           values={reading.values} held={reading.held} places={places} nameOf={nameOf} ticked={ticked} onTicked={setTicked} busy={busy}
-          onFix={(metricId) => { setStage("map"); setTarget("value"); setEditing({ metricId, override: places.find((p) => p.metricId === metricId)?.settings ?? {}, fromCheck: true }); }}
+          onFix={(metricId) => { setTarget("value"); setEditing({ metricId, override: places.find((p) => p.metricId === metricId)?.settings ?? {} }); }}
           onSend={send} onBack={() => setStage("map")}
         />
+      )}
+
+      {loaded && stage !== "sent" && (
+        <>
+          {editing && metric && (
+            <PlaceEditor
+              metric={metric} picked={!!editing.pick} shown={shownPlace} target={target}
+              onChange={change} onDateCell={() => setTarget("dateCell")} onSave={savePlace} onClose={() => { setEditing(null); setTarget("value"); }}
+            />
+          )}
+
+          {(editing || target !== "value") && <Grid key={editing?.metricId ?? "line"} book={loaded.book} mark={editing?.pick} onPick={pickCell} />}
+        </>
       )}
 
       {stage === "sent" && sent && (

@@ -11,11 +11,10 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { CARD, periodText, type ScreenMetric } from "./shared";
 
 /** The panel for one Metric's Place. */
-export function PlaceEditor({ metric, picked, shown, busy, target, onChange, onDateCell, onSave, onClose }: {
+export function PlaceEditor({ metric, picked, shown, target, onChange, onDateCell, onSave, onClose }: {
   metric: ScreenMetric;
   picked: boolean;
   shown: { settings: PlaceSettings; result: PlaceResult } | null;
-  busy: boolean;
   target: string;
   onChange: (patch: Partial<PlaceSettings>) => void;
   onDateCell: () => void;
@@ -114,7 +113,7 @@ export function PlaceEditor({ metric, picked, shown, busy, target, onChange, onD
         </>
       )}
       <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-save-place" disabled={busy || !shown?.result.ok} onClick={onSave}>Yes, save this</Button>
+        <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-save-place" disabled={!shown?.result.ok} onClick={onSave}>Yes, save this</Button>
         <Button type="button" variant="outline" className={PHONE_BUTTON} onClick={onClose}>Not now</Button>
       </div>
     </div>
