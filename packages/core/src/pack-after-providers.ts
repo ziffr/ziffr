@@ -22,8 +22,11 @@ import type { WorkflowConfig } from "./types";
 import { openWorkflowRows } from "./workflow-rows";
 import { setMetricWorkflow, workflowSchedule } from "./workflows";
 
-/** The numbers a person may choose providers for here: their own, which take values and nobody submits. */
-export const unprovided = (a: PackAfter): AfterMetric[] => a.metrics.filter((m) => m.provided && m.mine && !a.submitters.some((s) => s.metric === m.id));
+// A number a system sends is not missing a person, unless the Pack names a Position to provide it (as at set-up).
+const systemSends = (m: AfterMetric) => m.entry?.comesFrom === "system" && !m.entry.submitters?.length;
+
+/** The numbers a person may choose providers for here: their own, which take values, wait for no system and nobody submits. */
+export const unprovided = (a: PackAfter): AfterMetric[] => a.metrics.filter((m) => m.provided && m.mine && !systemSends(m) && !a.submitters.some((s) => s.metric === m.id));
 
 type OwnFlow = { id: number; name: string; config: WorkflowConfig };
 
