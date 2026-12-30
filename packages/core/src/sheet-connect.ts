@@ -1,7 +1,8 @@
 // "Connect your Google Sheet" and "Connect your Excel workbook" (spec 0145; GLOSSARY: Feed, Feed Key, Metric): a
 // person ticks numbers the Workspace has, pastes their file's link and gets an n8n workflow that reads the file's tab
 // "Ziffr" and sends those numbers. The Feed and its keys are made by the operations a person uses by hand, so their
-// checks hold here too. Nothing here makes a Metric.
+// checks hold here too. Nothing here makes a Metric. Opened for a Feed the person just made ("Set up" on it), that Feed
+// is used instead of a new one; its id comes from the browser and is checked like everything else (chosenFeed).
 // Security: Owners and Admins of the Workspace, never through a key, never in the demo. What the browser sends is
 // untrusted: a number is taken only when this Workspace's page offers it, and the link only as sheetLocation reads it,
 // because it goes into a file the person runs. A value is returned only once it has arrived, and only of a Metric the
@@ -11,7 +12,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { automationTemplateFor } from "./feed-template-download";
 import { metricHistory } from "./dashboards";
-import { addFeedToMetric, assertManagesFeeds, createFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
+import { assertManagesFeeds, createFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
 // A Metric the actor may not change is neither listed, named nor put into a script: another person's stays theirs.
 import { canEditMetric } from "./metrics";
 import { assertNotMadeUp } from "./made-up-person";
@@ -70,6 +71,20 @@ async function connectionOf(workspaceId: string, tool: SheetTool): Promise<strin
   return (data?.feed_id as string | null | undefined) ?? null;
 }
 
+/** The Feed named by the address of the page, or null when none is named. It comes from the browser: it must be a Feed
+ * of this Workspace that takes keys, and one whose every Metric the person may change. Checked before anything is made
+ * or changed. The caller has checked that the person manages Feeds. */
+async function chosenFeed(actor: Actor, feed: unknown): Promise<string | null> {
+  if (feed === undefined || feed === null) return null;
+  const refusal = "Pick one of this Workspace's Feeds.";
+  if (typeof feed !== "string" || !feed || feed.length > 100) throw new Forbidden(refusal);
+  const { data, error } = await db().from("feeds").select("keyless").eq("workspace_id", actor.workspaceId).eq("person_id", feed).is("deleted_at", null).maybeSingle();
+  if (error) throw new Error("The Feed could not be read.");
+  if (!data || data.keyless) throw new Forbidden(refusal);
+  if (!(await mayChangeAllFed(actor, feed))) throw new Refused("This Feed also sends a number you may not change. Ask who set it up.");
+  return feed;
+}
+
 /** The Metrics this Feed submits to, archived ones included: its key would write one again once it is brought back. */
 async function fedBy(actor: Actor, feedId: string | null): Promise<Fed[]> {
   if (!feedId) return [];
@@ -116,10 +131,12 @@ async function newestOf(actor: Actor, fed: Fed[]): Promise<{ id: number; name: s
   return read.filter((v) => v !== null);
 }
 
-/** What the page shows for the Workspace the actor is in. Owners and Admins only. */
-export async function sheetConnectState(actor: Actor, tool: SheetTool): Promise<SheetConnectState> {
+/** What the page shows for the Workspace the actor is in; `feed` is the Feed it was opened for, if any (untrusted).
+ * Owners and Admins only. */
+export async function sheetConnectState(actor: Actor, tool: SheetTool, feed?: unknown): Promise<SheetConnectState> {
   assertManagesFeeds(actor);
-  const feedId = await connectionOf(actor.workspaceId, tool);
+  const chosenId = await chosenFeed(actor, feed);
+  const feedId = chosenId ?? await connectionOf(actor.workspaceId, tool);
   const [fed, metrics] = await Promise.all([fedBy(actor, feedId), offerable(actor)]);
   const live = fed.filter((m) => !m.archived);
   const sent = new Set(live.map((m) => m.id));
@@ -128,11 +145,14 @@ export async function sheetConnectState(actor: Actor, tool: SheetTool): Promise<
     .sort((a, b) => Number(b.ticked) - Number(a.ticked) || a.name.localeCompare(b.name));
   let connected: SheetConnectState["connected"] = null;
   const mine = await changeable(actor, live);
-  if (feedId && mine.length) {
+  // A Feed picked by the person may already take values from elsewhere: it counts as connected here only once a file
+  // of this page was made for it, and as arrived only once that file's key was used.
+  const own = chosenId ? await earlierKeys(actor.workspaceId, tool, chosenId) : null;
+  if (feedId && mine.length && (!own || own.length)) {
     const { data: feed } = await db().from("feeds").select("last_call_outcome").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).maybeSingle();
     const outcome = feed?.last_call_outcome;
-    const arrived = outcome === "changed" || outcome === "unchanged";
-    connected = { feedId, arrived, refused: outcome === "refused", values: arrived ? await newestOf(actor, mine) : [] };
+    const arrived = (outcome === "changed" || outcome === "unchanged") && (!own || own.some((k) => k.used));
+    connected = { feedId, arrived, refused: outcome === "refused" && (!own || own.some((k) => k.used)), values: arrived ? await newestOf(actor, mine) : [] };
   }
   return { numbers, connected };
 }
@@ -145,14 +165,15 @@ async function assertMayChange(actor: Actor) {
   if (await trialEnded(actor.workspaceId)) throw new Refused("This trial has ended: nothing is sent or taken any more.");
 }
 
-/** How the Feed Keys these pages make are named, before the date. */
+/** How the Feed Keys these pages make are named, before the date. A name for people: which keys are the pages' is
+ * recorded in sheet_tool, so a key made by hand with the same name is left alone. */
 const keyPrefix = (tool: SheetTool) => `${NAMES[tool]} page, `;
 
 /** The live keys these pages made for this Feed earlier: a new download ends them. Keys made by hand are not among them. */
-async function earlierKeys(workspaceId: string, tool: SheetTool, feedId: string): Promise<number[]> {
-  const { data, error } = await db().from("access_keys").select("id, name").eq("workspace_id", workspaceId).eq("feed_id", feedId).is("revoked_at", null);
+async function earlierKeys(workspaceId: string, tool: SheetTool, feedId: string): Promise<{ id: number; used: boolean }[]> {
+  const { data, error } = await db().from("access_keys").select("id, last_used_at").eq("workspace_id", workspaceId).eq("feed_id", feedId).eq("sheet_tool", tool).is("revoked_at", null);
   if (error) throw new Error("The connection's keys could not be read.");
-  return (data ?? []).filter((k) => String(k.name).startsWith(keyPrefix(tool))).map((k) => Number(k.id));
+  return (data ?? []).map((k) => ({ id: Number(k.id), used: !!k.last_used_at }));
 }
 
 /** The ticked Metric ids the browser sent, each one among those offered. */
@@ -164,27 +185,32 @@ function wanted(input: unknown, offered: Set<number>): number[] {
   return ids;
 }
 
-/** Saves the Feed that sends the ticked Metrics. What it sent before and is not ticked now is no longer sent. */
-async function saveFeed(actor: Actor, tool: SheetTool, input: unknown): Promise<{ feedId: string; ids: number[] }> {
-  const [before, metrics] = await Promise.all([connectionOf(actor.workspaceId, tool), offerable(actor)]);
-  const ids = wanted(input, new Set(metrics.map((m) => Number(m.id))));
+/** The Feed that will send the ticked Metrics, and what it sends now that is no longer ticked. Changes no Metric's
+ * Submitters: a new Feed is made here, everything else after the file (connectSheet). `chosen` is an existing Feed the
+ * person opened the page for, already checked by chosenFeed; the Workspace's own connection is then left as it is. */
+async function saveFeed(actor: Actor, tool: SheetTool, input: unknown, chosen: string | null): Promise<{ feedId: string; ids: number[]; dropped: Fed[] }> {
+  const [before, metrics] = await Promise.all([chosen ?? connectionOf(actor.workspaceId, tool), offerable(actor)]);
+  const offered = new Set(metrics.map((m) => Number(m.id)));
+  const ids = wanted(input, offered);
   let feedId = before;
-  if (feedId) {
+  if (feedId && !chosen) {
     // A Feed deleted since is replaced.
     const { data } = await db().from("feeds").select("person_id").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).is("deleted_at", null).maybeSingle();
     if (!data) feedId = null;
   }
   const fed = await fedBy(actor, feedId);
-  const dropped = fed.filter((m) => !ids.includes(m.id));
+  // Of a picked Feed only what the page could show can be unticked: an archived or calculated Metric stays on it.
+  const dropped = fed.filter((m) => !ids.includes(m.id) && (!chosen || offered.has(m.id)));
   if ((await changeable(actor, dropped)).length < dropped.length) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up to change it.`);
+  // A Feed Key writes every Metric of its Feed: none is handed to a person who may not change them all. The ticked ones
+  // are all theirs to change, so what the Feed has now decides it.
+  if (feedId && !(await mayChangeAllFed(actor, feedId))) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up.`);
   feedId ??= (await createFeed(actor, NAMES[tool], "state")).id;
-  const { error } = await db().from("sheet_connections").upsert({ workspace_id: actor.workspaceId, tool, feed_id: feedId }, { onConflict: "workspace_id,tool" });
-  if (error) throw new Error("The connection could not be saved.");
-  for (const m of dropped) await removeFeedFromMetric(actor, m.id, feedId);
-  for (const id of ids) await addFeedToMetric(actor, id, feedId);
-  // A Feed Key writes every Metric of its Feed: none is handed to a person who may not change them all.
-  if (!(await mayChangeAllFed(actor, feedId))) throw new Refused(`This ${NAMES[tool]} also sends a number you may not change. Ask who set it up.`);
-  return { feedId, ids };
+  if (!chosen) {
+    const { error } = await db().from("sheet_connections").upsert({ workspace_id: actor.workspaceId, tool, feed_id: feedId }, { onConflict: "workspace_id,tool" });
+    if (error) throw new Error("The connection could not be saved.");
+  }
+  return { feedId, ids, dropped };
 }
 
 /** What the page offers as the download: the file (it holds the new Feed Key), when that key ends and which sign-in
@@ -195,15 +221,21 @@ export type SheetWorkflow = { fileName: string; workflow: string; feedId: string
  * behind the pasted link and a new Feed Key, which writes only this Feed's Metrics. The caller hands it to the person
  * once and keeps it nowhere. The keys of earlier downloads for this Feed stop working, so an older workflow stops until
  * the new file is imported. */
-export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unknown, link: unknown, siteUrl: string, n8nReaches: string = siteUrl, webhookBase: string = ""): Promise<SheetWorkflow> {
+export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unknown, link: unknown, siteUrl: string, n8nReaches: string = siteUrl, webhookBase: string = "", feed?: unknown): Promise<SheetWorkflow> {
   await assertMayChange(actor);
+  const chosen = await chosenFeed(actor, feed);
   // The link is checked first, so a wrong one makes nothing.
   const where = sheetLocation(tool, link);
-  const { feedId, ids } = await saveFeed(actor, tool, numbers);
+  const { feedId, ids, dropped } = await saveFeed(actor, tool, numbers, chosen);
   const earlier = await earlierKeys(actor.workspaceId, tool, feedId);
   const keyName = keyPrefix(tool) + (await workspaceToday(actor.workspaceId));
+  // Adds the ticked Metrics to the Feed, after its own checks of each, and makes the key.
   const made = await automationTemplateFor(actor, siteUrl, { template: TEMPLATE[tool], metrics: ids, feed: { id: feedId }, makeKey: true }, n8nReaches, webhookBase, keyName);
-  // Only after the new key is made: a failure before leaves the running workflow as it was.
-  for (const id of earlier) await revokeFeedKey(actor, id);
+  // Only after the new key and file are made: a failure before leaves the running workflow as it was, what it sends
+  // and its key.
+  const { error } = await db().from("access_keys").update({ sheet_tool: tool }).eq("workspace_id", actor.workspaceId).eq("id", made.key!.id);
+  if (error) throw new Error("The key could not be saved.");
+  for (const m of dropped) await removeFeedFromMetric(actor, m.id, feedId);
+  for (const key of earlier) await revokeFeedKey(actor, key.id);
   return { fileName: SHEET_FILE_NAME[tool], workflow: beginnerFile(made.workflow, tool, where), feedId, keyExpiresOn: made.key?.expiresOn ?? null, signIn: where.signIn };
 }

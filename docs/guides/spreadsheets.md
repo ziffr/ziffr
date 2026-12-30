@@ -176,7 +176,7 @@ function main(workbook: ExcelScript.Workbook): string {
 
 ## With n8n
 
-The pages **Connect your Google Sheet** and **Connect your Excel workbook** write a whole n8n workflow for you. An Owner or Admin opens them from a set-up Starter Kit, from the Starter Kit's own page, or from **Connections**, **Coming in**, **Feeds**. You need n8n: n8n Cloud or your company's own, where IT sets up the Google or Microsoft sign-in once.
+The pages **Connect your Google Sheet** and **Connect your Excel workbook** write a whole n8n workflow for you. An Owner or Admin opens them from a set-up Starter Kit, from the Starter Kit's own page, or with **Set up** beside a Feed you make under **Connections**, **Coming in**, **Feeds**. You need n8n: n8n Cloud or your company's own, where IT sets up the Google or Microsoft sign-in once.
 
 The workflow reads one tab of your file, named `Ziffr`, and sends what stands there. Write it as columns `Name`, `Period`, `Value`, or as a table with the names down the first column and the periods across the first row. Each name is the Metric's name in Ziffr. A name Ziffr does not know, or one that two of the Metrics share, is listed in the n8n run and not sent; no Metric is created. This tab is not the `Ziffr` tab of the script below, which lists cell addresses.
 

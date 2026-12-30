@@ -5,6 +5,6 @@ import { SheetPage } from "@/app/connect-google-sheet/sheet-page";
 
 export const metadata: Metadata = { title: "Connect your Excel workbook" };
 
-export default function ConnectExcelPage() {
-  return <SheetPage tool="excel" />;
+export default async function ConnectExcelPage({ searchParams }: { searchParams: Promise<{ feed?: string | string[] }> }) {
+  return <SheetPage tool="excel" feed={(await searchParams).feed} />;
 }

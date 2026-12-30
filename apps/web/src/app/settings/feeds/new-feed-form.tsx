@@ -7,6 +7,7 @@ import { joinedWords } from "@ziffr/core/pack-join-words";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 import Link from "next/link";
+import { SheetSetUpRows } from "@/components/sheet-set-up-rows";
 import { Download } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -187,9 +188,9 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
         {result.kind === "tool" ? (
           <div className="space-y-2 text-sm">
             <p className="font-medium">Download the file for your tool</p>
-            {made.metricIds.length === 0 ? <p className="text-muted-foreground">Choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p> : (
-              <ul className="divide-y divide-border">
-                {list.map((t) => {
+            <ul className="divide-y divide-border">
+              <SheetSetUpRows feedId={made.feedId} />
+              {made.metricIds.length > 0 && list.map((t) => {
                   // A template that reads a sheet first asks where it is; its fields open under its row.
                   const asks = t.tool === "n8n" && t.sheet === true;
                   return (
@@ -207,8 +208,8 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
                     </li>
                   );
                 })}
-              </ul>
-            )}
+            </ul>
+            {made.metricIds.length === 0 && <p className="text-muted-foreground">For the other tools, choose a Metric on the Feed first: a file is made for the Metrics a Feed fills.</p>}
             {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
             <SheetStillOpen missing={missing} />
             {steps && <><AutomationHere url={steps.automationUrl} change={steps.changeAddress} /><TemplateNextSteps next={steps.next} mail={steps.mail} /></>}

@@ -194,7 +194,7 @@ export type TemplateDownload = {
   /** For a template that reads rows of a sheet: the starter sheet (a header and one row per Metric), else null. */
   startSheet: string | null;
   feed: { id: string; name: string };
-  key: { secret: string; expiresOn: string } | null;
+  key: { id: number; secret: string; expiresOn: string } | null;
   /** The Workflows the connected Metrics joined. */
   joined: string[];
   /** What a sheet template still has no answer for (labels), so the file holds a REPLACE-WITH for each; empty when all is filled in. */
@@ -301,11 +301,12 @@ export async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, 
   if (input.makeKey === true) {
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-    key = { secret: (await createFeedKey(actor, feed.id, { name: keyName, expiresOn }).catch((e: unknown) => {
+    const made = await createFeedKey(actor, feed.id, { name: keyName, expiresOn }).catch((e: unknown) => {
       // The Feed stays, so what joined stays too, and the error says so.
       if (e instanceof Error && joined.length) e.message = `${e.message} ${joinedWords(joined)}`;
       throw e;
-    })).secret, expiresOn };
+    });
+    key = { id: made.id, secret: made.secret, expiresOn };
   }
 
   await rememberExpectedMetrics(actor, feed.id, metrics.map((m) => m.id), templateId);

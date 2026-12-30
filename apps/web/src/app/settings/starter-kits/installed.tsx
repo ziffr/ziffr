@@ -8,7 +8,7 @@ import { ONE_BUTTON_PACKS } from "@ziffr/pack/comes-from";
 import { TriangleAlert } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { PackGuideButton } from "@/components/pack-guide-help";
-import { setsUp } from "@/app/use-pack/paths";
+import { CONNECT_GITHUB, GITHUB_KIT_ID, setsUp } from "@/app/use-pack/paths";
 import type { InstalledPack } from "@ziffr/core/packs";
 import type { PackCard } from "@ziffr/core/pack-after-card";
 import { PackActions } from "./manage";
@@ -55,7 +55,9 @@ type Props = {
 
 /** Everything about one installed Pack, open: nothing is behind a menu. */
 export function InstalledPanel({ pack: p, manages, card, includedUpdate, marketplaceUpdates, withdrawn, report, viewer, practice }: Props) {
-  const ways = manages ? waysOf(p.id, setsUp(p.added.map((a) => a.kind)), card) : [];
+  const all = manages ? waysOf(p.id, setsUp(p.added.map((a) => a.kind)), card) : [];
+  // The GitHub kit is connected rather than set up: that comes first, and "Set it up" would only lead to the same page.
+  const ways: [string, string][] = manages && p.packId === GITHUB_KIT_ID ? [[CONNECT_GITHUB, "Connect your repository"], ...all.filter(([href]) => href !== `/use-pack/${p.id}`)] : all;
   const links = [p.listing.homepage, p.listing.support].some((href) => href?.startsWith("https://"));
   const counts = ORDER.map((k) => [k, p.added.filter((a) => a.kind === k).length] as const).filter(([, n]) => n)
     .map(([k, n]) => `${n} ${COUNTED[k][n === 1 ? 0 : 1]}`).join(", ");
