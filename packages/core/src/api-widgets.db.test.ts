@@ -179,3 +179,33 @@ describe("a widget's settings through a key", () => {
     expect(listed.settings.tagSource).toBeUndefined();
   });
 });
+
+describe("rating settings and Metric source settings through a key", () => {
+  it("sets each on its view, reads it back and switches between all and a list", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write", "metrics:read"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const changed = await saveWidgetSettingsWithKey(k, board, { view: "what-changed", settings: { metricSource: "all", changeWindow: "since", changeSince: "2026-01-01" } }, { assistant: true });
+    expect(changed.settings).toMatchObject({ metricSource: "all", changeWindow: "since", changeSince: "2026-01-01" });
+    expect(changed.leftOut).toEqual([]);
+    await expect(saveWidgetSettingsWithKey(k, board, { widget: changed.id, metrics: [metric.slug] })).rejects.toThrow("not both");
+    await expect(saveWidgetSettingsWithKey(k, board, { widget: changed.id, settings: { metricSource: null } })).rejects.toThrow("instead of all");
+    const listed = await saveWidgetSettingsWithKey(k, board, { widget: changed.id, metrics: [metric.slug], settings: { metricSource: null } });
+    expect(listed.settings.metricSource).toBeUndefined();
+    const table = await saveWidgetSettingsWithKey(k, board, { view: "variance-table", metrics: [metric.slug], settings: { varianceBack: 0, varianceColumns: ["target"] } });
+    expect(table.settings).toMatchObject({ varianceBack: 0, varianceColumns: ["target"] });
+  });
+
+  it("refuses a setting on another view or of the wrong shape, and a Scale no Rating there is on", async () => {
+    const { w, owner, board, key } = await setup();
+    const k = await key(["dashboards:read", "dashboards:write"]);
+    const metric = await w.metric(owner, { name: "Revenue" });
+    const bad: [string, Record<string, unknown>][] = [
+      ["number", { metricSource: "all" }], ["number", { ratingSource: "all" }], ["overdue-board", { changeWindow: "week" }],
+      ["what-changed", { metricSource: "some" }], ["what-changed", { changeSince: "2026-01-01" }], ["what-changed", { changeSince: "May" }],
+      ["variance-table", { varianceBack: 12 }], ["variance-table", { varianceColumns: ["target", "target"] }], ["goals-heatmap", { heatmapPeriod: "hour" }],
+      ["goals-then-now", { thenNowScale: "0123456789abcdef" }], ["goals-then-now", { thenNowScale: "x" }],
+    ];
+    for (const [view, settings] of bad) await expect(saveWidgetSettingsWithKey(k, board, { view, metrics: [metric.slug], settings })).rejects.toBeInstanceOf(Unusable);
+  });
+});

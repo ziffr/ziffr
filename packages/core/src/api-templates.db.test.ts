@@ -45,6 +45,15 @@ describe("Templates through a key", () => {
     expect((await listTemplateFilesWithKey(k, "workflows")).map((t) => t.name)).toEqual(["Sign off"]);
   });
 
+  it("carries a Slide Element of a Deck Template through the file", async () => {
+    const { owner, key } = await setup();
+    const k = await key(owner, "owner", ["dashboards:read", "dashboards:write", "metrics:read"]);
+    const element = { kind: "figure", label: "Revenue" };
+    const made = await saveTemplateFileWithKey(k, "dashboards", { ...deck, format: "ziffr.deck-template/2", name: "Designed", slides: [{ shapes: [{ shape: "element", slots: [0], x: 0, y: 0, w: 400, h: 300, element }] }] });
+    const read = (await getTemplateFileWithKey(k, "dashboards", made.id))!;
+    expect((read.file as { slides: { shapes: unknown[] }[] }).slides[0]!.shapes[0]).toMatchObject({ shape: "element", element });
+  });
+
   it("changes only the creator's own, keeps the history and writes the Audit Log", async () => {
     const { w, owner, member, key } = await setup();
     const scopes: Scope[] = ["dashboards:read", "dashboards:write"];

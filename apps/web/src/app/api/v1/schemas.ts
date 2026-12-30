@@ -1070,7 +1070,7 @@ export const PutWidgetSettings = z.object({
   metrics: z.array(z.string().max(200)).max(50).optional(),
   title: z.string().max(200).nullable().optional(),
   design: z.string().max(120).optional().describe("With view design: the View Design's name."),
-  settings: z.record(z.string(), z.unknown()).optional().describe("Settings without Metric ids; `panels` (a story) names Metrics by slug, `tagSource` (a tag widget) is a Tag name; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too."),
+  settings: z.record(z.string(), z.unknown()).optional().describe("Settings without Metric ids; `panels` (a story) names Metrics by slug, `tagSource` (a tag widget) is a Tag name; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. Rating widgets: `ratingSource` (“all”, no `metrics`), `thenNowScale`, `heatmapPeriod`. what-changed and overdue-board: `metricSource` (“all”, no `metrics`), `changeWindow` (week, month, since), `changeSince` (a day). variance-table: `varianceBack` (0 to 11), `varianceColumns`."),
   confirmReveal: z.boolean().optional().describe("As on POST /dashboards/{id}/widgets."),
 }).strict();
 
@@ -2091,6 +2091,8 @@ export const ChangeDeck = z.object({
   slides: z.array(z.record(z.string(), z.unknown())).max(200).optional().describe("Changes by slide id: hidden, headline, answers, form, target, periods."),
   add_widget_id: idParam.optional(),
   add_snapshot_id: idParam.optional(),
+  remove_slide_id: z.string().max(40).optional().describe("Takes this slide off the deck (not the cover or the last one). The deck's history keeps it."),
+  clear_answers: z.literal(true).optional().describe("Empties the answers on the slides; the questions stay. The deck's history keeps them."),
   confirm_reveal: z.boolean().optional().describe("Only for a program that also has shares:write, on a deck others see: say yes to showing them numbers they did not see before."),
 }).strict();
 export const DeckMade = z.object({ id: z.number().int(), url: z.string(), notes: z.array(z.unknown()).optional() });

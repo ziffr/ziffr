@@ -150,3 +150,17 @@ describe("changing decks for a key", () => {
     expect(await nameOf(deck)).toBe("A");
   });
 });
+
+describe("removing a slide and clearing answers for a key", () => {
+  it("removes one slide and clears the answers, and tells nothing of an unknown id", async () => {
+    const { w, sara, deck, key } = await setup();
+    await saveMadeDeck(w.actor(sara, "owner"), deck, {}).catch(() => {});
+    await expect(changeDeckWithKey(key, deck, { remove_slide_id: "sl_9" }, { assistant: true })).rejects.toBeInstanceOf(Forbidden);
+    await expect(changeDeckWithKey(key, deck, { remove_slide_id: "sl_1" }, { assistant: true })).rejects.toThrow(/cover/);
+    await changeDeckWithKey(key, deck, { slides: [{ id: "sl_2", answers: [{ question: "Why?", text: "Rain" }] }] });
+    await changeDeckWithKey(key, deck, { clear_answers: true }, { assistant: true });
+    expect((await deckDefinitionWithKey(key, deck)).slides.find((s) => s.id === "sl_2")?.answers.map((a) => a.text).join("")).toBe("");
+    await changeDeckWithKey(key, deck, { remove_slide_id: "sl_2" }, { assistant: true });
+    expect((await deckDefinitionWithKey(key, deck)).slides.map((s) => s.id)).toEqual(["sl_1"]);
+  });
+});
