@@ -198,6 +198,26 @@ describe("files that are small and expand or grind", () => {
     expect(locate(opened.book, place, "2026-11-10")).toEqual({ found: true, line: "period_ambiguous" });
   }, 20_000);
 
+  // Many lines named alike under one header, each with a long text beside its name and nothing that ends the search
+  // for a title above it.
+  const alike = (count: number) => {
+    const long = `${"spare    words ".repeat(60)}end`.slice(0, 1000);
+    const header = inline("C1", "1/2025") + inline("D1", "2/2025");
+    const rows = Array.from({ length: count }, (_, r) => `<row r="${r + 2}">${inline(`A${r + 2}`, long)}${inline(`B${r + 2}`, "Revenue")}<c r="C${r + 2}"><v>1</v></c></row>`).join("");
+    const opened = openBook({ name: "a.xlsx", bytes: xlsxOf(`<row r="1">${header}</row>${rows}`) });
+    if (!opened.ok) throw new Error(opened.refusal);
+    return opened.book;
+  };
+  const titled = { metricId: 1, shape: "across" as const, settings: SETTINGS, anchors: ["Revenue", "title\u001fNowhere"] };
+
+  it("pays for the length of the texts it tries as labels", () => {
+    expect(locate(alike(3), titled, "2026-11-10", { left: 1_000 })).toEqual({ found: true, line: "too_complex" });
+  });
+
+  it("reads each row once however many lines are named alike", () => {
+    expect(locate(alike(3000), titled, "2026-11-10")).toEqual({ found: false });
+  }, 10_000);
+
   it("ends in a hold once a file has used up its work", () => {
     const opened = openBook({ name: "a.csv", bytes: new TextEncoder().encode(",1/2025,2/2025\nRevenue,1,2\n") });
     if (!opened.ok) throw new Error(opened.refusal);
