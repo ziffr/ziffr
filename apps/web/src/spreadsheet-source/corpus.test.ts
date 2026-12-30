@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";
 
-import { CORPUS, file, generated, truth, type Evidence, type TruthCase, type TruthValue } from "./corpus";
+import { BIG, CORPUS, file, generated, truth, type Evidence, type TruthCase, type TruthValue } from "./corpus";
 
 const words = (s: string) => s.split(" ");
 
@@ -153,6 +153,13 @@ describe("the Spreadsheet Source corpus", () => {
     await generated([], (folder) => {
       expect(readFileSync(join(folder, "truth.json"), "utf8")).toBe(readFileSync(join(CORPUS, "truth.json"), "utf8"));
     });
+  });
+
+  it("the large workbooks hold their truth, stay a few megabytes and are what the generator writes", { timeout: 120_000 }, async () => {
+    expect(bytes(BIG)).toBeLessThan(8 * 1024 * 1024);
+    const large = truth(BIG);
+    for (const c of large) checkFiles(c, BIG);
+    await generated(["--big"], (folder) => expect(truth(folder)).toEqual(large));
   });
 
   it("the random workbooks hold their truth too", { timeout: 60_000 }, async () => {
