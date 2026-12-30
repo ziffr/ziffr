@@ -104,7 +104,7 @@ async function insertWithinLimits(actor: Actor, row: Record<string, unknown>, re
 export async function ask(actor: Actor, input: AskInput, opts: { /** The way in (API or MCP), told to the Webhooks that hear `action.created`. */ source?: ChangeSource; /** Who the words came through (a key's name, already `viaName`): kept at the end of the question as "(via …)", so every message about the Action says it, a reminder too. */ viaLabel?: string; /** Called at once when the Action is saved, before anyone is told, so a caller can keep its id. */ onSaved?: (id: number) => Promise<void> | void; /** An Action id reserved with `reserveIds` before, used for this Action so a retry can find exactly it. */ reservedId?: number } = {}): Promise<number> {
   const kind: ActionKind = input.kind ?? "question";
   if (kind !== "question" && kind !== "task") throw new Forbidden();
-  if (!DAY.test(String(input.period))) throw new Forbidden();
+  if (!DAY.test(String(input.period))) throw new Refused("Choose the period it is about.");
   if (input.due && !DAY.test(String(input.due))) throw new Error("Pick a due date.");
   // A visitor of the demo (spec 0051, ticket 11): the words pass the text rules and a Task is due within a year; only the demo's made-up
   // Members are asked (checked below, as for everyone). Nothing changes outside a visit.

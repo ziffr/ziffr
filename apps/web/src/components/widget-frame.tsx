@@ -67,7 +67,7 @@ import type { ShownNote } from "@ziffr/core/value-notes";
 import { designOf, duplicateAsDesign } from "@ziffr/core/design-files";
 import { downloadDesign } from "@/lib/design-download";
 import { Preview, TemplatePreview } from "./preview";
-import { periodLabel } from "@ziffr/core/periods";
+import { periodLabel, periodStart } from "@ziffr/core/periods";
 import type { SlopeChoice } from "@ziffr/core/slope-chart";
 import { takesTagSource, withoutTagSource } from "@ziffr/core/widget-templates";
 import { combines, DISPLAY_LABEL, displayPeriodsFor, NOT_COMBINED, SHOWN_BY, type DisplayPeriod } from "@ziffr/core/display-periods";
@@ -626,7 +626,9 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const [seeing, setSeeing] = useState<Set<string> | null>(null);
   useEffect(() => { void peopleWhoSee(metric.id, candidates.map((p) => p.id)).then((ids) => setSeeing(new Set(ids)), () => setSeeing(new Set())); }, [metric.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const others = seeing ? candidates.filter((p) => seeing.has(p.id)) : candidates;
-  const [period, setPeriod] = useState(initialPeriod ?? pts[0]?.period ?? "");
+  // A Metric with no value yet is asked about, or given a Task for, the period that is running.
+  const running = periodStart(format(new Date(), "yyyy-MM-dd"), metric.period, data.yearStart);
+  const [period, setPeriod] = useState(initialPeriod ?? pts[0]?.period ?? running);
   // Default recipient: whoever reports the metric, else its owner.
   const preferred = [...(data.submitters[metric.id] ?? []), metric.owner_id].find((id) => id !== data.viewer);
   const [chosen, setAssignee] = useState(preferred ?? others[0]?.id);
@@ -669,6 +671,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-period`}>About</FieldLabel>
           <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="w-full">
+            {pts.length === 0 && <NativeSelectOption value={running}>{periodLabel(running, metric.period, data.yearStart, true)}, no value yet</NativeSelectOption>}
             {pts.slice(0, 36).map((p) => <NativeSelectOption key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</NativeSelectOption>)}
           </NativeSelect>
         </Field>

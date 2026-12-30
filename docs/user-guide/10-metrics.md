@@ -38,7 +38,7 @@ The **Timeline** shows what was asked, done and noted about the Metric:
 - Below it are the periods, newest first, each with its value, its answered and closed questions and tasks, and its [Value Notes](#value-notes) in full. A note on a forecast shows too. Press a period to open its page.
 - Press a question or task to read its replies and answer there. **Mark done** shows on a task that is yours; words in the reply box go with it as a note. **Close** and **Reopen** show on what you asked.
 - **All**, **Questions**, **Tasks** and **Notes** choose what is listed.
-- **Add** writes a note, asks a question or assigns a task about one of the periods shown. It offers only what you may do: a note goes on a value of your own, or on any value if you own or edit the Metric.
+- **Add** writes a note, asks a question or assigns a task about one of the periods shown (on a Metric with no value yet, about the period that is running). It offers only what you may do: a note goes on a value of your own, or on any value if you own or edit the Metric.
 - **Show earlier** adds older periods.
 
 You see only the questions and tasks you may read, as on the Metric's page.

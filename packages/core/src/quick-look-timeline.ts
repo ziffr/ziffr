@@ -9,7 +9,7 @@ import type { Actor } from "./actor";
 import { metricSeriesFor, peopleFor, readableActions, systemTextFor, visibleMetricIds } from "./access";
 import { approvalQuestionForWeb } from "./approval-question";
 import { yearStartOf } from "./fiscal-year";
-import { periodLabel } from "./periods";
+import { periodLabel, periodStart } from "./periods";
 import { QUICK_LOOK_REFUSAL } from "./quick-look";
 import { whoCanBeAsked } from "./questions";
 import type { Action } from "./types";
@@ -47,6 +47,8 @@ export type QuickLookTimeline = {
   open: TimelineAction[];
   periods: TimelinePeriod[];
   earlier: string | null;
+  /** The running period of a Metric with no value yet, so a Question or Task still has one to be about; null otherwise. */
+  unvalued: { period: string; label: string } | null;
   /** Whom this person may ask about the Metric: the owner first, themselves last (`me`). */
   people: { id: string; name: string; me: boolean }[];
 };
@@ -86,6 +88,7 @@ export async function quickLookTimeline(actor: Actor, slug: string, before: stri
   const open = actions.filter((a) => a.status === "open").sort(newest);
   const settled = actions.filter((a) => a.status !== "open").sort(newest);
   const values = new Map((series[metric.slug] ?? []).map((p) => [p.period, p.value]));
+  const running = periodStart(new Date(), metric.period, yearStart);
   const forecastNotes = new Map(forecasts.flatMap((f) => (f.note ? [[f.period, f.note] as const] : [])));
 
   const all = [...new Set([...values.keys(), ...settled.map((a) => a.period_start), ...forecastNotes.keys()])]
@@ -113,6 +116,7 @@ export async function quickLookTimeline(actor: Actor, slug: string, before: stri
     open: before === null ? open.map(row) : [],
     periods,
     earlier: past === -1 ? null : shown.at(-1)!,
+    unvalued: before === null && values.size === 0 ? { period: running, label: label(running) } : null,
     people: people.filter((p) => askable.includes(p.id)).sort((a, b) => rank(a.id) - rank(b.id)).map((p) => ({ id: p.id, name: p.name, me: p.id === actor.personId })),
   };
 }
