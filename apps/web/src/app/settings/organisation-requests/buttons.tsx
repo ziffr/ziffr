@@ -75,7 +75,7 @@ export function RemovalButtons({ id, name, successors, defaultSuccessorId }: { i
         {successors.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
       </NativeSelect>
       <div className="flex flex-col gap-2 md:flex-row">
-        <Button type="button" variant="destructive" className="h-11 w-full md:h-9 md:w-auto" disabled={pending || !successor} onClick={() => start(async () => {
+        <Button type="button" variant="destructive" className="h-auto min-h-11 w-full min-w-0 py-2 break-words whitespace-normal md:h-auto md:min-h-9 md:w-auto" disabled={pending || !successor} onClick={() => start(async () => {
           try {
             unwrap(await approveRemoval(id, successor));
             toast.success(`${name} was removed`);

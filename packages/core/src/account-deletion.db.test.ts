@@ -9,6 +9,7 @@ import { db } from "./db";
 import { transferOwnership } from "./invitations";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -103,6 +104,20 @@ describe("ask, confirm and keep", () => {
     // Keeping does not reset the day's count of codes.
     expect(await wait(me)).toMatchObject({ codes_sent: 1, confirmed_at: null, path: null, run_at: null });
     await keepMyAccount(w.actor(me));
+  });
+
+  it("works for a person an Organisation has paused, who has no Workspace to act in", async () => {
+    const w = await ws("Paused"); const me = await w.person("member"); await w.person("owner");
+    const email = await signsIn(me);
+    const unblock = await blockInOrganisationOf(w.id, me);
+    // What the paused page passes: the person, and no Workspace.
+    const actor = { personId: me, workspaceId: "", role: "member" as const };
+    await requestAccountDeletion(actor);
+    expect((await confirmAccountDeletion(actor, await codeIn(email))).path).toBe("later");
+    expect(await myAccountDeletion(actor)).toMatchObject({ path: "later" });
+    await keepMyAccount(actor);
+    expect(await myAccountDeletion(actor)).toBeNull();
+    await unblock();
   });
 
   it("goes at once when nothing is shared; a new code replaces the old; the gap, the tries and the expiry hold", async () => {
