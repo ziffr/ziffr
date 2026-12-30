@@ -379,7 +379,7 @@ The category chips are buttons: the one that is pressed is filled. Each card sho
 
 ### The form
 
-The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list. Under **In lists**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)).
+The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list. Under **In lists**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)). It is ticked already when the Metric Catalog entry you picked comes from a Starter Kit that hides it.
 
 **What do you want to follow?**
 
