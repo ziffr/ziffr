@@ -19,6 +19,8 @@ create function make_first_assistant_connection(p_person text, p_client text, p_
 language plpgsql security definer set search_path = public as $$
 declare conn uuid;
 begin
+  -- Held until commit, as by the membership trigger below: a membership that arrives meanwhile cannot slip between check and insert.
+  perform pg_advisory_xact_lock(hashtext('assistant_workspace:' || p_person));
   if exists (select 1 from memberships where user_id = p_person) then raise exception 'already has a Workspace'; end if;
   if exists (select 1 from profiles where id = p_person and made_up_in is not null) then raise exception 'A made-up person cannot connect an assistant.'; end if;
   insert into assistant_connections (person_id, oauth_client_id, expires_on, may_make_first_workspace, new_workspace_scopes)
@@ -29,18 +31,22 @@ begin
   return conn;
 end $$;
 
--- Takes one of the day's proposals; false when there are none left or the connection may not make a first Workspace.
+-- Takes one of the person's proposals of the day, counted over all their connections (spec 0134: a limit per person); false when there are none left or the connection may not make a first Workspace.
 create function assistant_first_attempt(p_connection uuid, p_person text, p_daily integer) returns boolean
 language plpgsql security definer set search_path = public as $$
-declare c assistant_connections%rowtype;
+declare c assistant_connections%rowtype; used integer;
 begin
+  -- One count at a time for a person, so two connections cannot both take the last one.
+  perform pg_advisory_xact_lock(hashtext('assistant_workspace:' || p_person));
   select * into c from assistant_connections where id = p_connection and person_id = p_person for update;
   if not found or c.revoked_at is not null or not c.may_make_first_workspace then return false; end if;
+  -- Removed connections count too: disconnecting and connecting again gives nothing back.
+  select coalesce(sum(first_attempts), 0) into used from assistant_connections where person_id = p_person and first_attempts_since > now() - interval '24 hours';
+  if used >= p_daily then return false; end if;
   if c.first_attempts_since is null or c.first_attempts_since <= now() - interval '24 hours' then
     update assistant_connections set first_attempts = 1, first_attempts_since = now() where id = c.id;
     return true;
   end if;
-  if c.first_attempts >= p_daily then return false; end if;
   update assistant_connections set first_attempts = first_attempts + 1 where id = c.id;
   return true;
 end $$;
@@ -75,6 +81,8 @@ grant execute on function assistant_first_workspace_make(text, text, uuid, int, 
 -- Becoming a member of any Workspace ends the permission at once, so it cannot come back to life after they leave again.
 create function end_first_workspace_permission() returns trigger language plpgsql security definer set search_path = public as $$
 begin
+  -- Waits for a connection being made for this person, so the update below sees it.
+  perform pg_advisory_xact_lock(hashtext('assistant_workspace:' || new.user_id));
   update assistant_connections set may_make_first_workspace = false, first_code_hash = null where person_id = new.user_id and may_make_first_workspace;
   return new;
 end $$;

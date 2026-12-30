@@ -131,6 +131,17 @@ async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (
   let keyId: number | null = null;
   // A trial refused by the database (someone was quicker) is a limit like the others, not a fault.
   const trialAsLimit = (e: unknown): never => { throw e instanceof TrialRefused ? refuse("limit", e.message) : e; };
+  // The key's two Audit Log lines, written as soon as the Workspace stands, also when a later step throws.
+  let existing: string | null = null;
+  const logMade = async (workspaceId: string) => {
+    const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
+    if (keyId) await audit(owner, { kind: "assistant.connected", object: { type: "access_key", id: keyId, name: key.name }, details: { scopes: f.scopes ?? [], added_later: true } });
+    await audit(owner, { kind: "assistant.workspace_created", object: { type: "workspace", id: workspaceId }, accessKeyId: key.id ?? (keyId === null ? undefined : keyId) });
+  };
+  const logAndThrow = async (e: unknown): Promise<never> => {
+    if (existing) await logMade(existing);
+    return trialAsLimit(e);
+  };
   const workspaceId = await createWorkspace(actor.personId, f.name, f.organisationId ?? undefined, async (w) => {
     // Without a key yet, the database also checks that this is still the one first Workspace of this connection.
     const { data, error } = await db().rpc(key.id === null ? "assistant_first_workspace_make" : "assistant_workspace_make", {
@@ -144,11 +155,12 @@ async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (
     if (r.answer === "monthly") throw refuse("limit", `That is as many Workspaces as 30 days allow (${monthly}). Create it in Ziffr.`);
     if (r.answer === "ten") throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can.`);
     keyId = r.key_id ?? null;
+    if (r.answer === "ok") existing = r.workspace_id!;
     // Written down as soon as it exists, so it can be taken back even if what follows fails.
     if (r.answer === "ok") await made?.({ workspaceId: r.workspace_id!, name: w.name, reached: keyId !== null, note: "" }, keyId).catch(() => console.error("Assistant Proposals: what was made could not be written down."));
     return { data: r.answer === "ok" ? `ok:${r.workspace_id}` : r.answer, error: null };
-  }).catch(trialAsLimit);
-  await made?.({ workspaceId, name: f.name, reached: keyId !== null, note: "" }, keyId);
+  }).catch(logAndThrow);
+  await made?.({ workspaceId, name: f.name, reached: keyId !== null, note: "" }, keyId).catch(logAndThrow);
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   let saved = true;
   try {
@@ -162,8 +174,7 @@ async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (
     saved = false;
     console.error("The new Workspace's settings could not all be saved:", (e as Error).message);
   }
-  if (keyId) await audit(owner, { kind: "assistant.connected", object: { type: "access_key", id: keyId, name: key.name }, details: { scopes: f.scopes ?? [], added_later: true } });
-  await audit(owner, { kind: "assistant.workspace_created", object: { type: "workspace", id: workspaceId }, accessKeyId: key.id ?? (keyId === null ? undefined : keyId) });
+  await logMade(workspaceId);
   const reach = keyId
     ? "This connection reaches it now: name it by its id in the next calls."
     : "The key used here does not reach it: connect an assistant or make a key in the new Workspace.";

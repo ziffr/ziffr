@@ -4,11 +4,25 @@ import { createHash, randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./after-a-yes-switch", () => ({ AFTER_A_YES_OFFERED: true }));
+// Set to make the step after the Workspace and its key exist throw, once.
+const broken = vi.hoisted(() => ({ next: false }));
+vi.mock("./page-data", async (original) => {
+  const real = await original<typeof import("./page-data")>();
+  return {
+    ...real,
+    createWorkspace: async (...args: Parameters<typeof real.createWorkspace>) => {
+      const id = await real.createWorkspace(...args);
+      if (broken.next) { broken.next = false; throw new Error("broken off"); }
+      return id;
+    },
+  };
+});
 vi.mock("./mail", async (original) => ({ ...(await original<typeof import("./mail")>()), mailOn: async () => true, sendMail: vi.fn(async () => {}) }));
 
 import { approveFirstConnection, assistantDoor, firstWorkspaceDoor, listMyAssistantCards, mayConnectWithoutWorkspace, tokenRequest } from "./assistant-connections";
 import { confirmFirstWorkspace, disconnectFirstConnection, listMyFirstConnections, proposeFirstWorkspace } from "./assistant-first-workspace";
 import { db } from "./db";
+import { sendMail } from "./mail";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -118,5 +132,32 @@ describe("an assistant before the first Workspace", () => {
     const p = await proposeFirstWorkspace(first, request);
     await age(connectionId, 11 * 60_000);
     await expect(confirmFirstWorkspace(first, p.id)).rejects.toThrow();
+  });
+
+  it("counts the day's proposals per person, over all their connections", async () => {
+    const { me, connect } = await setup();
+    const one = await connect();
+    const two = await connect();
+    const take = async (id: string) => (await db().rpc("assistant_first_attempt", { p_connection: id, p_person: me, p_daily: 3 })).data;
+    expect([await take(one.connectionId), await take(two.connectionId), await take(one.connectionId)]).toEqual([true, true, true]);
+    expect(await take(two.connectionId)).toBe(false);
+    await disconnectFirstConnection(me, one.connectionId);
+    expect(await take((await connect()).connectionId)).toBe(false);
+  });
+
+  it("still logs and emails when a step fails after the Workspace exists, and says it is not certain", async () => {
+    const { me, connect } = await setup();
+    const { connectionId, tokens } = await connect();
+    const first = (await firstWorkspaceDoor(tokens.access_token))!;
+    const p = await proposeFirstWorkspace(first, request);
+    await age(connectionId);
+    vi.mocked(sendMail).mockClear();
+    broken.next = true;
+    await expect(confirmFirstWorkspace(first, p.id)).rejects.toThrow(/not certain/i);
+    const { data: row } = await db().from("assistant_proposals").select("state, access_key_id, made").eq("person_id", me).single();
+    expect(row!.state).toBe("failed");
+    const { data: log } = await db().from("audit_events").select("kind").eq("workspace_id", (row!.made as { workspaceId: string }).workspaceId);
+    expect(log!.map((e) => e.kind)).toEqual(expect.arrayContaining(["assistant.connected", "assistant.workspace_created", "assistant_proposal.confirmed", "assistant_proposal.failed"]));
+    expect(sendMail).toHaveBeenCalled();
   });
 });

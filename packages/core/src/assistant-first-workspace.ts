@@ -73,9 +73,11 @@ export async function confirmFirstWorkspace(c: FirstConnection, id: unknown, tra
 
   // Kept as an Assistant Proposal of the new key, so it is listed, can be undone and a repeated confirm answers the same.
   const rowId = randomUUID();
-  let kept: { keyId: number; workspaceId: string } | null = null;
+  let exists: { keyId: number; workspaceId: string } | null = null;
+  let kept = false;
   const note = async (soFar: NewWorkspaceMade, keyId: number | null) => {
     if (keyId === null || kept) return;
+    exists = { keyId, workspaceId: soFar.workspaceId };
     const now = new Date().toISOString();
     const { error: e } = await db().from("assistant_proposals").insert({
       id: rowId, code_hash: sha256(id), person_id: c.personId, access_key_id: keyId, connection_id: c.connectionId, workspace_id: null, kind: "workspace",
@@ -83,25 +85,35 @@ export async function confirmFirstWorkspace(c: FirstConnection, id: unknown, tra
       state: "confirmed", decided_at: now, confirmed_at: now, uses: { workspaces: 1 }, made: soFar,
     });
     if (e) throw new Error("What was made could not be written down.");
-    kept = { keyId, workspaceId: soFar.workspaceId };
+    kept = true;
   };
-  let result: NewWorkspaceMade;
+  let result: NewWorkspaceMade | null = null;
+  let failure: unknown;
   try {
     result = await makeFirstWorkspace(c.personId, c.connectionId, c.name, input, note);
   } catch (e) {
-    if (e instanceof Refused || e instanceof Forbidden) throw e;
-    throw refuse("unsure");
+    failure = e;
   }
-  const done = kept as { keyId: number; workspaceId: string } | null;
+  // Once the Workspace and its key exist, the person is told and the log is written however the rest went.
+  const done = exists as { keyId: number; workspaceId: string } | null;
   if (done) {
     const what = workspaceHandler.notice!(checked.args as NewWorkspaceArgs, checked.facts).what;
-    const answer = await seal({ id: rowId, workspaceId: null }, "result", JSON.stringify({ a: result, w: what } satisfies Envelope));
-    const ended = await db().rpc("assistant_proposal_finish", { p_id: rowId, p_state: "done", p_result: answer });
-    if (ended.error) console.error("Assistant Proposals: how one ended could not be written.");
+    if (kept) {
+      const outcome = result ? ({ a: result, w: what } satisfies Envelope) : { refusal: refuse("unsure").message, ran: true, w: what };
+      const ended = await db().rpc("assistant_proposal_finish", { p_id: rowId, p_state: result ? "done" : "failed", p_result: await seal({ id: rowId, workspaceId: null }, "result", JSON.stringify(outcome)) });
+      if (ended.error) console.error("Assistant Proposals: how one ended could not be written.");
+    }
     const owner: Actor = { personId: c.personId, workspaceId: done.workspaceId, role: "owner" };
-    await audit(owner, { kind: "assistant_proposal.confirmed", details: { change: "workspace" }, accessKeyId: done.keyId }).catch(() => console.error("Assistant Proposals: a confirm could not be logged."));
+    const record = (kind: "assistant_proposal.confirmed" | "assistant_proposal.failed", details: Record<string, string> = {}) =>
+      audit(owner, { kind, details: { change: "workspace", ...details }, accessKeyId: done.keyId }).catch(() => console.error("Assistant Proposals: a confirm could not be logged."));
+    await record("assistant_proposal.confirmed");
+    if (!result) await record("assistant_proposal.failed", { outcome: "unknown" });
     await sendActionNotice({ kind: "workspace", rowId, personId: c.personId, workspaceId: done.workspaceId, keyId: done.keyId, what, until: null }, transport)
       .catch(() => console.error("Assistant Proposals: a notice could not be sent."));
+  }
+  if (!result) {
+    if (!done && (failure instanceof Refused || failure instanceof Forbidden)) throw failure;
+    throw refuse("unsure");
   }
   return { kind: "workspace", state: "done", result, repeated: false };
 }
