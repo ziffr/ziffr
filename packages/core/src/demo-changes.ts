@@ -129,6 +129,7 @@ const OUTSIDE: readonly string[] = [
   "showcase/partner/upload/actions:uploadShowcaseAction",
   "showcase/partner/upload/actions:jobStateAction",
   "first-steps/actions:makeWorkspace",
+  "first-steps/waiting-assistants-actions:disconnectWaiting",
   "first-steps/actions:saveAnswers",
   "first-steps/actions:savePicks",
   "first-steps/actions:addFirstMetric",

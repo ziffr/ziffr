@@ -113,6 +113,7 @@ const CASES: Record<string, Case> = {
   "showcase/partner/upload/actions:jobStateAction": { outside: "a Showcase Partner's own Showcase File and build jobs on a Showcase Installation, never the demo Workspace; refused in the demo" },
   "workspace-import-actions:openImported": { outside: "opens a Workspace of one's own that an import made, never the demo" },
   "first-steps/actions:makeWorkspace": { outside: "First Steps makes a Workspace of one's own, never the demo" },
+  "first-steps/waiting-assistants-actions:disconnectWaiting": { outside: "for a signed-in person with no Workspace; the demo person has one" },
   "first-steps/actions:savePicks": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsPicks)" },
   "first-steps/actions:saveAnswers": { outside: "the Owner answers First Steps again; the core refuses a demo actor" },
   "first-steps/actions:hideNextStepLine": { outside: "the Owner hides the line about the next open step; the core refuses a demo actor" },

@@ -60,6 +60,8 @@ const ACCOUNT_ONLY: Record<string, string> = {
   "packages/core/src/usage-set-up.ts": "setUpOperations asks the account first, before there is a Workspace (it may have to make one), then personBlockedIn for the Workspace it takes",
   "packages/core/src/user-block.ts": "defines both answers; sendingHeldBack asks the account first",
   "packages/core/src/onboarding-reminders.ts": "asks the account-wide answer first, then personBlockedIn for the person's Workspace; a paused account gets no reminder either way",
+  "packages/core/src/assistant-first-workspace.ts": "an assistant connected before the first Workspace: the person has none, so only the account can be asked; the one made is checked with personBlockedIn in assistant-workspace",
+  "packages/core/src/assistant-connections.ts": "approving a connection for a person with no Workspace asks the account; with a Workspace in hand it asks personBlockedIn",
   "packages/core/src/welcome-mail.ts": "a mail about the account, before any Workspace",
   "packages/core/src/installation-account-deletion-request.ts": "the Installation's own account step, outside any Organisation",
   "packages/core/src/installation-users.ts": "the Installation Admin's list of accounts",
@@ -76,6 +78,7 @@ const ACCOUNT_ONLY: Record<string, string> = {
 /** Modules that build an Actor (written `: Actor = {`, `(): Actor => ({`, `{ ... } as unknown as Actor`, `{ ... } as Actor`, `satisfies Actor` or `<Actor>{`) for a person in a Workspace without asking the block, each with why that is right. A module that
  * builds one is either in IN_WORKSPACE (it asks `personBlockedIn`) or here. */
 const ACTS_WITHOUT_ASKING: Record<string, string> = {
+  "packages/core/src/assistant-first-workspace.ts": "the Actor only writes the Audit Log lines of the Workspace just made; nothing else runs as the person (makeFirstWorkspace asks personBlockedIn before it sets anything)",
   "packages/core/src/actor.ts": "creatorOf turns an Access Key's creator into their Actor; access-keys asks the block when the key is used",
   "packages/core/src/api-actions.ts": "asks and answers as a key's creator (creatorOf plus the key's name for \"(via …)\"); access-keys asks the block each time the key is used, before any of this runs",
   "packages/core/src/access.ts": "getCanvasData(ws, viewer) is a read for a viewer the page or link has already let in; its Goal note lines (goalNotes) read only the sight-checked Value Notes (currentValueNotes) as that viewer, and every caller asks the block before it loads the canvas",
