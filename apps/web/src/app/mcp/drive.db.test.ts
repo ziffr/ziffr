@@ -18,10 +18,9 @@ import type { Scope } from "@ziffr/core/actor";
 import { approveConnection, mcpResource, registerClient, tokenRequest } from "@ziffr/core/assistant-connections";
 import { ASSISTANT_PROPOSAL_HANDLERS } from "@ziffr/core/assistant-handlers";
 import { releaseHeldProposals } from "@ziffr/core/assistant-held";
-import { db } from "@ziffr/core/db";
 import { acceptInvitation } from "@ziffr/core/invitations";
 import { markTaskDone } from "@ziffr/core/questions";
-import { changeRows, workspace } from "@ziffr/core/test/db-fixtures";
+import { changeRows, rowsOf, workspace } from "@ziffr/core/test/db-fixtures";
 import { POST } from "./route";
 
 const MCP = "http://localhost:3000/mcp";
@@ -58,16 +57,9 @@ async function connected() {
   return { w, me, call };
 }
 
-/** The rows of one table that carry these values. */
-async function rows(table: string, match: Record<string, unknown>) {
-  const { data, error } = await db().from(table as "actions").select("*").match(match);
-  if (error) throw new Error(error.message);
-  return data as unknown as Record<string, unknown>[];
-}
-
 /** As if the person had had time to hear it and say yes. */
 async function heard(person: string) {
-  for (const r of await rows("assistant_proposals", { person_id: person, state: "open" })) {
+  for (const r of await rowsOf("assistant_proposals", { person_id: person, state: "open" })) {
     const back = (t: unknown) => new Date(Date.parse(String(t)) - 6000).toISOString();
     await changeRows("assistant_proposals", { id: r.id }, { created_at: back(r.created_at), expires_at: back(r.expires_at) });
   }
@@ -80,7 +72,7 @@ describe("the drive by voice through /mcp", () => {
     // "Make me a new one for the bakery."
     const proposed = await call("propose_workspace", { workspace: w.id, name: "Bakery", timeZone: "Europe/Berlin" });
     expect(proposed.readBack).toContain("Bakery");
-    expect(await rows("assistant_workspace_creations", { person_id: me })).toEqual([]);
+    expect(await rowsOf("assistant_workspace_creations", { person_id: me })).toEqual([]);
     await heard(me);
     const created = await call("confirm_proposal", { workspace: w.id, id: proposed.id });
     const bakery = String(created.result.workspaceId);
@@ -90,7 +82,7 @@ describe("the drive by voice through /mcp", () => {
 
     // "I want to track what we sell every day. Yesterday was eight hundred."
     const tracked = await call("create_metric", { workspace: bakery, name: "Daily sales", period: "day", first_value: { value: 800, period: "yesterday" } });
-    const [metric] = await rows("metrics", { workspace_id: bakery });
+    const [metric] = await rowsOf("metrics", { workspace_id: bakery });
     expect(tracked.first_value, JSON.stringify(tracked)).toMatchObject({ recorded: true, value: 800 });
 
     // "Bring in Maria ... Yes, do it."
@@ -108,7 +100,7 @@ describe("the drive by voice through /mcp", () => {
     const secret = mails.filter((m) => m.to === address).map((m) => /\/invite\/([A-Za-z0-9_-]+)/.exec(m.text)?.[1]).find(Boolean)!;
     const maria = await w.person("member");
     await acceptInvitation({ personId: maria, verifiedEmail: address }, secret);
-    const [task] = await rows("actions", { workspace_id: bakery });
+    const [task] = await rowsOf("actions", { workspace_id: bakery });
     expect(task).toBeDefined();
     await markTaskDone({ ...w.actor(maria, "guest"), workspaceId: bakery }, Number(task.id));
 
