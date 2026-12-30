@@ -588,6 +588,7 @@ const CASES: Record<string, Case> = {
   "settings-actions:requestAccountDeletion": { blocked: () => [] },
   "settings-actions:confirmAccountDeletion": { blocked: () => ["123456"] },
   "settings-actions:keepMyAccount": { blocked: () => [] },
+  "settings-actions:appointAdminSuccessor": { blocked: () => ["someone-else", "someone"] },
   "settings-actions:requestWorkspaceDeletion": { blocked: () => ["Visitor company"] },
   "settings-actions:cancelWorkspaceDeletion": { blocked: () => [] },
   "settings-actions:deleteWorkspaceNow": { blocked: () => ["Visitor company"] },
