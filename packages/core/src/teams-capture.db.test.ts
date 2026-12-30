@@ -1,6 +1,8 @@
 // Values sent to the Teams bot without being asked (spec 0077, ticket #1553), against the database and a fake Microsoft
 // on this machine: who may send one, the answer with Undo and with buttons, that a choice records once, what is never
 // taken, the limit, the open request the value answers, and that a typed number still answers a single request.
+import { rememberedTurn } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { CAPTURE_OFF } from "./capture-chat";
@@ -333,5 +335,17 @@ describe("an open question to the Teams bot", () => {
     expect(hook).toHaveBeenCalledTimes(1);
     await send(s.chat, OPEN_QUESTION, { conversation: { id: s.chat.conversationId, tenantId: s.chat.tenantId, conversationType: "groupChat" } });
     expect(hook).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("\"forget this\" from a person held back (spec 0128)", () => {
+  it.each([false, true])("erases either way, and says nothing to a held-back person (held: %s)", async (held) => {
+    const s = await setup();
+    await rememberedTurn(s.actor, "teams");
+    if (held) cleanups.push(await blockInOrganisationOf(s.w.id, s.ann.person));
+    const before = said(s.chat).length;
+    await send(s.chat, "forget this");
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
+    expect(said(s.chat)).toHaveLength(before + (held ? 0 : 1));
   });
 });

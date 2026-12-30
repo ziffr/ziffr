@@ -8,7 +8,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
 import { linkWhatsAppByCode, noteWhatsAppInbound, stopWhatsAppFor, whatsAppLinkOf, whatsAppMarkOf } from "./whatsapp-people";
-import { handleWhatsAppMessage, quotedDelivery } from "./whatsapp-reply";
+import { forgetWhatsApp, handleWhatsAppMessage, quotedDelivery } from "./whatsapp-reply";
 import { sendWhatsAppAnswer, sendWhatsAppText, whatsAppSends } from "./whatsapp-send";
 import { routeWords } from "./chat-router";
 import { settingsInEffect } from "./settings-in-effect";
@@ -199,6 +199,12 @@ async function handleMany(holder: string, reach: string[], m: Msg): Promise<void
       await answer(r.kind === "switched" ? r.workspace.id : at, r.kind === "switched" ? `Done. Your numbers go to ${r.workspace.name} now.` : r.kind === "ambiguous" ? `More than one Workspace has that name. Use its number: ${r.numbers.join(", ")}.` : 'I could not find that Workspace. Reply "workspace" to see your list.');
     }
     await db().from("whatsapp_messages").update({ outcome: "ignored" }).eq("workspace_id", holder).eq("message_id", m.id);
+    return;
+  }
+  // Before a Workspace is chosen: "forget this" erases in every one the account is linked in.
+  const forgot = await forgetWhatsApp(linked, { waId: m.waId, type: m.type, text: m.text, pressed: m.pressed, quoted: m.quoted });
+  if (forgot) {
+    await db().from("whatsapp_messages").update({ outcome: forgot.outcome }).eq("workspace_id", holder).eq("message_id", m.id);
     return;
   }
   // A reply to a message goes to the Workspace that sent it; anything else to the Current Workspace.

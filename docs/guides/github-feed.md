@@ -8,11 +8,13 @@ The **GitHub Feed** is a [Feed](feeds.md) (`@ziffr/feed-github`, MIT) that runs 
 
 Open [Starter Kits](https://app.ziffr.net/settings/starter-kits), find **GitHub repository** and press **Use this Starter Kit**, or open `/connect-github`. Owners and Admins only.
 
-1. Paste your repository's address and press **1 · Add the file on GitHub**. GitHub opens with the file already written.
+1. Paste your repository's address and press **1 · Add the file on GitHub**. GitHub opens with the file already written. In the installed app, press **Get your file ready** first. If GitHub shows **404**, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step.
 2. On GitHub press **2 · Commit changes…** and then **Commit changes**. There is nothing to type.
 3. Come back to Ziffr. The page fills itself: file added, first run, numbers arrived, then your numbers and the dashboard.
 
 Ziffr creates a Workspace with the repository's name and ten numbers in it. If your plan has no room for another Workspace, the page offers to use the one you are in. **Choose other numbers** adds more, within your plan. The weekly Metrics follow the Workflow **Weekly repository snapshot**, the daily ones follow none; the Workflow's Approvers can see the values of those that follow it.
+
+The file's name ends in a few characters of its own, so one repository can send to more than one Workspace or Ziffr.
 
 If your default branch is `master`, press **My branch is called master**.
 

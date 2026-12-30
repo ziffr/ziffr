@@ -11,6 +11,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import { forgetAmong } from "./chat-route";
 import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
@@ -110,6 +111,16 @@ function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, quest
       });
     },
   };
+}
+
+/** "Forget this" (spec 0128): erases in every Workspace of the account, before one is chosen and before a Channel Test can take the
+ * words as its reply. Nothing is said where one holds the person back. Null where the message is not it. */
+export async function forgetTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string }): Promise<TelegramCaptured | null> {
+  const senders = await sendersOf(input.userId, input.chatId);
+  const forgot = await forgetAmong(senders, "telegram", input.text);
+  if (!forgot) return null;
+  if (forgot.replies) await answer(senders[0], input.chatId, input.messageId, forgot.replies);
+  return done("asked", senders[0].workspaceId);
 }
 
 /** A person's own message in a private chat that replies to nothing. Null where this account has no Workspace that
