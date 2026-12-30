@@ -1211,11 +1211,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   await writeFormulas();
   await series.flush();
   await values.flush();
-  // What is left is written after the last record, so the loop's check does not cover it: a process whose job was ended meanwhile writes none of it.
-  const stillMine = async () => source.stillMine?.();
-  await stillMine();
-  // The ranges after the targets and values are in. The importer owns every Metric here (ownership moves below), so the Owner-only rule holds.
-  // A range the Metric's own targets lie outside of is left out and counted: the import never fails on it.
+  await source.stillMine?.(); // The loop's check ends with the last record: a job ended meanwhile gets none of what follows.
+  // The ranges after targets and values. The importer owns every Metric here (ownership moves below); a range its own targets lie outside of is left out and counted.
   for (const [id, held] of ranges) {
     try {
       await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
@@ -1226,13 +1223,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   }
 
   // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
-  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, stillMine);
+  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, async () => source.stillMine?.());
 
   // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
-  await stillMine();
+  await source.stillMine?.();
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
-  await stillMine();
+  await source.stillMine?.();
   await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
   for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
   return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
