@@ -1187,8 +1187,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       checkpointKept = false;
       await source.dropCheckpoint?.();
     }
-    // Before every write that cannot be written twice the job must still carry this run's token. Not fenced in the database (these go through many
-    // operations): a process stalled in the instant between this check and the write can still write once; the import then fails its count, or is undone.
+    // The job must still carry this run's token. Not fenced in the database: a process stalled right after the check can write once (see the threat model).
     if (!REPEATABLE.has(record.kind)) await source.stillMine?.();
     // Formulas once every Metric and Total is made: one may name a Metric listed after it.
     if (record.kind !== "metric" && record.kind !== "total") await writeFormulas();
@@ -1222,12 +1221,11 @@ export async function writeInto(personId: string, workspaceId: string, header: H
     }
   }
 
-  // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
   await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, async () => source.stillMine?.());
 
-  // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
   await source.stillMine?.();
+  // The people last: their plans are complete. Approvals and Snapshots (above) send nothing.
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
   await source.stillMine?.();
   await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
