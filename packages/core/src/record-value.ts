@@ -5,6 +5,7 @@
 // which writes only if the rows are still as the core read them (a compare-and-swap under the same lock as before) and
 // raises ZF409 otherwise. The core then reads again, a few times. Security: a value is opened and sealed here and
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
+import { liveRawRows } from "./raw-live-read";
 import { kitLockRefusal } from "./kit-lock";
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
 import { db } from "./db";
@@ -111,8 +112,8 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
     // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
-    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
-    const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
+    const rawData = await liveRawRows(workspaceId, metric.id, period, "id, observation_id, value, value_sealed, summary_part, feed_id");
+    const rawRows = (rawData as unknown as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
     // A Feed's State set is a run of values kept as its summary (feed-state.ts), not the period's fold: it is read apart and joins the values in time order.
     const loose = rawRows.filter((r) => r.feed === null);
     const sets = setBlocksOf(rawRows);
