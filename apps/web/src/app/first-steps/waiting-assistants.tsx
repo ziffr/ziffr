@@ -1,12 +1,12 @@
 // An assistant connected before the person had a Workspace (spec 0134, GLOSSARY: Assistant Connection). Connected assistants
-// is a Workspace page, so this is where such a connection is seen and ended. Only the person's own names and ids.
+// is a Workspace page, so First Steps shows it, and so does that page for someone who has only their practice workspace. Only the person's own names and ids.
 import { Button } from "@/components/ui/button";
 import { disconnectWaiting } from "./waiting-assistants-actions";
 
 /** One line and a Disconnect button for each assistant still waiting to make the first Workspace. */
-export function WaitingAssistants({ assistants }: { assistants: { id: string; name: string; expiresOn: string }[] }) {
+export function WaitingAssistants({ assistants, className = "layout-public mt-4 mb-4" }: { assistants: { id: string; name: string; expiresOn: string }[]; className?: string }) {
   return (
-    <section aria-label="Connected assistants" className="layout-public mt-4 mb-4 space-y-2">
+    <section aria-label="Connected assistants" className={`${className} space-y-2`}>
       {assistants.map((a) => (
         <form key={a.id} action={disconnectWaiting} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control)] border border-border p-3">
           <input type="hidden" name="connection" value={a.id} />

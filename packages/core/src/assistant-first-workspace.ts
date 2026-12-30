@@ -27,9 +27,11 @@ export async function firstConnectionNow(connectionId: string): Promise<FirstCon
   return { personId, connectionId: c.id as string, name: ((c.oauth_clients as unknown as { name: string } | null)?.name ?? "Assistant").slice(0, 80) };
 }
 
-/** Whether the person is a member of no Workspace at all, in any role. Throws when that cannot be read. */
+/** Whether the person is a member of no Workspace, in any role, their own practice workspace aside (`practice_for`, as
+ * isPracticeWorkspace reads it). The database counts the same way. Throws when that cannot be read. */
 export async function hasNoWorkspace(personId: string): Promise<boolean> {
-  const { count, error } = await db().from("memberships").select("workspace_id", { count: "exact", head: true }).eq("user_id", personId);
+  const { count, error } = await db().from("memberships").select("workspaces!inner(practice_for)", { count: "exact", head: true })
+    .eq("user_id", personId).is("workspaces.practice_for", null);
   if (error || count === null) throw new Error("Your Workspaces could not be read. Try again.");
   return count === 0;
 }

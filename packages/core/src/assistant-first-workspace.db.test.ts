@@ -99,6 +99,37 @@ describe("an assistant before the first Workspace", () => {
     expect(kept).toEqual([{ state: "done", workspace_id: null }]);
   });
 
+  it("counts someone who holds only their own practice workspace as having none, and never reaches it", async () => {
+    const { w, me, client, connect } = await setup();
+    const practice = async () => {
+      const { data } = await db().from("workspaces").insert({ name: "Practice", practice_for: me }).select("id").single().throwOnError();
+      cleanups.push(async () => { await db().from("workspaces").delete().eq("id", data!.id); });
+      await db().from("memberships").insert({ workspace_id: data!.id, user_id: me, role: "owner" }).throwOnError();
+      return data!.id as string;
+    };
+    const before = await practice();
+    expect(await mayConnectWithoutWorkspace(me)).toBe(true);
+    const { connectionId, tokens } = await connect();
+    // A practice workspace that arrives while it waits (made in the background at sign-in) ends nothing.
+    await db().from("workspaces").delete().eq("id", before).throwOnError();
+    const mine = await practice();
+    const again = await tokenRequest({ grant_type: "refresh_token", refresh_token: tokens.refresh_token, client_id: client });
+    expect(again.scope).toBe("workspaces:create");
+    expect(await assistantDoor(again.access_token)).toBeNull();
+    const first = (await firstWorkspaceDoor(again.access_token))!;
+    const p = await proposeFirstWorkspace(first, request);
+    await age(connectionId);
+    const made = (await confirmFirstWorkspace(first, p.id)).result as { workspaceId: string; reached: boolean };
+    expect(made.reached).toBe(true);
+    const { data: keys } = await db().from("access_keys").select("workspace_id").eq("connection_id", connectionId);
+    expect(keys).toEqual([{ workspace_id: made.workspaceId }]);
+    expect(made.workspaceId).not.toBe(mine);
+    expect((await assistantDoor(again.access_token))).not.toBeNull();
+    // A Workspace of someone else still counts.
+    await db().from("memberships").insert({ workspace_id: w.id, user_id: me, role: "guest" }).throwOnError();
+    expect(await mayConnectWithoutWorkspace(me)).toBe(false);
+  });
+
   it("is connected only on a tick, only for someone who is a member nowhere, and ends with a membership or a removal", async () => {
     const { w, me, params, connect } = await setup();
     await expect(approveFirstConnection(me, params, { create: false, newWorkspaceScopes: ["metrics:read"], endsOn: inAMonth() })).rejects.toThrow(/Create Workspaces/);

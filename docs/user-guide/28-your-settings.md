@@ -308,7 +308,7 @@ For Claude Code and Claude Desktop with an Access Key instead, the page shows th
 
 **Propose Feeds.** Owners and Admins can also tick **Propose Feeds**, which **Select all** leaves out. The assistant only proposes; see [Feeds your assistant proposes](27-connections-and-data.md#feeds-your-assistant-proposes).
 
-**With no Workspace yet.** Where assistants may act after your yes, you can connect one before you belong to any Workspace. It can then only create your first one: see [First Steps](02-getting-started.md#first-steps).
+**With no Workspace of your own yet.** Where assistants may act after your yes, you can connect one while your only Workspace is your Nordwind Workspace, or you have none. It does not reach the Nordwind one, and it is listed here, with **Disconnect**, while it waits. It can then only create your first one: see [First Steps](02-getting-started.md#first-steps).
 
 ### Several Workspaces in one assistant
 

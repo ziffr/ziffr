@@ -34,7 +34,7 @@ export function FirstWorkspaceConsentForm({ request, clientName, returnHost, onT
       <div>
         <h1 className="text-[length:var(--text-2xl)] leading-tight">Connect an assistant to Ziffr?</h1>
         <p className="mt-2 text-sm">
-          An assistant that <em>says it is</em> <strong className="break-words">“{clientName}”</strong> asks to work in Ziffr for you. You have no Workspace yet, so all it can do now is create your first one, and only after you say yes to it in your chat.
+          An assistant that <em>says it is</em> <strong className="break-words">“{clientName}”</strong> asks to work in Ziffr for you. You have no Workspace of your own yet, so all it can do now is create your first one, and only after you say yes to it in your chat. It cannot reach a Nordwind Workspace.
         </p>
         <p className="mt-2 text-sm text-muted-foreground">After you answer, you go back to <strong className="text-foreground">{returnHost}</strong>. Connect only if you started this from that assistant just now.</p>
         {onThisComputer && <p className="mt-2 rounded-[var(--radius-control)] border border-border p-2 text-sm">This assistant runs on your own computer. Any program there can claim its name: connect only if you started it yourself.</p>}
@@ -57,7 +57,7 @@ export function FirstWorkspaceConsentForm({ request, clientName, returnHost, onT
           <Button type="submit" name="answer" value="deny" variant="outline" disabled={pending}>Cancel</Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">You can disconnect it under First steps, or under Settings, Connected assistants once you have a Workspace.</p>
+      <p className="text-xs text-muted-foreground">You can disconnect it under First steps, or under Settings, Connected assistants.</p>
     </form>
   );
 }
