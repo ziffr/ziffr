@@ -86,11 +86,21 @@ describe("flows beside a kit", () => {
 
   it("refuses flows that fail the kit check or are no flow files", async () => {
     const { key } = await setUp();
-    const withCredential = { ...flow(), nodes: [{ ...flow().nodes[0], credentials: { httpBasicAuth: { id: "1", name: "Login" } } }] };
-    await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.json": withCredential }))).rejects.toThrow();
+    await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.json": { ...flow(), pinData: { A: [] } } }))).rejects.toThrow();
+    await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.json": { ...flow(), staticData: { last: 1 } } }))).rejects.toThrow();
     await expect(offerKitWithKey(key, offer("1.0.0", { "../weekly.json": flow() }))).rejects.toThrow();
     await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.txt": flow() }))).rejects.toThrow();
     await expect(offerKitWithKey(key, offer("1.0.0", { "weekly.json": "not json" }))).rejects.toThrow();
+  });
+
+  it("takes a flow with login references and web address ids, and keeps neither", async () => {
+    const { owner, key } = await setUp();
+    const node = { ...flow().nodes[0], webhookId: "stack-hook-id", credentials: { httpBasicAuth: { id: "1", name: "Login" } } };
+    const sent = await offerKitWithKey(key, offer("1.0.0", { "weekly.json": { ...flow(), nodes: [node] } }));
+    await acceptKitOffer(owner, sent.id, yes);
+    const { data } = await db().from("kit_offers").select("flows").eq("id", sent.id).single();
+    expect(JSON.stringify(data!.flows)).not.toMatch(/credentials|httpBasicAuth|Login|webhookId|stack-hook-id/);
+    expect((await downloadFlow(owner, sent.id, "weekly.json")).text).not.toMatch(/credentials|httpBasicAuth|Login|webhookId|stack-hook-id/);
   });
 
   it("keeps a flow compact, hands it out indented, and holds the limits on what would be kept", async () => {

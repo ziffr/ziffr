@@ -209,6 +209,7 @@ function rows(slugs: Record<string, string> | undefined): string {
 
 /** What a person does about one value that is still empty. */
 function what(node: Node, field: string): string {
+  if (/^exportId$/i.test(field)) return "In Ziffr, open Connections \u2192 Going out \u2192 Scheduled Exports, open your export, and copy the id shown under \u201cFetching with a program\u201d into \u201cexportId\u201d.";
   if (node.type === HTTP && /^(url|address)$/i.test(field)) return `Put your system\u2019s own address in \u201curl\u201d. ${NEVER}`;
   if (/authorization|token|key|secret|password/i.test(field)) return `Put your source system\u2019s own key or token in ${shownField(field)} (better: choose a login in this step). ${NEVER}`;
   return `Fill in ${shownField(field)} with your own value. ${NEVER}`;

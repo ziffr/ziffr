@@ -81,6 +81,7 @@ describe("Connect n8n: what is taken", () => {
     const logins = out.flow.nodes.filter((n) => ["List runs", "Fetch file"].includes(String(n.name))).map((n) => (n.credentials as { httpHeaderAuth: { name: string } }).httpHeaderAuth.name);
     expect(logins).toEqual(["Ziffr Access Key for exports", "Ziffr Access Key for exports"]);
     expect(out.todo.at(-1)).toEqual({ node: "", text: expect.stringContaining("choose this Webhook on the export") });
+    expect(out.todo).toContainEqual({ node: "Settings", text: expect.stringContaining("Fetching with a program") });
     expect(JSON.stringify(out.flow)).not.toContain("not Ziffr key");
   });
 

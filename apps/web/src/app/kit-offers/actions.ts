@@ -7,7 +7,7 @@ import { downloadFlow } from "@ziffr/core/kit-flows";
 import { acceptKitOffer, declineKitOffer, previewKitOffer } from "@ziffr/core/kit-offers";
 import type { SolutionChoices } from "@ziffr/core/solutions";
 import { attempt } from "@/lib/action-result";
-import { AUTOMATION_URL, AUTOMATION_WEBHOOK_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
+import { AUTOMATION_URL, AUTOMATION_SEND_URL, N8N_REACHES_ZIFFR } from "@/lib/automation";
 import { SITE_URL } from "@/lib/sign-in";
 import { currentActor } from "@/lib/viewer";
 
@@ -35,7 +35,7 @@ export async function planConnect(offerId: string, file: string) {
   return attempt(async () => {
     const plan = await planKitConnect(await currentActor(), String(offerId), String(file));
     // The plan is refused to anyone but an Owner or Admin, so only they learn where the bundled Automation answers.
-    return { ...plan, n8nAddress: plan.webhook === "sends" && AUTOMATION_URL ? AUTOMATION_WEBHOOK_URL : "" };
+    return { ...plan, n8nAddress: plan.webhook === "sends" && AUTOMATION_URL ? AUTOMATION_SEND_URL : "" };
   });
 }
 /** Makes the Feed and key, or the Webhook, and the filled flow. Key and secret are in this answer only, never in the flow. */
