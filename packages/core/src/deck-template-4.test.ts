@@ -52,15 +52,15 @@ describe("ziffr.deck-template/4", () => {
   it("names no Theme outside a Pack", () => expect(check({ theme: "navy" }).ok).toBe(false));
 
   it("needs a Pack that says it needs Ziffr 0.23", () => {
-    // Without the audience (its "any", spec 0140) and the tags, each of which asks for a later Ziffr of its own.
-    const pack23 = Object.fromEntries(Object.entries(salesForecast).filter(([field]) => field !== "audience" && field !== "tags"));
+    // Without the audience (its "any", spec 0140), the tags and the Version Note, each of which asks for a later Ziffr of its own.
+    const pack23 = Object.fromEntries(Object.entries(salesForecast).filter(([field]) => field !== "audience" && field !== "tags" && field !== "whatsNew"));
     const older = checkAll({ ...pack23, ziffr: ">=0.21" }, new Map(), "0.55.0");
     expect(older.ok ? [] : older.problems.map((p) => p.path)).toEqual(["ziffr"]);
-    expect(checkAll(salesForecast, new Map(), "0.55.0").ok).toBe(true);
+    expect(checkAll(salesForecast, new Map(), "0.56.0").ok).toBe(true);
   });
 
   const formats = () => {
-    const res = checkPack(JSON.stringify(salesForecast), "0.55.0");
+    const res = checkPack(JSON.stringify(salesForecast), "0.56.0");
     return res.ok ? res.pack.contents.decks?.map((d) => d.template.format) : res.problems;
   };
 

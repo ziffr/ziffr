@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sports-club",
   "name": "Sports club",
-  "version": "1.8.1",
+  "version": "1.9.0",
+  "whatsNew": "Targets for members and fees, headings on the dashboard, a Member growth dashboard, and Google Forms and Google Sheets automations.",
   "summary": "Members, joiners and leavers, attendance per training, fees received and volunteer hours, with a season dashboard, a season report deck for the members and a Workflow that asks each coach for attendance after training.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "segments": ["non_profit"], "any": ["functions", "industries", "employeeBands"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -22,9 +23,11 @@
     ],
     "needs": [
       "Attendance at training",
-      "Member numbers, fees received and volunteer hours"
+      "Member numbers, fees received and volunteer hours",
+      "Your targets (can come later)"
     ]
   },
+  "feeds": [{ "template": "google-forms", "fills": ["attendance"] }, { "template": "google-sheets", "fills": ["members", "joiners", "leavers", "attendance", "fees", "volunteer-hours"] }],
   "guide": {
     "whatItsFor": [
       {
@@ -82,7 +85,8 @@
             "telegram",
             "api"
           ]
-        }
+        },
+        "ask": { "question": "How many members do you aim for each month this quarter?", "name": "Member target", "every": "quarter" }
       },
       {
         "key": "joiners",
@@ -194,7 +198,8 @@
             "telegram",
             "api"
           ]
-        }
+        },
+        "ask": { "question": "What fees do you expect each month this quarter?", "name": "Expected fees", "every": "quarter" }
       },
       {
         "key": "volunteer-hours",
@@ -259,13 +264,14 @@
             }
           ],
           "widgets": [
+            { "view": "section", "slots": [], "title": "This month", "x": 0, "y": 0, "w": 12, "h": 1 },
             {
               "view": "number",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 0,
+              "y": 1,
               "w": 4,
               "h": 4
             },
@@ -275,7 +281,7 @@
                 4
               ],
               "x": 4,
-              "y": 0,
+              "y": 1,
               "w": 4,
               "h": 4
             },
@@ -285,17 +291,18 @@
                 5
               ],
               "x": 8,
-              "y": 0,
+              "y": 1,
               "w": 4,
               "h": 4
             },
+            { "view": "section", "slots": [], "title": "Members and attendance", "x": 0, "y": 5, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
@@ -308,20 +315,21 @@
                 3
               ],
               "x": 6,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
                 "window": 20
               }
             },
+            { "view": "section", "slots": [], "title": "Coming and going", "x": 0, "y": 12, "w": 12, "h": 1 },
             {
               "view": "bars",
               "slots": [
                 1
               ],
               "x": 0,
-              "y": 10,
+              "y": 13,
               "w": 6,
               "h": 6,
               "settings": {
@@ -334,7 +342,7 @@
                 2
               ],
               "x": 6,
-              "y": 10,
+              "y": 13,
               "w": 6,
               "h": 6,
               "settings": {
@@ -343,7 +351,8 @@
             }
           ]
         }
-      }
+      },
+      { "key": "club-growth", "template": { "format": "ziffr.dashboard-template/1", "name": "Member growth", "description": "Members: growth on the month before, smoothed over three months.", "slots": [{ "label": "Members", "suggests": "members" }], "widgets": [{ "view": "design", "slots": [0], "x": 0, "y": 0, "w": 12, "h": 7, "settings": { "design": "growth-trend" } }] } }
     ],
     "decks": [
       {
@@ -516,6 +525,8 @@
           ]
         }
       }
-    ]
+    ],
+    "views": [{ "key": "growth-trend", "design": { "format": "ziffr.view/1", "name": "Growth, smoothed", "description": "The Metric's growth on the month before, and its three-month moving average.", "kind": "analysis", "slots": [{ "label": "Metric", "metrics": "one" }], "size": { "w": 12, "h": 7 }, "options": { "window": { "label": "Periods", "default": 12 } }, "analysis": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the month before, and its three-month moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-month average", "unit": "percent" }] }, "parts": [{ "mark": "plot", "axes": "regular", "grid": "horizontal", "scale": "auto", "marks": [{ "mark": "bar", "show": "recipe.growth", "tone": "muted" }, { "mark": "line", "show": "recipe.smooth", "tone": "data", "weight": "strong" }] }, { "mark": "text", "style": "caption", "content": ["Three-month average now ", { "show": "recipe.smooth", "style": "strong" }] }] } }],
+    "analyses": [{ "key": "growth-smoothed", "recipe": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the month before, and its three-month moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-month average", "unit": "percent" }] } }]
   }
 }

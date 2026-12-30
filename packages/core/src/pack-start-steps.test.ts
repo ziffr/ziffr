@@ -31,7 +31,7 @@ describe("the steps of every Starter Kit Ziffr ships", () => {
     const preview = step(steps, "preview");
     expect(preview.setsUp).toBe(true);
     expect(preview.blocked).toBeNull();
-    expect(preview.draws?.kind).toBe(id === "board-meeting" ? "deck" : "dashboard");
+    expect(preview.draws?.kind).toBe("dashboard");
     const choices = defaultChoices(steps);
     // Lines are the one thing nothing preselects.
     const lines = steps.flatMap((s) => (s.step === "lines" ? [{ repeat: s.repeat, person: { who: "me" as const } }] : []));
@@ -58,7 +58,7 @@ describe("the steps of every Starter Kit Ziffr ships", () => {
 
   it("asks one question of a Starter Kit without Positions, with the person setting up preselected", () => {
     const steps = startSteps(stored("sports-club"), UNLIMITED);
-    expect(kinds(steps)).toEqual(["preview", "providers", "check"]);
+    expect(kinds(steps)).toEqual(["preview", "providers", "numbers", "check"]);
     expect(step(steps, "providers").preselected).toBe("me");
   });
 

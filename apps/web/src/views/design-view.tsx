@@ -490,15 +490,17 @@ function GaugeMark({ v }: { v: DesignValues }) {
     const [x2, y2] = pt(b, r);
     return `M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}`;
   };
+  // Without a target there is nothing to call good or bad: a plain dial, no green band.
+  const aimed = goal.target_min !== null || goal.target_max !== null;
   const tMin = goal.target_min !== null ? t(goal.target_min) : 0;
   const tMax = goal.target_max !== null ? t(goal.target_max) : 1;
   const ok = value !== undefined && health(goal, value) !== "bad";
   const [nx, ny] = pt(value === undefined ? 0 : t(value), 40);
   return (
     <div className="relative min-h-16 w-full flex-1">
-    <svg viewBox="0 0 120 68" className="absolute inset-0 size-full" role="img" aria-label={`${m.name} ${formatValue(m, value, v.data.numberStyle)} against target`}>
+    <svg viewBox="0 0 120 68" className="absolute inset-0 size-full" role="img" aria-label={`${m.name} ${formatValue(m, value, v.data.numberStyle)}${aimed ? " against target" : ""}`}>
       <path d={arc(0, 1, 46)} stroke="var(--accent)" strokeWidth={10} fill="none" />
-      <path d={arc(tMin, tMax, 46)} stroke="var(--good)" strokeOpacity={0.45} strokeWidth={10} fill="none" />
+      {aimed && <path d={arc(tMin, tMax, 46)} stroke="var(--good)" strokeOpacity={0.45} strokeWidth={10} fill="none" />}
       {value !== undefined && <line x1={60} y1={60} x2={nx} y2={ny} stroke={ok ? "var(--foreground)" : "var(--bad)"} strokeWidth={2.5} strokeLinecap="round" />}
       <circle cx={60} cy={60} r={3.5} fill="var(--foreground)" />
     </svg>

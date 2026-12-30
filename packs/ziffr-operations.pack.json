@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/ziffr-operations",
   "name": "Ziffr operations",
-  "version": "1.7.0",
+  "version": "1.8.0",
+  "whatsNew": "A weekly snapshot Workflow and headings on the dashboard.",
   "summary": "The figures of the Usage Feed as Metrics, with a dashboard: people, Workspaces, signups, trials, values by Source, calls and views. For whoever runs a Ziffr Installation.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "any": ["functions", "industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -898,13 +899,14 @@
             }
           ],
           "widgets": [
+            { "view": "section", "slots": [], "title": "At a glance", "x": 0, "y": 0, "w": 12, "h": 1 },
             {
               "view": "number",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -914,7 +916,7 @@
                 1
               ],
               "x": 3,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -924,7 +926,7 @@
                 2
               ],
               "x": 6,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -934,17 +936,18 @@
                 3
               ],
               "x": 9,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
+            { "view": "section", "slots": [], "title": "People and sign-ups", "x": 0, "y": 5, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 1
               ],
               "x": 0,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
@@ -957,20 +960,21 @@
                 3
               ],
               "x": 6,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
                 "window": 30
               }
             },
+            { "view": "section", "slots": [], "title": "Trials and values", "x": 0, "y": 12, "w": 12, "h": 1 },
             {
               "view": "bars",
               "slots": [
                 4
               ],
               "x": 0,
-              "y": 10,
+              "y": 13,
               "w": 4,
               "h": 6,
               "settings": {
@@ -983,7 +987,7 @@
                 5
               ],
               "x": 4,
-              "y": 10,
+              "y": 13,
               "w": 4,
               "h": 6,
               "settings": {
@@ -996,20 +1000,21 @@
                 6
               ],
               "x": 8,
-              "y": 10,
+              "y": 13,
               "w": 4,
               "h": 6,
               "settings": {
                 "window": 14
               }
             },
+            { "view": "section", "slots": [], "title": "Use", "x": 0, "y": 19, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 7
               ],
               "x": 0,
-              "y": 16,
+              "y": 20,
               "w": 6,
               "h": 6,
               "settings": {
@@ -1022,7 +1027,7 @@
                 8
               ],
               "x": 6,
-              "y": 16,
+              "y": 20,
               "w": 6,
               "h": 6,
               "settings": {
@@ -1035,7 +1040,7 @@
                 9
               ],
               "x": 0,
-              "y": 22,
+              "y": 26,
               "w": 3,
               "h": 4
             }
@@ -1190,6 +1195,7 @@
           "about": false
         }
       }
-    ]
+    ],
+    "workflows": [{ "key": "weekly-snapshot", "template": { "format": "ziffr.workflow-template/1", "name": "Weekly snapshot", "description": "On the first working day after each week a Snapshot of the week's operations figures is sent to the people you choose.", "dueWorkingDays": 1, "steps": [{ "type": "send_snapshot" }, { "type": "publish", "lock": true }] } }]
   }
 }

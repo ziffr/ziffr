@@ -5,7 +5,7 @@
 // period"); a wide card gets columns. Names are untrusted: drawn as text.
 "use client";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, type CSSProperties } from "react";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { gapText } from "@ziffr/core/compare";
 import { formatValue } from "@ziffr/core/format";
@@ -70,10 +70,12 @@ export function VarianceTable({ widget, data }: { widget: Pick<Widget, "metric_i
   if (!rows.length) return <p className="p-3 widget-text-sm text-muted-foreground" data-testid="variance-table">There is no Metric here that you may see.</p>;
   const style = data.numberStyle;
   const has = (c: VarianceColumn) => cols.includes(c);
-  const wide = `@min-[34rem]:grid-cols-[minmax(0,1.6fr)_repeat(${1 + cols.length},minmax(0,1fr))]`;
+  // The number of columns is a CSS variable: Tailwind only makes classes it can read whole in the source, so a number spliced into the class name draws no columns at all.
+  const wide = "@min-[34rem]:grid-cols-[minmax(0,1.6fr)_repeat(var(--variance-cols),minmax(0,1fr))]";
+  const columns = { "--variance-cols": 1 + cols.length } as CSSProperties;
   return (
     <div className="flex h-full min-w-0 flex-col overflow-y-auto p-3 widget-text-sm" data-testid="variance-table">
-      <div role="row" aria-hidden className={`hidden gap-2 border-b border-border pb-1 widget-text-xs text-muted-foreground @min-[34rem]:grid ${wide}`}>
+      <div role="row" aria-hidden style={columns} className={`hidden gap-2 border-b border-border pb-1 widget-text-xs text-muted-foreground @min-[34rem]:grid ${wide}`}>
         <span>Metric</span><span>Actual</span>{has("target") && <span>Target</span>}{has("variance") && <span>Variance</span>}{has("previous") && <span>Period before</span>}
       </div>
       <ul className="flex flex-col">
@@ -95,7 +97,7 @@ export function VarianceTable({ widget, data }: { widget: Pick<Widget, "metric_i
                   </span>
                 </span>
                 {/* Wide card: columns. */}
-                <span className={`hidden items-baseline gap-2 @min-[34rem]:grid ${wide}`}>
+                <span style={columns} className={`hidden items-baseline gap-2 @min-[34rem]:grid ${wide}`}>
                   <span className="min-w-0 break-words font-medium text-foreground">{m.name}<span className="block font-normal widget-text-xs text-muted-foreground">{when}</span></span>
                   <span className="tabular-nums">{actual}</span>
                   {has("target") && <span className="tabular-nums">{targetText(m, r, style)}</span>}

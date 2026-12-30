@@ -398,7 +398,7 @@ Three fonts, one by one. Not with `fontSet`.
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `name` | text, 1 to 80 characters; required | The Dashboard's name; Shares refer to it. |
-| `template` | one of 17 words, such as `agency-monthly`, `finance-monthly`, `forecast-weekly`, `github-builds-health`, `github-code-issues-pull-requests`, `github-overview`, `github-popularity-traffic-releases`, `operations-weekly` (`pnpm showcase vocabulary` lists all) | A Dashboard Template name. Either this or `widgets`. |
+| `template` | one of 28 words, such as `agency-growth`, `agency-monthly`, `billing-growth`, `board-growth`, `board-overview`, `club-growth`, `finance-growth`, `finance-monthly` (`pnpm showcase vocabulary` lists all) | A Dashboard Template name. Either this or `widgets`. |
 | `widgets` | list of objects, 1 to 24 items | The widgets of a declared Dashboard, each showing one Metric. See `workspaces[].dashboards[].widgets[]`. |
 | `owner` | text, matching `^[a-z][a-z0-9-]{0,39}$` | The id of the person who owns it. Without one, the Workspace's Owner does. An owner who is a member or guest must see the Metrics on it. |
 

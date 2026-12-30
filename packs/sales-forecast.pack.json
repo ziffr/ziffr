@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/sales-forecast",
   "name": "Sales forecast",
-  "version": "2.6.1",
+  "version": "2.7.0",
+  "whatsNew": "Headings on the forecast dashboard.",
   "summary": "A weekly sales forecast for a team: each salesperson's commit, best case, closed this quarter and pipeline, the team's figures added up, the gap to quota and pipeline coverage worked out, a dashboard and a deck for the weekly meeting and a Workflow that asks on Monday and has the sales lead approve.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "functions": ["sales"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -501,13 +502,14 @@
             }
           ],
           "widgets": [
+            { "view": "section", "slots": [], "title": "This quarter", "x": 0, "y": 0, "w": 12, "h": 1 },
             {
               "view": "number",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4,
               "settings": {
@@ -522,7 +524,7 @@
                 1
               ],
               "x": 3,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4,
               "settings": {
@@ -537,7 +539,7 @@
                 2
               ],
               "x": 6,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4,
               "title": "Gap to quota",
@@ -551,7 +553,7 @@
                 3
               ],
               "x": 9,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4,
               "settings": {
@@ -566,7 +568,7 @@
                 4
               ],
               "x": 0,
-              "y": 4,
+              "y": 5,
               "w": 4,
               "h": 4,
               "settings": {
@@ -581,7 +583,7 @@
                 5
               ],
               "x": 4,
-              "y": 4,
+              "y": 5,
               "w": 4,
               "h": 4,
               "settings": {
@@ -596,7 +598,7 @@
                 6
               ],
               "x": 8,
-              "y": 4,
+              "y": 5,
               "w": 4,
               "h": 4,
               "settings": {
@@ -605,13 +607,14 @@
                 ]
               }
             },
+            { "view": "section", "slots": [], "title": "Week by week", "x": 0, "y": 9, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 7
               ],
               "x": 0,
-              "y": 8,
+              "y": 10,
               "w": 12,
               "h": 6,
               "title": "Commit as share of quota, week by week",
@@ -629,7 +632,7 @@
                 0
               ],
               "x": 0,
-              "y": 14,
+              "y": 16,
               "w": 6,
               "h": 6,
               "title": "Commit calls over the quarter",
@@ -646,7 +649,7 @@
                 4
               ],
               "x": 6,
-              "y": 14,
+              "y": 16,
               "w": 6,
               "h": 6,
               "title": "Best case calls over the quarter",
@@ -657,13 +660,14 @@
                 ]
               }
             },
+            { "view": "section", "slots": [], "title": "Coverage and commit", "x": 0, "y": 22, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 3
               ],
               "x": 0,
-              "y": 20,
+              "y": 23,
               "w": 6,
               "h": 7,
               "title": "Pipeline coverage, week by week",
@@ -681,7 +685,7 @@
               ],
               "title": "Commit by salesperson against quota",
               "x": 6,
-              "y": 20,
+              "y": 23,
               "w": 6,
               "h": 7
             }
