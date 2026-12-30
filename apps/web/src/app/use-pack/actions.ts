@@ -3,7 +3,7 @@
 // unread: it checks that the person is an Owner or Admin of this Workspace and never in the demo, every id, key, name,
 // address and number, and every limit, before anything is written.
 import { revalidatePath } from "next/cache";
-import type { Actor } from "@ziffr/core/actor";
+import { Refused, type Actor } from "@ziffr/core/actor";
 import { noteFirstStepsLeft } from "@ziffr/core/first-steps";
 import { makeKitWorkspace } from "@ziffr/core/kit-workspace";
 import { changePackHolder, packHolderPlan, type PackHolderPick } from "@ziffr/core/pack-after-holder";
@@ -36,20 +36,28 @@ async function changed<T>(work: (actor: Actor) => Promise<T>) {
   });
 }
 
-/** Makes the new Workspace a Starter Kit goes into and switches to it; the core checks who may and reads the name. */
-export async function makeWorkspaceForKit(name: string) {
+// Only while the person still looks at the Workspace the page was drawn for: a tab left open, the Back button or a shared
+// link must not write into another one. The id is only compared, never used to pick a Workspace.
+function drawnFor(actor: Actor, workspaceId: string): Actor {
+  if (actor.workspaceId !== workspaceId) throw new Refused("You switched Workspaces in another tab. Reload this page.");
+  return actor;
+}
+
+/** Makes the new Workspace a Starter Kit goes into and switches to it, answering its id; the core checks who may and reads
+ * the name. */
+export async function makeWorkspaceForKit(workspaceId: string, name: string) {
   return changed(async (actor) => {
-    const id = await makeKitWorkspace(actor, name);
+    const id = await makeKitWorkspace(drawnFor(actor, workspaceId), name);
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, id, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
-    return { made: true };
+    return { id };
   });
 }
 
 /** Makes the Hierarchies of a Starter Kit that holds nothing else to set up. */
-export async function setUpHierarchies(installId: number) {
-  return changed((actor) => setUpPackHierarchies(actor, Number(installId)));
+export async function setUpHierarchies(workspaceId: string, installId: number) {
+  return changed(async (actor) => setUpPackHierarchies(drawnFor(actor, workspaceId), Number(installId)));
 }
 
 /** From First Steps: notes that the Owner leaves the first number for later, so that Home does not lead them back. */
@@ -64,11 +72,12 @@ export async function checkPackStart(ref: PackStartRef, choices: StartChoices) {
 
 /** Takes one step of setting a Pack up: the first without `run`, each further one with the `run` the last answered, and
  * "Try again" without. */
-export async function takePackStartStep(ref: PackStartRef, choices: StartChoices, run: SetupRun | null = null) {
+export async function takePackStartStep(workspaceId: string, ref: PackStartRef, choices: StartChoices, run: SetupRun | null = null) {
   return attempt(async () => {
+    const actor = drawnFor(await currentActor(), workspaceId);
     let more = false;
     try {
-      const step = await startPackStep(await currentActor(), ref, choices, run);
+      const step = await startPackStep(actor, ref, choices, run);
       more = !step.done;
       return step;
     } finally {

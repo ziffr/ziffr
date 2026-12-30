@@ -5,7 +5,7 @@ import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { kitWorkspaceOffer, makeKitWorkspace } from "./kit-workspace";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { workspace } from "./test/db-fixtures";
+import { hostedInstallation, workspace } from "./test/db-fixtures";
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
@@ -50,6 +50,28 @@ describe("a Starter Kit's new Workspace", () => {
     expect(await made("Kit home")).not.toBe(w.id);
     await expect(makeKitWorkspace(as("owner"), "  ")).rejects.toBeInstanceOf(Refused);
     await expect(makeKitWorkspace(as("owner"), { name: "x" })).rejects.toBeInstanceOf(Refused);
+  });
+
+  it("never for a made-up person of a Showcase or Practice Workspace", async () => {
+    const practice = await workspace("Kit practice", { practice: true });
+    cleanups.push(practice.cleanup);
+    const actor: Actor = { personId: await practice.madeUp("member"), workspaceId: practice.id, role: "owner" };
+    expect(await kitWorkspaceOffer(actor)).toBeNull();
+    await expect(makeKitWorkspace(actor, "Sales")).rejects.toThrow(/made-up person/);
+  });
+
+  it("names the Organisation the new Workspace would join only when it is not the current one's", async () => {
+    cleanups.push(await hostedInstallation());
+    const { owner, as } = await setUp();
+    // The Owner administers the current Workspace's Organisation: nothing to name.
+    expect((await kitWorkspaceOffer(as("owner")))?.organisation).toBeNull();
+    // An Admin of somebody else's Workspace: the new one would join their own Organisation, not this one.
+    const theirs = await workspace("Kit elsewhere");
+    cleanups.push(theirs.cleanup);
+    await db().from("memberships").insert({ workspace_id: theirs.id, user_id: owner, role: "admin" }).throwOnError();
+    const { data } = await db().from("organisation_admins").select("organisations(name)").eq("person_id", owner).single().throwOnError();
+    const mine = (data as unknown as { organisations: { name: string } }).organisations.name;
+    expect(await kitWorkspaceOffer({ personId: owner, workspaceId: theirs.id, role: "admin" })).toMatchObject({ organisation: mine });
   });
 
   it("offers none under the one-Workspace rule, or on a hosted Ziffr without a running trial", async () => {

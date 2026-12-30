@@ -62,16 +62,18 @@ export default async function UsePackPage({ params, searchParams }: { params: Pr
     return <PackUnread why={screen} />;
   }
   const { options, drawing, view } = screen;
-  // "Where should it go?" for a kit that is new here; not asked again once answered, from First Steps, or to finish one.
+  // "Where should it go?" for a kit that is new here; not asked again once answered for this Workspace
+  // (`where` holds its id, so an answer given in another one does not count), from First Steps, or to finish one.
   const { from, where } = await searchParams;
-  const asked = !("install" in ref) && !options.pack.installId && !options.unfinished && where !== "here" && from !== "first-steps";
+  const asked = !("install" in ref) && !options.pack.installId && !options.unfinished && where !== actor.workspaceId && from !== "first-steps";
   const [feeds, numberStyle, kitFlows, offer, hereName] = await Promise.all([
     feedChoices(actor), numberStyleOf(actor.workspaceId), listAcceptedFlows(actor), asked ? kitWorkspaceOffer(actor) : null, asked ? workspaceNameOf(actor.workspaceId) : "",
   ]);
   return (
-    <WhereTo offer={offer} kit={options.pack.name} here={hereName}>
+    <WhereTo key={actor.workspaceId} workspaceId={actor.workspaceId} offer={offer} kit={options.pack.name} here={hereName}>
     <UsePack
       segment={segment}
+      workspaceId={actor.workspaceId}
       keep={draftKey(actor.personId, actor.workspaceId, options.pack.id)}
       data={{
         options, drawing, view, feeds, numberStyle, viewer: actor.personId,

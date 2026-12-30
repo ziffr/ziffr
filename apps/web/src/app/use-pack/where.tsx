@@ -14,7 +14,7 @@ import { makeWorkspaceForKit } from "./actions";
 const room = (more: number | null) => (more === null ? null : more === 0 ? "You can have no more Workspaces." : `You can have ${more} more ${more === 1 ? "Workspace" : "Workspaces"}.`);
 
 /** The question, then the set-up (`children`). The answer stays while the set-up reads the page again. */
-export function WhereTo({ offer, kit, here, children }: { offer: KitWorkspaceOffer | null; kit: string; here: string; children: ReactNode }) {
+export function WhereTo({ workspaceId, offer, kit, here, children }: { workspaceId: string; offer: KitWorkspaceOffer | null; kit: string; here: string; children: ReactNode }) {
   const [asking, setAsking] = useState(offer !== null);
   const [choice, setChoice] = useState<"new" | "here">(offer?.more === 0 ? "here" : "new");
   const [name, setName] = useState(kit);
@@ -22,23 +22,24 @@ export function WhereTo({ offer, kit, here, children }: { offer: KitWorkspaceOff
   const [pending, start] = useTransition();
   if (!asking || !offer) return children;
   const none = offer.more === 0;
-  const answered = () => {
+  // The answer names the Workspace it was given for.
+  const answered = (id: string) => {
     const query = new URLSearchParams(window.location.search);
-    query.set("where", "here");
+    query.set("where", id);
     return `?${query}`;
   };
   const go = () => {
     setError("");
     if (choice === "here") {
-      window.history.replaceState(null, "", answered());
+      window.history.replaceState(null, "", answered(workspaceId));
       setAsking(false);
       return;
     }
     start(async () => {
       try {
-        unwrap(await makeWorkspaceForKit(name));
+        const { id } = unwrap(await makeWorkspaceForKit(workspaceId, name));
         // A whole load: everything on the page belongs to the Workspace the person was in.
-        window.location.assign(`${window.location.pathname}${answered()}`);
+        window.location.assign(`${window.location.pathname}${answered(id)}`);
       } catch (e) {
         setError(shown(e));
       }
@@ -61,6 +62,7 @@ export function WhereTo({ offer, kit, here, children }: { offer: KitWorkspaceOff
             <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required aria-label="Name of the new Workspace" className="mt-2 min-h-11 text-base" />
           )}
           {room(offer.more) && <p className="mt-2 text-sm text-muted-foreground">{room(offer.more)}</p>}
+          {offer.organisation && <p className="mt-2 break-words text-sm text-muted-foreground">It goes into the Organisation {offer.organisation}.</p>}
           {offer.help && <LimitWay help={offer.help} />}
         </div>
         <label className={`${card(choice === "here")} flex min-h-11 cursor-pointer items-center gap-3 font-medium`}>

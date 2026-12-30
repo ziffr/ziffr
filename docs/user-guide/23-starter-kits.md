@@ -56,10 +56,10 @@ For example, Sara Lindqvist, founder of Northwind, sets up a Starter Kit for her
 
 Before a Starter Kit is set up, an Owner or Admin is asked **Where should it go?**
 
-- **A new Workspace** (chosen for you): it takes the kit's name, which you can change. The line below says how many more Workspaces you can have. **Create Workspace and continue** makes it, moves you there and goes on with the set-up.
+- **A new Workspace** (chosen for you): it takes the kit's name, which you can change. The line below says how many more Workspaces you can have, and, where the new Workspace would join another Organisation than the current one, which. **Create Workspace and continue** makes it, moves you there and goes on with the set-up.
 - **This Workspace**: the set-up goes on where you are.
 
-Nothing is made until you press the button. With no Workspace left, only **This Workspace** can be chosen; **See plans** shows how to get more. You are not asked from First Steps, for a Starter Kit that is already installed here, for one that makes its own Workspaces, or in the demo.
+Nothing is made until you press the button. With no Workspace left, only **This Workspace** can be chosen; **See plans** shows how to get more. You are not asked from First Steps, for a Starter Kit that is already installed here, for one that makes its own Workspaces, or in the demo. The answer counts for the Workspace you gave it in: after switching to another, you are asked again, and a set-up page left open there adds nothing until you reload it.
 
 1. Open **Starter Kits**. Under **All**, find the one you want and choose **Use this Starter Kit**.
 2. Look at the preview: the name, a sentence about it, its first dashboard with Sample Data, what happens and what to have ready. Choose **Use this Starter Kit** again.
