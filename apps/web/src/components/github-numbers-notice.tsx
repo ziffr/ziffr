@@ -13,7 +13,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 const EVERY = { waiting: 15_000, sending: 10_000, late: 60_000 };
 
 /** The words for each stage; only "sending" promises numbers. */
-export function githubNoticeWords({ repository, stage }: GithubNotice): string {
+function githubNoticeWords({ repository, stage }: GithubNotice): string {
   if (stage === "sending") return `Your numbers from ${repository} are on their way. This takes a few minutes.`;
   if (stage === "late") return `No numbers from ${repository} have arrived yet.`;
   return `No numbers from ${repository} yet. If you have not added the file on GitHub, add it first. After that they take a few minutes.`;
