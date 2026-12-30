@@ -473,7 +473,6 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `requestAccountDeletion` (account-deletion.ts): emails the person a code to confirm deleting their own account; never a key (spec 0071)
 - `confirmAccountDeletion` (account-deletion.ts): confirms with the emailed code; the person's own choice, never a key (spec 0071)
 - `keepMyAccount` (account-deletion.ts): Keep my account, the person's own choice; never a key (spec 0071)
-- `adminSuccessors` (organisation-people.ts): who the only Organisation Admin could name before deleting their own account; never a key (spec 0086)
 - `appointAdminSuccessor` (organisation-people.ts): names that Admin from the delete-account card; never a key (spec 0086)
 
 ## app-only: Workspace and Installation administration
