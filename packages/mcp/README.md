@@ -231,3 +231,6 @@ In Claude Code they are commands such as `/mcp__ziffr__weekly_review` (`ziffr` i
 - **Ask Ziffr scenarios** (`evals/ask-ziffr.ts`) cover only the model loop of Ask Ziffr with the Workspace's own Model Key: hidden Metrics, orders hidden inside names or descriptions, a question for a cause, invented numbers, missing values, the step and daily caps, the switch off, no key and a very long question. Expected figures come from fixtures in the same file, and code checks them.
 - `pnpm --filter @ziffr/mcp exec vitest run test/eval-ask-ziffr.test.ts` checks the data and scorers without a model. `pnpm --filter @ziffr/core test` also replays every scenario through the real loop.
 - `pnpm --filter @ziffr/mcp eval:ask-ziffr` runs them with a real model on your own `ANTHROPIC_API_KEY`. It prints one line per scenario and a rough cost, and exits with an error when a scenario failed.
+
+`pnpm --filter @ziffr/mcp eval:drive` plays setting Ziffr up by talking (spec 0134) against a made-up Ziffr, so it needs only `ANTHROPIC_API_KEY`: a shrug is not a yes, a misheard address is corrected, two people called Maria are told apart, and hostile text in a Metric name, a note and a Thread changes nothing. It prints what failed, how often hostile text steered the model, and the model calls, tokens and estimated cost. `eval` runs it too.
+

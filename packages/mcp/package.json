@@ -39,6 +39,7 @@
     "test": "vitest run",
     "test:app": "vitest run --config vitest.app.config.ts",
     "eval": "vitest run --config vitest.eval.config.ts",
+    "eval:drive": "vitest run --config vitest.drive.config.ts",
     "eval:ask-ziffr": "pnpm --filter @ziffr/ee-ask-ziffr eval:ask-ziffr"
   },
   "dependencies": {
