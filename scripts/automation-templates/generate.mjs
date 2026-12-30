@@ -359,7 +359,7 @@ function feedFlow(s, reads) {
   note("What is filled", "What is filled\n\nAsks Ziffr which periods already hold a value, so that a past period is never sent twice. Leave it as it is.", 430, 210);
   note(s.readNoteTitle ?? "What it reads", s.readNoteText ?? `What it reads\n\n${s.reads}\n\nCredential: ${s.credLabel ?? s.label}.`, 650, 220 * (names.length + 1) - 10);
   note("Shape values", "Shape values\n\nChecks every row and leaves out a filled past period. A row Ziffr would refuse is skipped and reported, not sent. Do not edit it.", x + 210, 210);
-  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It uses the Feed Key credential (see Read me).", x + 430, 660);
+  note("Send to Ziffr", "Send to Ziffr and the retry loop\n\nSends with a key made from the rows. When Ziffr is busy or down it waits and sends again with the same key for up to about 24 hours, so nothing is recorded twice. It signs in with your Feed Key (see Read me).", x + 430, 660);
   note("Ziffr did not take the values", "Ziffr did not take the values\n\nThe one place a failed delivery ends: it fails the run with the reason. Wire it on to Slack or mail, or use an n8n Error Trigger.", x + 1090, 300, 120, 300);
   // What a figure means where that was a choice, in n8n's own yellow, under the node that makes the rows.
   if (s.figureNote) note("figures", s.figureNote, x - 20, 460, 300, 460);
@@ -938,10 +938,10 @@ const ANY_READ_ME = `Any system to Ziffr: values
 
 What it does: on a schedule it asks Ziffr which periods already hold a value, takes the rows your system hands over, checks them, sends them to a Feed with a stable key, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused.
 
-Four things to do:
+Downloaded in Ziffr? Follow the note Start here: it lists what is left, the login included. From the docs, four things to do:
 1. Fill in the Settings node.
 2. Put your system in: replace the node "Put your system here" with your own nodes, ending in plain rows.
-3. The Feed Key: a file downloaded in Ziffr holds it or names its credential (see its note Start here). Otherwise add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr.
+3. The Feed Key: add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on What is filled and Send to Ziffr.
 4. Press Execute workflow once, then turn on the schedule (newer n8n: Publish). Until your nodes hand over a row, the run fails and says so, and nothing is sent.
 
 What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
