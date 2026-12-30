@@ -5,6 +5,8 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import { formatNumber } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import type { WebhookInfo } from "@ziffr/core/webhooks";
 import type { WebhookLogEntry } from "@ziffr/core/webhook-log";
 import { SettingsSection } from "@/components/page-templates";
@@ -15,6 +17,7 @@ import { Field, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useConfirm } from "@/components/confirm-dialog";
+import { RelativeTime } from "@/components/relative-time";
 import { CopyButton } from "@/components/copy-button";
 import { shown, unwrap } from "@/lib/action-error";
 import { createWebhook, deleteWebhook, replaceWebhookSecret, resendWebhookSend, sendTestWebhook, setWebhookEnabled, updateWebhook } from "@/app/webhook-actions";
@@ -34,13 +37,12 @@ export const EVENTS: { id: string; label: string }[] = [
 
 const STATE: Record<string, string> = { queued: "waiting", sending: "sending", retrying: "will try again", delivered: "delivered", failed: "failed", dropped: "not sent" };
 const FAILURE: Record<string, string> = { timeout: "no answer in time", network: "could not connect", refused: "address refused", too_big: "message too big", status: "the address refused it", gone: "the address is gone (410)", key: "secret missing", offer_outside: "Not sent: the Offer of this Metric does not allow sending it outside the Workspace members" };
-export const when = (iso: string) => new Date(iso).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" });
 export const OFF: Record<string, string> = { owner: "switched off", failing: "switched off because it kept failing", gone: "switched off because its address is gone" };
 
 export type Run = (f: () => Promise<unknown>, ok?: string) => void;
 
 /** The workspace's Webhooks and a form to add one. */
-export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; trial: boolean } }) {
+export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; trial: boolean; numberStyle: NumberStyle } }) {
   const [pending, start] = useTransition();
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const run: Run = (f, ok) => start(async () => { try { await f(); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
@@ -48,7 +50,7 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
     <>
       <SettingsSection
         title="Workspace Webhooks"
-        description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {limits.perDay.toLocaleString()} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
+        description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {formatNumber(limits.perDay, 0, limits.numberStyle)} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
       >
         <Alert role="note">
           <AlertDescription>Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.</AlertDescription>
@@ -67,7 +69,6 @@ export function Webhooks({ webhooks, logs, limits }: { webhooks: WebhookInfo[]; 
           {webhooks.map((w) => <WebhookRow key={w.id} hook={w} log={logs[w.id] ?? []} pending={pending} run={run} onSecret={(value) => setSecret({ name: w.name, value })} />)}
         </ul>
       </SettingsSection>
-      {webhooks.length < limits.most && <AddForm pending={pending} run={run} onSecret={setSecret} />}
     </>
   );
 }
@@ -87,15 +88,15 @@ export function Events({ chosen, onChange, disabled, list = EVENTS }: { chosen: 
   );
 }
 
-function AddForm({ pending, run, onSecret }: { pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
+/** The form for a Webhook of the whole Workspace (Owners and Admins); `whom` is the choice it was picked with. */
+export function WorkspaceAddForm({ whom, pending, run, onSecret }: { whom: React.ReactNode; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>(["action.created", "action.done"]);
-  const [open, setOpen] = useState(false);
-  if (!open) return <Button type="button" variant="outline" className="self-start" onClick={() => setOpen(true)}>New Webhook</Button>;
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createWebhook({ name, url, events })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); }, "Webhook added"); }}>
       <SettingsSection title="New Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
+        {whom}
         <Field>
           <FieldLabel htmlFor="new-webhook-name">Name</FieldLabel>
           <Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Microsoft To Do" maxLength={80} />
@@ -159,7 +160,7 @@ export function Log({ log, name, pending, run, canResend }: { log: WebhookLogEnt
         <TableBody>
           {log.map((s) => (
             <TableRow key={s.id}>
-              <TableCell>{when(s.at)}</TableCell><TableCell className="font-mono">{s.type}</TableCell><TableCell>{s.about ?? ""}</TableCell>
+              <TableCell><RelativeTime at={s.at} /></TableCell><TableCell className="font-mono">{s.type}</TableCell><TableCell>{s.about ?? ""}</TableCell>
               <TableCell className={s.state === "failed" ? "text-destructive" : ""}>{STATE[s.state] ?? s.state}</TableCell>
               <TableCell>{[s.statusCode, s.failure ? FAILURE[s.failure] ?? s.failure : null].filter(Boolean).join(", ")}</TableCell>
               <TableCell className="text-right tabular-nums">{s.attempts}</TableCell>
