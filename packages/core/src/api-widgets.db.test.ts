@@ -202,7 +202,7 @@ describe("rating settings and Metric source settings through a key", () => {
     const metric = await w.metric(owner, { name: "Revenue" });
     const bad: [string, Record<string, unknown>][] = [
       ["number", { metricSource: "all" }], ["number", { ratingSource: "all" }], ["overdue-board", { changeWindow: "week" }],
-      ["what-changed", { metricSource: "some" }], ["what-changed", { changeSince: "2026-01-01" }], ["what-changed", { changeSince: "May" }],
+      ["what-changed", { metricSource: "some" }], ["what-changed", { changeSince: "2026-01-01" }], ["what-changed", { changeSince: "May" }], ["what-changed", { changeWindow: "since", changeSince: "2026-13-45" }],
       ["variance-table", { varianceBack: 12 }], ["variance-table", { varianceColumns: ["target", "target"] }], ["goals-heatmap", { heatmapPeriod: "hour" }],
       ["goals-then-now", { thenNowScale: "0123456789abcdef" }], ["goals-then-now", { thenNowScale: "x" }],
     ];
