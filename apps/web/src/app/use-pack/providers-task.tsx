@@ -16,7 +16,7 @@ import { startAnswers, toChoices, type Answers } from "./answers";
 import { Lines, NOTE } from "./parts";
 import { namesWords, ProvidersScreen } from "./providers";
 
-type Props = { view: PackProviders; save: (providers: StartPerson[]) => Promise<PackProvidersSet | ActionError>; inviteHref: string; done: string };
+type Props = { view: PackProviders; save: (providers: StartPerson[], listed: number[]) => Promise<PackProvidersSet | ActionError>; inviteHref: string; done: string };
 
 /** What saving does to the numbers, in lines. */
 function changes(view: PackProviders): string[] {
@@ -66,7 +66,7 @@ export function ProvidersTask({ view, save, inviteHref, done }: Props) {
     if (busy) return;
     setBusy(true);
     setRefusal(null);
-    const r = await answered(() => save(toChoices(answers, [step], "1,234.5").providers ?? []), setRefusal);
+    const r = await answered(() => save(toChoices(answers, [step], "1,234.5").providers ?? [], view.numbers.map((n) => n.id)), setRefusal);
     setBusy(false);
     if (r) { setResult(r); window.scrollTo(0, 0); }
   }

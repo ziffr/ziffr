@@ -98,8 +98,11 @@ export type PackProvidersSet = {
   notes: string[];
 };
 
+const LISTED_MAX = 1000;
+const STALE = "Reload this page: the numbers to choose for have changed.";
+
 // Puts the Metrics that follow no Workflow into one, before anyone submits them: stopped half way, they still read as
-// provided by nobody, so pressing again finishes them.
+// provided by nobody, so choosing again after a reload finishes them.
 async function joinFlows(actor: Actor, a: PackAfter, flows: OwnFlow[], todo: AfterMetric[]) {
   const without = todo.filter((m) => !m.workflowId);
   const byPeriod: number[] = [];
@@ -123,14 +126,18 @@ async function askedFrom(actor: Actor, ids: number[]): Promise<string | null> {
 }
 
 /** Makes the chosen people (up to five others, and the person themself) the Submitters of the numbers this set-up made
- * that nobody provides. `providers` is a browser's: its shape, size and every person are checked here. */
-export async function setPackProviders(actor: Actor, installId: number, providers: unknown): Promise<PackProvidersSet> {
+ * that nobody provides. `providers` and `listed` (the ids of the
+ * numbers the screen showed) are a browser's: their shape, size, every person and every id are checked here. */
+export async function setPackProviders(actor: Actor, installId: number, providers: unknown, listed: unknown): Promise<PackProvidersSet> {
   const a = await packAfter(actor, installId);
   await assertStillOpen(actor);
   if (!Array.isArray(providers) || providers.length > START_PROVIDERS_MAX + 1) throw new Refused("Say who provides these numbers.");
   const choices = { providers: providers.map(cleanPerson) };
-  const todo = choosable(a);
-  if (!todo.length) throw new Refused("Somebody provides each of these numbers already. Change it on a Metric's page.");
+  // Only the numbers the screen listed, and only while each still waits: a repeated or old submit names a set that has
+  // changed, and must not reach numbers nobody was shown.
+  const current = new Map(choosable(a).map((m) => [m.id, m]));
+  if (!Array.isArray(listed) || !listed.length || listed.length > LISTED_MAX || !listed.every((id) => Number.isSafeInteger(id) && current.has(id as number))) throw new Refused(STALE);
+  const todo = [...new Set(listed as number[])].map((id) => current.get(id)!);
   const plan = planProviders(await roomOf(actor, 0), await contextOf(actor, choices), choices.providers);
   const why = plan.problems[0] ?? (await contactRoom(actor, plan.contacts.length));
   if (why) throw new Refused(why);
