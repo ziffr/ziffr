@@ -20,8 +20,8 @@ open. Signing in to Microsoft and Google is tried by hand: your IT may have to s
 
 ## Set it up by hand
 
-The same workflows without your details: [OneDrive](spreadsheet-onedrive-feed.json),
-[SharePoint](spreadsheet-sharepoint-feed.json), [Google Drive](spreadsheet-google-drive-feed.json).
+The same workflows without your details: [OneDrive](spreadsheet-onedrive-folder.json),
+[SharePoint](spreadsheet-sharepoint-folder.json), [Google Drive](spreadsheet-google-drive-folder.json).
 
 1. Settings node: your Ziffr address, and the folder. For Google Drive this is the folder's id; for Microsoft it is the
    folder link's share token (`u!` followed by the link in base64url), which the download in Ziffr works out for you.

@@ -7,9 +7,9 @@
 // (base64url) or a folder id of a fixed alphabet, so it can never be an n8n expression. The key is in the file and
 // nowhere else.
 import { flowName, flowTags } from "@ziffr/pack/flow-name";
-import googleFrom from "../../../docs/automations/spreadsheet-google-drive-feed.json";
-import oneDriveFrom from "../../../docs/automations/spreadsheet-onedrive-feed.json";
-import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-feed.json";
+import googleFrom from "../../../docs/automations/spreadsheet-google-drive-folder.json";
+import oneDriveFrom from "../../../docs/automations/spreadsheet-onedrive-folder.json";
+import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-folder.json";
 import { Refused, type Actor } from "./actor";
 import { pastedLink } from "./pasted-link";
 import { createSpreadsheetKey } from "./spreadsheet-sources";

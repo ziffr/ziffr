@@ -177,7 +177,7 @@ describe("a fetched file", () => {
 
 describe("the downloaded workflows", () => {
   it.each(["onedrive", "sharepoint", "google-drive"])("the %s workflow only transports the newest file", (where) => {
-    const path = join(ROOT, `docs/automations/spreadsheet-${where}-feed.json`);
+    const path = join(ROOT, `docs/automations/spreadsheet-${where}-folder.json`);
     expect(existsSync(path), path).toBe(true);
     const text = readFileSync(path, "utf8");
     const types = (JSON.parse(text) as { nodes: { type: string }[] }).nodes.map((n) => n.type);
