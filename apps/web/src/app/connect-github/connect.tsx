@@ -137,11 +137,11 @@ export function ConnectGithub({ workspaceId, state }: { workspaceId: string; sta
               )}
               {ran && !arrived && (
                 <>
-                  <p className="text-sm">Your repository is sending. This takes a few minutes, and this page changes by itself.</p>
+                  <p className="text-sm">Your repository is sending. The first numbers take a few minutes, and your dashboard is empty until then. This page changes by itself.</p>
                   <a href={`https://github.com/${repository}/actions`} target="_blank" rel="noreferrer" className={QUIET}>Nothing after ten minutes? See what GitHub says</a>
                 </>
               )}
-              {!ran && !arrived && <p className="text-sm text-muted-foreground">Then stay here: this page changes by itself.</p>}
+              {!ran && !arrived && <p className="text-sm">After you have added the file, the first numbers take a few minutes. Your dashboard is empty until then. Stay here: this page changes by itself.</p>}
 
               {!ran && arrived && (
                 <Button type="button" variant="link" className="h-auto min-h-11 self-start px-0 underline" disabled={busy} onClick={() => run(() => saveBranch(workspaceId, "master"))}>My branch is called master</Button>

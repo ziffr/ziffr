@@ -5,7 +5,7 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { Forbidden, Refused } from "@ziffr/core/actor";
-import { connectRepository, githubAddLink, githubUseBranch, prepareGithub, setUpGithubNumbers } from "@ziffr/core/github-connect";
+import { connectRepository, githubAddLink, githubNotice, githubUseBranch, prepareGithub, setUpGithubNumbers } from "@ziffr/core/github-connect";
 import { attempt } from "@/lib/action-result";
 import { DEMO_COOKIE, isDemo } from "@/lib/auth";
 import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
@@ -22,6 +22,12 @@ const drawnFor = async (workspaceId: string) => {
   if (current.workspaceId !== workspaceId) throw new Refused("You switched Workspaces in another tab. Reload this page.");
   return current;
 };
+
+/** The notice alone, for a page that waits for the numbers; the core decides who is told. A failed read is thrown, so
+ * the page keeps what it shows. */
+export async function githubNoticeNow() {
+  return (await isDemo()) ? null : githubNotice(await currentActor());
+}
 
 /** Finds or makes the repository's Workspace, sets everything up, switches to it and answers the link to GitHub. The
  * link carries the file, which holds no secret. */

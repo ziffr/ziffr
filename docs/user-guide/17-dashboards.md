@@ -22,6 +22,8 @@ Dashboards show actual values only. A [forecast](10-metrics.md#forecasts-values-
 2. If you have a Main dashboard, it opens straight away. Choose **All dashboards** to see the list.
 3. In the list, press a dashboard.
 
+After you [connect a GitHub repository](23-starter-kits.md), the dashboards stay empty for a few minutes. Until the first numbers arrive, Owners and Admins see a short notice above them with a link to the connect page.
+
 The dashboard shows its name as a heading, then whose it is ("Yours", or "Anna shared this with you as Editor" or "as Viewer"), then its introduction if it has one.
 
 **Example.** Open **Monthly overview**. Revenue reads 140,351 € for November 2026, "On target". Cost reads 111,249 € and "Too high", 23 % above its target. Open any Widget to see where the number comes from.
