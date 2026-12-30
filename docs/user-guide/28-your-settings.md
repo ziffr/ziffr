@@ -322,6 +322,8 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 #### Ready-made requests
 
+**By talking.** When you cannot look at a screen, such as on a drive, pick **Set things up by talking**, or just speak. The assistant asks one short question at a time, names both where two people or Metrics fit, repeats an email address letter by letter, and changes nothing before your clear yes: "maybe", "hm" or silence is no. Recording values and creating Metrics work this way today. A new Workspace, an invitation and sending figures by talking are not switched on yet: do those in Ziffr.
+
 Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Claude Code as `/ziffr:weekly_review` or `/mcp__ziffr__weekly_review 2026-03`):
 
 | Starter | Name | Needs beyond reading |
@@ -343,6 +345,7 @@ Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Clau
 | Set targets | `set_targets` | Change metrics |
 | Share these numbers with... | `share_numbers` | none (a Share Proposal) |
 | Move my definitions to another Ziffr | `move_definitions` | Create metrics, Change metrics (on the live one) |
+| Set things up by talking | `by_voice` | What you ask for, such as Create metrics and Submit values |
 | Alert me | `alert_me` | Manage alerts, Read metrics |
 
 Starters only plan and wait for your yes before changing anything, except **Record values**. You can also just ask, and the assistant fetches a Starter itself. In Claude Code each word after a command is one answer, so for longer input start without it.
