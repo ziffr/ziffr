@@ -138,7 +138,7 @@ Two switches must both be on. You tick the permission for the connection, and an
 
 ## By talking, without a screen
 
-For a drive or any other time you cannot look at a screen, start the `by_voice` Starter, or just say what you want: the server's own instructions carry the rules. The assistant asks one short question at a time, looks up your people and Metrics first and names both where two fit, takes an address only from your words or `list_people` and repeats it letter by letter, and says no web address. Before anything that leaves or gives access it reads the proposal back, and only a clear yes in your next reply confirms it: "maybe", "hm", silence or another subject is no.
+For a drive or any other time you cannot look at a screen, start the `by_voice` Starter, or just say what you want: the server's own instructions carry the rules. The assistant asks one short question at a time, looks up your people and Metrics first and names both where two fit, takes an address only from your own words and spells it back letter by letter (people already in the Workspace go by id), and says no web address. Before anything that leaves or gives access it reads the proposal back, and only a clear yes in your next reply confirms it: "maybe", "hm", silence or another subject is no.
 
 A drive can go like this. "Make me a new one for the bakery." (read back, "yes") "I want to track what we sell every day. Yesterday was eight hundred." (a Metric with its first value) "Bring in Maria, she does the books. Let her see the sales, send her the numbers and ask her to check last week." (address asked, one read-back for all of it, "yes, do it") "Did Maria do it?" (whether she joined, and what became of the Task).
 
