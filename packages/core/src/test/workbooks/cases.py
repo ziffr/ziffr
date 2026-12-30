@@ -319,7 +319,7 @@ def a5_prior_year():
 
 def numbers(trait, kinds, **kw):
     c = Case("a6-" + trait, ["A6." + trait])
-    across(c, c.sheet("P&L"), [("m%d" % i, "Line %s" % k, {"number": k, **kw}) for i, k in enumerate(kinds)], H1)
+    across(c, c.sheet("P&L"), [("m%d" % i, "Line %s" % k + (" %d" % (i + 1) if kinds.count(k) > 1 else ""), {"number": k, **kw}) for i, k in enumerate(kinds)], H1)
     return c
 
 
