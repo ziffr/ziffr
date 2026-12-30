@@ -65,6 +65,7 @@ type Cache = Map<number, Map<number, Dated>>;
 
 // How far above a line its header, or the name of its section, is looked for.
 const LOOK_UP = 5_000;
+const DAY = 86_400_000;
 // Excel's own limit of a formula.
 const FORMULA_CHARS = 8_192;
 
@@ -110,19 +111,55 @@ function keyOf(ctx: Ctx, text: string): string {
   return found;
 }
 
-/** The dates a header line holds, by position. A lone number that only might be a date does not count. */
+/** Which period of its length a time is, counted in whole periods. */
+function ordinal(time: number, length: PlaceSettings["periodLength"]): number {
+  const d = new Date(periodStart(time, length));
+  if (length === "day" || length === "week") return d.getTime() / (length === "day" ? DAY : 7 * DAY);
+  if (length === "year") return d.getUTCFullYear();
+  const months = d.getUTCFullYear() * 12 + d.getUTCMonth();
+  return length === "quarter" ? months / 3 : months;
+}
+
+/**
+ * Which numbers without a date format are the dates of a header: those in a run that steps by one period, forwards or
+ * backwards (a period may repeat, as actual beside plan), over two periods at least, three for days. Amounts of that
+ * size (41,000 is a day in 2012) land on month starts by chance, but not in step. The rest heads nothing.
+ */
+function inStep(times: number[], length: PlaceSettings["periodLength"]): Set<number> {
+  const at = times.map((t) => ordinal(t, length));
+  const out = new Set<number>();
+  for (let start = 0, i = 1, direction = 0, periods = 1; i <= at.length; i++) {
+    const step = i < at.length ? at[i]! - at[i - 1]! : NaN;
+    if (step === 0) continue;
+    if (Math.abs(step) === 1 && (direction === 0 || step === direction)) {
+      direction = step;
+      periods++;
+      continue;
+    }
+    if (periods >= (length === "day" ? 3 : 2)) for (let j = start; j < i; j++) out.add(j);
+    start = i;
+    direction = 0;
+    periods = 1;
+  }
+  return out;
+}
+
+/** The dates a header line holds, by position. Numbers that only might be dates count together or not at all. */
 function headerDates(ctx: Ctx, view: View, line: number, cache: Cache): Map<number, Dated> {
   let found = cache.get(line);
   if (found) return found;
   found = new Map();
-  let serials = 0;
+  const serials: number[] = [];
   for (const pos of view.filled(line)) {
     const value = dateOf(ctx, view.at(line, pos));
     if (!value) continue;
     found.set(pos, value);
-    if (value.kind === "date" && value.serial) serials++;
+    if (value.kind === "date" && value.serial) serials.push(pos);
   }
-  if (serials === 1) for (const [pos, value] of found) if (value.kind === "date" && value.serial) found.delete(pos);
+  const times = serials.sort((a, b) => a - b).map((pos) => (found.get(pos) as { time: number }).time);
+  spend(ctx.work, serials.length);
+  const dated = inStep(times, ctx.settings.periodLength);
+  serials.forEach((pos, i) => dated.has(i) || found.delete(pos));
   cache.set(line, found);
   return found;
 }
