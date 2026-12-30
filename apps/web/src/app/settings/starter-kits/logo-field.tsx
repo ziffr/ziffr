@@ -2,7 +2,7 @@
 // A Pack's logo (spec 0039, GLOSSARY: Pack, Theme), as Export as Pack and a Pack Draft's "Tell people" ask for it: the
 // logo of one of the Themes, a picture from this computer, or none, shown beside the author in a box of its own. The
 // server checks the picture again; the picture of a Theme is fetched only when it is picked.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
@@ -13,10 +13,11 @@ import { NativeSelect } from "@/components/ui/native-select";
 export type LogoChoice = { keep: true } | { none: true } | { themeId: number } | { data: string };
 
 /** The logo's field. `kept` is the logo the Pack has already, where it has one that may stay. */
-export function PackLogoField({ themes, value, onChange, author, kept = null, problem }: { themes: { id: number; name: string }[]; value: LogoChoice; onChange: (value: LogoChoice) => void; author: string; kept?: string | null; problem?: string }) {
+export function PackLogoField({ themes, value, onChange, author, kept = null, problem, help, onShown }: { themes: { id: number; name: string }[]; value: LogoChoice; onChange: (value: LogoChoice) => void; author: string; kept?: string | null; problem?: string; /** Words in the place of the usual ones. */ help?: string; /** Told the picture that would be shown, as it changes. */ onShown?: (picture: string | null) => void }) {
   const themeId = "themeId" in value ? value.themeId : null;
   const [themePicture, setThemePicture] = useState<{ id: number; picture: string | null } | null>(null);
   const shown = "data" in value ? value.data : themeId !== null ? (themePicture?.id === themeId ? themePicture.picture : null) : "keep" in value ? kept : null;
+  useEffect(() => { onShown?.(shown); }, [shown, onShown]);
   const pickTheme = (id: number | null) => {
     onChange(id !== null ? { themeId: id } : kept ? { keep: true } : { none: true });
     if (id !== null) void themeLogoPreview(id).then((r) => { try { setThemePicture({ id, picture: unwrap(r) }); } catch { /* the preview is a convenience */ } });
@@ -32,7 +33,7 @@ export function PackLogoField({ themes, value, onChange, author, kept = null, pr
     // A fieldset is as wide as its widest content unless told otherwise, and the file picker is wide on a phone.
     <fieldset className="min-w-0">
       <legend className="mb-1 text-xs font-medium">Logo (optional)</legend>
-      <p className="mb-1.5 text-xs text-muted-foreground">Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share. It is not the square Icon of a Marketplace listing: that is a separate picture, which you add on the Marketplace after publishing.</p>
+      <p className="mb-1.5 text-xs text-muted-foreground">{help ?? "Shown with the Author on the Starter Kits page and the Marketplace. A PNG, JPEG or plain SVG, at most 128 KB and 512 pixels on a side. It stays yours: use only a logo you may share. It is not the square Icon of a Marketplace listing: that is a separate picture, which you add on the Marketplace after publishing."}</p>
       <div className="flex flex-wrap items-center gap-2">
         {themes.length > 0 && (
           <NativeSelect aria-label="Take the logo of an App Content" value={themeId ?? ""} onChange={(e) => pickTheme(e.target.value ? Number(e.target.value) : null)}>

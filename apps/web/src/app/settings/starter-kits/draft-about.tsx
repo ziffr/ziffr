@@ -20,14 +20,20 @@ import { PackLogoField, type LogoChoice } from "./logo-field";
 import { PackTagsField } from "./tags-field";
 import { LONG_BUTTON, stepPath } from "./draft-steps";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { packWorksWith } from "@ziffr/pack/classify";
+import { CardCover, CardTitle, PublisherName } from "./marketplace-card";
+import { KitTags } from "./kit-tags";
+import { PackLogo } from "./pack-logo";
+import { GroupTitle, Numbered, SeenBeside, SeenPart, Spot } from "./draft-seen";
 
 const LICENSES = [
   { id: "CC-BY-4.0", name: "CC BY 4.0", says: "Anyone may use, change and share it, and names you as its author." },
   { id: "MIT", name: "MIT", says: "Anyone may use, change and share it, and keeps your copyright line and the license text with it. Common for software." },
 ];
 
-/** The fields under "Logo, Tags, number sources, license and guide", by the id a link to them names. */
-const FOLDED = ["field-tags", "field-logo", "field-numbers", "field-license", "field-guide"];
+/** The logo's words here: the card carries no logo, the kit's page does. */
+const LOGO_HELP = "Shown with the Author on the kit’s page. PNG, JPEG or plain SVG, at most 128 KB and 512 pixels a side. Use only a logo you may share.";
+const BY_WORDS = { person: "a person is asked", system: "another system sends it", target: "set once as a target" };
 const SAID: Record<string, string> = { name: "Name", summary: "One sentence", author: "Author", tags: "Tags", logo: "Logo", numbers: "Where the numbers come from", license: "License", guide: "The guide" };
 
 /** The step's form. */
@@ -42,13 +48,12 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const [problems, setProblems] = useState<PackDraftFieldProblem[]>([]);
   const [pending, start] = useTransition();
   const base = useId();
-  const more = useRef<HTMLDetailsElement>(null);
-  // A link to something folded away opens the fold.
+  const [at, setAt] = useState<string | null>(null);
+  const [picture, setPicture] = useState<string | null>(about.logo);
+  // A link from another step names a field: it is shown once the page is drawn.
   useEffect(() => {
-    const at = window.location.hash.slice(1);
-    if (!FOLDED.includes(at) || !more.current) return;
-    more.current.open = true;
-    document.getElementById(at)?.scrollIntoView();
+    const name = window.location.hash.slice(1);
+    if (name) document.getElementById(name)?.scrollIntoView();
   }, []);
   const save = (then?: string) => start(async () => {
     try {
@@ -63,7 +68,6 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
       setProblems(res.problems);
       setNumbers((s) => ({ ...s, numberProblems: res.numbers }));
       setGuide((s) => ({ ...s, problems: res.guide }));
-      if (more.current && (res.numbers.length || res.guide.length || res.problems.some((p) => FOLDED.includes(`field-${p.field}`)))) more.current.open = true;
       toast.error("Not saved", { description: "See the list above the buttons." });
       // The first field with a problem takes the focus, once it is marked.
       requestAnimationFrame(() => form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus());
@@ -92,34 +96,93 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
     ...numbers.numberProblems.map((p) => ({ field: "numbers", message: p.message })),
     ...guide.problems.map((p) => ({ field: "guide", message: p.message })),
   ];
-  const openFold = (at: string) => { if (more.current && FOLDED.includes(at)) more.current.open = true; };
+  const systems = about.numbers.flatMap((n) => {
+    const from = numbers.comesFrom[n.ref];
+    return from?.by === "system" ? [{ ref: n.ref, system: from.system, template: templates[n.ref] }] : [];
+  });
+  // The same words the Marketplace derives from the file for "Works with".
+  const worksWith = packWorksWith({
+    contents: { metrics: systems.map((x) => ({ key: x.ref, comesFrom: { by: "system" as const, system: x.system } })) },
+    feeds: systems.flatMap((x) => (x.template ? [{ template: x.template, fills: [x.ref] }] : [])),
+  } as unknown as Parameters<typeof packWorksWith>[0]);
+  const author = words.author.trim() || "Author";
+  const name = words.name.trim() || "Name";
+  const sentence = about.setUpLine || words.summary.trim() || "One sentence";
+  const tags = words.tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5);
+  const license = licenses.find((l) => l.id === words.license)?.name ?? words.license;
+  const guideText = guide.include ? Object.values(guide.text).find((v): v is string => typeof v === "string" && v.trim() !== "") : undefined;
+  const preview = (
+    <>
+      <SeenPart title="Its card in the list">
+        <CardCover logo={null} />
+        <Spot n={1} on={at === "name"}><CardTitle name={name} /></Spot>
+        <Spot n={3} on={at === "author"}><p className="text-xs text-muted-foreground"><PublisherName listing={{ author }} kit={{ author: "community" }} /></p></Spot>
+        <Spot n={2} on={at === "summary"}>
+          <p className="text-xs text-muted-foreground">{sentence}</p>
+          {about.setUpLine && <p className="text-xs text-muted-foreground italic">Your sentence from step 3 shows here instead.</p>}
+        </Spot>
+        <Spot n={5} on={at === "tags"}>{tags.length ? <KitTags tags={tags} /> : <p className="text-xs text-muted-foreground">No tags</p>}</Spot>
+        <p className="text-xs text-muted-foreground">A screenshot and a square Icon are added on the Marketplace after publishing.</p>
+      </SeenPart>
+      <SeenPart title="When they open it">
+        <Spot n={1} on={at === "name"}><p className="font-semibold">{name}</p></Spot>
+        <Spot n={4} on={at === "logo"}>
+          <div className="flex flex-wrap items-center gap-2"><PackLogo src={picture} author={author} /><p className="text-xs">by {author}</p></div>
+        </Spot>
+        <Spot n={2} on={at === "summary"}><p className="text-xs">{words.summary.trim() || "One sentence"}</p></Spot>
+        {about.numbers.length > 0 && (
+          <Spot n={6} on={at === "numbers"}>
+            <p className="text-xs">Works with: {worksWith.join(", ") || <span className="text-muted-foreground">no system named</span>}</p>
+            <ul className="text-xs text-muted-foreground">
+              {about.numbers.slice(0, 3).map((n) => <li key={n.ref}>{n.name}: {BY_WORDS[numbers.comesFrom[n.ref]?.by ?? "person"]}</li>)}
+              {about.numbers.length > 3 && <li>and {about.numbers.length - 3} more</li>}
+            </ul>
+          </Spot>
+        )}
+        <Spot n={7} on={at === "license"}><p className="text-xs">Licence: {license}</p></Spot>
+      </SeenPart>
+      <SeenPart title="On its page, and under Help after adding">
+        <Spot n={8} on={at === "guide"}>
+          {guideText ? <p className="line-clamp-3 text-xs whitespace-pre-line">{guideText}</p> : <p className="text-xs text-muted-foreground">No guide</p>}
+        </Spot>
+      </SeenPart>
+    </>
+  );
   return (
-    <form ref={form} noValidate className="phone-fields max-w-2xl space-y-5 text-sm [overflow-wrap:anywhere]" onSubmit={(e) => { e.preventDefault(); save(stepPath(about.id, 3)); }}>
-      {field("name", "Name", "People find your Starter Kit by it.")}
-      {field("summary", "One sentence: what is it for?", "People read it before they open your Starter Kit.")}
-      {field("author", "Author, as everyone sees it", "Everyone who sees the Starter Kit reads this. Type your name, your team’s or your company’s.")}
-      <details ref={more}>
-        <summary className="cursor-pointer py-3 font-medium">Logo, Tags, number sources, license and guide (you can leave them as they are)</summary>
-        <div className="space-y-5 pt-2">
-      <div id="field-tags"><PackTagsField value={words.tags} onChange={(tags) => { setWords({ ...words, tags }); setProblems(problems.filter((p) => p.field !== "tags")); }} problem={problemsOf("tags").map((p) => p.message)} /></div>
-      <div id="field-logo"><PackLogoField themes={about.themes} value={logo} onChange={(next) => { setLogo(next); setProblems(problems.filter((p) => p.field !== "logo")); }} author={words.author} kept={about.logo} problem={problemsOf("logo").map((p) => p.message).join(" ") || undefined} /></div>
-      <div id="field-numbers"><PackNumberFields state={numbers} setState={setNumbers} templates={{ chosen: templates, choose: (ref, template) => setTemplates((s) => ({ ...s, [ref]: template })) }} /></div>
-      <fieldset id="field-license">
-        <legend className="mb-1 font-medium">License</legend>
-        <p className="text-xs text-muted-foreground">It says what others may do with your Starter Kit.</p>
-        <RadioGroup aria-label="License" name={`${base}-license`} value={words.license} onValueChange={(v) => setWords({ ...words, license: String(v) })} className="gap-0">
-          {licenses.map((l) => (
-            <label key={l.id} className="flex min-h-11 items-start gap-2 py-1">
-              <RadioGroupItem value={l.id} className="mt-0.5" />
-              <span>{l.name}<span className="block text-xs text-muted-foreground">{l.says}</span></span>
-            </label>
-          ))}
-        </RadioGroup>
-        {problemsOf("license").map((p, i) => <p key={i} role="alert" className="text-xs text-destructive">{p.message}</p>)}
-      </fieldset>
-      <div id="field-guide" className="space-y-4"><GuideFields state={guide} setState={setGuide} /></div>
-        </div>
-      </details>
+    <SeenBeside preview={preview} onAt={setAt}>
+    <form ref={form} noValidate className="phone-fields space-y-6 text-sm [overflow-wrap:anywhere]" onSubmit={(e) => { e.preventDefault(); save(stepPath(about.id, 3)); }}>
+      <section className="space-y-4">
+        <GroupTitle>Its card in the list</GroupTitle>
+        <p className="text-xs text-muted-foreground">Search looks at the name, sentence, author and tags.</p>
+        <Numbered n={1} at="name">{field("name", "Name")}</Numbered>
+        <Numbered n={2} at="summary">{field("summary", "One sentence: what is it for?")}</Numbered>
+        <Numbered n={3} at="author">{field("author", "Author, as everyone sees it", "Your name, team or company. Everyone reads it.")}</Numbered>
+        <Numbered n={4} at="logo"><div id="field-logo"><PackLogoField themes={about.themes} value={logo} help={LOGO_HELP} onShown={setPicture} onChange={(next) => { setLogo(next); setProblems(problems.filter((p) => p.field !== "logo")); }} author={words.author} kept={about.logo} problem={problemsOf("logo").map((p) => p.message).join(" ") || undefined} /></div></Numbered>
+        <Numbered n={5} at="tags"><div id="field-tags"><PackTagsField value={words.tags} onChange={(tags) => { setWords({ ...words, tags }); setProblems(problems.filter((p) => p.field !== "tags")); }} problem={problemsOf("tags").map((p) => p.message)} /></div></Numbered>
+      </section>
+      <section className="space-y-4 border-t border-border pt-4">
+        <GroupTitle>What they should know before adding it</GroupTitle>
+        {about.numbers.length > 0 && <Numbered n={6} at="numbers"><div id="field-numbers"><PackNumberFields state={numbers} setState={setNumbers} templates={{ chosen: templates, choose: (ref, template) => setTemplates((s) => ({ ...s, [ref]: template })) }} /></div></Numbered>}
+        <Numbered n={7} at="license">
+          <fieldset id="field-license">
+            <legend className="mb-1 font-medium">License</legend>
+            <p className="text-xs text-muted-foreground">What others may do with it.</p>
+            <RadioGroup aria-label="License" name={`${base}-license`} value={words.license} onValueChange={(v) => setWords({ ...words, license: String(v) })} className="gap-0">
+              {licenses.map((l) => (
+                <label key={l.id} className="flex min-h-11 items-start gap-2 py-1">
+                  <RadioGroupItem value={l.id} className="mt-0.5" />
+                  <span>{l.name}<span className="block text-xs text-muted-foreground">{l.says}</span></span>
+                </label>
+              ))}
+            </RadioGroup>
+            {problemsOf("license").map((p, i) => <p key={i} role="alert" className="text-xs text-destructive">{p.message}</p>)}
+          </fieldset>
+        </Numbered>
+      </section>
+      <section className="space-y-4 border-t border-border pt-4">
+        <GroupTitle>Help they get after adding it</GroupTitle>
+        <Numbered n={8} at="guide"><div id="field-guide" className="space-y-4"><GuideFields state={guide} setState={setGuide} /></div></Numbered>
+      </section>
       {stopped.length > 0 && (
         <div role="alert" className="space-y-1 text-destructive">
           <p className="font-medium">Nothing was saved. Change {stopped.length === 1 ? "this" : "these"} first:</p>
@@ -127,7 +190,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
             {stopped.map((p, i) => (
               <li key={i}>
                 {p.field ? `${SAID[p.field] ?? p.field}: ` : ""}{p.message}
-                {SAID[p.field] && <> <a href={`#field-${p.field}`} onClick={() => openFold(`field-${p.field}`)} className="inline-flex min-h-11 items-center text-foreground underline md:min-h-0">Go to {SAID[p.field]}</a></>}
+                {SAID[p.field] && <> <a href={`#field-${p.field}`} className="inline-flex min-h-11 items-center text-foreground underline md:min-h-0">Go to {SAID[p.field]}</a></>}
               </li>
             ))}
           </ul>
@@ -138,5 +201,6 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
         <Button type="button" variant="outline" className={TEXT_BUTTON} disabled={pending} onClick={() => save()}>Save and stay here</Button>
       </div>
     </form>
+    </SeenBeside>
   );
 }

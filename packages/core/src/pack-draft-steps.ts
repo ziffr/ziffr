@@ -73,6 +73,9 @@ export type PackDraftAbout = {
   /** The guide the file has, as its fields hold it; null when it has none. */
   guide: PackGuideText | null;
   installed: PackGuideDraft["installed"];
+  /** The first screen's sentence, written in "Set-up questions": it shows in the place of the one sentence on a card
+   * without a screenshot and at the top of the kit's page. */
+  setUpLine: string | null;
 };
 
 /** What "Tell people" starts with (the draft's creator); nothing is written. */
@@ -94,6 +97,7 @@ export async function packDraftAbout(actor: Actor, id: string): Promise<PackDraf
     contents: contentsText(doc.contents),
     guide: doc.guide ? guideToText(doc.guide) : null,
     installed: known.installed,
+    setUpLine: doc.setUp?.line ?? null,
   };
 }
 
