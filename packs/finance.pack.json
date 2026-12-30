@@ -414,6 +414,7 @@
             { "view": "section", "slots": [], "title": "Against target", "x": 0, "y": 18, "w": 12, "h": 1 },
             {
               "view": "variance-table",
+              "title": "Actual against target",
               "slots": [
                 0,
                 1,
@@ -427,6 +428,7 @@
             },
             {
               "view": "streak",
+              "title": "Months on target",
               "slots": [
                 1,
                 2
