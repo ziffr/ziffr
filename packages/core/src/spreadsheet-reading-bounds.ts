@@ -102,6 +102,8 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       const kind = COMMENT_TYPES.indexOf(attributes.Type ?? "");
       // The parser reads every one of them for its tab; a tab has one of each.
       if (kind >= 0 && ++comments[kind]! > 1) return "unreadable";
+      // One without a target points at nothing: Google Sheets writes such entries for pivot tables.
+      if (!attributes.Id && attributes.Target === undefined) continue;
       if (!attributes.Id) return "unreadable";
       if (attributes.Target !== undefined) targets.set(attributes.Id, attributes.Target);
     }

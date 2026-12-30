@@ -271,6 +271,13 @@ describe("files that say it in a way only the parser understands", () => {
     expect(await refusal(xlsxOf(x1, "", "", parts))).toBe("unreadable");
   });
 
+  it("reads a file with a relationship that has neither an id nor a target, as Google Sheets writes for pivot tables", async () => {
+    const bytes = xlsxOf(`<row r="1"><c r="A1"><v>1</v></c></row>`, "", "", {
+      "xl/pivotCache/_rels/pivotCacheDefinition1.xml.rels": `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" TargetMode="External"/></Relationships>`,
+    });
+    expect(await refusal(bytes)).toBeNull();
+  });
+
   const long = "A1+".repeat(4000);
   it.each([
     ["behind the formula's tag", `<f si="0"><x t="shared"/>${long}</f>`],
