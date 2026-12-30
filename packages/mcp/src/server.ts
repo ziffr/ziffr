@@ -1102,7 +1102,7 @@ function registerTemplateFiles(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("save_widget_settings", {
     title: "Add a widget with settings, or change one",
-    description: "Adds a widget (also a Note, story, View Design or pinned analysis widget: view analysis with settings.analysis = {method, slots, settings}; a story takes settings.panels with Metric slugs, a tag widget settings.tagSource, a Tag name) with its settings, or changes the one named in `widget` (the dashboard keeps its earlier Version). On a dashboard shown outside Ziffr no words are written. Only when the user asks, after they confirmed what changes.",
+    description: "Adds a widget (also a Note, story, View Design or pinned analysis widget: view analysis with settings.analysis = {method, slots, settings}; a story takes settings.panels with Metric slugs, a tag widget settings.tagSource, a Tag name; rating widgets take ratingSource “all”, thenNowScale and heatmapPeriod; what-changed and overdue-board take metricSource “all”, changeWindow and changeSince; variance-table takes varianceBack and varianceColumns) with its settings, or changes the one named in `widget` (the dashboard keeps its earlier Version). On a dashboard shown outside Ziffr no words are written. Only when the user asks, after they confirmed what changes.",
     inputSchema: {
       dashboard: z.number().int().positive(), widget: z.number().int().positive().optional(), view: z.string().max(40).optional(),
       metrics: z.array(z.string().max(200)).max(50).optional(), title: z.string().max(200).nullable().optional(), design: z.string().max(120).optional(),
@@ -1429,7 +1429,7 @@ function registerDeckTools(server: McpServer, ziffr: Ziffr): void {
 
   server.registerTool("change_deck", {
     title: "Change a deck",
-    description: "Changes a deck: ONE kind of change a call (name; theme_id; font_set; footer; slides with design and emphasis; add_widget_id; add_snapshot_id). Slides are named by the ids get_deck_definition answers. Adding a widget or Snapshot also needs Read dashboards, switching notes on Read metrics. A deck you changed cannot be mailed by you until the user saves it in Ziffr. A deck that others can see (shared, on a View Link or waiting in a mail) is refused: the user changes that in Ziffr. Only when the user asks, after they confirmed what changes. Needs the permission Build and delete decks.",
+    description: "Changes a deck: ONE kind of change a call (name; theme_id; font_set; footer; slides with design and emphasis; add_widget_id; add_snapshot_id; remove_slide_id; clear_answers). Removing a slide (never the cover or the last one) and clearing the answers can be taken back only in Ziffr, from the deck's history: confirm which slide first. Slides are named by the ids get_deck_definition answers. Adding a widget or Snapshot also needs Read dashboards, switching notes on Read metrics. A deck you changed cannot be mailed by you until the user saves it in Ziffr. A deck that others can see (shared, on a View Link or waiting in a mail) is refused: the user changes that in Ziffr. Only when the user asks, after they confirmed what changes. Needs the permission Build and delete decks.",
     inputSchema: {
       id,
       name: z.string().min(1).max(200).optional(),
@@ -1441,6 +1441,8 @@ function registerDeckTools(server: McpServer, ziffr: Ziffr): void {
       slides: z.array(z.record(z.string(), z.unknown())).max(200).optional().describe("Each {id, hidden?, headline?, answers?: [{question, text}], form?, target?, periods?}."),
       add_widget_id: wholeId.optional(),
       add_snapshot_id: wholeId.optional(),
+      remove_slide_id: z.string().max(40).optional(),
+      clear_answers: z.literal(true).optional(),
     },
     annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: false },
   }, ({ id, ...change }) => guarded(async () => answer({ deck: await ziffr.decks.change(id, change) })));

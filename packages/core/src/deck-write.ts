@@ -12,7 +12,7 @@ import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { templateSlots } from "./dashboard-template-file";
 import { db } from "./db";
 import { specFrom } from "./dashboards";
-import { changedDescription, clearedDescription, describedFrom, describedFromDashboard, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, widgetSlide, type DeckChange } from "./deck-edits";
+import { changedDescription, clearedDescription, describedFrom, describedFromDashboard, descriptionAfterDeletion, descriptionAround, descriptionWithSlide, MAX_DECK_METRICS, slideRemovedDescription, widgetSlide, type DeckChange } from "./deck-edits";
 import { describedDeck } from "./deck-form";
 import { drawnOfSnapshot, keptForm, partIsCut, readKeptSlides, showsRating } from "./deck-kept-slides";
 import { sectionPages } from "./deck-drawing/section-pages";
@@ -119,6 +119,12 @@ export async function saveMadeDeck(actor: Actor, id: number, change: DeckChange,
 export async function clearDeckAnswers(actor: Actor, id: number): Promise<void> {
   const { description, sees } = await writableDeck(actor, id);
   await store(actor, id, description, clearedDescription(description, sees), "Cleared answers");
+}
+
+/** Takes one slide off a made deck, answers included. The change records a Version of its own, so the Version before still holds the slide. */
+export async function removeMadeDeckSlide(actor: Actor, id: number, slideId: unknown): Promise<void> {
+  const { description, sees } = await writableDeck(actor, id);
+  await store(actor, id, description, slideRemovedDescription(description, slideId, sees), "Removed a slide");
 }
 
 /** Takes the slides that list any of these Metrics off a made deck, as deleting the Metrics does (metric-delete.ts):

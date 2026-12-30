@@ -309,6 +309,12 @@ describe("Widget settings and Templates", () => {
     ]);
   });
 
+  it("moves a Widget that reads all Metrics with its Metric source settings, naming none", async () => {
+    const settings = { metricSource: "all", changeWindow: "week" };
+    const out = await run(side("rev", [widget(2, "what-changed", [], 4)], [{ settings, leftOut: [] }]), side("sales", [], [], { "/dashboards/d/widget-settings": { id: 9 } }));
+    expect(out.sent("POST /dashboards/d/widget-settings")).toEqual([{ view: "what-changed", settings }]);
+  });
+
   it("writes a Theme's pictures the destination lacks", async () => {
     const theme = (logo: string | null) => ({ "/themes": { themes: [{ id: 3, name: "T", file: { a: 1 } }] }, "/themes/3/pictures": { id: 3, logo, background: null } });
     const out = await run(side("rev", [], [], theme("data:image/png;base64,AAAA")), side("rev", [], [], theme(null)));

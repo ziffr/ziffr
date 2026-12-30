@@ -26,7 +26,8 @@ export const readsAllSeen = (template: string | null | undefined, settings: unkn
 /** Whether `s` is a real calendar day from 2000 on (and, when `today` is given, not after it): the only dates a "since" window may start at. */
 export function isSinceDay(s: unknown, today?: string): s is string {
   if (typeof s !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(s) || s < "2000-01-01" || (today !== undefined && s > today)) return false;
-  return new Date(`${s}T00:00:00Z`).toISOString().slice(0, 10) === s;
+  // toJSON, not toISOString: a month 13 is an invalid date and must be refused, not throw.
+  return new Date(`${s}T00:00:00Z`).toJSON()?.startsWith(s) === true;
 }
 
 /** Cleans, in place, the settings a browser sent for this widget: only a What changed keeps a source, a window and a date. Returns whether "all" is set (its stored Metric list must then be empty). */

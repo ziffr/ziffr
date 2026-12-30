@@ -114,6 +114,15 @@ export function clearedDescription(stored: DeckDescription, sees: DeckWriter["se
   return checked({ ...stored, slides: stored.slides.map((s) => (sees(s) ? { ...s, answers: s.answers.map((a) => ({ ...a, text: "", writtenOn: null })) } : s)) });
 }
 
+/** The description without one slide. A slide the writer is not sent and a slide the deck does not have are refused alike,
+ * so an id tells nothing; the cover and the last slide stay, as every made deck has them. */
+export function slideRemovedDescription(stored: DeckDescription, slideId: unknown, sees: DeckWriter["sees"]): DeckDescription {
+  const slide = typeof slideId === "string" ? stored.slides.find((s) => s.id === slideId) : undefined;
+  if (!slide || !sees(slide)) throw new Forbidden();
+  if (slide.type === "cover" || slide.type === "about") throw new Refused("The cover and the last slide stay on every deck.");
+  return checked({ ...stored, slides: stored.slides.filter((s) => s !== slide) });
+}
+
 const SUMMARY_METRICS = 4;
 /** Slides a deck has whatever it shows: cover, summary and about. */
 const FRAME_SLIDES = 3;

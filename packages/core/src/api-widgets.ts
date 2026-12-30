@@ -18,18 +18,41 @@ import { panelsAsNamed, panelsFromSlugs, panelWords } from "./api-panels";
 import { tagSight } from "./tag-sight";
 import { tagSourceId } from "./tag-source";
 import { TEMPLATES } from "./widget-templates";
+import { GOALS_THEN_NOW_KIND, holdsManyRatings } from "./rating-widget-kinds";
+import { isThenNowKey, thenNowScaleKey } from "./goals-then-now-rollup";
+import { CHANGE_WINDOWS, isSinceDay, WHAT_CHANGED_KIND } from "./what-changed-rank";
+import { OVERDUE_BOARD_KIND } from "./overdue-board-rules";
+import { isVarianceBack, isVarianceColumns } from "./variance-table";
+import { PERIODS } from "./periods";
 import type { Metric, TemplateId, Widget, WidgetSettings } from "./types";
 
 /** Views this writes: what a key may place otherwise, and Note, story, View Design and pinned analysis widgets. */
 export const SETTINGS_VIEWS: TemplateId[] = [...KEY_VIEWS.filter((v) => v !== "section"), "note", "story", "design", "analysis"];
 
-type Kind = "text" | "flag" | "count" | "choice" | "period" | "compare";
+type Kind = "text" | "flag" | "count" | "choice" | "period" | "compare" | "day" | "back" | "columns";
 /** The plain settings: none of them names a Metric or holds a drawing. Panels, the Tag source and a question are handled beside them. */
 const KEYS: Record<string, Kind> = {
   window: "count", rows: "count", showTarget: "flag", showForecast: "flag", fullPeriods: "flag", noteHighlight: "flag", compareTarget: "flag",
   display: "choice", scaleAs: "choice", numberLook: "choice", showNotes: "choice", slope: "choice", period: "period", compare: "compare",
   highlight: "text", kicker: "text", headline: "text", subline: "text", footnote: "text", source: "text", note: "text",
+  // Rating settings and Metric source settings; VIEW_ONLY says which view takes each.
+  ratingSource: "choice", thenNowScale: "choice", heatmapPeriod: "choice", metricSource: "choice", changeWindow: "choice", changeSince: "day", varianceBack: "back", varianceColumns: "columns",
 };
+
+/** Settings only some views keep. Sent for another view they are refused, not dropped without a word. */
+const VIEW_ONLY: Record<string, (view: string) => boolean> = {
+  ratingSource: holdsManyRatings,
+  thenNowScale: (v) => v === GOALS_THEN_NOW_KIND,
+  heatmapPeriod: (v) => v === "goals-heatmap",
+  metricSource: (v) => v === WHAT_CHANGED_KIND || v === OVERDUE_BOARD_KIND,
+  changeWindow: (v) => v === WHAT_CHANGED_KIND,
+  changeSince: (v) => v === WHAT_CHANGED_KIND,
+  varianceBack: (v) => v === "variance-table",
+  varianceColumns: (v) => v === "variance-table",
+};
+
+/** Whether these settings read all the Ratings or Metrics each viewer sees, so the widget keeps no list. */
+const readsAll = (s: Record<string, unknown>) => s.ratingSource === "all" || s.metricSource === "all";
 
 /** The words each choice takes, as the views read them. */
 const CHOICES: Record<string, (v: string) => boolean> = {
@@ -38,6 +61,11 @@ const CHOICES: Record<string, (v: string) => boolean> = {
   numberLook: (v) => v === "calm",
   showNotes: (v) => v === "chart" || v === "off",
   slope: (v) => (SLOPE_CHOICES as readonly string[]).includes(v),
+  ratingSource: (v) => v === "all",
+  metricSource: (v) => v === "all",
+  thenNowScale: isThenNowKey,
+  heatmapPeriod: (v) => (PERIODS as readonly string[]).includes(v),
+  changeWindow: (v) => (CHANGE_WINDOWS as readonly string[]).includes(v),
 };
 
 /** A period of a Breakdown: the day it starts on, or empty for the latest one. */
@@ -57,6 +85,9 @@ function checked(sent: Record<string, unknown>): Record<string, unknown> {
     if (v === null) continue;
     const ok = kind === "flag" ? typeof v === "boolean"
       : kind === "count" ? Number.isInteger(v) && (v as number) >= 1 && (v as number) <= 120
+      : kind === "back" ? isVarianceBack(v)
+      : kind === "columns" ? isVarianceColumns(v)
+      : kind === "day" ? isSinceDay(v)
       : kind === "compare" ? Array.isArray(v) && v.length <= 10 && v.every((c) => typeof c === "string" && Object.hasOwn(COMPARE_LABEL, c))
       : typeof v === "string" && (kind === "choice" ? CHOICES[k](v) : kind === "period" ? isPeriodStart(v) : v.length <= (k === "note" ? 4000 : 500));
     if (!ok) throw new Unusable(`The setting “${k}” has a value it cannot take.`);
@@ -109,6 +140,22 @@ export async function getWidgetSettingsWithKey(actor: KeyActor, dashboardId: num
   return read(creator, w, (await seenMetrics(creator)).byId);
 }
 
+/** The rating settings and Metric source settings against what the Widget reads; says whether it reads all Metrics. */
+function checkSources(a: { cur: Widget | null; settings: Record<string, unknown>; sent: Record<string, unknown>; metricIds: number[] | undefined; tagSource: { id: string } | null | undefined; byId: Awaited<ReturnType<typeof seenMetrics>>["byId"] }): boolean {
+  const { cur, settings, sent, metricIds, tagSource, byId } = a;
+  // All each viewer sees, or a list: never both, and leaving "all" needs a list to show instead.
+  const all = readsAll(settings);
+  if (all && metricIds?.length) throw new Unusable("Name the Metrics or read all of them, not both.");
+  if (cur && !all && readsAll((cur.settings ?? {}) as Record<string, unknown>) && !metricIds?.length && !tagSource) throw new Unusable("Name the Metrics to show instead of all of them.");
+  if (sent.changeSince && settings.changeWindow !== "since") throw new Unusable("“changeSince” goes with “changeWindow”: “since”.");
+  // A Scale key counts only when a Rating the program may read is on that Scale, so it tells nothing about any other.
+  if (typeof sent.thenNowScale === "string") {
+    const among = all ? [...byId.values()] : (metricIds ?? cur?.metric_ids ?? []).flatMap((id) => byId.get(id) ?? []);
+    if (!among.some((m) => m.kind === "rating" && thenNowScaleKey(m.scale, m.polarity) === sent.thenNowScale)) throw new Unusable("No Rating among them is on the Scale that “thenNowScale” names.");
+  }
+  return all;
+}
+
 /** Adds a Widget with its settings, or changes one (`widget`), on a dashboard the creator may change (scope dashboards:write). */
 export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: number, input: WidgetSettingsInput, call: { assistant?: boolean } = {}): Promise<ApiWidgetSettings> {
   const widgetId = await asKey(actor, async (creator) => {
@@ -118,6 +165,7 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
     if (!SETTINGS_VIEWS.includes(view) || (cur && !SETTINGS_VIEWS.includes(cur.template))) throw new Unusable(`A key may set these views: ${SETTINGS_VIEWS.join(", ")}. Others are changed in Ziffr.`);
     const { analysis: asked, panels: askedPanels, tagSource: askedTag, ...plain } = input.settings ?? {};
     const sent = checked(plain);
+    for (const [k, v] of Object.entries(sent)) if (v !== null && Object.hasOwn(VIEW_ONLY, k) && !VIEW_ONLY[k](view)) throw new Unusable(`The setting “${k}” is not one of the view “${view}”.`);
     const { bySlug, byId } = await seenMetrics(creator);
     if (askedPanels !== undefined && view !== "story") throw new Unusable("“panels” is only for the view “story”.");
     const panels = askedPanels === undefined || askedPanels === null ? undefined : panelsFromSlugs(askedPanels, bySlug);
@@ -155,9 +203,10 @@ export async function saveWidgetSettingsWithKey(actor: KeyActor, dashboardId: nu
     for (const k of Object.keys(settings)) if (settings[k] === null) delete settings[k];
     // A composed Finding added with Panels only draws what its first Panel names.
     const metricIds = input.metrics !== undefined ? idsFor(bySlug, input.metrics) : !cur && panels?.[0]?.metricIds.length ? [panels[0].metricIds[0]] : undefined;
+    const all = checkSources({ cur, settings, sent, metricIds, tagSource, byId });
     const confirm = { confirmReveal: input.confirmReveal === true };
     if (!cur) {
-      if (view !== "note" && view !== "analysis" && !tagSource && !metricIds?.length) throw new Unusable("Name at least one Metric.");
+      if (view !== "note" && view !== "analysis" && !tagSource && !all && !metricIds?.length) throw new Unusable("Name at least one Metric.");
       return placeWidget(creator, d.id, { type: "spec", template: view, metricIds: metricIds ?? [], settings: settings as WidgetSettings, ...(input.title ? { title: input.title } : {}) }, undefined, confirm);
     }
     await updateWidget(creator, cur.id, {

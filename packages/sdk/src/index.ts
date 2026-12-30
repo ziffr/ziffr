@@ -817,7 +817,7 @@ export type NewDeck =
   | { from: "widget"; widget_id: number }
   | { from: "dashboard"; dashboard_id: number; name?: string; leave_out?: unknown };
 /** One kind of change to a deck. */
-export type DeckPatch = { name?: string; theme_id?: number | null; font_set?: string | null; footer?: string | null; design?: unknown; emphasis?: unknown; slides?: Record<string, unknown>[]; add_widget_id?: number; add_snapshot_id?: number; confirm_reveal?: boolean };
+export type DeckPatch = { name?: string; theme_id?: number | null; font_set?: string | null; footer?: string | null; design?: unknown; emphasis?: unknown; slides?: Record<string, unknown>[]; add_widget_id?: number; add_snapshot_id?: number; remove_slide_id?: string; clear_answers?: true; confirm_reveal?: boolean };
 /** A deck as its change calls name it. */
 export type DeckDefinition = { id: number; design: unknown; emphasis: unknown; slides: { id: string; type: string; hidden: boolean; headline: string | null; answers: { question: string; text: string }[]; options: Record<string, unknown>; metrics: string[] }[] };
 /** What a saved analysis asks, as run_analysis takes it. */

@@ -13,7 +13,7 @@ import { auditedAsActor } from "./audit-log";
 import { db } from "./db";
 import { describedDeck } from "./deck-form";
 import { NOT_A_MADE_DECK } from "./deck-read";
-import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckAgain, makeDeckFromDashboard, makeDeckFromTemplate, makeDeckFromWidget, makeMadeDeckFromSnapshot, saveMadeDeck, writableDeck } from "./deck-write";
+import { addSnapshotToMadeDeck, addWidgetToMadeDeck, makeDeckAgain, makeDeckFromDashboard, makeDeckFromTemplate, makeDeckFromWidget, makeMadeDeckFromSnapshot, saveMadeDeck, writableDeck, clearDeckAnswers, removeMadeDeckSlide } from "./deck-write";
 import { deckRole, deleteDeck, renameDeck, setDeckFontSet, setDeckFooter, setDeckTheme } from "./decks";
 import { MADE_DECKS_ON } from "./made-decks-on";
 import { getMetrics } from "./workspace-data";
@@ -39,10 +39,14 @@ export type DeckPatch = {
   add_widget_id?: number;
   add_snapshot_id?: number;
   /** Says yes to showing new numbers to the people a shared deck is shown to (programs with shares:write only). */
+  /** The id of a slide to take off the deck, from deckDefinitionWithKey. */
+  remove_slide_id?: string;
+  /** Empties the answers on every slide the creator is sent; the questions stay. */
+  clear_answers?: true;
   confirm_reveal?: boolean;
 };
 
-const PATCH_KINDS: (keyof DeckPatch)[][] = [["name"], ["theme_id"], ["font_set"], ["footer"], ["design", "emphasis", "slides"], ["add_widget_id"], ["add_snapshot_id"]];
+const PATCH_KINDS: (keyof DeckPatch)[][] = [["name"], ["theme_id"], ["font_set"], ["footer"], ["design", "emphasis", "slides"], ["add_widget_id"], ["add_snapshot_id"], ["remove_slide_id"], ["clear_answers"]];
 
 function creatorFor(actor: KeyActor): Actor {
   assertScope(actor, "decks:write");
@@ -105,7 +109,7 @@ export async function createDeckWithKey(actor: KeyActor, input: NewDeck): Promis
 export async function changeDeckWithKey(actor: KeyActor, id: number, patch: DeckPatch, call: AppearanceCall = {}): Promise<{ id: number }> {
   const person = creatorFor(actor);
   const given = PATCH_KINDS.filter((keys) => keys.some((k) => patch[k] !== undefined));
-  if (given.length !== 1) throw new Refused("Change one thing a call: the name, the Theme, the font set, the footer, the slides and design, a Widget to add, or a Snapshot to add.");
+  if (given.length !== 1) throw new Refused("Change one thing a call: the name, the Theme, the font set, the footer, the slides and design, a Widget to add, a Snapshot to add, a slide to remove, or clearing the answers.");
   if (patch.add_widget_id !== undefined || patch.add_snapshot_id !== undefined) assertScope(actor, "dashboards:read");
   // The notes column puts Value Notes on the slide.
   if (Array.isArray(patch.slides) && patch.slides.some((s) => (s as { notes?: unknown } | null)?.notes)) assertScope(actor, "metrics:read");
@@ -119,6 +123,8 @@ export async function changeDeckWithKey(actor: KeyActor, id: number, patch: Deck
     else if (patch.footer !== undefined) await setDeckFooter(person, id, patch.footer);
     else if (patch.add_widget_id !== undefined) await addWidgetToMadeDeck(person, id, patch.add_widget_id, { confirmReveal });
     else if (patch.add_snapshot_id !== undefined) await addSnapshotToMadeDeck(person, id, patch.add_snapshot_id);
+    else if (patch.remove_slide_id !== undefined) await removeMadeDeckSlide(person, id, patch.remove_slide_id);
+    else if (patch.clear_answers !== undefined) await clearDeckAnswers(person, id);
     else {
       const change = { design: patch.design, emphasis: patch.emphasis, slides: patch.slides };
       await saveMadeDeck(person, id, Object.fromEntries(Object.entries(change).filter(([, v]) => v !== undefined)), { confirmReveal });

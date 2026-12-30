@@ -5416,7 +5416,7 @@ Adds a widget, also a Note, story or View Design widget, or changes the one name
 | `metrics` | array of string, at most 200 characters (at most 50) | no |  |
 | `title` | string, at most 200 characters or null | no |  |
 | `design` | string, at most 120 characters | no | With view design: the View Design's name. |
-| `settings` | object | no | Settings without Metric ids; `panels` (a story) names Metrics by slug, `tagSource` (a tag widget) is a Tag name; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. |
+| `settings` | object | no | Settings without Metric ids; `panels` (a story) names Metrics by slug, `tagSource` (a tag widget) is a Tag name; null removes one. View analysis takes `analysis` ({method, slots: lists of slugs, settings}) and needs scope analyses:write too. Rating widgets: `ratingSource` (“all”, no `metrics`), `thenNowScale`, `heatmapPeriod`. what-changed and overdue-board: `metricSource` (“all”, no `metrics`), `changeWindow` (week, month, since), `changeSince` (a day). variance-table: `varianceBack` (0 to 11), `varianceColumns`. |
 | `confirmReveal` | boolean | no | As on POST /dashboards/{id}/widgets. |
 
 **Answer** (200)
@@ -6052,6 +6052,8 @@ One kind of change a call. Adding a Widget or Snapshot also needs `dashboards:re
 | `slides` | array of object (at most 200) | no | Changes by slide id: hidden, headline, answers, form, target, periods. |
 | `add_widget_id` | integer | no |  |
 | `add_snapshot_id` | integer | no |  |
+| `remove_slide_id` | string, at most 40 characters | no | Takes this slide off the deck (not the cover or the last one). The deck's history keeps it. |
+| `clear_answers` | boolean | no | Empties the answers on the slides; the questions stay. The deck's history keeps them. |
 | `confirm_reveal` | boolean | no | Only for a program that also has shares:write, on a deck others see: say yes to showing them numbers they did not see before. |
 
 **Answer** (200)

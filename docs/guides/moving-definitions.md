@@ -8,7 +8,7 @@ The helper compares and writes by fixed rules, so the result does not depend on 
 
 It moves Metrics, Workflows, Dashboards with their Widgets and widget settings, Themes, View Designs, and Dashboard, Widget, Deck and Workflow Templates. A widget's Metrics become the matching Metrics of the live side.
 
-- A story's panels move with the matching Metrics of the live side, and a tag widget's source moves as the Tag's name. A setting that only Ziffr can set (`leftOut` names it) is listed as not moved. A widget whose content is such a setting is not made on the live side.
+- A story's panels move with the matching Metrics of the live side, a tag widget's source moves as the Tag's name, and rating settings and Metric source settings (all the Ratings or Metrics a viewer sees, the window, the period and columns of a Variance table) move with their widget. A setting that only Ziffr can set (`leftOut` names it) is listed as not moved. A widget whose content is such a setting is not made on the live side.
 - The Stack Helper also moves a Theme's logo and background picture. A picture only the live side has stays. The prompt below, run without the Stack Helper, does not move pictures: an assistant does not set them.
 - A Template moves as its file. What the file cannot hold is listed. A Template on the live side is replaced only when it is yours and the replacement takes nothing away (its Theme and Fonts stay). A Template of the same name that is someone else's is left as it is and no second one is added.
 
