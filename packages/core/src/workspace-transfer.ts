@@ -3,6 +3,7 @@
 // person, never a key or assistant. The move itself and every check that must hold together with it are one database transaction
 // (accept_workspace_transfer). The Organisation Admin gains no Workspace Role and sees only the name, the people with their roles and
 // how many Metrics there are. Offering answers the same whether or not the address belongs to anyone.
+import { createHash } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { audit, recordAudit } from "./audit-log";
 import { db } from "./db";
@@ -24,13 +25,16 @@ import { refreshWorkspaceAllowance } from "./workspace-allowance";
 
 /** How long an offer waits for an answer. */
 export const TRANSFER_DAYS = 30;
-/** Most offers one Workspace may make in a day: each may send a mail to an address the Owner typed. */
+/** Most offers one Workspace, and one person, may make in a day: each may send a mail to an address the Owner typed. */
 export const MAX_OFFERS_PER_DAY = 5;
+/** Most offer mails one address gets in a day. Further offers stand, without a mail: the sender is told nothing different. */
+export const MAX_OFFER_MAILS_PER_ADDRESS = 3;
 
 const UUID = /^[0-9a-f-]{36}$/i;
 const NOT_ASKABLE = "Only a Workspace Owner, signed in, can offer it to another Organisation.";
 const NOT_MOVABLE = "This Workspace cannot be moved to another Organisation.";
 const GONE = "That offer is no longer waiting.";
+const HOLDS_PLAN = "This Workspace is the only one that holds its Organisation's running Plan, so it cannot move now. An Owner has to cancel the Plan, or keep another Workspace in that Organisation, first.";
 
 /** What the Owner sees in Workspace settings. */
 export type WorkspaceTransferView = { waiting: { email: string; expiresAt: string } | null };
@@ -90,6 +94,31 @@ async function tellAddressed(email: string, from: string, subject: string, text:
   await tell(email, subject, text(names.join(" or ")));
 }
 
+/** Mails the Admins of the Organisation the Workspace is (or was) in, and with `owners` its Owners, leaving out whoever acted
+ * and anyone already told. */
+async function tellBehind(space: { id: string; organisation_id: string }, except: string, owners: boolean, subject: string, text: string, told: Set<string> = new Set()): Promise<void> {
+  const [admins, members] = await Promise.all([
+    db().from("organisation_admins").select("person_id").eq("organisation_id", space.organisation_id),
+    owners ? db().from("memberships").select("user_id").eq("workspace_id", space.id).eq("role", "owner") : Promise.resolve({ data: [] }),
+  ]);
+  const ids = new Set([...(admins.data ?? []).map((a) => a.person_id as string), ...(members.data ?? []).map((m) => m.user_id as string)]);
+  for (const id of ids) {
+    if (id === except || told.has(id)) continue;
+    await tell((await mailFacts(id)).email, subject, text);
+  }
+}
+
+/** The daily job: an offer nobody answered in time ends and its address goes; the address hash goes a day after the offer.
+ * Returns how many offers ended. */
+export async function expireWorkspaceTransfers(now = new Date()): Promise<number> {
+  const { data, error } = await db().from("workspace_transfers").update({ state: "withdrawn", to_email: null, answered_at: now.toISOString() })
+    .eq("state", "waiting").lte("expires_at", now.toISOString()).select("id");
+  if (error) throw new Error("The old offers could not be ended.");
+  await db().from("workspace_transfers").update({ to_hash: null }).neq("state", "waiting")
+    .lt("created_at", new Date(now.getTime() - 86_400_000).toISOString()).not("to_hash", "is", null).throwOnError();
+  return data?.length ?? 0;
+}
+
 /** The Owner offers the Workspace. The answer is the same whether or not the address is an Organisation Admin's. */
 export async function offerWorkspaceTransfer(actor: Actor, input: { email: string }): Promise<{ expiresAt: string }> {
   const space = await owner(actor, "offer a Workspace to another Organisation");
@@ -98,19 +127,32 @@ export async function offerWorkspaceTransfer(actor: Actor, input: { email: strin
   const now = new Date();
   await db().from("workspace_transfers").update({ state: "withdrawn", to_email: null, answered_at: now.toISOString() })
     .eq("workspace_id", space.id).eq("state", "waiting").lte("expires_at", now.toISOString()).throwOnError();
-  const { count, error: countError } = await db().from("workspace_transfers").select("id", { count: "exact", head: true })
-    .eq("workspace_id", space.id).gt("created_at", new Date(now.getTime() - 86_400_000).toISOString());
-  if (countError || count === null) throw new Error("The offers could not be counted.");
-  if (count >= MAX_OFFERS_PER_DAY) throw new Refused("That is enough offers for one day. Try again tomorrow.");
+  const { data: holds, error: holdsError } = await db().rpc("workspace_holds_paid_plan", { p_workspace: space.id });
+  if (holdsError) throw new Error("The Plan could not be read.");
+  if (holds) throw new Refused(HOLDS_PLAN);
+  const dayAgo = new Date(now.getTime() - 86_400_000).toISOString();
+  for (const [column, value] of [["workspace_id", space.id], ["offered_by", actor.personId]] as const) {
+    const { count, error } = await db().from("workspace_transfers").select("id", { count: "exact", head: true }).eq(column, value).gt("created_at", dayAgo);
+    if (error || count === null) throw new Error("The offers could not be counted.");
+    if (count >= MAX_OFFERS_PER_DAY) throw new Refused("That is enough offers for one day. Try again tomorrow.");
+  }
   const expiresAt = new Date(now.getTime() + TRANSFER_DAYS * 86_400_000).toISOString();
-  const { error } = await db().from("workspace_transfers").insert({ workspace_id: space.id, from_organisation_id: space.organisation_id, offered_by: actor.personId, to_email: email, expires_at: expiresAt });
+  const hash = createHash("sha256").update(email).digest("hex");
+  const { data: made, error } = await db().from("workspace_transfers").insert({ workspace_id: space.id, from_organisation_id: space.organisation_id, offered_by: actor.personId, to_email: email, to_hash: hash, expires_at: expiresAt }).select("id, created_at").single();
   if (error?.code === "23505") throw new Refused("An offer is already waiting. Withdraw it first.");
-  if (error) throw new Error("The offer could not be made.");
+  if (error || !made) throw new Error("The offer could not be made.");
+  // Counted after the insert, up to this offer, so offers made at once from several Workspaces cannot all count themselves first.
+  const { count: toThem, error: toError } = await db().from("workspace_transfers").select("id", { count: "exact", head: true })
+    .eq("to_hash", hash).gt("created_at", dayAgo).lte("created_at", made.created_at as string);
+  const mail = !toError && toThem !== null && toThem <= MAX_OFFER_MAILS_PER_ADDRESS;
+  if (mail) await db().from("workspace_transfers").update({ mailed: true }).eq("id", made.id).throwOnError();
   await audit(actor, { kind: "workspace.move_offered", object: { type: "workspace", id: space.id, name: space.name }, details: { to: email } });
   await writeOrganisationLog({ organisationId: space.organisation_id, kind: "Workspace move offered", actorId: actor.personId, details: { workspaceName: space.name } });
   const who = (await mailFacts(actor.personId)).name;
   const name = mailName(space.name);
-  void tellAddressed(email, space.organisation_id, `${who} offers you the Workspace ${name}`,
+  await tellBehind(space, actor.personId, true, `${who} offers the Workspace ${name} to another Organisation`,
+    `${who} offered to move the Workspace ${name} out of your Organisation into another one. Nothing moves until an Organisation Admin there says yes. If it should not move, an Owner of the Workspace can withdraw the offer in Workspace settings.`);
+  if (mail) void tellAddressed(email, space.organisation_id, `${who} offers you the Workspace ${name}`,
     (org) => `${who} offers to move the Workspace ${name} into ${org}, which you look after on Ziffr. Nothing happens until you say yes. To see who is in it and answer, sign in to Ziffr, open Workspace settings and choose Workspace moves. The offer waits for ${TRANSFER_DAYS} days.`)
     .catch(() => undefined);
   return { expiresAt };
@@ -119,7 +161,7 @@ export async function offerWorkspaceTransfer(actor: Actor, input: { email: strin
 /** The Owner takes the waiting offer back. */
 export async function withdrawWorkspaceTransfer(actor: Actor): Promise<void> {
   const space = await owner(actor, "withdraw an offer of a Workspace");
-  const { data: was } = await db().from("workspace_transfers").select("id, to_email").eq("workspace_id", space.id).eq("state", "waiting").maybeSingle();
+  const { data: was } = await db().from("workspace_transfers").select("id, to_email, mailed").eq("workspace_id", space.id).eq("state", "waiting").maybeSingle();
   if (!was) throw new Refused(GONE);
   const { data: done, error } = await db().from("workspace_transfers").update({ state: "withdrawn", to_email: null, answered_by: actor.personId, answered_at: new Date().toISOString() })
     .eq("id", was.id).eq("state", "waiting").select("id");
@@ -129,7 +171,7 @@ export async function withdrawWorkspaceTransfer(actor: Actor): Promise<void> {
   await writeOrganisationLog({ organisationId: space.organisation_id, kind: "Workspace move withdrawn", actorId: actor.personId, details: { workspaceName: space.name } });
   const who = (await mailFacts(actor.personId)).name;
   const name = mailName(space.name);
-  void tellAddressed(was.to_email as string, space.organisation_id, `The offer of the Workspace ${name} was withdrawn`,
+  if (was.mailed) void tellAddressed(was.to_email as string, space.organisation_id, `The offer of the Workspace ${name} was withdrawn`,
     () => `${who} took back the offer to move the Workspace ${name} into your Organisation. There is nothing for you to do.`)
     .catch(() => undefined);
 }
@@ -226,6 +268,7 @@ const REFUSALS: Record<string, string> = {
   gone: GONE,
   owner_gone: "The person who offered it is no longer an Owner of that Workspace. Ask an Owner to offer it again.",
   not_movable: NOT_MOVABLE,
+  paid_plan: HOLDS_PLAN,
   blocked: "Someone in that Workspace is blocked in your Organisation. Unblock them, or ask the Owner to remove them, then accept again.",
   slack_shared: "Its Slack connection is also used by other Workspaces of its Organisation. An Owner has to disconnect Slack first.",
   slack_taken: "Your Organisation already has Slack connected. An Owner of that Workspace has to disconnect its Slack first.",
@@ -293,6 +336,9 @@ export async function acceptWorkspaceTransfer(actor: { personId: string; organis
   const subject = `The Workspace ${mailName(name)} now belongs to ${org}`;
   const ownerIds = new Set((owners.data ?? []).map((o) => o.user_id as string));
   const adminIds = new Set((admins.data ?? []).map((o) => o.person_id as string));
+  await tellBehind({ id: moved.workspaceId, organisation_id: moved.from }, a.personId, false, `The Workspace ${mailName(name)} has left your Organisation`,
+    `The Workspace ${mailName(name)} now belongs to another Organisation: one of its Owners offered it and it was accepted there. It no longer counts towards yours.`,
+    new Set([...ownerIds, ...adminIds]));
   for (const id of new Set([...ownerIds, ...adminIds])) {
     const facts = await mailFacts(id);
     await tell(facts.email, subject, ownerIds.has(id)

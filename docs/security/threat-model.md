@@ -435,9 +435,11 @@ An Owner offers their Workspace to another Organisation and its Admin accepts. T
 | Threat | Mitigation |
 | --- | --- |
 | **A key, assistant or Admin moves a Workspace** (elevation) | Offer and withdraw need the signed-in Owner; accept and decline the signed-in person at the named address, as an Admin of the accepting Organisation (another Admin of it cannot), checked in core and database. The link changes only inside one service-role function; a direct update is refused by the database. |
-| **An address is tested** (information disclosure) | The offer answers the same for every address, is rate limited, and the mail goes out without the caller waiting. |
+| **An address is tested** (information disclosure) | The offer answers the same for every address and the mail goes out without the caller waiting. Offers are limited per Workspace and per person (5 a day) and offer mails per recipient address (3 a day, silently). A hash of the address is kept about a day for that limit; the address itself only while the offer waits, and the daily job clears it from offers that ran out. |
 | **The Admin learns more than a member of their Organisation may** | Before accepting they see the name, people and roles and a count; after it they gain no role. An offer whose maker is no longer an Owner or is blocked shows nothing. |
 | **A move escapes a block** (elevation) | An offer ends when the Owner is blocked there. Accepting is refused while the Owner or a member is blocked in either Organisation, in words that name neither. |
+| **A Workspace leaves without those responsible knowing** | The old Organisation's Admins and the other Owners get an email when the offer is made (any Owner can withdraw it), and the old Admins again when it moves. Afterwards their request list no longer shows the Workspace's current name. |
+| **A move gets round allowances or billing** (elevation) | Allowances are checked with the Workspace in the target, counting a paying target's Trial Workspaces as ordinary ones. A move that would leave a running plan without a Workspace is refused. An Offer of a Metric locks both Workspaces before reading their Organisations, so it cannot cross a move. |
 | **Chat secrets sealed for the old Organisation** | They are sealed again for the new one as part of the move; a connection shared with other Workspaces blocks it. |
 
 ### Organisation Requests: add people (spec 0114, ticket 2)

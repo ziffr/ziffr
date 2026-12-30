@@ -14,12 +14,18 @@ create table workspace_transfers (
   answered_by text,
   created_at timestamptz not null default now(),
   answered_at timestamptz,
+  -- A hash of the address, kept a day after the offer so mail to one address can be limited, and whether the offer's mail was
+  -- within that limit. Service role only.
+  to_hash text check (to_hash is null or char_length(to_hash) = 64),
+  mailed boolean not null default false,
   expires_at timestamptz not null,
   check ((state = 'waiting') = (to_email is not null))
 );
 create unique index workspace_transfers_one_waiting on workspace_transfers (workspace_id) where state = 'waiting';
 create index on workspace_transfers (to_email) where state = 'waiting';
 create index on workspace_transfers (workspace_id, created_at);
+create index on workspace_transfers (offered_by, created_at);
+create index on workspace_transfers (to_hash, created_at) where to_hash is not null;
 alter table workspace_transfers enable row level security;
 revoke all on table workspace_transfers from public, anon, authenticated;
 
@@ -39,6 +45,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   update workspace_transfers set state = 'withdrawn', answered_at = now(), to_email = null
     where state = 'waiting' and to_email = lower(old.email);
+  update workspace_transfers set to_hash = null where to_hash = encode(sha256(convert_to(lower(old.email), 'UTF8')), 'hex');
   return null;
 end $$;
 revoke execute on function workspace_transfer_address_erased() from public, anon, authenticated;
@@ -82,6 +89,28 @@ begin
   return new;
 end $$;
 
+-- What an Organisation's four allowances are used by, for the check of a move. A paying Organisation's Trial Workspaces become
+-- ordinary ones when its plan is next settled, so they count as that already: done and undone again in a subtransaction.
+create function workspace_transfer_counts(p_org uuid) returns int[]
+language plpgsql volatile security definer set search_path = public as $$
+declare v int[];
+begin
+  begin
+    if organisation_is_paying(p_org) then
+      perform set_config('ziffr.paid_conversion', 'on', true);
+      update workspaces set trial_ends_at = null
+        where organisation_id = p_org and id <> 'd3e00000-0000-4000-8000-000000000001'::uuid and practice_for is null
+          and trial_ends_at is not null and closed_because is null and deleting_at is null;
+    end if;
+    v := array[organisation_workspace_count(p_org), organisation_people_count(p_org),
+      organisation_guest_count(p_org), organisation_pool_count(p_org)];
+    raise sqlstate 'ZF0O9';
+  exception when sqlstate 'ZF0O9' then null;
+  end;
+  return v;
+end $$;
+revoke execute on function workspace_transfer_counts(uuid) from public, anon, authenticated;
+
 -- 3. Accepting, in one transaction: every check and everything bound to the Organisation. A refusal raises ZF0O2 with a short
 -- code as its message, and nothing changes. The chat apps' secrets cannot be sealed here, so the caller passes them sealed for
 -- the new Organisation together with the value each was made from (compare and set).
@@ -97,7 +126,7 @@ declare
   w workspaces;
   v_from uuid;
   v_to organisations;
-  v_workspaces int; v_people int; v_guests int; v_pool int;
+  v_before int[]; v_after int[];
   v_slack text; v_wa text;
   v_holds boolean; v_shared boolean;
   v_auto boolean;
@@ -115,8 +144,10 @@ begin
     perform pg_advisory_xact_lock(hashtext('organisation_block:' || r.o::text));
   end loop;
   perform pg_advisory_xact_lock(hashtext('owners:' || t.workspace_id::text));
+  -- Workspaces before Organisation rows before pool rows, the order everything else takes them in. The target's Trial
+  -- Workspaces are locked too: the allowance count below may touch them.
+  perform 1 from workspaces where id = t.workspace_id or (organisation_id = p_org and trial_ends_at is not null) order by id for update;
   select * into w from workspaces where id = t.workspace_id for update;
-  -- Workspaces before Organisation rows before pool rows, the order everything else takes them in.
   perform 1 from organisations where id in (v_from, p_org) order by id for no key update;
   select * into t from workspace_transfers where id = p_transfer and state = 'waiting' for update;
   if not found or w.organisation_id <> v_from then raise exception 'gone' using errcode = 'ZF0O2'; end if;
@@ -148,6 +179,10 @@ begin
   if exists (select 1 from memberships m where m.workspace_id = w.id and organisation_blocked(p_org, m.user_id)) then
     raise exception 'blocked' using errcode = 'ZF0O2';
   end if;
+  -- A running plan is never left without a Workspace: the way to Plan and billing would go with it.
+  if workspace_holds_paid_plan(w.id) then
+    raise exception 'paid_plan' using errcode = 'ZF0O2';
+  end if;
 
   -- Chat apps. A connection belongs to an Organisation: one this Workspace holds moves with it only when no other Workspace
   -- there uses it and the new Organisation has none; one it only uses stays where it is.
@@ -166,10 +201,7 @@ begin
   end if;
   v_wa := case when v_holds then 'moved' when w.whatsapp_used_at is not null then 'left' end;
 
-  v_workspaces := organisation_workspace_count(p_org);
-  v_people := organisation_people_count(p_org);
-  v_guests := organisation_guest_count(p_org);
-  v_pool := organisation_pool_count(p_org);
+  v_before := workspace_transfer_counts(p_org);
 
   -- The move itself.
   perform set_config('ziffr.workspace_transfer', w.id::text, true);
@@ -180,17 +212,17 @@ begin
   perform set_config('ziffr.workspace_transfer', '', true);
 
   -- The new Organisation's allowances, counted with the Workspace in it: refused when the move takes one over its limit.
-  if organisation_workspace_count(p_org) > v_workspaces and organisation_workspace_count(p_org) > v_to.workspace_allowance then
+  v_after := workspace_transfer_counts(p_org);
+  if v_after[1] > v_before[1] and v_after[1] > v_to.workspace_allowance then
     raise exception 'workspace_allowance' using errcode = 'ZF0O2';
   end if;
-  if organisation_people_count(p_org) > v_people and organisation_people_count(p_org) > v_to.people_allowance then
+  if v_after[2] > v_before[2] and v_after[2] > v_to.people_allowance then
     raise exception 'people_allowance' using errcode = 'ZF0O2';
   end if;
-  if organisation_guest_count(p_org) > v_guests and organisation_guest_count(p_org) > v_to.guest_allowance then
+  if v_after[3] > v_before[3] and v_after[3] > v_to.guest_allowance then
     raise exception 'guest_allowance' using errcode = 'ZF0O2';
   end if;
-  if organisation_pool_count(p_org) > v_pool
-     and organisation_pool_count(p_org) > (select metrics from organisation_pools where organisation_id = p_org) then
+  if v_after[4] > v_before[4] and v_after[4] > (select metrics from organisation_pools where organisation_id = p_org) then
     raise exception 'metric_pool' using errcode = 'ZF0O2';
   end if;
   update organisation_pools set used = organisation_pool_count(organisation_id) where organisation_id in (v_from, p_org);
@@ -242,7 +274,8 @@ begin
   -- "Add without asking" was agreed with the old Organisation's Admins, never with the new one's.
   v_auto := w.org_auto_add;
   if v_auto then
-    update workspaces set org_auto_add = false, org_auto_add_by = null, org_auto_add_audit_due = null where id = w.id;
+    -- An audit line still owed (org_auto_add_audit_due) stays owed.
+    update workspaces set org_auto_add = false, org_auto_add_by = null where id = w.id;
   end if;
 
   update organisations set created_for_workspace_id = null where created_for_workspace_id = w.id;
@@ -273,3 +306,42 @@ grant execute on function accept_workspace_transfer(uuid, uuid, text, text, text
 
 -- A Showcase or Practice Workspace never moves, and an offer sends mail: the database refuses the row too.
 create trigger practice_refuses before insert or update on workspace_transfers for each row execute function practice_refuses();
+
+
+-- 4. An Offer reads both Workspaces' Organisations only once their rows are locked, so it cannot cross a move. Otherwise as it
+-- was (20270609090000_showcase_flag).
+create or replace function offers_check_new() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  v_src_org uuid;
+  v_tgt_org uuid;
+  v_src_show text;
+  v_tgt_show text;
+  v_metric_ws uuid;
+  v_accepts boolean;
+begin
+  if new.source_workspace_id = 'd3e00000-0000-4000-8000-000000000001'::uuid
+    or new.target_workspace_id = 'd3e00000-0000-4000-8000-000000000001'::uuid then
+    raise exception 'The demo takes no part in an Offer' using errcode = 'ZF490';
+  end if;
+  -- Both rows first, in one order: a Workspace being moved to another Organisation is waited for, then read as it is.
+  perform 1 from workspaces where id in (new.source_workspace_id, new.target_workspace_id) order by id for share;
+  select organisation_id, showcase_id into v_src_org, v_src_show from workspaces where id = new.source_workspace_id;
+  select organisation_id, showcase_id into v_tgt_org, v_tgt_show from workspaces where id = new.target_workspace_id;
+  if v_src_org is null or v_src_org is distinct from v_tgt_org then
+    raise exception 'An Offer stays inside one Organisation' using errcode = 'ZF490';
+  end if;
+  if v_src_show is distinct from v_tgt_show then
+    raise exception 'An Offer stays inside one Showcase' using errcode = 'ZF490';
+  end if;
+  select workspace_id into v_metric_ws from metrics where id = new.metric_id;
+  if v_metric_ws is distinct from new.source_workspace_id then
+    raise exception 'The Metric is not the source Workspace''s' using errcode = 'ZF491';
+  end if;
+  select accepts_offers into v_accepts from workspaces where id = new.target_workspace_id for share;
+  if v_accepts is distinct from true then
+    raise exception 'This Workspace does not accept Offers' using errcode = 'ZF490';
+  end if;
+  return new;
+end $$;
+revoke execute on function offers_check_new() from public, anon, authenticated;

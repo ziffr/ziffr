@@ -3,14 +3,15 @@
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
+import { listOwnOrganisationRequests } from "./organisation-requests";
 import { Forbidden, creatorOf } from "./actor";
-import { blockInOrganisationOf, adminSetup } from "./test/organisation-admin-fixtures";
+import { screensOn, blockInOrganisationOf, adminSetup } from "./test/organisation-admin-fixtures";
 import { organisationIdOf, workspace } from "./test/db-fixtures";
 import { organisationLog } from "./organisation-log-screen";
 import { slackOrganisationContext, sealSecret, openSecret } from "./secrets";
 import {
   acceptWorkspaceTransfer, declineWorkspaceTransfer, incomingWorkspaceTransfers, MAX_OFFERS_PER_DAY, offerWorkspaceTransfer,
-  withdrawWorkspaceTransfer, workspaceTransferView,
+  withdrawWorkspaceTransfer, workspaceTransferView, expireWorkspaceTransfers, MAX_OFFER_MAILS_PER_ADDRESS,
 } from "./workspace-transfer";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -175,6 +176,67 @@ describe("answering", () => {
     const row = (await db().from("slack_installations").select("organisation_id, bot_token").eq("workspace_id", s.own.id).single()).data!;
     expect(row.organisation_id).toBe(s.company.organisation);
     expect(openSecret(row.bot_token as string, slackOrganisationContext(s.company.organisation))).toBe("xoxb-test");
+  });
+
+  it("moves it with add without asking on, and switches that off", async () => {
+    const s = await setup();
+    await db().from("workspaces").update({ org_auto_add: true, org_auto_add_by: s.anna }).eq("id", s.own.id).throwOnError();
+    await acceptWorkspaceTransfer(s.admin, (await s.offer()).id);
+    expect(await s.where()).toBe(s.company.organisation);
+    expect((await db().from("workspaces").select("org_auto_add, org_auto_add_audit_due").eq("id", s.own.id).single()).data)
+      .toEqual({ org_auto_add: false, org_auto_add_audit_due: false });
+  });
+
+  it("counts a Trial Workspace against a paying Organisation's allowances", async () => {
+    const s = await setup();
+    await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 5 * 86_400_000).toISOString() }).eq("id", s.own.id).throwOnError();
+    await db().from("organisations").update({ paid_plan: true }).eq("id", s.company.organisation).throwOnError();
+    const seen = await s.offer();
+    // Room for the company's one Workspace only. Set after the allowances are resolved, so asked of the database itself.
+    await db().from("organisations").update({ workspace_allowance: 1 }).eq("id", s.company.organisation).throwOnError();
+    const { error } = await db().rpc("accept_workspace_transfer", { p_transfer: seen.id, p_org: s.company.organisation, p_admin: s.company.owner });
+    expect(error?.message).toBe("workspace_allowance");
+    await db().from("organisations").update({ workspace_allowance: 2 }).eq("id", s.company.organisation).throwOnError();
+    const ok = await db().rpc("accept_workspace_transfer", { p_transfer: seen.id, p_org: s.company.organisation, p_admin: s.company.owner });
+    expect(ok.error).toBeNull();
+    // It stays a trial until the plan is next settled.
+    expect((await db().from("workspaces").select("trial_ends_at").eq("id", s.own.id).single()).data!.trial_ends_at).not.toBeNull();
+  });
+
+  it("does not leave a running plan without a Workspace", async () => {
+    const s = await setup();
+    const seen = await s.offer();
+    await db().from("organisations").update({ implicit: false, paid_plan: true }).eq("id", s.from).throwOnError();
+    await expect(acceptWorkspaceTransfer(s.admin, seen.id)).rejects.toThrow("running Plan");
+    await withdrawWorkspaceTransfer(s.own.actor(s.anna));
+    await expect(offerWorkspaceTransfer(s.own.actor(s.anna), { email: s.boss })).rejects.toThrow("running Plan");
+    expect(await s.where()).toBe(s.from);
+  });
+
+  it("mails one address only so often, and ends an offer nobody answered", async () => {
+    const s = await setup();
+    for (let i = 0; i <= MAX_OFFER_MAILS_PER_ADDRESS; i++) {
+      if (i) await withdrawWorkspaceTransfer(s.own.actor(s.anna));
+      await offerWorkspaceTransfer(s.own.actor(s.anna), { email: s.boss });
+    }
+    const rows = async () => (await db().from("workspace_transfers").select("state, to_email, to_hash, mailed").eq("workspace_id", s.own.id).order("created_at")).data!;
+    expect((await rows()).map((r) => r.mailed)).toEqual([true, true, true, false]);
+    await expireWorkspaceTransfers(new Date(Date.now() + 40 * 86_400_000));
+    expect((await rows()).at(-1)).toMatchObject({ state: "withdrawn", to_email: null, to_hash: null });
+  });
+
+  it("no longer names a moved Workspace in the old Organisation's request list", async () => {
+    const s = await setup();
+    // The old Organisation is one with the screens on, as far as this list goes.
+    await db().from("organisations").update({ implicit: false }).eq("id", s.from).throwOnError();
+    await screensOn(s.from);
+    const request = await db().from("organisation_requests").insert({ organisation_id: s.from, kind: "add", requested_by: s.anna, address_count: 1, role: "member", emails: [] }).select("id").single().throwOnError();
+    await db().from("organisation_request_workspaces").insert({ request_id: request.data!.id, workspace_id: s.own.id }).throwOnError();
+    const names = async () => (await listOwnOrganisationRequests({ personId: s.anna, organisationId: s.from })).requests.map((r) => r.workspaceName);
+    const before = await names();
+    await acceptWorkspaceTransfer(s.admin, (await s.offer()).id);
+    expect(before).not.toEqual(["a Workspace that has left"]);
+    expect(await names()).toEqual(["a Workspace that has left"]);
   });
 
   it("leaves every other change of the Organisation refused", async () => {
