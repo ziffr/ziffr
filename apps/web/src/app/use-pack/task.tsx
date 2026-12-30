@@ -45,7 +45,7 @@ function Screen({ installId, data }: { installId: number; data: PackTaskData }) 
   const invites = useMemo(() => inviteActions(installId), [installId]);
   switch (data.task) {
     case "providers":
-      return <ProvidersTask view={data.view} save={(providers) => choosePackProviders(installId, providers)} inviteHref={afterHref(installId, "invite")} done={PACKS_PAGE} />;
+      return <ProvidersTask view={data.view} save={(providers, listed) => choosePackProviders(installId, providers, listed)} inviteHref={afterHref(installId, "invite")} done={PACKS_PAGE} />;
     case "targets":
       return <NumbersTask view={data.view} style={data.numberStyle} save={(input) => savePackNumbers(installId, input)} done={PACKS_PAGE} />;
     case "approver":

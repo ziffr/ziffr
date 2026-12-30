@@ -4,6 +4,7 @@
 // among the Metrics' Submitters, and the key is made only when the code is claimed, so an unclaimed code leaves no live key.
 // Visibility: an assistant gets ids, statuses and the confirm page's address, never a code, a verifier or a key.
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
+import { unsetLogin } from "./kit-connect-fill";
 import { joinKitWorkflows, kitWorkflowsToJoin } from "./pack-join-workflow";
 import { visibleMetricIds } from "./access";
 import { assertKeysAllowed } from "./access-keys";
@@ -536,7 +537,8 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
     throw new Error("The key could not be saved.");
   }
   return {
-    template: { tool: "n8n", fileName: made.fileName, workflow: made.workflow, startSheet: made.startSheet },
+    // The helper makes the login itself and finds its steps by the name, so here the file carries the name it will have.
+    template: { tool: "n8n", fileName: made.fileName, workflow: made.workflow.replaceAll(JSON.stringify(unsetLogin(made.credential!)), JSON.stringify(made.credential)), startSheet: made.startSheet },
     credential: { name: made.credential!, type: "httpHeaderAuth", header: "Authorization", value: `Bearer ${secret}`, allowedDomain: new URL(siteUrl).host },
     key: { secret, expiresOn },
     feed: made.feed,

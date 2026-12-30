@@ -51,7 +51,7 @@ function summaryRows(steps: StartStep[], plan: StartPlan, answers: Answers, decl
     }
     if (s.step === "providers") rows.push(["Provides the numbers", names(plan.providers) || "Nobody for now"]);
     if (s.step === "numbers") rows.push(["Targets", plan.targets.length ? `${plan.targets.length} entered` : "Add later"]);
-    if (s.step === "source") rows.push(["Numbers from", answers.source === "system" ? "A system or a spreadsheet, typed until it is connected" : "People type them"]);
+    if (s.step === "source") rows.push(["Numbers from", answers.source === "system" ? "A system or a spreadsheet" : "People type them"]);
   }
   rows.push(["Asked", namesWords(plan.asked.map((a) => nameOf(a.person))) || "Nobody for now"]);
   const when = askedWhen(plan, declarations, clock);

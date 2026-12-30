@@ -26,6 +26,7 @@ export function waysOf(installId: number, sets: boolean, card: PackCard | null):
     ...finish,
     ...dashboard,
     ...(card.providers ? [after("providers", "Choose who provides them")] : []),
+    ...(card.typeable ? [after("providers", "Have someone type them for now")] : []),
     ...(card.numbers ? [after("targets", card.numbers)] : []),
     ...(card.approver ? [after("approver", "Change who approves")] : []),
     ...people,

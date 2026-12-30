@@ -77,6 +77,8 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
   const fromSystem = result.metrics.filter((m) => system.has(m.key));
   // Those of them somebody provides: choosing a person opens the ways a person answers.
   const alsoTyped = fromSystem.filter((m) => !result.unasked.some((u) => u.id === m.id));
+  // A number your system sends is not missing a person.
+  const missing = result.source === "system" ? result.unasked.filter((u) => !fromSystem.some((m) => m.id === u.id)) : result.unasked;
   const waits = result.asked.some((a) => !a.from);
   const [board, ...boards] = result.dashboards;
   const [deck, ...decks] = result.decks;
@@ -113,11 +115,11 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
         {waits && <p className={NOTE}>{firstSteps ? "Where nothing asks by itself, you can ask for the number from that metric\u2019s page." : <>Where nothing asks by itself, ask from the Metric&rsquo;s page, or give it a Workflow.</>}</p>}
         {alsoTyped.length > 0 && <p className={NOTE}>{namesWords(alsoTyped.map((m) => m.name))} can come from a system. Because you chose someone to provide {alsoTyped.length === 1 ? "it" : "them"}, {alsoTyped.length === 1 ? "it" : "they"} can be typed in too.</p>}
         {!result.mail && result.asked.length > 0 && <p className={NOTE}>{firstSteps ? "Email is not set up here, so requests are kept in a list in Ziffr (the Outbox) instead of being sent." : "Email is not set up here, so requests wait in the Outbox."}</p>}
-        {result.unasked.length > 0 && (
+        {missing.length > 0 && (
           <section aria-label="Nobody provides these yet" className="space-y-1.5">
             <h2 className="text-sm font-medium text-muted-foreground">Nobody provides these yet</h2>
             <ul className="stock divide-y divide-border rounded-[var(--radius-card)] px-4 text-sm">
-              {result.unasked.map((m) => (
+              {missing.map((m) => (
                 <li key={m.id} className="py-1 break-words"><FullLoadLink href={`/metrics/${m.slug}`} className="inline-flex min-h-11 items-center underline underline-offset-4 sm:min-h-8">{m.name}</FullLoadLink></li>
               ))}
             </ul>
