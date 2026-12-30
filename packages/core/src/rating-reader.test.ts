@@ -42,6 +42,7 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 /** Files that read observations only to store, keep, count, move, delete, ask, remind or show a value as it was recorded: no average,
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
+  "packages/core/src/github-connect.ts", // githubNotice only asks whether any value exists, Not applicable too; calculates nothing
   "packages/core/src/first-steps.ts", // only asks whether a system has sent anything, Not applicable too; calculates nothing
   "packages/core/src/metric-bulk-numbers.ts",
   "packages/core/src/snapshot-status.ts", // only asks whether this period already has a value, Not applicable too; calculates nothing
