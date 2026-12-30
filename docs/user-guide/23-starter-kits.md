@@ -114,6 +114,8 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
 3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
 
+The first numbers take a few minutes, and the dashboard is empty until then. Meanwhile Owners and Admins see a short notice on the dashboards with a link back to this page. It goes away by itself when the numbers arrive, and is not shown while sending is switched off.
+
 You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits). If GitHub shows **404**, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step. The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Numbers that live in a spreadsheet

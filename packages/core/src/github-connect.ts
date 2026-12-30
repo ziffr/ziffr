@@ -341,6 +341,34 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
   return { repository: connection?.repository ?? null, links, stopped: connection?.key_id != null && !lives, ran: !!connection?.last_run_at, arrived: tiles.length > 0, tiles, groups, room };
 }
 
+/** A run signs in within minutes of the file being added; after this long without a value, nothing is promised. */
+const SENDING_FOR = 30 * 60_000;
+
+/** What a Dashboard says while a repository's numbers are not there: "waiting" before any run has signed in,
+ * "sending" just after one, "late" when nothing came of it. */
+export type GithubNotice = { repository: string; stage: "waiting" | "sending" | "late" };
+
+/** The notice for the Dashboards of the actor's Workspace, or null: no connection, sending switched off, set-up not
+ * finished, or numbers have arrived. Visibility: the repository's name goes to Owners and Admins only, who alone may
+ * open the connect page; nobody else, and no key, costs a read. A Workspace without a connection costs one. Only
+ * whether any value exists is read, never a value. */
+export async function githubNotice(actor: Actor, now = Date.now()): Promise<GithubNotice | null> {
+  if (actor.key || actor.viaKey || (actor.role !== "owner" && actor.role !== "admin")) return null;
+  const connection = await connectionOf(actor.workspaceId);
+  if (!connection?.feed_id || !connection.audience || connection.key_id === null) return null;
+  const { data: asked, error } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", connection.feed_id).is("stands_in_for", null);
+  if (error) throw new Error("The Feed's Metrics could not be read.");
+  if (!asked?.length) return null;
+  const [{ data: value, error: unread }, lives] = await Promise.all([
+    db().from("observations").select("id").eq("workspace_id", actor.workspaceId).in("metric_id", asked.map((t) => t.metric_id)).limit(1),
+    keyLives(actor.workspaceId, connection.key_id),
+  ]);
+  if (unread) throw new Error("The values could not be read.");
+  if (value?.length || !lives) return null;
+  const ran = connection.last_run_at ? Date.parse(connection.last_run_at) : null;
+  return { repository: connection.repository, stage: ran === null ? "waiting" : now - ran < SENDING_FOR ? "sending" : "late" };
+}
+
 /** A Dashboard Template with only the Slots whose entry was made, and the widgets that still have one. Null when no
  * widget is left. */
 export function onlyMade(t: { slots: Slot[]; body: DashboardTemplateBody }, made: ReadonlyMap<string, number>): { slots: Slot[]; body: DashboardTemplateBody; fills: number[][] } | null {

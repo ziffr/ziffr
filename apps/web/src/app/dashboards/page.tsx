@@ -7,7 +7,8 @@ import { Home, LayoutDashboard, Images } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { getNumberStyle, getProfileMap } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
-import { chosenHomeIdOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
+import { chosenHomeIdOnce, githubNoticeOnce, pinnedDashboardsOnce, switchableDashboardsOnce } from "@/lib/request-reads";
+import { GithubNumbersNotice } from "@/components/github-numbers-notice";
 import { isDemo } from "@/lib/auth";
 import { PinButton } from "@/components/pinned-dashboards";
 import { can } from "@ziffr/core/actor";
@@ -31,7 +32,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
   const home = open.find((d) => d.id === chosen) ?? null;
   if (home && !all) redirect(`/dashboards/${home.id}`);
   // One extra read for every card's wireframe and widget count, only for the dashboards listed (the ones the person may open).
-  const [people, choices, numberStyle, demo, pinnedList, layouts] = await Promise.all([getProfileMap(), dashboardTemplateChoices(actor), getNumberStyle(), isDemo(), pinnedDashboardsOnce(actor), dashboardLayouts(actor, dashboards.map((d) => d.id), dashboards)]);
+  const [people, choices, numberStyle, demo, pinnedList, layouts, github] = await Promise.all([getProfileMap(), dashboardTemplateChoices(actor), getNumberStyle(), isDemo(), pinnedDashboardsOnce(actor), dashboardLayouts(actor, dashboards.map((d) => d.id), dashboards), githubNoticeOnce(actor)]);
   const pinned = new Set(pinnedList.map((d) => d.id));
   const mine = open.filter((d) => d.role === "owner");
   const shared = open.filter((d) => d.role !== "owner");
@@ -64,6 +65,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
           <NewDashboardButton templates={choices.templates} metrics={choices.metrics} tags={choices.tags} numberStyle={numberStyle} />
         )}
       </PageHeader>
+      {github && <GithubNumbersNotice notice={github} />}
       {!open.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <LayoutDashboard aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />

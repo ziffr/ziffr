@@ -4,10 +4,10 @@ import { afterEach, beforeAll, afterAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { createWorkspace } from "./page-data";
-import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink, githubUseBranch } from "./github-connect";
+import { connectRepository, githubConnectState, githubLinks, onlyMade, parseRepository, prepareGithub, setUpGithubNumbers, GITHUB_PRESELECTED, githubAddLink, githubUseBranch, githubNotice } from "./github-connect";
 import { workspace } from "./test/db-fixtures";
 import { actorForSecret } from "./access-keys";
-import { revokeFeedKey } from "./feeds";
+import { revokeFeedKey, submitFeedObservations } from "./feeds";
 import { actorForGithubPass, githubPass, GithubPassLimited, githubWorkflowPath } from "./github-connect-token";
 import { resetGithubKeysCache } from "./showcase-oidc-keys";
 import { claims, fakeJwks, makeKey, sign } from "./test/oidc-fixtures";
@@ -128,6 +128,29 @@ describe("a repository signing in with GitHub's token", () => {
     // Half an hour later it is over.
     expect(await actorForGithubPass(got!.pass, now + 31 * 60_000)).toBeNull();
     expect(await actorForGithubPass("zgh_" + "a".repeat(43))).toBeNull();
+  });
+
+  it("tells only Owners and Admins that numbers are on their way, until a value arrives or sending stops", async () => {
+    const c = await connected();
+    expect(await githubNotice(c.actor)).toEqual({ repository: c.name, stage: "waiting" });
+    expect(await githubNotice({ ...c.actor, role: "member" })).toBeNull();
+    expect(await githubNotice({ ...c.actor, role: "guest" })).toBeNull();
+    const got = await githubPass(sign(signing, c.good()), deps());
+    expect(await githubNotice(c.actor)).toEqual({ repository: c.name, stage: "sending" });
+    expect(await githubNotice(c.actor, Date.now() + 31 * 60_000)).toEqual({ repository: c.name, stage: "late" });
+    // Another Workspace hears nothing of this one.
+    expect(await githubNotice((await owner()).actor)).toBeNull();
+    const { data: one } = await db().from("metrics").select("slug").eq("workspace_id", c.actor.workspaceId).limit(1).single();
+    const feed = await actorForSecret(got!.pass);
+    const [sent] = await submitFeedObservations(feed as Parameters<typeof submitFeedObservations>[0], [{ metric: one!.slug as string, value: 3 }]);
+    expect(sent.status).toBe("recorded");
+    expect(await githubNotice(c.actor)).toBeNull();
+  });
+
+  it("says nothing of numbers once the key is revoked", async () => {
+    const c = await connected();
+    await revokeFeedKey(c.actor, Number(c.keyId));
+    expect(await githubNotice(c.actor)).toBeNull();
   });
 
   it("is refused for a wrong audience, repository, issuer, time, signature, algorithm or repository id", async () => {
