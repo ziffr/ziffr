@@ -5,7 +5,7 @@ import { flowReport } from "@ziffr/pack";
 import { flowProblem } from "@ziffr/pack/kit-check";
 import { refusedIn } from "@ziffr/pack/kit-secrets";
 import { startHereText } from "./feed-template-download";
-import { cleanFlow, ownValues, withValues } from "./kit-flow-clean";
+import { cleanFlow, keptFileName, ownValues, withValues } from "./kit-flow-clean";
 import { n8nFeedWorkflow } from "./n8n-workflow";
 import { sheetStartHere } from "./sheet-connect-file";
 
@@ -256,5 +256,29 @@ describe("the installer’s sign-in goes to their own Ziffr only", () => {
     ["a Settings step in raw mode", [settings("n8n-nodes-base.set", { mode: "raw", jsonOutput: "{}" }), viaSettings]],
   ])("does not offer it with %s", (_, nodes) => {
     expect(clean(...nodes)).not.toContain("genericCredentialType");
+  });
+});
+
+describe("the name and tags Ziffr gave a download", () => {
+  it("renames a file n8n named after the flow, so the file name carries neither either", () => {
+    const raw = JSON.stringify({ name: "Weekly sales · Secret margin · Acme", id: "w1", nodes: [], connections: {} });
+    const cleaned = cleanFlow(raw, { workspace: "Acme" }).text;
+    expect(keptFileName(raw, cleaned)).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
+    const long = JSON.stringify({ name: "x".repeat(128) });
+    expect(keptFileName(long, long).length).toBeLessThanOrEqual(85);
+    expect(keptFileName("{}", "{}")).toMatch(/^automation-[0-9a-f]{6}\.json$/);
+  });
+
+  // The note Connect n8n adds can be deleted, so nothing here has one.
+  it("lists a name it cannot tell apart among what the creator must confirm", () => {
+    const { text } = cleanFlow(JSON.stringify({ name: "Weekly sales · Secret margin · Other place", nodes: [], connections: {} }), { workspace: "Acme" });
+    expect(ownValues([{ file: "a.json", text }]).map((v) => v.value)).toContain("Weekly sales · Secret margin · Other place");
+  });
+
+  it("are cut off again, so no Metric or Workspace name is published", () => {
+    const flow = { name: "Google Sheets to Ziffr (values) · Secret margin +1 more · Acme", tags: [{ name: "Ziffr" }, { name: "Acme" }, { name: "Feed" }], nodes: [], connections: {} };
+    const { text } = cleanFlow(JSON.stringify(flow), { workspace: "Acme" });
+    expect((JSON.parse(text) as { name: string }).name).toBe("Google Sheets to Ziffr (values)");
+    expect(text).not.toMatch(/Acme|Secret margin|"tags"/);
   });
 });

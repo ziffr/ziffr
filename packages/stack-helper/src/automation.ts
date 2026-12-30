@@ -1,5 +1,6 @@
 // The pure rules of moving an automation (spec 0142, ticket #3812; GLOSSARY: Automation): what an export holds, what an
 // overwrite keeps of the live one, what counts as changed by hand, what differs, and where a node sends its data.
+import { withoutFlowSuffix } from "../../pack/src/flow-name.js";
 import { createHash } from "node:crypto";
 import { PAIR_VALUE, redact, REMOVED, shownValue } from "./redact.js";
 
@@ -217,10 +218,13 @@ function withoutOwnZiffr(flow: Workflow, ziffrUrls: (string | undefined)[], toFi
   return { ...(clean({ ...flow, nodes: [] }) as Workflow), nodes };
 }
 
+/** What the person is asked about a name that still has Ziffr's separator. */
+export const nameQuestion = (name: string, before: string) => `The name of the workflow, “${name}”, may hold the name of a Metric or Workspace. Change it in the file if it does, before ${before}.`;
+
 /** An exported automation as a flow of a Starter Kit, for other people's stacks: no credential, not even its name, no
  * Settings text, nothing picked in the builder's accounts, no web address of its own. It does not replace the kit check,
  * which also refuses what this cannot recognise, nor reading the file: other written text stays. */
-export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = []): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[] } {
+export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = []): { flow: Workflow; toFill: { node: string; field: string }[]; logins: { node: string; type: string }[]; confirm: string[] } {
   const toFill: { node: string; field: string }[] = [];
   const logins: { node: string; type: string }[] = [];
   const names = new Set(exported.nodes.map((n) => n.name));
@@ -238,8 +242,11 @@ export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = 
     return node;
   });
   const settings = omit(pick(exported.settings ?? {}, SETTINGS_KEYS), STACK_SETTINGS);
-  const flow = withoutOwnZiffr({ name: exported.name, nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
-  return { flow, toFill, logins };
+  const flow = withoutOwnZiffr({ name: withoutFlowSuffix(exported.name, { nodes: exported.nodes }), nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
+  // A name that is not one of Ziffr's and still has its separator may hold a Metric or Workspace name (the note that
+  // tells a connected flow apart can be deleted), so the builder is asked about it.
+  const confirm = flow.name.includes(" · ") ? [nameQuestion(flow.name, "you publish")] : [];
+  return { flow, toFill, logins, confirm };
 }
 
 /** Which live node a node of the file is: the same id and type, else the same name and type. Each live node once. */

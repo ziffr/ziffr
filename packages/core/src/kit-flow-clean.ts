@@ -2,6 +2,8 @@
 // pinned data, the Feed Key, other secrets and the author's Ziffr address are taken out, and every removal is told in
 // words that never repeat what was removed. Also lists everything the author wrote into the flow, so none ships unnoticed.
 // Security: untrusted input, bounded by the caller. This only tidies; flowProblem stays the gate that refuses what is left.
+import { createHash } from "node:crypto";
+import { withoutFlowSuffix } from "@ziffr/pack/flow-name";
 import { refusedIn } from "@ziffr/pack/kit-secrets";
 import { startHereText } from "./feed-template-download";
 import { N8N_NOTE_KEY } from "./n8n-workflow";
@@ -33,9 +35,40 @@ const HARMLESS = /^(?:accept|accept-encoding|accept-language|content-type|limit|
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 
+const read = (text: string): { name?: unknown; id?: unknown } => {
+  try {
+    return (JSON.parse(text) as { name?: unknown; id?: unknown } | null) ?? {};
+  } catch {
+    return {};
+  }
+};
+// Short enough for the kit check's file name, with the mark behind it.
+const fileBase = (cleaned: string) => String(read(cleaned).name ?? "").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 70).replace(/-+$/, "") || "automation";
+const hashMark = (of: string) => createHash("sha256").update(of).digest("hex").slice(0, 6);
+
+/** The short mark at the end of a kept file's name, the same for the same flow whatever it is called; "" for none. */
+export const keptMark = (file: string): string => /-([0-9a-f]{6})(?:-\d+)?\.json$/.exec(file)?.[1] ?? "";
+
+/** The file name an uploaded export is kept under: always after the cleaned flow, never the sent file's own name, which
+ * n8n takes from the flow and so may name a Metric or Workspace. The short mark of the flow's id (else of the cleaned
+ * text) keeps two downloads of one template apart and lets the same one sent again replace itself. */
+export function keptFileName(raw: string, cleaned: string): string {
+  return `${fileBase(cleaned)}-${hashMark(String(read(raw).id ?? cleaned))}.json`;
+}
+
+/** The file name of a kept flow whose workflow name was changed: after the new name by the same rules, the old file's
+ * mark staying, so the old name does not travel on. Counted up past a name in `taken`. */
+export function renamedFileName(file: string, before: string, after: string, taken: ReadonlySet<string>): string {
+  if (read(before).name === read(after).name) return file;
+  const stem = `${fileBase(after)}-${keptMark(file) || hashMark(after)}`;
+  let next = `${stem}.json`;
+  for (let n = 2; taken.has(next); n++) next = `${stem}-${n}.json`;
+  return next;
+}
+
 /** One raw export, cleaned: the text and what was removed. A text that is not a flow comes back as it is, for the
  * check to say why it is refused. */
-export function cleanFlow(text: string): { text: string; removed: string[] } {
+export function cleanFlow(text: string, { workspace }: { workspace?: string } = {}): { text: string; removed: string[] } {
   let flow: unknown;
   try {
     flow = JSON.parse(text);
@@ -53,7 +86,12 @@ export function cleanFlow(text: string): { text: string; removed: string[] } {
   try {
     for (const [key, words] of [["pinData", "Pinned test data"], ["staticData", "Data n8n saved while the flow ran"], ["meta", "Details of your n8n"], ["id", "The flow’s id in your n8n"], ["versionId", "The flow’s version id"], ["shared", "Who the flow is shared with"], ["tags", "Your n8n tags"]] as const) drop(flow, key, words);
     if (isObj(flow.settings)) for (const key of ["errorWorkflow", "callerIds"]) drop(flow.settings, key, "Links to other flows in your n8n");
-    if (typeof flow.name === "string") flow.name = cleanText(flow.name, "the name of the flow", "the flow", removed);
+    if (typeof flow.name === "string") {
+      // What Ziffr put behind the name at the download names a Metric and a Workspace: never published.
+      const base = withoutFlowSuffix(flow.name, { nodes: flow.nodes, workspace });
+      if (base !== flow.name) removed.add("The Metric and Workspace names Ziffr put into the name of the flow");
+      flow.name = cleanText(base, "the name of the flow", "the flow", removed);
+    }
     if (isObj(flow.settings)) drop(flow.settings, "timezone", "Your time zone");
     const renamed = renameNodes(flow.nodes, removed);
     const keyed: Obj[] = [];
