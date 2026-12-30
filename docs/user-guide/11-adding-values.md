@@ -354,7 +354,7 @@ What **Accept** does depends on the Metric's In-period Aggregation:
 
 The total is shown to the Metric Owner only, not in the Thread or any message, because the sender may not be allowed to see it. So the sender is never asked to approve or check the new total. Where they are the only Approver, the Metric Owner is asked. If the In-period Aggregation changed since the value was sent, it cannot be accepted: **Decline** it and propose a new figure in the Thread.
 
-Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all. The earlier value stays struck through, the corrected one goes through the Workflow again, and a Locked period opens unless the Workflow's Publish step locks it again. See [Workflows and approvals](13-workflows.md#locks).
+Anyone answering a question or task about a value can also propose a Correction in its Thread. It takes effect only when the Metric Owner accepts it, and replaces the value, also on a Metric that adds up or keeps all. With **Average**, **Min** or **Max**, the corrected figure then [counts as one value](10-metrics.md#two-different-questions). The earlier value stays struck through, the corrected one goes through the Workflow again, and a Locked period opens unless the Workflow's Publish step locks it again. See [Workflows and approvals](13-workflows.md#locks).
 
 Two exceptions:
 
