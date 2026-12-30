@@ -1,5 +1,5 @@
 // /api/v1/workspaces (spec 0134, ticket #3604; GLOSSARY: Workspace, Access Key). POST: a program's key makes a Workspace its creator
-// owns, with a required Idempotency-Key and the limits an assistant has. The key does not reach the new Workspace.
+// owns, with a required Idempotency-Key and the rules an assistant has. The key does not reach the new Workspace.
 import { Forbidden, Refused } from "@ziffr/core/actor";
 import { once, type StoredAnswer } from "@ziffr/core/api-submissions";
 import { createWorkspaceByProgram } from "@ziffr/core/assistant-workspace";

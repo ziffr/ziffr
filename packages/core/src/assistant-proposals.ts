@@ -66,7 +66,7 @@ export type AssistantProposalHandler<A = unknown, R = unknown> = {
 export type TakenBack = { words: string; stays?: string; /** `stays` is someone who joined, to be removed under Members and Groups. */ joined?: boolean; /** Something stays that only the person removes: the words are repeated by "This was not me". */ kept?: boolean };
 
 /** The most one person's confirms may do in 24 hours, over all connections (spec 0134, section 9). */
-export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5, workspaces: 1 } as const;
+export const ASSISTANT_LIMITS = { invitations: 5, shares: 20, figures: 20, outside_figures: 5, new_addresses: 5 } as const;
 /** A kind of change counted against a day's limit. */
 export type AssistantLimit = keyof typeof ASSISTANT_LIMITS;
 
