@@ -9,12 +9,12 @@ import { DEMO_WORKSPACE_ID as demo } from "./team";
 const SECTIONS: Record<string, string[]> = {
   "Goals": ["Where we stand", "Needs attention", "Over time", "Each Goal"],
   "Monthly overview": ["This month", "Detail"],
-  "Finance monthly": ["Result", "Cash and costs"],
-  "Sales monthly": ["Closed", "Coming"],
-  "Weekly forecast meeting": ["Will we make the quarter?", "What could close it", "How the forecast moved"],
-  "Operations weekly": ["Delivering", "Production"],
-  "Support weekly": ["Right now", "Trend"],
-  "People monthly": ["Team", "Keeping people"],
+  "Finance monthly": ["This month", "Over the months", "Against target"],
+  "Sales monthly": ["This month", "Over the months"],
+  "Weekly forecast meeting": ["This quarter", "Week by week", "Coverage and commit"],
+  "Operations weekly": ["This week", "Shipping", "Production"],
+  "Support weekly": ["Right now", "Over the weeks", "Tickets in and out"],
+  "People monthly": ["This month", "Team over time"],
 };
 
 type Row = { id: number; dashboard_id: number; template: string; title: string | null; settings: { sectionFolded?: boolean }; x: number; y: number; w: number; h: number };
@@ -41,7 +41,7 @@ describe("the demo's Sections", () => {
       expect(groups.map((g) => g.bar?.title), name).toEqual(titles);
       for (const g of groups) expect(g.cards.length, `${name}: ${g.bar?.title}`).toBeGreaterThan(0);
       for (const a of own) for (const b of own) if (a.id < b.id) expect(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h, `${name} ${a.id} ${b.id}`).toBe(false);
-      expect(groups.filter((g) => g.bar?.settings.sectionFolded).map((g) => g.bar!.title)).toEqual(name === "Goals" ? ["Each Goal"] : name === "Weekly forecast meeting" ? ["How the forecast moved"] : []);
+      expect(groups.filter((g) => g.bar?.settings.sectionFolded).map((g) => g.bar!.title)).toEqual(name === "Goals" ? ["Each Goal"] : []);
     }
   });
 

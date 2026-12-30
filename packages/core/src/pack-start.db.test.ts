@@ -3,6 +3,7 @@
 // in an ordinary Workspace and in a trial where it fits; nobody invited and nothing sent; a second press and a press
 // after a stop making nothing twice; who is refused; and no role for a Contact.
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
@@ -14,6 +15,7 @@ import { bundledPacks, installIncludedPack } from "./included-packs";
 import { addSubmitters } from "./metrics";
 import { checkStart, startDrawing, startOptions, startPackStep, type PackStartRef, type PackStartResult } from "./pack-start";
 import { defaultChoices, startSelection, startSteps, type StartChoices, type StartPerson } from "./pack-start-steps";
+import { installPackFile } from "./packs";
 import { periodStart } from "./periods";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { workspace } from "./test/db-fixtures";
@@ -246,7 +248,7 @@ describe("people", () => {
     const t = await space();
     const result = await setUp(t.by, { included: "ziffr/workspace-usage" }, { providers: [{ who: "me" }], source: "typed", ...confirmed });
     const flows = await rows("workflows", t.id, "name");
-    expect(flows).toEqual([{ name: "Ask every day" }]);
+    expect(flows).toEqual([{ name: "Weekly snapshot" }, { name: "Ask every day" }]);
     expect(result.asked[0].from).not.toBeNull();
     await nothingSent(t.id);
   });
@@ -290,12 +292,17 @@ describe("the check screen and the preview", () => {
     expect(forecastDrawing.sample.metrics.find((m) => m.key === "commit")).toMatchObject({ repeat: "Salesperson", total: null });
     const board = { included: "ziffr/board-meeting" };
     const fromFile = await startDrawing(t.by, board);
-    expect(fromFile.dashboard).toBeNull();
-    expect(fromFile.deck!.slides.length).toBeGreaterThan(0);
-    expect(fromFile.deck!.slides.length).toBeLessThanOrEqual(3);
     expect(await count("pack_installs", t.id)).toBe(0);
     const install = await installIncludedPack(t.by, board.included, { assistantTexts: true });
     expect(await startDrawing(t.by, { install })).toEqual(fromFile);
+    // Every Pack Ziffr ships has a dashboard: the board's own, with its dashboards taken out, draws its slides.
+    const file = JSON.parse(readFileSync(new URL("../../../packs/board-meeting.pack.json", import.meta.url), "utf8"));
+    delete file.contents.dashboards;
+    const other = await space();
+    const slides = await startDrawing(other.by, { install: await installPackFile(other.by, JSON.stringify(file), { unsigned: true, assistantTexts: true }) });
+    expect(slides.dashboard).toBeNull();
+    expect(slides.deck!.slides.length).toBeGreaterThan(0);
+    expect(slides.deck!.slides.length).toBeLessThanOrEqual(3);
     const member = await t.person("member");
     await expect(startDrawing(t.actor(member, "member"), board)).rejects.toBeInstanceOf(Forbidden);
     await expect(checkStart(t.actor(member, "member"), board, { providers: [] })).rejects.toBeInstanceOf(Forbidden);

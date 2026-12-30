@@ -243,7 +243,7 @@ describe("choosing who provides the numbers", () => {
     const t = await space();
     const result = await setUp(t.by, { included: "ziffr/workspace-usage" }, { providers: [], source: "system", ...confirmed });
     await setPackProviders(t.by, result.pack.installId, [{ who: "me" }], await waiting(t.by, result.pack.installId));
-    expect((await flows(t.id)).map((f) => f.name)).toEqual(["Ask every day"]);
+    expect((await flows(t.id)).map((f) => f.name)).toEqual(["Weekly snapshot", "Ask every day"]);
     expect((await rows("metrics", t.id, "workflow_id, formula")).filter((m) => !m.formula && m.workflow_id === null)).toEqual([]);
     expect(await sent(t.id)).toEqual(NOTHING);
   });

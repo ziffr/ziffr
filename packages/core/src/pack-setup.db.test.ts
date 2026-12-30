@@ -143,7 +143,7 @@ describe("templates a Pack names (spec 0043)", () => {
     expect((await db().from("feeds").select("person_id", { count: "exact", head: true }).eq("workspace_id", w.id)).count).toBe(0);
   });
   it("offers nothing for a Pack that names none", async () => {
-    const { w, sara, install } = await withPack("online-shop");
+    const { w, sara, install } = await withPack("github-repository");
     expect((await packSetupOptions(w.actor(sara), install)).suggestedFeeds).toEqual([]);
   });
 });

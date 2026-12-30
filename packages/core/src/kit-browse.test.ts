@@ -65,7 +65,7 @@ describe("Ziffr's own kits", () => {
 
   it("reads Works With from the file's Automation Templates", () => {
     const checked = checkPack(readFileSync(repoFile("packs/subscription-billing.pack.json"), "utf8"));
-    expect(checked.ok && packWorksWith(checked.pack)).toEqual(["Zuora"]);
+    expect(checked.ok && packWorksWith(checked.pack)).toEqual(["Stripe", "Zuora"]);
   });
 });
 

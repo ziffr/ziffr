@@ -472,7 +472,10 @@ describe("what an install keeps of Positions and Repeats", () => {
   });
 
   it("keeps nothing for a Pack without them", () => {
-    const res = checkPack(readFileSync(repoFile("packs/sales.pack.json"), "utf8"));
+    // Without the targets it asks about, which the install also keeps as places.
+    const file = JSON.parse(readFileSync(repoFile("packs/sales.pack.json"), "utf8"));
+    for (const m of file.contents.metrics) delete m.ask;
+    const res = checkPack(JSON.stringify(file));
     expect(res.ok && "places" in installManifest(res.pack)).toBe(false);
   });
 

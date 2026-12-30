@@ -35,7 +35,7 @@ export type StartDashboard = { key: string; name: string; per?: string; viewers?
 export type StartDeck = { key: string; name: string; slots: StartSlot[]; /** Ziffr makes its deck from Slide Types (spec 0069). */ made?: boolean };
 /** A Workflow Template of the Pack: how many Approvers it asks for, the Positions that approve, in order, and the other
  * places Positions take in its steps. */
-export type StartWorkflow = { key: string; name: string; per?: string; approvers: number; approveBy?: string[]; /** It sends a Snapshot, so daily numbers do not follow it. */ sendsSnapshot?: boolean; uses?: { position: string; place: Place }[] };
+export type StartWorkflow = { key: string; name: string; per?: string; approvers: number; approveBy?: string[]; /** It sends a Snapshot, so daily numbers do not follow it. */ sendsSnapshot?: boolean; /** It only sends and publishes, so no rhythm of asking follows from it. */ asksNothing?: boolean; uses?: { position: string; place: Place }[] };
 
 /** What the guided set-up reads of a Pack. Everything a Pack may add for its set-up is optional. */
 export type StartDeclarations = {
@@ -206,8 +206,9 @@ export function startSteps(d: StartDeclarations, room: StartRoom): StartStep[] {
   };
   const used = (d.positions ?? []).filter((p) => places.has(p.key));
   // The heading follows the rhythm of the first Workflow Template: the one period of the numbers it asks for. One that
-  // asks for several periods, such as a quarter close with monthly numbers, has no "Every …" that would be true.
-  const first = (d.workflows ?? [])[0];
+  // asks for several periods, such as a quarter close with monthly numbers, has no "Every …" that would be true. One
+  // that only sends a Snapshot asks for none, so it sets no rhythm.
+  const first = (d.workflows ?? []).find((w) => !w.asksNothing);
   const periods = new Set(first ? d.metrics.filter((m) => m.takesValues && (first.per === undefined || m.per === first.per)).map((m) => m.period) : []);
   const [rhythm] = periods.size === 1 ? periods : [];
   const setsUp = Boolean((d.dashboards?.length ?? 0) + (d.decks?.length ?? 0) + (d.workflows?.length ?? 0));
