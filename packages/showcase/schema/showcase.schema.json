@@ -1032,6 +1032,7 @@
                         "cancelled-subscriptions",
                         "cash",
                         "churned-mrr",
+                        "ci-checkouts",
                         "closed-quarter",
                         "code-languages",
                         "cogs",

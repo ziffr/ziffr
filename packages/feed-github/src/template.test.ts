@@ -13,7 +13,7 @@ describe("the workflow file", () => {
     const doc = parse(text);
     expect(Object.keys(doc.on).sort()).toEqual(["push", "release", "schedule", "workflow_dispatch"]);
     expect(doc.on.workflow_dispatch.inputs.backfill).toBeTruthy();
-    expect(doc.permissions).toEqual({ contents: "read" });
+    expect(doc.permissions).toEqual({ contents: "read", actions: "read" });
   });
 
   it("fits a Pack copy block (1,900 characters)", () => {

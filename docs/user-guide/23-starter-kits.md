@@ -110,7 +110,7 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
 3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
 
-You copy no key and no password. **Choose other numbers** adds more. The details are in the [GitHub Feed guide](../guides/github-feed.md).
+You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits) and **CI checkouts** (how often your own workflows checked the repository out). The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Numbers that live in a spreadsheet
 

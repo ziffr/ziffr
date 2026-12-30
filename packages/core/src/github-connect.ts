@@ -32,7 +32,7 @@ import { numberStyleOf } from "./workspace-settings";
 export const GITHUB_KIT = "ziffr/github-repository";
 
 /** The sender the workflow file runs: a published version that sends every number the page offers. */
-export const GITHUB_FEED_VERSION = "0.58.0";
+export const GITHUB_FEED_VERSION = "0.60.0";
 
 /** Where the workflow file goes in the repository. */
 export const GITHUB_WORKFLOW_PATH = ".github/workflows/ziffr-github-feed.yml";
@@ -43,19 +43,19 @@ export const GITHUB_PRESELECTED = ["stars", "forks", "downloads", "commits", "ac
 /** The groups of the tick-list, in order, by catalog key. */
 export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Interest", keys: ["stars", "forks", "downloads", "watchers", "releases-published"] },
-  { title: "Code", keys: ["commits", "active-contributors", "lines-added", "lines-removed", "code-languages", "community-health"] },
+  { title: "Code", keys: ["commits", "active-contributors", "lines-added", "lines-removed", "code-languages", "community-health", "public-copies"] },
   { title: "Issues", keys: ["issues-open", "issues-closed", "issues-opened", "issues-first-answer-hours", "issues-close-hours"] },
   { title: "Pull requests", keys: ["prs-merged", "prs-merge-hours", "prs-opened", "prs-open", "prs-first-review-hours"] },
-  { title: "Builds", keys: ["failed-run-share", "workflow-runs", "workflow-median-minutes", "deployments"] },
+  { title: "Builds", keys: ["failed-run-share", "workflow-runs", "workflow-median-minutes", "deployments", "ci-checkouts"] },
 ];
 
 /** What the tick-list calls each number: shorter than the Metric's name, which says GitHub everywhere else. */
 const LABELS: Record<string, string> = {
   stars: "Stars", forks: "Forks", downloads: "Downloads", watchers: "Watchers", "releases-published": "Releases published",
-  commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health",
+  commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health", "public-copies": "Public copies",
   "issues-open": "Issues open", "issues-closed": "Issues closed", "issues-opened": "Issues opened", "issues-first-answer-hours": "Hours to first answer", "issues-close-hours": "Hours to close",
   "prs-merged": "Pull requests merged", "prs-merge-hours": "Hours to merge", "prs-opened": "Pull requests opened", "prs-open": "Pull requests open", "prs-first-review-hours": "Hours to first review",
-  "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments",
+  "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments", "ci-checkouts": "CI checkouts",
 };
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;
