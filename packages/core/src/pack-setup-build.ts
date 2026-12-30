@@ -15,6 +15,7 @@ import { metricChoices } from "./dashboard-templates";
 import { fromWorkflowTemplate } from "./team-templates";
 import { peopleIn } from "./submissions";
 import { getMetrics } from "./workspace-data";
+import { metricSlug } from "./metric-slug";
 import { itemHash } from "./packs";
 import { stoppedWays } from "./prompt-reach";
 import { PLAIN, textPasses } from "./file-text";
@@ -86,8 +87,8 @@ const MAX_APPROVERS = 3;
 const MAX_PROVIDERS = START_PROVIDERS_MAX + 1;
 /** The ways a person sends a value, which the guided set-up opens for a number it asks people for. */
 export const OPENED_SOURCES = ["web_form", "mail", "slack", "teams", "telegram"] as const;
-/** The longest slug a Metric can get: a name of 120 characters, and a suffix when the slug is taken. */
-const LONGEST_SLUG = 130;
+/** The longest suffix a taken slug gets (the time in base 36), without its hyphen. */
+const SLUG_SUFFIX = 9;
 const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 
 /** A person who may be put into a place: a member, a Guest or a Contact of the Workspace. */
@@ -506,19 +507,29 @@ function connectSends(f: Filling, sends: Send[], dashboards: PlannedDashboard[])
   }
 }
 
-/** A Derived Metric's formula, by the Metrics' slugs, checked against the Workspace's Metrics as they will be, with
- * each slug as long as one can get, so the formula written later cannot be refused as too long. */
+/** A Derived Metric's formula, by the Metrics' slugs, checked against the Workspace's Metrics as they will be, before
+ * anything is made. Each slug is the one its Metric will get; where the name is taken, the longest suffix createMetric
+ * adds is counted. */
 function checkFormulas(metrics: PlannedMetric[], made: Made, existing: Metric[]) {
   const derived = metrics.filter((m) => m.entry.formula);
   if (!derived.length) return;
-  const longest = (m: PlannedMetric) => m.slug ?? `${m.entry.pack_key}-${-m.plan}-`.padEnd(LONGEST_SLUG, "x");
-  const planned = metrics.filter((m) => !m.entry.formula).map((m): FormulaInput => ({ slug: longest(m), name: m.name, period: m.entry.period as FormulaInput["period"], formula: null, aggregation: m.entry.aggregation as FormulaInput["aggregation"] }));
+  const taken = new Set(existing.map((m) => m.slug));
+  const slugs = new Map<PlannedMetric, string>();
+  for (const m of metrics) {
+    let slug = m.slug ?? metricSlug(m.name);
+    // The plan's own number keeps two such slugs apart here.
+    if (!m.slug && taken.has(slug)) slug = `${slug}-${String(-m.plan).padStart(SLUG_SUFFIX, "x")}`;
+    taken.add(slug);
+    slugs.set(m, slug);
+  }
+  const expected = (m: PlannedMetric) => slugs.get(m) ?? m.slug ?? metricSlug(m.name);
+  const planned = metrics.filter((m) => !m.entry.formula).map((m): FormulaInput => ({ slug: expected(m), name: m.name, period: m.entry.period as FormulaInput["period"], formula: null, aggregation: m.entry.aggregation as FormulaInput["aggregation"] }));
   for (const m of derived) {
     const formula = withSlugs(m.entry.formula!, (k) => {
       const input = made(k, m.line);
       // An input made once per line has no one Metric to name from outside its Repeat.
       if (!input) throw new Error(`“${m.name}” cannot be made: it is computed from an entry of another Repeat.`);
-      return longest(input);
+      return expected(input);
     });
     const why = checkFormula(formula, [...existing, ...planned], { slug: "-", period: m.entry.period as FormulaInput["period"] });
     if (why) throw new Error(`“${m.name}” cannot be made: ${why}`);

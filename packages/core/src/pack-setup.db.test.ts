@@ -49,6 +49,17 @@ describe("setting up Metrics from a Pack", () => {
     expect(await count("deliveries", w.id)).toBe(0);
   });
 
+  it("sets up a formula over many Metrics: its length is that of the slugs they will get, not of the longest there could be", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const file = JSON.parse(pack("online-shop")) as { contents: { metrics: { key: string; metric: { formula?: string } }[] } };
+    file.contents.metrics.find((m) => m.key === "aov")!.metric.formula = "({revenue} + {orders} + {sessions} + {revenue}) / {orders}";
+    const install = await installPackFile(w.actor(sara), JSON.stringify(file), { unsigned: true, assistantTexts: true });
+    const made = await setUpFromPack(w.actor(sara), install, { metrics: ["aov"] });
+    expect(made.metrics.map((m) => m.name)).toContain("Average order value");
+    expect((await metricsOf(w.id)).find((m) => m.name === "Average order value")!.formula).toContain("{sessions}");
+  });
+
   it("fills the dashboard's Slots with the Metrics made, and refuses one left empty before making anything", async () => {
     const { w, sara, install } = await withPack("online-shop");
     await expect(setUpFromPack(w.actor(sara), install, { metrics: ["orders", "revenue"], dashboard: { key: "shop-weekly" } })).rejects.toThrow(/Fill the Slot “Average order value”/);
@@ -121,7 +132,7 @@ describe("what is asked for", () => {
     await expect(setUpFromPack(w.actor(sara), install, { metrics: ["twice-aov"] })).rejects.toThrow(/a Derived Metric itself/);
     // Inputs with names of 120 characters get slugs as long; a formula naming them often is refused before anything is made.
     for (const k of ["long-a", "long-b"]) await entry({ name: `${k} `.padEnd(120, "q"), pack_key: k, formula: null, aggregation: "sum", sources: ["web_form"] });
-    await entry({ name: "Long sum", pack_key: "long-sum", formula: "{long-a} + {long-b} + {long-a} * {long-b}" });
+    await entry({ name: "Long sum", pack_key: "long-sum", formula: "{long-a} + {long-b} + {long-a} * {long-b} - {long-a}" });
     await expect(setUpFromPack(w.actor(sara), install, { metrics: ["long-sum"] })).rejects.toThrow(/longer than 500/);
     expect(await count("metrics", w.id)).toBe(0);
   });
