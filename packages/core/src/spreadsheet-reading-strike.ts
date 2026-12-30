@@ -1,22 +1,15 @@
 // Which cells are struck through (spec 0147: held until confirmed). The parser does not say, so the styles of .xlsx,
 // .ods and .xls files are read here. Cells are "row,column" (from 0) per tab index.
+import { attribute, partText, tags } from "./spreadsheet-reading-xml";
 
 type Struck = Map<number, Set<string>>;
 
 /** The struck-through cells of an unpacked .xlsx or .ods, or of the workbook stream of an .xls. */
 export function struckCells(entries: Map<string, Uint8Array>): Struck {
   if (entries.has("Workbook")) return xls(entries.get("Workbook")!);
-  if (entries.has("content.xml")) return ods(text(entries, "content.xml") + text(entries, "styles.xml"));
+  if (entries.has("content.xml")) return ods(partText(entries.get("styles.xml")) + partText(entries.get("content.xml")));
   return xlsx(entries);
 }
-
-const text = (entries: Map<string, Uint8Array>, path: string): string => {
-  const bytes = entries.get(path);
-  return bytes ? new TextDecoder().decode(bytes) : "";
-};
-
-const attribute = (tag: string, name: string): string | undefined =>
-  new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`).exec(tag)?.slice(1).find((v) => v !== undefined);
 
 function add(out: Struck, sheet: number, r: number, c: number): void {
   let cells = out.get(sheet);
@@ -24,73 +17,99 @@ function add(out: Struck, sheet: number, r: number, c: number): void {
   cells.add(`${r},${c}`);
 }
 
+/** Which of the cell formats of an .xlsx strike their text through. */
+function struckFormats(styles: string): boolean[] {
+  const fonts: boolean[] = [];
+  const fontOfFormat: number[] = [];
+  let inFonts = false;
+  let inFormats = false;
+  let font = -1;
+  for (const tag of tags(styles)) {
+    if (tag.name === "fonts") inFonts = !tag.closing && !tag.empty;
+    else if (tag.name === "cellXfs") inFormats = !tag.closing && !tag.empty;
+    else if (inFonts && tag.name === "font" && !tag.closing) font = fonts.push(false) - 1;
+    else if (inFonts && tag.name === "strike" && !tag.closing && font >= 0) {
+      if (!/val\s*=\s*["'](0|false)["']/.test(tag.attributes)) fonts[font] = true;
+    } else if (inFormats && tag.name === "xf" && !tag.closing) fontOfFormat.push(Number(attribute(tag.attributes, "fontId") ?? 0));
+  }
+  return fontOfFormat.map((id) => fonts[id] === true);
+}
+
+/** The struck cells of one tab part of an .xlsx, as rows and columns. */
+function struckIn(xml: string, struckStyle: boolean[]): [number, number][] {
+  const out: [number, number][] = [];
+  let r = -1;
+  let c = -1;
+  for (const tag of tags(xml)) {
+    if (tag.closing || (tag.name !== "row" && tag.name !== "c")) continue;
+    const ref = attribute(tag.attributes, "r");
+    if (tag.name === "row") {
+      r = ref ? Number(ref) - 1 : r + 1;
+      c = -1;
+      continue;
+    }
+    const parts = /^([A-Z]{1,3})(\d{1,7})$/.exec(ref ?? "");
+    if (parts) {
+      r = Number(parts[2]) - 1;
+      c = [...parts[1]!].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) - 1;
+    } else c++;
+    if (struckStyle[Number(attribute(tag.attributes, "s") ?? 0)]) out.push([r, c]);
+  }
+  return out;
+}
+
 function xlsx(entries: Map<string, Uint8Array>): Struck {
   const out: Struck = new Map();
-  const styles = text(entries, "xl/styles.xml");
-  const fonts = /<(?:\w+:)?fonts[^>]*>([\s\S]*?)<\/(?:\w+:)?fonts>/.exec(styles)?.[1] ?? "";
-  const struckFont = (fonts.match(/<(?:\w+:)?font(?:\s[^>]*)?(?:\/>|>[\s\S]*?<\/(?:\w+:)?font>)/g) ?? []).map((font) => {
-    const strike = /<(?:\w+:)?strike\b[^>]*>/.exec(font)?.[0];
-    return strike !== undefined && !/val\s*=\s*["'](0|false)["']/.test(strike);
-  });
-  if (!struckFont.includes(true)) return out;
-  const xfs = /<(?:\w+:)?cellXfs[^>]*>([\s\S]*?)<\/(?:\w+:)?cellXfs>/.exec(styles)?.[1] ?? "";
-  const struckStyle = (xfs.match(/<(?:\w+:)?xf\b[^>]*>/g) ?? []).map((xf) => struckFont[Number(attribute(xf, "fontId") ?? 0)] === true);
+  const text = (path: string) => partText(entries.get(path));
+  const struckStyle = struckFormats(text("xl/styles.xml"));
+  if (!struckStyle.includes(true)) return out;
 
   const targets = new Map<string, string>();
-  for (const rel of text(entries, "xl/_rels/workbook.xml.rels").match(/<(?:\w+:)?Relationship\b[^>]*>/g) ?? []) {
-    const target = attribute(rel, "Target") ?? "";
-    targets.set(attribute(rel, "Id") ?? "", target.startsWith("/") ? target.slice(1) : `xl/${target}`);
+  for (const tag of tags(text("xl/_rels/workbook.xml.rels"))) {
+    if (tag.name !== "Relationship" || tag.closing) continue;
+    const target = attribute(tag.attributes, "Target") ?? "";
+    targets.set(attribute(tag.attributes, "Id") ?? "", target.startsWith("/") ? target.slice(1) : `xl/${target}`);
   }
-  const tabs = text(entries, "xl/workbook.xml").match(/<(?:\w+:)?sheet\s[^>]*>/g) ?? [];
-  tabs.forEach((tab, index) => {
-    const xml = text(entries, targets.get(attribute(tab, "r:id") ?? "") ?? "");
-    let r = -1;
-    let c = -1;
-    for (const match of xml.matchAll(/<(?:\w+:)?(row|c)(?=[\s/>])([^>]*)>/g)) {
-      const ref = attribute(match[2]!, "r");
-      if (match[1] === "row") {
-        r = ref ? Number(ref) - 1 : r + 1;
-        c = -1;
-        continue;
-      }
-      const parts = /^([A-Z]+)(\d+)$/.exec(ref ?? "");
-      if (parts) {
-        r = Number(parts[2]) - 1;
-        c = [...parts[1]!].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0) - 1;
-      } else c++;
-      if (struckStyle[Number(attribute(match[2]!, "s") ?? 0)]) add(out, index, r, c);
-    }
-  });
+  // Many tabs may name one part; it is read once.
+  const read = new Map<string, [number, number][]>();
+  let index = 0;
+  for (const tag of tags(text("xl/workbook.xml"))) {
+    if (tag.name !== "sheet" || tag.closing) continue;
+    const path = targets.get(attribute(tag.attributes, "r:id") ?? "") ?? "";
+    let cells = read.get(path);
+    if (!cells) read.set(path, (cells = struckIn(text(path), struckStyle)));
+    for (const [r, c] of cells) add(out, index, r, c);
+    index++;
+  }
   return out;
 }
 
 function ods(xml: string): Struck {
   const out: Struck = new Map();
   const struck = new Set<string>();
-  for (const style of xml.matchAll(/<style:style\b([^>]*?)(?:\/>|>([\s\S]*?)<\/style:style>)/g)) {
-    const through = /text-line-through-(?:style|type)\s*=\s*["'](?!none)/.test(style[2] ?? "");
-    if (through) struck.add(attribute(style[1]!, "style:name") ?? "");
-  }
-  if (struck.size === 0) return out;
+  let style: string | null = null;
   let sheet = -1;
   let r = 0;
   let c = 0;
   let rowRepeat = 1;
-  for (const match of xml.matchAll(/<(\/?)table:(table-row|table-cell|covered-table-cell|table)(?=[\s/>])([^>]*)>/g)) {
-    const [, closing, kind, attributes] = match as unknown as [string, string, string, string];
-    if (kind === "table") {
+  // The styles come before the cells that use them: styles.xml is given first, then content.xml with its own.
+  for (const tag of tags(xml)) {
+    const { name, attributes, closing } = tag;
+    if (name === "style") style = closing || tag.empty ? null : (attribute(attributes, "style:name") ?? null);
+    else if (style !== null && /text-line-through-(?:style|type)\s*=\s*["'](?!none)/.test(attributes)) struck.add(style);
+    else if (name === "table") {
       if (!closing) {
         sheet++;
         r = 0;
       }
-    } else if (kind === "table-row") {
+    } else if (name === "table-row") {
       if (closing) r += rowRepeat;
       else {
         rowRepeat = Number(attribute(attributes, "table:number-rows-repeated") ?? 1);
         c = 0;
-        if (attributes.endsWith("/")) r += rowRepeat;
+        if (tag.empty) r += rowRepeat;
       }
-    } else if (!closing) {
+    } else if (!closing && (name === "table-cell" || name === "covered-table-cell")) {
       const repeat = Number(attribute(attributes, "table:number-columns-repeated") ?? 1);
       // Only cells with a value matter, and those are never repeated thousands of times.
       if (struck.has(attribute(attributes, "table:style-name") ?? "")) {

@@ -70,6 +70,7 @@ const REASON_WORDS: Record<HeldCode["reason"], string> = {
   formula_zero: "a formula shows 0 there while the cells it reads are empty, so please confirm it",
   single_period_unconfirmed: "please confirm which period it is for",
   single_unchanged_without_date: "it has not changed and carries no date, so please confirm it",
+  too_complex: "the file is too involved to read safely",
   files_disagree: "two files in the folder say different things",
   adds_up: "there is already a figure for that period and this Metric adds figures up, so we did not add yours on top",
 };

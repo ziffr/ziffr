@@ -6,7 +6,9 @@ import type { Place, PlaceSettings, SpreadsheetReader } from "@ziffr/core/spread
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { open, reader } from "./corpus";
-import { HOSTILE_LABELS, monthHeaders, passwordProtected, workbookOf, zipBomb, type MadeCell } from "./hostile";
+import { openBook } from "../../../../packages/core/src/spreadsheet-reading-file";
+import { locate } from "../../../../packages/core/src/spreadsheet-reading-places";
+import { HOSTILE_LABELS, inline, monthHeaders, odsOf, xlsxOf, passwordProtected, workbookOf, zipBomb, type MadeCell } from "./hostile";
 
 const SETTINGS: PlaceSettings = { scale: 1, sign: 1, percent: false, periodLength: "month", actuals: { kind: "up_to_last_completed" } };
 const TODAY = "2026-04-15";
@@ -89,5 +91,87 @@ describe("reading untrusted files", () => {
     expect(out.values).toEqual([1, 2, 3].map((m) => ({ metricId: 1, period: `2026-0${m}-01`, value: 10 + m })));
     expect(out.anchors.map((a) => a.metricId)).toEqual([1]);
     expect(JSON.stringify(out)).not.toMatch(/Salary|98765|Board|5555|7001|7002|Confidential|Secret/);
+  });
+});
+
+describe("files that are small and expand or grind", () => {
+  let api: Awaited<ReturnType<typeof reader>>;
+  beforeAll(async () => {
+    api = await reader();
+  });
+  const refusal = async (bytes: Uint8Array, limits?: Record<string, number>) => {
+    const r = await api.read({ name: "x.xlsx", bytes }, limits);
+    return r.ok ? null : r.refusal;
+  };
+  const row = (attributes: string, cells: string) => `<table:table-row ${attributes}>${cells}</table:table-row>`;
+  const value = `<table:table-cell office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>`;
+  const repeated = (n: number) => `<table:table-cell table:number-columns-repeated="${n}" office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>`;
+
+  it.each([
+    ["rows and columns repeated", row(`table:number-rows-repeated="1000000"`, repeated(1000))],
+    ["empty cells repeated", row(`table:number-rows-repeated="1000000000"`, `<table:table-cell></table:table-cell>`)],
+    ["covered cells repeated", row("", `<table:covered-table-cell table:number-columns-repeated="1000000000"/>`)],
+    ["a > in an attribute before the repeat", row("", `<table:table-cell a=">" table:number-columns-repeated="1000000000"></table:table-cell>`)],
+  ])("refuses an .ods with %s", async (_, rows) => {
+    expect(await refusal(odsOf(rows))).toBe("unpacked_too_large");
+    expect(await refusal(odsOf(rows, "", true))).toBe("unpacked_too_large");
+  }, 5_000);
+
+  it("reads an .ods that ends in repeated empty cells, as LibreOffice writes it", async () => {
+    const rows = row("", value) + row(`table:number-rows-repeated="1048000"`, `<table:table-cell table:number-columns-repeated="1024"/>`);
+    expect(await refusal(odsOf(rows))).toBe(null);
+  }, 5_000);
+
+  it("refuses an .xlsx whose link covers the whole sheet", async () => {
+    const link = `<hyperlinks><hyperlink ref="A1:XFD1048576" location="Data!A1"/></hyperlinks>`;
+    expect(await refusal(xlsxOf(`<row r="1">${inline("A1", "x")}</row>`, link))).toBe("unpacked_too_large");
+  }, 5_000);
+
+  const many = (rows: number, columns: number) =>
+    Array.from({ length: rows }, (_, r) => `<row r="${r + 1}">${'<c><v>1</v></c>'.repeat(columns)}</row>`).join("");
+
+  it("keeps to the cell limit and reads a large real workbook", async () => {
+    const bytes = xlsxOf(many(20_000, 20));
+    expect(await refusal(bytes, { cells: 100_000 })).toBe("unpacked_too_large");
+    expect(await refusal(bytes)).toBe(null);
+    const csv = { name: "x.csv", bytes: new TextEncoder().encode("1,2,3,4,5\n".repeat(100)) };
+    expect(await api.read(csv, { cells: 100 })).toEqual({ ok: false, refusal: "unpacked_too_large" });
+  }, 60_000);
+
+  it("is not slowed by tags that are never closed", async () => {
+    const styles = `<styleSheet><fonts><font><strike/></font></fonts>${"<cellXfs>".repeat(200_000)}</styleSheet>`;
+    await api.read({ name: "x.xlsx", bytes: xlsxOf(`<row r="1">${inline("A1", "x")}</row>`, "", styles) });
+    await api.read({ name: "x.ods", bytes: odsOf(row("", value), "<style:style a='1'>".repeat(100_000)) });
+    expect(await refusal(xlsxOf("", "", " ".repeat(30 * 1024 * 1024)))).toBe("unpacked_too_large");
+  }, 8_000);
+
+  const found = async (bytes: Uint8Array) => {
+    const r = await api.read({ name: "x.xlsx", bytes });
+    if (!r.ok) throw new Error(r.refusal);
+    const place = { metricId: 1, shape: "across" as const, settings: SETTINGS, anchors: ["Revenue"] };
+    return api.find([r.workbook], { id: 1, places: [place] }, { today: TODAY, previous: [], confirmed: [] });
+  };
+
+  it("finishes on a column of labels with no dates anywhere", async () => {
+    const rows = Array.from({ length: 90_000 }, (_, r) => `<row r="${r + 1}">${inline(`A${r + 1}`, "Revenue")}</row>`).join("");
+    expect((await found(xlsxOf(rows))).values).toEqual([]);
+  }, 20_000);
+
+  it("holds a figure rather than grind through a table made to be expensive", async () => {
+    // Thousands of rows with the label under one very wide header, each with its own run of merged areas.
+    const letters = (c: number): string => (c < 26 ? "" : letters(Math.floor(c / 26) - 1)) + String.fromCharCode(65 + (c % 26));
+    const header = Array.from({ length: 1500 }, (_, i) => inline(`${letters(i + 1)}1`, `${(i % 12) + 1}/2025`)).join("");
+    const rows = Array.from({ length: 4000 }, (_, r) => `<row r="${r + 2}">${inline(`A${r + 2}`, "Revenue")}<c r="BFF${r + 2}"><v>1</v></c></row>`).join("");
+    const merges = `<mergeCells>${Array.from({ length: 10_000 }, (_, i) => `<mergeCell ref="BZ${i + 6000}:CA${i + 6000}"/>`).join("")}</mergeCells>`;
+    const reading = await found(xlsxOf(`<row r="1">${header}</row>${rows}`, merges));
+    expect(reading.values).toEqual([]);
+  }, 20_000);
+
+  it("ends in a hold once a file has used up its work", () => {
+    const opened = openBook({ name: "a.csv", bytes: new TextEncoder().encode(",1/2025,2/2025\nRevenue,1,2\n") });
+    if (!opened.ok) throw new Error(opened.refusal);
+    const place = { metricId: 1, shape: "across" as const, settings: SETTINGS, anchors: ["Revenue"] };
+    expect(locate(opened.book, place, "2026-11-10", { left: 3 })).toEqual({ found: true, line: "too_complex" });
+    expect(locate(opened.book, place, "2026-11-10")).not.toEqual({ found: true, line: "too_complex" });
   });
 });

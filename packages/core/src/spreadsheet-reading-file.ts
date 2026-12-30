@@ -3,6 +3,7 @@
 import { Inflate, zipSync } from "fflate";
 import * as XLSX from "xlsx";
 import type { ReadRefusal, SpreadsheetFile, WorkbookLimits } from "./spreadsheet-source";
+import { xlsExcess, zipExcess } from "./spreadsheet-reading-bounds";
 import { struckCells } from "./spreadsheet-reading-strike";
 
 /** What a file may be when the caller sets no limit of its own. */
@@ -12,9 +13,15 @@ export const DEFAULT_LIMITS: WorkbookLimits = {
   tabs: 100,
   rows: 100_000,
   columns: 2_000,
+  // Far above real finance files; a file at the limit still fits in memory.
+  cells: 5_000_000,
 };
 
 const MAX_ENTRIES = 5_000;
+// No label or figure is longer; a long text shared by many cells would be compared over and over.
+const MAX_TEXT = 1_000;
+// Parts that hold no cells and would choose another of the parser's formats: binary workbooks, Numbers, nested zips.
+const OTHER_FORMAT = /bin$|\.iwa$|(^|[\\/])index\.zip$/i;
 
 /** One cell as saved in the file. `none` is a formula whose result was never saved. */
 export type Cell = {
@@ -133,6 +140,9 @@ function unzip(bytes: Uint8Array, limit: number): Map<string, Uint8Array> {
 function fromZip(bytes: Uint8Array, max: WorkbookLimits): Book {
   const entries = unzip(bytes, max.unpackedBytes);
   if (!entries.has("[Content_Types].xml") && !entries.has("content.xml")) throw new Refused("unreadable");
+  // Macros and printer settings go with them; no cell is read from those.
+  for (const name of entries.keys()) if (OTHER_FORMAT.test(name)) entries.delete(name);
+  if (zipExcess(entries, max)) throw new Refused("unpacked_too_large");
   // The parser gets a zip rebuilt from what was counted, so it cannot unpack anything else.
   const clean = zipSync(Object.fromEntries(entries), { level: 0 });
   const book = fromWorkbook(clean, max);
@@ -146,8 +156,10 @@ function fromCfb(bytes: Uint8Array, max: WorkbookLimits): Book {
   if (names.includes("EncryptionInfo") || names.includes("EncryptedPackage")) throw new Refused("password_protected");
   const stream = XLSX.CFB.find(container, "Workbook") ?? XLSX.CFB.find(container, "Book");
   if (!stream?.content) throw new Refused("unreadable");
+  const records = Uint8Array.from(stream.content as ArrayLike<number>);
+  if (xlsExcess(records, max)) throw new Refused("unpacked_too_large");
   const book = fromWorkbook(bytes, max);
-  mark(book, struckCells(new Map([["Workbook", Uint8Array.from(stream.content as ArrayLike<number>)]])));
+  mark(book, struckCells(new Map([["Workbook", records]])));
   return book;
 }
 
@@ -202,7 +214,7 @@ function toCell(cell: XLSX.CellObject | undefined): Cell | null {
     const date = new Date(cell.v as string | Date);
     return { t: "s", s: Number.isNaN(date.getTime()) ? String(cell.v) : date.toISOString().slice(0, 10), f, z };
   }
-  const text = String(cell.v);
+  const text = String(cell.v).slice(0, MAX_TEXT);
   return text === "" && f === undefined ? null : { t: "s", s: text, f, z };
 }
 
@@ -234,8 +246,10 @@ function fromCsv(bytes: Uint8Array, max: WorkbookLimits): Book {
   let quoted = false;
   let r = 0;
   let c = 0;
+  let cells = 0;
   const end = () => {
-    if (field !== "") put(sheet, r, c, { t: "s", s: field }, max);
+    if (field !== "" && ++cells > max.cells) throw new Refused("unpacked_too_large");
+    if (field !== "") put(sheet, r, c, { t: "s", s: field.slice(0, MAX_TEXT) }, max);
     field = "";
   };
   for (let i = 0; i < text.length; i++) {

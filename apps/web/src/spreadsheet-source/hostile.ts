@@ -2,7 +2,7 @@
  * Hostile and small hand-made workbooks for the Spreadsheet Source tests (spec 0147, safety and D8). Made when a test
  * runs rather than committed. No test runner is imported here: the browser tests use it too.
  */
-import { Zip, ZipDeflate, strToU8 } from "fflate";
+import { Zip, ZipDeflate, strToU8, zipSync } from "fflate";
 import * as XLSX from "xlsx";
 
 /** A cell of a hand-made sheet: a text, a number, empty, or a formula with its saved result. */
@@ -87,3 +87,34 @@ export const monthHeaders = (count: number): MadeCell[] => [
   "",
   ...Array.from({ length: count }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}-01`),
 ];
+
+const zipped = (parts: Record<string, string | Uint8Array>): Uint8Array =>
+  zipSync(Object.fromEntries(Object.entries(parts).map(([name, part]) => [name, typeof part === "string" ? strToU8(part) : part])));
+
+/** An .ods whose one tab holds the given table XML, written by hand so that it may claim anything. */
+export function odsOf(rows: string, styles = "", utf16 = false): Uint8Array {
+  const content = `<?xml version="1.0"?><office:document-content xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:table="urn:oasis:names:tc:opendocument:xmlns:table:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0"><office:automatic-styles>${styles}</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="Data">${rows}</table:table></office:spreadsheet></office:body></office:document-content>`;
+  // Without the manifest the parser would not take it for an .ods.
+  return zipped({ "META-INF/manifest.xml": "<manifest:manifest/>", "styles.xml": "<office:document-styles/>", "content.xml": utf16 ? new Uint8Array(Buffer.from("\ufeff" + content, "utf16le")) : content });
+}
+
+/** One text cell of an .ods. */
+export const odsText = (text: string) => `<table:table-cell office:value-type="string"><text:p>${text}</text:p></table:table-cell>`;
+
+/** An .xlsx written by hand: the rows of one tab, what follows them, and its styles. */
+export function xlsxOf(rows: string, after = "", styles = ""): Uint8Array {
+  const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const pkg = "http://schemas.openxmlformats.org/package/2006";
+  return zipped({
+    "[Content_Types].xml": `<Types xmlns="${pkg}/content-types"><Default Extension="xml" ContentType="application/xml"/><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`,
+    "_rels/.rels": `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/officeDocument" Target="xl/workbook.xml"/></Relationships>`,
+    "xl/workbook.xml": `<workbook xmlns="${main}" xmlns:r="${rel}"><sheets><sheet name="Data" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
+    "xl/worksheets/sheet1.xml": `<worksheet xmlns="${main}"><sheetData>${rows}</sheetData>${after}</worksheet>`,
+    ...(styles ? { "xl/styles.xml": styles } : {}),
+  });
+}
+
+/** One text cell of a hand-written .xlsx. */
+export const inline = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;

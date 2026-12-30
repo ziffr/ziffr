@@ -15,7 +15,7 @@ export type SpreadsheetFile = { name: string; bytes: Uint8Array; modified?: stri
 export type CellAddress = { tab: string; cell: string };
 
 /** How much of a file is read before it is refused. The reader has its own defaults; a caller may only lower them. */
-export type WorkbookLimits = { fileBytes: number; unpackedBytes: number; tabs: number; rows: number; columns: number };
+export type WorkbookLimits = { fileBytes: number; unpackedBytes: number; tabs: number; rows: number; columns: number; cells: number };
 
 /** Why a file is not read at all. */
 export type ReadRefusal =
@@ -103,6 +103,7 @@ export type HeldReason =
   | "formula_zero"
   | "single_period_unconfirmed"
   | "single_unchanged_without_date"
+  | "too_complex"
   | "files_disagree";
 
 /** A figure that is not sent. `period` is null when the whole Place is held. */
