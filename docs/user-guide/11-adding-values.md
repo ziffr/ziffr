@@ -196,7 +196,7 @@ Numbers you created this way have an **Add my numbers** button in their reminder
 
 ## Send numbers from your spreadsheet
 
-Keep your figures in your own spreadsheet and hand Ziffr the file as it is: no template, no columns to move. Open **Connections** and choose **Or send a whole spreadsheet**. It takes .xlsx, .xls, .ods and .csv files.
+Keep your figures in your own spreadsheet and hand Ziffr the file as it is: no template, no columns to move. Open **Connections** and choose **Or send a whole spreadsheet**. It takes .xlsx, .xls, .ods and .csv files. A file that takes too long or too much to read is not taken: save the tabs that hold your numbers as a smaller file.
 
 1. **Choose the file.** It is read on your device and stays there. Only the values you check are sent, together with the words next to them that say where they are (a row's label, a column's heading), so that Ziffr finds them again.
 2. **Show where each number is.** For numbers Ziffr thinks it has found, press **Look**; for the others press **Show where** and tap the number or the label of its row. You see the values as Ziffr would record them before you say **Yes, save this**. If they are a thousand times off, choose **thousands** or **millions**; you can also flip the sign or read a percent. **More settings** covers how often, how numbers are written, the year, a fiscal year and a single figure without a date.

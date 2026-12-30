@@ -63,6 +63,18 @@ function matchName(name: string, metrics: PlaceMetric[], pairings: NamePairing[]
   return ids.length === 1 ? { kind: "metric", metricId: ids[0]! } : { kind: "ambiguous", metricIds: ids };
 }
 
+/**
+ * The reader's Workbook for a file that was already opened, here or in a worker.
+ * @param book The opened file.
+ * @param changed When the file was last changed, as an ISO time.
+ */
+export function workbookOf(book: Book, changed?: string): Workbook {
+  const workbook = Object.freeze({}) as Workbook;
+  books.set(workbook, book);
+  modified.set(book, changed ?? "");
+  return workbook;
+}
+
 /** What one file holds, before it is compared with what was sent. Null when the file is not this source's. */
 function readFile(book: Book, source: SpreadsheetSource, today: string): Located[] | null {
   // One budget for the whole file, however many Places are looked up in it.
@@ -153,10 +165,7 @@ export const spreadsheetReader: SpreadsheetReader = {
   read(file, limits) {
     const opened = openBook(file, limits);
     if (!opened.ok) return opened;
-    const workbook = Object.freeze({}) as Workbook;
-    books.set(workbook, opened.book);
-    modified.set(opened.book, file.modified ?? "");
-    return { ok: true, workbook };
+    return { ok: true, workbook: workbookOf(opened.book, file.modified) };
   },
   matchName,
   /**

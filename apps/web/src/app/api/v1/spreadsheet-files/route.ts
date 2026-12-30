@@ -44,6 +44,7 @@ export const POST = async (req: Request): Promise<Response> => {
       modified: isoTime(modified[i] as string | undefined),
     })));
     const result = await receiveSpreadsheetFile(spreadsheetPorts(), { key: key!, files: received });
+    if (!result.ok && result.refusal === "busy") return apiError("rate_limited", "busy", { "retry-after": "60" });
     if (!result.ok) return result.refusal === "wrong_key" ? apiError("unauthorized", "wrong_key") : apiError("unprocessable", result.refusal);
     return json({ recorded: result.recorded, held: result.held, recognised: result.recognised });
   } catch (e) {

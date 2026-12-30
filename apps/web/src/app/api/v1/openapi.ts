@@ -1100,8 +1100,8 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/spreadsheet-files", scope: "spreadsheet", ok: { status: 200, name: "SpreadsheetReceived", schema: z.object({ recorded: z.number().int().describe("Values recorded."), held: z.number().int().describe("Figures held because two files disagree."), recognised: z.boolean().describe("A file held confirmed places.") }) },
     form: z.object({ file: z.array(z.string()).max(2).describe("One or two spreadsheet files, at most 20 MB each."), modified: z.array(z.string().max(40)).max(2).optional().describe("When each file was last changed (ISO 8601), in the same order.") }),
-    summary: "Hand over spreadsheet files", description: "For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour.",
-    errors: [{ status: 413, description: "`invalid_request`, message `too_large`: a file or the whole body is too large." }, { status: 422, description: "`unprocessable`: a file cannot be read; the message is a code such as `password_protected`." }],
+    summary: "Hand over spreadsheet files", description: "For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.",
+    errors: [{ status: 413, description: "`invalid_request`, message `too_large`: a file or the whole body is too large." }, { status: 422, description: "`unprocessable`: a file cannot be read; the message is a code such as `password_protected`, or `too_involved` for a file that takes too long or too much memory to read." }],
   },
 ];
 

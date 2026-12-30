@@ -25,7 +25,9 @@ export type ReadRefusal =
   | "too_many_rows"
   | "too_many_columns"
   | "password_protected"
-  | "unreadable";
+  | "unreadable"
+  /** Reading needed more time or memory than one file may take, and was stopped. */
+  | "too_involved";
 
 /** A read workbook. Opaque: only the reader looks inside. */
 export type Workbook = { readonly workbook: unique symbol };
@@ -161,7 +163,7 @@ export type FetchedFilePorts = {
 /** The answer to the workflow: counts and codes, never content of the file. */
 export type ReceiveResult =
   | { ok: true; recorded: number; held: number; recognised: boolean }
-  | { ok: false; refusal: ReadRefusal | "wrong_key" };
+  | { ok: false; refusal: ReadRefusal | "wrong_key" | "busy" };
 
 /** The automatic way: files handed over by a workflow that only transports, read in memory and not kept. */
 export type ReceiveSpreadsheetFile = (

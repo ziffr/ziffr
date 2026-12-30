@@ -74,7 +74,8 @@ export function FetchCard({ workspaceId, sourceId, hasKey, lastFetchedAt, automa
         {error && <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert>}
         {made && (
           <div role="status" className="flex min-w-0 flex-col gap-2">
-            <p className="break-words">Saved as {made.fileName} in your Downloads folder. <Button type="button" variant="link" className={`h-auto p-0 underline ${TAP}`} onClick={() => save(made.fileName, made.workflow, "application/json")}>Save it again</Button></p>
+            <p className="break-words">Saved as {made.fileName} in your Downloads folder.</p>
+            <Button type="button" variant="link" className={`h-auto self-start p-0 underline ${TAP}`} onClick={() => save(made.fileName, made.workflow, "application/json")}>Save it again</Button>
             <ol className="flex list-decimal flex-col gap-2 pl-5">
               <li>In n8n, press Create workflow. At the top, next to its name, press ···, then Import JSON, and choose the saved file.</li>
               <li>Double-click the box <strong>List the folder</strong> and sign in with your {where.account} account. Do the same in the box <strong>Download</strong>. If it asks for a Client ID, that part is for your IT.</li>

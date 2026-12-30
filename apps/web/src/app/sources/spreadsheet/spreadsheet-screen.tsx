@@ -15,13 +15,14 @@ import { ActualsChoice } from "./actuals-choice";
 import { CheckStage } from "./check-stage";
 import { Grid } from "./grid";
 import { cellAt, guessActuals, guessReading, PLAIN_SETTINGS } from "./guess";
+import { openInWorker } from "./open-in-worker";
 import { PlaceEditor } from "./place-editor";
 import { CARD, periodText, type ScreenMetric } from "./shared";
 
 /** One of the person's own Spreadsheet Sources, with what reading it needs. */
 export type KnownSource = { id: number; places: Place[]; names: NamePairing[]; context: ReadingContext };
 
-type Tools = typeof import("@ziffr/core/spreadsheet-reading") & typeof import("@ziffr/core/spreadsheet-reading-file") & { cellName: (row: number, col: number) => string };
+type Tools = typeof import("@ziffr/core/spreadsheet-reading") & { cellName: (row: number, col: number) => string };
 type Loaded = { tools: Tools; books: Workbook[]; book: Book; today: string };
 type Question = { name: string; at: CellAddress; ids: number[] };
 type Editing = { metricId: number; pick?: CellAddress; override: Partial<PlaceSettings> };
@@ -35,6 +36,7 @@ const REFUSALS: Record<ReadRefusal, string> = {
   too_many_columns: "This file has too many columns.",
   password_protected: "This file is locked with a password. Save a copy without one and try again.",
   unreadable: "We could not read this file. Is it a spreadsheet (.xlsx, .xls, .ods or .csv)?",
+  too_involved: "This file took too much to read, so we stopped. Use a smaller file that holds your numbers.",
 };
 
 const keyOf = (v: { metricId: number; period: string | null }) => `${v.metricId}|${v.period}`;
@@ -138,18 +140,18 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     setRefusal(null);
     setLoaded(null);
     try {
-      const [reading, file] = await Promise.all([import("@ziffr/core/spreadsheet-reading"), import("@ziffr/core/spreadsheet-reading-file")]);
+      const reading = await import("@ziffr/core/spreadsheet-reading");
       const { cellName } = await import("@ziffr/core/spreadsheet-reading-places");
-      const tools: Tools = { ...reading, ...file, cellName };
+      const tools: Tools = { ...reading, cellName };
       const books: Workbook[] = [];
       let grid: Book | null = null;
       for (const f of files.slice(0, 5)) {
-        const input = { name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), modified: new Date(f.lastModified).toISOString() };
-        const read = await tools.spreadsheetReader.read(input);
-        if (!read.ok) return setRefusal(read.refusal);
-        books.push(read.workbook);
-        const opened = tools.openBook(input);
-        if (opened.ok) grid ??= opened.book;
+        const modified = new Date(f.lastModified).toISOString();
+        // Parsed in a worker: whatever a file does to the parser ends the worker, not this page.
+        const opened = await openInWorker({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()), modified });
+        if (!opened.ok) return setRefusal(opened.refusal);
+        books.push(tools.workbookOf(opened.book, modified));
+        grid ??= opened.book;
       }
       if (!grid) return setRefusal("unreadable");
       // "Today" is the person's own day.

@@ -7164,7 +7164,7 @@ The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Cont
 
 `POST /spreadsheet-files` · scope `spreadsheet`
 
-For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour.
+For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.
 
 **Body** (multipart/form-data)
 
@@ -7186,7 +7186,7 @@ For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads th
 - 400: `invalid_request`: the query, path or body does not match.
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 413: `invalid_request`, message `too_large`: a file or the whole body is too large.
-- 422: `unprocessable`: a file cannot be read; the message is a code such as `password_protected`.
+- 422: `unprocessable`: a file cannot be read; the message is a code such as `password_protected`, or `too_involved` for a file that takes too long or too much memory to read.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

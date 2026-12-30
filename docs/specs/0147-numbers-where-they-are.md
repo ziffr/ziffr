@@ -71,6 +71,7 @@ A downloaded n8n workflow takes the newest file from a OneDrive, SharePoint or G
 ## Safety
 
 - The workbook is untrusted: limits on file size, unpacked size, tabs, rows and columns; formulas are never evaluated; labels are only ever shown as text; no label becomes a key or a query.
+- The parse runs apart from the page and the server, in a worker with a time limit (and, on the server, a memory limit and a limit on how many run at once): what slips past the size check ends the worker, and the file is refused.
 - A dropped file: only confirmed values, their periods and the anchor labels of confirmed Places leave the browser.
 - Places are written and used through the core with an `Actor`; a Source never lets a person send or learn a Metric they may not submit.
 
