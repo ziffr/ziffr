@@ -101,12 +101,14 @@ export async function sendDeletionReminders(transport?: MailTransport): Promise<
 }
 
 /** Tells the person the job did not delete their account, and what to do. Never throws. */
-export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number; deleted?: number }, byAdmin = false): Promise<void> {
+export async function mailDeletionRefused(personId: string, why: "owns_workspace" | "only_admin" | "organisation_admin", transport?: MailTransport, done?: { signedOut: boolean; removedFrom: number; deleted?: number }, byAdmin = false): Promise<void> {
   try {
     const to = await addressOf(personId);
     if (!to || !(await mailOn())) return;
     const what = why === "owns_workspace"
       ? "You own a Workspace. Hand it over to another Owner, or delete it, and then ask again."
+      : why === "organisation_admin"
+        ? "You are the only Organisation Admin of an Organisation that still has Workspaces. Make someone else an Organisation Admin on Your profile, and then ask again."
       : byAdmin
         ? "You are an Installation Admin of this Ziffr, so your account cannot be deleted at another Installation Admin's request."
         : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";

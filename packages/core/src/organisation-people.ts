@@ -3,8 +3,9 @@
 // invited, and how much of each Allowance is used. Also appointing and stepping down, over the guards organisations.ts already has.
 // Everything starts with the gate (organisation-gate.ts) and the Organisation Admin check, and nothing from another Organisation is read.
 import { mailName } from "./mail-links";
-import { Refused } from "./actor";
+import { Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
+import { refuseInDemo } from "./demo";
 import { resolveGuestAllowance } from "./guest-allowance";
 import { sendMail } from "./mail";
 import { addOrganisationAdmin, leaveOrganisation, listOrganisationAdmins, organisationActor, type OrganisationActor } from "./organisations";
@@ -167,6 +168,11 @@ export async function tell(to: string | null, subject: string, text: string): Pr
 export async function appointOrganisationAdmin(actor: { personId: string; organisationId: string }, personId: string): Promise<void> {
   const admin: OrganisationActor = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
+  await makeAdmin(admin, personId);
+}
+
+/** The appointment itself, after the caller has decided that this Admin may make one here. */
+async function makeAdmin(admin: OrganisationActor, personId: string): Promise<void> {
   if (typeof personId !== "string" || !PERSON_ID.test(personId)) throw new Refused("Pick a person.");
   // Only a person with a sign-in can be appointed: a made-up person, a Contact, a Feed or any other pseudo-person has none. An unknown
   // id and one outside the Organisation get the same answer as someone holding no role here, so nobody learns who exists.
@@ -187,6 +193,50 @@ export async function appointOrganisationAdmin(actor: { personId: string; organi
     await tell(other.email, `${they.name} is now an Organisation Admin of ${org}`, `${by.name} has made ${they.name} an Organisation Admin of ${org} on Ziffr.`);
   }
 }
+
+/** Who the acting person could make an Organisation Admin before deleting their account, per Organisation they are the last
+ * Admin of: people with a sign-in who are an Owner, Admin or Member of one of its Workspaces. Name and address only, as the
+ * Organisation's own people list gives an Admin. No Admin screens are needed: without this, an Organisation that has none
+ * could never let its last Admin go (spec 0086 decision 12). */
+export async function adminSuccessors(actor: Actor): Promise<AdminSuccessors[]> {
+  // The person themself, signed in: a key never learns who works in an Organisation.
+  if (!actor?.personId || actor.key) throw new Forbidden("Only you can delete your account.");
+  const found: AdminSuccessors[] = [];
+  for (const org of await organisationsLeftWithoutAdmin(actor.personId)) {
+    const rows = await readAllRows((from, to) => db().from("memberships").select("user_id, profiles!inner(name, email, auth_user_id, made_up_in), workspaces!inner(organisation_id, practice_for)")
+      .eq("workspaces.organisation_id", org.organisationId).is("workspaces.practice_for", null).neq("workspace_id", DEMO_WORKSPACE_ID).neq("user_id", actor.personId)
+      .in("role", ["owner", "admin", "member"]).order("workspace_id").order("user_id").range(from, to));
+    const { data: blocks, error } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", org.organisationId);
+    if (error) throw new Error("The blocks could not be read.");
+    const blocked = new Set((blocks ?? []).map((b) => b.person_id as string));
+    const people = new Map<string, { personId: string; name: string; email: string | null }>();
+    for (const r of rows as unknown as { user_id: string; profiles: { name: string | null; email: string | null; auth_user_id: string | null; made_up_in: string | null } }[]) {
+      if (!r.profiles.auth_user_id || r.profiles.made_up_in || blocked.has(r.user_id)) continue;
+      people.set(r.user_id, { personId: r.user_id, name: r.profiles.name || "Someone", email: r.profiles.email });
+    }
+    found.push({ ...org, people: [...people.values()].sort((a, b) => a.name.localeCompare(b.name) || a.personId.localeCompare(b.personId)) });
+  }
+  return found;
+}
+
+/** Makes `personId` an Organisation Admin beside the acting person, only where the acting person is the last one of an
+ * Organisation that still has Workspaces (`adminSuccessors`). Same rules, Log entry and emails as appointing. */
+export async function appointAdminSuccessor(actor: Actor, organisationId: string, personId: string): Promise<void> {
+  if (!actor?.personId || actor.key) throw new Forbidden("Only you can delete your account.");
+  refuseInDemo(actor);
+  const org = (await organisationsLeftWithoutAdmin(actor.personId)).find((o) => o.organisationId === organisationId);
+  if (!org) throw new Refused("You are not the only Admin of that Organisation any more. Reload the page.");
+  await makeAdmin(await organisationActor({ personId: actor.personId }, org.organisationId), personId);
+}
+
+async function organisationsLeftWithoutAdmin(personId: string): Promise<{ organisationId: string; name: string }[]> {
+  const { data, error } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+  if (error) throw new Error("Your Organisations could not be read.");
+  return ((data ?? []) as { organisation_id: string; name: string }[]).map((o) => ({ organisationId: o.organisation_id, name: o.name }));
+}
+
+/** One Organisation that needs another Admin, and the people who could be one. */
+export type AdminSuccessors = { organisationId: string; name: string; people: { personId: string; name: string; email: string | null }[] };
 
 /** The person steps down as Organisation Admin (the last one cannot), writes the Organisation Log and tells the other Admins. */
 export async function stepDownOrganisationAdmin(actor: { personId: string; organisationId: string }): Promise<void> {

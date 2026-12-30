@@ -30,6 +30,12 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
           <h2 id="facts" className="mb-2 font-medium">Facts</h2>
           <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-y-1">
             <dt className="text-muted-foreground">Owners</dt><dd>{w.owners.length ? w.owners.map((o) => o.name).join(", ") : "No Owner"}</dd>
+            {w.organisation && (
+              <>
+                <dt className="text-muted-foreground">Organisation</dt><dd className="break-words">{w.organisation.name}</dd>
+                <dt className="text-muted-foreground">Organisation Admins</dt><dd className="break-words">{d.organisationAdmins.length ? d.organisationAdmins.map((o) => o.name).join(", ") : "None"}</dd>
+              </>
+            )}
             <dt className="text-muted-foreground">Trial</dt><dd><TrialWords workspace={w} /></dd>
             <dt className="text-muted-foreground">People by Role</dt><dd><RoleCounts roles={w.roles} /></dd>
             <dt className="text-muted-foreground">Limit</dt><dd>{limitWords(w)}{w.overSince && <>, over it since <RelativeTime at={w.overSince} /></>}<LimitSetBy row={w} /></dd>

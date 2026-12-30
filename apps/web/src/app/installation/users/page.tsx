@@ -23,7 +23,7 @@ export default async function UsersPage({ searchParams }: { searchParams: Promis
         <section aria-label="Account deletions that need attention" className="text-sm">
           <h2 className="font-medium">Account deletions that were refused or failed</h2>
           <ul className="mt-1 list-disc pl-5">
-            {failing.map((f) => <li key={f.personId}><code className="break-all">{f.personId}</code>: {f.reason === "failed" ? "keeps failing, the job tries again" : f.reason === "only_admin" ? "the only Installation Admin" : "owns a Workspace"}</li>)}
+            {failing.map((f) => <li key={f.personId}><code className="break-all">{f.personId}</code>: {f.reason === "failed" ? "keeps failing, the job tries again" : f.reason === "only_admin" ? "the only Installation Admin" : f.reason === "organisation_admin" ? "the only Organisation Admin" : "owns a Workspace"}</li>)}
           </ul>
         </section>
       )}

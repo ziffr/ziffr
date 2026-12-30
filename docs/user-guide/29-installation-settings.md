@@ -218,7 +218,7 @@ Nothing acts as a Blocked User: replies by email, Slack and Telegram and form li
 
 ### Delete an account
 
-**Delete account** (type their email address to confirm; cannot be undone) is refused while they belong to any Workspace. If they are the only Owner, ownership is transferred or the Workspace closed first; otherwise an Owner or Admin removes them, which hands over their work. You cannot delete your own account here or an Installation Admin's. At most 10 an hour.
+**Delete account** (type their email address to confirm; cannot be undone) is refused while they belong to any Workspace. If they are the only Owner, ownership is transferred or the Workspace closed first; otherwise an Owner or Admin removes them, which hands over their work. You cannot delete your own account here or an Installation Admin's. The last Organisation Admin of an Organisation that still has Workspaces cannot be deleted, by any of these buttons, until the Organisation has another. At most 10 an hour.
 
 **Delete account only** is on the page that **Delete account and its Workspaces** opens. It waits seven days (nobody can shorten it). The person is emailed at once and the day before and can choose **Keep my account** in their profile. It is refused for an Installation Admin, yourself, someone who owns a Workspace, or when email cannot reach them. On the day, Ziffr checks again. At most 10 requests an hour. The Changes list records the request, a Keep and the deletion by the person's id only.
 
@@ -574,8 +574,8 @@ These are set on the server; they have no field on these pages.
 
 | About | What you see |
 | --- | --- |
-| **User** | Name, email, signup and last sign-in, blocked or Installation Admin, number of Workspaces |
-| **Workspace** | Name, Owners' names and emails, kind, trial dates, limit, counts of people, Metrics and dashboards, made and last used |
+| **User** | Name, email, signup and last sign-in, blocked or Installation Admin, number of Workspaces, and the Organisations they administer (name, number of Workspaces and Admins) |
+| **Workspace** | Name, its Organisation and that Organisation's Admins, Owners' names and emails, kind, trial dates, limit, counts of people, Metrics and dashboards, made and last used |
 | **Installation** | [Usage](#usage) totals, waiting and failed messages, background job times, encryption progress, feedback without names |
 
 You never see a Metric's name or value, a note, comment, dashboard or deck content, a Contact, or any key or secret, and you cannot sign in as someone else. Tell your users about this, for example in your privacy notice. Whoever runs the server and database can reach more than any page shows (see [Encryption](#encryption)). The Audit records that a person [downloaded their own data](28-your-settings.md#download-my-data), never the content.

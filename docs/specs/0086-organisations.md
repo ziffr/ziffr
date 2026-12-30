@@ -4,6 +4,10 @@
 
 Decisions 4 (roster), 5 (one-step offboarding) and 7 (billing held by the Admins together) are replaced by spec 0114 (the Organisation Admin screens, 2026-12-13).
 
+**Step 5 is dropped** (decisions 8 and 9: domain claims and joining by domain), by spec 0114 decision 5: "No domain claims, no e-mail-domain auto-join."
+
+**Step 6, built:** the deletion rule of decision 12, and the Organisation on the Installation Admin pages. **Open:** decision 10 (one live trial per Organisation) conflicts with the later rule of spec 0072 (one person's trial may hold three Workspaces, counted over the Workspaces that person owns). Counting per Organisation would count across Owners and change who may add to a trial, so the trial's place is still looked up per person until the owner decides.
+
 Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 are approved to build as an invisible foundation; steps 4 to 6 wait for a customer who needs them.
 
 ## Owner decisions that shape this spec
@@ -101,7 +105,7 @@ the number of people.
 2. `payerOf` returns the Organisation; Feature Access keyed by Organisation; Cloud API v2 routes (contract and doc first).
 3. The pool: counting across Workspaces, optional cap per Workspace, limit checks.
 4. The Organisation screen: roster and invitations (desktop-first); offboarding in one step (Opus review).
-5. Domain: generalise the Publisher Domain proof; join-by-domain invitation; optional domain rule.
+5. Domain: generalise the Publisher Domain proof; join-by-domain invitation; optional domain rule. (Dropped, see the top.)
 6. Trials per Organisation; deletion rule update; Installation Admin pages show the Organisation.
 Steps 1 to 3 shape the Cloud repo and ship invisibly; 4 to 6 wait for a customer who needs them.
 

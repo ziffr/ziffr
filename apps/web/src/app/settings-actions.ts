@@ -26,6 +26,7 @@ import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
 import * as announcements from "@ziffr/core/workspace-announcements";
 import * as accountDeletion from "@ziffr/core/account-deletion";
+import * as organisationPeople from "@ziffr/core/organisation-people";
 import * as workspaceDeletion from "@ziffr/core/workspace-deletion-request";
 
 /** Changes your own name and colour. */
@@ -379,6 +380,14 @@ export async function requestAccountDeletion() {
 }
 
 /** Confirms deleting your account with the emailed code; the core decides the way and the day. */
+/** Names another Organisation Admin, so the last one can delete their account. The core decides whether it may. */
+export async function appointAdminSuccessor(organisationId: string, personId: string) {
+  return attempt(async () => {
+    await organisationPeople.appointAdminSuccessor(await currentActor(), String(organisationId ?? "").slice(0, 64), String(personId ?? "").slice(0, 64));
+    revalidatePath("/settings/profile");
+  });
+}
+
 export async function confirmAccountDeletion(code: string) {
   return attempt(async () => {
     const done = await accountDeletion.confirmAccountDeletion(await currentActor(), String(code ?? "").slice(0, 16));

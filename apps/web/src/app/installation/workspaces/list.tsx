@@ -35,7 +35,10 @@ function WorkspaceRow({ workspace: w, pinned }: { workspace: InstallationWorkspa
   const owners = w.owners.map((o) => o.name).join(", ");
   return (
     <TableRow>
-      <TableCell className="max-w-48 truncate font-medium"><Link href={href} className="underline-offset-2 hover:underline">{w.name}</Link></TableCell>
+      <TableCell className="max-w-48 truncate font-medium">
+        <Link href={href} className="underline-offset-2 hover:underline">{w.name}</Link>
+        {w.organisation && <span className="block truncate text-xs font-normal text-muted-foreground" title={w.organisation.name}>{w.organisation.name}</span>}
+      </TableCell>
       <TableCell className="max-w-48 truncate text-muted-foreground" title={owners}>{owners || "No Owner"}</TableCell>
       <TableCell className="space-x-1 whitespace-nowrap"><KindBadges workspace={w} /></TableCell>
       <TableCell className="whitespace-nowrap"><TrialWords workspace={w} /></TableCell>
