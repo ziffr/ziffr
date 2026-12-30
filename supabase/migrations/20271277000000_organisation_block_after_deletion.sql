@@ -94,12 +94,8 @@ begin
       and exists (select 1 from installation_admins i where i.person_id = p_person);
     gone := not exists (select 1 from profiles p where p.id = r.person_id and p.erased_at is null);
     own := exists (select 1 from organisation_blocks x where x.organisation_id = r.organisation_id and x.person_id = p_person);
-    if own and gone then
-      update organisation_blocks x set match_hashes = (coalesce(x.match_hashes, '{}')
-          || array(select h from unnest(b.match_hashes) h where h <> all (coalesce(x.match_hashes, '{}'))))[1:200]
-      where x.organisation_id = r.organisation_id and x.person_id = p_person;
-      delete from organisation_blocks where organisation_id = r.organisation_id and person_id = r.person_id;
-    elsif not own and gone then
+    -- A person who has a block of their own keeps it, and the remembered row stays as it is, for the accounts still to come.
+    if not own and gone then
       update organisation_blocks set person_id = p_person, taken_over = true, stamped = false, last_asked_at = null
       where organisation_id = r.organisation_id and person_id = r.person_id;
     elsif not own and b.taken_over then

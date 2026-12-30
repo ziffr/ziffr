@@ -123,6 +123,21 @@ describe("a block after the account is deleted", () => {
     expect(await personBlockedIn(second, s.w.id)).toBe(false);
   });
 
+  it("keeps the remembered block for further accounts when a person who is blocked already matches it", async () => {
+    const { s, email, me } = await blockedThenDeleted();
+    const other = `other-way-${randomUUID()}@example.org`;
+    await db().from("organisation_blocks").update({ match_hashes: [...(await rowsOf(s.organisation))[0].match_hashes!, "other-way"] }).eq("organisation_id", s.organisation).throwOnError();
+    const cleo = await s.w.person("member", { email: other });
+    await blockInOrganisationOf(s.w.id, cleo);
+    await applyRememberedBlocks(cleo, email);
+    const next = await newPerson("Next", null);
+    await db().rpc("apply_remembered_organisation_blocks", { p_person: next, p_hashes: ["other-way"] }).throwOnError();
+    expect(await personBlockedIn(next, s.w.id)).toBe(true);
+    expect(await personBlockedIn(cleo, s.w.id)).toBe(true);
+    // Cleo is listed as herself; the remembered entry keeps its own name.
+    expect((await listOrganisationPeople(me)).deletedBlocks.map((b) => b.name)).toEqual(["Ben Gone"]);
+  });
+
   it("remembers the profile's address and the proven sign-in address, on the block that moved on too", async () => {
     const s = await adminSetup();
     cleanups.push(s.cleanup);
