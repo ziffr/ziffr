@@ -536,6 +536,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setEmailReminders",
     "settings-actions:setMyQuietHours",
     "settings-actions:setMyBusinessFunction",
+    "settings-actions:appointAdminSuccessor",
     "settings-actions:requestAccountDeletion",
     "settings-actions:confirmAccountDeletion",
     "settings-actions:keepMyAccount",
