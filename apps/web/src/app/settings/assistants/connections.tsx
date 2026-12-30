@@ -160,7 +160,7 @@ export function Connections({ cards, workspaces, address, guestOnly, noneOpen, f
     <section className="space-y-3">
       <p className="text-sm text-muted-foreground">
         Assistants such as Claude.ai that you connected to Ziffr by its address. Each works only in the workspaces you chose, does only what you allowed there, and stops when you disconnect it or when it ends.
-        {guestOnly ? " A Guest cannot connect one." : first && address ? <> To connect one that can create your first workspace, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant. A Nordwind Workspace takes none.</> : noneOpen ? " A Nordwind Workspace takes none: start a workspace of your own to connect one." : address ? <> To connect one, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant.</> : " This Ziffr does not offer connections to assistants."}
+        {guestOnly ? " A Guest cannot connect one." : first && address ? <> To connect one that can create your first Workspace, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant. A Nordwind Workspace takes none.</> : noneOpen ? " A Nordwind Workspace takes none: start a workspace of your own to connect one." : address ? <> To connect one, add <span className="font-mono text-foreground">{address}</span> as a connector in the assistant.</> : " This Ziffr does not offer connections to assistants."}
       </p>
       {cards.length === 0 && waiting ? null : cards.length === 0 ? (
         <p className="text-sm text-muted-foreground">No assistant is connected.</p>
