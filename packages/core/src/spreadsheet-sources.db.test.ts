@@ -6,10 +6,12 @@ import { db } from "./db";
 import type { sendMail } from "./mail";
 import type { Place } from "./spreadsheet-source";
 import {
+  admitSpreadsheetUpload, SPREADSHEET_UPLOADS_AN_HOUR,
   createSpreadsheetKey, createSpreadsheetSource, deleteSpreadsheetSource, getSpreadsheetSource, listSpreadsheetMetrics,
   listSpreadsheetSources, recordSpreadsheetValues, removeSpreadsheetPlace, renameSpreadsheetSource, revokeSpreadsheetKey,
   saveSpreadsheetName, saveSpreadsheetPlace, spreadsheetPorts, spreadsheetReadingContext,
 } from "./spreadsheet-sources";
+import { spreadsheetWorkflow } from "./spreadsheet-workflow";
 import { workspace } from "./test/db-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
@@ -134,6 +136,22 @@ describe("Spreadsheet Sources", () => {
     await revokeSpreadsheetKey(me(), sourceId);
     expect(await ports().sourceForKey(key)).toBeNull();
   });
+
+  it("counts uploads per key and hour, and puts a new key into the download", async () => {
+    const link = "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQ";
+    const { secret: before } = await createSpreadsheetKey(me(), sourceId);
+    // A wrong link makes nothing: the key in use stays.
+    await expect(spreadsheetWorkflow(me(), sourceId, "google-drive", "https://evil.example/x", "https://ziffr.example")).rejects.toThrow("folder");
+    expect(await admitSpreadsheetUpload(before)).toBe("ok");
+    await expect(spreadsheetWorkflow(t.actor(owner, "owner"), sourceId, "google-drive", link, "https://ziffr.example")).rejects.toThrow();
+    const { workflow } = await spreadsheetWorkflow(me(), sourceId, "google-drive", link, "https://ziffr.example");
+    expect(await admitSpreadsheetUpload(before)).toBe("wrong_key");
+    const key = /Bearer (zs_[A-Za-z0-9_-]+)/.exec(workflow)![1];
+    for (let i = 0; i < SPREADSHEET_UPLOADS_AN_HOUR; i++) expect(await admitSpreadsheetUpload(key)).toBe("ok");
+    expect(await admitSpreadsheetUpload(key)).toBe("limited");
+    await revokeSpreadsheetKey(me(), sourceId);
+    expect(await admitSpreadsheetUpload(key)).toBe("wrong_key");
+  }, 60_000);
 
   it("ends the key for good when the person's Guest role changes, and counts its tables as sealed", async () => {
     const { secret: key } = await createSpreadsheetKey(me(), sourceId);

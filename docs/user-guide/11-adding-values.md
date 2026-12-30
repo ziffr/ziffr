@@ -209,6 +209,16 @@ A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please
 
 **Your spreadsheets** are listed below the file field. Each has its own page, where you can see what was not sent last time, rename it, delete it or forget a single place. Deleting it keeps the recorded values. An email about held figures leads straight to it. Only you see your spreadsheets.
 
+## Let a spreadsheet come by itself
+
+For a spreadsheet whose numbers you have confirmed once, Ziffr can take each new version from a folder in OneDrive, SharePoint or Google Drive. On the spreadsheet's page:
+
+1. Choose where the folder is and paste its link.
+2. Choose **Download my workflow**. The file is ready for n8n, a separate tool: nothing to type. It holds a key, so keep it to yourself.
+3. In n8n, import it, sign in to Microsoft or Google in the two boxes that ask, try it once and publish it. These sign-ins are done by hand, and your IT may have to approve them once.
+
+n8n then looks every day and hands over the newest file. Ziffr takes your confirmed numbers and does not keep the file. A new download ends the earlier key; **Cancel the key** ends it at once.
+
 ## Paste values from a spreadsheet
 
 Use this for values you already keep in a spreadsheet, for example three months of Revenue.

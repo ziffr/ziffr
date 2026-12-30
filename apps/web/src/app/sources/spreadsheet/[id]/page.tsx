@@ -5,7 +5,9 @@ import { notFound } from "next/navigation";
 import { Forbidden } from "@ziffr/core/actor";
 import { PageHeader } from "@/components/page-header";
 import { isDemo } from "@/lib/auth";
+import { AUTOMATION_URL } from "@/lib/automation";
 import { currentActor } from "@/lib/viewer";
+import { FetchCard } from "../fetch-card";
 import { loadSpreadsheet } from "../load";
 import { RemovePlace, SourceActions } from "../source-row";
 import { SpreadsheetScreen } from "../spreadsheet-screen";
@@ -72,7 +74,7 @@ export default async function SpreadsheetSourcePage({ params }: { params: Promis
           ))}
         </ul>
       </section>
-      {/* FETCH-BY-ITSELF CARD (spec 0147, "Fetching by itself"): the builder of the upload address and the workflow download puts its card here, with `summary.id`, `summary.hasKey` and `summary.lastFetchedAt`. */}
+      <FetchCard workspaceId={actor.workspaceId} sourceId={summary.id} hasKey={summary.hasKey} lastFetchedAt={summary.lastFetchedAt} automationUrl={AUTOMATION_URL} />
       <SourceActions id={summary.id} name={summary.name} after="/sources/spreadsheet" />
       <Link href="/sources/spreadsheet" className="inline-flex min-h-11 items-center self-start underline">All your spreadsheets</Link>
     </div>
