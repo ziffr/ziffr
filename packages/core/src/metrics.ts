@@ -46,6 +46,7 @@ import { assertKeepsTotals } from "./total-parts";
 import { announceDefaultRetention, assertRetentionFits, defaultRetentionFor } from "./retention-setting";
 import { chargeNewRows } from "./demo-creation";
 import { DemoTextRefused, inDemoVisit, visitorOptionalText, visitorText } from "./demo-visitor-words";
+import { baseSlug, offRoutes } from "./metric-slug";
 import { visitorMembersOnly, visitorNumber, visitorSeries, visitorSlug } from "./demo-visitor-metrics";
 import { DEMO_METRIC_WORDS } from "./demo-words";
 import { calculationNoteFrom } from "./calculation-note";
@@ -116,8 +117,6 @@ function otherNamesSent(actor: Pick<Actor, "workspaceId">, input: unknown, metri
   if ("error" in cleaned) throw new Refused(cleaned.error);
   return cleaned.names.map((n) => (kept.includes(n) ? n : visitorText(actor, n, "name")));
 }
-
-const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /** Refuses anyone who is neither a member nor a Contact of the actor's workspace (submitters and stand-ins). */
 export async function assertSubmittersIn(actor: Actor, personIds: string[]) {
@@ -214,10 +213,10 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // The words a Pack's author gave the entry (#2507): taken unless another Metric of the Workspace answers to them already.
   const fromEntry = fromCatalog && fromCatalogId !== null ? await otherNamesFromEntry(actor, name, fromCatalog.other_names) : { names: [], leftOut: [], hidden: 0 };
   const otherNames = storedOtherNames([...ownOtherNames, ...fromEntry.names.filter((n) => !ownOtherNames.some((o) => otherNameKey(o) === otherNameKey(n)))].slice(0, OTHER_NAMES_MAX));
-  let slug = slugify(name) || "metric";
+  let slug = baseSlug(name);
   if (inDemoVisit(actor)) slug = visitorSlug(slug, randomBytes(3).toString("hex"));
-  // `offered` and `new` are routes under /metrics (an offered Metric page, the new-Metric form): a Metric never takes them as its slug (a visitor's slug already carries a suffix).
-  if (slug === "offered" || slug === "new") slug = `${slug}-metric`;
+  // A visitor's slug already carries a suffix, so it is never one of the routes.
+  slug = offRoutes(slug);
   const { data: clash } = await db().from("metrics").select("id").eq("slug", slug).eq("workspace_id", actor.workspaceId);
   if (clash?.length) slug = `${slug}-${Date.now().toString(36)}`;
   const format = isRating ? "number" : pick(input.format, FORMATS, "number");
