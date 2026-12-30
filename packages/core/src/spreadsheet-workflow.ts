@@ -11,6 +11,7 @@ import googleFrom from "../../../docs/automations/spreadsheet-google-drive-feed.
 import oneDriveFrom from "../../../docs/automations/spreadsheet-onedrive-feed.json";
 import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-feed.json";
 import { Refused, type Actor } from "./actor";
+import { pastedLink } from "./pasted-link";
 import { createSpreadsheetKey } from "./spreadsheet-sources";
 import { workspaceName } from "./workspace-settings";
 
@@ -26,8 +27,6 @@ const HOSTS: Record<"onedrive" | "sharepoint", RegExp> = {
   onedrive: /^(1drv\.ms|onedrive\.live\.com|([a-z0-9-]+\.)+sharepoint\.com)$/,
   sharepoint: /^([a-z0-9-]+\.)+sharepoint\.com$/,
 };
-const TEAMS_HOSTS = /^teams\.(microsoft\.com|cloud\.microsoft)$/;
-const LINK_MAX = 900;
 
 const WRONG: Record<FolderPlace, string> = {
   onedrive: "Paste the folder’s link from OneDrive: choose Share or Copy link on the folder. It starts with https://.",
@@ -39,25 +38,12 @@ const WRONG: Record<FolderPlace, string> = {
  * id). Refuses anything that is not such a link. */
 export function folderLocation(place: FolderPlace, typed: unknown): string {
   const refused = () => new Refused(WRONG[place]);
-  const read = (link: string | null): URL => {
-    if (!link || link.length > LINK_MAX || /[\s\p{Cc}]/u.test(link)) throw refused();
-    let url: URL;
-    try {
-      url = new URL(link);
-    } catch {
-      throw refused();
-    }
-    if (url.protocol !== "https:" || url.username || url.password || url.port) throw refused();
-    return url;
-  };
-  let url = read(typeof typed === "string" ? typed.trim() : null);
+  const url = pastedLink(typeof typed === "string" ? typed.trim() : null, refused);
   if (place === "google-drive") {
     const id = url.hostname === "drive.google.com" ? /^\/drive\/(?:u\/\d{1,3}\/)?folders\/([A-Za-z0-9_-]{10,200})\/?$/.exec(url.pathname)?.[1] : undefined;
     if (!id) throw refused();
     return id;
   }
-  // A "Copy link" of the Teams app names the SharePoint folder in objectUrl.
-  if (TEAMS_HOSTS.test(url.hostname)) url = read(url.searchParams.get("objectUrl"));
   if (!HOSTS[place].test(url.hostname)) throw refused();
   return `u!${Buffer.from(url.href, "utf8").toString("base64url")}`;
 }

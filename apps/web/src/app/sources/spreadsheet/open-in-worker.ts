@@ -5,7 +5,7 @@ import type { Book } from "@ziffr/core/spreadsheet-reading-file";
 import type { ReadRefusal, SpreadsheetFile } from "@ziffr/core/spreadsheet-source";
 
 /** How long opening one file may take: generous, since a large file on an old phone is slow. */
-export const OPEN_MILLISECONDS = 60_000;
+const OPEN_MILLISECONDS = 60_000;
 
 /** The opened file, or why it was not opened. */
 export type Opened = { ok: true; book: Book } | { ok: false; refusal: ReadRefusal };

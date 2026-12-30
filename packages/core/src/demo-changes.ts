@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "sources/spreadsheet/actions:readingContextAction",
   "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
   // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
@@ -242,6 +243,12 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "decks/own-powerpoint/actions:figuresOf",
     "decks/own-powerpoint/actions:keepSpots",
     "decks/own-powerpoint/actions:removeFile",
+    // A Spreadsheet Source: a person's own file, its Places and what is sent from it (spec 0147).
+    "sources/spreadsheet/actions:deleteSourceAction",
+    "sources/spreadsheet/actions:removePlaceAction",
+    "sources/spreadsheet/actions:renameSourceAction",
+    "sources/spreadsheet/actions:savePlacesAction",
+    "sources/spreadsheet/actions:sendValuesAction",
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
     "settings/release-lists/actions:revokeAccess",

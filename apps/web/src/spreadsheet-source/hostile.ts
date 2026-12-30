@@ -98,8 +98,6 @@ export function odsOf(rows: string, styles = "", utf16 = false): Uint8Array {
   return zipped({ "META-INF/manifest.xml": "<manifest:manifest/>", "styles.xml": "<office:document-styles/>", "content.xml": utf16 ? new Uint8Array(Buffer.from("\ufeff" + content, "utf16le")) : content });
 }
 
-/** One text cell of an .ods. */
-export const odsText = (text: string) => `<table:table-cell office:value-type="string"><text:p>${text}</text:p></table:table-cell>`;
 
 /** An .xlsx written by hand: the rows of one tab, what follows them, and its styles. */
 export function xlsxOf(rows: string, after = "", styles = "", parts: Record<string, string> = {}): Uint8Array {

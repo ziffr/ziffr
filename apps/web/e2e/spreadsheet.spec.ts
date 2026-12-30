@@ -377,6 +377,15 @@ test.describe("a Spreadsheet Source's own page", { tag: "@spreadsheet" }, () => 
   const file = (months: number, name = "figures.xlsx") =>
     upload(name, workbookOf({ P: [monthHeaders(months), ["Revenue", ...[11, 12, 13, 14, 15].slice(0, months)]] }));
 
+  /** Chooses a Google Drive folder on a Source's page and downloads its workflow. */
+  async function downloadWorkflow(page: Page) {
+    await page.getByLabel("Where is the folder?").selectOption("google-drive");
+    await page.getByRole("textbox", { name: /folder.s link/ }).fill("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWx");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my workflow" }).click();
+    return download;
+  }
+
   /** One Source with one confirmed Place, sent once; returns the Metric and the Source's id. */
   async function aSource(people: People) {
     const revenue = await people.metric("Revenue", { submitters: ["admin"] });
@@ -433,11 +442,8 @@ test.describe("a Spreadsheet Source's own page", { tag: "@spreadsheet" }, () => 
     const { revenue, id } = await aSource(people);
     const page = people.admin;
     await page.goto(`${ROUTE}/${id}`);
-    await page.getByLabel("Where is the folder?").selectOption("google-drive");
-    await page.getByRole("textbox", { name: /folder.s link/ }).fill("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWx");
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Download my workflow" }).click();
-    const key = /Bearer (zs_[A-Za-z0-9_-]+)/.exec(readFileSync((await (await download).path())!, "utf8"))![1];
+    const download = await downloadWorkflow(page);
+    const key = /Bearer (zs_[A-Za-z0-9_-]+)/.exec(readFileSync((await download.path())!, "utf8"))![1];
     const post = (f: Upload, as = key) =>
       fetch(new URL("/api/v1/spreadsheet-files", baseURL), {
         method: "POST",
@@ -488,11 +494,7 @@ test.describe("a Spreadsheet Source's own page", { tag: "@spreadsheet" }, () => 
         await page.goto(`${ROUTE}/${id}`);
         await fits("source");
         await page.getByRole("button", { name: "Delete My spreadsheet" }).click();
-        await page.getByLabel("Where is the folder?").selectOption("google-drive");
-        await page.getByRole("textbox", { name: /folder.s link/ }).fill("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWx");
-        const download = page.waitForEvent("download");
-        await page.getByRole("button", { name: "Download my workflow" }).click();
-        await download;
+        await downloadWorkflow(page);
         await page.getByRole("button", { name: "Cancel the key" }).click();
         await fits("source-open");
         await expect(page.getByRole("button", { name: `Forget where ${revenue.name} is` })).toBeVisible();
