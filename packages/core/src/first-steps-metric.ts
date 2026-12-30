@@ -75,7 +75,7 @@ async function inputFor(actor: Actor, pick: FirstMetricPick): Promise<MetricInpu
   if (!entry) throw new FirstMetricRefused("That suggestion is not available. Pick another one.");
   return {
     name: entry.name, description: entry.description, calculationNote: entry.calculation_note, format: entry.format, decimals: entry.decimals, period: entry.period === "month" ? (pick.period ?? entry.period) : entry.period,
-    submissionRule: entry.submission_rule, polarity: entry.polarity, aggregation: entry.aggregation, askNote: entry.ask_note ?? undefined, fromCatalogId: entry.id,
+    submissionRule: entry.submission_rule, polarity: entry.polarity, aggregation: entry.aggregation, askNote: entry.ask_note ?? undefined, hidden: entry.hidden_from_lists === true, fromCatalogId: entry.id,
     ...(entry.format === "currency" ? {} : { unit: entry.unit, unitPosition: entry.unit_position }),
   };
 }

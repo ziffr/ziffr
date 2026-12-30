@@ -258,6 +258,7 @@ export function PackItems({ items, drawn, pack, viewer, numberStyle, width }: { 
                     {i.kind === "metric" && i.calculationNote && <p className="text-xs text-muted-foreground"><span className="font-medium">{CALCULATION_NOTE_LABEL}:</span> {i.calculationNote}</p>}
                     {i.kind === "metric" && (i.otherNames ?? []).length > 0 && <p className="text-xs text-muted-foreground"><span className="font-medium">{OTHER_NAMES_LABEL}:</span> {(i.otherNames ?? []).join(", ")}</p>}
                     <p className="text-xs text-muted-foreground">{detail(i)}</p>
+                    {i.kind === "metric" && i.hidden && <p className="text-xs text-muted-foreground">Starts hidden from lists. You find it under Hidden.</p>}
                   </div>
                 </li>
               ))}

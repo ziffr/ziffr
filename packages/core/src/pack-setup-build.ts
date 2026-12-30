@@ -539,8 +539,9 @@ function proposedShares(f: Filling, actor: Actor, metrics: PlannedMetric[], dash
   };
   for (const m of metrics) {
     placed("metric", m, m.entry.pack_key);
-    // Only a Position gave this sight: someone picked beside Positions was never promised it by the Pack.
-    if (!f.places.metrics.get(m.entry.pack_key)?.submitters) continue;
+    // Only a Position gave this sight: someone picked beside Positions was never promised it by the Pack. A hidden
+    // Metric is shared with nobody (spec 0119).
+    if (m.entry.hidden_from_lists || !f.places.metrics.get(m.entry.pack_key)?.submitters) continue;
     for (const person of m.left) {
       const share = propose("metric", m, m.entry.pack_key, "viewer", person);
       if (share) share.keeps = true;

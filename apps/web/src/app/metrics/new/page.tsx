@@ -276,7 +276,7 @@ export default async function NewMetricPage({ searchParams }: { searchParams: Pr
           {/* The same switch and words as under "Calculated" (spec 0119); a copy starts shown, whatever its original is. */}
           <Section title="In lists">
             <label className="flex min-h-11 items-center gap-3 sm:min-h-0">
-              <NativeCheckbox name="hidden" value="1" className="size-5 sm:size-4" aria-describedby="new-hidden-help" />
+              <NativeCheckbox name="hidden" value="1" defaultChecked={!copy && picked?.hidden_from_lists === true} className="size-5 sm:size-4" aria-describedby="new-hidden-help" />
               <span>Hide from lists</span>
             </label>
             <p id="new-hidden-help" className="mt-1 max-w-prose text-xs text-muted-foreground">It stays out of lists and pickers and can still be used in calculated Metrics. You can change it on its page.</p>

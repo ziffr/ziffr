@@ -12,7 +12,7 @@
 // are data (ids are held in Maps, keys are refused by pattern). Nothing here runs or queries what it reads.
 import { checkSchema, MAX_PROBLEMS, parseJson, under, type Problem, type Schema } from "./json-check.js";
 import { appText, APP_TEXT, itemKey, PLAIN, SAVED_WORDS, SLIDE_WORDS, WORDS } from "./file-text.js";
-import { checkMetricFileValue, METRIC_FILE_FORMAT_5, METRIC_FILE_SCHEMA, metricFileSchema2, metricFileSchema3, metricFileSchema4, metricFileSchema5, type MetricFile } from "./metric-file.js";
+import { checkMetricFileValue, METRIC_FILE_FORMAT_5, METRIC_FILE_FORMAT_6, METRIC_FILE_SCHEMA, metricFileSchema2, metricFileSchema3, metricFileSchema4, metricFileSchema5, type MetricFile } from "./metric-file.js";
 import { checkDashboardTemplateFileValue, DASHBOARD_TEMPLATE_LIMITS, DASHBOARD_TEMPLATE_SCHEMA, dashboardTemplateReferences, refusedOutsidePack, type DashboardTemplateFile } from "./dashboard-template-file.js";
 import { checkDeckTemplateFileValue, DECK_TEMPLATE_LIMITS, DECK_TEMPLATE_SCHEMA, deckTemplateReferences, deckTemplateSchema2, deckTemplateSchema3, type DeckTemplateFile } from "./deck-template-file.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_LIMITS, WORKFLOW_TEMPLATE_SCHEMA, type WorkflowTemplateFile } from "./workflow-template-file.js";
@@ -674,6 +674,12 @@ export class WorkspaceExportChecker {
     }
   }
 
+  /** A metric record's document is in a format this file may hold: notes need their header, and "hidden" is said on the record. */
+  private metricFormat(m: MetricFile, at: (field: string, message: string) => void): void {
+    if (m.format === METRIC_FILE_FORMAT_5 && !formatFrom(this.header?.format, WORKSPACE_EXPORT_NOTES_FORMAT)) at("metric", `A file with a ${METRIC_FILE_FORMAT_5} Metric is ${WORKSPACE_EXPORT_NOTES_FORMAT}, and its header says so.`);
+    if (m.format === METRIC_FILE_FORMAT_6) at("metric", `A Workspace Export says "hidden" on its metric record, not in a ${METRIC_FILE_FORMAT_6} file.`);
+  }
+
   /** The checks a schema cannot make: counts, labels, references, documents by their own formats, and ranges. */
   private meaning(k: WorkspaceExportKind, r: WorkspaceExportRecord, at: (path: string, message: string) => void) {
     // A label is new, and each reference names a record already read.
@@ -728,7 +734,7 @@ export class WorkspaceExportChecker {
         const res = sound ? checkMetricFileValue(ratingOneEnd(r.metric), undefined, EXPORT_METRIC_SCHEMAS) : undefined;
         if (res) merge("metric", res);
         const m = res && res.ok ? res.value : (r.metric as MetricFile);
-        if (m.format === METRIC_FILE_FORMAT_5 && !formatFrom(this.header?.format, WORKSPACE_EXPORT_NOTES_FORMAT)) at("metric", `A file with a ${METRIC_FILE_FORMAT_5} Metric is ${WORKSPACE_EXPORT_NOTES_FORMAT}, and its header says so.`);
+        this.metricFormat(m, at);
         this.metrics.set(r.id, { key: r.key, period: m.period, line: this.n, derived: m.formula !== undefined, adds: [m.period, m.aggregation, m.unit ?? "", m.valueFormat ?? "number"].join("\u0000"), aggregation: m.aggregation });
         this.metricEntries.set(r.id, { entry: { key: r.key, name: m.name, period: m.period, aggregation: m.aggregation, derived: m.formula !== undefined, rating: m.kind === "rating" }, formula: m.formula, line: this.n });
         if (r.owner !== undefined) known("person", r.owner, "owner");

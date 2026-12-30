@@ -358,8 +358,8 @@ function themeFilesOf(themes: { r: Row; key: string }[], logo: string | null, le
 
 /** The Ask for a note setting an entry carries: only the setting, never a note; a computed number asks for none (spec 0064). */
 const askOf = (m: Row, formula: unknown, total: unknown) => (!formula && !total && isAskNote(m.ask_note) && m.ask_note !== ASK_NOTE_DEFAULT ? m.ask_note : null);
-/** The lowest Metric format that holds the entry, so an older Ziffr reads every other (specs 0060, 0064). */
-const formatOf = (ask: unknown, note: unknown) => (ask ? "ziffr.metric/5" : note ? "ziffr.metric/2" : "ziffr.metric/1");
+/** The lowest Metric format that holds the entry, so an older Ziffr reads every other (specs 0060, 0064, 0119). */
+const formatOf = (ask: unknown, note: unknown, hidden: boolean) => (hidden ? { format: "ziffr.metric/6" as const, hidden: true } : { format: ask ? "ziffr.metric/5" as const : note ? "ziffr.metric/2" as const : "ziffr.metric/1" as const });
 
 /** The ids gathered of one kind: what was picked, and what the picked live things bring. */
 function pickedIds(k: ExportKind, choice: ExportChoice, live: LiveGathered | null, rowsGiven: boolean): number[] {
@@ -444,7 +444,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const usable = leaveOutOfferedCalculations(ids("metrics"), seen, leftOut);
   const metricRows = ids("metrics").filter((id) => usable.has(id)).map((id) => usable.get(id)!);
   for (const id of ids("metrics")) if (!seen.has(id)) leftOut.push({ name: `Metric ${id}`, why: "You do not see it." });
-  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, ask_note, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
+  const catRows = await rows("catalog_metrics", ids("catalog"), "id, category, name, description, calculation_note, ask_note, hidden_from_lists, unit, unit_position, format, decimals, period, submission_rule, polarity, target_min, target_max, sources, aggregation, industries, segments, formula, tags, total, pack_key, pack_install_id");
   const entries = [
     ...metricRows.map((m) => ({ src: "metric" as const, m: m as unknown as Row, key: keyFor(from.preferred?.get(`metric:${m.id}`), m.name), slugOrKey: m.slug })),
     ...catRows.map((r) => ({ src: "catalog" as const, m: r, key: keyFor(r.pack_key, String(r.name)), slugOrKey: String(r.pack_key ?? "") })),
@@ -481,9 +481,10 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const category = e.src === "catalog" && m.category !== (installs.get(Number(m.pack_install_id))?.name ?? "") ? plain(m.category, 60) : null;
     const tags = chosen?.tags === false ? [] : packTags(e.src === "metric" ? seenTags.get(Number(m.id)) : m.tags, name, leftOut);
     const ask = askOf(m, formula, total);
+    const hidden = m.hidden_from_lists === true;
     const file: MetricFile = {
       // The newer format only for an entry that says how it is calculated or when to ask for a note, so an older Ziffr reads every other (specs 0060, 0064).
-      format: formatOf(ask, note), name, ...(ask ? { askForNote: ask } : {}),
+      ...formatOf(ask, note, hidden), name, ...(ask ? { askForNote: ask } : {}),
       ...(description ? { description } : {}),
       ...(note ? { calculationNote: note } : {}),
       ...(category ? { category } : {}),
@@ -509,11 +510,13 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   for (const x of metrics) if (overKeys.has(x.key)) x.per = perOf.get(x.key);
   const usedRepeats = repeats.filter((r) => metrics.some((x) => x.per === r.key));
   const hierarchies = await gatherHierarchies(actor, choice, leftOut);
+  const hiddenKeys = new Set(metrics.filter((x) => x.metric.hidden).map((x) => x.key));
   const suggestFor = (s: Slot) => {
-    if (s.suggests && entryKeys.has(s.suggests)) return s.suggests;
+    // A hidden Metric is drawn nowhere (spec 0119), so no Slot suggests its entry.
+    if (s.suggests && entryKeys.has(s.suggests) && !hiddenKeys.has(s.suggests)) return s.suggests;
     const id = (s.exampleIds ?? []).find((x) => seen.has(x));
     const k = id === undefined ? undefined : keyOfInput.get(seen.get(id)!.slug);
-    return k && entryKeys.has(k) ? k : undefined;
+    return k && entryKeys.has(k) && !hiddenKeys.has(k) ? k : undefined;
   };
   const slotsOf = (slots: Slot[]) => slots.map((s, i) => { const sg = suggestFor(s); return { label: plain(s.label, 60) || `Metric ${i + 1}`, ...(s.multiple ? { multiple: true } : {}), ...(sg ? { suggests: sg } : {}) }; });
 

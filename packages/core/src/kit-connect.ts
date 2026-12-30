@@ -141,7 +141,7 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
   for (const e of entries) {
     // Only the Feed records into it: nobody is asked, and it is the clicking person's to change.
     const m = await createMetric(actor, {
-      name: e.name, description: e.description, calculationNote: e.calculation_note, askNote: e.ask_note ?? undefined, format: e.format, decimals: e.decimals, period: e.period,
+      name: e.name, description: e.description, calculationNote: e.calculation_note, askNote: e.ask_note ?? undefined, hidden: e.hidden_from_lists === true, format: e.format, decimals: e.decimals, period: e.period,
       submissionRule: e.submission_rule, polarity: e.polarity, aggregation: e.aggregation, sources: ["api"], fromCatalogId: e.id,
       ...(e.format === "currency" ? {} : { unit: e.unit, unitPosition: e.unit_position }),
     });
