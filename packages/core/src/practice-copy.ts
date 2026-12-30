@@ -220,19 +220,23 @@ function ownPicks(settings: unknown, maps: CopyMaps): unknown {
 }
 
 /** The demo's dashboards that hold Goals widgets (a Goal tile, the Goals overview and the like), which the Workspace Export's
- * dashboard format does not carry, so the import leaves them out: made again here from the demo's own rows. The Rating Metrics
- * they draw were carried by the import (maps.metric). Only the demo is read; every write is to the new Workspace. */
+ * dashboard format does not carry, so the import leaves them out: made again here from the demo's own rows, on the copy's
+ * dashboard where the import made one (a kit's Goal tile beside its numbers), else on a new one. The Rating Metrics they draw
+ * were carried by the import (maps.metric). Only the demo is read; every write is to the new Workspace. */
 async function copyGoals(actor: Actor, maps: CopyMaps): Promise<void> {
   const { data: dashboards } = await db().from("dashboards").select("id, name").eq("workspace_id", DEMO_WORKSPACE_ID).order("id");
   const seeded = await seededRows("dashboards", "widgets");
-  const left = (await openRows("dashboards", DEMO_WORKSPACE_ID, dashboards)).filter((d) => !maps.dashboard.has(Number(d.id)) && seeded("dashboards", d.id));
-  if (!left.length) return;
-  const { data: rows } = await db().from("widgets").select("dashboard_id, title, template, metric_ids, settings, x, y, w, h, id").eq("workspace_id", DEMO_WORKSPACE_ID).in("dashboard_id", left.map((d) => Number(d.id))).order("id");
+  const own = (await openRows("dashboards", DEMO_WORKSPACE_ID, dashboards)).filter((d) => seeded("dashboards", d.id));
+  if (!own.length) return;
+  const { data: rows } = await db().from("widgets").select("dashboard_id, title, template, metric_ids, settings, x, y, w, h, id").eq("workspace_id", DEMO_WORKSPACE_ID).in("dashboard_id", own.map((d) => Number(d.id))).order("id");
   const widgets = await openRows("widgets", DEMO_WORKSPACE_ID, (rows ?? []).filter((w) => seeded("widgets", w.id)));
-  for (const d of left) {
-    const mine = widgets.filter((w) => Number(w.dashboard_id) === Number(d.id));
-    if (!mine.some((w) => /^goals?(-|$)/.test(String(w.template)))) continue;
-    const id = await createDashboard(actor, String(d.name));
+  for (const d of own) {
+    const all = widgets.filter((w) => Number(w.dashboard_id) === Number(d.id));
+    const goals = all.filter((w) => /^goals?(-|$)/.test(String(w.template)));
+    if (!goals.length) continue;
+    const carried = maps.dashboard.get(Number(d.id));
+    const mine = carried === undefined ? all : goals;
+    const id = carried ?? await createDashboard(actor, String(d.name));
     maps.dashboard.set(Number(d.id), id);
     await insertSealed("widgets", actor.workspaceId, mine.map((w) => ({
       title: w.title, template: w.template, settings: ownPicks(w.settings, maps), x: w.x, y: w.y, w: w.w, h: w.h,

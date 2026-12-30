@@ -7,7 +7,11 @@ import { checkDescribedDeckTemplateFile, DESCRIBED_DECK_TEMPLATE_LIMITS } from "
 import { checkPackValue as checkAll } from "@ziffr/pack/pack";
 import { describeFromTemplate } from "./deck-template-slides";
 import { checkPack } from "./pack";
-import salesForecast from "../../../packs/sales-forecast.pack.json";
+import kit from "../../../packs/sales-forecast.pack.json";
+import { withoutKitGoals } from "./test/without-goals";
+
+// Without the kit's Goal: a Rating asks for a later Ziffr than the decks these cases are about.
+const salesForecast = withoutKitGoals(kit);
 
 const made = vi.hoisted(() => ({ on: true }));
 vi.mock("./made-decks-on", () => ({ get MADE_DECKS_ON() { return made.on; } }));
