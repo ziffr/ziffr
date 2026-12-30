@@ -4162,7 +4162,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 
 `POST /workspaces` · scope `workspaces:create`
 
-For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. At most 1 a day and 3 in 30 days per person. The key does not reach the new Workspace. Assistants propose and confirm instead.
+For a program's own Access Key: makes a Workspace its creator owns, by the app's own rules (trial, Workspace Allowance, only an Organisation the creator administers). Requires an Idempotency-Key. The key does not reach the new Workspace. Assistants propose and confirm instead.
 
 **Body** (JSON)
 
