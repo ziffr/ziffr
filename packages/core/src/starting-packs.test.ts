@@ -25,6 +25,9 @@ const drawn = (t: AnyDeckTemplateFile) => {
   return t;
 };
 
+/** The Packs that bring Goals (Ratings, spec 0140): pack format 10, which 0.61 is the first release to read. */
+const WITH_GOALS = ["agency", "board-meeting", "customer-support", "finance", "fulfilment", "online-shop", "people", "saas-metrics", "sales", "sales-forecast", "sports-club", "subscription-billing"].map((id) => `${id}.pack.json`);
+
 describe("the starting Packs", () => {
   it("are the seven the specs name, the five for business functions, the sales forecast and subscription billing", () => {
     expect(STARTING_PACKS).toEqual(["agency.pack.json", "board-meeting.pack.json", "customer-support.pack.json", "finance.pack.json", "fulfilment.pack.json", "github-repository.pack.json", "online-shop.pack.json", "people.pack.json", "saas-metrics.pack.json", "sales-forecast.pack.json", "sales.pack.json", "sports-club.pack.json", "subscription-billing.pack.json", "workspace-usage.pack.json", "ziffr-operations.pack.json"]);
@@ -44,7 +47,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
     const { format, guide = {} } = res.pack;
-    expect(format).toBe(file === "github-repository.pack.json" ? "ziffr.pack/5" : "ziffr.pack/3");
+    expect(format).toBe(file === "github-repository.pack.json" ? "ziffr.pack/5" : WITH_GOALS.includes(file) ? "ziffr.pack/10" : "ziffr.pack/3");
     expect(Object.keys(guide).filter((k) => k !== "questions")).toEqual(["whatItsFor", "beforeYouStart"]);
     const questions = guide.questions ?? [];
     expect(questions.filter((b) => b.type === "heading").length).toBeLessThanOrEqual(3);
@@ -86,8 +89,8 @@ describe("the starting Packs", () => {
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
-    // Finance places the Streak and Variance table widgets, which a Dashboard Template holds from 0.59.
-    const needs = file === "finance.pack.json" ? ">=0.59" : ">=0.56";
+    // A kit with a Goal is read from 0.61.
+    const needs = WITH_GOALS.includes(file) ? ">=0.61" : ">=0.56";
     expect(res.pack.ziffr).toBe(needs);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
     expect(checkPack(startingPack(file), "0.54.0").ok).toBe(false);
@@ -96,7 +99,7 @@ describe("the starting Packs", () => {
   it("Sales forecast takes what is closed and in the pipeline from a CRM, whose templates leave the calls to people", () => {
     const res = checkPack(startingPack("sales-forecast.pack.json"));
     if (!res.ok) throw new Error("does not pass");
-    expect(res.pack.contents.metrics!.flatMap((e) => (e.comesFrom ? [[e.key, e.comesFrom.by, e.comesFrom.system ?? ""]] : []))).toEqual([["commit", "person", ""], ["best-case", "person", ""], ["closed-quarter", "system", "CRM"], ["pipeline", "system", "CRM"]]);
+    expect(res.pack.contents.metrics!.flatMap((e) => (e.comesFrom ? [[e.key, e.comesFrom.by, e.comesFrom.system ?? ""]] : []))).toEqual([["commit", "person", ""], ["best-case", "person", ""], ["closed-quarter", "system", "CRM"], ["pipeline", "system", "CRM"], ["quarter-on-track", "person", ""]]);
     for (const template of ["hubspot-forecast", "salesforce-forecast", "pipedrive-forecast", "zoho-forecast"]) expect(res.pack.feeds!.find((f) => f.template === template)?.fills, template).toEqual(["closed-quarter", "pipeline"]);
   });
 
@@ -123,11 +126,23 @@ describe("the starting Packs", () => {
       if (!res.ok) throw new Error(`${file} does not pass`);
       for (const e of res.pack.contents.metrics ?? []) {
         const note = e.metric.calculationNote ?? "";
-        expect(e.metric.format, `${file} ${e.key}`).toBe(SUGGEST_RANGE.includes(file) && e.metric.allowedMax !== undefined ? "ziffr.metric/3" : "ziffr.metric/2");
+        expect(e.metric.format, `${file} ${e.key}`).toBe(e.metric.kind === "rating" ? "ziffr.metric/4" : SUGGEST_RANGE.includes(file) && e.metric.allowedMax !== undefined ? "ziffr.metric/3" : "ziffr.metric/2");
         expect(note, `${file} ${e.key}`).toMatch(/^\p{Lu}.{20,}\.$/u);
         // The GitHub figures say what is counted and every limit of it, which takes more (the owner's decision).
         if (file !== "github-repository.pack.json") expect(note.split(/\.(?= \p{Lu})/u).length, `${file} ${e.key}`).toBeLessThanOrEqual(3);
       }
+    }
+  });
+
+  it("every Pack a person is asked in brings a Goal, shown as a tile on its first dashboard", () => {
+    for (const file of STARTING_PACKS) {
+      const res = checkPack(startingPack(file));
+      if (!res.ok) throw new Error(`${file} does not pass`);
+      const goals = (res.pack.contents.metrics ?? []).filter((e) => e.metric.kind === "rating").map((e) => e.key);
+      expect(goals.length > 0, file).toBe(WITH_GOALS.includes(file));
+      const board = res.pack.contents.dashboards?.[0].template;
+      const tiles = board?.widgets.filter((w) => w.view === "goal").map((w) => board.slots[w.slots[0]].suggests);
+      if (goals.length) expect(tiles, file).toEqual(goals);
     }
   });
 
@@ -149,7 +164,7 @@ describe("the starting Packs", () => {
     expect(of("coverage", { ...week, "team-closed": 800000 })).toBe(-3);
     // Every figure a person sends, and every sum of them, is a weekly last value, so a quarter shows the latest call, not
     // a sum of calls. The quota is not one of them.
-    const sent = res.pack.contents.metrics!.filter((e) => !e.metric.formula);
+    const sent = res.pack.contents.metrics!.filter((e) => !e.metric.formula && e.metric.kind !== "rating");
     expect(sent.map((e) => [e.key, e.metric.period, e.metric.aggregation])).toEqual(["commit", "best-case", "closed-quarter", "pipeline", "team-commit", "team-best-case", "team-closed", "team-pipeline"].map((k) => [k, "week", "last"]));
   });
 
@@ -184,7 +199,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("saas-metrics.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     const c = res.pack.contents;
-    expect(res.pack.version).toBe("2.10.0");
+    expect(res.pack.version).toBe("2.11.0");
     expect(res.pack.logo).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(c.metrics!.every((e) => (e.metric.tags ?? []).length > 0)).toBe(true);
     expect(c.decks!.map((d) => d.key)).toEqual(["monthly-report", "quarterly-board"]);

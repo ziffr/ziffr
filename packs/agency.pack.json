@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/agency",
   "name": "Agency or freelancer",
-  "version": "1.9.0",
-  "whatsNew": "Targets for revenue and billable hours, headings on the dashboard, a Revenue growth dashboard, and Google Sheets and HubSpot automations.",
+  "version": "1.10.0",
+  "whatsNew": "Targets for revenue and billable hours, headings on the dashboard, a Revenue growth dashboard, and Google Sheets and HubSpot automations. Also new: a Goal to check in (paid plan): “Enough work for the next three months”.",
   "summary": "Billable hours, utilisation, revenue, the effective hourly rate, open invoices and pipeline, with a monthly dashboard, a monthly business review deck and a Workflow that asks for hours on Fridays.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "industries": ["agency", "professional_services"], "employeeBands": ["1-10", "11-50"], "any": ["functions", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -41,7 +41,8 @@
         "items": [
           "The week's billable hours.",
           "Monthly: hours worked, hours on client projects, revenue, open invoices and open deals.",
-          "Room for 6 Metrics in your Workspace."
+          "Room for 6 Metrics in your Workspace.",
+          "On a paid plan, your answer each month to “Enough work for the next three months”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -61,9 +62,7 @@
     "metrics": [
       {
         "key": "billable-hours",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable hours",
@@ -93,9 +92,7 @@
       },
       {
         "key": "utilisation",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Billable utilisation",
@@ -126,9 +123,7 @@
       },
       {
         "key": "revenue",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Revenue",
@@ -155,9 +150,7 @@
       },
       {
         "key": "hourly-rate",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Effective hourly rate",
@@ -186,9 +179,7 @@
       },
       {
         "key": "open-invoices",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open invoices",
@@ -214,9 +205,7 @@
       },
       {
         "key": "pipeline",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Pipeline value",
@@ -237,6 +226,51 @@
             "slack",
             "telegram",
             "api"
+          ]
+        }
+      },
+      {
+        "key": "enough-work",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Enough work for the next three months",
+          "description": "Whether booked and likely work keeps the team busy for the next three months.",
+          "calculationNote": "Your own judgement at the end of the month, from the open deals and the projects already agreed. Ziffr works out nothing.",
+          "category": "Agency",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Agency"
           ]
         }
       }
@@ -272,6 +306,10 @@
             {
               "label": "Billable hours",
               "suggests": "billable-hours"
+            },
+            {
+              "label": "Enough work for the next three months",
+              "suggests": "enough-work"
             }
           ],
           "widgets": [
@@ -354,6 +392,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 19,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6
             }
           ]
         }

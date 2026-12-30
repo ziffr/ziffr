@@ -27,7 +27,7 @@ async function setUp() {
   const install = await installPackFile(by, startingPack("sales-forecast.pack.json"), { unsigned: true, assistantTexts: true });
   const line = (name: string, person: string) => ({ repeat: "rep", name, people: [{ position: "seller", people: [person] }] });
   const input: PackSetupInput = {
-    metrics: [...EACH, "team-commit", "team-best-case", "team-closed", "team-pipeline", "quota", "commit-gap", "commit-share", "coverage"],
+    metrics: [...EACH, "team-commit", "team-best-case", "team-closed", "team-pipeline", "quota", "commit-gap", "commit-share", "coverage", "quarter-on-track"],
     dashboard: { key: "forecast-weekly" },
     workflow: { key: "weekly-forecast" },
     people: [{ position: "sales-lead", people: [lena] }],
@@ -41,13 +41,13 @@ describe("setting up the Sales forecast Pack", () => {
     const t = await setUp();
     const plan = await planPackSetup(t.by, t.install, t.input);
     expect(plan.problems).toEqual([]);
-    expect(plan.makes.metrics).toHaveLength(4 * 2 + 8);
+    expect(plan.makes.metrics).toHaveLength(4 * 2 + 9);
     expect(plan.makes.workflows).toEqual(["Weekly sales forecast"]);
     // The sales lead ticks every Share proposed for them.
     const shares = plan.shares.map((s) => s.id);
     const said = (await planPackSetup(t.by, t.install, { ...t.input, shares })).sees;
     const made = await setUpFromPack(t.by, t.install, { ...t.input, shares });
-    expect(made.metrics).toHaveLength(16);
+    expect(made.metrics).toHaveLength(17);
     expect(made.tagsLeftOut).toEqual([]);
     // The dashboard with every widget, the last of them each salesperson's commit; the sales lead approves and gets
     // the Snapshot.

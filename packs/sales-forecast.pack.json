@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/sales-forecast",
   "name": "Sales forecast",
-  "version": "2.7.0",
-  "whatsNew": "Headings on the forecast dashboard.",
+  "version": "2.8.0",
+  "whatsNew": "Headings on the forecast dashboard. Also new: a Goal to check in (paid plan): “The quarter is on track”.",
   "summary": "A weekly sales forecast for a team: each salesperson's commit, best case, closed this quarter and pipeline, the team's figures added up, the gap to quota and pipeline coverage worked out, a dashboard and a deck for the weekly meeting and a Workflow that asks on Monday and has the sales lead approve.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "functions": ["sales"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -41,7 +41,8 @@
           "A **sales lead**, a member of the Workspace, to approve the figures.",
           "Each salesperson's quota for the quarter. It can come later.",
           "An **Owner** to install the Starter Kit, because it holds three Themes.",
-          "Room for **4 Metrics** per salesperson and **8** for the team."
+          "Room for **4 Metrics** per salesperson and **8** for the team.",
+          "On a paid plan, a weekly Goal too."
         ]
       }
     ],
@@ -77,9 +78,7 @@
     "metrics": [
       {
         "key": "commit",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "ask": {
           "question": "What is each quota this quarter?",
           "name": "Quota",
@@ -122,9 +121,7 @@
       },
       {
         "key": "best-case",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Best case",
@@ -453,6 +450,57 @@
         "viewers": [
           "sales-lead"
         ]
+      },
+      {
+        "key": "quarter-on-track",
+        "comesFrom": { "by": "person" },
+        "submitters": [
+          "sales-lead"
+        ],
+        "viewers": [
+          "sales-lead"
+        ],
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "The quarter is on track",
+          "description": "How the team stands against its quota for the quarter, as the sales lead sees it.",
+          "calculationNote": "The sales lead's own judgement each week, with a sentence on why. Ziffr works out nothing from the figures.",
+          "category": "Sales",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "Off track",
+              "value": 1
+            },
+            {
+              "label": "At risk",
+              "value": 2
+            },
+            {
+              "label": "On track",
+              "value": 3
+            },
+            {
+              "label": "Done",
+              "value": 4
+            }
+          ],
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Sales"
+          ]
+        }
       }
     ],
     "dashboards": [
@@ -499,6 +547,10 @@
               "label": "Commit by salesperson",
               "multiple": true,
               "suggests": "commit"
+            },
+            {
+              "label": "The quarter is on track",
+              "suggests": "quarter-on-track"
             }
           ],
           "widgets": [
@@ -688,6 +740,25 @@
               "y": 23,
               "w": 6,
               "h": 7
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 30,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                9
+              ],
+              "x": 0,
+              "y": 31,
+              "w": 6,
+              "h": 6
             }
           ]
         },

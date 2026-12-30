@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.10.0",
-  "whatsNew": "Targets for first response and resolution time, headings on the dashboard, a Ticket growth dashboard and an Excel automation.",
+  "version": "1.11.0",
+  "whatsNew": "Targets for first response and resolution time, headings on the dashboard, a Ticket growth dashboard and an Excel automation. Also new: a Goal to check in (paid plan): “Customers get help in good time”.",
   "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "functions": ["customer_support"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -37,7 +37,8 @@
         "type": "list",
         "items": [
           "From your help desk: tickets opened, closed and open, those open over 7 days, first response and resolution times, satisfaction and reopen rate.",
-          "Room for 8 Metrics in your Workspace."
+          "Room for 8 Metrics in your Workspace.",
+          "On a paid plan, your answer each week to “Customers get help in good time”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -57,9 +58,7 @@
     "metrics": [
       {
         "key": "tickets-opened",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets opened",
@@ -87,9 +86,7 @@
       },
       {
         "key": "tickets-closed",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets closed",
@@ -117,9 +114,7 @@
       },
       {
         "key": "open-tickets",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Open tickets",
@@ -147,9 +142,7 @@
       },
       {
         "key": "old-tickets",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Tickets open over 7 days",
@@ -177,9 +170,7 @@
       },
       {
         "key": "first-response",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "First response time",
@@ -210,9 +201,7 @@
       },
       {
         "key": "resolution-time",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Resolution time",
@@ -242,9 +231,7 @@
       },
       {
         "key": "csat",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Customer satisfaction",
@@ -277,9 +264,7 @@
       },
       {
         "key": "reopen-rate",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Reopen rate",
@@ -307,6 +292,51 @@
           ],
           "allowedMin": 0,
           "allowedMax": 100
+        }
+      },
+      {
+        "key": "helped-in-time",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Customers get help in good time",
+          "description": "Whether customers got the help they needed soon enough in the week.",
+          "calculationNote": "Your own judgement on the week, with answer times, old tickets and complaints in mind. Ziffr works out nothing.",
+          "category": "Customer support",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "week",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "Support"
+          ]
         }
       }
     ],
@@ -341,6 +371,10 @@
             {
               "label": "Tickets closed",
               "suggests": "tickets-closed"
+            },
+            {
+              "label": "Customers get help in good time",
+              "suggests": "helped-in-time"
             }
           ],
           "widgets": [
@@ -438,6 +472,25 @@
               "settings": {
                 "window": 12
               }
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 19,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                6
+              ],
+              "x": 0,
+              "y": 20,
+              "w": 6,
+              "h": 6
             }
           ]
         }

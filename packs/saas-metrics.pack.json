@@ -1,15 +1,15 @@
 {
-  "format": "ziffr.pack/3",
+  "format": "ziffr.pack/10",
   "id": "ziffr/saas-metrics",
   "name": "SaaS metrics",
-  "version": "2.10.0",
-  "whatsNew": "A target for recurring revenue, headings on the dashboard, growth on a dashboard of its own, and Stripe, Google Sheets and Excel automations.",
+  "version": "2.11.0",
+  "whatsNew": "A target for recurring revenue, headings on the dashboard, growth on a dashboard of its own, and Stripe, Google Sheets and Excel automations. Also new: a Goal to check in (paid plan): “Customers are happy with the product”.",
   "summary": "MRR and its movements, customers, churn, retention, CAC, cash and runway, with a monthly management report as dashboard and deck, a quarterly board deck, and the Workflows for the monthly and quarterly close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.56",
+  "ziffr": ">=0.61",
   "audience": { "industries": ["saas"], "segments": ["b2b"], "functions": ["management", "finance"], "any": ["employeeBands"] },
   "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48dGl0bGU+U2FhUyBtZXRyaWNzPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxMiIgZmlsbD0iIzBGNUM1NCIvPjxyZWN0IHg9IjEyIiB5PSIzOCIgd2lkdGg9IjkiIGhlaWdodD0iMTQiIHJ4PSIyIiBmaWxsPSIjOUZFMEQ1Ii8+PHJlY3QgeD0iMjcuNSIgeT0iMjgiIHdpZHRoPSI5IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iIzlGRTBENSIvPjxyZWN0IHg9IjQzIiB5PSIxNCIgd2lkdGg9IjkiIGhlaWdodD0iMzgiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIi8+PC9zdmc+",
   "listing": {
@@ -44,7 +44,8 @@
           "Cost of winning a customer, cash and months of runway.",
           "The person who approves unusual values.",
           "An **Owner** to install the Starter Kit, because it holds a Theme.",
-          "Room for 13 Metrics in your Workspace."
+          "Room for 13 Metrics in your Workspace.",
+          "On a paid plan, your answer each month to “Customers are happy with the product”. This Goal is left out otherwise."
         ]
       }
     ],
@@ -64,9 +65,7 @@
     "metrics": [
       {
         "key": "mrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Monthly recurring revenue",
@@ -129,9 +128,7 @@
       },
       {
         "key": "new-mrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "New MRR",
@@ -165,9 +162,7 @@
       },
       {
         "key": "expansion-mrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Expansion revenue",
@@ -201,9 +196,7 @@
       },
       {
         "key": "churned-mrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Churned MRR",
@@ -237,9 +230,7 @@
       },
       {
         "key": "customers",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Active customers",
@@ -271,9 +262,7 @@
       },
       {
         "key": "logo-churn",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/3",
           "name": "Churn rate",
@@ -311,9 +300,7 @@
       },
       {
         "key": "nrr",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Net revenue retention",
@@ -349,9 +336,7 @@
       },
       {
         "key": "cac",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Customer acquisition cost",
@@ -382,9 +367,7 @@
       },
       {
         "key": "cac-payback",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "CAC payback",
@@ -444,9 +427,7 @@
       },
       {
         "key": "cash",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cash balance",
@@ -482,9 +463,7 @@
       },
       {
         "key": "runway",
-        "comesFrom": {
-          "by": "person"
-        },
+        "comesFrom": { "by": "person" },
         "metric": {
           "format": "ziffr.metric/2",
           "name": "Cash runway",
@@ -515,6 +494,51 @@
           ],
           "industries": [
             "saas"
+          ]
+        }
+      },
+      {
+        "key": "happy-customers",
+        "comesFrom": { "by": "person" },
+        "metric": {
+          "format": "ziffr.metric/4",
+          "name": "Customers are happy with the product",
+          "description": "Whether customers got what they need from the product in the month.",
+          "calculationNote": "Your own judgement on the month, from talks, support requests and reasons for leaving. Ziffr works out nothing.",
+          "category": "SaaS",
+          "kind": "rating",
+          "scale": [
+            {
+              "label": "No",
+              "value": 1
+            },
+            {
+              "label": "Maybe",
+              "value": 2
+            },
+            {
+              "label": "Yes",
+              "value": 3
+            },
+            {
+              "label": "Not applicable",
+              "value": null
+            }
+          ],
+          "period": "month",
+          "aggregation": "last",
+          "polarity": "higher",
+          "targetMin": 3,
+          "submissionRule": "overwrite",
+          "sources": [
+            "web_form",
+            "mail",
+            "slack",
+            "telegram",
+            "api"
+          ],
+          "tags": [
+            "SaaS"
           ]
         }
       }
@@ -570,6 +594,10 @@
             {
               "label": "Cash runway",
               "suggests": "runway"
+            },
+            {
+              "label": "Customers are happy with the product",
+              "suggests": "happy-customers"
             }
           ],
           "widgets": [
@@ -758,6 +786,25 @@
               "x": 8,
               "y": 33,
               "w": 4,
+              "h": 6
+            },
+            {
+              "view": "section",
+              "slots": [],
+              "title": "Goal",
+              "x": 0,
+              "y": 39,
+              "w": 12,
+              "h": 1
+            },
+            {
+              "view": "goal",
+              "slots": [
+                11
+              ],
+              "x": 0,
+              "y": 40,
+              "w": 6,
               "h": 6
             }
           ]

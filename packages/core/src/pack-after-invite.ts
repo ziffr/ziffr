@@ -67,8 +67,9 @@ export type PackInvite = {
 
 // The numbers the person may type: made here, typed by people, theirs to change, and open to the web form; of those
 // the ones they send themselves, then those nobody provides. Only where there is none of either, colleagues' numbers.
+// A Goal is checked in on its Scale, not typed as a number, so it is never offered here.
 function typable(actor: Actor, a: PackAfter): { metric: AfterMetric; others: string[] }[] {
-  const all = a.metrics.filter((m) => m.provided && m.edits && m.metric.sources.includes("web_form"))
+  const all = a.metrics.filter((m) => m.provided && m.edits && m.metric.kind !== "rating" && m.metric.sources.includes("web_form"))
     .map((metric) => ({ metric, senders: a.submitters.filter((s) => s.metric === metric.id).map((s) => s.person) }));
   const mine = all.filter((x) => x.senders.includes(actor.personId));
   const own = [...mine, ...all.filter((x) => !x.senders.length)];

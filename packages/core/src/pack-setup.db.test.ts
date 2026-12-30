@@ -64,8 +64,8 @@ describe("setting up Metrics from a Pack", () => {
     const { w, sara, install } = await withPack("online-shop");
     await expect(setUpFromPack(w.actor(sara), install, { metrics: ["orders", "revenue"], dashboard: { key: "shop-weekly" } })).rejects.toThrow(/Fill the Slot “Average order value”/);
     expect(await count("metrics", w.id)).toBe(0);
-    const made = await setUpFromPack(w.actor(sara), install, { metrics: ["aov", "conversion", "return-rate", "sessions"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [sara] });
-    expect(made.metrics).toHaveLength(6);
+    const made = await setUpFromPack(w.actor(sara), install, { metrics: ["aov", "conversion", "return-rate", "sessions", "happy-shoppers"], dashboard: { key: "shop-weekly", name: "Our week" }, workflow: { key: "monday-numbers", approvers: [] }, submitters: [sara] });
+    expect(made.metrics).toHaveLength(7);
     const { data: d } = await db().from("dashboards").select("name").eq("id", made.dashboardId!).single();
     expect(d!.name).toBe("Our week");
     const { data: widgets } = await db().from("widgets").select("metric_ids").eq("dashboard_id", made.dashboardId!);
@@ -76,7 +76,7 @@ describe("setting up Metrics from a Pack", () => {
     const rows = await metricsOf(w.id);
     expect(rows.filter((m) => !m.formula).every((m) => m.workflow_id === made.workflowId)).toBe(true);
     expect(rows.find((m) => m.formula)!.workflow_id).toBeNull();
-    expect(await count("tokens", w.id)).toBe(5);
+    expect(await count("tokens", w.id)).toBe(6);
   });
 
   it("fills a Slot no entry made with a Metric the person sees, and never one they do not", async () => {
@@ -85,11 +85,11 @@ describe("setting up Metrics from a Pack", () => {
     const bens = await w.metric(ben, { name: "Ben's sessions", period: "week" });
     const own = await w.metric(sara, { name: "Visits", period: "week" });
     const fills = [null, null, null, [own.id], [own.id], [bens.id]];
-    await expect(setUpFromPack(w.actor(sara), install, { metrics: ["aov"], dashboard: { key: "shop-weekly", fills } })).rejects.toThrow(/Metrics you see/);
+    await expect(setUpFromPack(w.actor(sara), install, { metrics: ["aov", "happy-shoppers"], dashboard: { key: "shop-weekly", fills } })).rejects.toThrow(/Metrics you see/);
     expect(await count("dashboards", w.id)).toBe(0);
     // Refused before anything is made: no Metric is left behind either.
     expect(await count("metrics", w.id)).toBe(2);
-    const made = await setUpFromPack(w.actor(sara), install, { metrics: ["aov"], dashboard: { key: "shop-weekly", fills: [null, null, null, [own.id], [own.id], [own.id]] } });
+    const made = await setUpFromPack(w.actor(sara), install, { metrics: ["aov", "happy-shoppers"], dashboard: { key: "shop-weekly", fills: [null, null, null, [own.id], [own.id], [own.id]] } });
     expect(made.dashboardId).not.toBeNull();
   });
 
