@@ -134,6 +134,7 @@ export function checkOffers(p: Pack, at: (path: string, message: string) => void
     if (o.from === o.to) at(`${here}.to`, "is the Workspace the Metric is in already.");
     const from = workspaces.get(o.from);
     if (from && !from.contents.metrics?.some((m) => m.key === o.metric)) at(`${here}.metric`, `names “${o.metric}”, which is not a Metric Catalog entry of the Workspace “${o.from}”.`);
+    if (from?.contents.metrics?.some((m) => m.key === o.metric && m.metric.hidden === true)) at(`${here}.metric`, `names “${o.metric}”, which is hidden from lists: a hidden Metric is not offered.`);
     const all = `${o.from} ${o.metric} ${o.to}`;
     if (seen.has(all)) at(here, "is listed twice.");
     seen.add(all);

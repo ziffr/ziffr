@@ -120,6 +120,8 @@ export async function additionsFor(actor: Actor, to: AddingTo, places: PackPlace
     if (tagSourceId(settings) !== null || !isView(template) || settings.panels?.length) continue;
     if (shows.size < 2 && !templateOf({ template, settings }).slots.some((x) => x.multiple)) continue;
     const add = metrics.filter((m) => {
+      // A hidden Metric joins no widget (spec 0119).
+      if (m.entry.hidden_from_lists) return false;
       const lines = to.made.filter((t) => t.kind === "metric" && t.key === m.entry.pack_key && t.line?.repeat === to.repeat && to.active.has(t.id));
       // Most lines, not all: one left off a widget (or added without it) does not stop the widget being offered again.
       return 2 * lines.filter((t) => shows.has(t.id)).length > lines.length;

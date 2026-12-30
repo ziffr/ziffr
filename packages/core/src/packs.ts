@@ -173,6 +173,8 @@ export function storedItems(pack: Pack) {
       ...(m.calculationNote ? { calculation_note: m.calculationNote } : {}),
       // When to ask for a note (spec 0064), the setting only: only an entry that says other than the default has the field.
       ...(m.askForNote && m.askForNote !== "always" ? { ask_note: m.askForNote } : {}),
+      // Hidden from lists (spec 0119): only an entry that says so has the field, so no earlier hash changes.
+      ...(m.hidden === true ? { hidden_from_lists: true } : {}),
       // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
       ...(m.otherNames?.length ? { other_names: packOtherNames(m.otherNames, m.name) } : {}),
     };
