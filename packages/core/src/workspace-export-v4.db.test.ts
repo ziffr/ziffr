@@ -159,7 +159,7 @@ describe("a Workspace Export of version 4", () => {
     for (const never of [SECRET, "HIDDENNOTE", "GROUPTHREAD", "REMOVED", "ERASED", "UNDONE", chat, phone, hook.id, bob, owner, "1234567"]) expect(text, never).not.toContain(never);
     expect(text).toContain("STANDING note");
     // The earlier words travel with the note, the setting with the Metric, and the header says version 9 (spec 0064).
-    expect(f.records[0]).toMatchObject({ format: "ziffr.workspace-export/9" });
+    expect(f.records[0]).toMatchObject({ format: "ziffr.workspace-export/10" });
     expect(f.records.find((r) => r.kind === "note")).toMatchObject({ text: "STANDING note, corrected", history: [{ text: "STANDING note" }] });
     expect(f.records.find((r) => r.kind === "metric" && r.metric.format === "ziffr.metric/5")).toMatchObject({ metric: { askForNote: "never" } });
     // The Owner's own Alert only, without its Webhook.

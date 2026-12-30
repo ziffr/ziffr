@@ -99,7 +99,8 @@ const MAX_WORD = 600;
 const MAX_FROZEN = 7_500_000;
 /** How many Snapshots a dashboard keeps at most, and how far back one may be taken, in years. */
 export const MAX_SNAPSHOTS = sendingLimitDefault("snapshotsPerDashboard");
-const MAX_YEARS_BACK = 10;
+/** How many years back a Snapshot may be taken. */
+export const MAX_YEARS_BACK = 10;
 
 /** A Snapshot as lists show it, without its frozen part. */
 export type SnapshotSummary = {
@@ -150,7 +151,7 @@ function wordsOf(w: Widget): WidgetWords {
 }
 
 /** The widgets a Snapshot of a dashboard would keep, and the Metrics they draw, as the actor sees the dashboard now. */
-async function snapshotWidgets(actor: Actor, dashboardId: number): Promise<{ widgets: Widget[]; metricIds: number[] }> {
+export async function snapshotWidgets(actor: Actor, dashboardId: number): Promise<{ widgets: Widget[]; metricIds: number[] }> {
   const ws = actor.workspaceId;
   const { data: rows } = await db().from("widgets").select("*").eq("workspace_id", ws).eq("dashboard_id", dashboardId).order("y").order("x");
   // Nothing in a free layout may load from another site when shown (spec 0009).

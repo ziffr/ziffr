@@ -10,13 +10,15 @@
 // `openSnapshot`, which keep what the reader may see; Alerts are the Owner's own (`listMyAlerts`), never another person's, and no Webhook
 // travels. A Contact travels with a name and an email address, never a chat link or a phone number. A Stand-in is read without its Token's
 // code. Nothing here is a key, a token, a sealed value as stored, a password hash or a session. Names of people are names, never ids.
+import { readImportedDecision } from "./imported-decision";
 import { db } from "./db";
 import { allRows } from "./workspace-data";
 import { openNames, openRows } from "./sealed-columns";
 import { readableActions } from "./access";
 import { wordsShown } from "./value-note-store";
 import { noteThreadsForFile } from "./value-notes";
-import { listSnapshots, openSnapshot } from "./snapshots";
+import { keptRests, listSnapshots, openSnapshot } from "./snapshots";
+import { restsOnTotal } from "./totals";
 import { listMyAlerts } from "./alerts";
 import { storedRetention } from "./retention-words";
 import type { Actor } from "./actor";
@@ -138,10 +140,40 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
     }
   }
 
+  // Every period held out of the numbers: waiting for an Approval (with or without a task) or left out (sent back, or outside its range).
+  // One not yet judged (`unapproved`) travels as waiting. More than the file holds refuses the export: a hold cut off would count.
+  async function holds(): Promise<Map<string, { metric: string; period: string; leftOut: boolean; text: string | null; at: string }>> {
+    const out = new Map<string, { metric: string; period: string; leftOut: boolean; text: string | null; at: string }>();
+    for await (const rows of pagesOf<Row>((from, to) => db().from("period_states").select("*").eq("workspace_id", ws).in("metric_id", ids).or("state.eq.approval,rejected.eq.true").order("metric_id").order("period_start").range(from, to))) {
+      for (const r of (await openRows("period_states", ws, rows)) as Row[]) {
+        const metric = metricLabel.get(Number(r.metric_id));
+        const period = day(r.period_start);
+        if (!metric || !period) continue;
+        const leftOut = r.rejected === true && r.unapproved !== true;
+        out.set(`${Number(r.metric_id)}:${period}`, { metric, period, leftOut, text: leftOut ? line(r.note, L.threadText) : null, at: instant(r.updated_at) ?? new Date().toISOString() });
+      }
+      if (out.size > L.perKind.approval) throw new Error("This Workspace holds more values for Approval than a Workspace Export carries.");
+    }
+    return out;
+  }
+
+  /** Whether a closed Approval task approved or sent back; undefined where nothing says (superseded, or closed by the system). */
+  async function outcomeOf(a: Row): Promise<"approved" | "sent_back" | undefined> {
+    if (a.status === "answered") return "sent_back";
+    const rows = ok(await db().from("thread_messages").select("id, action_id, author_id, body").eq("workspace_id", ws).eq("action_id", Number(a.id)).eq("author_id", String(a.assignee_id)).order("id", { ascending: false }).limit(20)) as Row[];
+    for (const m of (await openRows("thread_messages", ws, rows)) as Row[]) {
+      const body = String(m.body ?? "");
+      if (body === "Approved." || body.startsWith("Approved: ")) return "approved";
+      if (body.startsWith("Sent back: ") || body.startsWith("Rejected: ")) return "sent_back";
+    }
+    return undefined;
+  }
+
   // Approvals, decisions and Threads: the Actions this Owner may read, by the same Thread reader rule as the Actions screen.
   async function* actionsAndThreads(): AsyncGenerator<After> {
     const actions = (await readableActions(ws, actor.personId)).filter((a) => a.metric_id !== null && metricLabel.has(a.metric_id)) as unknown as Row[];
     const labelOfPerson = (p: unknown) => personLabel.get(String(p));
+    const held = await holds();
     let corrections = 0;
     let longThreads = 0;
     let cutReplies = 0;
@@ -175,12 +207,18 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
         if (a.purpose === "approval") {
           const hold = a.held_recording_id !== null && a.held_recording_id !== undefined;
           if (a.status === "open") {
+            const key = `${Number(a.metric_id)}:${period}`;
+            const leftOut = held.get(key)?.leftOut;
+            held.delete(key);
             const assignee = labelOfPerson(a.assignee_id);
             const asker = labelOfPerson(a.asker_id);
-            yield { kind: "approval", metric, period, ...(assignee ? { assignee } : {}), ...(asker ? { asker } : {}), text: text ?? "Approval requested", at, ...(hold ? { heldForRange: true } : {}) };
+            yield { kind: "approval", metric, period, ...(assignee ? { assignee } : {}), ...(asker ? { asker } : {}), text: text ?? "Approval requested", at, ...(hold ? { heldForRange: true } : {}), ...(leftOut ? { leftOut: true } : {}) };
           } else {
-            const by = nameOf(a.assignee_id);
-            yield { kind: "decision", metric, period, ...(by ? { by } : {}), at: instant(a.updated_at) ?? at, ...(hold ? { hold: true } : {}) };
+            // A decision an Import brought in is held by the importing Owner; its words name who decided it.
+            const imported = readImportedDecision(String(a.question));
+            const by = imported ? imported.by : nameOf(a.assignee_id);
+            const outcome = imported ? imported.outcome : await outcomeOf(a);
+            yield { kind: "decision", metric, period, ...(by ? { by } : {}), at: instant(a.updated_at) ?? at, ...(hold ? { hold: true } : {}), ...(outcome ? { outcome } : {}) };
           }
           continue;
         }
@@ -210,6 +248,8 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
         yield { ...head, ...(replies.length ? { messages: replies } : {}), ...(left ? { repliesLeftOut: left } : {}) };
       }
     }
+    // Held periods with no open task the Owner reads: they are held all the same.
+    for (const h of held.values()) yield { kind: "approval", metric: h.metric, period: h.period, text: h.text ?? (h.leftOut ? "Left out" : "Approval requested"), at: h.at, ...(h.leftOut ? { leftOut: true } : {}) };
     if (corrections) skip("Threads", `${corrections} proposed Correction${corrections === 1 ? "" : "s"}`, "Stay behind: a reply's proposed value is not carried, only its words.");
     if (longThreads) skip("Threads", `${cutReplies} repl${cutReplies === 1 ? "y" : "ies"} of ${longThreads} long Thread${longThreads === 1 ? "" : "s"}`, `Left out: a Thread holds at most ${L.threadMessages} replies and a line of the file is limited in size. Each such Thread says how many it left out.`);
     if (unreadable) skip("Actions", `${unreadable} Action${unreadable === 1 ? "" : "s"}`, "Left out: no words that fit the file, or no period.");
@@ -219,6 +259,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   async function* snapshots(): AsyncGenerator<After> {
     let lostSnapshots = 0;
     let cutFigures = 0;
+    let unlisted = 0;
     for (const [dashboardId, label] of dashboardLabel) {
       let list;
       try { list = await listSnapshots(actor, dashboardId); } catch { continue; }
@@ -226,7 +267,31 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
         let made: After | null = null;
         try {
           const open = await openSnapshot(actor, s.id, { noGoals: true, forExport: true });
-          const figures: { metric: string; period: string; value: number }[] = [];
+          const figures: { metric: string; period: string; value: number; rests?: number[] }[] = [];
+          // What the Totals rested on when it was taken (server only until here). Fails closed: a figure that rested on a Total is
+          // written only with the whole list, every Total and every Metric counted being in the file; else it is left out.
+          const kept = await keptRests(ws, s.id);
+          const fromTotals = new Set([...open.data.metrics.filter(restsOnTotal).map((m) => m.id), ...Object.keys(kept ?? {}).map(Number)]);
+          const rests: { total: string; parts: string[] }[] = [];
+          const position = new Map<string, number>();
+          /** The positions in `rests` of what one figure rested on; null when that cannot be said in full. */
+          const restOf = (id: number, period: string): number[] | null => {
+            const on = kept?.[id]?.[period];
+            if (!on?.length || on.length > L.restsPerFigure) return null;
+            const entries = on.map((r) => {
+              const total = metricLabel.get(r.total);
+              const parts = r.parts.map((n) => metricLabel.get(n));
+              return total && parts.length && parts.every((x) => x) ? { total, parts: parts as string[] } : null;
+            });
+            if (!entries.every((e) => e !== null)) return null;
+            const out = entries.map((entry) => {
+              const key = JSON.stringify(entry);
+              if (!position.has(key)) position.set(key, rests.push(entry!) - 1);
+              return position.get(key)!;
+            });
+            return rests.length > L.snapshotFigures ? null : [...new Set(out)];
+          };
+          const idOf = new Map(open.data.metrics.map((m) => [m.slug, m.id]));
           for (const [key, points] of Object.entries(open.data.series)) {
             // The series are keyed by the slug of a Metric, never its id: a slug of digits is a slug.
             const metric = slugLabel.get(key);
@@ -235,7 +300,12 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
               const period = day(p.period);
               if (!period || typeof p.value !== "number" || !Number.isFinite(p.value) || Math.abs(p.value) > L.magnitude) continue;
               if (figures.length >= L.snapshotFigures) { cutFigures++; break; }
-              figures.push({ metric, period, value: Number(p.value.toFixed(L.decimals)) });
+              const id = idOf.get(key);
+              // A series of a Metric the Snapshot does not describe: what it rested on is unknown, so it stays behind.
+              const needs = id === undefined || fromTotals.has(id);
+              const on = needs && id !== undefined ? restOf(id, p.period) : null;
+              if (needs && !on) { unlisted++; continue; }
+              figures.push({ metric, period, value: Number(p.value.toFixed(L.decimals)), ...(on ? { rests: on } : {}) });
             }
           }
           const start = day(s.start);
@@ -245,7 +315,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
           if (!start || !end || !takenAt || !words || end < start) { lostSnapshots++; continue; }
           const name = line(open.name, L.name);
           const intro = line(open.intro, L.threadText);
-          made = { kind: "snapshot", dashboard: label, label: words, start, end, takenAt, shown: s.shownAt !== null, ...(name ? { name } : {}), ...(intro ? { intro } : {}), figures };
+          made = { kind: "snapshot", dashboard: label, label: words, start, end, takenAt, shown: s.shownAt !== null, ...(name ? { name } : {}), ...(intro ? { intro } : {}), ...(rests.length ? { rests: rests.slice(0, L.snapshotFigures) } : {}), figures };
         } catch {
           lostSnapshots++;
         }
@@ -253,6 +323,7 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
       }
     }
     if (lostSnapshots) skip("Snapshots", `${lostSnapshots} Snapshot${lostSnapshots === 1 ? "" : "s"}`, "Left out: could not be opened, or its words or period do not fit the file.");
+    if (unlisted) skip("Snapshots", `${unlisted} number${unlisted === 1 ? "" : "s"} of Snapshots`, "Left out: what it added up cannot be listed in full in the file.");
     if (cutFigures) skip("Snapshots", "long Snapshots", `Only the first ${L.snapshotFigures} numbers of a Snapshot are in the file.`);
   };
 
@@ -344,4 +415,20 @@ export async function* afterRecords(i: AfterInput): AsyncGenerator<After> {
   yield* alerts();
   yield* retentions();
   yield* people();
+}
+
+/** Whether these Metrics have anything only a version 10 file says: a value held or left out, a decided or waiting Approval, a Snapshot. */
+export async function hasHeld(ws: string, ids: number[]): Promise<boolean> {
+  for (let n = 0; n < ids.length; n += 200) {
+    const some = ids.slice(n, n + 200);
+    const found = await Promise.all([
+      db().from("period_states").select("metric_id").eq("workspace_id", ws).in("metric_id", some).or("state.eq.approval,rejected.eq.true").limit(1),
+      db().from("actions").select("id").eq("workspace_id", ws).in("metric_id", some).eq("purpose", "approval").limit(1),
+    ]);
+    for (const q of found) if (q.error) throw q.error;
+    if (found.some((q) => q.data?.length)) return true;
+  }
+  const { data, error } = await db().from("dashboard_snapshots").select("id").eq("workspace_id", ws).limit(1);
+  if (error) throw error;
+  return Boolean(data?.length);
 }

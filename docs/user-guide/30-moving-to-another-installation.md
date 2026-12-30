@@ -99,7 +99,7 @@ This **Person Move** holds your delivery choices, Alerts, the names of Personal 
 - [ ] View Links and who got them.
 - [ ] Access Keys, and the programs and assistants that use them.
 - [ ] Starter Kits in use and Archived Metrics you want to archive again.
-- [ ] Open Approvals, Threads, Snapshots, Retentions and Stand-ins, if you need them.
+- [ ] Threads, Retentions and Stand-ins, if you need them; and who should be asked to approve, once people have joined.
 
 **Check the new place has room**
 
@@ -148,7 +148,10 @@ A Rating's values may be carried as -1 for Not applicable, where the Rating's Sc
 | View Links | A View Link is a secret in an address. Make them again. |
 | Plan, Billing, Allowances, Limits | They belong to the Installation that sells them. |
 | Sent-mail history, Outbox, Audit Log | They are the record of the old Installation. |
-| Approvals and their decisions, Threads, Snapshots, Retentions, Stand-ins | They are in the file, but the import does not bring them in yet, and the report says so. A value that was waiting for an Approval is not held on the new Installation: check the open Approvals and note your Snapshots' figures before you close the old Workspace. |
+| Approvals | A value that was waiting for an Approval waits again on the new Installation, and the task is yours (the person importing), whoever was asked before. No message is sent: you find it in your Inbox. A value that was sent back, or rejected by its Allowed range, stays left out of every number until a new value comes; so does a waiting Total or calculated value that no approving Workflow could decide. A waiting value in a Locked period cannot be held: it counts, and the summary says how many. |
+| Decided Approvals | Kept as done tasks of yours, saying who decided, as a name from the file, and whether it was approved or sent back where that is known. |
+| Snapshots | Copied with the fixed figures they kept, never worked out again from today's values, for the Metrics and dashboards in the file. A draft stays a draft. They show the Tiles of the dashboard as it is in the file, with their titles and texts left out, and Targets as imported. A number of a Total (or of a formula that reads one) is kept only where the file says which Metrics it added up and all of them are here; otherwise it is left out and counted. A dashboard keeps at most as many as usual, none older than a Snapshot can be taken, and all Snapshots together have a size limit. |
+| Threads, Retentions, Stand-ins | They are in the file, but the import does not bring them in, and the report says so. |
 | Numbers of Offered Metrics | They are read live from the Workspace that offers them, never copied. |
 | Metrics nobody shared with the exporter | The file holds what its maker may see, nothing more. |
 | Values with more than eight decimals, text too long for its field | Left out and listed, never cut short. |
