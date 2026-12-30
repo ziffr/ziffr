@@ -86,9 +86,9 @@ function Column({ kits, filter, setFilter, side = false }: { kits: readonly Brow
           <fieldset key={group} className="min-w-0">
             {side ? (
               <legend className="w-full">
-                <button type="button" aria-expanded={unfolded} onClick={() => setFolds({ ...folds, [group]: !unfolded })} className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md px-2 text-left text-[13px] font-medium outline-none hover:bg-sidebar-accent focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11">
+                <Button type="button" variant="ghost" aria-expanded={unfolded} onClick={() => setFolds({ ...folds, [group]: !unfolded })} className="h-auto min-h-9 w-full justify-between px-2 text-[13px] font-medium hover:bg-sidebar-accent hover:text-sidebar-foreground aria-expanded:bg-transparent aria-expanded:text-sidebar-foreground dark:hover:bg-sidebar-accent pointer-coarse:h-auto pointer-coarse:min-h-11">
                   {TITLES[group]}<ChevronRight aria-hidden className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", unfolded && "rotate-90")} />
-                </button>
+                </Button>
               </legend>
             ) : <legend className="mb-1 text-sm font-semibold">{TITLES[group]}</legend>}
             {unfolded && (
