@@ -91,6 +91,8 @@ function placed(pathname: string, nav: Nav): { steps: Step[]; used: number } | n
     const href = top.steps[top.steps.length - 1].href!;
     return { steps: top.steps, used: href.split("/").filter(Boolean).length };
   }
+  // Starter Kits has a sidebar entry of its own, so where no list shows it, it stands right under Ziffr.
+  if (under(pathname, "/settings/starter-kits")) return { steps: [{ label: "Starter Kits", href: "/settings/starter-kits" }], used: 2 };
   // A Settings page the list does not show (Plan and billing, Access Keys): still under Workspace > Settings.
   if (pathname.startsWith("/settings/")) return { steps: [{ label: "Workspace", href: null }, { label: "Settings", href: "/settings/workspace" }], used: 1 };
   return null;

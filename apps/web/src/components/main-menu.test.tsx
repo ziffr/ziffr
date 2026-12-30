@@ -27,7 +27,7 @@ let host: HTMLElement; let root: Root;
 async function show(due: number, path = "/") {
   at.path = path;
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", true)} settings={settingsGroups("owner", true)} pinned={[]} due={due} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
+  await act(async () => { root.render(<AppShell kits workspace={workspaceTree("owner")} settings={settingsGroups("owner", true)} pinned={[]} due={due} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
@@ -44,7 +44,7 @@ describe("main-menu.json", () => {
     // The Workspace row opens its pages instead of linking; shrunk to icons it leads to the first of them.
     const rows = [...document.querySelectorAll('nav[aria-label="Main"] :is(a, button)')].map((row, i) => ({
       label: row.textContent,
-      href: row.getAttribute("href") ?? workspaceTree("owner", true)[0].href,
+      href: row.getAttribute("href") ?? workspaceTree("owner")[0].href,
       icon: icon(row, MENU[i]?.icon),
     }));
     expect(rows, DIFFERS).toEqual(MENU);

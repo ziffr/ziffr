@@ -5,7 +5,7 @@
 
 A **Starter Kit** is a file of ready-made things for a Workspace: Metric Catalog entries, Dashboard and Deck Templates, Workflow Templates, View Designs, Analysis Recipes and Themes, and no code. Here you set one up to get a working dashboard, deck and Workflow in a few minutes, or make your own to give to other people. What the Starter Kits are changes over time: each one's preview and guide say what is in it. The [Marketplace guide](../guides/marketplace-guide.md) explains the kinds there are and how to share one.
 
-Open **Starter Kits** in the sidebar's **Workspace** group, between **Connections** and **Settings**. On a phone it is in the Workspace part of **More**.
+Open **Starter Kits** in the sidebar, under **Analyze**. On a phone it is under **More**, in **Work**. The Workspace menu (the Workspace's name, at the top) also has **Browse Starter Kits**, next to **New workspace**.
 
 | Who | What they can do |
 | --- | --- |
@@ -13,7 +13,7 @@ Open **Starter Kits** in the sidebar's **Workspace** group, between **Connection
 | Members | See the installed Starter Kits and read their guides. Where [My Starter Kits](#my-starter-kits) is switched on, they also make their own. |
 | Guests | No access. |
 
-Where the sidebar does not list it for you (a Member while My Starter Kits is off, or anyone looking at the demo), open **Workspace → Settings → Starter Kits**. The demo installs and opens no Starter Kits, and its empty pages offer none.
+Where the sidebar has no entry of its own for you (a Member while My Starter Kits is off, or anyone looking at the demo), open **Workspace → Settings → Starter Kits**, or **Browse Starter Kits** in the Workspace menu. The demo installs and opens no Starter Kits, and its empty pages offer none.
 
 ## The views of the Starter Kits page
 

@@ -24,12 +24,12 @@ export function KitSidebarProvider({ children }: { children: React.ReactNode }) 
 }
 
 /** The sidebar's content on the Starter Kits list: the way back, and the places the page fills. */
-export function KitSidebarMenu({ back }: { back: string }) {
+export function KitSidebarMenu({ back, label }: { back: string; label: string }) {
   const set = useContext(Context)?.set;
   return (
     <div className="flex flex-col gap-3">
       <Link href={back} className="flex min-h-9 items-center gap-1 self-start rounded-md px-1 text-[13px] underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring pointer-coarse:min-h-11">
-        <ChevronLeft aria-hidden className="size-4" /> Workspace
+        <ChevronLeft aria-hidden className="size-4" /> {label}
       </Link>
       <div ref={set?.search} />
       <div ref={set?.views} />

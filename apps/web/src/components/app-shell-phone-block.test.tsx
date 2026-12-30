@@ -25,7 +25,7 @@ if (!window.matchMedia) window.matchMedia = ((q: string) => ({ matches: false, m
 let host: HTMLElement; let root: Root;
 async function show(phoneBlock: { on: boolean; phone: boolean }) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<AppShell phoneBlock={phoneBlock} workspace={workspaceTree("owner", true)} settings={settingsGroups("owner", true)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
+  await act(async () => { root.render(<AppShell phoneBlock={phoneBlock} kits workspace={workspaceTree("owner")} settings={settingsGroups("owner", true)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
