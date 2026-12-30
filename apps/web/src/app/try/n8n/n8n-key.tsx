@@ -24,8 +24,8 @@ function CopyLine({ text, label }: { text: string; label: string }) {
 
 /** The ready n8n workflow with this Ziffr's address, the Metric and the key just made, built here in the browser from
  * what the card already shows: nothing new is fetched or stored. */
-function N8nWorkflow({ siteUrl, metricSlug, feedKey }: { siteUrl: string; metricSlug: string; feedKey: string }) {
-  const json = JSON.stringify(n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }), null, 2);
+function N8nWorkflow({ siteUrl, metricSlug, feedKey, names }: { siteUrl: string; metricSlug: string; feedKey: string; names: { metric: string; workspace: string } }) {
+  const json = JSON.stringify(n8nFeedWorkflow({ siteUrl, metricSlug, feedKey, names }), null, 2);
   const download = () => {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: N8N_WORKFLOW_FILE });
@@ -47,7 +47,7 @@ function N8nWorkflow({ siteUrl, metricSlug, feedKey }: { siteUrl: string; metric
 }
 
 /** The card: a program such as n8n with a Feed Key. */
-export function N8nKey({ siteUrl, metric, feedKey }: { siteUrl: string; metric: { name: string; slug: string }; feedKey: GuideFeedKey | null }) {
+export function N8nKey({ siteUrl, workspace, metric, feedKey }: { siteUrl: string; workspace: string; metric: { name: string; slug: string }; feedKey: GuideFeedKey | null }) {
   const [key, setKey] = useState<GuideFeedKey | null>(feedKey);
   const [secret, setSecret] = useState<string | null>(null);
   const [pending, start] = useTransition();
@@ -86,7 +86,7 @@ export function N8nKey({ siteUrl, metric, feedKey }: { siteUrl: string; metric: 
             <div className="mt-3">
               <p className="font-medium">Your Feed Key, shown this once. Copy it now:</p>
               <CopyLine text={secret} label="Key" />
-              <N8nWorkflow siteUrl={siteUrl} metricSlug={metric.slug} feedKey={secret} />
+              <N8nWorkflow names={{ metric: metric.name, workspace }} siteUrl={siteUrl} metricSlug={metric.slug} feedKey={secret} />
             </div>
           )}
           {key && (

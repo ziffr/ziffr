@@ -1,5 +1,6 @@
 // The pure rules of moving an automation (spec 0142, ticket #3812; GLOSSARY: Automation): what an export holds, what an
 // overwrite keeps of the live one, what counts as changed by hand, what differs, and where a node sends its data.
+import { withoutFlowSuffix } from "../../pack/src/flow-name.js";
 import { createHash } from "node:crypto";
 import { PAIR_VALUE, redact, REMOVED, shownValue } from "./redact.js";
 
@@ -238,7 +239,7 @@ export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = 
     return node;
   });
   const settings = omit(pick(exported.settings ?? {}, SETTINGS_KEYS), STACK_SETTINGS);
-  const flow = withoutOwnZiffr({ name: exported.name, nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
+  const flow = withoutOwnZiffr({ name: withoutFlowSuffix(exported.name, { nodes: exported.nodes }), nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
   return { flow, toFill, logins };
 }
 

@@ -258,3 +258,12 @@ describe("the installer’s sign-in goes to their own Ziffr only", () => {
     expect(clean(...nodes)).not.toContain("genericCredentialType");
   });
 });
+
+describe("the name and tags Ziffr gave a download", () => {
+  it("are cut off again, so no Metric or Workspace name is published", () => {
+    const flow = { name: "Google Sheets to Ziffr (values) · Secret margin +1 more · Acme", tags: [{ name: "Ziffr" }, { name: "Acme" }, { name: "Feed" }], nodes: [], connections: {} };
+    const { text } = cleanFlow(JSON.stringify(flow), { workspace: "Acme" });
+    expect((JSON.parse(text) as { name: string }).name).toBe("Google Sheets to Ziffr (values)");
+    expect(text).not.toMatch(/Acme|Secret margin|"tags"/);
+  });
+});

@@ -4,8 +4,10 @@
 // onto a canvas or imported from a file. Pure, so a trial's page for the key builds it in the browser from what it just showed
 // and nothing is stored; docs/guides/n8n-feed-workflow.json is the same workflow with placeholders.
 
+import { flowName, flowTags } from "@ziffr/pack/flow-name";
+
 /** What the workflow needs: this Ziffr's address, the Metric's slug and the Feed Key to send with. */
-export type N8nFeedWorkflowInput = { siteUrl: string; metricSlug: string; feedKey: string };
+export type N8nFeedWorkflowInput = { siteUrl: string; metricSlug: string; feedKey: string; names?: { metric: string; workspace: string } };
 
 /** The placeholders of the generic copy in docs/guides. */
 export const N8N_PLACEHOLDERS: N8nFeedWorkflowInput = {
@@ -20,7 +22,7 @@ export const N8N_NOTE_KEY = "The Feed Key in the Authorization header comes from
 
 /** The workflow, as n8n exports it. The key sits in the header so the import works at once; the note says that for
  * real use it belongs in an n8n credential (Header Auth). */
-export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflowInput) {
+export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey, names }: N8nFeedWorkflowInput) {
   const site = siteUrl.replace(/\/+$/, "");
   // The slug goes into the body as JSON, so any character it might hold stays inside its string.
   const metric = JSON.stringify(metricSlug);
@@ -33,7 +35,7 @@ export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflo
     "**Every day at 9** sends a value daily once you turn it on.",
   ].join("\n");
   return {
-    name: "Send a number to Ziffr",
+    name: names ? flowName("Send a number to Ziffr", { metrics: [names.metric], workspace: names.workspace }) : "Send a number to Ziffr",
     nodes: [
       { id: "3f0c5a4e-0b1d-4c55-9a1e-6c2f6f0a1001", name: "Execute workflow", type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [0, 0], parameters: {} },
       {
@@ -76,5 +78,6 @@ export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey }: N8nFeedWorkflo
       Value: { main: [[{ node: "Send to Ziffr", type: "main", index: 0 }]] },
     },
     settings: { executionOrder: "v1" },
+    ...(names ? { tags: flowTags("Feed", names.workspace) } : {}),
   };
 }

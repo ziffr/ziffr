@@ -12,6 +12,8 @@
 // whoever holds the file can send values for that Feed's Metrics until the key is revoked. An existing key cannot be
 // read back. The key is never in the audit log, the steps, the email or an address. The audit event names the template
 // and counts, never the file.
+import { flowName, flowTags } from "@ziffr/pack/flow-name";
+import { workspaceName } from "./workspace-settings";
 import { randomBytes } from "node:crypto";
 import sheetsFeed from "../../../docs/automations/google-sheets-feed.json";
 import excelFeed from "../../../docs/automations/excel-feed.json";
@@ -510,6 +512,11 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.
   const schedule = template.usesFeedSchedule === true ? await feedScheduleOf(actor, feed.id) : null;
   if (schedule) setSchedule(file, schedule);
+
+  // Named so that flows can be told apart in n8n; the Metrics are ones this person may change (checkedMetrics).
+  const workspace = await workspaceName(actor);
+  file.name = flowName(file.name, { metrics: metrics.map((m) => m.name), workspace });
+  Object.assign(file, { tags: flowTags("Feed", workspace) });
 
   const startSheet = template.rows === true && !inCells.length ? ["metric,value,period", ...metrics.map((m) => `${m.slug},,`)].join("\n") + "\n" : null;
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: feed.id, name: feed.name }, details: { template: template.id, tool, metrics: metrics.length, key: key !== null } });

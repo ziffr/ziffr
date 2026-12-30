@@ -35,6 +35,11 @@ describe("a kit's flow", () => {
     expect(checkKit({ "pack.json": pack, "flows/figures.json": text })).toMatchObject({ ok: true });
   });
 
+  it("cuts off the Metric and Workspace names Ziffr put into a downloaded flow's name", () => {
+    const flow: Workflow = { name: "Google Sheets to Ziffr (values) · Secret margin · Acme", connections: {}, nodes: [] };
+    expect(kitFlow(flow).flow.name).toBe("Google Sheets to Ziffr (values)");
+  });
+
   it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {
     const flow: Workflow = { name: "F", connections: {}, nodes: [{ name: "Send", type: "n8n-nodes-base.httpRequest", parameters: { url: "=https://Ziffr.acme.example:8443/api/v1/metrics", note: "see ziffr.acme.example:8443", other: "https://app.ziffr.net/x" } }] };
     const { flow: made, toFill } = kitFlow(flow, ["https://ziffr.acme.example:8443", "https://app.ziffr.net", undefined]);

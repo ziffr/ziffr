@@ -7,6 +7,7 @@ import { type Actor, Refused } from "./actor";
 import { attachedFlows, flowEntries, shownFlows, type ShownFlow } from "./kit-flow-files";
 import { cleanFlow, ownValues, withValues, type OwnValue } from "./kit-flow-clean";
 import { assertMayHaveDrafts, readPackDraft } from "./pack-drafts";
+import { workspaceName } from "./workspace-settings";
 import { keepPublishing, readPublishing, type Publishing } from "./pack-draft-record";
 
 type Flow = { file: string; text: string };
@@ -65,7 +66,8 @@ export async function addPackDraftFlows(actor: Actor, id: string, input: unknown
     throw new Refused(e instanceof Error ? e.message : "The flows cannot be read.");
   }
   if (!sent.length) throw new Refused("Choose the file n8n exported.");
-  const cleaned = sent.map(([file, text]) => ({ file, ...cleanFlow(text) }));
+  const workspace = await workspaceName(actor);
+  const cleaned = sent.map(([file, text]) => ({ file, ...cleanFlow(text, { workspace }) }));
   const names = new Set(cleaned.map((f) => f.file));
   await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file)), ...cleaned.map(({ file, text }) => ({ file, text }))]);
   return cleaned.map(({ file, removed }) => ({ file, removed }));
