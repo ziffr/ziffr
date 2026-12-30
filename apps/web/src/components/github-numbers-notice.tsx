@@ -1,0 +1,38 @@
+// The line on the Dashboards of a Workspace whose GitHub repository has sent no numbers yet (spec 0144; GLOSSARY:
+// Dashboard, Feed). The core decides whether there is one and who may read the repository's name; this only shows it and
+// asks again until the numbers are there, when the server sends none. Not part of print, presenting or a View Link.
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import type { GithubNotice } from "@ziffr/core/github-connect";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+
+/** How often the page asks again, in milliseconds: often while numbers are expected, seldom otherwise. */
+const EVERY = { waiting: 15_000, sending: 10_000, late: 60_000 };
+
+/** The words for each stage; only "sending" promises numbers. */
+export function githubNoticeWords({ repository, stage }: GithubNotice): string {
+  if (stage === "sending") return `Your numbers from ${repository} are on their way. This takes a few minutes.`;
+  if (stage === "late") return `No numbers from ${repository} have arrived yet.`;
+  return `No numbers from ${repository} yet. If you have not added the file on GitHub, add it first. After that they take a few minutes.`;
+}
+
+/** The notice with its link to the connect page. */
+export function GithubNumbersNotice({ notice }: { notice: GithubNotice }) {
+  const router = useRouter();
+  const every = EVERY[notice.stage];
+  useEffect(() => {
+    const timer = setInterval(() => { if (document.visibilityState === "visible") router.refresh(); }, every);
+    return () => clearInterval(timer);
+  }, [every, router]);
+  return (
+    <Alert role="status" data-no-print className="mb-4">
+      <AlertDescription className="flex flex-col items-start gap-x-3 sm:flex-row sm:items-center sm:justify-between">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{githubNoticeWords(notice)}</span>
+        <Link href="/connect-github" className="inline-flex min-h-11 shrink-0 items-center underline underline-offset-2">Connect your repository</Link>
+      </AlertDescription>
+    </Alert>
+  );
+}
