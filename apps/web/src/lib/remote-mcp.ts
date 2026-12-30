@@ -7,9 +7,10 @@ import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/
 import { trackMcpCalls } from "@ziffr/core/analytics";
 import { actorForKey } from "@ziffr/core/access-keys";
 import { admitCall, recordCall } from "@ziffr/core/access-log";
-import type { KeyActor } from "@ziffr/core/actor";
-import { assistantDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
-import { createServer, type WorkspaceHooks } from "@ziffr/mcp";
+import { Forbidden, Refused, type KeyActor } from "@ziffr/core/actor";
+import { confirmFirstWorkspace, proposeFirstWorkspace, type FirstConnection } from "@ziffr/core/assistant-first-workspace";
+import { assistantDoor, firstWorkspaceDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
+import { createServer, type FirstAnswer, type WorkspaceHooks } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
 import { inProcessFetch } from "@/lib/api-in-process";
 import { readLimited } from "@/lib/limited-body";
@@ -97,6 +98,51 @@ async function tooLarge(actor: KeyActor): Promise<Response> {
   return plain(413, "The request is too large.");
 }
 
+/** What went wrong, in words the person may be told: a refusal's own, anything else kept to ourselves. */
+async function firstAnswer(run: () => Promise<object>): Promise<FirstAnswer> {
+  try {
+    return { ok: true, data: (await run()) as Record<string, unknown> };
+  } catch (e) {
+    if (e instanceof Refused || e instanceof Forbidden) return { ok: false, message: e.message };
+    console.error("A first Workspace call failed:", (e as Error).name);
+    return { ok: false, message: "Ziffr could not do that. Try again, or ask the user to start the Workspace in Ziffr." };
+  }
+}
+
+/** /mcp for a connection with no Workspace: the same tools listed, only the two that make the first Workspace do anything. The
+ * API accepts its token nowhere (it has no key), so every other call fails there too. */
+async function handleFirstMcp(req: Request, secret: string, c: FirstConnection): Promise<Response> {
+  if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
+  const text = await readLimited(req, MAX_BODY);
+  if (text === null) return plain(413, "The request is too large.");
+  let body: unknown;
+  try { body = JSON.parse(text); } catch { return plain(400, "The body is not valid JSON."); }
+  // One tool call a request: a batch could not be counted, as no key is there to count it on.
+  if (toolCalls(body).length > 1) return plain(400, "Send one call at a time.");
+  const hooks: WorkspaceHooks = {
+    workspaces: [],
+    resolve: () => ({ ok: false, message: "The user has no Workspace yet." }),
+    run: (_, call) => call(),
+    first: { propose: (input) => firstAnswer(() => proposeFirstWorkspace(c, input)), confirm: (id) => firstAnswer(() => confirmFirstWorkspace(c, id)) },
+  };
+  return serve(req, body, secret, hooks);
+}
+
+/** Builds the server for one request, with the request's own credential, and answers it. */
+async function serve(req: Request, body: unknown, secret: string, hooks: WorkspaceHooks | undefined): Promise<Response> {
+  const ziffr = new Ziffr({ url: SITE_URL, accessKey: secret, fetch: inProcessFetch, maxRetries: 0 });
+  const server = createServer(ziffr, { workspaces: hooks });
+  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
+  try {
+    await server.connect(transport);
+    const res = await transport.handleRequest(req, { parsedBody: body });
+    for (const [k, v] of Object.entries(HEADERS)) res.headers.set(k, v);
+    return res;
+  } finally {
+    await server.close();
+  }
+}
+
 /** Answers one request to /mcp. */
 export async function handleMcp(req: Request): Promise<Response> {
   if (!remoteMcpEnabled()) return new Response("Not found.", { status: 404, headers: HEADERS });
@@ -104,6 +150,9 @@ export async function handleMcp(req: Request): Promise<Response> {
   const secret = bearer(req);
   // The same check the API makes on every call; the API makes it again for each tool's call.
   const { actor, view } = secret ? await credentialActor(secret) : { actor: null, view: null };
+  // A connection of a person with no Workspace (spec 0134) has no key, so no Actor: it gets its own, narrow way in.
+  const first = !actor && secret?.startsWith("zat_") ? await firstWorkspaceDoor(secret) : null;
+  if (secret && first) return handleFirstMcp(req, secret, first);
   if (!secret || !actor) return plain(401, "Sign in to Ziffr: connect this assistant, or send an Access Key as \"Authorization: Bearer <key>\".", challenge());
   // Stateless: no stream to keep open between requests, and no session to end.
   if (req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
@@ -132,16 +181,5 @@ export async function handleMcp(req: Request): Promise<Response> {
       trackMcpCalls({ personId: actor.personId, workspaceId: r.ok ? r.workspace.id : actor.workspaceId }, m);
     }
   }
-  const ziffr = new Ziffr({ url: SITE_URL, accessKey: secret, fetch: inProcessFetch, maxRetries: 0 });
-  const hooks: WorkspaceHooks | undefined = multi && view.connectionId ? hooksOf(view, view.connectionId) : undefined;
-  const server = createServer(ziffr, { workspaces: hooks });
-  const transport = new WebStandardStreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-  try {
-    await server.connect(transport);
-    const res = await transport.handleRequest(req, { parsedBody: body });
-    for (const [k, v] of Object.entries(HEADERS)) res.headers.set(k, v);
-    return res;
-  } finally {
-    await server.close();
-  }
+  return serve(req, body, secret, multi && view.connectionId ? hooksOf(view, view.connectionId) : undefined);
 }

@@ -7,9 +7,13 @@
 // Everything here comes from programs on the internet: each field is checked for type, size and shape, codes and
 // tokens are 256 random bits stored only as SHA-256 hashes, redirect addresses match exactly (loopback ports aside,
 // RFC 8252), a code works once for ten minutes, and a refresh token or code presented twice ends the connection.
+import { AFTER_A_YES_OFFERED } from "./after-a-yes-switch";
+import { firstConnectionNow, hasNoWorkspace, type FirstConnection } from "./assistant-first-workspace";
+import { refuseNewWorkspaceInDemoOnly } from "./demo-only";
+import { refuseNewWorkspaceInShowcaseOnly } from "./showcase-switch";
+import { personBlocked, personBlockedIn } from "./user-block";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { db } from "./db";
-import { personBlockedIn } from "./user-block";
 import { assertNotMadeUp } from "./made-up-person";
 import { NEW_WORKSPACE_SCOPES, ASSISTANT_SCOPES, Forbidden, KEY_ONLY_SCOPES, type Actor, type KeyActor, type Scope } from "./actor";
 import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAccessKey } from "./access-keys";
@@ -272,6 +276,48 @@ export async function approveConnection(actor: Actor, params: Record<string, unk
   return { redirect: redirectBack(req, { code }), keyId: keyIds[defaultId], connectionId: made.connection_id, keyIds };
 }
 
+/** Whether the consent screen may offer this person a connection without a Workspace (spec 0134, ticket #3605): offered on this
+ * Installation, they are a member nowhere, not blocked and not made up, and a new Workspace may be made here at all. */
+export async function mayConnectWithoutWorkspace(personId: string): Promise<boolean> {
+  if (!AFTER_A_YES_OFFERED || !(await hasNoWorkspace(personId)) || (await personBlocked(personId))) return false;
+  try {
+    refuseNewWorkspaceInDemoOnly();
+    refuseNewWorkspaceInShowcaseOnly();
+    await assertNotMadeUp({ personId } as Actor, "connect an assistant");
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+/** The person without a Workspace approves a connection that may only make their first one. It gets no key; `newWorkspaceScopes`
+ * is what its key in that Workspace will hold, ticked on the screen. Everything is untrusted and checked again. */
+export async function approveFirstConnection(personId: string, params: Record<string, unknown>, choice: { create: unknown; newWorkspaceScopes: unknown; endsOn: unknown }): Promise<{ redirect: string; connectionId: string }> {
+  if (!(await mayConnectWithoutWorkspace(personId))) throw new Forbidden("An assistant cannot be connected without a Workspace here.");
+  if (choice.create !== true) throw new Error('Tick "Create Workspaces": without a Workspace there is nothing else an assistant could do.');
+  const req = await checkAuthorizationRequest(params);
+  const scopes = checkNewWorkspaceScopes(personId, choice.newWorkspaceScopes);
+  const { expires } = checkKeyRequest({ personId, workspaceId: "", role: "owner" }, ["workspaces:create"], choice.endsOn, { assistant: true });
+  const code = secret("");
+  const { data, error } = await db().rpc("make_first_assistant_connection", {
+    p_person: personId, p_client: req.client.id, p_expires_on: expires, p_new_scopes: scopes,
+    p_code_hash: hash(code), p_redirect_uri: req.redirectUri, p_code_challenge: req.codeChallenge, p_resource: req.resource,
+  });
+  if (error || !data) throw new Error("The assistant could not be connected. Try again.");
+  // No Workspace yet, so no Audit Log to write to; making the first Workspace is recorded there.
+  return { redirect: redirectBack(req, { code }), connectionId: data as string };
+}
+
+/** The door of /mcp for a connection without a key: null unless the token is good and the connection may still make a first Workspace. */
+export async function firstWorkspaceDoor(token: string): Promise<FirstConnection | null> {
+  const loaded = await loadedForToken(token);
+  if (!loaded || !("connectionId" in loaded.owner) || loaded.keys.length) return null;
+  return firstConnectionNow(loaded.owner.connectionId);
+}
+
+/** Whether tokens may still be issued for a connection that has no key at all: only while it may make a first Workspace. */
+const keylessNow = async (l: Loaded): Promise<boolean> => "connectionId" in l.owner && !l.keys.length && Boolean(await firstConnectionNow(l.owner.connectionId));
+
 /** The person declines: the assistant is told so, nothing is stored. */
 export async function denyConnection(params: Record<string, unknown>): Promise<string> {
   return redirectBack(await checkAuthorizationRequest(params), { error: "access_denied" });
@@ -287,7 +333,7 @@ const grant = (message: string) => new OAuthError("invalid_grant", message);
 type Owner = { keyId: number } | { connectionId: string };
 const ownerOf = (row: { access_key_id: number | null; connection_id: string | null }): Owner => (row.connection_id ? { connectionId: row.connection_id } : { keyId: row.access_key_id as number });
 /** An owner with its keys, loaded fresh from the database: the client, the person, the default Workspace. */
-type Loaded = { owner: Owner; personId: string; clientId: string; expiresOn: string; defaultWorkspaceId: string | null; keys: KeyRow[] };
+type Loaded = { owner: Owner; personId: string; clientId: string; expiresOn: string; defaultWorkspaceId: string | null; keys: KeyRow[]; /** Began with no Workspace (spec 0134). */ cameFirst?: boolean };
 
 async function connectionKey(id: number): Promise<KeyRow | null> {
   const { data } = await db().from("access_keys").select(`${KEY_ROW}, oauth_client_id, connection_id`).eq("id", id).eq("kind", "assistant").maybeSingle();
@@ -304,10 +350,10 @@ async function loadOwner(owner: Owner): Promise<Loaded | null> {
     if (!key.connection_id) return { owner, personId: key.created_by, clientId: key.oauth_client_id ?? "", expiresOn: key.expires_on, defaultWorkspaceId: key.workspace_id, keys: [key] };
     connectionId = key.connection_id;
   }
-  const { data: c } = await db().from("assistant_connections").select("id, person_id, oauth_client_id, default_workspace_id, expires_on, revoked_at").eq("id", connectionId as string).maybeSingle();
+  const { data: c } = await db().from("assistant_connections").select("id, person_id, oauth_client_id, default_workspace_id, expires_on, revoked_at, first_attempts_since").eq("id", connectionId as string).maybeSingle();
   if (!c || c.revoked_at) return null;
   const { data: keys } = await db().from("access_keys").select(`${KEY_ROW}, oauth_client_id, connection_id`).eq("connection_id", c.id).eq("kind", "assistant").order("id");
-  return { owner: { connectionId: c.id }, personId: c.person_id, clientId: c.oauth_client_id, expiresOn: c.expires_on, defaultWorkspaceId: c.default_workspace_id, keys: (keys ?? []) as KeyRow[] };
+  return { owner: { connectionId: c.id }, personId: c.person_id, clientId: c.oauth_client_id, expiresOn: c.expires_on, defaultWorkspaceId: c.default_workspace_id, keys: (keys ?? []) as KeyRow[], cameFirst: c.first_attempts_since !== null };
 }
 
 /** The first key of the owner that works by the rules of every Access Key, the default Workspace's first; with
@@ -398,6 +444,7 @@ async function exchangeCode(clientId: string, form: Record<string, unknown>): Pr
   if (!claimed?.length) { await endConnection(ownerOf(row)); throw grant("The code was used already."); }
   const loaded = await loadOwner(ownerOf(row));
   const live = loaded ? await liveKey(loaded, false) : null;
+  if (loaded && !live && (await keylessNow(loaded))) return issueTokens(loaded, ["workspaces:create"]);
   if (!loaded || !live) throw grant("This connection has ended.");
   return issueTokens(loaded, scopesOf(loaded, live.key));
 }
@@ -415,7 +462,9 @@ async function refreshTokens(clientId: string, form: Record<string, unknown>): P
   const { data: claimed } = await db().from("assistant_tokens").update({ used_at: new Date().toISOString() }).eq("token_hash", tokenHash).is("used_at", null).select("token_hash");
   if (!claimed?.length) { await endConnection(loaded.owner); throw grant("The refresh token was used already; the connection has ended."); }
   // Works while at least one key of the connection still works.
-  const live = new Date(row.expires_at).getTime() < Date.now() ? null : await liveKey(loaded, false);
+  const expired = new Date(row.expires_at).getTime() < Date.now();
+  const live = expired ? null : await liveKey(loaded, false);
+  if (!live && !expired && (await keylessNow(loaded))) return issueTokens(loaded, ["workspaces:create"]);
   if (!live) throw grant("This connection has ended.");
   return issueTokens(loaded, scopesOf(loaded, live.key));
 }
@@ -569,9 +618,10 @@ export async function assistantDoor(token: string): Promise<AssistantDoor | null
   if (!loaded) return null;
   const connectionId = "connectionId" in loaded.owner ? loaded.owner.connectionId : null;
   const wsIds = [...new Set(loaded.keys.map((k) => k.workspace_id))];
-  // A connection that may create Workspaces always gets the several-Workspace tools, so a new one can be named at once (spec 0134).
+  // A connection that may create Workspaces, or made the person's first one, always gets the several-Workspace tools, so the
+  // tool list does not change halfway and a new one can be named at once (spec 0134).
   const creates = loaded.keys.some((k) => !k.revoked_at && k.scopes.includes("workspaces:create"));
-  if (!connectionId || (wsIds.length < 2 && !creates)) {
+  if (!connectionId || (wsIds.length < 2 && !creates && !loaded.cameFirst)) {
     const live = await liveKey(loaded, false);
     if (!live) return null;
     return { actor: withoutKeyOnly(live.actor), view: { connectionId, multi: false, defaultWorkspaceId: loaded.defaultWorkspaceId, workspaces: [] } };

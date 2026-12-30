@@ -4,6 +4,7 @@
 // of the Metric Catalog to suggest, their own Business Function, the Workspace's industry and trial limits, what they may ask to join and whether one more Workspace may be made, nothing more.
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { listMyFirstConnections } from "@ziffr/core/assistant-first-workspace";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
 import { cleanPartnerCode } from "@ziffr/core/partner-code-shape";
@@ -18,6 +19,7 @@ import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { currentActor, myPracticeStatus, myRealWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
 import { FirstStepsFlow } from "./flow";
+import { WaitingAssistants } from "./waiting-assistants";
 import type { FirstStepsContext } from "./screens/types";
 
 export const metadata: Metadata = { title: "First steps" };
@@ -78,5 +80,11 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   };
   // The page says that Tips come by email, so the Installation notes since when it has (spec 0091).
   if (context.trial?.tips) await noteTipsDefault();
-  return <FirstStepsFlow context={context} />;
+  const waiting = context.hasWorkspace ? [] : await listMyFirstConnections(personId);
+  return (
+    <>
+      {waiting.length > 0 && <WaitingAssistants assistants={waiting} />}
+      <FirstStepsFlow context={context} />
+    </>
+  );
 }

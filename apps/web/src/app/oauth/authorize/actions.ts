@@ -3,8 +3,8 @@
 // request travels back from the page as it came, and the core checks it again from scratch: nothing the page holds
 // is trusted, the workspace must be one of the person's, and the scopes and end date are a key's.
 import { redirect } from "next/navigation";
-import { approveConnection, denyConnection, MAX_CONNECTION_WORKSPACES, OAuthError } from "@ziffr/core/assistant-connections";
-import { actorIn } from "@/lib/viewer";
+import { approveConnection, approveFirstConnection, denyConnection, MAX_CONNECTION_WORKSPACES, OAuthError } from "@ziffr/core/assistant-connections";
+import { actorIn, viewerId } from "@/lib/viewer";
 import { remoteMcpEnabled } from "@/lib/remote-mcp";
 
 /** What the form shows after a refusal. */
@@ -27,6 +27,9 @@ export async function answerConsent(_: ConsentState, form: FormData): Promise<Co
     const request = requestFrom(form);
     if (form.get("answer") === "deny") {
       to = await denyConnection(request);
+    } else if (form.has("first_workspace")) {
+      // The person has no Workspace (spec 0134): the core checks that again, and that "create" was ticked.
+      to = (await approveFirstConnection(await viewerId(), request, { create: form.get("create") === "on", newWorkspaceScopes: String(form.get("new_scopes") ?? "").split(" ").filter(Boolean).slice(0, 25), endsOn: String(form.get("ends_on") ?? "") })).redirect;
     } else {
       // One row per ticked Workspace with its own scopes (spec 0089). One past the limit is kept so the core refuses it.
       const ids = form.getAll("workspace").map(String).slice(0, MAX_CONNECTION_WORKSPACES + 1);

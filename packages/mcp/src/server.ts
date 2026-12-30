@@ -1931,7 +1931,15 @@ export type WorkspaceHooks = {
   workspaces: ConnectionWorkspaceInfo[];
   resolve(given: unknown, write: boolean): { ok: true; workspace: { id: string; name: string } } | { ok: false; message: string };
   run<T>(workspaceId: string, call: () => Promise<T>): Promise<T>;
+  /** A connection of a person with no Workspace yet (spec 0134): these two answer `propose_workspace` and `confirm_proposal`,
+   * and no other tool that calls Ziffr runs. */
+  first?: { propose(input: unknown): Promise<FirstAnswer>; confirm(id: unknown): Promise<FirstAnswer> };
 };
+
+/** What the server's side answers for a connection with no Workspace: the answer itself, or words to tell the person. */
+export type FirstAnswer = { ok: true; data: Record<string, unknown> } | { ok: false; message: string };
+
+const NO_WORKSPACE_YET = "The user has no Workspace yet, so nothing else can be done. Ask what to call it and their time zone, call propose_workspace, read `readBack` to them and, after a clear yes, call confirm_proposal.";
 
 const WORKSPACE_ARGUMENT = "The Workspace this call is for. Reading: its name or id from list_workspaces; left out, the connection's default is read. Changing: always its id, never left out, and only after the user has said which one.";
 const MANY_WORKSPACES = "This connection reaches several Workspaces: name the one a call is for (the argument \"workspace\"). Reading may leave it out and uses the default; every change must name its Workspace by id from list_workspaces, after the user said which one. Say which Workspace an answer is from.";
@@ -1954,6 +1962,10 @@ function perWorkspace(server: McpServer, hooks: WorkspaceHooks): void {
     const write = (config.annotations as { readOnlyHint?: boolean } | undefined)?.readOnlyHint !== true;
     return register(name, { ...config, inputSchema: { ...shape, workspace: z.string().max(200).optional().describe(WORKSPACE_ARGUMENT) } }, async (...a: unknown[]) => {
       const { workspace: given, ...args } = a[0] as Record<string, unknown>;
+      if (hooks.first) {
+        const done = name === "propose_workspace" ? await hooks.first.propose(args) : name === "confirm_proposal" ? await hooks.first.confirm(args.id) : { ok: false as const, message: NO_WORKSPACE_YET };
+        return done.ok ? answer(done.data) : ({ isError: true, content: [{ type: "text", text: done.message }] } satisfies CallToolResult);
+      }
       // A new Workspace is in none yet: without one named, it is asked for where the connection may create.
       const creator = name === "propose_workspace" && given === undefined ? hooks.workspaces.find((w) => w.working && w.scopes.includes("workspaces:create") && w.isDefault) ?? hooks.workspaces.find((w) => w.working && w.scopes.includes("workspaces:create")) : undefined;
       const chosen = creator ? { ok: true as const, workspace: { id: creator.id, name: creator.name } } : hooks.resolve(given, write);

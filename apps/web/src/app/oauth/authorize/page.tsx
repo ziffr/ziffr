@@ -5,13 +5,14 @@
 // to an address it did not register, or any other error, is shown here and never redirected.
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { checkAuthorizationRequest, claimOAuthRequest, DEFAULT_CONNECTION_DAYS, MAX_CONNECTION_WORKSPACES, OAuthError, type AuthorizationRequest } from "@ziffr/core/assistant-connections";
+import { checkAuthorizationRequest, claimOAuthRequest, mayConnectWithoutWorkspace, DEFAULT_CONNECTION_DAYS, MAX_CONNECTION_WORKSPACES, OAuthError, type AuthorizationRequest } from "@ziffr/core/assistant-connections";
 import { keysAllowed } from "@ziffr/core/access-keys";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { isDemo } from "@/lib/auth";
 import { currentWorkspaceId, myWorkspaces, viewerId } from "@/lib/viewer";
 import { remoteMcpEnabled } from "@/lib/remote-mcp";
 import { ConsentForm } from "./consent-form";
+import { FirstWorkspaceConsentForm } from "./first-workspace-form";
 
 export const dynamic = "force-dynamic";
 
@@ -50,6 +51,20 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   // Say so instead: the assistant starts a fresh request once they have one.
   const workspaces = await myWorkspaces(personId);
   if (!workspaces.length) {
+    // Spec 0134: where a new Workspace may be made, the assistant may be connected just to make the first one.
+    if (await mayConnectWithoutWorkspace(personId)) {
+      const target = new URL(request.redirectUri);
+      return (
+        <FirstWorkspaceConsentForm
+          request={JSON.stringify(Object.fromEntries(KEPT.filter((k) => params[k] !== undefined).map((k) => [k, params[k]])))}
+          clientName={request.client.name}
+          returnHost={target.host}
+          onThisComputer={target.protocol === "http:"}
+          endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
+          latest={inDays(365)}
+        />
+      );
+    }
     return (
       <Message title="Start a workspace first">
         An assistant connects to one of your workspaces, and you have none here yet. <a href="/first-steps" className="underline">Start a workspace</a>, then press Connect in your assistant again.

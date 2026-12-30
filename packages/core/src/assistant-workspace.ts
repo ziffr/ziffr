@@ -49,7 +49,10 @@ export function parseWorkspaceArgs(input: unknown): NewWorkspaceArgs | null {
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const SHAPE = 'Give a name and the time zone (such as "Europe/Berlin"), and where wanted organisation, weekStart ("monday" or "sunday"), yearStartMonth (1 to 12) and currency (such as "EUR").';
 
-type Key = { id: number; kind: string; name: string; connectionId: string | null };
+/** The key a Workspace is asked for with. `id` is null for a connection that has no key yet (a first Workspace, ticket #3605). */
+type Key = { id: number | null; kind: string; name: string; connectionId: string | null };
+/** Who asks: a person with their key's role, or the person of a connection without a key (no role anywhere yet). */
+type Maker = { personId: string; role: Actor["role"] | null; key: Key };
 
 /** The calling key's own row: what kind it is and which connection it belongs to. */
 async function keyOf(actor: KeyActor): Promise<Key> {
@@ -72,14 +75,14 @@ async function scopesFor(personId: string, connectionId: string): Promise<Scope[
 type Facts = NewWorkspaceArgs & { organisationId: string | null; organisationName: string | null; trial: string | null; scopes: Scope[] | null };
 
 /** Every check of a new Workspace for this person and key, and what would be made. */
-async function checked(actor: KeyActor, input: unknown): Promise<{ key: Key; facts: Facts }> {
+async function checked(actor: Omit<Maker, "key">, keyOfActor: () => Promise<Key>, input: unknown): Promise<{ key: Key; facts: Facts }> {
   const args = parseWorkspaceArgs(input);
   if (!args) throw refuse("invalid", SHAPE);
   if (actor.role === "guest") throw new Forbidden("A Guest creates nothing, so no Workspace either.");
   if (!args.timeZone) throw refuse("invalid", 'Ask the person which time zone the Workspace should use (such as "Europe/Berlin"): it decides what day it is and when people are asked.');
   if (!knownTimeZone(args.timeZone)) throw refuse("invalid", 'That time zone is not known. Give one such as "Europe/Berlin" or "America/New_York".');
   if (args.currency && !checkProfile({ currency: args.currency }).ok) throw refuse("invalid", 'That currency is not on the list. Give a code such as "EUR" or "USD", or leave it out.');
-  const key = await keyOf(actor);
+  const key = await keyOfActor();
   if (key.kind === "assistant" && !key.connectionId) throw refuse("failed", "This connection is an older one. Connect the assistant again in Ziffr, then it can create Workspaces.");
   if (key.connectionId) {
     const { count, error } = await db().from("access_keys").select("id", { count: "exact", head: true }).eq("connection_id", key.connectionId).is("revoked_at", null);
@@ -121,7 +124,7 @@ function readBack(f: Facts): string {
 export type NewWorkspaceMade = { workspaceId: string; name: string; reached: boolean; note: string };
 
 /** Makes the Workspace by the app's own rules, with the connection's key in the same transaction, then its settings. */
-async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorkspaceMade) => Promise<void>): Promise<NewWorkspaceMade> {
+async function make(actor: Pick<Maker, "personId">, key: Key, f: Facts, made?: (soFar: NewWorkspaceMade, keyId: number | null) => Promise<void>): Promise<NewWorkspaceMade> {
   const limits = await assistantLimits();
   const monthly = await sendingLimit("assistantWorkspacesPerMonth");
   const parts = key.connectionId ? keyParts() : null;
@@ -129,21 +132,23 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
   // A trial refused by the database (someone was quicker) is a limit like the others, not a fault.
   const trialAsLimit = (e: unknown): never => { throw e instanceof TrialRefused ? refuse("limit", e.message) : e; };
   const workspaceId = await createWorkspace(actor.personId, f.name, f.organisationId ?? undefined, async (w) => {
-    const { data, error } = await db().rpc("assistant_workspace_make", {
+    // Without a key yet, the database also checks that this is still the one first Workspace of this connection.
+    const { data, error } = await db().rpc(key.id === null ? "assistant_first_workspace_make" : "assistant_workspace_make", {
       p_person: actor.personId, p_name: w.name, p_org: w.org, p_trial_days: w.trial?.days ?? null, p_trial_max: w.trial?.max ?? null, p_allowance: w.allowance,
       p_daily: limits.workspaces, p_monthly: monthly, p_connection: key.connectionId, p_key_name: key.name, p_prefix: parts?.prefix ?? null, p_secret_hash: parts?.secret_hash ?? null, p_scopes: f.scopes,
     });
     if (error) return { data: null, error };
     const r = data as { answer: string; workspace_id?: string; key_id?: number | null };
+    if (r.answer === "have_one") throw refuse("failed", "You have a Workspace by now. Connect the assistant again in Ziffr.");
     if (r.answer === "daily") throw refuse("limit", "That is as many Workspaces as a day allows. Try again tomorrow, or create it in Ziffr.");
     if (r.answer === "monthly") throw refuse("limit", `That is as many Workspaces as 30 days allow (${monthly}). Create it in Ziffr.`);
     if (r.answer === "ten") throw refuse("limit", `This connection reaches ${PER_CONNECTION} Workspaces already, the most it can.`);
     keyId = r.key_id ?? null;
     // Written down as soon as it exists, so it can be taken back even if what follows fails.
-    if (r.answer === "ok") await made?.({ workspaceId: r.workspace_id!, name: w.name, reached: keyId !== null, note: "" }).catch(() => console.error("Assistant Proposals: what was made could not be written down."));
+    if (r.answer === "ok") await made?.({ workspaceId: r.workspace_id!, name: w.name, reached: keyId !== null, note: "" }, keyId).catch(() => console.error("Assistant Proposals: what was made could not be written down."));
     return { data: r.answer === "ok" ? `ok:${r.workspace_id}` : r.answer, error: null };
   }).catch(trialAsLimit);
-  await made?.({ workspaceId, name: f.name, reached: keyId !== null, note: "" });
+  await made?.({ workspaceId, name: f.name, reached: keyId !== null, note: "" }, keyId);
   const owner: Actor = { personId: actor.personId, workspaceId, role: "owner" };
   let saved = true;
   try {
@@ -158,7 +163,7 @@ async function make(actor: KeyActor, key: Key, f: Facts, made?: (soFar: NewWorks
     console.error("The new Workspace's settings could not all be saved:", (e as Error).message);
   }
   if (keyId) await audit(owner, { kind: "assistant.connected", object: { type: "access_key", id: keyId, name: key.name }, details: { scopes: f.scopes ?? [], added_later: true } });
-  await audit(owner, { kind: "assistant.workspace_created", object: { type: "workspace", id: workspaceId }, accessKeyId: key.id });
+  await audit(owner, { kind: "assistant.workspace_created", object: { type: "workspace", id: workspaceId }, accessKeyId: key.id ?? (keyId === null ? undefined : keyId) });
   const reach = keyId
     ? "This connection reaches it now: name it by its id in the next calls."
     : "The key used here does not reach it: connect an assistant or make a key in the new Workspace.";
@@ -187,7 +192,7 @@ export const workspaceHandler: AssistantProposalHandler<NewWorkspaceArgs, NewWor
     // What was checked and stored once is checked again here: back to the shape a caller sends.
     const stored = input as unknown as { weekStart?: unknown };
     const wire = typeof stored?.weekStart === "number" ? { ...(input as object), weekStart: stored.weekStart === 0 ? "sunday" : "monday" } : input;
-    const { facts } = await checked(actor, wire);
+    const { facts } = await checked(actor, () => keyOf(actor), wire);
     return { readBack: readBack(facts), facts };
   },
   /** One Workspace of the day's limit. */
@@ -203,7 +208,7 @@ export const workspaceHandler: AssistantProposalHandler<NewWorkspaceArgs, NewWor
   /** Makes the Workspace after the yes. */
   async run(actor, args, made) {
     const wire = { ...args, weekStart: args.weekStart === 0 ? "sunday" : "monday" };
-    const { key, facts } = await checked(actor, wire);
+    const { key, facts } = await checked(actor, () => keyOf(actor), wire);
     return make(actor, key, facts, made);
   },
 };
@@ -223,10 +228,27 @@ export async function createWorkspaceByProgram(actor: KeyActor, input: unknown, 
   assertScope(actor, "workspaces:create");
   const key = await keyOf(actor);
   if (key.kind === "assistant") throw new Refused("An assistant asks first: use propose_workspace, then confirm_proposal.");
-  const { facts } = await checked(actor, input);
+  const { facts } = await checked(actor, () => Promise.resolve(key), input);
   const done = await make(actor, key, facts);
   // In the key's own Workspace too, naming the key only: its Admins need not learn the new Workspace.
-  await audit(creatorOf(actor), { kind: "assistant.workspace_created", object: { type: "access_key", id: key.id, name: key.name }, accessKeyId: key.id });
+  await audit(creatorOf(actor), { kind: "assistant.workspace_created", object: { type: "access_key", id: key.id!, name: key.name }, accessKeyId: key.id! });
   await sendProgramWorkspaceNotice(actor.personId, actor.workspaceId, key.name, quoted(done.name), transport).catch(() => console.error("A notice about a new Workspace could not be sent."));
   return done;
+}
+
+/** The key a connection without one will have: named after the assistant's registration. */
+const keyToBe = (name: string, connectionId: string): Key => ({ id: null, kind: "assistant", name, connectionId });
+
+/** The checks of a first Workspace (no key yet) and what would be made. The arguments are as a caller or the store sends them. */
+export async function checkFirstWorkspace(personId: string, connectionId: string, keyName: string, input: unknown): Promise<{ readBack: string; args: NewWorkspaceArgs; facts: Facts }> {
+  const args = parseWorkspaceArgs(input);
+  if (!args) throw refuse("invalid", SHAPE);
+  const { facts } = await checked({ personId, role: null }, () => Promise.resolve(keyToBe(keyName, connectionId)), input);
+  return { readBack: readBack(facts), args, facts };
+}
+
+/** Makes the first Workspace after the yes; every check runs again, and the database makes it at most once. */
+export async function makeFirstWorkspace(personId: string, connectionId: string, keyName: string, input: unknown, made: (soFar: NewWorkspaceMade, keyId: number | null) => Promise<void>): Promise<NewWorkspaceMade> {
+  const { key, facts } = await checked({ personId, role: null }, () => Promise.resolve(keyToBe(keyName, connectionId)), input);
+  return make({ personId }, key, facts, made);
 }
