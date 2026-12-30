@@ -8,7 +8,7 @@ import { comesFromWords, ONE_BUTTON_PACKS, packOverview } from "./comes-from.js"
 import { checkPack } from "./pack.js";
 
 const PACKS = fileURLToPath(new URL("../../../packs", import.meta.url));
-const files = ["", "marketplace-drafts", "marketplace-themes"].flatMap((d) => readdirSync(join(PACKS, d)).filter((f) => f.endsWith(".pack.json")).map((f) => join(PACKS, d, f)));
+const files = ["", "marketplace-themes"].flatMap((d) => readdirSync(join(PACKS, d)).filter((f) => f.endsWith(".pack.json")).map((f) => join(PACKS, d, f)));
 
 describe("the kits in packs/", () => {
   it.each(files)("%s says how every number arrives", (file) => {

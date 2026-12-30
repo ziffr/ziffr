@@ -29,8 +29,8 @@ export function sayPack(path, line) {
   return readableText(path, line).some((t) => /\bpacks?\b/i.test(t.replace(ALLOWED, "")));
 }
 
-/** The kit folders whose JSON texts people read (included kits and Marketplace drafts). */
-export const KIT_DIRS = ["packs", "packs/marketplace-drafts", "packs/marketplace-themes"];
+/** The kit folders whose JSON texts people read (included kits and Marketplace themes). */
+export const KIT_DIRS = ["packs", "packs/marketplace-themes"];
 /** Fields of a kit file that hold text people read; ids, keys, `format`, `logo`, links and file names are not among them. */
 const KIT_TEXT_KEYS = new Set(["name", "summary", "description", "calculationNote", "unit", "label", "text", "note", "title", "kicker", "says", "ask", "left", "right", "next", "subtitle", "topic", "headline", "question", "empty", "lead", "partLabel", "restLabel", "referenceLabel", "rowLabel", "targetLabel", "gapLabel", "nobodyElse", "hint", "rest", "copy", "footer", "line", "items", "happens", "needs"]);
 

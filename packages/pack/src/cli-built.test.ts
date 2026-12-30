@@ -7,16 +7,16 @@ import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 
 const pkg = resolve(__dirname, "..");
-const draft = resolve(pkg, "../../packs/marketplace-drafts/daily-check-in.pack.json");
+const kit = resolve(pkg, "../../packs/finance.pack.json");
 const out = mkdtempSync(join(tmpdir(), "ziffr-pack-cli-"));
 
 describe("built command line", () => {
   afterAll(() => rmSync(out, { recursive: true, force: true }));
 
-  it("checks a draft Pack file in plain Node", () => {
+  it("checks a Pack file in plain Node", () => {
     const tsc = resolve(pkg, "node_modules/typescript/bin/tsc");
     execFileSync(process.execPath, [tsc, "-p", "tsconfig.build.json", "--outDir", out], { cwd: pkg });
-    const text = execFileSync(process.execPath, [join(out, "cli.js"), "check", draft], { encoding: "utf8" });
+    const text = execFileSync(process.execPath, [join(out, "cli.js"), "check", kit], { encoding: "utf8" });
     expect(text).toContain("is a valid Pack");
   }, 120_000);
 });
