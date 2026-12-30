@@ -266,7 +266,7 @@ function sampleEntries(pack: Pack, stored: ReturnType<typeof storedItems>): Pack
   const per = new Map((pack.contents.metrics ?? []).map((m) => [m.key, m.per]));
   return stored.catalog.map((e) => ({
     key: e.key, name: e.name, period: e.period, aggregation: e.aggregation, unit: e.unit, unit_position: e.unit_position, format: e.format, decimals: e.decimals, polarity: e.polarity,
-    target_min: e.target_min, target_max: e.target_max, formula: e.formula, total: "total" in e ? (e.total as PackSampleEntry["total"]) ?? null : null, repeat: repeats.get(per.get(e.key) ?? "") ?? null,
+    target_min: e.target_min, target_max: e.target_max, ...("kind" in e && e.kind === "rating" ? { kind: "rating" as const, scale: e.scale as PackSampleEntry["scale"] } : {}), formula: e.formula, total: "total" in e ? (e.total as PackSampleEntry["total"]) ?? null : null, repeat: repeats.get(per.get(e.key) ?? "") ?? null,
   }));
 }
 

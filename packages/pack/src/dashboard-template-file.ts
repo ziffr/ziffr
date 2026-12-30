@@ -90,7 +90,7 @@ export const WIDGET_DEFS: Record<string, Schema> = {
       kicker: words(L.words), headline: words(L.words), subline: words(L.words), footnote: words(L.words), source: words(L.words),
       callouts: list(note({}), L.notes, "A story's callouts, each at the period a rule picks."),
       panels: list({ $ref: "#/$defs/panel" }, L.panels, "A story's Panels."),
-      thenNowScale: { type: "string", maxLength: 400, description: "A Then and now only: the Scale it draws, as its key." },
+      thenNowScale: { type: "string", pattern: "^[0-9a-f]{16}$", description: "A Then and now only: the Scale it draws, as its key." },
       heatmapPeriod: { enum: ["day", "week", "month", "quarter", "year"], description: "A Goals heatmap only: the cadence of its columns." },
       design: {
         description: "For the view “design”: a View Design (ziffr.view/1) written out, or in a Pack the key of one of its View Designs.",

@@ -512,7 +512,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const usedRepeats = repeats.filter((r) => metrics.some((x) => x.per === r.key));
   const hierarchies = await gatherHierarchies(actor, choice, leftOut);
   const hiddenKeys = new Set(metrics.filter((x) => x.metric.hidden).map((x) => x.key));
-  const ratingKeys = new Set(metrics.filter((x) => x.metric.kind === "rating").map((x) => x.key));
+  const ratingKeys = new Set([...metrics.filter((x) => x.metric.kind === "rating").map((x) => x.key), ...heldMetrics.filter(([id]) => usable.get(id)!.kind === "rating").map(([, key]) => key)]);
   const suggestFor = (s: Slot) => {
     // A hidden Metric is drawn nowhere (spec 0119), so no Slot suggests its entry.
     if (s.suggests && entryKeys.has(s.suggests) && !hiddenKeys.has(s.suggests)) return s.suggests;

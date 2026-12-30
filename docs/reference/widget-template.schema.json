@@ -307,7 +307,7 @@
         },
         "thenNowScale": {
           "type": "string",
-          "maxLength": 400,
+          "pattern": "^[0-9a-f]{16}$",
           "description": "A Then and now only: the Scale it draws, as its key."
         },
         "heatmapPeriod": {

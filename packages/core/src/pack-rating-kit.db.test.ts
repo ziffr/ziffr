@@ -54,6 +54,16 @@ describe("a Starter Kit with a Goal", () => {
     expect(out.pack.contents.dashboards![0].template.widgets.map((x) => x.view)).toEqual(["goals-overview"]);
   });
 
+  it("keeps the Goal widgets of a Goal the Pack Draft holds already", async () => {
+    const { actor, install } = await installed();
+    const done = await setUpFromPack(actor, install, { metrics: ["sales", "ship"], dashboard: { key: "board" } });
+    const ship = done.metrics[1].id;
+    const dash = await createDashboard(actor, "Mine");
+    await placeWidget(actor, dash, { type: "spec", template: "goals-overview" as never, metricIds: [ship] });
+    const out = await gatherPack(actor, { id: "test/more", name: "More", version: "1.0.0", summary: "S", author: "A" } as never, { liveDashboards: [dash] }, {}, { held: new Map([[`metric:${ship}`, "ship"]]) });
+    expect(out.pack.contents.dashboards![0].template.widgets.map((x) => x.view)).toEqual(["goals-overview"]);
+  });
+
   it("sets up everything else on a plan without Ratings, and says which Goals it left out", async () => {
     const { actor, install, made } = await installed();
     process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
