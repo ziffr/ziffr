@@ -7,16 +7,15 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Search, X } from "lucide-react";
+import { X } from "lucide-react";
 import type { FoundPacks, MarketplaceListing } from "@ziffr/core/marketplace";
 import { becauseText } from "@ziffr/core/pack-ranking";
 import { aboutListing, filterKits, inTab, sortKits, withOfferedSystems, type BrowseKit, type KitFilter } from "@ziffr/core/kit-browse";
 import { searchPacks } from "@/app/pack-actions";
 import { PHONE_TEXT_LINK } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
-import { FavouriteHeart, KitLayout, type Browsing } from "./browse";
+import { FavouriteHeart, KitLayout, KitSearch, type Browsing } from "./browse";
 import { cardShot, drawingName, MarketplacePackCard, useCardDrawings } from "./marketplace-card";
 import { KIT_GRID } from "./card-shape";
 import { useSeen } from "./use-seen";
@@ -69,7 +68,11 @@ type Props = {
 export function FindPacks({ first, installed, updatable = [], tab, favourites, onFavourite, browsing, unlisted, initialTag = "" }: Props) {
   const router = useRouter();
   const [checking, startChecking] = useTransition();
-  const [choice, setChoice] = useState<Choice>({ q: "", tag: initialTag });
+  const [tag, setTag] = useState(initialTag);
+  const [own, setOwn] = useState("");
+  // The words are the page's where its views share the search.
+  const choice: Choice = { q: browsing.q ?? own, tag };
+  const setChoice = (next: Choice) => { setTag(next.tag); (browsing.setQ ?? setOwn)(next.q); };
   const [answer, setAnswer] = useState<Answer | null>(null);
   // The number of the last question: an answer to an earlier one is dropped.
   const last = useRef(0);
@@ -138,13 +141,8 @@ export function FindPacks({ first, installed, updatable = [], tab, favourites, o
 
   const above = (
     <div className="space-y-2">
-      <form role="search" className="flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setAgain((n) => n + 1); }}>
-        <div className="relative min-w-0 flex-1 basis-40 sm:max-w-md">
-          <Search aria-hidden className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input type="search" aria-label="Search Starter Kits" placeholder="Search Starter Kits" value={choice.q} maxLength={100} onChange={(e) => setChoice({ ...choice, q: e.target.value })} className="h-11 pl-9 md:h-9 pointer-coarse:h-11 pointer-coarse:text-base" />
-        </div>
-        {searching && <Button type="button" variant="ghost" className="h-11 min-w-11 sm:h-9" onClick={clear}><X aria-hidden /> <span className="max-sm:sr-only">Clear</span></Button>}
-      </form>
+      <KitSearch value={choice.q} onChange={(q) => setChoice({ ...choice, q })} onSubmit={() => setAgain((n) => n + 1)}
+        after={searching && <Button type="button" variant="ghost" className="h-11 min-w-11 sm:h-9" onClick={clear}><X aria-hidden /> <span className="sr-only">Clear</span></Button>} />
       {choice.tag && (
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-muted-foreground">Tag</span>
