@@ -55,3 +55,12 @@ describe("the n8n workflow for a Feed", () => {
     expect(file).toEqual(JSON.parse(JSON.stringify(n8nFeedWorkflow(N8N_PLACEHOLDERS))));
   });
 });
+
+describe("its name and tags", () => {
+  it("say the Metric and Workspace when they are known, and nothing is added otherwise", () => {
+    const named = n8nFeedWorkflow({ ...input, names: { metric: "Cups of coffee", workspace: "Acme" } }) as { name: string; tags?: { name: string }[] };
+    expect(named.name).toBe("Send a number to Ziffr · Cups of coffee · Acme");
+    expect(named.tags?.map((t) => t.name)).toEqual(["Ziffr", "Acme", "Feed"]);
+    expect(wf).not.toHaveProperty("tags");
+  });
+});

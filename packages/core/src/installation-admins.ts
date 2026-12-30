@@ -236,7 +236,21 @@ export async function installationEvents(actor: InstallationActor, limit = 30): 
   const { data } = await db().from("installation_audit_events").select("at, actor_name, kind, subject").order("id", { ascending: false }).limit(Math.min(Math.max(1, Math.floor(limit) || 30), 200));
   const events = (data ?? []).map((e) => ({ at: e.at as string, actorName: e.actor_name as string, kind: e.kind as string, subject: (e.subject as string | null) ?? null }));
   const names = await userNames(events.filter((e) => e.kind.startsWith("user.")).map((e) => e.subject ?? ""));
-  return events.map((e) => (e.kind.startsWith("user.") && e.subject ? { ...e, subject: names.get(e.subject) ?? `a User without a name here (${e.subject.slice(0, 8)})` } : e));
+  const named = await adminNamedWords(events.filter((e) => e.kind === "organisation.admin_named").map((e) => e.subject ?? ""));
+  return events.map((e) => {
+    if (e.kind === "organisation.admin_named" && e.subject) return { ...e, subject: named.get(e.subject) ?? e.subject };
+    return e.kind.startsWith("user.") && e.subject ? { ...e, subject: names.get(e.subject) ?? `a User without a name here (${e.subject.slice(0, 8)})` } : e;
+  });
+}
+
+/** "<new Admin> for <Organisation>", by subject. Such a subject holds three ids: the account it was done for, the Organisation
+ * and the new Admin's account. */
+async function adminNamedWords(subjects: string[]): Promise<Map<string, string>> {
+  const parts = subjects.map((s) => ({ subject: s, ids: s.split(" ") })).filter((p) => p.ids.length === 3 && p.ids.every((id) => ACCOUNT_ID.test(id)));
+  if (!parts.length) return new Map();
+  const [people, { data: orgs }] = await Promise.all([userNames(parts.map((p) => p.ids[2]!)), db().from("organisations").select("id, name").in("id", parts.map((p) => p.ids[1]!))]);
+  const organisations = new Map((orgs ?? []).map((o) => [o.id as string, o.name as string]));
+  return new Map(parts.map((p) => [p.subject, `${people.get(p.ids[2]!) ?? `a User without a name here (${p.ids[2]!.slice(0, 8)})`} for ${organisations.get(p.ids[1]!) ?? "an Organisation that is gone"}`]));
 }
 
 /** The shape of an account id (auth user). */

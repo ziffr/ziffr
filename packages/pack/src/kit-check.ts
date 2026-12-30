@@ -4,6 +4,7 @@
 // Security: every file is untrusted. Size, depth and counts are limited before anything is walked, nothing is run, and
 // no message repeats what was found.
 import { checkDemoFile, DEMO_FILE_LIMITS, type DemoFile } from "./demo-file.js";
+import { withoutFlowSuffix } from "./flow-name.js";
 import { key, parseJson, type Problem } from "./json-check.js";
 import { printedFile, printedMessage, printedPath, refusedIn, type TextPlace } from "./kit-secrets.js";
 import { checkPack, PACK_LIMITS, type Pack } from "./pack.js";
@@ -14,7 +15,7 @@ export const KIT_LIMITS = { files: 40, flows: 30, flowBytes: 524_288, flowDepth:
 /** A problem of one file of the kit. */
 export type KitProblem = Problem & { file: string };
 /** What checking a kit gives. */
-export type KitCheck = { ok: true; pack: Pack; demo: DemoFile | null; flows: string[] } | { ok: false; problems: KitProblem[] };
+export type KitCheck = { ok: true; pack: Pack; demo: DemoFile | null; flows: string[]; warnings?: KitProblem[] } | { ok: false; problems: KitProblem[] };
 
 const FLOW = /^flows\/[A-Za-z0-9][A-Za-z0-9._ -]{0,79}\.json$/;
 const TEXTS = ["guide.md", "README.md"];
@@ -192,7 +193,7 @@ function checkFlow(file: string, text: string, add: Add) {
   const parsed = parseJson(text, { maxBytes: KIT_LIMITS.flowBytes, maxDepth: KIT_LIMITS.flowDepth });
   if (!parsed.ok) return parsed.problems.forEach((p) => add(file, p.message, p.path, p.line));
   const line = (path: string) => parsed.lines.get(path) ?? null;
-  const flow = parsed.value as { nodes?: unknown; connections?: unknown; pinData?: unknown; staticData?: unknown } | null;
+  const flow = parsed.value as { name?: unknown; tags?: unknown; nodes?: unknown; connections?: unknown; pinData?: unknown; staticData?: unknown } | null;
   if (!flow || typeof flow !== "object" || !Array.isArray(flow.nodes) || !flow.connections || typeof flow.connections !== "object")
     return add(file, "is not an n8n workflow: it needs “nodes” and “connections”.");
   if (flow.nodes.length > KIT_LIMITS.nodes) return add(file, `has ${flow.nodes.length} nodes; at most ${KIT_LIMITS.nodes} are allowed.`, "nodes", line("nodes"));
@@ -218,6 +219,10 @@ function checkFlow(file: string, text: string, add: Add) {
   });
   if (flow.pinData && Object.keys(flow.pinData).length) add(file, "holds pinned data, which is data of a real run: remove it.", "pinData", line("pinData"));
   if (flow.staticData) add(file, "holds remembered state of a real run: remove it.", "staticData", line("staticData"));
+  // What Ziffr puts on a download names a Metric and a Workspace, which a kit never publishes.
+  if (flow.tags && !(Array.isArray(flow.tags) && !flow.tags.length)) add(file, "has tags, which can name a Workspace: remove “tags”.", "tags", line("tags"));
+  if (typeof flow.name === "string" && withoutFlowSuffix(flow.name, { nodes: flow.nodes }) !== flow.name)
+    add(file, "has a Metric or Workspace name in its name: remove the first “ · ” and everything after it from “name”.", "name", line("name"));
   walk(flow, "", (path, value, secret) => {
     if (secret && !FILLED_IN.test(value) && !SHIPPED_TEXTS.has(value) && !shippedLink(path, value, names)) add(file, "has a credential written into it.", path, line(path));
     if (callsOwnZiffr(value)) add(file, OWN_ADDRESS, path, line(path));
@@ -288,5 +293,13 @@ export function checkKit(files: Record<string, string>, ziffr?: string): KitChec
     } else if (FLOW.test(name)) checkFlow(name, text, add);
     else text.split("\n").forEach((l, i) => refusedIn(l, "words").forEach((why) => add(name, `${why}.`, "", i + 1)));
   }
-  return problems.length || !pack ? { ok: false, problems } : { ok: true, pack, demo, flows };
+  if (problems.length || !pack) return { ok: false, problems };
+  // A name Ziffr did not certainly add to, but which still has its separator: for the builder to read.
+  const warnings: KitProblem[] = [];
+  const warn = adding(warnings);
+  for (const file of flows) {
+    const { name } = JSON.parse(files[file]) as { name?: unknown };
+    if (typeof name === "string" && name.includes(" · ")) warn(file, "has “ · ” in its name, which may be followed by the name of a Metric or Workspace: check it before you publish.", "name");
+  }
+  return { ok: true, pack, demo, flows, ...(warnings.length ? { warnings } : {}) };
 }

@@ -175,6 +175,7 @@ function DraftFlows({ draftId, kept }: { draftId: string; kept: PackDraftFlows }
               ) : (
                 <label key={v.id} className="clear-both block space-y-1">
                   <span className="block">{plainField(v.field)}</span>
+                  {v.field === "name of the workflow" && v.value.includes(" · ") && <span className="block text-muted-foreground">Ziffr puts Metric and Workspace names after “ · ” in the name of a download. Check that this name holds none before you confirm.</span>}
                   <Textarea className="min-h-11 text-base break-all md:text-sm" rows={Math.min(12, Math.max(1, v.value.split("\n").length, Math.ceil(v.value.length / 30)))} value={values[v.id] ?? v.value} onChange={(e) => setValues((s) => ({ ...s, [v.id]: e.target.value }))} />
                 </label>
               ))}

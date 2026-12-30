@@ -512,6 +512,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
 - `claimInstallation` (installation-admins.ts): claiming the Installation's first admin seat
+- `installationSuccessorCandidates` (organisation-people.ts): Installation administration
+- `installationNameSuccessor` (organisation-people.ts): Installation administration
 - `addInstallationAdmin` (installation-admins.ts): Installation administration
 - `removeInstallationAdmin` (installation-admins.ts): Installation administration
 - `applyShowcase` (showcase-runner.ts): a command-line step for Installation Admins (`pnpm showcase`), never an API route

@@ -1,6 +1,8 @@
 # 0042 Extensions: a method or a chart that someone else writes, Ziffr verifies and ships, and Packs can use
 
-**Status:** in progress. **Tracking issue:** #711 (label `tracking`); tickets #712 to #720 carry `spec:0042`, in the order of the Tickets section. The owner's wish of 2026-11-22; the owner accepted the decisions the same day. Builds on spec 0024 (View Designs and Analysis Recipes), spec 0030 (Packs and the Marketplace), spec 0041 (the Methods and Marks it adds first) and ADR 0013 (no code from others runs inside Ziffr).
+**Status:** parked (owner, 2026-12-30): its open tickets are closed as not planned; what is already on `main` stays.
+
+Before it was parked: in progress. **Tracking issue:** #711 (label `tracking`); tickets #712 to #720 carry `spec:0042`, in the order of the Tickets section. The owner's wish of 2026-11-22; the owner accepted the decisions the same day. Builds on spec 0024 (View Designs and Analysis Recipes), spec 0030 (Packs and the Marketplace), spec 0041 (the Methods and Marks it adds first) and ADR 0013 (no code from others runs inside Ziffr).
 
 **Scope now:** tickets 1 to 3. Tickets 4 to 9 wait until someone outside asks to contribute a method (decision 6).
 

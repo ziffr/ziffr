@@ -26,14 +26,15 @@ export async function checkedFlows(pack: string, input: unknown): Promise<Stored
 }
 
 /**
- * A flow as exported from n8n (and as Ziffr's own templates are) without the two things that only mean something on the stack
- * it was built on: each node's login reference and web address id. Neither is ever installed, so they are dropped before the
- * check instead of refusing the offer. Nothing else is touched: a secret, pinned data or a private address is still refused.
+ * A flow as exported from n8n (and as Ziffr's own templates are) without what only means something on the stack it was
+ * built on or downloaded to: its tags, and each node's login reference and web address id. None is ever installed, so they
+ * are dropped before the check instead of refusing the offer. Nothing else is touched: a secret, pinned data, a private
+ * address or a Metric or Workspace name behind the flow's name is still refused.
  */
 function withoutStackIds(text: string): string {
   try {
-    const flow = JSON.parse(text) as { nodes?: unknown } | null;
-    let dropped = false;
+    const flow = JSON.parse(text) as { nodes?: unknown; tags?: unknown } | null;
+    let dropped = !!flow && typeof flow === "object" && "tags" in flow && delete flow.tags;
     for (const node of Array.isArray(flow?.nodes) ? (flow.nodes as unknown[]) : []) {
       if (!node || typeof node !== "object") continue;
       for (const key of ["credentials", "webhookId"] as const) if (key in node) dropped = delete (node as Record<string, unknown>)[key] || dropped;
@@ -55,7 +56,7 @@ export async function attachedFlows(input: unknown): Promise<StoredFlow[]> {
 }
 
 /** The names and texts of `{"name.json": object or text}`, held to the limits before anything is parsed. */
-export function flowEntries(input: unknown): (readonly [string, string])[] | null {
+export function flowEntries(input: unknown, maxName = 85): (readonly [string, string])[] | null {
   if (input === undefined || input === null) return null;
   if (typeof input !== "object" || Array.isArray(input)) throw new Error('"flows" is an object of file name and flow, such as {"weekly.json": …}.');
   const entries = Object.entries(input as Record<string, unknown>);
@@ -63,7 +64,7 @@ export function flowEntries(input: unknown): (readonly [string, string])[] | nul
   if (entries.length > KIT_LIMITS.flows) throw new Error(`A kit holds at most ${KIT_LIMITS.flows} flows.`);
   let bytes = 0;
   const files = entries.map(([file, flow]) => {
-    if (file.includes("/") || !file.endsWith(".json") || file.length > 85) throw new Error("A flow's file name ends with .json and holds no folder.");
+    if (file.includes("/") || !file.endsWith(".json") || file.length > maxName) throw new Error("A flow's file name ends with .json and holds no folder.");
     let text: string;
     try {
       text = typeof flow === "string" ? flow : JSON.stringify(flow) ?? "";

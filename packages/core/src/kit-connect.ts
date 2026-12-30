@@ -2,6 +2,8 @@
 // Owner's or Admin's click it makes what the flow signs in with and hands back the flow filled in. A flow that sends values
 // gets a new Feed and its key, never an existing Feed: its key would reach that Feed's other Metrics too. A task or export
 // flow gets a Webhook. Key and signing secret are returned this once, beside the file and never in it, a log or a URL.
+import { flowName, flowTags } from "@ziffr/pack/flow-name";
+import { workspaceName } from "./workspace-settings";
 import { randomUUID } from "node:crypto";
 import type { Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -122,6 +124,9 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
     const filled = fillKitFlow(flow, { address: n8nReaches, webhook, path: () => path });
     // The template's own placeholder path is replaced too, so the step answers at the address the Webhook holds.
     for (const n of filled.flow.nodes) if (use === "sends" && n.type === "n8n-nodes-base.webhook") n.parameters!.path = path;
+    const workspace = await workspaceName(actor);
+    filled.flow.name = flowName(flow.name ?? kit.name, { workspace });
+    Object.assign(filled.flow, { tags: flowTags(webhookEvents(flow).includes("export.ready") ? "Export" : "Tasks", workspace) });
     return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, reportsBack: !webhookEvents(flow).includes("export.ready"), todo: filled.todo };
   }
   // A flow with no step that sends to a Feed would get a key for nothing.
@@ -156,5 +161,9 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
   const credential = `Ziffr key ${randomUUID().slice(0, 8)}`;
   const filled = fillKitFlow(flow, { address: n8nReaches, slugs, credential, path: () => randomUUID() });
   await audit(actor, { kind: "feed.template_downloaded", object: { type: "feed", id: made.feed.id, name: made.feed.name }, details: { template: `kit:${kit.packId}`, tool: "n8n", metrics: metrics.length, key: true } });
+  // Metrics this person may change (checkedMetrics), so their names may go into the file.
+  const workspace = await workspaceName(actor);
+  filled.flow.name = flowName(flow.name ?? kit.name, { metrics: metrics.map((m) => m.name), workspace });
+  Object.assign(filled.flow, { tags: flowTags("Feed", workspace) });
   return { kind: "feed", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", key: made.key!, feed: made.feed, todo: filled.todo, credential: { name: credential, host: new URL(n8nReaches).hostname } };
 }

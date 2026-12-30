@@ -11,7 +11,7 @@ export const AUDIT_PAGE_SIZE = 50;
 export const AUDIT_KINDS = [
   "announcement.changed", "announcement.created", "announcement.deleted", "announcement.switched_off", "announcement.switched_on",
   "feature_access.account_set", "feature_access.size_set", "installation_admin.added", "installation_admin.removed", "installation.claimed", "license.expired", "license.installed", "license.refused", "license.renewed",
-  "person.data_downloaded", "practice_workspace.made", "practice_workspace.removed", "setting.removed", "setting.set", "setting.test_email", "setting.test_mailbox",
+  "organisation.admin_named", "person.data_downloaded", "practice_workspace.made", "practice_workspace.removed", "setting.removed", "setting.set", "setting.test_email", "setting.test_mailbox",
   "session.expired", "session.signed_out", "session.signed_out_everywhere", "setting.test_replies", "setting.test_telegram", "trial_limits.set", "usage_key.made", "usage_key.revoked",
   "user.blocked", "user.unblocked", "user.signed_out", "user.items_ended", "user.deleting", "user.deleted", "user.delete_failed",
   "workspace_limit.removed", "workspace_limit.set", "raw_allowance.removed", "raw_allowance.set", "workspace.cancelled", "workspace.closed", "workspace.reopened", "workspace.key_changed",
@@ -49,7 +49,7 @@ export async function installationAuditPage(actor: InstallationActor, filters: A
   let q = db().from("installation_audit_events").select("id, at, actor_id, kind, subject, network_address", { count: "exact" });
   if (person) q = q.eq("actor_id", person);
   if (kind) q = q.eq("kind", kind);
-  if (target) q = q.eq("subject", target);
+  if (target) q = q.like("subject", `%${target}%`); // `target` is a checked id, so it holds no wildcard; some subjects are several ids
   if (from) q = q.gte("at", `${from}T00:00:00Z`);
   if (to) q = q.lt("at", new Date(new Date(`${to}T00:00:00Z`).getTime() + 86_400_000).toISOString());
   const { data, count, error } = await q.order("id", { ascending: false }).range((pageNo - 1) * AUDIT_PAGE_SIZE, pageNo * AUDIT_PAGE_SIZE - 1);
@@ -58,7 +58,7 @@ export async function installationAuditPage(actor: InstallationActor, filters: A
   const lines = (data ?? []).map((r) => ({
     id: Number(r.id), at: r.at as string, actorId: (r.actor_id as string | null) ?? null, kind: r.kind as string,
     // A subject that is not an id (a setting's name, a typed word) is never passed on.
-    targetId: typeof r.subject === "string" && UUID.test(r.subject) ? r.subject : null,
+    targetId: typeof r.subject === "string" && r.subject.split(" ").every((id) => UUID.test(id)) ? r.subject : null,
     networkAddress: (r.network_address as string | null) ?? null,
   }));
   return { lines, total, page: pageNo, pages: Math.max(1, Math.ceil(total / AUDIT_PAGE_SIZE)), used: { person, kind, target, from, to } };

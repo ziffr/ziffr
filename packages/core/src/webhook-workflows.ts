@@ -2,6 +2,8 @@
 // Webhook): the task pairs and the Scheduled Export one, shipped in docs/automations. Security: the files are a fixed
 // list imported into the build; what the browser names is only ever looked up in it, never used as a path. A file holds
 // no secret and no key, and the one value put into it is this Installation's own address.
+import { flowName, flowTags } from "@ziffr/pack/flow-name";
+import { workspaceName } from "./workspace-settings";
 import asanaFrom from "../../../docs/automations/asana-from-ziffr.json";
 import asanaTo from "../../../docs/automations/asana-to-ziffr.json";
 import exportsFrom from "../../../docs/automations/exports-from-ziffr.json";
@@ -49,12 +51,15 @@ export const webhookWorkflows = (forWorkspace: boolean): WebhookWorkflow[] => (f
 
 const PLACEHOLDER = "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS";
 
-/** One workflow file with this Installation's address in its Settings, for a signed-in Owner, Admin or Member. */
-export function webhookWorkflowFile(actor: Actor, file: string, siteUrl: string | null): { fileName: string; workflow: string } {
+/** One workflow file, named after the Workspace, with this Installation's address in its Settings, for a signed-in Owner, Admin or Member. */
+export async function webhookWorkflowFile(actor: Actor, file: string, siteUrl: string | null): Promise<{ fileName: string; workflow: string }> {
   refuseInDemo(actor);
   if (actor.key || actor.role === "guest") throw new Forbidden("Your role does not include Webhooks.");
   if (!Object.hasOwn(FILES, file)) throw new Error("There is no such workflow.");
-  let workflow = JSON.stringify(FILES[file], null, 2);
+  const shipped = FILES[file] as { name: string };
+  const workspace = await workspaceName(actor);
+  const tags = flowTags(file === "exports-from-ziffr.json" ? "Export" : "Tasks", workspace);
+  let workflow = JSON.stringify({ ...shipped, name: flowName(shipped.name, { workspace }), tags }, null, 2);
   // Only a whole quoted value: the words of the file's own notes stay as written.
   if (siteUrl) workflow = workflow.replaceAll(JSON.stringify(PLACEHOLDER), () => JSON.stringify(siteUrl.replace(/\/+$/, "")));
   return { fileName: `ziffr-${file}`, workflow };

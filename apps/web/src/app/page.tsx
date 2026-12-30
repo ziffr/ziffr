@@ -13,13 +13,20 @@ import { Pin } from "lucide-react";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
 import { buttonVariants } from "@/components/ui/button";
 import { leadToFirstSteps } from "@ziffr/core/first-steps";
-import { waitingForYouOnce } from "@/lib/request-reads";
+import { githubNoticeOnce, waitingForYouOnce } from "@/lib/request-reads";
+import { GithubNumbersNotice } from "@/components/github-numbers-notice";
 import { isDemo } from "@/lib/auth";
 import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
 import { Bone } from "@/components/skeleton";
 import { BillingOfferBlock, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StatusLine, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
+
+/** The line saying a repository's numbers are still to come, where there is one. */
+async function GithubBlock({ actor }: { actor: Actor }) {
+  const notice = await githubNoticeOnce(actor);
+  return notice ? <GithubNumbersNotice notice={notice} /> : null;
+}
 
 /** Home: the next step while getting started, then what waits for the person; leads to First Steps when they are waiting. */
 export default async function Home() {
@@ -46,6 +53,7 @@ export default async function Home() {
       </PageHeader>
       <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
         <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} /></Suspense>
+        <Suspense fallback={null}><GithubBlock actor={actor} /></Suspense>
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
         {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}

@@ -5,8 +5,9 @@
 import { createHash } from "node:crypto";
 import { type Actor, Refused } from "./actor";
 import { attachedFlows, flowEntries, shownFlows, type ShownFlow } from "./kit-flow-files";
-import { cleanFlow, ownValues, withValues, type OwnValue } from "./kit-flow-clean";
+import { cleanFlow, keptFileName, keptMark, ownValues, renamedFileName, withValues, type OwnValue } from "./kit-flow-clean";
 import { assertMayHaveDrafts, readPackDraft } from "./pack-drafts";
+import { workspaceName } from "./workspace-settings";
 import { keepPublishing, readPublishing, type Publishing } from "./pack-draft-record";
 
 type Flow = { file: string; text: string };
@@ -60,14 +61,21 @@ async function keep(actor: Actor, id: string, change: (flows: Flow[]) => Flow[],
 export async function addPackDraftFlows(actor: Actor, id: string, input: unknown): Promise<{ file: string; removed: string[] }[]> {
   let sent: (readonly [string, string])[];
   try {
-    sent = flowEntries(input) ?? [];
+    // Longer names than a kit takes are let in: every file is renamed below.
+    sent = flowEntries(input, 400) ?? [];
   } catch (e) {
     throw new Refused(e instanceof Error ? e.message : "The flows cannot be read.");
   }
   if (!sent.length) throw new Refused("Choose the file n8n exported.");
-  const cleaned = sent.map(([file, text]) => ({ file, ...cleanFlow(text) }));
+  const workspace = await workspaceName(actor);
+  const cleaned = sent.map(([, text]) => {
+    const out = cleanFlow(text, { workspace });
+    return { file: keptFileName(text, out.text), text: out.text, removed: out.removed };
+  });
   const names = new Set(cleaned.map((f) => f.file));
-  await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file)), ...cleaned.map(({ file, text }) => ({ file, text }))]);
+  // By the mark too: a flow renamed since it was added is still the same one.
+  const marks = new Set(cleaned.map((f) => keptMark(f.file)));
+  await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file) && !marks.has(keptMark(f.file))), ...cleaned.map(({ file, text }) => ({ file, text }))]);
   return cleaned.map(({ file, removed }) => ({ file, removed }));
 }
 
@@ -89,7 +97,14 @@ export async function confirmPackDraftValues(actor: Actor, id: string, replace: 
     const listed = new Set(ownValues(flows).filter((v) => !v.fixed).map((v) => v.id));
     if (entries.some(([key]) => !listed.has(key))) throw new Refused("One of the values to replace is not in your automations.");
     // A new value is as untrusted as the file was: the same cleaning goes over the result.
-    return flows.map(({ file, text }) => ({ file, text: cleanFlow(withValues(file, text, next)).text }));
+    const taken = new Set(flows.map((f) => f.file));
+    return flows.map(({ file, text }) => {
+      const out = cleanFlow(withValues(file, text, next)).text;
+      // A changed workflow name renames the file too, which may still carry what the creator just took out.
+      const named = renamedFileName(file, text, out, taken);
+      taken.add(named);
+      return { file: named, text: out };
+    });
   }, mark);
 }
 
