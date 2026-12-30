@@ -410,7 +410,7 @@ The installer puts `update.sh` next to `compose.yml`. An Installation that does 
 curl -fsSLO https://github.com/ziffr/ziffr/releases/latest/download/update.sh
 ```
 
-Before you update, read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". Ziffr never calls home to tell you about a new one: watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
+Before you update, read the notes of every release between yours and the new one (up to 0.11.0 in [CHANGELOG.md](../CHANGELOG.md)); yours are under "For self-hosters". Ziffr shows **Update available** in the menu when a newer release is out, unless you switch that off (see **Update available** above). You can also watch the repository's releases on GitHub, or subscribe to `https://github.com/ziffr/ziffr/releases.atom`.
 
 What `update.sh` does:
 
