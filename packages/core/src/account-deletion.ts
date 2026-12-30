@@ -9,7 +9,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
-import { isInstallationAdmin, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
+import { isInstallationAdmin, isInstallationAdminOrThrow, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
 import { erasePerson } from "./erase-person";
 import { practiceWorkspaceIdOf, removePracticeWorkspaceForErasure } from "./practice-workspace";
 import { removeMember } from "./handover";
@@ -312,7 +312,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);
     if (plan.blocked && !(withWorkspaces && plan.owned.length && plan.blocked.startsWith("You own a Workspace"))) return await stop("only_admin", true);
     // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
-    if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
+    if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
     // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
     // day moves out, the person is told, and nothing is removed.
     if (claimed[0].path === "now" && plan.path === "later") {
@@ -343,7 +343,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       if (whyBlockedCoOwned(again.blockedCoOwned)) return await stop("owns_workspace", true);
       for (const w of again.coOwned) if (!(await takingOver(w.workspaceId, personId))) return await stop("owns_workspace", true);
     }
-    if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
+    if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
     const { data: who, error: whoFailed } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (whoFailed) throw new ServerFault(FAILED);
     if (who?.auth_user_id) {

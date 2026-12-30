@@ -19,7 +19,7 @@ vi.mock("./handover", async (orig) => {
 const afterAdminCheck = vi.hoisted(() => ({ run: null as null | (() => Promise<void>) }));
 vi.mock("./installation-admins", async (orig) => {
   const real = await orig<typeof import("./installation-admins")>();
-  return { ...real, isInstallationAdmin: async (...a: Parameters<typeof real.isInstallationAdmin>) => { const is = await real.isInstallationAdmin(...a); const f = afterAdminCheck.run; afterAdminCheck.run = null; if (f) await f(); return is; } };
+  return { ...real, isInstallationAdminOrThrow: async (...a: Parameters<typeof real.isInstallationAdminOrThrow>) => { const is = await real.isInstallationAdminOrThrow(...a); const f = afterAdminCheck.run; afterAdminCheck.run = null; if (f) await f(); return is; } };
 });
 
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
@@ -262,6 +262,31 @@ describe("the last reads before the sign-out", () => {
     expect(await runAccountDeletion(me)).toBe("refused");
     expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
     expect(await wait(me)).toMatchObject({ refused: "only_admin" });
+  });
+
+  it("fails the run, not signs out, when the Installation Admins cannot be read before the sign-out", async () => {
+    const w = await ws("Admins unreadable"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    await db().from("account_deletions").update({ requested_by_admin: true }).eq("person_id", me).throwOnError();
+    const client = db();
+    const from = client.from.bind(client);
+    let spy: { mockRestore: () => void } | null = null;
+    // Unreadable only from after the first of the two checks, so it is the last one that meets the error.
+    afterAdminCheck.run = async () => {
+      spy = vi.spyOn(client, "from").mockImplementation(((table: string) => (table === "installation_admins"
+        ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) }) }
+        : from(table))) as never);
+    };
+    try {
+      expect(await runAccountDeletion(me)).toBe("failed");
+    } finally {
+      (spy as { mockRestore: () => void } | null)?.mockRestore();
+    }
+    expect(spy).not.toBeNull();
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+    expect(await wait(me)).not.toBeNull();
   });
 
   it("fails the run, not skips the sign-out, when the account cannot be read", async () => {
