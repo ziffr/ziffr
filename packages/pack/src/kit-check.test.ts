@@ -53,6 +53,8 @@ describe("the kit check", () => {
     ["flows/a.json", flow({ parameters: { url: "http://crm.internal/x" } }), "private machine"],
     ["flows/a.json", flow({}, { pinData: { Ask: [{ json: {} }] } }), "pinned data"],
     ["flows/a.json", "{}", "not an n8n workflow"],
+    ["flows/a.json", flow({}, { tags: [{ name: "Acme" }] }), "has tags"],
+    ["flows/a.json", flow({}, { name: "Google Sheets to Ziffr (values) · Secret margin · Acme" }), "Metric or Workspace name"],
     ["notes.txt", "hello", "not a file of a kit"],
   ])("refuses %s: %s", (file, text, why) => {
     const res = checkKit({ ...good, [file]: text });
@@ -209,6 +211,13 @@ describe("the kit check", () => {
     const res = run(["check-kit", folder]);
     expect(res.code).toBe(1);
     expect(res.out.join()).toContain("It was not read");
+  });
+});
+
+describe("a name Ziffr may have added to", () => {
+  it("is warned about, not refused", () => {
+    const res = checkKit({ ...good, "flows/a.json": flow({}, { name: "Mine · Secret margin", tags: [] }) });
+    expect(res.ok && res.warnings?.map((w) => w.file)).toEqual(["flows/a.json"]);
   });
 });
 

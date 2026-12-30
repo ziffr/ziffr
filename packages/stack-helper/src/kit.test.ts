@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkKit } from "../../pack/src/kit-check.js";
 import { exportAutomation, kitFlow, type Workflow } from "./automation.js";
-import { exportToKit } from "./automations.js";
+import { applyAutomation, exportToKit } from "./automations.js";
 import type { Context } from "./context.js";
 
 const pack = JSON.stringify({
@@ -33,6 +33,34 @@ describe("a kit's flow", () => {
     expect(toFill.map((t) => t.field)).toEqual(["ziffrUrl", "apiKey", "documentId"]);
     expect(logins).toEqual([{ node: "Sheet", type: "googleSheetsOAuth2Api" }]);
     expect(checkKit({ "pack.json": pack, "flows/figures.json": text })).toMatchObject({ ok: true });
+  });
+
+  it("cuts off the Metric and Workspace names Ziffr put into a downloaded flow's name", () => {
+    const flow: Workflow = { name: "Google Sheets to Ziffr (values) · Secret margin · Acme", connections: {}, nodes: [] };
+    expect(kitFlow(flow).flow.name).toBe("Google Sheets to Ziffr (values)");
+    expect(kitFlow(flow).confirm).toEqual([]);
+  });
+
+  it("asks about a name it cannot tell apart once the Connect n8n note is deleted, and carries no tags", () => {
+    const flow = { name: "Weekly sales · Secret margin · Acme", tags: [{ name: "Acme" }], connections: {}, nodes: [] } as Workflow;
+    const out = kitFlow(flow);
+    expect(out.confirm.join()).toContain("Weekly sales · Secret margin · Acme");
+    expect(out.flow).not.toHaveProperty("tags");
+  });
+
+  it("asks in the confirm message about a name with the separator that goes to another target", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "kit-"));
+    const name = "Weekly sales · Secret margin · Acme";
+    const ctx = { settings: { folder, home: join(folder, "home"), targets: new Map([["prod", { name: "prod", n8nUrl: "http://localhost:5678", n8nApiKey: "k" }]]) } } as unknown as Context;
+    writeFileSync(join(folder, "named.json"), JSON.stringify(exportAutomation({ name, connections: {}, nodes: [{ name: "Wait", type: "n8n-nodes-base.wait", parameters: {} }] }, "w1")));
+    // A stand-in n8n: nothing there yet, and what is created comes back.
+    let made = "";
+    vi.stubGlobal("fetch", async (url: string, init: { method: string; body?: string }) => {
+      if (init.method === "POST") made = JSON.stringify({ ...JSON.parse(init.body!), id: "n1", active: false });
+      return new Response(url.includes("/workflows/n1") || init.method === "POST" ? made : '{"data":[]}');
+    });
+    const answer = await applyAutomation(ctx, "prod", "named.json").finally(() => vi.unstubAllGlobals());
+    expect(answer.message).toContain(`“${name}”, may hold the name of a Metric or Workspace. Change it in the file if it does, before you apply it elsewhere or publish it.`);
   });
 
   it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {
@@ -104,5 +132,10 @@ describe("a kit's flow", () => {
     expect(readFileSync(written, "utf8")).not.toContain("Contoso");
     expect(() => exportToKit(ctx, "plain.json", "kits/figures")).toThrow(/not an export/);
     expect(() => exportToKit(ctx, "figures.json", "../out")).toThrow(/inside/);
+
+    // Neither the source file's name nor the flow's carries the Metric or Workspace into the kit's file name.
+    writeFileSync(join(folder, "secret-margin-acme.json"), JSON.stringify(exportAutomation({ ...built, name: "Weekly sales · Secret margin · Acme" }, "w1")));
+    const named = exportToKit(ctx, "secret-margin-acme.json", "kits/figures");
+    expect(named).toMatchObject({ file: join(folder, "kits/figures/flows/weekly-sales-w1.json") });
   });
 });

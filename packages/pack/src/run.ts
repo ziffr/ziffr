@@ -47,7 +47,8 @@ function runKit(folder: string, options: string[]): { out: string[]; code: numbe
   const res = checkKit(read.files, ziffr);
   const problems = [...read.refused, ...(res.ok ? [] : res.problems)];
   if (problems.length || !res.ok) return { out: problems.map((p) => `${folder}/${p.file}${p.line ? `:${p.line}` : ""}: ${p.path ? `${p.path} ` : ""}${p.message}`), code: 1 };
-  return { out: [`${folder}: ${res.pack.name} ${res.pack.version} is a sound kit, ${res.flows.length} flow${res.flows.length === 1 ? "" : "s"}${res.demo ? ", with demo numbers" : ""}.`, ...res.flows.flatMap((f) => [`${printedFile(f)}:`, ...flowReportLines(flowReport(JSON.parse(read.files[f]), f.slice("flows/".length))).map((l) => `  ${l}`)])], code: 0 };
+  const warnings = (res.warnings ?? []).map((p) => `${folder}/${p.file}: warning: ${p.path} ${p.message}`);
+  return { out: [...warnings, `${folder}: ${res.pack.name} ${res.pack.version} is a sound kit, ${res.flows.length} flow${res.flows.length === 1 ? "" : "s"}${res.demo ? ", with demo numbers" : ""}.`, ...res.flows.flatMap((f) => [`${printedFile(f)}:`, ...flowReportLines(flowReport(JSON.parse(read.files[f]), f.slice("flows/".length))).map((l) => `  ${l}`)])], code: 0 };
 }
 
 /** `check-export`: a Workspace Export's lines, each problem with its line, and its counts when it is sound. */
