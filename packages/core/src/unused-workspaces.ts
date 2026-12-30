@@ -5,6 +5,7 @@
 // Never a trial, never the demo, never a Workspace with a limit of its own. One sign-in or one value stops it. The
 // database decides each step under the Workspace's lock (claim_unused_warning, delete_unused_workspace).
 // A Workspace of a paying Organisation is never warned about or deleted (the database functions spare it).
+import { rememberBlocks } from "./organisation-block-memory";
 import { Forbidden, type Actor } from "./actor";
 import { visibleMetricIds } from "./access";
 import { db } from "./db";
@@ -148,6 +149,7 @@ export async function deleteWorkspaceWith(workspaceId: string, decide: () => Pro
   }
   // A member goes only when they belong nowhere else, decided in the statement that deletes them (as with trials).
   for (const m of keepPeople ? [] : members ?? []) {
+    await rememberBlocks(m.user_id as string); // an Organisation Block outlives the account (spec 0114)
     const { data: authUser, error: e3 } = await db().rpc("delete_lone_person", { p_person: m.user_id });
     if (e3) throw new Error("A member of the Workspace could not be deleted.");
     if (typeof authUser === "string") await db().auth.admin.deleteUser(authUser);

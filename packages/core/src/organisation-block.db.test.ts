@@ -151,11 +151,13 @@ describe("blockPerson and unblockPerson", () => {
     const ben = await s.w.person("member");
     const me = { personId: s.owner, organisationId: s.organisation };
     await blockPerson(me, ben);
-    const { error } = await db().rpc("lift_organisation_block", { p_org: s.organisation, p_person: ben, p_people_limit: 0, p_guest_limit: null });
+    const { data: row } = await db().from("organisation_blocks").select("block_id").eq("person_id", ben).single().throwOnError();
+    const lift = (limit: number | null) => db().rpc("lift_organisation_block_entry", { p_org: s.organisation, p_block: row!.block_id, p_people_limit: limit, p_guest_limit: null });
+    const { error } = await lift(0);
     expect(error?.message).toMatch(/no_room_people/);
     expect(await personBlockedIn(ben, s.w.id)).toBe(true);
-    const { data } = await db().rpc("lift_organisation_block", { p_org: s.organisation, p_person: ben, p_people_limit: null, p_guest_limit: null });
-    expect(data).toBe(true);
+    const { data } = await lift(null);
+    expect(data).toEqual([ben]);
     expect(await personBlockedIn(ben, s.w.id)).toBe(false);
   });
 

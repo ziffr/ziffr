@@ -3,6 +3,7 @@
 // The Workspaces come first: by now the person is a member of none (each was deleted, or handed over and left). A person
 // nothing refers to is deleted entirely; otherwise their row stays as a Deleted person, with no sign-in, address or name.
 // The Audit Log keeps its entries as they are, until they expire.
+import { rememberBlocks } from "./organisation-block-memory";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
 import { serverAdminAddresses, type InstallationActor } from "./installation-admins";
@@ -106,6 +107,8 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   if (!who) return "deleted";
   const address = (who.email as string | null) ?? null;
   const mailbox = address ? mailboxKey(address) : null;
+  // While the address is still there: an Organisation Block must outlive the account (spec 0114).
+  await rememberBlocks(id);
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
   if (address) {

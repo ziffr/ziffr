@@ -123,29 +123,50 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   if (typeof personId !== "string" || !personId || personId.length > 64) throw new Refused("Pick a person.");
   // An Admin cannot be blocked, but the rule is kept here too: nobody lifts a block on themself.
   if (personId === admin.personId) throw new Refused("You cannot lift a block on yourself. Another Organisation Admin does that.");
-  const { data: row, error } = await db().from("organisation_blocks").select("*").eq("organisation_id", admin.organisationId).eq("person_id", personId).maybeSingle();
+  const { data: row, error } = await db().from("organisation_blocks").select("block_id, former_name").eq("organisation_id", admin.organisationId).eq("person_id", personId).maybeSingle();
   if (error) throw new Error("The block could not be read.");
-  if (!row) return; // not blocked: nothing to do
+  if (row) await liftBlock(admin, row.block_id as string, row.former_name !== null, personId);
+}
+
+/** Lifts a block kept from a deleted account, named by the block's own id within the Admin's Organisation. */
+export async function unblockDeletedAccount(actor: { personId: string; organisationId: string }, blockId: string): Promise<void> {
+  const admin = await organisationActor(actor, actor.organisationId);
+  await assertOrganisationAdminScreens(admin.organisationId);
+  if (typeof blockId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(blockId)) throw new Refused("Pick a block.");
+  const { data: rows, error } = await db().from("organisation_blocks").select("block_id").eq("organisation_id", admin.organisationId).eq("block_id", blockId).not("former_name", "is", null).limit(1);
+  if (error) throw new Error("The block could not be read.");
+  if (rows.length) await liftBlock(admin, blockId, true, null);
+}
+
+/** Lifts one block from every account that holds it, then tells them and writes the logs. `asked` is the person the Admin named. */
+async function liftBlock(admin: { personId: string; organisationId: string }, blockId: string, kept: boolean, asked: string | null): Promise<void> {
   const [peopleLimit, guestLimit] = await Promise.all([resolvePeopleAllowance(admin.organisationId), resolveGuestAllowance(admin.organisationId)]);
-  // One database step: it checks the room with the person counted again and deletes the row only if there is room (else it
+  // One database step: it checks the room with the people counted again and deletes the rows only if there is room (else it
   // raises and nothing changes), so the lift is never in place without room and never re-inserted afterwards.
-  const { data: lifted, error: del } = await db().rpc("lift_organisation_block", { p_org: admin.organisationId, p_person: personId, p_people_limit: peopleLimit, p_guest_limit: guestLimit });
-  if (del) {
-    const m = String(del.message ?? "");
+  const { data, error } = await db().rpc("lift_organisation_block_entry", { p_org: admin.organisationId, p_block: blockId, p_people_limit: peopleLimit, p_guest_limit: guestLimit });
+  if (error) {
+    const m = String(error.message ?? "");
     if (m.includes("no_room_people")) throw new Refused(`There is no room for another person (limit ${peopleLimit}). Make room first or raise the Plan.`);
     if (m.includes("no_room_guests")) throw new Refused(`There is no room for another Guest (limit ${guestLimit}). Make room first or raise the Plan.`);
     throw new Error("The block could not be lifted.");
   }
-  if (lifted !== true) return; // lifted at the same moment by another Admin: nothing more to write or tell
-  const places = await placesOf(admin.organisationId, personId);
-  const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
-  const they = { name: mailName(person.name), email: person.email };
-  for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id: personId, name: person.name } });
-  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person unblocked", actorId: admin.personId, subjectPersonId: personId, details: { workspaces: places.length } });
-  await tell(they.email, `Your access to ${org} is back`, `Your access to ${org}'s Workspaces is back.`);
-  for (const [ownerId] of await ownersToTell(places, personId)) {
-    const owner = await personFacts(ownerId);
-    await tell(owner.email, `${they.name} was unblocked in ${org}`, `${by.name} lifted the block on ${they.name} for ${org}'s Workspaces on ${new Date().toUTCString().slice(5, 16)}. Their access is back.`);
+  const holders = (data ?? []) as string[];
+  if (!holders.length) return; // lifted at the same moment by another Admin: nothing more to write or tell
+  const lifted = await Promise.all(holders.map(async (id) => ({ id, places: await placesOf(admin.organisationId, id) })));
+  // A block kept from a deleted account names nobody in the log unless they are in a Workspace: whoever holds it must not be shown to the Admins.
+  const inPlaces = lifted.filter((h) => h.places.length);
+  const subject = inPlaces.find((h) => h.id === asked) ?? inPlaces[0] ?? (kept ? null : lifted[0]);
+  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person unblocked", actorId: admin.personId, subjectPersonId: subject?.id ?? null, details: { workspaces: subject?.places.length ?? 0 } });
+  const [by, org] = await Promise.all([mailFacts(admin.personId), mailOrganisationName(admin.organisationId)]);
+  for (const { id, places } of lifted) {
+    const person = await personFacts(id);
+    const they = { name: mailName(person.name), email: person.email };
+    for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id, name: person.name } });
+    await tell(they.email, `Your access to ${org} is back`, `Your access to ${org}'s Workspaces is back.`);
+    for (const [ownerId] of await ownersToTell(places, id)) {
+      const owner = await personFacts(ownerId);
+      await tell(owner.email, `${they.name} was unblocked in ${org}`, `${by.name} lifted the block on ${they.name} for ${org}'s Workspaces on ${new Date().toUTCString().slice(5, 16)}. Their access is back.`);
+    }
   }
 }
 

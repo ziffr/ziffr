@@ -5,6 +5,7 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { rememberBlocks } from "./organisation-block-memory";
 import { mailName } from "./mail-links";
 import { forgetSlackAccountLinks } from "./slack-account-links";
 import { currentForecasts } from "./forecast-values";
@@ -262,6 +263,7 @@ async function deleteTrial(workspaceId: string): Promise<boolean> {
   // A member goes only when they belong nowhere else, decided in the same statement that deletes them; their sign-in
   // goes only once their person row is gone, so nobody is left without one, or with an address and no account.
   for (const m of members ?? []) {
+    await rememberBlocks(m.user_id as string); // an Organisation Block outlives the account (spec 0114)
     const { data: authUser, error: e3 } = await db().rpc("delete_lone_person", { p_person: m.user_id });
     if (e3) throw new Error("A member of the trial could not be deleted.");
     if (typeof authUser === "string") await db().auth.admin.deleteUser(authUser);

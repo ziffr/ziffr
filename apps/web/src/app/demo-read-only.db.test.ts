@@ -633,6 +633,7 @@ const CASES: Record<string, Case> = {
   "organisation/people/actions:stepDownAsOrganisationAdmin": { blocked: () => [] },
   "organisation/people/actions:blockOrganisationPerson": { blocked: () => ["person-id"] },
   "organisation/people/actions:unblockOrganisationPerson": { blocked: () => ["person-id"] },
+  "organisation/people/actions:unblockDeletedOrganisationAccount": { blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "organisation/billing/actions:offerBilling": { blocked: () => ["person-id"] },
   "organisation/billing/actions:withdrawBillingOffer": { blocked: () => [] },
   "organisation/billing/actions:acceptBillingOffer": { blocked: () => ["organisation-id"] },

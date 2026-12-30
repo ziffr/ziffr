@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { personFor, sessionUser, signedIn } from "./auth";
 
 const state = vi.hoisted(() => ({ linked: null as { personId: string; erased: boolean } | null }));
+const applyRememberedBlocks = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock("@ziffr/core/organisation-block-memory", () => ({ applyRememberedBlocks }));
 vi.mock("server-only", () => ({}));
 // A signed-in browser: its session cookie, which the sign-in service (below) confirms.
 vi.mock("next/headers", () => ({ cookies: async () => {
@@ -17,6 +19,7 @@ vi.mock("@ziffr/core/erase-person", () => ({ linkedPerson: async () => state.lin
 
 describe("a session of a Deleted person", () => {
   beforeEach(() => {
+    applyRememberedBlocks.mockClear();
     state.linked = { personId: "ben", erased: true };
     vi.stubGlobal("fetch", async () => Response.json({ id: "account-1" }));
   });
@@ -29,11 +32,13 @@ describe("a session of a Deleted person", () => {
 
   it("becomes no person", async () => {
     await expect(personFor({ id: "account-1" })).rejects.toThrow("deleted");
+    expect(applyRememberedBlocks).not.toHaveBeenCalled();
   });
 
   it("differs from a person who is not erased", async () => {
     state.linked = { personId: "ben", erased: false };
     expect(await sessionUser()).toMatchObject({ id: "account-1" });
     expect(await personFor({ id: "account-1" })).toBe("ben");
+    expect(applyRememberedBlocks).toHaveBeenCalled();
   });
 });

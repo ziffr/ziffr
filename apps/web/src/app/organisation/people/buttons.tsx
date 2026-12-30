@@ -6,7 +6,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { shown, unwrap } from "@/lib/action-error";
-import { blockOrganisationPerson, fileRemovalRequest, makeOrganisationAdmin, unblockOrganisationPerson, stepDownAsOrganisationAdmin } from "./actions";
+import { blockOrganisationPerson, fileRemovalRequest, makeOrganisationAdmin, unblockDeletedOrganisationAccount, unblockOrganisationPerson, stepDownAsOrganisationAdmin } from "./actions";
 
 // A button that carries a person's name wraps a long one: on a phone a single line runs off both sides.
 const NAMED = "h-auto min-h-11 w-full min-w-0 whitespace-normal break-words py-2 md:h-auto md:min-h-9 md:w-auto";
@@ -69,12 +69,12 @@ export function BlockButton({ personId, name }: { personId: string; name: string
 }
 
 /** Lifts the block. */
-export function UnblockButton({ personId, name }: { personId: string; name: string }) {
+export function UnblockButton({ personId, blockId, name }: { name: string } & ({ personId: string; blockId?: never } | { blockId: string; personId?: never })) {
   const [pending, start] = useTransition();
   return (
     <Button type="button" variant="outline" className="h-11 w-full md:h-9 md:w-auto" disabled={pending} aria-label={`Unblock ${name}`} onClick={() => start(async () => {
       try {
-        unwrap(await unblockOrganisationPerson(personId));
+        unwrap(await (blockId ? unblockDeletedOrganisationAccount(blockId) : unblockOrganisationPerson(personId!)));
         toast.success(`${name} is unblocked`);
       } catch (err) {
         toast.error("That did not work", { description: shown(err) });
