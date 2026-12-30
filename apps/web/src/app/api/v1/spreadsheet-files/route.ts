@@ -15,7 +15,8 @@ const FILES = 2;
 const FILE_BYTES = 20 * 1024 * 1024;
 // Two files and the little a multipart body wraps them in.
 const BODY_BYTES = FILES * FILE_BYTES + 64 * 1024;
-const SLOW_MS = 120_000;
+// A place is held while the body arrives, so a slow sender is cut off. 40 MB within a minute needs under 6 Mbit/s.
+const PACE = { total: 60_000, idle: 10_000, grace: 10_000, bytesPerSecond: 256 * 1024 };
 
 const tooLarge = () => json({ error: { code: "invalid_request", message: "too_large" } }, 413);
 const invalid = () => apiError("invalid_request", "Send `file` and `modified` as multipart/form-data, at most two of each.");
@@ -32,7 +33,7 @@ export const POST = async (req: Request): Promise<Response> => {
     release = admitted.release;
     const type = req.headers.get("content-type") ?? "";
     if (!/^multipart\/form-data\s*;/i.test(type)) return invalid();
-    const body = await readBytesLimited(req, BODY_BYTES, SLOW_MS);
+    const body = await readBytesLimited(req, BODY_BYTES, PACE);
     if (!body) return tooLarge();
     const form = await new Response(body as BodyInit, { headers: { "content-type": type } }).formData().catch(() => null);
     if (!form) return invalid();

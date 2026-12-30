@@ -47,3 +47,27 @@ describe("readLimited", () => {
     expect(state.pulled).toBeLessThan(10);
   });
 });
+
+describe("readBytesLimited with a pace", () => {
+  const sending = (bytes: number, every: number, chunks: number) => {
+    let sent = 0;
+    const body = new ReadableStream({
+      async pull(c) {
+        await new Promise((r) => setTimeout(r, every));
+        if (sent++ < chunks) c.enqueue(new Uint8Array(bytes));
+        else c.close();
+      },
+    });
+    return new Request("http://x/", { method: "POST", body, duplex: "half" } as RequestInit);
+  };
+
+  it("cuts off a sender that goes quiet, and one that trickles too slowly", async () => {
+    await expect(readBytesLimited(sending(10, 500, 2), 100, { total: 5000, idle: 40 })).rejects.toThrow(BodyTooSlow);
+    await expect(readBytesLimited(sending(1, 10, 80), 100, { total: 5000, idle: 1000, grace: 60, bytesPerSecond: 10_000 })).rejects.toThrow(BodyTooSlow);
+  });
+
+  it("lets a sender through that keeps the pace", async () => {
+    const all = await readBytesLimited(sending(1000, 10, 10), 20_000, { total: 5000, idle: 1000, grace: 60, bytesPerSecond: 10_000 });
+    expect(all?.byteLength).toBe(10_000);
+  });
+});

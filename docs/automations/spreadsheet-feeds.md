@@ -37,5 +37,5 @@ confirmed places and does not store or log the file. What it holds back is repor
 On a Metric that adds values up, a period that already has a figure, also one waiting for approval, is left as it is.
 
 If a file does not get to Ziffr, the run shows as failed and the files are sent again on the next run.
-Ziffr takes at most 30 calls an hour per key and 60 per person, one delivery at a time per person and per Workspace and two at a time for the whole server, and files of at most 20 MB. A reverse proxy in front of your own Ziffr
+Ziffr takes at most 30 calls an hour per key and 60 per person, one delivery at a time per person and per Workspace and two at a time for the whole server, and files of at most 20 MB. A delivery must arrive within a minute, at 256 KB a second or more and without a pause of 10 seconds, and one person's deliveries may keep the server busy for 6 minutes an hour. A reverse proxy in front of your own Ziffr
 must allow a request of about 40 MB.

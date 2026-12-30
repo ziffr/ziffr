@@ -1,6 +1,6 @@
 // Places for receiving a fetched file (GLOSSARY: Spreadsheet Source; spec 0147).
-import { describe, expect, it } from "vitest";
-import { takeUploadPlace, UPLOADS_AT_ONCE } from "./spreadsheet-upload-places";
+import { describe, expect, it, vi } from "vitest";
+import { HELD_MILLISECONDS_AN_HOUR, takeUploadPlace, UPLOADS_AT_ONCE } from "./spreadsheet-upload-places";
 
 const owner = (person: string, workspace = person) => ({ personId: person, workspaceId: workspace });
 
@@ -17,5 +17,17 @@ describe("takeUploadPlace", () => {
     expect(takeUploadPlace(owner("d"))).toBeNull();
     second();
     third();
+  });
+
+  it("turns a person away who has held places for long this hour, and not the others", () => {
+    vi.useFakeTimers();
+    const slow = takeUploadPlace(owner("slow"))!;
+    vi.advanceTimersByTime(HELD_MILLISECONDS_AN_HOUR);
+    slow();
+    expect(takeUploadPlace(owner("slow"))).toBeNull();
+    takeUploadPlace(owner("other"))!();
+    vi.advanceTimersByTime(60 * 60_000);
+    takeUploadPlace(owner("slow"))!();
+    vi.useRealTimers();
   });
 });
