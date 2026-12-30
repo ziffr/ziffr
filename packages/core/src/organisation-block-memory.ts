@@ -14,22 +14,26 @@ const FAILED = "Ziffr could not check this account. Try again in a moment.";
 const CONTEXT = "organisation-block-address-key";
 const CLEAR = "clear:";
 
+const readStored = () => db().from("organisation_block_key").select("stored").abortSignal(new AbortController().signal).maybeSingle();
+
+/** The stored key opened, and whether it still has to be sealed under the current secrets key; null when it does not open. */
+const openStored = (stored: string) =>
+  stored.startsWith(CLEAR) ? { plain: stored.slice(CLEAR.length), stale: secretsKey() !== null } : openSecretRotating(stored, CONTEXT);
+
 /** The hash key, made on first use. Sealing again under a new secrets key happens here; a key that does not open fails closed. */
 async function addressKey(): Promise<Buffer> {
-  const read = () => db().from("organisation_block_key").select("stored").abortSignal(new AbortController().signal).maybeSingle();
   const wrap = (hex: string) => (secretsKey() ? sealSecret(hex, CONTEXT) : CLEAR + hex);
-  let { data, error } = await read();
+  let { data, error } = await readStored();
   if (!error && !data) {
     // Two first uses at once: one insert wins and both read that one.
     await db().from("organisation_block_key").upsert({ id: 1, stored: wrap(randomBytes(32).toString("hex")) }, { onConflict: "id", ignoreDuplicates: true });
-    ({ data, error } = await read());
+    ({ data, error } = await readStored());
   }
   if (error || !data) throw new ServerFault(FAILED);
   const stored = data.stored as string;
-  const clear = stored.startsWith(CLEAR);
-  const opened = clear ? { plain: stored.slice(CLEAR.length), stale: secretsKey() !== null } : openSecretRotating(stored, CONTEXT);
+  const opened = openStored(stored);
   if (!opened) throw new ServerFault(FAILED);
-  // A failure leaves the old form, which still opens; the next use or the job tries again.
+  // A failure leaves the old form, which still opens: sign-in goes on with it, the key job reads it back and reports it.
   if (opened.stale) await db().from("organisation_block_key").update({ stored: wrap(opened.plain) }).eq("id", 1).eq("stored", stored);
   return Buffer.from(opened.plain, "hex");
 }
@@ -39,8 +43,8 @@ export type SignInIdentity = { provider: string; id?: string; identity_data?: { 
 
 /** What a later sign-in can prove again: the proven address, normalised as sign-in does it, and each provider's own id of the
  * account (the only thing to match for a provider that does not prove the address). The email link's id is the account itself. */
-async function matchHashes(address: string | null, identities: SignInIdentity[]): Promise<string[]> {
-  const values = address ? [address.trim().toLowerCase()] : [];
+async function matchHashes(addresses: (string | null)[], identities: SignInIdentity[]): Promise<string[]> {
+  const values = [...new Set(addresses.flatMap((a) => (a ? [a.trim().toLowerCase()] : [])))];
   for (const i of identities) {
     const subject = String(i.identity_data?.sub ?? i.id ?? "");
     if (i.provider !== "email" && subject) values.push(`identity:${i.provider}:${subject}`);
@@ -54,10 +58,13 @@ async function matchHashes(address: string | null, identities: SignInIdentity[])
 export async function rewrapOrganisationBlockKey(): Promise<void> {
   const { data, error } = await db().from("organisation_block_key").select("id").limit(1);
   if (error) throw new ServerFault(FAILED);
-  if (data.length) await addressKey();
+  if (!data.length) return;
+  await addressKey();
+  const { data: now, error: unread } = await readStored();
+  if (unread || !now || openStored(now.stored as string)?.stale !== false) throw new ServerFault("The key of the Organisation Blocks could not be sealed again.");
 }
 
-/** Before an account is deleted, by any path: stamps each of the person's Organisation Blocks with what matches their next
+/** Before an account is deleted, by any path: adds to each of the person's Organisation Blocks what matches their next
  * sign-in, and their name, so the Admins keep seeing it even when nothing can be matched. Throws when it cannot, so the deletion
  * does not go ahead (the database refuses it too). */
 export async function rememberBlocks(personId: string): Promise<void> {
@@ -69,20 +76,20 @@ export async function rememberBlocks(personId: string): Promise<void> {
   const found = who?.auth_user_id ? await db().auth.admin.getUserById(who.auth_user_id as string) : null;
   if (found?.error && found.error.status !== 404) throw new ServerFault(FAILED);
   const account = found?.data.user ?? null;
-  // An account whose address another profile already held keeps none on its own; the sign-in service still has it.
-  const address = (who?.email as string | null) ?? (account ? provenEmail(account) : null);
-  const { error: failed } = await db().rpc("remember_organisation_blocks", { p_person: personId, p_hashes: await matchHashes(address, account?.identities ?? []) });
+  // Both: the two can differ, and an account whose address another profile already held keeps none on its own.
+  const addresses = [(who?.email as string | null) ?? null, account ? provenEmail(account) : null];
+  const { error: failed } = await db().rpc("remember_organisation_blocks", { p_person: personId, p_hashes: await matchHashes(addresses, account?.identities ?? []) });
   if (failed) throw new ServerFault(FAILED);
 }
 
-/** For a signed-in account: takes over the blocks remembered for its proven address (never one merely claimed) or for one of its
+/** For a signed-in account: gives it the blocks remembered for its proven address (never one merely claimed) or for one of its
  * providers' ids. Throws when it cannot be read, so nothing goes ahead on an unread block. */
 export async function applyRememberedBlocks(personId: string, provenAddress: string | null, identities: SignInIdentity[] = []): Promise<void> {
   // Nothing remembered anywhere, the usual case: one read, and the key is not needed.
   const { data, error } = await db().from("organisation_blocks").select("organisation_id").not("match_hashes", "is", null).limit(1);
   if (error) throw new ServerFault(FAILED);
   if (!data.length) return;
-  const hashes = await matchHashes(provenAddress, identities);
+  const hashes = await matchHashes([provenAddress], identities);
   if (!hashes.length) return;
   const { error: failed } = await db().rpc("apply_remembered_organisation_blocks", { p_person: personId, p_hashes: hashes });
   if (failed) throw new ServerFault(FAILED);

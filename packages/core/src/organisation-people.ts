@@ -140,7 +140,9 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
     if (unread) throw new Error("The blocks could not be read.");
     for (const r of rows ?? []) living.add(r.id as string);
   }
-  const deletedBlocks = (kept ?? []).filter((b) => !byPerson.has(b.person_id as string) && (b.taken_over || !living.has(b.person_id as string)) && (!search || String(b.former_name).toLowerCase().includes(search)))
+  const listed = (kept ?? []).filter((b) => !byPerson.has(b.person_id as string) && (b.taken_over || !living.has(b.person_id as string)) && (!search || String(b.former_name).toLowerCase().includes(search)));
+  // One entry per block, however many accounts hold it.
+  const deletedBlocks = [...new Map(listed.map((b) => [b.block_id as string, b])).values()]
     .map((b) => ({ blockId: b.block_id as string, name: b.former_name as string, blockedAt: b.created_at as string, note: (b.note as string | null) ?? null }));
 
   const inviters = [...new Set((pending.data ?? []).map((i: Record<string, unknown>) => i.created_by as string | null).filter((x): x is string => !!x))];
