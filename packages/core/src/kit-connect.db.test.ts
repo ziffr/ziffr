@@ -74,7 +74,7 @@ describe("Connect n8n for a kit flow", () => {
     expect(file.active).toBe(false);
     expect(node("Settings").parameters.assignments.assignments.map((a: { value: string }) => a.value)).toEqual([SITE, metric.slug]);
     expect(node("Send to Ziffr").parameters.url).toBe(`${SITE}/api/v1/feed/observations`);
-    expect(node("Send to Ziffr").credentials).toEqual({ httpHeaderAuth: { id: null, name: r.credential.name } });
+    expect(node("Send to Ziffr").credentials).toEqual({ httpHeaderAuth: { id: null, name: `Not set up yet: ${r.credential.name}` } });
     expect(r.credential.host).toBe("ziffr.example.com");
     // The key is not in the file at all.
     expect(r.text).not.toContain(r.key.secret);
@@ -83,7 +83,7 @@ describe("Connect n8n for a kit flow", () => {
     expect(node("Hook").parameters.path).not.toContain("<");
     expect(node("Note")).toBeUndefined();
     expect(node("Start here").parameters.content).toContain("17");
-    expect(r.todo[0].text).toContain("this step and no other: Send to Ziffr.");
+    expect(r.todo[0].text).toContain("Use it in no other step.");
     expect(r.todo[0].text).toContain("never into a step");
     const logged = JSON.stringify((await db().from("audit_events").select("*").eq("workspace_id", owner.workspaceId)).data);
     expect(logged).not.toContain(r.key.secret);

@@ -96,6 +96,8 @@ function asLineName(name: string): string {
 }
 
 type Planning = {
+  /** Whether "People type them" was chosen for the numbers a system sends. */
+  typed: boolean;
   d: StartDeclarations; room: StartRoom; ctx: StartContext;
   people: Map<string, PlanPerson>;
   plan: StartPlan;
@@ -260,8 +262,9 @@ function plannedMetrics(p: Planning): PlannedOne[] {
     for (const m of p.d.metrics.filter((x) => x.per === line?.repeat)) {
       const name = withLine(m.name, line);
       if ([...name].length > METRIC_NAME_MAX) p.plan.problems.push(`“${name}” is longer than a Metric's name may be, ${METRIC_NAME_MAX} characters: shorten the line's name.`);
-      // A number set as a target is asked of nobody.
-      const submitters = !m.takesValues || m.comesFrom === "target" ? [] : m.submitters?.length ? holders(p, m.submitters, line) : p.plan.providers;
+      // A number set as a target is asked of nobody. A system's number was not in "Who provides these numbers?", so the
+      // people picked there never get it: with "People type them" it is the person setting up's.
+      const submitters = !m.takesValues || m.comesFrom === "target" ? [] : m.submitters?.length ? holders(p, m.submitters, line) : m.comesFrom === "system" ? (p.typed ? [ME] : []) : p.plan.providers;
       const pack = p.plan.workflows.some((w) => (line && w.line === line.name && p.d.workflows?.find((x) => x.key === w.key)?.per === line.repeat) || w.line === null);
       out.push({ key: m.key, name, line: line?.name ?? null, submitters, workflow: !submitters.length ? null : pack ? "pack" : "period", entry: m });
     }
@@ -333,7 +336,7 @@ const emptyPlan = (): StartPlan => ({ problems: [], people: [], contacts: [], fi
  * what is wrong. */
 export function planProviders(room: StartRoom, ctx: StartContext, choices: StartPerson[]): Pick<StartPlan, "problems" | "people" | "contacts" | "providers" | "invite"> {
   const plan = emptyPlan();
-  const p: Planning = { d: { name: "", metrics: [] }, room, ctx, people: new Map(), plan };
+  const p: Planning = { typed: false, d: { name: "", metrics: [] }, room, ctx, people: new Map(), plan };
   personOf(p, { who: "me" });
   plannedProviders(p, choices);
   if (!plan.providers.length && !plan.problems.length) plan.problems.push("Say who provides these numbers.");
@@ -343,7 +346,7 @@ export function planProviders(room: StartRoom, ctx: StartContext, choices: Start
 /** What the answers would make of this Pack here. */
 export function planStart(d: StartDeclarations, room: StartRoom, choices: StartChoices, ctx: StartContext): StartPlan {
   const plan = emptyPlan();
-  const p: Planning = { d, room, ctx, people: new Map(), plan };
+  const p: Planning = { d, room, ctx, people: new Map(), plan, typed: choices.source === "typed" };
   const steps = startSteps(d, room);
   const selection = startSelection(d);
   personOf(p, { who: "me" });

@@ -36,6 +36,7 @@ const inDays = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString(
 const address = (who = "p") => `${who}-${randomUUID().slice(0, 8)}@example.test`;
 const someone = (name: string, email = address()): StartPerson => ({ who: "new", name, email });
 const confirmed = { confirmed: { assistantTexts: true } };
+const waiting = async (by: Parameters<typeof packProviders>[0], id: number) => (await packProviders(by, id)).numbers.map((n) => n.id);
 const FORECAST = { included: "ziffr/sales-forecast" } as const;
 const forecast = (lead: StartPerson, ...sellers: StartPerson[]): StartChoices => ({ who: [{ position: "sales-lead", person: lead }], lines: sellers.map((person) => ({ repeat: "rep", person })), source: "typed", ...confirmed });
 /** No email leaves a test. */
@@ -218,7 +219,8 @@ describe("choosing who provides the numbers", () => {
     const [flow] = await flows(t.id);
     expect(view.numbers.every((n) => n.workflow === flow.name)).toBe(true);
 
-    const done = await setPackProviders(t.by, id, [{ who: "me" }, someone("Nia")]);
+    const listed = view.numbers.map((n) => n.id);
+    const done = await setPackProviders(t.by, id, [{ who: "me" }, someone("Nia")], listed);
     expect(done.asked.map((a) => a.you)).toEqual([true, false]);
     expect(done.asked.every((a) => a.from)).toBe(true);
     const metrics = await rows("metrics", t.id, "id, workflow_id, sources");
@@ -232,13 +234,15 @@ describe("choosing who provides the numbers", () => {
     expect(await count("memberships", t.id)).toBe(1);
     expect(await count("invitations", t.id)).toBe(0);
     expect(await sent(t.id)).toEqual(NOTHING);
-    await expect(setPackProviders(t.by, id, [{ who: "me" }])).rejects.toThrow(/provides each of these numbers already/);
+    // The same submit again names numbers that no longer wait.
+    await expect(setPackProviders(t.by, id, [{ who: "me" }], listed)).rejects.toThrow(/Reload this page/);
+    expect(await count("tokens", t.id)).toBe(view.numbers.length * 2);
   });
 
   it("puts numbers without a Pack Workflow into one for their period", async () => {
     const t = await space();
     const result = await setUp(t.by, { included: "ziffr/workspace-usage" }, { providers: [], source: "system", ...confirmed });
-    await setPackProviders(t.by, result.pack.installId, [{ who: "me" }]);
+    await setPackProviders(t.by, result.pack.installId, [{ who: "me" }], await waiting(t.by, result.pack.installId));
     expect((await flows(t.id)).map((f) => f.name)).toEqual(["Ask every day"]);
     expect((await rows("metrics", t.id, "workflow_id, formula")).filter((m) => !m.formula && m.workflow_id === null)).toEqual([]);
     expect(await sent(t.id)).toEqual(NOTHING);
@@ -249,17 +253,20 @@ describe("choosing who provides the numbers", () => {
     const result = await setUp(t.by, { included: "ziffr/finance" }, { providers: [], ...confirmed });
     const admin = t.actor(await t.person("admin"), "admin");
     expect((await packProviders(admin, result.pack.installId)).numbers).toEqual([]);
-    await expect(setPackProviders(admin, result.pack.installId, [{ who: "me" }])).rejects.toThrow(/already/);
-    await expect(setPackProviders(t.by, result.pack.installId, [{ who: "here", id: u.owner }])).rejects.toThrow(/Pick someone who is in this Workspace/);
-    await expect(setPackProviders(t.by, result.pack.installId, Array.from({ length: 9 }, () => ({ who: "me" })))).rejects.toThrow(/Say who provides/);
-    await expect(setPackProviders(t.by, result.pack.installId, [])).rejects.toThrow(/Say who provides/);
+    const listed = await waiting(t.by, result.pack.installId);
+    await expect(setPackProviders(admin, result.pack.installId, [{ who: "me" }], listed)).rejects.toThrow(/Reload this page/);
+    for (const wrong of [undefined, [], ["1"], [1.5], [...listed, 999_999_999], Array.from({ length: 1001 }, () => listed[0])])
+      await expect(setPackProviders(t.by, result.pack.installId, [{ who: "me" }], wrong)).rejects.toThrow(/Reload this page/);
+    await expect(setPackProviders(t.by, result.pack.installId, [{ who: "here", id: u.owner }], listed)).rejects.toThrow(/Pick someone who is in this Workspace/);
+    await expect(setPackProviders(t.by, result.pack.installId, Array.from({ length: 9 }, () => ({ who: "me" })), listed)).rejects.toThrow(/Say who provides/);
+    await expect(setPackProviders(t.by, result.pack.installId, [], listed)).rejects.toThrow(/Say who provides/);
     expect(await count("tokens", t.id)).toBe(0);
   });
 
   it("adds nobody to a Practice Workspace, and invites nobody there", async () => {
     const t = await space({ practice: true });
     const result = await setUp(t.by, { included: "ziffr/finance" }, { providers: [], ...confirmed });
-    await expect(setPackProviders(t.by, result.pack.installId, [someone("Nia")])).rejects.toThrow(/takes no new people/);
+    await expect(setPackProviders(t.by, result.pack.installId, [someone("Nia")], await waiting(t.by, result.pack.installId))).rejects.toThrow(/takes no new people/);
     expect(await count("contacts", t.id)).toBe(0);
     const view = await packInvite(t.by, result.pack.installId);
     expect(view.people).toEqual([]);
@@ -332,7 +339,7 @@ describe("the asked numbers for a new period", () => {
       await expect(packInvite(by, id)).rejects.toThrow();
       await expect(invitePackPeople(by, id, ["x"])).rejects.toThrow();
       await expect(sendFirstPackNumber(by, id, 1, "1")).rejects.toThrow();
-      await expect(setPackProviders(by, id, [{ who: "me" }])).rejects.toThrow();
+      await expect(setPackProviders(by, id, [{ who: "me" }], [1])).rejects.toThrow();
       await expect(setPackNumbers(by, id, { span: "this", numbers: [] })).rejects.toThrow();
       await expect(packHolders(by, id)).rejects.toThrow();
       await expect(changePackHolder(by, id, { position: "sales-lead", line: null, person: member })).rejects.toThrow();

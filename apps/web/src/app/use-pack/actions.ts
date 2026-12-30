@@ -103,8 +103,8 @@ export async function invitePeople(installId: number, personIds: string[]) {
 }
 
 /** Chooses who provides the numbers nobody provides. */
-export async function choosePackProviders(installId: number, providers: StartPerson[]) {
-  return changed((actor) => setPackProviders(actor, installId, providers));
+export async function choosePackProviders(installId: number, providers: StartPerson[], listed: number[]) {
+  return changed((actor) => setPackProviders(actor, installId, providers, listed));
 }
 
 /** Writes the asked numbers as the targets of a period. */

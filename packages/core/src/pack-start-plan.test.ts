@@ -133,6 +133,16 @@ describe("providers, Workflows, Shares and numbers", () => {
     expect(plan(choices).notes).not.toContain("Nobody approves the daily numbers.");
   });
 
+  it("never gives a system's number to the people picked for the others", () => {
+    const mixed: StartDeclarations = { name: "Mixed", metrics: [{ key: "h", name: "Headcount", period: "month", takesValues: true, comesFrom: "person" }, { key: "s", name: "Salary cost", period: "month", takesValues: true, comesFrom: "system" }] };
+    const submitters = (choices: StartChoices) => plan(choices, ROOM, mixed).metrics.map((m) => m.submitters);
+    const providers: StartPerson[] = [{ who: "here", id: "mia" }];
+    expect(submitters({ providers, source: "typed" })).toEqual([["mia"], ["me"]]);
+    expect(submitters({ providers, source: "system" })).toEqual([["mia"], []]);
+    expect(submitters({ providers })).toEqual([["mia"], []]);
+    expect(submitters({ providers: [], source: "typed" })).toEqual([[], ["me"]]);
+  });
+
   it("asks nobody for now", () => {
     const p = plan({ providers: [] }, ROOM, PLAIN);
     expect(p.asked).toEqual([]);
