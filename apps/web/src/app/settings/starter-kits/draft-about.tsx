@@ -114,7 +114,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
   const preview = (
     <>
       <SeenPart title="Its card in the list">
-        <CardCover logo={null} />
+        <CardCover logo={null} without="Your picture goes here" />
         <Spot n={1} on={at === "name"}><CardTitle name={name} /></Spot>
         <Spot n={3} on={at === "author"}><p className="text-xs text-muted-foreground"><PublisherName listing={{ author }} kit={{ author: "community" }} /></p></Spot>
         <Spot n={2} on={at === "summary"}>
@@ -122,7 +122,7 @@ export function DraftAbout({ about }: { about: PackDraftAbout }) {
           {about.setUpLine && <p className="text-xs text-muted-foreground italic">Your sentence from step 3 shows here instead.</p>}
         </Spot>
         <Spot n={5} on={at === "tags"}>{tags.length ? <KitTags tags={tags} /> : <p className="text-xs text-muted-foreground">No tags</p>}</Spot>
-        <p className="text-xs text-muted-foreground">A screenshot and a square Icon are added on the Marketplace after publishing.</p>
+        <p className="text-xs text-muted-foreground">You add the picture on the Marketplace, after you publish.</p>
       </SeenPart>
       <SeenPart title="When they open it">
         <Spot n={1} on={at === "name"}><p className="font-semibold">{name}</p></Spot>

@@ -137,12 +137,12 @@ export function NoShot({ logo, className }: { logo: React.ReactNode; className?:
 }
 
 /** What a card shows at its top: the screenshot, else the box in its place. */
-export function CardCover({ shot, logo }: { shot?: string; logo: React.ReactNode }) {
+export function CardCover({ shot, logo, without = "No screenshot" }: { shot?: string; logo: React.ReactNode; /** What the box says where there is no screenshot. */ without?: string }) {
   return (
     <ListedPicture path={shot} alt="" className={cn(KIT_COVER, "object-cover object-left-top")} fallback={
       <div className="relative">
         <NoShot logo={logo} className={KIT_COVER} />
-        <p className="absolute inset-x-0 bottom-2 text-center text-xs text-muted-foreground">No screenshot</p>
+        <p className="absolute inset-x-0 bottom-2 text-center text-xs text-muted-foreground">{without}</p>
       </div>
     } />
   );
