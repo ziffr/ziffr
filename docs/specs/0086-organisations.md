@@ -18,8 +18,9 @@ Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 a
 - **Option A: the Organisation holds the plan.** One subscription per Organisation; Feature Access and the Metric pool are the
   Organisation's. A Workspace's own limit becomes an allocation from the pool.
 - **No cap on the number of people** (Ziffr prices by Metrics; every Size has any number of members).
-- **A Workspace is never moved between Organisations.** Its link to the Organisation is fixed. (Moving the whole Organisation's owner
-  is a different thing: Transfer ownership exists.)
+- **A Workspace changes Organisation only by a Workspace Transfer** (spec 0114), offered by its Owner and accepted by an Organisation
+  Admin of the other one. Otherwise its link to the Organisation is fixed. (Moving the whole Organisation's owner is a different
+  thing: Transfer ownership exists.)
 - **Cross-Workspace sharing and dashboards spanning Workspaces: now spec 0088 (Offered Metrics), asked for 2026-12-03 (one business, several Workspaces, one source of truth per number). It needs this spec first: "the same Organisation" is its boundary. Not built here.** Visibility across companies already exists:
   an Owner or Admin invites anyone by email into the Workspace with a role (Guest sees only what is shared and never sees other people).
   The Organisation changes none of it.

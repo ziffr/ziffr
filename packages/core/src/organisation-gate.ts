@@ -9,11 +9,17 @@ import { organisationFeatureAccess } from "./feature-access";
 import { installationIsHosted } from "./organisations";
 import { settingsInEffectFresh } from "./settings-in-effect";
 
-/** Whether the Organisation Admin screens exist for the Organisation: hosted, switched on, and the Organisation holds the feature. */
-export async function organisationAdminScreensOn(organisationId: string): Promise<boolean> {
+/** Whether this Installation has the Organisation screens at all: hosted and switched on. A Workspace Transfer is offered under this
+ * alone, because the person who tried Ziffr on their own has an Organisation that never got the feature; accepting needs the full gate. */
+export async function organisationScreensSwitchedOn(): Promise<boolean> {
   if (!(await installationIsHosted())) return false;
   const settings = await settingsInEffectFresh();
-  if (String(settings.ZIFFR_ORGANISATION_ADMIN ?? "").trim().toLowerCase() !== "true") return false;
+  return String(settings.ZIFFR_ORGANISATION_ADMIN ?? "").trim().toLowerCase() === "true";
+}
+
+/** Whether the Organisation Admin screens exist for the Organisation: hosted, switched on, and the Organisation holds the feature. */
+export async function organisationAdminScreensOn(organisationId: string): Promise<boolean> {
+  if (!(await organisationScreensSwitchedOn())) return false;
   const access = await organisationFeatureAccess(organisationId, "organisation_admin");
   return access?.value === true;
 }

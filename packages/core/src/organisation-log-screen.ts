@@ -133,7 +133,8 @@ export async function organisationLog(actor: { personId: string; organisationId:
     const s = nameOf(r.subject_person_id);
     const d = r.details ?? {};
     const words: OrganisationLogWords = {
-      kind: r.kind, actor: a.name, subject: s.name, workspace: r.workspace_id ? (names.get(r.workspace_id) ?? null) : null,
+      kind: r.kind, actor: a.name, subject: s.name, // A Workspace Transfer's line says the name as it was: the Workspace may be gone to another Organisation, whose names are not read here.
+      workspace: r.kind.startsWith("Workspace move") ? (text(d.workspaceName) ?? null) : r.workspace_id ? (names.get(r.workspace_id) ?? null) : null,
       workspaces: count(d.workspaces), addresses: count(d.addresses), invited: count(d.invited), failed: count(d.failed),
       role: typeof d.role === "string" && ROLES.has(d.role) ? d.role : undefined, note: d.note === true ? true : undefined,
       removed: typeof d.removed === "boolean" ? d.removed : undefined,

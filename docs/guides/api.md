@@ -644,6 +644,7 @@ The database and the core refuse some changes with a code of their own (ZFnnn), 
 | --- | --- |
 | `ZF001` | slack match by address stopped |
 | `ZF0O1` | A Workspace never moves to another Organisation. |
+| `ZF0O2` | blocked; gone; guest_allowance; metric_pool; not_movable; owner_gone; paid_plan; people_allowance; retry; slack_shared; slack_taken; whatsapp_shared; whatsapp_taken; workspace_allowance |
 | `ZF3A1` | Too many open Feed Proposals. |
 | `ZF3A2` | Too many Feed Proposals today. |
 | `ZF403` | A Snapshot keeps its period and who took it.; A Snapshot's numbers never change.; A deleted Snapshot stays deleted.; The Audit Log is add-only.; The Installation's audit is add-only. |

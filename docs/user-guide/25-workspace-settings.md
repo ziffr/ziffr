@@ -1,5 +1,5 @@
 <!-- part: Run your Workspace -->
-<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/try/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts -->
+<!-- screens: apps/web/src/app/settings/workspace/**, apps/web/src/app/settings/plan/**, apps/web/src/app/settings/size/**, apps/web/src/app/organisation/plan/**, apps/web/src/app/organisation/billing/**, apps/web/src/app/organisation/people/**, apps/web/src/app/organisation/log/**, apps/web/src/app/organisation/requests/**, apps/web/src/app/organisation/moves/**, apps/web/src/app/settings/organisation-requests/**, apps/web/src/app/paused/**, apps/web/src/app/settings/export/**, apps/web/src/app/settings/page.tsx, apps/web/src/components/app-shell.tsx, apps/web/src/app/try/**, apps/web/src/app/welcome/**, apps/web/src/app/invite/**, apps/web/src/components/settings-nav.tsx, apps/web/src/lib/settings-links.ts -->
 <!-- covers: packages/core/src/workspace-*.ts, packages/core/src/invitations.ts; terms: Workspace -->
 # Workspace settings
 
@@ -274,6 +274,17 @@ On a person's row:
 **Billing** (**Billing Owner**) shows who pays for the Organisation. The Billing Owner clicks **Change**, picks a colleague and **Ask to take over**; nothing changes until they say yes, and **Withdraw** takes it back. The person asked sees "<name> asks you to take over billing for <Organisation>" on Home with **Accept** and **Decline**. Other Admins see who it is; everyone else gets "page not found".
 
 **Organisation Requests** (under **Settings**, for Owners and Admins of a Workspace) holds what Admins asked. **Say yes** sends ordinary invitations from you (your limits apply); **Say no** sends nothing and drops the addresses. A removal request (Owners only) shows the counts, asks who takes over, and offers **Remove** and **Not now**. Owners (not Admins) also have the switch **Organisation Admins may add people here without asking**, off by default. When on, Member and Guest requests are carried out at once as your invitations, and you are told each time. The people added can read everything in the Workspace, and an Admin could add a second address of their own, so switch it on only if you trust every Admin. Owner and Admin requests still wait.
+
+### Move to another Organisation
+
+The signed-in Owner of a Workspace sees this card where Organisation screens are switched on. Use it when your company takes over a Workspace you started on your own.
+
+1. Type the email address of an Organisation Admin of the other Organisation and choose **Offer the Workspace**. Ziffr never says whether the address belongs to an Admin.
+2. Only that person can answer. They open **Workspace moves** (from the Organisation card in Workspace settings) and chooses **Accept** or **Decline** within 30 days. Until then you can **Withdraw the offer**.
+
+Everything in the Workspace stays: Metrics, values, people, roles, Feeds, Connections, keys, plan and billing. The new Organisation's blocks, removals and allowances apply from then on, and Offers to and from the Workspace end. Its Admins see the name, the people with their roles and counts, never your numbers. To move back, do the same two steps the other way round. You get an email about each step. The other Owners and the Admins of the Organisation it is in also hear of the offer, and those Admins of the move. An offer that nobody answers ends by itself.
+
+A demo, Nordwind or Showcase Workspace cannot be moved. Nor can a Workspace that is the only one holding its Organisation's running Plan: cancel the Plan first, or keep another Workspace there.
 
 ### Encryption
 

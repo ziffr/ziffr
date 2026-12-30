@@ -231,12 +231,13 @@ export async function listOwnOrganisationRequests(actor: { personId: string; org
   const admin = await organisationActor(actor, actor.organisationId);
   await assertOrganisationAdminScreens(admin.organisationId);
   const { data, error } = await db().from("organisation_request_workspaces")
-    .select("id, state, created_at, workspaces!inner(name), organisation_requests!inner(kind, role, address_count, organisation_id, requested_by, subject_person_id, remove_now)")
+    .select("id, state, created_at, workspaces!inner(name, organisation_id), organisation_requests!inner(kind, role, address_count, organisation_id, requested_by, subject_person_id, remove_now)")
     .eq("organisation_requests.organisation_id", admin.organisationId).eq("organisation_requests.requested_by", admin.personId).order("id", { ascending: false }).limit(100);
   if (error) throw new Error("The requests could not be read.");
   const requests = (data ?? []).map((r) => {
-    const x = r as unknown as { id: number; state: string; created_at: string; workspaces: { name: string }; organisation_requests: { kind: string; role: string | null; address_count: number; subject_person_id: string | null; remove_now: boolean } };
-    return { id: x.id, kind: x.organisation_requests.kind, workspaceName: x.workspaces.name, role: x.organisation_requests.role, addresses: x.organisation_requests.address_count, state: x.state, filedAt: x.created_at, subjectName: x.organisation_requests.subject_person_id, removeNow: x.organisation_requests.remove_now };
+    const x = r as unknown as { id: number; state: string; created_at: string; workspaces: { name: string; organisation_id: string }; organisation_requests: { kind: string; role: string | null; address_count: number; subject_person_id: string | null; remove_now: boolean } };
+    return { id: x.id, kind: x.organisation_requests.kind, // A Workspace that moved away keeps its line, but its name is no longer this Organisation's to see.
+      workspaceName: x.workspaces.organisation_id === admin.organisationId ? x.workspaces.name : "a Workspace that has left", role: x.organisation_requests.role, addresses: x.organisation_requests.address_count, state: x.state, filedAt: x.created_at, subjectName: x.organisation_requests.subject_person_id, removeNow: x.organisation_requests.remove_now };
   });
   const subjects = [...new Set(requests.map((r) => r.subjectName).filter((x): x is string => !!x))];
   if (subjects.length) {

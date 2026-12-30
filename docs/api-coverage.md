@@ -694,6 +694,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `approveOrganisationRequest` (organisation-requests.ts): an Owner or Admin of a Workspace answers an Organisation Request at the screen; the invitations it makes are the ordinary ones (spec 0114)
 - `approveRemovalRequest` (organisation-removal.ts): an Owner answers a request to remove a person at the screen, with the successor chosen; the removal is the ordinary one (spec 0114)
 - `declineOrganisationRequest` (organisation-requests.ts): the same, saying no; nothing is sent (spec 0114)
+- `workspaceTransferView` (workspace-transfer.ts): the waiting offer on Workspace settings, for the signed-in Owner only (spec 0114)
+- `offerWorkspaceTransfer` (workspace-transfer.ts): giving a Workspace to another Organisation is for a signed-in Owner at the screen, never a key or assistant (spec 0114)
+- `withdrawWorkspaceTransfer` (workspace-transfer.ts): the same, taking the offer back (spec 0114)
 - `openOrganisationRequests` (organisation-requests.ts): the inbox of the Organisation Requests page, for Owners and Admins of the Workspace only (spec 0114)
 - `liftMailBlock` (ses-feedback.ts): an Installation Admin lifting a Mail Block on the Installation settings page; it belongs to no Workspace, so no Access Key has a say in it
 

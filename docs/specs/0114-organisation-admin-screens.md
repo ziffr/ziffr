@@ -209,6 +209,16 @@ A new Route Tier entry per page (`apps/web/src/lib/route-tiers.ts`): the Organis
 
 Three new tables, all **service role only** (row security on, privileges revoked, like `organisation_admins`): `organisation_blocks` (Organisation, person, by, at, optional short note), `organisation_requests` with `organisation_request_workspaces` (the per-Workspace state), one table for the add and the removal kind, and `organisation_log`, and (ticket 7) the one add-without-asking switch as a column of the Workspace's settings, closed to the demo like the rest. Spec 0051's guard needs every table classified: all are **closed** to the demo (`demo_closed_tables`), and the demo Workspace belongs to the implicit Organisation, which has no Organisation screens, so a visitor cannot reach them. The operations refuse a Showcase's made-up people (`assertNotMadeUp`, as the existing Organisation functions do) and the demo. Each migration is add-only and, if it touches demo rows, sets `ziffr.demo_seed`.
 
+## Workspace Transfer (ticket #3969)
+
+A person who tried Ziffr on their own can bring the Workspace into their company's Organisation.
+
+- **Offer.** The Workspace's Owner, signed in (never a key or assistant), names an e-mail address of an Organisation Admin in Workspace settings. The answer is the same for every address. One offer waits per Workspace, for 30 days, at most 5 a day per Workspace and per person (one address gets at most 3 offer mails a day); the Owner can withdraw it. The other Owners and the old Organisation's Admins are mailed about the offer. It also ends when the Owner stops being an Owner or is blocked.
+- **Answer.** Only the person whose address was named, as an Organisation Admin, sees it under Organisation > Workspace moves: name, people and roles, number of Metrics. They accept or decline. Both sides are mailed, and after a move the old Organisation's Admins too; both Organisation Logs and the Workspace's Audit Log record offer, withdrawal, decline and move.
+- **What moves.** The Workspace with everything in it, and its own chat connections. Plan, trial and Billing Owner stay as they are. Offers to and from it end, waiting Organisation Requests for it are withdrawn and "add without asking" is switched off. The old Organisation stays, even with no Workspace. Moving back is the same two steps.
+- **Refused** when the new Organisation's Workspace, People, Guest or Metric allowance would be broken, the Owner or a member is blocked there or in the old Organisation (without saying which side), a chat connection is shared with other Workspaces or already there, or for demo, Nordwind and Showcase Workspaces, or while the Workspace is the only one holding its Organisation's running plan. In a paying Organisation, Trial Workspaces count as ordinary ones in that check. The database moves it in one function; nothing else may change the link.
+- **Screens.** Offering needs only the installation's Organisation screens switched on, since a person's own Organisation does not have the feature; answering needs the whole gate of the accepting Organisation. The Admin reaches the page from a Workspace of that Organisation.
+
 ## Not included
 
 - Domains, claiming a domain, joining by domain, anything about two companies both called ACME. **Deliberately not solved here.**

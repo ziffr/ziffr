@@ -15,6 +15,11 @@ export function wordOrganisationLogLine(l: OrganisationLogWords): string {
   const who = l.actor ?? "Someone";
   const whom = l.subject ?? "someone";
   switch (l.kind) {
+    case "Workspace move offered": return `${who} offered to move ${l.workspace ?? "a Workspace"} to another Organisation.`;
+    case "Workspace move withdrawn": return `${who} withdrew the offer to move ${l.workspace ?? "a Workspace"}.`;
+    case "Workspace move declined": return `${who} declined the move of ${l.workspace ?? "a Workspace"}.`;
+    case "Workspace moved out": return `${who} accepted ${l.workspace ?? "a Workspace"} into another Organisation, on ${whom}'s offer. It is no longer part of this one.`;
+    case "Workspace moved in": return `${who} accepted ${l.workspace ?? "a Workspace"} into this Organisation, on ${whom}'s offer.`;
     case "Admin added": return `${who} made ${whom} an Organisation Admin.`;
     case "Admin left": return `${whom} stepped down as an Organisation Admin.`;
     case "Person blocked": return `${who} blocked ${whom}${l.workspaces !== undefined ? ` in ${plural(l.workspaces, "Workspace", "Workspaces")}` : ""}${l.note ? ", with a note" : ""}.`;

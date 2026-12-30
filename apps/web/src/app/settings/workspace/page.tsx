@@ -32,6 +32,8 @@ import { AssistantsActForm } from "./assistants-act";
 import { AFTER_A_YES_OFFERED } from "@ziffr/core/after-a-yes-switch";
 import { AskZiffr } from "./ask-ziffr-section";
 import { OrganisationNameForm } from "./organisation-name";
+import { WorkspaceTransferForm } from "./transfer";
+import { workspaceTransferView } from "@ziffr/core/workspace-transfer";
 import { organisationToRename } from "@ziffr/core/organisations";
 import { organisationAdminScreensOn } from "@ziffr/core/organisation-gate";
 import { AcceptsOffersForm } from "./accepts-offers";
@@ -89,6 +91,8 @@ export default async function WorkspaceSettingsPage() {
   const showViews = actor.role === "owner" && !demo && (await showAnonymousControls(actor, viewList.length > 0));
   // The Organisation card is for its Organisation Admins on a hosted Installation; null hides it.
   const organisation = demo ? null : await organisationToRename(actor);
+  // Offering the Workspace to another Organisation: null for anyone who may not (not the signed-in Owner, screens off, demo).
+  const transfer = demo ? null : await workspaceTransferView(actor);
   const countryName =(c: string | null) => c && (new Intl.DisplayNames(["en"], { type: "region" }).of(c) ?? c);
   // The demo is shared by every visitor, so nobody changes it; the core refuses it too.
   const canEdit = !demo && (actor.role === "owner" || actor.role === "admin");
@@ -127,6 +131,7 @@ export default async function WorkspaceSettingsPage() {
         {(actor.role === "owner" || actor.role === "admin") && !demo && <WorkspaceRetention retention={retention} canSet={actor.role === "owner"} />}
         {limits && <LimitsForm title="Limits" intro="What the people of this Workspace may do in a day or at most, within what this Installation allows. Lowering a limit never deletes or stops what exists: only what is new waits. Empty uses what the Installation allows." limits={limits} canEdit save={setWorkspaceSettableLimit} />}
         {announcements && <WorkspaceAnnouncements rows={announcements} />}
+        {transfer && <WorkspaceTransferForm waiting={transfer.waiting} />}
         {!demo && (actor.role === "owner" || actor.role === "admin") && <DeleteWorkspace name={name} heldByPlan={heldByPlan} planPaidUntil={losesUntil ? new Date(losesUntil).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : null} isOwner={actor.role === "owner"} day={waiting ? new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : null} />}
         {/* Owners only, in these words (spec 0028): no key, version or progress. */}
         {encrypted && <p className="text-sm text-muted-foreground">Encrypted with a key of its own. Deleting this Workspace destroys it.</p>}
