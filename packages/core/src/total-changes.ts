@@ -29,6 +29,8 @@ export type TotalInput = {
   numberStyle?: NumberStyle;
   name: string;
   description?: string;
+  /** Made hidden from lists (spec 0119), as a Starter Kit entry may say. */
+  hidden?: boolean;
   calculationNote?: string | null;
   /** Its Other Names (GLOSSARY: Other Name). */
   otherNames?: string[];
@@ -105,7 +107,7 @@ export async function createTotal(actor: Actor, input: TotalInput, effects: Metr
   const name = String(input.name ?? "").trim().slice(0, 120);
   // Made with Aggregation none, so no default Retention condenses a Metric that holds no values; the parts' follows.
   const made = await createMetric(actor, {
-    name, description: input.description, calculationNote: input.calculationNote, otherNames: input.otherNames, unit: first.unit, unitPosition: first.unit_position, format: first.format, decimals: input.decimals ?? Math.max(...parts.map((p) => p.decimals)), fromCatalogId: input.fromCatalogId,
+    name, description: input.description, hidden: input.hidden === true, calculationNote: input.calculationNote, otherNames: input.otherNames, unit: first.unit, unitPosition: first.unit_position, format: first.format, decimals: input.decimals ?? Math.max(...parts.map((p) => p.decimals)), fromCatalogId: input.fromCatalogId,
     period: first.period, polarity: (input.polarity ?? first.polarity) as Polarity, aggregation: "none", attainmentMethod: first.attainment_method, sources: [],
     ...(targets === "own" ? { targetMin: input.targetMin, targetMax: input.targetMax } : {}),
   }, effects, origin);

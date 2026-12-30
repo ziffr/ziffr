@@ -379,7 +379,7 @@ The category chips are buttons: the one that is pressed is filled. Each card sho
 
 ### The form
 
-The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list. Under **In lists**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)).
+The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list. Under **In lists**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)). It is ticked already when the Metric Catalog entry you picked comes from a Starter Kit that hides it.
 
 **What do you want to follow?**
 
@@ -493,6 +493,8 @@ The choices for **How a period's value is made**:
 | **Last: every value is kept, the newest shows** | It is stored as one more value for the period. The period's figure, on every chart, comparison and Widget, is the **newest** one; the older ones are not averaged or added in. They stay in the record: **Download values** has a row for each, and so does a Widget's History panel. | When you want a full record of every report, and the newest one is the answer: for example, a status that is reported several times in a month. If you want the pieces to count together, use **Sum**. |
 
 A Rating offers only **First** and **Last: the newer value replaces the older**, one check-in per period.
+
+**After a Correction, Average, Min and Max start from the corrected figure.** A [Correction](11-adding-values.md#locks-and-corrections-on-a-metric) replaces the period's figure, and from then on that figure counts as one value, not as all the values it was made from. Example with **Average**: a period gets 10 and 20, so it shows 15. A Correction sets it to 18. A later value of 30 gives 24, the average of 18 and 30, not 22, the average that would count 18 twice. **Min** and **Max** work the same way: the values from before the Correction no longer count.
 
 You can change the choice later. Every figure already recorded stays as it is, locked and approved ones too. From the next value on the new way applies, and in a period that already has a figure, that figure counts as one value.
 

@@ -1,6 +1,6 @@
 # 0119: Hide a Metric from lists, keep it for calculations
 
-**Status:** in progress (tickets 1 to 4 built, 2026-12-16; the Starter Kit part of ticket 4 waits, see decision 6). The owner's answers to the five questions are recorded at the end.
+**Status:** done (tickets 1 to 4 built, 2026-12-16; the Starter Kit part, ticket #3220, built 2026-12-30: file format `ziffr.metric/6`, see decision 7). The owner's answers to the five questions are recorded at the end.
 
 ## Why
 
@@ -53,4 +53,4 @@ Words: the glossary says _Avoid_ "hidden metric" for an Archived Metric. That st
 4. **The Metric Owner still sees it** in the list, under "Hidden".
 5. **Submitters:** a person asked for a hidden Metric's value is asked as for any Metric, and it updates as normal.
 6. **Programs read, never set:** the API and MCP show `hidden` on a Metric and list hidden ones with `include_hidden`, but there is no `hidden` field on create or update, and `setMetricHidden` refuses a key. This replaces the earlier plan of a write field. `include_hidden` returns only what the key's person may see anyway: hidden is a display setting, never a permission.
-7. **Starter Kit:** carrying the switch in a Starter Kit needs a new column on the Kit's Metrics, a change to the install functions and a new Metric file format, so it is a ticket of its own. The Workspace Export carries it.
+7. **Starter Kit:** carrying the switch in a Starter Kit needs a new column on the Kit's Metrics, a change to the install functions and a new Metric file format, so it is a ticket of its own. The Workspace Export carries it. Built as that ticket: a hidden entry is on no Dashboard, Widget or Deck Template, is shared with nobody and is not offered, which keeps rule 5 true from the start.

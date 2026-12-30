@@ -86,7 +86,7 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
-  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2, ziffr.metric/3 or ziffr.metric/5", bytes: METRIC_FILE_LIMITS.bytes,
+  metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2, ziffr.metric/3, ziffr.metric/5 or ziffr.metric/6", bytes: METRIC_FILE_LIMITS.bytes,
     // A Rating (spec 0122) is not part of a Pack: the catalog holds no kind or Scale, so it would arrive as a Number.
     check: (v: unknown, l: Map<string, number>): FormatCheck<MetricFile> => {
       const r = checkMetricFileValue(v, l);
@@ -606,6 +606,18 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
   (p.contents.dashboards ?? []).forEach((d, i) => sound(d) && named(`contents.dashboards[${i}].template`, dashboardTemplateReferences(d.template)));
   (p.contents.decks ?? []).forEach((d, i) => sound(d) && named(`contents.decks[${i}].template`, deckTemplateReferences(d.template)));
   (p.contents.widgets ?? []).forEach((w, i) => sound(w) && named(`contents.widgets[${i}].template`, widgetTemplateReferences(w.template)));
+  // A hidden Metric is left out of what people look at (spec 0119 rule 5), so the Pack neither draws it nor shares it.
+  const hidden = new Set(metrics.filter((m) => sound(m) && m.metric.hidden === true).map((m) => m.key));
+  for (const kind of ["dashboards", "decks", "widgets"] as const)
+    (p.contents[kind] ?? []).forEach((t, i) => {
+      if (!sound(t)) return;
+      const refs = kind === "dashboards" ? dashboardTemplateReferences(t.template as never) : kind === "decks" ? deckTemplateReferences(t.template as never) : widgetTemplateReferences(t.template as never);
+      for (const r of refs.metrics ?? []) if (hidden.has(r.key)) at(`contents.${kind}[${i}].template.${r.path}`, `names “${r.key}”, which is hidden from lists: it is drawn on no dashboard, deck or widget.`);
+    });
+  metrics.forEach((m, i) => {
+    for (const role of ["viewers", "editors"] as const)
+      if (hidden.has(m.key) && m[role]?.length) at(`contents.metrics[${i}].${role}`, "A Metric hidden from lists is shared with nobody.");
+  });
   // A Derived Metric's formula names the Pack's other entries by key, held to every rule a formula in a Workspace is.
   const inputs: FormulaEntry[] = metrics.map((m) => ({ key: m.key, name: m.metric.name, period: m.metric.period, aggregation: m.metric.aggregation, derived: m.metric.formula !== undefined }));
   metrics.forEach((m, i) => {

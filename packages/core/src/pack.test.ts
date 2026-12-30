@@ -6,7 +6,7 @@ import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { checkPack, checkPackValue, PACK_2_SCHEMA, PACK_3_SCHEMA, PACK_4_SCHEMA, PACK_5_SCHEMA, PACK_6_SCHEMA, PACK_7_SCHEMA, PACK_8_SCHEMA, PACK_LIMITS, PACK_SCHEMA, versionBelow, type Pack } from "./pack";
 import { aimsAtAssistant } from "./assistant-words";
-import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_5_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
+import { METRIC_FILE_2_SCHEMA, METRIC_FILE_3_SCHEMA, METRIC_FILE_4_SCHEMA, METRIC_FILE_5_SCHEMA, METRIC_FILE_6_SCHEMA, METRIC_FILE_SCHEMA } from "./metric-file";
 import { DASHBOARD_TEMPLATE_SCHEMA } from "./dashboard-template-file";
 import { THEME_FILE_2_SCHEMA, THEME_FILE_3_SCHEMA, THEME_FILE_SCHEMA } from "./theme-file";
 import { EXAMPLE as VIEW, WITH_RECIPE } from "./view-design.test";
@@ -114,6 +114,15 @@ const HOSTILE: [string, string, string, Where][] = [
 const lineOf = (file: string, where: Where) => (where === null ? null : file.slice(0, file.indexOf(where)).split("\n").length);
 
 describe("the Pack format", () => {
+  it("takes a hidden entry only as ziffr.metric/6, true or false, drawn nowhere and shared with nobody (spec 0119)", () => {
+    const problems = (pack: string) => { const res = checkPack(pack); return res.ok ? [] : res.problems.map((p) => p.message); };
+    const hidden = { ...METRIC, format: "ziffr.metric/6", hidden: true };
+    expect(problems(withMetric({ format: "ziffr.metric/6", hidden: true }))).toEqual([]);
+    expect(problems(withMetric({ format: "ziffr.metric/6", hidden: "yes" }))).not.toEqual([]);
+    expect(problems(withMetric({ hidden: true }))).not.toEqual([]);
+    const drawn = { ...PACK, contents: { ...PACK.contents, metrics: PACK.contents.metrics!.map((m) => (m.key === "mrr" ? { ...m, metric: hidden } : m)) } };
+    expect(problems(text(drawn))).toContainEqual(expect.stringContaining("hidden from lists"));
+  });
   it("accepts a formula over a shorter period of its inputs, as the new-Metric form does (spec 0108)", () => {
     const res = checkPack(text(withContents({ metrics: [{ key: "a", metric: { ...METRIC, period: "week" } }, { key: "b", metric: { ...METRIC, formula: "{a} * 2" } }] })));
     expect(res.ok ? [] : res.problems.map((p) => p.message)).not.toContainEqual(expect.stringContaining("counted by"));
@@ -260,6 +269,7 @@ describe("the published schemas", () => {
     ["docs/reference/metric-3.schema.json", METRIC_FILE_3_SCHEMA],
     ["docs/reference/metric-4.schema.json", METRIC_FILE_4_SCHEMA],
     ["docs/reference/metric-5.schema.json", METRIC_FILE_5_SCHEMA],
+    ["docs/reference/metric-6.schema.json", METRIC_FILE_6_SCHEMA],
     ["docs/reference/dashboard-template.schema.json", DASHBOARD_TEMPLATE_SCHEMA],
     ["docs/reference/theme.schema.json", THEME_FILE_SCHEMA],
     ["docs/reference/theme-2.schema.json", THEME_FILE_2_SCHEMA],
