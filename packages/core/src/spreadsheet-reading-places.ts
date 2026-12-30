@@ -209,12 +209,54 @@ function periods(ctx: Ctx, view: View, header: number, positions: number[], cach
   return out;
 }
 
+/**
+ * Whether a text holds one of the words. A file is untrusted: each different text is paid for by its length times the
+ * number of words before it is read, and read only once.
+ */
+function wordTest(work: Work, words: string[]): (text: string) => boolean {
+  const wanted = words.map(labelKey);
+  const read = new Map<string, boolean>();
+  return (text) => {
+    spend(work);
+    let found = read.get(text);
+    if (found === undefined) {
+      spend(work, text.length * wanted.length);
+      const parts = new Set(labelKey(text).split(/[^\p{L}\p{N}]+/u));
+      read.set(text, (found = wanted.some((word) => parts.has(word))));
+    }
+    return found;
+  };
+}
+
+// The status lines found further off, per tab: every Metric of a table would otherwise search for the same one.
+const statusLines = new WeakMap<Sheet, Map<string, number[]>>();
+
+/**
+ * The lines across the table that say something for every position, one of the words among it: a status column beside
+ * a table that was moved further off.
+ */
+function farFlags(ctx: Ctx, view: View, header: number, positions: number[], words: string[], has: (text: string) => boolean): number[] {
+  let cache = statusLines.get(view.sheet);
+  if (!cache) statusLines.set(view.sheet, (cache = new Map()));
+  const key = JSON.stringify([view.down, header, positions[0], positions.length, words]);
+  let found = cache.get(key);
+  if (!found) {
+    found = filled(ctx.work, view.sheet, !view.down, positions[0]!).filter(
+      (l) => positions.every((pos) => textOf(view.at(l, pos)) !== "") && positions.some((pos) => has(textOf(view.at(l, pos)))),
+    );
+    cache.set(key, found);
+  }
+  return found;
+}
+
 /** Which positions are actual figures, or why the line is held. */
 function actualPositions(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): number[] | HeldReason {
   const rule = ctx.settings.actuals;
-  const has = (text: string, words: string[]) => words.some((word) => labelKey(text).split(/[^\p{L}\p{N}]+/u).includes(labelKey(word)));
   const stack = stacks(ctx, view, header, line, lc);
-  if (rule.kind === "header_words") return positions.filter((pos) => stack(pos).some((t) => has(t, rule.words)));
+  if (rule.kind === "header_words") {
+    const has = wordTest(ctx.work, rule.words);
+    return positions.filter((pos) => stack(pos).some(has));
+  }
   const planned = new Set(positions.filter((pos) => stack(pos).some((t) => PLAN.test(t))));
   if (rule.kind === "up_to_last_completed") {
     // Where every column says "plan", the word is the title of the table.
@@ -223,14 +265,14 @@ function actualPositions(ctx: Ctx, view: View, header: number, line: number, lc:
   const at = address(rule.cell.cell);
   const given = at ? (view.down ? at.c : at.r) : -1;
   const near = [given, header - 1, header - 2, header + 1];
-  const flagged = (l: number) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos)), rule.words));
+  const has = wordTest(ctx.work, rule.words);
+  const flagged = (l: number) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos))));
   let flags = near.find(flagged);
   if (flags === undefined && positions.length > 0) {
-    // Moved further off, as a status column beside a table does: it says something for every period, and there is one.
-    const found = filled(ctx.work, view.sheet, !view.down, positions[0]!).filter((l) => flagged(l) && positions.every((pos) => textOf(view.at(l, pos)) !== ""));
+    const found = farFlags(ctx, view, header, positions, rule.words, has).filter((l) => l !== line);
     if (found.length === 1) flags = found[0];
   }
-  return flags === undefined ? "period_ambiguous" : positions.filter((pos) => has(textOf(view.at(flags, pos)), rule.words));
+  return flags === undefined ? "period_ambiguous" : positions.filter((pos) => has(textOf(view.at(flags, pos))));
 }
 
 const textOf = (cell: Cell | undefined) => (cell?.t === "s" ? cell.s! : "");

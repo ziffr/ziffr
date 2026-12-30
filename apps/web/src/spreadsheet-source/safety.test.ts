@@ -181,6 +181,22 @@ describe("files that are small and expand or grind", () => {
     expect(reading.values).toEqual([]);
   }, 20_000);
 
+  it("pays for the words it looks for in search of a status line that is not there", () => {
+    // A wide, tall sheet of long texts, a different one in each cell, and none of them says "Actual".
+    const letter = (c: number) => String.fromCharCode(65 + c);
+    const header = Array.from({ length: 24 }, (_, i) => inline(`${letter(i + 1)}1`, `${(i % 12) + 1}/${2024 + Math.floor(i / 12)}`)).join("");
+    const figures = Array.from({ length: 24 }, (_, i) => `<c r="${letter(i + 1)}2"><v>1</v></c>`).join("");
+    const long = (ref: string) => inline(ref, `${ref} ${"note ".repeat(200)}`.slice(0, 1000));
+    const rows = Array.from({ length: 200 }, (_, r) => `<row r="${r + 3}">${Array.from({ length: 24 }, (_, i) => long(`${letter(i + 1)}${r + 3}`)).join("")}</row>`).join("");
+    const opened = openBook({ name: "a.xlsx", bytes: xlsxOf(`<row r="1">${header}</row><row r="2">${inline("A2", "Revenue")}${figures}</row>${rows}`) });
+    if (!opened.ok) throw new Error(opened.refusal);
+    const actuals = { kind: "flag_line" as const, cell: { tab: "Data", cell: "B2" }, words: ["Actual"] };
+    const place = { metricId: 1, shape: "across" as const, settings: { ...SETTINGS, actuals }, anchors: ["Revenue"] };
+    // Far more than the cells alone cost, far less than their texts do.
+    expect(locate(opened.book, place, "2026-11-10", { left: 1_000_000 })).toEqual({ found: true, line: "too_complex" });
+    expect(locate(opened.book, place, "2026-11-10")).toEqual({ found: true, line: "period_ambiguous" });
+  }, 20_000);
+
   it("ends in a hold once a file has used up its work", () => {
     const opened = openBook({ name: "a.csv", bytes: new TextEncoder().encode(",1/2025,2/2025\nRevenue,1,2\n") });
     if (!opened.ok) throw new Error(opened.refusal);
