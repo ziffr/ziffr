@@ -36,8 +36,9 @@ vi.mock("./sealed-columns", async (orig) => {
     return real.reserveIds(table, n);
   } };
 });
-// A second stalled process (the old one of a resume): when armed, the second read of a file (the writing pass) waits before it hands out the record of a Value Note.
-const stall = vi.hoisted(() => ({ armed: false, reads: 0, reached: false, wait: Promise.resolve(), open: () => undefined as void }));
+// A second stalled process (the old one of a resume): when armed, the second read of a file (the writing pass) waits before it hands out the record of a Value Note
+// (or of the kind `at` names).
+const stall = vi.hoisted(() => ({ armed: false, at: "note", reads: 0, reached: false, wait: Promise.resolve(), open: () => undefined as void }));
 vi.mock("./workspace-export-file", async (orig) => {
   const real = await orig<typeof import("./workspace-export-file")>();
   return { ...real, readVerifiedWorkspaceExport: (...a: Parameters<typeof real.readVerifiedWorkspaceExport>) => {
@@ -46,7 +47,7 @@ vi.mock("./workspace-export-file", async (orig) => {
     stall.armed = false;
     return (async function* () {
       for await (const x of it) {
-        if (x.record.kind === "note") { stall.reached = true; await stall.wait; }
+        if (x.record.kind === stall.at) { stall.reached = true; await stall.wait; }
         yield x;
       }
     })();
@@ -77,7 +78,7 @@ vi.mock("./workspace-keys", async (orig) => {
 const cleanups: (() => Promise<void>)[] = [];
 const made: string[] = [];
 afterEach(async () => {
-  crash.after = null; crash.keep = false; gate.armed = false; gate.open(); stall.armed = false; stall.open(); noToken.armed = false;
+  crash.after = null; crash.keep = false; gate.armed = false; gate.open(); stall.armed = false; stall.at = "note"; stall.open(); noToken.armed = false;
   for (const id of made.splice(0)) {
     await db().from("observations").delete().eq("workspace_id", id);
     await db().from("workspaces").delete().eq("id", id);
@@ -157,6 +158,24 @@ describe("resuming a stopped import", () => {
     expect((await shape(s.ws)).out["Metric 3"]).toEqual({ n: 480, sum: 3000 * 480 + (479 * 480) / 2 });
     // Open for use, nothing left marked.
     expect((await db().from("workspaces").select("importing_at").eq("id", s.ws).single()).data?.importing_at).toBeNull();
+  });
+
+  it("writes no forecast twice when the stop came after forecasts that followed the checkpoint", async () => {
+    const { person, email } = await importer();
+    const month = (ahead: number) => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + ahead, 1)).toISOString().slice(0, 10);
+    // Forecasts after the 600th value: behind the first checkpoint (500 values, the only one at this interval) and before the stop.
+    const withForecasts = (): WorkspaceExportRecord[] => {
+      const rs = records(email);
+      const at = rs.findIndex((r) => r.kind === "value") + 600;
+      return [...rs.slice(0, at), ...[2, 3].map((n): WorkspaceExportRecord => ({ kind: "value", metric: "m1", period: month(n), value: n, forecast: true })), ...rs.slice(at)];
+    };
+    const s = await stopped(person, withForecasts(), 3, 1e9);
+    const count = async () => (await db().from("forecasts").select("id", { count: "exact", head: true }).eq("workspace_id", s.ws)).count;
+    expect(await count()).toBe(2);
+    const resumed = await resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(withForecasts()), { checkpointEveryMs: 1e9 });
+    await resumed.done;
+    expect(await importStatus(person, s.id)).toMatchObject({ status: "done", problem: null });
+    expect(await count()).toBe(2);
   });
 
   it("refuses a different file, and the same one still works afterwards", async () => {
@@ -355,5 +374,29 @@ describe("resuming a stopped import", () => {
     expect(await importStatus(person, old.id)).toMatchObject({ status: "done", problem: null, counts: full.counts });
     expect(await shape(ws)).toEqual(await shape(full.workspaceId!));
     expect((await db().from("value_notes").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count).toBe(1);
+  });
+
+  it("a process whose job was ended before the end of the file writes no Approval and no invitation", async () => {
+    const { person, email } = await importer();
+    const withApproval = (): WorkspaceExportRecord[] => {
+      const [h, ...rest] = records(email);
+      let values = 0;
+      return [{ ...h, format: "ziffr.workspace-export/4", ziffr: "0.50.0" } as WorkspaceExportRecord, ...rest.filter((r) => r.kind !== "value" || ++values <= 2000), { kind: "approval", metric: "m1", period: "1980-01-01", text: "Approval requested", at: "2026-11-01T09:00:00Z" }];
+    };
+    const confirmation = (await previewWorkspaceImport(person, await claimUpload(person), await fileOf(withApproval()))).confirmation;
+    // It waits just before the end record; the job is ended meanwhile (the Workspace stays, to see what is written into it).
+    stall.armed = true; stall.at = "end"; stall.reads = 0; stall.reached = false;
+    stall.wait = new Promise<void>((resolve) => { stall.open = resolve; });
+    const old = await startWorkspaceImport(person, await fileOf(withApproval()), { confirmation, checkpointEveryMs: 0 });
+    for (let i = 0; i < 1500 && !stall.reached; i++) await new Promise((r) => setTimeout(r, 20));
+    expect(stall.reached).toBe(true);
+    const { data: row } = await db().from("workspace_imports").update({ status: "failed" }).eq("id", old.id).select("workspace_id").single();
+    const ws = row!.workspace_id as string;
+    made.push(ws);
+    stall.open();
+    await old.done;
+
+    expect((await db().from("actions").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count).toBe(0);
+    expect((await db().from("invitations").select("id", { count: "exact", head: true }).eq("workspace_id", ws)).count).toBe(0);
   });
 });

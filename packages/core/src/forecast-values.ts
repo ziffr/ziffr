@@ -409,13 +409,13 @@ export async function deleteEndedForecasts(ws: string, metricId: number, before:
 }
 
 /** Writes a forecast a Workspace export carried: no person of the old Workspace, only the name they had there. A held one
- * stays held, and the nightly pass asks about it. */
-export async function importForecast(ws: string, metricId: number, period: string, value: number, more: { submittedByName?: string; createdAt?: string; breakdown?: BreakdownInput[]; note?: string; held?: boolean; approved?: boolean }): Promise<void> {
+ * stays held, and the nightly pass asks about it. With an `id`, writing it again adds nothing (a resumed import). */
+export async function importForecast(ws: string, metricId: number, period: string, value: number, more: { submittedByName?: string; createdAt?: string; breakdown?: BreakdownInput[]; note?: string; held?: boolean; approved?: boolean; id?: string }): Promise<void> {
   const parts = keptParts(more.breakdown ?? []);
   const cleaned = more.note === undefined ? null : cleanNote(more.note, "cut");
-  const sealed = await sealRow("forecasts", ws, { id: randomUUID(), value, breakdown: parts ? JSON.stringify(parts) : null, note: cleaned && "words" in cleaned ? cleaned.words : null, submitted_by_name: more.submittedByName ?? null });
-  const { error } = await db().from("forecasts").insert({ ...sealed, held: more.held === true,
+  const sealed = await sealRow("forecasts", ws, { id: more.id ?? randomUUID(), value, breakdown: parts ? JSON.stringify(parts) : null, note: cleaned && "words" in cleaned ? cleaned.words : null, submitted_by_name: more.submittedByName ?? null });
+  const { error } = await db().from("forecasts").upsert({ ...sealed, held: more.held === true,
     // Nobody of this Workspace approved it: a mark that is no person's id keeps it from being undone or withdrawn.
-    approved_by: more.approved && more.held !== true ? "import" : null, workspace_id: ws, metric_id: metricId, period_start: period, source: "web_form", ...(more.createdAt ? { created_at: more.createdAt } : {}) });
+    approved_by: more.approved && more.held !== true ? "import" : null, workspace_id: ws, metric_id: metricId, period_start: period, source: "web_form", ...(more.createdAt ? { created_at: more.createdAt } : {}) }, { onConflict: "id", ignoreDuplicates: true });
   if (error) throw new Error("Values could not be written.");
 }

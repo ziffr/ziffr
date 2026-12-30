@@ -69,7 +69,7 @@ Hide a Metric that only feeds a calculation, such as a raw count.
 1. Open the Metric and choose **Settings**.
 2. In **In lists**, tick **Hide from lists**. It applies at once.
 
-The Metric leaves lists and pickers. On the Metrics list the owner finds it under **Hidden**. It can still be used in calculated Metrics. It hides nothing from anyone: whoever may see it still opens it by its address and sees it where it is drawn. Only the owner and Workspace Owners see the switch. It is also on the **New metric** form and at the end of **Edit details…**. A duplicate starts shown. Demo Metrics cannot be hidden, and no API key can set the switch. The API and MCP lists leave hidden Metrics out, count them in `hidden_left_out`, and list them with `include_hidden`. A Workspace Export keeps the setting.
+The Metric leaves lists and pickers. On the Metrics list the owner finds it under **Hidden**. It can still be used in calculated Metrics. It hides nothing from anyone: whoever may see it still opens it by its address and sees it where it is drawn. Only the owner and Workspace Owners see the switch. It is also on the **New metric** form and at the end of **Edit details…**. A duplicate starts shown. Demo Metrics cannot be hidden, and no API key can set the switch. The API and MCP lists leave hidden Metrics out, count them in `hidden_left_out`, and list them with `include_hidden`. A Workspace Export keeps the setting. So does a Starter Kit: a Metric made from a hidden entry starts hidden.
 
 ## Who submits
 

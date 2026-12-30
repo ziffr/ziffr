@@ -3,6 +3,7 @@
 // only definition, checked wherever such a file is read, and docs/reference is generated from it.
 // Format /2 (spec 0060) adds the Calculation Note; /1 is read for ever and means what it always meant.
 // Format /3 (spec 0107) adds the Allowed range as a suggestion; /1 and /2 read as "no range".
+// Format /6 (spec 0119) adds "Hide from lists"; left out, the Metric is shown.
 // Security: a file holds no person, no value and no web address; a Derived Metric's formula is only read, never run.
 import { checkFormat, parseJson, type FormatCheck, type Schema } from "./json-check.js";
 import { plainText } from "./file-text.js";
@@ -20,8 +21,10 @@ export const METRIC_FILE_FORMAT_3 = "ziffr.metric/3";
 export const METRIC_FILE_FORMAT_4 = "ziffr.metric/4";
 /** The format with "Ask for a note" (spec 0064): only the setting, never a note. */
 export const METRIC_FILE_FORMAT_5 = "ziffr.metric/5";
+/** The format with "Hide from lists" (spec 0119; GLOSSARY: Hidden Metric): a file without the field is not hidden. */
+export const METRIC_FILE_FORMAT_6 = "ziffr.metric/6";
 /** Every Metric file format Ziffr ever published, oldest first. */
-export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3, METRIC_FILE_FORMAT_4, METRIC_FILE_FORMAT_5] as const;
+export const METRIC_FILE_FORMATS = [METRIC_FILE_FORMAT, METRIC_FILE_FORMAT_2, METRIC_FILE_FORMAT_3, METRIC_FILE_FORMAT_4, METRIC_FILE_FORMAT_5, METRIC_FILE_FORMAT_6] as const;
 /** The limits of a Scale, the same as the core's rating-scale.ts (a test there keeps both in step). */
 export const SCALE_LIMITS = { stepsMin: 2, stepsMax: 12, label: 40, value: 1000 } as const;
 /** The exact limits a Metric file is held to; name, unit and decimals as the Metric form keeps them. */
@@ -60,6 +63,8 @@ export type MetricFile = {
   allowedMax?: number;
   attainmentMethod?: AttainmentMethod;
   sources?: SourceId[];
+  /** Format /6: the Metric is made hidden from lists (GLOSSARY: Hidden Metric). Never a permission. */
+  hidden?: boolean;
   /** Format /5: when Ziffr asks for a note with a value (GLOSSARY: Value Note); left out, always. */
   askForNote?: "always" | "off_target_or_unusual" | "never";
   formula?: string;
@@ -184,6 +189,26 @@ export function metricFileSchema4(base: Schema): Schema {
 /** The JSON Schema of ziffr.metric/5: as /4, with when to ask for a note (spec 0064). */
 export const METRIC_FILE_5_SCHEMA: Schema = metricFileSchema5(METRIC_FILE_4_SCHEMA);
 
+/** The JSON Schema of ziffr.metric/6: as /5, with "Hide from lists" (spec 0119). */
+export const METRIC_FILE_6_SCHEMA: Schema = metricFileSchema6(METRIC_FILE_5_SCHEMA);
+
+/** Schema /6 made from schema /5: the same file, with "Hide from lists", a boolean and nothing else. */
+export function metricFileSchema6(base: Schema): Schema {
+  const { format, ...rest } = base.properties!;
+  void format;
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.metric-6.json",
+    title: "Ziffr Metric Description (ziffr.metric/6)",
+    description: "A Metric Description written as a file, as ziffr.metric/5, with whether the Metric is made hidden from lists. It is a display setting, never a permission.",
+    properties: {
+      format: { const: METRIC_FILE_FORMAT_6, description: "The format and its version." },
+      hidden: { type: "boolean", description: "Whether the Metric is made hidden from lists; left out, not. A hidden Metric is drawn on no dashboard or deck, shared with nobody and not offered." },
+      ...rest,
+    },
+  };
+}
+
 /** Schema /5 made from schema /4 (the Workspace Export makes it from its own looser /4): the same file, with "Ask for a note". */
 export function metricFileSchema5(base: Schema): Schema {
   const { format, ...rest } = base.properties!;
@@ -202,7 +227,7 @@ export function metricFileSchema5(base: Schema): Schema {
 }
 
 /** The schemas a Metric file is checked against, by its format; /3 is the newest and left out, it is the Metric file's own. */
-export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema; v5?: Schema };
+export type MetricFileSchemas = { v1: Schema; v2: Schema; v3?: Schema; v4?: Schema; v5?: Schema; v6?: Schema };
 
 const FORMAT = {
   family: "ziffr.metric",
@@ -286,7 +311,7 @@ export function checkMetricFile(textIn: string): FormatCheck<MetricFile> {
  * Workspace Export's looser variants; every other check is the same. */
 export function checkMetricFileValue(value: unknown, lines: Map<string, number> = new Map(), schemas: MetricFileSchemas = { v1: METRIC_FILE_SCHEMA, v2: METRIC_FILE_2_SCHEMA }): FormatCheck<MetricFile> {
   const format = (value as { format?: unknown } | null)?.format;
-  const schema = format === METRIC_FILE_FORMAT_5 ? (schemas.v5 ?? METRIC_FILE_5_SCHEMA) : format === METRIC_FILE_FORMAT_4 ? (schemas.v4 ?? METRIC_FILE_4_SCHEMA) : format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
+  const schema = format === METRIC_FILE_FORMAT_6 ? (schemas.v6 ?? METRIC_FILE_6_SCHEMA) : format === METRIC_FILE_FORMAT_5 ? (schemas.v5 ?? METRIC_FILE_5_SCHEMA) : format === METRIC_FILE_FORMAT_4 ? (schemas.v4 ?? METRIC_FILE_4_SCHEMA) : format === METRIC_FILE_FORMAT_3 ? (schemas.v3 ?? METRIC_FILE_3_SCHEMA) : format === METRIC_FILE_FORMAT_2 ? schemas.v2 : schemas.v1;
   return checkFormat({ ...FORMAT, reads: METRIC_FILE_FORMATS, schema }, value, lines);
 }
 

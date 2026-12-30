@@ -163,6 +163,8 @@ Under each Metric you find its description and, where given, **How it is defined
 
 When a newer Ziffr brings a newer version of a Starter Kit you installed, it shows **Version … comes with this Ziffr…**, which lists what an update changes before it is done. It is never applied by itself. Once you update such a Starter Kit from the Marketplace, it counts as a Marketplace Starter Kit. While the Marketplace connection is on, it shows **Version … on the Marketplace…** instead.
 
+A Metric the Starter Kit starts hidden from lists says so in the preview; you find it under **Hidden**.
+
 ## From the Marketplace
 
 While the Marketplace connection is on, which it is unless an Installation Admin or the server [switched it off](29-installation-settings.md#marketplace), **All** shows the Marketplace's Starter Kits instead of those that come with Ziffr. Most are free. One from a partner may have a price: its card and preview show the price, the words about it and the days you can try it free. Ziffr charges nothing; after the trial it [needs an Unlock Code](#a-starter-kit-with-a-price) from the publisher. Before you add a priced one, or update to a version that adds or changes its price, you tick **I have read the price and the free trial.** The price and days shown there come from the checked Starter Kit file itself. If your Organisation had this kit's trial before, no new one starts: you see the last day it stays open, or that your trial has ended and the kit locks at once.

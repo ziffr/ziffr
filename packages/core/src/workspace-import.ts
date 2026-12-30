@@ -726,6 +726,12 @@ export async function createPlace(personId: string, header: HeaderRecord, practi
 
 /** What the import knows of a Metric it made. */
 export type MadeMetric = { id: number; slug: string; derived: boolean; polarity: string; rule: string; period: Span; /** The Scale of a Rating (spec 0122), whose values must be Steps; absent for a Number Metric. */ scale?: Scale };
+/** A row id that follows from the import job and the file's line, so a record written twice is one row. */
+function lineRowId(job: string, line: number): string {
+  const h = createHash("sha256").update(`${job}:${line}`).digest("hex");
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-8${h.slice(13, 16)}-a${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
 /** What the writer knows of what it made, as saved in a checkpoint: every label and the row it became, the figures so far. */
 export type SavedState = {
   groups: [string, number][]; themes: [string, number][]; metrics: [string, MadeMetric][]; dashboards: [string, number][]; decks: [string, number][]; workflows: [string, number][];
@@ -752,6 +758,8 @@ export type WriteSource = {
   keepPeople: (actor: Actor, people: WrittenPerson[], groupOf: (label: string) => number) => Promise<void>;
   /** What fresh lineage ids are made with (spec 0136): the same for every file of one import and for its resume. */
   lineageSalt?: string;
+  /** The id of the row a record on this line becomes, the same when a resume writes it again. Set where a checkpoint is kept. */
+  lineId?: (line: number) => string;
   /** A resume: records up to `line` are not written again, the writer's knowledge comes from the checkpoint. */
   resume?: SavedCheckpoint;
   /** Called after a batch of values is written, with what to save; the caller decides how often to really save it. */
@@ -781,6 +789,7 @@ async function writeImport(path: string, limits: WorkspaceExportReaderLimits, pe
     progress: (step, line, counts) => job.write(line === null ? { step, counts } : { step, records_done: line }, line !== null),
     ...(keep ? {
       resume: keep.resume,
+      lineId: (line: number) => lineRowId(keep.job, line),
       checkpoint: (make: () => SavedCheckpoint) => job.checkpoint(workspaceId, make, keep.everyMs),
       dropCheckpoint: () => job.dropCheckpoint(),
       // A job stopped and resumed by another process has another file: this one must stop writing at once.
@@ -826,6 +835,19 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
       after = Number(data[data.length - 1]!.id);
     }
     if (count !== f.count || !sumsAgree(sum, f.sum, f.sumAbs)) throw new ImportProblem(`The Metric “${m?.name ?? label}” does not read back as it was written (${count} values found, ${f.count} written). Nothing was kept.`);
+  }
+}
+
+/** Sets the Allowed ranges once targets and values are in. The importer owns every Metric here (ownership moves afterwards),
+ * so the Owner-only rule holds; a range the Metric's own targets lie outside of is left out and counted: the import never fails on it. */
+async function setRanges(actor: Actor, ranges: Map<number, { range: AllowedRange; outside: number }>, bump: (k: keyof ImportCounts, n?: number) => void): Promise<void> {
+  for (const [id, held] of ranges) {
+    try {
+      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
+      bump("valuesOutsideRange", held.outside);
+    } catch {
+      bump("rangesLeftOut");
+    }
   }
 }
 
@@ -922,7 +944,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   // Whether a checkpoint is saved (a resume starts with one): only then does a write that cannot be repeated have to remove it.
   let checkpointSaved = source.resume !== undefined;
 
-  const apply = async (r: WorkspaceExportRecord): Promise<void> => {
+  const apply = async (r: WorkspaceExportRecord, line: number): Promise<void> => {
     switch (r.kind) {
       case "header":
       case "end":
@@ -1086,7 +1108,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
           aside();
           const far = latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart)));
           if (r.period > far) return bump("futureValuesSkipped");
-          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval, approved: r.approvedBy !== undefined });
+          await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval, approved: r.approvedBy !== undefined, id: source.lineId?.(line) });
           return bump("values");
         }
         if (r.period > today) {
@@ -1187,12 +1209,11 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       checkpointKept = false;
       await source.dropCheckpoint?.();
     }
-    // Before every write that cannot be written twice the job must still carry this run's token. Not fenced in the database (these go through many
-    // operations): a process stalled in the instant between this check and the write can still write once; the import then fails its count, or is undone.
+    // The job must still carry this run's token. Not fenced in the database: a process stalled right after the check can write once (see the threat model).
     if (!REPEATABLE.has(record.kind)) await source.stillMine?.();
     // Formulas once every Metric and Total is made: one may name a Metric listed after it.
     if (record.kind !== "metric" && record.kind !== "total") await writeFormulas();
-    await apply(record);
+    await apply(record, line);
     if (++done % 50 === 0) await source.progress?.(stepOf(record.kind), line);
     // Just after a batch of values was written (none waiting, a new highest row): a place to continue from.
     if (record.kind === "value" && values.waiting === 0 && values.lastId > savedMark) {
@@ -1211,23 +1232,16 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   await writeFormulas();
   await series.flush();
   await values.flush();
-  // The ranges after the targets and values are in. The importer owns every Metric here (ownership moves below), so the Owner-only rule holds.
-  // A range the Metric's own targets lie outside of is left out and counted: the import never fails on it.
-  for (const [id, held] of ranges) {
-    try {
-      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
-      bump("valuesOutsideRange", held.outside);
-    } catch {
-      bump("rangesLeftOut");
-    }
-  }
+  await source.stillMine?.(); // The loop's check ends with the last record: a job ended meanwhile gets none of what follows.
+  await setRanges(actor, ranges, bump);
 
-  // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
-  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally);
+  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, async () => source.stillMine?.());
 
-  // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
+  await source.stillMine?.();
+  // The people last: their plans are complete. Approvals and Snapshots (above) send nothing.
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
+  await source.stillMine?.();
   await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
   for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
   return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };

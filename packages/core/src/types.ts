@@ -132,6 +132,8 @@ export type CatalogMetric = Omit<MetricDescription, "attainment_method" | "submi
   segments: string[] | null;
   /** Tags a Metric made from the entry gets (spec 0038): free words, up to 5, from a Pack; null for none. */
   tags?: string[] | null;
+  /** Whether a Metric made from the entry is hidden from lists (GLOSSARY: Hidden Metric). */
+  hidden_from_lists?: boolean | null;
 };
 
 /** One value of a metric for one period (GLOSSARY: Observation). */
