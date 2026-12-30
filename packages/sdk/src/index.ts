@@ -789,6 +789,9 @@ export type SectionSettings = { line?: SectionLine; words?: string; metrics?: st
  * its note. */
 export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod; numberLook?: "calm" };
 
+/** A Theme's pictures, beside its file. */
+export type ThemePictures = { id: number; logo: string | null; background: string | null };
+
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[] };
 /** A dashboard's Theme (by name) and Font Set, null for the team default, and how often a Snapshot is taken by itself. */
@@ -1212,12 +1215,21 @@ export class Ziffr {
     /** Adds the Template of a file, or changes your own of the same kind and name. */
     save: async (file: Record<string, unknown>): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
       (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("POST", templatePath(String(file.format ?? "").startsWith("ziffr.workflow-template/") ? "workflows" : "dashboards"), undefined, { file })).body,
+    /** Renames your own Template or changes its description. */
+    rename: async (family: TemplateFamily, id: number, change: { name?: string; description?: string }): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
+      (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("PATCH", `${templatePath(family)}/${encodeURIComponent(id)}`, undefined, change)).body,
+    /** Deletes your own Template; what was made from it stays. */
+    remove: async (family: TemplateFamily, id: number): Promise<{ id: number; removed: boolean }> => (await this.request<{ id: number; removed: boolean }>("DELETE", `${templatePath(family)}/${encodeURIComponent(id)}`)).body,
   };
 
   themes = {
     all: async (): Promise<Theme[]> => (await this.request<{ themes: Theme[] }>("GET", "/themes")).body.themes,
     /** Changes the Theme with the file's name, or adds it. */
     save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/themes", undefined, { file })).body,
+    /** A Theme's logo and background picture as data URLs, which its file does not hold. */
+    pictures: async (id: number): Promise<ThemePictures> => (await this.request<ThemePictures>("GET", `/themes/${encodeURIComponent(id)}/pictures`)).body,
+    /** Sets or (with null) removes them; a program's key only. */
+    savePictures: async (id: number, pictures: { logo?: string | null; background?: string | null }): Promise<ThemePictures> => (await this.request<ThemePictures>("POST", `/themes/${encodeURIComponent(id)}/pictures`, undefined, pictures)).body,
   };
 
   /** The Workspace's View Designs, with the same scopes as Themes. */

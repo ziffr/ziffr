@@ -547,8 +547,8 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     update.settings = { ...TEMPLATES[patch.template].settings, ...keep, ...tag, ...(newSettings ?? {}) };
     if (patch.template === "design") update.settings = { ...designSettings((newSettings?.design ?? cur.settings.design)!.body), ...(newSettings ?? {}), design: newSettings?.design ?? cur.settings.design };
     // A free layout starts from the widget as it is, placed on the artboard when the editor first opens.
-    // A composed story starts with one panel: this Metric's change on the previous year, as period bars.
-    if (patch.template === "story") update.settings = { ...(update.settings as object), panels: [{ type: "period-bars", metricIds: cur.metric_ids ?? [], measure: "pct-yoy", periods: 6, highlight: "projection", projections: true }] };
+    // A composed story sent without panels starts with one: this Metric's change on the previous year, as period bars.
+    if (patch.template === "story" && !newSettings?.panels) update.settings = { ...(update.settings as object), panels: [{ type: "period-bars", metricIds: cur.metric_ids ?? [], measure: "pct-yoy", periods: 6, highlight: "projection", projections: true }] };
   }
   await writeWidget(actor, cur, update);
 }

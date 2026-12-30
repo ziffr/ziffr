@@ -3,7 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { actorForKey, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
-import { getTemplateFileWithKey, listTemplateFilesWithKey, saveTemplateFileWithKey } from "./api-templates";
+import { deleteTemplateWithKey, getTemplateFileWithKey, listTemplateFilesWithKey, renameTemplateWithKey, saveTemplateFileWithKey } from "./api-templates";
 import { placeWidget } from "./dashboards";
 import { addViewDesign } from "./view-designs";
 import { db } from "./db";
@@ -58,6 +58,24 @@ describe("Templates through a key", () => {
     const { data } = await db().from("team_templates").select("description").eq("id", theirs.id).single();
     expect(data!.description).toBe("");
     expect((await auditRowsOf(w.id, "template.")).map((r) => r.kind)).toEqual(expect.arrayContaining(["template.added", "template.changed"]));
+  });
+
+  it("renames and deletes only the creator's own, in its own family", async () => {
+    const { w, owner, member, key } = await setup();
+    const scopes: Scope[] = ["dashboards:read", "dashboards:write", "workflows:write"];
+    const theirs = await saveTemplateFileWithKey(await key(member, "member", scopes), "dashboards", dashboard);
+    const k = await key(owner, "owner", scopes);
+    const mine = await saveTemplateFileWithKey(k, "dashboards", dashboard);
+    await expect(renameTemplateWithKey(k, "dashboards", theirs.id, { name: "Taken" })).rejects.toBeInstanceOf(Forbidden);
+    await expect(deleteTemplateWithKey(k, "dashboards", theirs.id)).rejects.toBeInstanceOf(Forbidden);
+    await expect(deleteTemplateWithKey(k, "workflows", mine.id)).rejects.toBeInstanceOf(Forbidden);
+    await expect(deleteTemplateWithKey(await key(owner, "owner", ["dashboards:read"]), "dashboards", mine.id)).rejects.toBeInstanceOf(Forbidden);
+    await expect(renameTemplateWithKey(k, "dashboards", mine.id, {})).rejects.toBeInstanceOf(Refused);
+    expect(await renameTemplateWithKey(k, "dashboards", mine.id, { name: "Monthly" })).toMatchObject({ id: mine.id, created: false });
+    expect((await getTemplateFileWithKey(k, "dashboards", mine.id))!.file).toMatchObject({ name: "Monthly" });
+    await deleteTemplateWithKey(k, "dashboards", mine.id);
+    expect(await getTemplateFileWithKey(k, "dashboards", mine.id)).toBeNull();
+    expect((await auditRowsOf(w.id, "template.")).map((r) => r.kind)).toContain("template.deleted");
   });
 
   it("is refused without the scope, to a Guest and in the wrong family", async () => {

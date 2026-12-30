@@ -50,7 +50,9 @@ export function measureSeries(m: Metric, data: CanvasData, panel: Panel): Bar[] 
 /** Finds an annotation's target among a panel's items; undefined when the target is gone. */
 export function resolveAnchor<T extends { label: string; value: number; period?: string; delta?: number }>(items: T[], a: Anchor): T | undefined {
   if (!items.length) return undefined;
-  if (a.type === "period") return items.find((x) => x.period === a.period);
+  if (a.type === "period") return a.period === undefined ? undefined : items.find((x) => x.period === a.period);
+  // A stored row may lack the label its type needs; hide the annotation rather than break the page.
+  if (a.type === "row" && a.label === undefined) return undefined;
   if (a.type === "row") return items.find((x) => x.label.toLowerCase() === a.label.toLowerCase());
   switch (a.rule) {
     case "max": return items.reduce((m, x) => (x.value > m.value ? x : m));
