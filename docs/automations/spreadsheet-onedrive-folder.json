@@ -1,13 +1,13 @@
 {
-  "name": "Google Drive spreadsheet to Ziffr",
+  "name": "OneDrive spreadsheet to Ziffr",
   "nodes": [
     {
       "parameters": {
-        "content": "Google Drive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder.\n2. Add the Google Drive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, the run shows as failed and the files are sent again on the next run.",
+        "content": "OneDrive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder's share token (the download in Ziffr fills both in).\n2. Add the Microsoft OneDrive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, the run shows as failed and the files are sent again on the next run.",
         "height": 560,
         "width": 520
       },
-      "id": "a26f6bac-07cf-5bb9-8fea-6148244226ca",
+      "id": "f709bbb5-bc98-5ce6-966e-d4b2ec8f8ec0",
       "name": "Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
@@ -26,7 +26,7 @@
           ]
         }
       },
-      "id": "6855fa28-511f-507b-9f48-b11eedb7474a",
+      "id": "2ed6292b-f120-5e23-8a67-60e331b8750e",
       "name": "Every day at 9",
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
@@ -36,28 +36,17 @@
       ]
     },
     {
-      "parameters": {},
-      "id": "e56e983f-6762-57b6-9b42-feb899e7e40d",
-      "name": "When clicking ‘Execute workflow’",
-      "type": "n8n-nodes-base.manualTrigger",
-      "typeVersion": 1,
-      "position": [
-        0,
-        420
-      ]
-    },
-    {
       "parameters": {
         "assignments": {
           "assignments": [
             {
-              "id": "c75a22c1-a567-58a7-8475-411d1b751917",
+              "id": "2825c7a7-fb98-54a4-9ed6-18d7c0357201",
               "name": "ziffrUrl",
               "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
               "type": "string"
             },
             {
-              "id": "77fcff87-a327-5635-8e18-51e1918f0358",
+              "id": "1e83f9f7-4339-547f-94f1-82604a5e3d5e",
               "name": "folderId",
               "value": "REPLACE-WITH-THE-FOLDER-ID",
               "type": "string"
@@ -66,7 +55,7 @@
         },
         "options": {}
       },
-      "id": "d454ab23-31c9-501a-b40d-8742bbd660f1",
+      "id": "9244baa0-b8f6-5352-8289-350c8bcae273",
       "name": "Settings",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
@@ -77,41 +66,39 @@
     },
     {
       "parameters": {
-        "resource": "fileFolder",
-        "operation": "search",
-        "searchMethod": "query",
-        "queryString": "trashed = false",
-        "returnAll": true,
-        "filter": {
-          "folderId": {
-            "__rl": true,
-            "mode": "id",
-            "value": "={{ $('Settings').first().json.folderId }}"
-          },
-          "whatToSearch": "files"
-        },
-        "options": {
-          "fields": [
-            "id",
-            "name",
-            "mimeType",
-            "modifiedTime"
-          ]
-        }
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/shares/{{ encodeURIComponent($('Settings').first().json.folderId) }}/driveItem/children?$top=999&$select=id,name,lastModifiedDateTime,file,parentReference",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {}
       },
-      "id": "97ff365d-0a72-5ca7-a0c0-09c154f7bec3",
+      "id": "721a65a9-76fe-5480-a314-3bb5ccb9956b",
       "name": "List the folder",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         450,
         300
       ],
       "credentials": {
-        "googleDriveOAuth2Api": {
-          "name": "Google Drive account"
+        "microsoftOneDriveOAuth2Api": {
+          "name": "Microsoft Drive account"
         }
       }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "value",
+        "options": {}
+      },
+      "id": "4c774ff6-7031-5c4a-bcde-7fdb042f6436",
+      "name": "One per file",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
     },
     {
       "parameters": {
@@ -124,29 +111,20 @@
           },
           "conditions": [
             {
-              "id": "ac78a3ba-08a0-5c5b-b481-6ea34c1c73a6",
+              "id": "7b823c3f-923a-5148-bc6d-3f7f59e1f421",
               "leftValue": "={{ $json.name }}",
               "rightValue": "^(?!~[$]).*[.](xlsx|xlsm|xls|ods|csv)$",
               "operator": {
                 "type": "string",
                 "operation": "regex"
               }
-            },
-            {
-              "id": "f53b1960-8f71-5673-9d48-215e9391991d",
-              "leftValue": "={{ $json.mimeType }}",
-              "rightValue": "application/vnd.google-apps.spreadsheet",
-              "operator": {
-                "type": "string",
-                "operation": "equals"
-              }
             }
           ],
-          "combinator": "or"
+          "combinator": "and"
         },
         "options": {}
       },
-      "id": "0560b970-ae08-5d48-a8aa-2955ae015263",
+      "id": "80817b57-51e8-5938-bdf6-818e370d8909",
       "name": "Spreadsheets only",
       "type": "n8n-nodes-base.filter",
       "typeVersion": 2.2,
@@ -158,13 +136,13 @@
     {
       "parameters": {
         "operation": "removeItemsSeenInPreviousExecutions",
-        "dedupeValue": "={{ $json.id + ' ' + $json.modifiedTime }}",
+        "dedupeValue": "={{ $json.id + ' ' + $json.lastModifiedDateTime }}",
         "options": {
           "historySize": 10000,
           "scope": "workflow"
         }
       },
-      "id": "56e2b081-b6bf-59ab-a550-f91dea7266f9",
+      "id": "67d9eedb-11db-5927-a6d5-3b75f4cb45ea",
       "name": "Changed since the last look",
       "type": "n8n-nodes-base.removeDuplicates",
       "typeVersion": 2,
@@ -178,14 +156,14 @@
         "sortFieldsUi": {
           "sortField": [
             {
-              "fieldName": "modifiedTime",
+              "fieldName": "lastModifiedDateTime",
               "order": "descending"
             }
           ]
         },
         "options": {}
       },
-      "id": "71581fa5-0c69-59ec-b1b3-1e49cddf6366",
+      "id": "73f5592e-d530-5807-94a1-0bd04bdc720c",
       "name": "Newest first",
       "type": "n8n-nodes-base.sort",
       "typeVersion": 1,
@@ -198,7 +176,7 @@
       "parameters": {
         "maxItems": 2
       },
-      "id": "5b3abd91-12cc-5e0d-9249-f7a659f4803e",
+      "id": "a86a9ace-4512-58b7-b520-add655e49b8d",
       "name": "At most two",
       "type": "n8n-nodes-base.limit",
       "typeVersion": 1,
@@ -209,40 +187,36 @@
     },
     {
       "parameters": {
-        "resource": "file",
-        "operation": "download",
-        "fileId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $json.id }}"
-        },
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/drives/{{ encodeURIComponent($json.parentReference.driveId) }}/items/{{ encodeURIComponent($json.id) }}/content",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
         "options": {
-          "binaryPropertyName": "data",
-          "fileName": "={{ $json.mimeType === 'application/vnd.google-apps.spreadsheet' ? $json.name + '.xlsx' : $json.name }}",
-          "googleFileConversion": {
-            "conversion": {
-              "sheetsToFormat": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
             }
           }
         }
       },
-      "id": "25a3266e-7680-591b-addd-05c821cf212c",
+      "id": "7c39f574-3db1-500d-a513-0e308ee9ee62",
       "name": "Download",
-      "type": "n8n-nodes-base.googleDrive",
-      "typeVersion": 3,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1780,
         300
       ],
       "credentials": {
-        "googleDriveOAuth2Api": {
-          "name": "Google Drive account"
+        "microsoftOneDriveOAuth2Api": {
+          "name": "Microsoft Drive account"
         }
       },
-      "onError": "continueErrorOutput",
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -251,7 +225,7 @@
           "includeBinaries": true
         }
       },
-      "id": "d47ea8e9-991b-5ed6-a42d-40dd18b55c81",
+      "id": "691f6ce0-1170-5b2b-8ff2-2d55f3422303",
       "name": "Together",
       "type": "n8n-nodes-base.aggregate",
       "typeVersion": 1,
@@ -271,7 +245,7 @@
           },
           "conditions": [
             {
-              "id": "6ceac0ec-7c1e-5f69-9675-ceb804938e89",
+              "id": "338808dd-86a1-5148-bc31-0032de0d02b0",
               "leftValue": "={{ Object.keys($binary).length }}",
               "rightValue": 1,
               "operator": {
@@ -284,7 +258,7 @@
         },
         "options": {}
       },
-      "id": "bdafb6cc-a516-5d9d-90dd-682ce7ec91ae",
+      "id": "a19aa947-1bf5-52de-aba1-5ab76d089678",
       "name": "Two files?",
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
@@ -311,7 +285,7 @@
             {
               "parameterType": "formData",
               "name": "modified",
-              "value": "={{ $json.data[0].modifiedTime }}"
+              "value": "={{ $json.data[0].lastModifiedDateTime }}"
             },
             {
               "parameterType": "formBinaryData",
@@ -321,15 +295,20 @@
             {
               "parameterType": "formData",
               "name": "modified",
-              "value": "={{ $json.data[1].modifiedTime }}"
+              "value": "={{ $json.data[1].lastModifiedDateTime }}"
             }
           ]
         },
         "options": {
-          "timeout": 120000
+          "timeout": 120000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
-      "id": "145435a6-a669-50cb-93ee-d4660d51b44d",
+      "id": "10db98b0-bd48-530d-8494-0dd9a532f571",
       "name": "Send both to Ziffr",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -365,15 +344,20 @@
             {
               "parameterType": "formData",
               "name": "modified",
-              "value": "={{ $json.data[0].modifiedTime }}"
+              "value": "={{ $json.data[0].lastModifiedDateTime }}"
             }
           ]
         },
         "options": {
-          "timeout": 120000
+          "timeout": 120000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
         }
       },
-      "id": "7135a29f-bd0d-5e2b-bf9e-3abe014f9e3b",
+      "id": "ae7c2d81-abbc-5db5-a24a-f2b996a12c51",
       "name": "Send to Ziffr",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
@@ -399,7 +383,7 @@
           "scope": "workflow"
         }
       },
-      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a01",
+      "id": "acef3e2d-e5d5-5dd9-8f19-0921ae16acf7",
       "name": "Try these again next time",
       "type": "n8n-nodes-base.removeDuplicates",
       "typeVersion": 2,
@@ -412,7 +396,7 @@
       "parameters": {
         "errorMessage": "The file did not get to Ziffr. It is sent again on the next run. If this stays, download the workflow again in Ziffr."
       },
-      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a02",
+      "id": "ec2fb37e-ab8f-57cc-8309-4e55b3ec3c4c",
       "name": "Show that it failed",
       "type": "n8n-nodes-base.stopAndError",
       "typeVersion": 1,
@@ -420,21 +404,21 @@
         2660,
         660
       ]
+    },
+    {
+      "parameters": {},
+      "id": "13f3ec9b-e749-55c6-8e5c-8c839ebe5eb1",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ]
     }
   ],
   "connections": {
     "Every day at 9": {
-      "main": [
-        [
-          {
-            "node": "Settings",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "When clicking ‘Execute workflow’": {
       "main": [
         [
           {
@@ -457,6 +441,17 @@
       ]
     },
     "List the folder": {
+      "main": [
+        [
+          {
+            "node": "One per file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One per file": {
       "main": [
         [
           {
@@ -587,6 +582,17 @@
         [
           {
             "node": "Show that it failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
             "type": "main",
             "index": 0
           }

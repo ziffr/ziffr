@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { db } from "./db";
+import { createMetric } from "./metrics";
 import type { sendMail } from "./mail";
 import type { Place } from "./spreadsheet-source";
 import {
@@ -15,6 +16,7 @@ import {
 import { submitValue, submissionEffects } from "./submissions";
 import { spreadsheetWorkflow } from "./spreadsheet-workflow";
 import { workspace } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { forgetWorkspaceKey } from "./workspace-keys";
 
 let t: Awaited<ReturnType<typeof workspace>>;
@@ -179,6 +181,27 @@ describe("Spreadsheet Sources", () => {
       expect(rows).toHaveLength(1);
       expect(rows[0].plain).toBe(0);
     }
+  });
+
+  it("refuses the key of a person whose access the Organisation has paused, and takes it again after", async () => {
+    const { secret: key } = await createSpreadsheetKey(me(), sourceId);
+    const unblock = await blockInOrganisationOf(t.id, ben);
+    expect(await admit(key)).toBe("wrong_key");
+    expect(await ports().sourceForKey(key)).toBeNull();
+    await unblock();
+    expect(await admit(key)).toBe("ok");
+    await revokeSpreadsheetKey(me(), sourceId);
+  });
+
+  it("takes a Rating's figure only as a Step, Not applicable where the Scale has it, like every other way in", async () => {
+    const mood = await createMetric(t.actor(owner, "owner"), { name: "Mood", kind: "rating", scalePreset: "yes-maybe-no" } as never, { recordCreated: async () => undefined, promptSubmitter: async () => false as const });
+    await t.token(mood.id, ben);
+    await t.share(mood.id, ben);
+    const id = (await createSpreadsheetSource(me(), "Ratings")).id;
+    await saveSpreadsheetPlace(me(), id, place(mood.id));
+    const got = await recordSpreadsheetValues(me(), id, { values: [{ metricId: mood.id, period: "2026-05-01", value: -1 }, { metricId: mood.id, period: "2026-06-01", value: 9 }] });
+    expect(got.ok && got.results.map((r) => r.outcome)).toEqual(["recorded", "rejected_not_a_step"]);
+    expect(await values(mood.id)).toEqual(["2026-05-01"]);
   });
 
   it("counts a person's uploads on, when a Source with its calls is deleted", async () => {
