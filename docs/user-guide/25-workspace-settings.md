@@ -28,7 +28,7 @@ Click **Workspace** in the sidebar to open its pages.
 | **Content** (**My content** for a Member) | Everyone but Guests | [Content](26-members-and-access.md#content) |
 | **Workflows** | Everyone but Guests | [Workflows](13-workflows.md) |
 | **Connections** | Everyone | [Connections and data flow](27-connections-and-data.md) |
-| **Starter Kits** | Those who have no Starter Kits row in the sidebar | [Starter Kits](23-starter-kits.md) |
+| **Starter Kits** | Those who have no Starter Kits entry of their own in the sidebar | [Starter Kits](23-starter-kits.md) |
 | **Settings** | Everyone but Guests | Below |
 
 **Settings** has its own side list, showing only what your role may use:

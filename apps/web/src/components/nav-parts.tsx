@@ -5,7 +5,7 @@ import type { Stage } from "@ziffr/core/stage";
 import { StageMark } from "@/components/stage-mark";
 import Link from "next/link";
 import { Fragment, useState, useTransition } from "react";
-import { ArrowLeftRight, Building2, ChevronRight, LogOut, Plus } from "lucide-react";
+import { ArrowLeftRight, Building2, ChevronRight, LogOut, Package, Plus } from "lucide-react";
 import { DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { MenuRow } from "@/components/ui/tab-bar";
 import { Spinner } from "@/components/ui/spinner";
@@ -84,6 +84,7 @@ export function PhoneWorkspaceSwitch({ account }: { account: Account }) {
           {account.practiceMaking && <li><PracticeMakingRow /></li>}
           {/* A plain link: one more Workspace gets a frame without this one's names (spec 0093), so the page is loaded anew. */}
           {!account.showcase && <li><MenuRow render={<a href="/first-steps?another=1" />} icon={<Plus aria-hidden />}>New workspace</MenuRow></li>}
+          {!account.showcase && !account.guest && <li><MenuRow render={<Link href="/settings/starter-kits" />} icon={<Package aria-hidden />}>Browse Starter Kits</MenuRow></li>}
         </ul>
       )}
     </li>

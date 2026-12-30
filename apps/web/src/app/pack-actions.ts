@@ -3,6 +3,7 @@
 // install, update or uninstall (Owners and Admins; Owners for a Pack with Themes; never in the demo).
 import { revalidatePath } from "next/cache";
 import { notFound } from "next/navigation";
+import { Refused } from "@ziffr/core/actor";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { installPackFile, readPackFile } from "@ziffr/core/packs";
@@ -190,11 +191,19 @@ export async function installFromTheMarketplace(packId: string, version: string,
   });
 }
 
+// A set-up page names the Workspace it was drawn for, and nothing is added once the person looks at another one. The id is
+// only compared, never used to pick a Workspace.
+async function drawnFor(workspaceId: string | undefined) {
+  const actor = await currentActor();
+  if (workspaceId !== undefined && actor.workspaceId !== workspaceId) throw new Refused("You switched Workspaces in another tab. Reload this page.");
+  return actor;
+}
+
 /** Adds a Marketplace Pack from its set-up page: only the file whose mark the page opened with. */
-export async function addLookedAtFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: string; fileMark?: string }) {
+export async function addLookedAtFromTheMarketplace(packId: string, version: string, confirmed: { assistantTexts: boolean; shareContact?: string; terms?: string; flows?: string; fileMark?: string }, workspaceId?: string) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installLookedAtFromMarketplace(await currentActor(), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, flows: typeof confirmed?.flows === "string" ? confirmed.flows : undefined, fileMark: typeof confirmed?.fileMark === "string" ? confirmed.fileMark : undefined }, (l) => { looksLeftOut = l; });
+    const id = await installLookedAtFromMarketplace(await drawnFor(workspaceId), String(packId ?? ""), String(version ?? ""), { assistantTexts: confirmed?.assistantTexts === true, shareContact: typeof confirmed?.shareContact === "string" ? confirmed.shareContact : undefined, terms: confirmed?.terms, flows: typeof confirmed?.flows === "string" ? confirmed.flows : undefined, fileMark: typeof confirmed?.fileMark === "string" ? confirmed.fileMark : undefined }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });
@@ -229,10 +238,10 @@ export async function readIncludedPackFile(packId: string) {
 }
 
 /** Installs one of Ziffr's own Packs, named by its id, by a person's click. */
-export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean; terms?: string }) {
+export async function installIncludedPackFile(packId: string, confirmed: { assistantTexts: boolean; terms?: string }, workspaceId?: string) {
   return attempt(async () => {
     let looksLeftOut: { name: string; reason: string }[] = [];
-    const id = await installIncludedPack(await currentActor(), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
+    const id = await installIncludedPack(await drawnFor(workspaceId), String(packId ?? ""), { assistantTexts: confirmed?.assistantTexts === true, terms: confirmed?.terms }, (l) => { looksLeftOut = l; });
     revalidatePath("/", "layout");
     return { id, looksLeftOut };
   });

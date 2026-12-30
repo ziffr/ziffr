@@ -33,6 +33,10 @@ describe("trailFor with the sidebar", () => {
     expect(words2("/settings/plan")).toBe("Ziffr > Workspace > Settings > Plan");
     expect(words2("/metrics")).toBe("Ziffr > Metrics");
   });
+  it("puts Starter Kits right under Ziffr where no list of the sidebar holds it, as it has an entry of its own", () => {
+    expect(trailFor("/settings/starter-kits", {}, nav).map((s) => s.label)).toEqual(["Ziffr", "Starter Kits"]);
+    expect(parentOf("/settings/starter-kits/installed/s1", nav)).toBe("/settings/starter-kits");
+  });
   it("puts the person's own pages under Your settings, by the menu's own words", () => {
     const mine: Nav = { ...nav, yours: [{ href: "/settings/profile", label: "Profile" }, { href: "/settings/keys", label: "Access Keys" }] };
     const keys = trailFor("/settings/keys", {}, mine);

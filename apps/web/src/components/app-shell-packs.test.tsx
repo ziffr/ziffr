@@ -27,32 +27,32 @@ let host: HTMLElement; let root: Root;
 async function show(packs: boolean, path = "/settings/starter-kits") {
   at.path = path;
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<AppShell workspace={workspaceTree("owner", packs)} settings={settingsGroups("owner", packs)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
+  await act(async () => { root.render(<AppShell kits={packs} workspace={workspaceTree("owner")} settings={settingsGroups("owner", packs)} pinned={[]} due={0} account={null} guide="/guide" collapsed={false}>page</AppShell>); });
 }
 afterEach(async () => { await act(async () => root.unmount()); host.remove(); document.body.innerHTML = ""; });
 
 const sidebar = () => document.querySelector('nav[aria-label="Main"]')!;
+const bar = () => document.querySelector('aside[aria-label="Sidebar"]')!;
 const rows = (box: ParentNode) => [...box.querySelectorAll("a")].map((a) => a.textContent);
-const marked = () => [...sidebar().querySelectorAll('[aria-current="page"], [data-active="true"]')].map((e) => e.textContent);
+const marked = () => [...bar().querySelectorAll('[aria-current="page"], [data-active="true"]')].map((e) => e.textContent);
 const settingsList = () => document.querySelector('main nav:not([aria-label="breadcrumb"])');
 
 describe("Packs in the sidebar", () => {
-  it("is a row of the Workspace group before Settings, the one row marked, and shows no Settings list beside the page", async () => {
+  it("is an entry of its own at the foot above Help, the one row marked, not a row of the Workspace group, and shows no Settings list beside the page", async () => {
     await show(true, "/settings/starter-kits/installed");
-    const r = rows(sidebar());
-    expect(r.indexOf("Starter Kits")).toBe(r.indexOf("Connections") + 1);
-    expect(r.slice(r.indexOf("Starter Kits") + 1, r.indexOf("Settings") + 1)).toEqual(["Settings"]);
-    expect(sidebar().querySelector('a[href="/settings/starter-kits"]')).not.toBeNull();
+    expect(rows(sidebar())).not.toContain("Starter Kits");
+    const r = rows(bar());
+    expect(r.filter((x) => x === "Starter Kits")).toHaveLength(1);
+    expect(document.querySelector("#workspace-pages")?.textContent ?? "").not.toContain("Starter Kits");
     expect(marked()).toEqual(["Starter Kits"]);
     expect(settingsList()).toBeNull();
   });
 
-  it("gives its list the sidebar, with a way back to the Workspace and no menu", async () => {
-    for (const packs of [true, false]) {
+  it("gives its list the sidebar, with a way back Home or to the Workspace and no menu", async () => {
+    for (const [packs, back, href] of [[true, "Home", "/"], [false, "Workspace", "/team"]] as const) {
       await show(packs);
-      const bar = document.querySelector('aside[aria-label="Sidebar"]')!;
-      expect(bar.querySelector('nav[aria-label="Main"]')).toBeNull();
-      expect([...bar.querySelectorAll("a")].map((a) => a.textContent!.trim())).toContain("Workspace");
+      expect(bar().querySelector('nav[aria-label="Main"]')).toBeNull();
+      expect([...bar().querySelectorAll("a")].find((a) => a.textContent!.trim() === back)?.getAttribute("href")).toBe(href);
       // The Settings list stays for phones only, never as a second column.
       if (settingsList()) expect(settingsList()!.closest(".md\\:hidden")).not.toBeNull();
       await act(async () => root.unmount()); document.body.innerHTML = "";
@@ -60,14 +60,14 @@ describe("Packs in the sidebar", () => {
     await show(true);
   });
 
-  it("is also in the Workspace part of More on a phone, not beside Analyze", async () => {
+  it("is apart, above Help, under More on a phone, not in the Workspace's settings", async () => {
     await show(true);
     await act(async () => [...document.querySelectorAll<HTMLElement>('nav[aria-label="Tabs"] button')].find((b) => b.textContent === "More")!.click());
     const dialog = document.querySelector('[role="dialog"]')!;
-    expect(rows(dialog)).not.toContain("Starter Kits");
+    const more = [...dialog.querySelectorAll("li a, li button")].map((e) => e.textContent);
+    expect(more.indexOf("Help")).toBe(more.indexOf("Starter Kits") + 1);
     await act(async () => [...dialog.querySelectorAll<HTMLElement>("button")].find((b) => b.textContent === "Workspace settings")!.click());
-    const more = rows(dialog);
-    expect(more.indexOf("Starter Kits")).toBe(more.indexOf("Connections") + 1);
+    expect(rows(dialog).filter((x) => x === "Starter Kits")).toHaveLength(1);
   });
 
   it("stays in the Settings list for everyone else", async () => {

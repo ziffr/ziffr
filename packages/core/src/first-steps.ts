@@ -67,8 +67,10 @@ const UNMARKED_FOR = 60 * 60 * 1000;
 // The Workspace an attempt a moment ago made and could not mark as First Steps': made within the hour with this name,
 // the person its Owner and the only one in it, with no Metric, dashboard, Contact or invitation and no saved Workspace
 // Profile, so that nothing made by hand is overwritten. It is taken up instead of making a second one, which would
-// use up one of a trial's three or be refused by the limit of one Workspace per person.
-async function leftUnmarked(personId: string, name: string, organisationId?: string): Promise<string | null> {
+// use up one of a trial's three or be refused by the limit of one Workspace per person. A Starter Kit's new Workspace
+// (kit-workspace.ts) is taken up the same way; `except` is the Workspace the person is in, which is never "the new one".
+/** The still empty Workspace an attempt a moment ago made, so that it is taken up instead of a second one. */
+export async function leftUnmarked(personId: string, name: string, organisationId?: string, except?: string): Promise<string | null> {
   const unread = () => new Error("The Workspace could not be created.");
   const { data: mine, error } = await db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner");
   if (error) throw unread();
@@ -78,6 +80,7 @@ async function leftUnmarked(personId: string, name: string, organisationId?: str
     .is("industry", null).is("segment", null).is("country", null).is("currency", null).is("employee_band", null).is("revenue_band", null);
   if (unfound) throw unread();
   for (const { id } of recent) {
+    if (id === except) continue;
     // A Workspace in another Organisation than the chosen one is not taken up: the choice would be ignored.
     if (organisationId) {
       const { data: w, error: e } = await db().from("workspaces").select("organisation_id").eq("id", id).single();
