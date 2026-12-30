@@ -17,6 +17,7 @@ import * as keyChange from "@ziffr/core/workspace-key-change";
 import * as usage from "@ziffr/core/installation-usage";
 import * as announcements from "@ziffr/core/installation-announcements";
 import * as users from "@ziffr/core/installation-users";
+import * as organisationPeople from "@ziffr/core/organisation-people";
 import { signOutEverywhere as endAllOwnSessions } from "@ziffr/core/admin-session";
 import * as workspaces from "@ziffr/core/installation-workspaces";
 import * as accountDeletion from "@ziffr/core/installation-account-deletion";
@@ -91,6 +92,16 @@ export async function setMarketplaceConnection(connect: boolean): Promise<Result
 }
 
 /** Adds an Installation Admin by the address of someone who signed in here before. */
+/** Who may be named for a sole Organisation Admin's Organisation, read only when asked. */
+export async function loadInstallationSuccessors(userId: string, organisationId: string) {
+  return withInstallationActor(async (a) => ({ people: await organisationPeople.installationSuccessorCandidates(a, String(userId ?? "").slice(0, 64), String(organisationId ?? "").slice(0, 64)) }));
+}
+
+/** Names another Organisation Admin in place of a sole one; the core decides whether it may, and audits it. */
+export async function nameInstallationSuccessor(userId: string, organisationId: string, personId: string): Promise<Result> {
+  return run((a) => organisationPeople.installationNameSuccessor(a, String(userId ?? "").slice(0, 64), String(organisationId ?? "").slice(0, 64), String(personId ?? "").slice(0, 64)));
+}
+
 export async function addInstallationAdmin(email: string): Promise<Result> {
   return run((a) => admins.addInstallationAdmin(a, String(email ?? "")));
 }

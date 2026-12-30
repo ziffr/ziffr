@@ -7,7 +7,7 @@ create function organisations_left_without_admin(p_person text) returns table (o
 language sql stable security definer set search_path = public as $$
   select o.id, o.name from organisation_admins a join organisations o on o.id = a.organisation_id
   where a.person_id = p_person and not o.implicit
-    and not exists (select 1 from organisation_admins b where b.organisation_id = o.id and b.person_id <> p_person)
+    and not exists (select 1 from organisation_admins b where b.organisation_id = o.id and b.person_id <> p_person and not person_blocked(b.person_id))
     and exists (select 1 from workspaces w where w.organisation_id = o.id and w.practice_for is null
       and not (
         exists (select 1 from memberships m where m.workspace_id = w.id and m.user_id = p_person and m.role = 'owner')
@@ -40,13 +40,32 @@ grant execute on function erase_person(text, text, text, text, text[], jsonb) to
 
 -- Replaces the function of 20261225232000: a sole Organisation Admin whose Organisation still has Workspaces stays too.
 create or replace function delete_lone_person(p_person text) returns uuid
-language sql security definer set search_path = public as $$
+language plpgsql security definer set search_path = public as $$
+declare
+  v_auth uuid;
+begin
+  -- The same Organisation locks, in the same order, as erase_person: two Admins cannot both go at once.
+  perform 1 from organisations o where o.id in (select a.organisation_id from organisation_admins a where a.person_id = p_person) order by o.id for update;
   delete from profiles p where p.id = p_person
     and not exists (select 1 from memberships m where m.user_id = p_person)
     and not exists (select 1 from installation_admins a where a.person_id = p_person)
     and not exists (select 1 from organisations_left_without_admin(p_person))
-  returning p.auth_user_id
-$$;
+  returning p.auth_user_id into v_auth;
+  return v_auth;
+end $$;
+
+-- A blocked co-Admin cannot act, so does not count as the other Admin when one steps down.
+create or replace function organisation_admin_leave(p_organisation uuid, p_person text) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  perform 1 from organisations where id = p_organisation for update;
+  if not exists (select 1 from organisation_admins where organisation_id = p_organisation and person_id = p_person) then return 'not_admin'; end if;
+  if not exists (select 1 from organisation_admins a where a.organisation_id = p_organisation and a.person_id <> p_person and not person_blocked(a.person_id)) then return 'last'; end if;
+  delete from organisation_admins where organisation_id = p_organisation and person_id = p_person;
+  return 'left';
+end $$;
+revoke all on function organisation_admin_leave(uuid, text) from public, anon, authenticated;
+grant execute on function organisation_admin_leave(uuid, text) to service_role;
 
 -- The job records why it did not delete an account.
 alter table account_deletions drop constraint account_deletions_refused_check;

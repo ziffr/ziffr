@@ -108,7 +108,7 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
     const what = why === "owns_workspace"
       ? "You own a Workspace. Hand it over to another Owner, or delete it, and then ask again."
       : why === "organisation_admin"
-        ? "You are the only Organisation Admin of an Organisation that still has Workspaces. Make someone else an Organisation Admin on Your profile, and then ask again."
+        ? "You are the only Organisation Admin of an Organisation that still has Workspaces. Make someone else an Organisation Admin on Your profile (without a Workspace: on the Download my data page), and then ask again."
       : byAdmin
         ? "You are an Installation Admin of this Ziffr, so your account cannot be deleted at another Installation Admin's request."
         : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";

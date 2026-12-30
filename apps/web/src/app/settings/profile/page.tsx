@@ -11,7 +11,6 @@ import { mySettableLimits } from "@ziffr/core/limits";
 import { LimitsForm } from "@/components/limits-form";
 import { setMySettableLimit } from "@/app/settings-actions";
 import { myAccountDeletion, planAccountDeletion } from "@ziffr/core/account-deletion";
-import { adminSuccessors } from "@ziffr/core/organisation-people";
 import { DeleteAccountForm } from "./delete-account-form";
 import { MyDataDownload } from "@/components/my-data-download";
 import { PersonMove } from "@/components/person-move";
@@ -33,7 +32,6 @@ export default async function ProfilePage() {
   // Deleting your account (spec 0071): not in the demo, whose people are made up.
   const [plan, waiting] = demo ? [null, null] : await Promise.all([planAccountDeletion(actor), myAccountDeletion(actor)]);
   // Only where the plan says so: nobody else is shown the people of an Organisation here.
-  const successors = plan?.onlyAdminOf.length ? await adminSuccessors(actor) : [];
   // Your own data as one file: not in the demo.
   // Your own Spreadsheet Links (spec 0092): none in the demo or where an Owner switched them off, which ended them all.
   const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
@@ -52,7 +50,7 @@ export default async function ProfilePage() {
       {!demo && <SettingsSection title="Your data"><MyDataDownload /></SettingsSection>}
       {!demo && <SettingsSection title="Move your settings"><PersonMove /></SettingsSection>}
       {practice && <PracticeWorkspaceSection state={practice} app={null} />}
-      {plan && <DeleteAccountForm plan={plan} successors={successors} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
+      {plan && <DeleteAccountForm plan={plan} waiting={waiting ? (waiting.path === "now" ? "now" : new Date(waiting.runAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })) : null} />}
     </FormPage>
   );
 }

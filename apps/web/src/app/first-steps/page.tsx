@@ -3,7 +3,9 @@
 // a Workspace it made and has not finished. Anyone else goes Home. The browser gets that person's own id, their Workspace's answers, the name of its first Metric, a few entries
 // of the Metric Catalog to suggest, their own Business Function, the Workspace's industry and trial limits, what they may ask to join and whether one more Workspace may be made, nothing more.
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
+import { myOrganisationsNeedingAdmin } from "@ziffr/core/organisation-people";
 import { listMyFirstConnections } from "@ziffr/core/assistant-first-workspace";
 import { firstStepsState } from "@ziffr/core/first-steps";
 import { joinableWorkspaces } from "@ziffr/core/invitations";
@@ -81,8 +83,15 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   // The page says that Tips come by email, so the Installation notes since when it has (spec 0091).
   if (context.trial?.tips) await noteTipsDefault();
   const waiting = context.hasWorkspace ? [] : await listMyFirstConnections(personId);
+  // Removed from every Workspace but still the last Organisation Admin: names of their own Organisations only.
+  const needing = context.hasWorkspace ? [] : await myOrganisationsNeedingAdmin({ personId, workspaceId: "" });
   return (
     <>
+      {needing.length > 0 && (
+        <p className="layout-public px-4 pt-4 text-sm">
+          You are the only Organisation Admin of {needing.map((o) => o.name).join(", ")}. <Link href="/my-data" className="inline-flex min-h-11 items-center underline">Name another Admin</Link>
+        </p>
+      )}
       {waiting.length > 0 && <WaitingAssistants assistants={waiting} />}
       <FirstStepsFlow context={context} />
     </>

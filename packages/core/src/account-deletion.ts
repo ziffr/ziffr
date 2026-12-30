@@ -354,6 +354,11 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       if (whyBlockedCoOwned(again.blockedCoOwned)) return await stop("owns_workspace", true);
       for (const w of again.coOwned) if (!(await takingOver(w.workspaceId, personId))) return await stop("owns_workspace", true);
     }
+    // Asked once more just before signing them out: since the plan was read, the other Admin may have left or been blocked, and
+    // the database would refuse only after they were already half removed.
+    const { data: stillLast, error: lastError } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+    if (lastError) throw new Error("Your Organisations could not be read.");
+    if (((stillLast ?? []) as unknown[]).length) return await stop("organisation_admin", true);
     const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (who?.auth_user_id) {
       const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });

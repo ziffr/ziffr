@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
   // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
   "metrics/[slug]/where-used-actions:showStructure",
@@ -162,6 +163,8 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:readHolderPlan",
   "use-pack/actions:changeHolder",
   "installation-license-actions:uploadLicense",
+    "installation-actions:loadInstallationSuccessors",
+    "installation-actions:nameInstallationSuccessor",
   "installation-actions:addInstallationAdmin",
   "installation-actions:blockUser",
   "installation-actions:endAccessAgain",

@@ -27,7 +27,7 @@ export type InstallationUserDetail = {
   roles: RoleCounts;
   /** The Organisations they are an Organisation Admin of, with how many Workspaces and Admins each has. Empty on a
    * self-hosted Installation. */
-  organisations: { organisationId: string; name: string; workspaces: number; admins: number }[];
+  organisations: { organisationId: string; name: string; workspaces: number; admins: number; needsAdmin: boolean }[];
   /** How many of each they made, over all their Workspaces; ended ones are not counted. */
   made: { viewLinks: number; webhooks: number; feeds: number };
   audit: DetailAuditLine[];
@@ -46,13 +46,17 @@ async function organisationsAdministered(personId: string): Promise<Installation
   const { data, error } = await db().from("organisation_admins").select("organisations!inner(id, name, implicit)").eq("person_id", personId).eq("organisations.implicit", false);
   if (error) throw new Error("The Organisations could not be read.");
   const mine = (data ?? []).map((r) => r.organisations as unknown as { id: string; name: string }).sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
+  // Those where no other Admin counts (a blocked one does not), so an Installation Admin can name one.
+  const { data: left, error: leftError } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+  if (leftError) throw new Error("The Organisations could not be read.");
+  const needs = new Set(((left ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
   return Promise.all(mine.map(async (o) => {
     const [ws, admins] = await Promise.all([
       db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", o.id).is("practice_for", null).neq("id", DEMO_WORKSPACE_ID),
       db().from("organisation_admins").select("person_id", { count: "exact", head: true }).eq("organisation_id", o.id),
     ]);
     if (ws.error || admins.error) throw new Error("The Organisations could not be read.");
-    return { organisationId: o.id, name: o.name, workspaces: ws.count ?? 0, admins: admins.count ?? 0 };
+    return { organisationId: o.id, name: o.name, workspaces: ws.count ?? 0, admins: admins.count ?? 0, needsAdmin: needs.has(o.id) };
   }));
 }
 

@@ -59,7 +59,7 @@ export async function requestUserAccountDeletion(actor: InstallationActor, userI
   }
   const plan = await planFor(personId);
   // Not even with the Workspaces: what is left of the Organisation still needs an Admin.
-  if (plan.onlyAdminOf.length) throw new Refused(`This person is the only Organisation Admin of ${plan.onlyAdminOf.map((o) => `"${o.name}"`).join(", ")}, which still has Workspaces. Another Admin is named first; nothing was requested.`);
+  if (plan.onlyAdminOf.length) throw new Refused(`This person is the only Organisation Admin of ${plan.onlyAdminOf.map((o) => `"${o.name}"`).join(", ")}, which still has Workspaces. Name another Admin first, under Organisations they administer on this page; nothing was requested.`);
   const split = mode === "account_and_workspaces" ? await splitOwned(personId) : { sole: [], coOwned: [], blockedCoOwned: [] };
   // "Delete account and its Workspaces" accepts exactly the refusal for owning Workspaces; every other block stays.
   const onlyOwns = mode === "account_and_workspaces" && plan.owned.length > 0 && !!plan.blocked?.startsWith("You own a Workspace");

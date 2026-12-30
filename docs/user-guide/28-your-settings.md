@@ -258,7 +258,7 @@ This removes your sign-in and details, never a Workspace others share. The card 
 
 - If you own a Workspace, you must first make another Member an Owner (Transfer ownership, in the members list) or delete it.
 - A Workspace with no other Owner, Admin or Member goes with you. One where you are only a Guest you just leave.
-- If you are the only Organisation Admin of an Organisation that still has Workspaces, the card asks you to name another first. Pick someone who is an Owner, Admin or Member of one of them and choose **Make them an Admin**. They get an email.
+- If you are the only Organisation Admin of an Organisation that still has Workspaces, the card asks you to name another first. A blocked Admin does not count. Choose **Name another Organisation Admin**, pick someone who is an Owner, Admin or Member of one of its Workspaces and choose **Make them an Admin**. They get an email. An email address is shown only where two people have the same name. If you no longer belong to any Workspace, do the same on **Download my data**, which the first page you see then links to.
 - To start, choose **Delete my account**, then **Email me a code**. Type the six digit code (valid 30 minutes, five tries) and choose **Delete my account** again. Only you can ask: no Admin, no key.
 - If nothing is shared, it happens at once. Otherwise after 7 days, with the day and **Keep my account** on every page until then. Once it runs, **Keep my account** no longer works.
 

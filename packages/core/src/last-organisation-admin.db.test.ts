@@ -8,7 +8,7 @@ import { planAccountDeletion } from "./account-deletion";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
 import { installationUserDetail, installationWorkspaceDetail } from "./installation-details";
-import { adminSuccessors, appointAdminSuccessor } from "./organisation-people";
+import { adminSuccessors, appointAdminSuccessor, installationNameSuccessor, installationSuccessorCandidates } from "./organisation-people";
 import { installationAdmin, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -74,6 +74,36 @@ describe("the last Organisation Admin", () => {
     expect(workspaceDetail.workspace.organisation).toEqual({ organisationId: s.organisation, name: s.name });
     expect(workspaceDetail.organisationAdmins).toHaveLength(1);
     const userDetail = await installationUserDetail(root.actor, account);
-    expect(userDetail.organisations).toEqual([{ organisationId: s.organisation, name: s.name, workspaces: 1, admins: 1 }]);
+    expect(userDetail.organisations).toEqual([{ organisationId: s.organisation, name: s.name, workspaces: 1, admins: 1, needsAdmin: true }]);
+  });
+
+  it("does not count a blocked Admin, and an Installation Admin names the successor of a blocked sole one", async () => {
+    const s = await setup();
+    for (const p of [s.admin, s.next]) await signsIn(p);
+    const root = await installationAdmin(); cleanups.unshift(root.cleanup);
+    const accountOf = async (p: string) => (await db().from("profiles").select("auth_user_id").eq("id", p).single().throwOnError()).data!.auth_user_id as string;
+    const account = await accountOf(s.admin); const nextAccount = await accountOf(s.next);
+    const block = async (id: string, ban: string) => { const { error } = await db().auth.admin.updateUserById(id, { ban_duration: ban }); if (error) throw error; };
+    // A blocked co-Admin does not count: the other is the last one again, and may not step down.
+    await db().from("organisation_admins").insert({ organisation_id: s.organisation, person_id: s.next }).throwOnError();
+    // Not where another Admin can act: the Installation Admin is no way around them.
+    await expect(installationNameSuccessor(root.actor, account, s.organisation, s.owner)).rejects.toBeInstanceOf(Refused);
+    await block(nextAccount, "24h");
+    expect((await planAccountDeletion(s.w.actor(s.admin))).onlyAdminOf).toHaveLength(1);
+    expect((await db().rpc("organisation_admin_leave", { p_organisation: s.organisation, p_person: s.admin })).data).toBe("last");
+    await block(nextAccount, "none");
+    await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.next).throwOnError();
+
+    await block(account, "24h");
+    await expect(installationNameSuccessor({ ...root.actor, personId: s.owner }, account, s.organisation, s.next)).rejects.toBeInstanceOf(Forbidden);
+    expect((await installationSuccessorCandidates(root.actor, account, s.organisation)).map((p) => [p.personId, p.email])).toEqual([[s.next, null]]);
+    // Two equal names are told apart by address.
+    await signsIn(s.owner);
+    await db().from("profiles").update({ name: "Same Name" }).in("id", [s.next, s.owner]).throwOnError();
+    expect((await installationSuccessorCandidates(root.actor, account, s.organisation)).every((p) => p.email?.includes("@"))).toBe(true);
+    await installationNameSuccessor(root.actor, account, s.organisation, s.next);
+    const audit = await db().from("installation_audit_events").select("kind").eq("subject", account).throwOnError();
+    expect(audit.data?.map((e) => e.kind)).toContain("organisation.admin_named");
+    expect((await installationUserDetail(root.actor, account)).organisations[0]).toMatchObject({ admins: 2 });
   });
 });
