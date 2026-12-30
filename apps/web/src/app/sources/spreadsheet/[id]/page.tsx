@@ -25,6 +25,7 @@ const WHY: Record<string, string> = {
   formula_zero: "a formula shows 0 while the cells it reads are empty",
   single_period_unconfirmed: "please confirm which period it is for",
   single_unchanged_without_date: "it has not changed and carries no date",
+  too_complex: "the file is too involved to read safely",
   files_disagree: "two files say different things",
   adds_up: "there is already a figure for that period and this Metric adds figures up",
 };
