@@ -360,7 +360,7 @@ function themeFilesOf(themes: { r: Row; key: string }[], logo: string | null, le
 /** The Ask for a note setting an entry carries: only the setting, never a note; a computed number asks for none (spec 0064). */
 const askOf = (m: Row, formula: unknown, total: unknown) => (!formula && !total && isAskNote(m.ask_note) && m.ask_note !== ASK_NOTE_DEFAULT ? m.ask_note : null);
 /** The lowest Metric format that holds the entry, so an older Ziffr reads every other (specs 0060, 0064, 0119). */
-const formatOf = (ask: unknown, note: unknown, hidden: boolean) => (hidden ? { format: "ziffr.metric/6" as const, hidden: true } : { format: ask ? "ziffr.metric/5" as const : note ? "ziffr.metric/2" as const : "ziffr.metric/1" as const });
+const formatOf = (ask: unknown, note: unknown, hidden: boolean, rating = false) => (hidden ? { format: "ziffr.metric/6" as const, hidden: true } : { format: ask ? "ziffr.metric/5" as const : rating ? "ziffr.metric/4" as const : note ? "ziffr.metric/2" as const : "ziffr.metric/1" as const });
 
 /** The ids gathered of one kind: what was picked, and what the picked live things bring. */
 function pickedIds(k: ExportKind, choice: ExportChoice, live: LiveGathered | null, rowsGiven: boolean): number[] {
@@ -485,7 +485,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
     const hidden = m.hidden_from_lists === true;
     const file: MetricFile = {
       // The newer format only for an entry that says how it is calculated or when to ask for a note, so an older Ziffr reads every other (specs 0060, 0064).
-      ...formatOf(ask, note, hidden), name, ...(m.kind === "rating" ? { kind: "rating" as const, scale: m.scale as MetricFile["scale"] } : {}), ...(ask ? { askForNote: ask } : {}),
+      ...formatOf(ask, note, hidden, m.kind === "rating"), name, ...(m.kind === "rating" ? { kind: "rating" as const, scale: m.scale as MetricFile["scale"] } : {}), ...(ask ? { askForNote: ask } : {}),
       ...(description ? { description } : {}),
       ...(note ? { calculationNote: note } : {}),
       ...(category ? { category } : {}),

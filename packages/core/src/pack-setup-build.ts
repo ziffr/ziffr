@@ -125,6 +125,8 @@ export type Blueprint = {
   /** In the order they are made: a Metric computed from others after them. */
   metrics: PlannedMetric[];
   dashboards: PlannedDashboard[];
+  /** Set when the plan has no Goals: each dashboard is then made from its `template` here, not from the stored one. */
+  goalsLeftOut?: string;
   shares: ProposedShare[];
   /** The person row of the Feed made Submitter, or null. */
   feed: string | null;
@@ -626,7 +628,7 @@ export async function buildSetup(actor: Actor, p: InstalledForSetup, input: Pack
   const additions = to && p.places ? await additionsFor(actor, to, p.places, { entries: p.entries, metrics, ticked, from: input.adding?.from }) : NO_ADDITIONS;
   filling.problems.push(...additions.problems);
   return {
-    given: new Map([...(to?.given ?? [])].map(([k, m]) => [k, m.slug])), additions: p.goalsLeftOut ? { ...additions, byHand: [p.goalsLeftOut, ...additions.byHand] } : additions,
+    given: new Map([...(to?.given ?? [])].map(([k, m]) => [k, m.slug])), goalsLeftOut: p.goalsLeftOut, additions: p.goalsLeftOut ? { ...additions, byHand: [p.goalsLeftOut, ...additions.byHand] } : additions,
     workflows, metrics, dashboards, shares: proposedShares(filling, actor, metrics, dashboards), feed, positions, fills: filling.global, lines: filling.lines,
     people: filling.people, existing, notes: [...new Set(filling.notes)], problems: [...new Set(filling.problems)],
   };

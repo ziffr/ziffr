@@ -48,7 +48,7 @@ describe("a Starter Kit with a Goal", () => {
     expect(widgets.map((x) => x.template).sort()).toEqual(["goal", "number"]);
     const dash = await createDashboard(actor, "Mine");
     await placeWidget(actor, dash, { type: "spec", template: "goals-overview" as never, metricIds: [done.metrics[1].id] });
-    const out = await gatherPack(actor, { id: "test/again", name: "Again", version: "1.0.0", summary: "S", author: "A" } as never, { metrics: done.metrics.map((m) => m.id), dashboards: [dash] });
+    const out = await gatherPack(actor, { id: "test/again", name: "Again", version: "1.0.0", summary: "S", author: "A" } as never, { metrics: done.metrics.map((m) => m.id), liveDashboards: [dash] });
     expect(out.pack.format).toBe("ziffr.pack/10");
     expect(out.pack.contents.metrics!.find((m) => m.metric.name === "Ship it")!.metric).toMatchObject({ kind: "rating", scale });
     expect(out.pack.contents.dashboards![0].template.widgets.map((x) => x.view)).toEqual(["goals-overview"]);

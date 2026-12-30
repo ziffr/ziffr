@@ -21,7 +21,7 @@ import { audit } from "./audit-log";
 import { feedChoices, addFeedToMetric } from "./feeds";
 import { addSubmitters, createMetric, deleteMetric, metricEffects, MetricKept, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
 import { checkFormula, formulaInputs, targetInputs } from "./formula";
-import { createDashboardFromTemplate, metricChoices } from "./dashboard-templates";
+import { createDashboardFromBody, createDashboardFromTemplate, metricChoices } from "./dashboard-templates";
 import { editableWidget, updateWidget, setDashboardTheme } from "./dashboards";
 import { themeLogoSource } from "./workspace-themes";
 import { feedTemplates, type FeedTemplateInfo } from "./feed-template-download";
@@ -301,7 +301,9 @@ async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, 
   for (const d of b.dashboards) {
     if (done.dashboards.has(d.plan)) continue;
     await record.beat?.();
-    const id = await createDashboardFromTemplate(actor, { template: d.template.id, name: d.name, fills: d.fills.map((f) => f.map((x) => (x < 0 ? done.metrics.get(x)!.id : x))) });
+    const fills = d.fills.map((f) => f.map((x) => (x < 0 ? done.metrics.get(x)!.id : x)));
+    // Without the plan's Goals the template to make is not the stored one, so it is made from what is left of it (the same checks).
+    const id = b.goalsLeftOut ? await createDashboardFromBody(actor, d.template as never, d.name, fills, `Made from the template “${d.template.name}”`) : await createDashboardFromTemplate(actor, { template: d.template.id, name: d.name, fills });
     done.dashboards.set(d.plan, { id, name: d.name });
     await record.made({ kind: "dashboard", key: d.key, line: d.line, id });
     // Only here, on the dashboard just made. Looks only: a Theme removed since, or refused, leaves the team default.
