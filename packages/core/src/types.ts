@@ -415,8 +415,8 @@ export type CanvasData = {
   /** How many standing Value Notes this viewer reads, by Metric id (of each Metric's newest periods). Only on a Dashboard,
    * presenting and Home; missing elsewhere and when it could not be counted. */
   openNotes?: Record<number, number>;
-  /** Set where this server offers Teams (spec 0076): only then does a view name it among a Metric's Sources. */
-  teamsOffered?: boolean;
+  /** The channels that are not set up here: a view does not name them among a Metric's Sources. */
+  notSetUp?: SourceId[];
   /** Set only in the demo: its one-off messages may still go to the made-up ticket system. */
   ticketsOffered?: boolean;
   /** Submitters per metric id (from Tokens). */

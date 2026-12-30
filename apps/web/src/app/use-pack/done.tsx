@@ -111,7 +111,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
         {steps && <NextSteps actions={steps} />}
         <Lines title="Who is asked" items={askedLines(result)} />
         {waits && <p className={NOTE}>{firstSteps ? "Where nothing asks by itself, you can ask for the number from that metric\u2019s page." : <>Where nothing asks by itself, ask from the Metric&rsquo;s page, or give it a Workflow.</>}</p>}
-        {alsoTyped.length > 0 && <p className={NOTE}>{namesWords(alsoTyped.map((m) => m.name))} can come from a system. Because you chose someone to provide {alsoTyped.length === 1 ? "it" : "them"}, the web form, email, Slack and Telegram are open for {alsoTyped.length === 1 ? "it" : "them"} too.</p>}
+        {alsoTyped.length > 0 && <p className={NOTE}>{namesWords(alsoTyped.map((m) => m.name))} can come from a system. Because you chose someone to provide {alsoTyped.length === 1 ? "it" : "them"}, {alsoTyped.length === 1 ? "it" : "they"} can be typed in too.</p>}
         {!result.mail && result.asked.length > 0 && <p className={NOTE}>{firstSteps ? "Email is not set up here, so requests are kept in a list in Ziffr (the Outbox) instead of being sent." : "Email is not set up here, so requests wait in the Outbox."}</p>}
         {result.unasked.length > 0 && (
           <section aria-label="Nobody provides these yet" className="space-y-1.5">

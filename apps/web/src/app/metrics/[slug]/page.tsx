@@ -50,7 +50,6 @@ import { WhoSubmits } from "./who-submits";
 import { PeriodLock } from "./period-lock";
 import { StopNotes } from "./stop-notes";
 import { SourcesEditor } from "./sources-editor";
-import { whatsAppPreviewOn } from "@ziffr/core/whatsapp-connection";
 import { EditDetails } from "./edit-details";
 import { choiceOf } from "@ziffr/core/metric-choices";
 import { MetricDescription } from "./metric-intro";
@@ -102,7 +101,6 @@ import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 import { moneyUnit } from "@ziffr/core/units";
 import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
-import { teamsOffered } from "@ziffr/core/teams-api";
 import { unreachableSources } from "@ziffr/core/what-works-here";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
@@ -233,7 +231,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   // The reads below each check that this person sees the Metric; the answer is worked out once for all of them.
   const once = readingOnce();
   // Only Description shows the Feeds, the currency and what is asked next.
-  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, teams, askableList, notSetUp] = await once(() => Promise.all([
+  const [actions, extras, dashboards, shares, groups, askable, archivable, record, alertMe, undo, stops, demoChanges, { choices, profile, guestStandIn, promptWays }, given, askableList, notSetUp] = await once(() => Promise.all([
     readableActions(viewer, { metricId: metric.id }),
     metricExtras(actor, metric.id, metric.period),
     visibleDashboards(viewer),
@@ -255,9 +253,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     settingsReads(actor, metric.id, tab === "settings"),
     // Read only after the refusal above: forecasts are never asked for on behalf of someone who does not see the Metric.
     getForecasts(slug),
-    teamsOffered(actor.workspaceId),
     askableP,
-    // The empty Overview names only the channels that are set up here.
+    // The empty Overview and Settings name only the channels that are set up here.
     unreachableSources(actor),
   ]));
   const askableIds = new Set(askableList);
@@ -423,7 +420,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
               <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale, target_min: metric.target_min, target_max: metric.target_max }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
               {!metric.formula && (
                 <SettingsGroup title="Where values come from">
-                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} offerTeams={teams} offerWhatsApp={whatsAppPreviewOn()} /> : metric.sources.filter((s) => (s !== "teams" || teams) && (s !== "whatsapp" || whatsAppPreviewOn())).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
+                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} notSetUp={[...notSetUp]} /> : metric.sources.filter((s) => !notSetUp.has(s)).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
                   <Row k="How a period's value is made">{RULE_LABEL[choiceOf(metric)]}</Row>
                   <ForecastsRow on={metric.accepts_future} />
                   <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>

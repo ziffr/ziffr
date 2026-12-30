@@ -206,12 +206,13 @@ export function comesFromWords(n: PackNumber, count = 1): { from: string; delive
   if (n.by === "calculated") return { from: of ? `Ziffr calculates ${it} from ${of}` : `Ziffr calculates ${it}`, delivered: "" };
   if (n.by === "target" && n.added) return { from: `The targets of each ${of}, added up`, delivered: `You set them on each ${of}, on the Targets tab, for every period.` };
   if (n.by === "target") return of ? { from: `The target of ${of}`, delivered: `You set it on ${of}, on the Targets tab.` } : { from: `Set once as ${count > 1 ? "targets" : "a target"}`, delivered: "" };
-  const templates = (n.templates ?? []).map((t) => FEED_TEMPLATE_LABELS[t] ?? t);
+  // The template for any system reads as words inside a sentence, not as a product's name.
+  const templates = (n.templates ?? []).map((t) => (t === "any" ? "any system" : FEED_TEMPLATE_LABELS[t] ?? t));
   const included = templates.length ? `${list(templates, "or")} (${templates.length === 1 ? "template" : "templates"} included)` : "";
   const connect = "with n8n, a SQL Feed or another program";
   if (n.button) return { from: `Ziffr counts ${it} itself`, delivered: `Press “${n.button}” on the Usage page.` };
   if (n.by === "system") {
-    return { from: `Another system sends ${it}: ${n.system ?? "not named"}`, delivered: included ? `Fill ${it} from ${included}; you connect ${templates.length === 1 ? "it" : "one"}.` : `Connect ${it} ${connect}.` };
+    return { from: n.system === FEED_TEMPLATE_LABELS.any ? `Another system sends ${it}` : `Another system sends ${it}: ${n.system ?? "not named"}`, delivered: included ? `Fill ${it} from ${included}; you connect ${templates.length === 1 ? "it" : "one"}.` : `Connect ${it} ${connect}.` };
   }
   const { asked, system } = ways(n);
   const answers = asked.length ? `A person answers by ${list(asked, "or")}` : "";
@@ -261,7 +262,7 @@ export function includedAndNeeded(o: PackOverview, targets: string[] = []): { in
   say("Theme", "Themes", o.themes);
   say("App Look", "App Looks", o.looks ?? []);
   const used = new Set(o.numbers.flatMap((n) => n.templates ?? []));
-  const delivered = Object.entries(FEED_TEMPLATE_LABELS).flatMap(([id, label]) => (used.has(id) ? [label] : []));
+  const delivered = Object.entries(FEED_TEMPLATE_LABELS).flatMap(([id, label]) => (used.has(id) ? [id === "any" ? "any system" : label] : []));
   if (delivered.length) included.push(`${delivered.length === 1 ? "An n8n template" : "n8n templates"} for ${list(delivered)}`);
 
   const needed: string[] = [];
@@ -278,8 +279,10 @@ export function includedAndNeeded(o: PackOverview, targets: string[] = []): { in
   for (const [name, numbers] of systems) {
     const bare = numbers.filter((n) => !n.templates?.length);
     const filled = numbers.filter((n) => n.templates?.length);
-    if (filled.length) needed.push(`A connection to your ${name} for ${few(filled)}, using a delivered n8n template that you connect`);
-    if (bare.length) needed.push(`A connection to your ${name} for ${few(bare)}, which you set up yourself`);
+    // “Any system” is the template for a system with no template of its own, not a system one has.
+    const yours = name === FEED_TEMPLATE_LABELS.any ? "a system of yours" : `your ${name}`;
+    if (filled.length) needed.push(`A connection to ${yours} for ${few(filled)}, using a delivered n8n template that you connect`);
+    if (bare.length) needed.push(`A connection to ${yours} for ${few(bare)}, which you set up yourself`);
   }
   // A number said to be a target and not itself worked out from another's is set on its own Metric.
   const set = [...new Set([...targets, ...by("target").filter((n) => !n.of?.length).map((n) => n.name)])];
