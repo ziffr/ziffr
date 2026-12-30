@@ -20,6 +20,8 @@ import { actorOfKey, assertKeysAllowed, checkKeyRequest, hash, KEY_ROW, revokeAc
 import { DEMO_WORKSPACE_ID } from "./team";
 import { audit, recordAudit } from "./audit-log";
 import { trialLimitMessage } from "./trials";
+import { sendingLimit } from "./sending-limit";
+import { CONNECTION_CALL_FACTOR } from "./access-log";
 import { endFeedProposals } from "./feed-proposal-end";
 
 /** How long an access token works, in seconds. */
@@ -614,6 +616,32 @@ async function whyNot(k: KeyRow): Promise<string> {
   if (k.expires_on < new Date().toISOString().slice(0, 10)) return "ended";
   const { data: m } = await db().from("memberships").select("role").eq("workspace_id", k.workspace_id).eq("user_id", k.created_by).maybeSingle();
   return m ? "not available now" : "no longer a member";
+}
+
+/** How many /mcp requests a connection or an Access Key may make in a minute, as a multiple of what a connection's keys
+ * may call together: a stateless client may send its handshake and tool list again with every tool call. */
+export const REQUESTS_PER_CALL = 2;
+
+/** Counts one request to /mcp apart from the Access Log, so a tool call costs its key nothing more there:
+ * 0 when it may go on, else the seconds to wait. */
+async function claimRequest(subject: { p_token_hash: string } | { p_key_id: number }): Promise<number> {
+  const limit = (await sendingLimit("callsPerKey")) * CONNECTION_CALL_FACTOR * REQUESTS_PER_CALL;
+  const { data, error } = await db().rpc("claim_assistant_request", { ...subject, p_limit: limit });
+  // A database that does not answer admits nothing.
+  if (error || typeof data !== "number") throw new Error("Ziffr could not count this request. Try again in a moment.");
+  return data;
+}
+
+/** Counts a request for the connection an access token belongs to, before anything else is looked up. An unknown or
+ * expired token counts nothing (the door refuses it). */
+export async function countAssistantRequest(token: string): Promise<number> {
+  if (!/^zat_[A-Za-z0-9_-]{43}$/.test(String(token ?? ""))) return 0;
+  return claimRequest({ p_token_hash: hash(token) });
+}
+
+/** Counts a request made with an Access Key the caller has already verified. */
+export async function countKeyRequest(actor: KeyActor): Promise<number> {
+  return claimRequest({ p_key_id: Number(actor.key.id) });
 }
 
 /** The door of /mcp for an assistant's access token: it lets the request in when at least ONE key of the connection

@@ -859,6 +859,7 @@ Ticketed. MCP follows where the ticket says so.
 
 Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 
+- `countKeyRequest` (assistant-connections.ts): counts requests to `/mcp` before it answers them; no program calls it
 - `signalKit` (kit-signals.ts): sent by Ziffr itself after an install or a favourite (spec 0141); no program sends it
 - `afterArchived` (archived-metrics.ts): what follows an archiving written elsewhere (a Promotion); the API archives through `archiveMetric`
 - `afterRestored` (archived-metrics.ts): the same for a Metric brought back; the API uses `restoreMetric`
