@@ -2,7 +2,9 @@
 // (GLOSSARY: Workspace). A page and its layout used to ask for these one column at a time, dozens of round trips for
 // one screen; the small readers (year start, Number Style, time zone, look, Home...) now derive from these rows.
 // Per request only: the web app registers React's `cache` (apps/web/src/lib/request-memo.ts), so a row is read once
-// per render and never kept across requests or people. Without it (jobs, tests) every call reads the database.
+// per render and never kept across requests or people. Without it (jobs, tests) every call reads the database. A batch
+// of values keeps its rows for a short while on top (batch-reads.ts).
+import { batchRead } from "./batch-reads";
 import { db } from "./db";
 
 type Row = Record<string, unknown>;
@@ -25,11 +27,13 @@ export function settingsChanged(): void {
 
 /** A read kept for one request where the web app registered a memo (see the header); elsewhere it runs every time. */
 export function memoised<A extends string[], R>(name: string, read: (...args: A) => Promise<R>): (...args: A) => Promise<R> {
+  // Inside a batch of values React's `cache` does not apply (no page is rendering), so the batch keeps the row itself.
+  const batched = (...args: A) => batchRead(`memo:${epoch}:${name}:${JSON.stringify(args)}`, () => read(...args));
   return (...args: A) => {
-    if (!wrap) return read(...args);
+    if (!wrap) return batched(...args);
     let fn = built.get(name) as ((e: number, ...a: A) => Promise<R>) | undefined;
     if (!fn) {
-      fn = wrap((_e: number, ...a: A) => read(...a)) as (e: number, ...a: A) => Promise<R>;
+      fn = wrap((_e: number, ...a: A) => batched(...a)) as (e: number, ...a: A) => Promise<R>;
       built.set(name, fn as never);
     }
     return fn(epoch, ...args);

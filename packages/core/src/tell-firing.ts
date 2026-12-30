@@ -18,6 +18,7 @@ import { effectiveLimit } from "./limits";
 import { sendingLimit } from "./sending-limit";
 import { alertHolds, alertStep, isPerPeriod, validCondition, waitsForFinal, type AlertCondition } from "./alert-rules";
 import { alertContext, alertText, countedView, finalView, latestView, ALERT_LIMIT_NOTE, type Ctx, type View } from "./alert-firing";
+import { batchRead } from "./batch-reads";
 import { db } from "./db";
 import { checkArrivals } from "./tell-arrivals";
 import { arrivalKind } from "./workflow-rules";
@@ -63,7 +64,7 @@ export async function tellRecipients(ws: string, workflowId: number, step: Pick<
  * throws: a failing check must not fail the value that caused it. */
 export async function checkTells(metricId: number, opts: { imported?: boolean; period?: string } = {}): Promise<void> {
   try {
-    const { data: row } = await db().from("metrics").select("workspace_id, workflow_id, archived_at, formula").eq("id", metricId).maybeSingle();
+    const row = await batchRead(`tell-metric:${metricId}`, async () => (await db().from("metrics").select("workspace_id, workflow_id, archived_at, formula").eq("id", metricId).maybeSingle()).data);
     // Nothing is sent from the demo, for a Derived or Archived Metric, or one without a Workflow.
     if (!row?.workflow_id || row.archived_at || row.formula || row.workspace_id === DEMO_WORKSPACE_ID) return;
     const ws = String(row.workspace_id);

@@ -25,13 +25,13 @@ describe("idempotency.status", () => {
 });
 
 describe("409 codes", () => {
-  it("keep in_progress (with its Retry-After) apart from idempotency_conflict, and neither is retried", async () => {
+  it("keep in_progress (with its Retry-After) apart from idempotency_conflict, and neither is retried with maxRetries 0", async () => {
     let calls = 0;
     const fetch: typeof globalThis.fetch = async () => {
       calls += 1;
       return calls === 1 ? reply(409, { error: { code: "in_progress", message: "running", items_done: 3 } }, { "retry-after": "5" }) : reply(409, { error: { code: "idempotency_conflict", message: "other body" } });
     };
-    const ziffr = new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch });
+    const ziffr = new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", fetch, maxRetries: 0 });
     const first = await ziffr.observations.submit("sales", { value: 1 }, { idempotencyKey: "k" }).catch((e: ZiffrError) => e);
     expect(first).toMatchObject({ status: 409, code: "in_progress", retryAfter: 5 });
     const second = await ziffr.observations.submit("sales", { value: 2 }, { idempotencyKey: "k" }).catch((e: ZiffrError) => e);

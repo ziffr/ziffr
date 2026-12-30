@@ -1,6 +1,7 @@
 // @ziffr/sdk (spec 0002, ticket #51; GLOSSARY: Access Key, Metric, Observation): typed calls to the Ziffr API. It
 // knows only HTTP and the API's published shapes, nothing of the server. Safe by default: it waits out a 429 as the
 // server's Retry-After says, and every submission carries an idempotency key, so a retry never records a value twice.
+// A call whose first try is still running on the server is waited for, not given up.
 
 /** How often a Metric has a value: a day, an ISO week, a month, or a quarter or year of the workspace's fiscal year. */
 export type Period = "day" | "week" | "month" | "quarter" | "year";
@@ -1053,6 +1054,9 @@ const RETRY_STATUSES = new Set([500, 502, 503, 504]);
 const backoff = (attempt: number) => 2 ** attempt;
 /** A little random extra, up to a quarter second in ms, so many programs do not return together. */
 const jitter = () => Math.random() * 250;
+/** How long, in all, a call waits for its own earlier try that the server is still working on. */
+const IN_PROGRESS_SECONDS = 600;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
@@ -1708,6 +1712,7 @@ export class Ziffr {
     if (body !== undefined) headers["content-type"] = "application/json";
     if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
     const repeatable = method === "GET" || Boolean(idempotencyKey);
+    let waited = 0;
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
@@ -1721,10 +1726,23 @@ export class Ziffr {
       }
       if (res.ok) return { body: (await (asText ? res.text() : res.json())) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
-      const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      // A Retry-After that is no number of seconds (an HTTP date from a proxy) waits 10, so the limits below still hold.
+      const header = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      const retryAfter = header === null || Number.isFinite(header) ? header : 10;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);
+      // 409 in_progress with a key: the first try still runs (a proxy gave up on it, or it was cut off). Asking again with
+      // the same key records nothing twice: it gets the stored answer, or takes over a try that stopped. Not counted
+      // against maxRetries, which would give up long before a large batch is through; maxRetries 0 still means no retry.
+      if (res.status === 409 && error.code === "in_progress" && idempotencyKey && this.maxRetries > 0) {
+        const wait = Math.max(1, retryAfter ?? 10);
+        if (wait > this.maxRetryWait || waited + wait > IN_PROGRESS_SECONDS) throw error;
+        waited += wait;
+        await sleep(wait * 1000);
+        attempt--;
+        continue;
+      }
       // A 429 and a server fault (500, 502, 503, 504) are retried, and only for GETs or submissions with an idempotency
-      // key: both are safe to repeat. Retry-After wins over the growing wait; 400, 401, 403, 404 and 409 never retry.
+      // key: both are safe to repeat. Retry-After wins over the growing wait; 400, 401, 403, 404 and any other 409 never retry.
       const retryable = res.status === 429 || RETRY_STATUSES.has(res.status);
       const wait = retryAfter ?? (res.status === 429 ? 1 : backoff(attempt));
       if (!retryable || attempt >= this.maxRetries || wait > this.maxRetryWait || !repeatable) throw error;

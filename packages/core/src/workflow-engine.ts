@@ -58,6 +58,7 @@ type Ctx = { m: Metric; wf: Workflow; period: string; yearStart: YearStart; numb
 
 /** The Metric and its Workflow for a period, or null when it has none. */
 async function metricCtx(metricId: number, period: string): Promise<Ctx | null> {
+  // Read afresh every time, never kept for a batch: a Workflow attached meanwhile must still judge the value just written.
   const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
   const row = await openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
   if (!row?.workflow_id) return null;

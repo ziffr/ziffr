@@ -7,6 +7,7 @@
 // nowhere else in this path; the database sees ciphertext (or, where the Workspace seals nothing, the plain number).
 import { kitLockRefusal } from "./kit-lock";
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
+import { batchRead } from "./batch-reads";
 import { db } from "./db";
 import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
@@ -82,22 +83,29 @@ export async function aggregationOf(metricId: number) {
  * period's live Raw Records by the Metric's In-period Aggregation (period-aggregation.ts), in the same transaction. For the demo's preview nothing is written (see submissions.ts). */
 export const recordObservation: Recording = async (workspaceId, metric, period, value, row, imported, rows) => {
   const cipher = await workspaceCipher(workspaceId);
-  const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), aggregationOf(metric.id)]);
+  const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), batchRead(`aggregation:${metric.id}`, () => aggregationOf(metric.id))]);
   if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
   // A Rating (spec 0122): the Metric is read again here, by id, whatever the caller holds. The number must be a Step and carry no rows; the figure it
   // makes is checked again below, so no way of adding, averaging or keeping a number that is no Step can reach the period.
-  const rating = await ratingRowOf(workspaceId, metric.id);
+  const [rating, range] = await Promise.all([
+    batchRead(`rating:${workspaceId}:${metric.id}`, () => ratingRowOf(workspaceId, metric.id)),
+    batchRead(`range:${workspaceId}:${metric.id}`, () => rangeForWrite(workspaceId, metric.id)),
+  ]);
   const scale = rating ? scaleOf(rating.scale) : null;
   if (rating) {
     const refusal = await ratingValueRefusal(rating, workspaceId, value, rows.length > 0, false);
     if (refusal) return { data: null, error: { message: refusal.detail, code: NOT_A_STEP_CODE } };
   }
   // The Metric's Allowed range, read once (it fails closed: a range that cannot be read refuses the write). Without one nothing changes.
-  const range = await rangeForWrite(workspaceId, metric.id);
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
-    const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
+    // Read together: the database checks both again as it writes.
+    // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
+    const [{ data, count }, { data: rawData }] = await Promise.all([
+      db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1),
+      db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id"),
+    ]);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);
     const before = latest ? (openRow(cipher, "observations", latest as Record<string, unknown>).value as number | null) : null;
@@ -110,8 +118,6 @@ export const recordObservation: Recording = async (workspaceId, metric, period, 
     if (latest && before === null && (rule === "add" || rule === "reject" || replacesFilledIn)) return { data: null, error: { message: "The period's value did not open." } };
     if (latest && rule === "reject" && !replacesFilledIn) return { data: { observation_id: latest.id, outcome: "rejected_duplicate", before, after: before!, earlier }, error: null };
     const op = !latest || (rule === "keep_both" && !replacesFilledIn) ? "insert" : replacesFilledIn || rule === "overwrite" ? "overwrite" : "add";
-    // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
-    const { data: rawData } = await db().from("raw_records").select("id, observation_id, value, value_sealed, summary_part, feed_id").eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).eq("state", "live").order("id");
     const rawRows = ((rawData ?? []) as { id: number; summary_part: string | null; feed_id: string | null }[]).map((r) => ({ id: r.id, part: r.summary_part, feed: r.feed_id, value: openRow(cipher, "raw_records", r as Record<string, unknown>).value }));
     // A Feed's State set is a run of values kept as its summary (feed-state.ts), not the period's fold: it is read apart and joins the values in time order.
     const loose = rawRows.filter((r) => r.feed === null);

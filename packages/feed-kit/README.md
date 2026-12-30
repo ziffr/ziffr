@@ -85,7 +85,7 @@ A source may also set `settle: n`, for figures that are not final at once: the c
 | --- | --- |
 | Calls | about 60 a minute |
 | Values recorded | 10,000 a day |
-| Values per call | 500; the runner splits larger runs and waits out a 429 |
+| Values per call | 500; the runner sends past values 100 at a time and waits out a 429 |
 
 ## Related
 
