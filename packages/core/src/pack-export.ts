@@ -94,6 +94,10 @@ const slug = (name: string) => {
   return /^[a-z]/.test(s) ? s : `x-${s || "item"}`.slice(0, 40);
 };
 
+/** Owners and Admins may be told every name. For anyone else the keys of the file are neutral (“item-2”), never made
+ * from a name and never made again because of a hidden word: either would let them learn such a word by trying. */
+const seesEveryName = (actor: Actor) => actor.role === "owner" || actor.role === "admin";
+
 // A person who may create, not a program or a Guest: they see the Workspace's templates, designs and Themes.
 function assertMayExport(actor: Actor) {
   if ((actor as { key?: unknown }).key || !can(actor, "create")) throw new Forbidden();
@@ -258,7 +262,7 @@ async function built(actor: Actor, manifest: ExportManifest, choice: ExportChoic
     if (!res.ok) throw new Error(`The Starter Kit cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
   };
   held();
-  const hits = checkNames(pack, await checkWords(actor.workspaceId), chosen?.names, actor.role === "owner" || actor.role === "admin");
+  const hits = checkNames(pack, await checkWords(actor.workspaceId), chosen?.names, seesEveryName(actor));
   held();
   const result = () => {
     const text = `${JSON.stringify(pack, null, 2)}\n`;
@@ -371,7 +375,7 @@ async function writeLive(actor: Actor, pack: Pack, who: WhoPicked, picked: Reado
   linkLive(pack, who, sources);
   if (!positions?.length) return;
   const keys = new Map([...picked, ...sources].map(([key, ref]) => [ref, key] as const));
-  await placePositions(actor.workspaceId, actor.personId, pack, who, keys, positions, leftOut);
+  await placePositions(actor.workspaceId, actor.personId, pack, { ...who, neutral: !seesEveryName(actor) }, keys, positions, leftOut);
 }
 
 /** The head of the file, from what was typed; `checkPack` holds it to the format's rules. */
@@ -396,12 +400,14 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const live = from.templates ? null : await gatherLive(actor, choice ?? {}, seen);
   leftOut.push(...(live?.leftOut ?? []));
   const ids = (k: ExportKind) => pickedIds(k, choice, live, Boolean(from.templates));
+  // Security: see `seesEveryName`. A Pack Draft keeps its keys, so it can be updated.
+  const neutral = !seesEveryName(actor) && !from.templates && !from.held;
   const used = new Set<string>(from.taken);
   const sources = new Map<string, string>();
   /** The Pack's own things of one kind, by the Workspace id they were taken from. */
   const held = (kind: string) => [...(from.held ?? [])].flatMap(([ref, key]) => (ref.startsWith(`${kind}:`) ? [[Number(ref.slice(kind.length + 1)), key] as const] : []));
   const keyFor = (preferred: unknown, name: string) => {
-    let k = typeof preferred === "string" && new RegExp(KEY).test(preferred) ? preferred : slug(name);
+    let k = neutral ? "item" : typeof preferred === "string" && new RegExp(KEY).test(preferred) ? preferred : slug(name);
     for (let n = 2; used.has(k); n++) k = `${k.slice(0, 36)}-${n}`;
     used.add(k);
     return k;

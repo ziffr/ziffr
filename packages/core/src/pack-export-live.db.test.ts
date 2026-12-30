@@ -100,4 +100,15 @@ describe("Export as Pack with live things", () => {
     expect(leftOut).toEqual([]);
     expect(JSON.parse(text).contents.workflows[0].template.steps[0]).toMatchObject({ type: "tell", condition: { kind: "changed_more", share: "10" } });
   });
+
+  it("gives a Member the same file whether or not a name's key matches a hidden word", async () => {
+    const { ann, bo, w } = await setUp();
+    const metric = await w.metric(bo, { name: "Quarter close" });
+    const member = w.actor(bo, "member");
+    const before = await exportPack(member, MANIFEST, { metrics: [metric.id] });
+    await db().from("profiles").update({ slack_handle: "quarter-close" }).eq("id", ann);
+    const after = await exportPack(member, MANIFEST, { metrics: [metric.id] });
+    expect(after.text).toBe(before.text);
+    expect(JSON.parse(after.text).contents.metrics[0].key).toBe("item");
+  });
 });

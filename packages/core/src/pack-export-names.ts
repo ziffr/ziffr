@@ -144,7 +144,8 @@ function rekey(pack: Pack, words: CheckWords, allowed: ReadonlySet<string>) {
 /** Puts the person's changed texts into the file and says what is still found. A changed text is taken only for a path
  * that had a hit, so a browser cannot write anywhere else into the file. */
 export function checkNames(pack: Pack, words: CheckWords, decided: NameDecisions = {}, all = false): NameHit[] {
-  const allowed = new Set((Array.isArray(decided.notPeople) ? decided.notPeople : []).slice(0, 500).flatMap((w) => (typeof w === "string" ? [w.toLowerCase()] : [])));
+  // Security: a hidden word cannot be confirmed by someone who may not be told of it, or confirming would test guesses.
+  const allowed = new Set((Array.isArray(decided.notPeople) ? decided.notPeople : []).slice(0, 500).flatMap((w) => (typeof w === "string" && (all || !words.hidden?.has(w.toLowerCase())) ? [w.toLowerCase()] : [])));
   const changed = new Map((Array.isArray(decided.texts) ? decided.texts : []).slice(0, 500).flatMap((c) => (typeof c?.path === "string" && typeof c.text === "string" && c.text.length <= 20_000 ? [[c.path, c.text] as const] : [])));
   const hitsIn = (text: string, path: (string | number)[]) => [...new Set([...wordsIn(text, words), ...(path[0] === "id" || path[0] === "tags" ? slugWords(text, words) : [])])].filter((w) => !allowed.has(w.toLowerCase()));
   const texts: { path: (string | number)[]; text: string }[] = [];
@@ -161,6 +162,7 @@ export function checkNames(pack: Pack, words: CheckWords, decided: NameDecisions
     if (!all && left.some((w) => words.hidden?.has(w.toLowerCase()))) hits.push({ path: id, where: `A text in ${WHERE[String(path[0] === "contents" ? path[1] : path[0])] ?? "the file"}`, text: "", words: [], restricted: true });
     else hits.push({ path: id, where: whereOf(pack, path), text: now, words: left });
   }
-  rekey(pack, words, allowed);
+  // Only for someone who may be told every name: anyone else's keys are neutral already, and must not depend on the words.
+  if (all) rekey(pack, words, allowed);
   return hits;
 }

@@ -33,7 +33,7 @@ export type WhoPicked = {
   /** Live dashboards in the file, by “dashboard:-4”. */
   dashboards: { ref: string; id: number; name: string }[];
   /** Live Workflows in the file, by “workflow:-3”, with their steps. */
-  workflows: { ref: string; name: string; ownerId: string; steps: LiveStep[] }[];
+  workflows: { ref: string; name: string; ownerId: string; steps: LiveStep[] }[]; neutral?: boolean;
 };
 
 type Line = { id: string; holders: string[]; places: Place[] };
@@ -148,8 +148,10 @@ export async function placePositions(ws: string, viewer: string, pack: Pack, pic
     // The same name on two lines merges them into one Position.
     let position = positions.get(name.toLowerCase());
     if (!position) {
-      let key = slug(name);
-      for (let n = 2; [...positions.values()].some((p) => p.key === key); n++) key = `${slug(name)}-${n}`;
+      // A neutral key for someone who may not be told every name (`seesEveryName` in pack-export.ts).
+      const base = picked.neutral ? "position" : slug(name);
+      let key = base;
+      for (let n = 2; [...positions.values()].some((p) => p.key === key); n++) key = `${base}-${n}`;
       position = { key, name, one: false };
       positions.set(name.toLowerCase(), position);
     }
