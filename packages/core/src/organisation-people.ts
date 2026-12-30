@@ -222,16 +222,16 @@ export async function myOrganisationsNeedingAdmin(actor: SelfActor): Promise<{ o
 
 /** Who could be made an Organisation Admin of one Organisation: people with a sign-in, not blocked, who are an Owner, Admin or
  * Member of one of its Workspaces. Names; an address only where two names are the same, to tell them apart. */
-async function successorCandidates(organisationId: string, notPersonId: string): Promise<AdminSuccessors["people"]> {
+async function successorCandidates(organisationId: string, notPersonIds: string[]): Promise<AdminSuccessors["people"]> {
   const rows = await readAllRows((from, to) => db().from("memberships").select("user_id, profiles!inner(name, email, auth_user_id, made_up_in), workspaces!inner(organisation_id, practice_for)")
-    .eq("workspaces.organisation_id", organisationId).is("workspaces.practice_for", null).neq("workspace_id", DEMO_WORKSPACE_ID).neq("user_id", notPersonId)
+    .eq("workspaces.organisation_id", organisationId).is("workspaces.practice_for", null).neq("workspace_id", DEMO_WORKSPACE_ID)
     .in("role", ["owner", "admin", "member"]).order("workspace_id").order("user_id").range(from, to));
   const { data: blocks, error } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", organisationId);
   if (error) throw new Error("The blocks could not be read.");
   const blocked = new Set((blocks ?? []).map((b) => b.person_id as string));
   const found = new Map<string, { personId: string; name: string; email: string | null }>();
   for (const r of rows as unknown as { user_id: string; profiles: { name: string | null; email: string | null; auth_user_id: string | null; made_up_in: string | null } }[]) {
-    if (!r.profiles.auth_user_id || r.profiles.made_up_in || blocked.has(r.user_id)) continue;
+    if (!r.profiles.auth_user_id || r.profiles.made_up_in || blocked.has(r.user_id) || notPersonIds.includes(r.user_id)) continue;
     found.set(r.user_id, { personId: r.user_id, name: r.profiles.name || "Someone", email: r.profiles.email });
   }
   const ids = [...found.keys()];
@@ -250,7 +250,7 @@ async function successorCandidates(organisationId: string, notPersonId: string):
  * could never let its last Admin go (spec 0086 decision 12). */
 export async function adminSuccessors(actor: SelfActor): Promise<AdminSuccessors[]> {
   const found: AdminSuccessors[] = [];
-  for (const org of await myOrganisationsNeedingAdmin(actor)) found.push({ ...org, people: await successorCandidates(org.organisationId, actor.personId) });
+  for (const org of await myOrganisationsNeedingAdmin(actor)) found.push({ ...org, people: await successorCandidates(org.organisationId, [actor.personId]) });
   return found;
 }
 
@@ -264,7 +264,8 @@ export async function appointAdminSuccessor(actor: SelfActor, organisationId: st
   await makeAdmin(await organisationActor({ personId: actor.personId }, org.organisationId), personId);
 }
 
-/** The person behind an account on the Installation user page, and the Organisation of theirs that has no other Admin. */
+/** The person behind an account on the Installation user page, and the Organisation of theirs that has no other Admin. Only
+ * where that person cannot act (blocked): one who can names a successor themselves (spec 0086 decision 12). */
 async function installationSuccessorContext(actor: InstallationActor, userId: string, organisationId: string): Promise<{ personId: string; organisationId: string }> {
   await assertInstallationAdmin(actor);
   if (typeof userId !== "string" || !UUID.test(userId) || typeof organisationId !== "string" || !UUID.test(organisationId)) throw new Forbidden();
@@ -273,23 +274,29 @@ async function installationSuccessorContext(actor: InstallationActor, userId: st
   if (!person) throw new Forbidden();
   const org = (await organisationsLeftWithoutAdmin(person.id as string)).find((o) => o.organisationId === organisationId);
   if (!org) throw new Refused("That Organisation has another Admin, or no Workspaces that need one. Reload the page.");
+  if (!(await personBlocked(person.id as string))) throw new Refused("They can still name another Organisation Admin themselves.");
   return { personId: person.id as string, organisationId: org.organisationId };
 }
 
 /** Who an Installation Admin may name as Organisation Admin in place of a sole one: names only, no content. */
 export async function installationSuccessorCandidates(actor: InstallationActor, userId: string, organisationId: string): Promise<AdminSuccessors["people"]> {
   const at = await installationSuccessorContext(actor, userId, organisationId);
-  return successorCandidates(at.organisationId, at.personId);
+  return successorCandidates(at.organisationId, [at.personId, actor.personId]); // never the Installation Admin themselves
 }
 
 /** An Installation Admin names another Organisation Admin where the User is the only one left who counts (they are blocked, or
- * cannot do it themselves). Audited; same eligibility rules, Organisation Log entry and emails as appointing. */
+ * cannot do it themselves), and never themselves. Audited; same eligibility rules, Organisation Log entry and emails as
+ * appointing. */
 export async function installationNameSuccessor(actor: InstallationActor, userId: string, organisationId: string, personId: string): Promise<void> {
   const at = await installationSuccessorContext(actor, userId, organisationId);
+  if (personId === actor.personId) throw new Refused("You cannot name yourself. Pick another person.");
   await assertAppointable(at.organisationId, personId);
   await assertCanBeOrganisationAdmin(at.organisationId, personId);
   // The line first: nobody is made an Admin from here without one.
-  await recordInstallationEventStrict(actor.personId, "organisation.admin_named", userId);
+  // Ids only, in this order: the account it was done for, the Organisation, the new Admin's account (no name stays behind a deletion).
+  const { data: named, error: unread } = await db().from("profiles").select("auth_user_id").eq("id", personId).single();
+  if (unread) throw new Error("The person could not be read.");
+  await recordInstallationEventStrict(actor.personId, "organisation.admin_named", `${userId} ${at.organisationId} ${named.auth_user_id as string}`);
   await insertOrganisationAdmin(at.organisationId, personId);
   const { data: admins, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", at.organisationId);
   if (error) throw new Error("The Admins could not be read.");

@@ -53,7 +53,8 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 <li key={o.organisationId} className="py-1.5">
                   <span className="break-words">{o.name}</span>
                   <span className="block text-muted-foreground fig">{o.workspaces} {o.workspaces === 1 ? "Workspace" : "Workspaces"}, {o.admins === 1 ? "they are its only Organisation Admin" : `${o.admins} Organisation Admins`}{o.needsAdmin && o.admins > 1 ? "; no other Admin can act" : ""}</span>
-                  {o.needsAdmin && <NameAdmin userId={id} organisation={{ organisationId: o.organisationId, name: o.name }} />}
+                  {o.needsAdmin && !o.canNameSuccessor && <span className="block text-muted-foreground">They can name another Organisation Admin themselves. If they cannot sign in, block them first.</span>}
+                  {o.canNameSuccessor && <NameAdmin userId={id} organisation={{ organisationId: o.organisationId, name: o.name }} />}
                 </li>
               ))}
             </ul>

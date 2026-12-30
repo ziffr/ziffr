@@ -7,6 +7,8 @@ import { Forbidden, Refused } from "./actor";
 import { planAccountDeletion } from "./account-deletion";
 import { db } from "./db";
 import { erasePerson } from "./erase-person";
+import { assertCanBeOrganisationAdmin } from "./organisations";
+import { installationEvents } from "./installation-admins";
 import { installationUserDetail, installationWorkspaceDetail } from "./installation-details";
 import { adminSuccessors, appointAdminSuccessor, installationNameSuccessor, installationSuccessorCandidates } from "./organisation-people";
 import { installationAdmin, workspace } from "./test/db-fixtures";
@@ -55,6 +57,14 @@ describe("the last Organisation Admin", () => {
     expect(await adminSuccessors(s.w.actor(s.next))).toEqual([]);
     await expect(appointAdminSuccessor(s.w.actor(s.next), s.organisation, s.next)).rejects.toBeInstanceOf(Refused);
     await expect(appointAdminSuccessor(s.w.actor(s.admin), s.organisation, s.guest)).rejects.toBeInstanceOf(Refused);
+    // A Role in a Practice Workspace alone gives no place in the Organisation.
+    const practice = (await db().from("workspaces").insert({ name: "Practice", organisation_id: s.organisation, practice_for: s.next }).select("id").single().throwOnError()).data!.id as string;
+    cleanups.unshift(async () => { await db().from("workspaces").delete().eq("id", practice); });
+    await db().from("memberships").insert({ workspace_id: practice, user_id: s.next, role: "owner" }).throwOnError();
+    await db().from("memberships").delete().eq("user_id", s.next).eq("workspace_id", s.w.id).throwOnError();
+    await expect(assertCanBeOrganisationAdmin(s.organisation, s.next)).rejects.toBeInstanceOf(Refused);
+    await db().from("memberships").insert({ workspace_id: s.w.id, user_id: s.next, role: "member" }).throwOnError();
+    await db().from("workspaces").delete().eq("id", practice).throwOnError();
     await expect(adminSuccessors({ ...s.w.actor(s.admin), key: { id: randomUUID() } as never })).rejects.toBeInstanceOf(Forbidden);
 
     await appointAdminSuccessor(s.w.actor(s.admin), s.organisation, s.next);
@@ -74,7 +84,7 @@ describe("the last Organisation Admin", () => {
     expect(workspaceDetail.workspace.organisation).toEqual({ organisationId: s.organisation, name: s.name });
     expect(workspaceDetail.organisationAdmins).toHaveLength(1);
     const userDetail = await installationUserDetail(root.actor, account);
-    expect(userDetail.organisations).toEqual([{ organisationId: s.organisation, name: s.name, workspaces: 1, admins: 1, needsAdmin: true }]);
+    expect(userDetail.organisations).toEqual([{ organisationId: s.organisation, name: s.name, workspaces: 1, admins: 1, needsAdmin: true, canNameSuccessor: false }]);
   });
 
   it("does not count a blocked Admin, and an Installation Admin names the successor of a blocked sole one", async () => {
@@ -94,7 +104,15 @@ describe("the last Organisation Admin", () => {
     await block(nextAccount, "none");
     await db().from("organisation_admins").delete().eq("organisation_id", s.organisation).eq("person_id", s.next).throwOnError();
 
+    // Not while the sole Admin can name one themselves.
+    await expect(installationSuccessorCandidates(root.actor, account, s.organisation)).rejects.toBeInstanceOf(Refused);
+    await expect(installationNameSuccessor(root.actor, account, s.organisation, s.next)).rejects.toBeInstanceOf(Refused);
     await block(account, "24h");
+    expect((await installationUserDetail(root.actor, account)).organisations[0]).toMatchObject({ canNameSuccessor: true });
+    // The operator is a plain Member here: never offered, never named by themselves.
+    await db().from("memberships").insert({ workspace_id: s.w.id, user_id: root.actor.personId, role: "member" }).throwOnError();
+    cleanups.unshift(async () => { await db().from("memberships").delete().eq("user_id", root.actor.personId).eq("workspace_id", s.w.id); });
+    await expect(installationNameSuccessor(root.actor, account, s.organisation, root.actor.personId)).rejects.toThrow(/yourself/);
     await expect(installationNameSuccessor({ ...root.actor, personId: s.owner }, account, s.organisation, s.next)).rejects.toBeInstanceOf(Forbidden);
     expect((await installationSuccessorCandidates(root.actor, account, s.organisation)).map((p) => [p.personId, p.email])).toEqual([[s.next, null]]);
     // Two equal names are told apart by address.
@@ -102,8 +120,11 @@ describe("the last Organisation Admin", () => {
     await db().from("profiles").update({ name: "Same Name" }).in("id", [s.next, s.owner]).throwOnError();
     expect((await installationSuccessorCandidates(root.actor, account, s.organisation)).every((p) => p.email?.includes("@"))).toBe(true);
     await installationNameSuccessor(root.actor, account, s.organisation, s.next);
-    const audit = await db().from("installation_audit_events").select("kind").eq("subject", account).throwOnError();
-    expect(audit.data?.map((e) => e.kind)).toContain("organisation.admin_named");
+    const audit = await db().from("installation_audit_events").select("subject").eq("kind", "organisation.admin_named").like("subject", `${account}%`).throwOnError();
+    expect(audit.data?.map((e) => e.subject)).toEqual([`${account} ${s.organisation} ${nextAccount}`]);
+    const [line] = (await installationEvents(root.actor, 200)).filter((e) => e.kind === "organisation.admin_named");
+    expect(line.subject).toBe(`Same Name for ${s.name}`);
+    expect((await installationUserDetail(root.actor, account)).audit.map((e) => e.kind)).toContain("organisation.admin_named");
     expect((await installationUserDetail(root.actor, account)).organisations[0]).toMatchObject({ admins: 2 });
   });
 });

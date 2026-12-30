@@ -6,7 +6,7 @@ Decisions 4 (roster), 5 (one-step offboarding) and 7 (billing held by the Admins
 
 **Step 5 is dropped** (decisions 8 and 9: domain claims and joining by domain), by spec 0114 decision 5: "No domain claims, no e-mail-domain auto-join."
 
-**Step 6, built:** the deletion rule of decision 12, and the Organisation on the Installation Admin pages. **Decided (owner, 2026-12-30):** the free trial stays with the person, as spec 0072 built it (one person's trial may hold up to three Workspaces); it replaces decision 10's one live trial per Organisation. An Admin who is blocked (as a User or by the Organisation) does not count as another Admin. Where the last one cannot name a successor, an Installation Admin does, audited and only then; someone without a Workspace names one on Download my data.
+**Step 6, built:** the deletion rule of decision 12, and the Organisation on the Installation Admin pages. **Decided (owner, 2026-12-30):** the free trial stays with the person, as spec 0072 built it (one person's trial may hold up to three Workspaces); it replaces decision 10's one live trial per Organisation. An Admin who is blocked (as a User or by the Organisation) does not count as another Admin. Where the last one cannot name a successor, an Installation Admin does (never naming themselves), audited and only then, meaning the last one is blocked; someone without a Workspace names one on Download my data.
 
 Written after the owner's decisions of 2026-12-03 (listed below). Steps 1 to 3 are approved to build as an invisible foundation; steps 4 to 6 wait for a customer who needs them.
 

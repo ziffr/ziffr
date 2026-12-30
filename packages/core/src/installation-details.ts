@@ -9,6 +9,7 @@ import { assertInstallationAdmin, serverAdminAddresses, type InstallationActor }
 import { noRoles, rolesOfPeople, type RoleCounts, type UserStatus } from "./installation-users";
 import { installationWorkspaces, type InstallationWorkspace } from "./installation-workspaces";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { personBlocked } from "./user-block";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The most audit lines a detail page shows. */
@@ -27,7 +28,7 @@ export type InstallationUserDetail = {
   roles: RoleCounts;
   /** The Organisations they are an Organisation Admin of, with how many Workspaces and Admins each has. Empty on a
    * self-hosted Installation. */
-  organisations: { organisationId: string; name: string; workspaces: number; admins: number; needsAdmin: boolean }[];
+  organisations: { organisationId: string; name: string; workspaces: number; admins: number; needsAdmin: boolean; canNameSuccessor: boolean }[];
   /** How many of each they made, over all their Workspaces; ended ones are not counted. */
   made: { viewLinks: number; webhooks: number; feeds: number };
   audit: DetailAuditLine[];
@@ -35,7 +36,7 @@ export type InstallationUserDetail = {
 
 /** The audit lines about one subject (an account's or a Workspace's id), newest first. */
 async function auditAbout(subject: string): Promise<DetailAuditLine[]> {
-  const { data, error } = await db().from("installation_audit_events").select("at, actor_name, kind").eq("subject", subject).order("id", { ascending: false }).limit(DETAIL_AUDIT_LINES);
+  const { data, error } = await db().from("installation_audit_events").select("at, actor_name, kind").like("subject", `${subject}%`).order("id", { ascending: false }).limit(DETAIL_AUDIT_LINES);
   if (error) throw new Error("The audit could not be read.");
   return (data ?? []).map((e) => ({ at: e.at as string, actorName: e.actor_name as string, kind: e.kind as string }));
 }
@@ -50,13 +51,15 @@ async function organisationsAdministered(personId: string): Promise<Installation
   const { data: left, error: leftError } = await db().rpc("organisations_left_without_admin", { p_person: personId });
   if (leftError) throw new Error("The Organisations could not be read.");
   const needs = new Set(((left ?? []) as { organisation_id: string }[]).map((o) => o.organisation_id));
+  // An Installation Admin names a successor only for someone who cannot act themselves.
+  const blocked = needs.size > 0 && (await personBlocked(personId));
   return Promise.all(mine.map(async (o) => {
     const [ws, admins] = await Promise.all([
       db().from("workspaces").select("id", { count: "exact", head: true }).eq("organisation_id", o.id).is("practice_for", null).neq("id", DEMO_WORKSPACE_ID),
       db().from("organisation_admins").select("person_id", { count: "exact", head: true }).eq("organisation_id", o.id),
     ]);
     if (ws.error || admins.error) throw new Error("The Organisations could not be read.");
-    return { organisationId: o.id, name: o.name, workspaces: ws.count ?? 0, admins: admins.count ?? 0, needsAdmin: needs.has(o.id) };
+    return { organisationId: o.id, name: o.name, workspaces: ws.count ?? 0, admins: admins.count ?? 0, needsAdmin: needs.has(o.id), canNameSuccessor: blocked && needs.has(o.id) };
   }));
 }
 
