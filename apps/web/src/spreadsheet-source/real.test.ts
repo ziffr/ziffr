@@ -1,0 +1,53 @@
+/**
+ * The Spreadsheet Source reader against copies that the real applications saved (spec 0147, test table G). The copies are
+ * committed in `packages/core/src/test/workbooks/real/`, whose README says how they are made, and are read with the
+ * Places of the generated original against the same truth.
+ */
+import { existsSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+import { describe, expect, it } from "vitest";
+
+import { BUILT, CORPUS, WAITING, contextOf, corpusCase, expectReading, file, mapCase, open, reader } from "./corpus";
+
+/** The folder of the real copies, beside the generated ones: the generator never touches it. */
+const REAL = join(CORPUS, "../real");
+const APPS = ["excel", "google"];
+
+const folders = (path: string) =>
+  existsSync(path) ? readdirSync(path, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+
+/** One saved version: `<application>/<case id>/v<number>/`. */
+const copies = APPS.flatMap((app) =>
+  folders(join(REAL, app)).flatMap((id) =>
+    folders(join(REAL, app, id)).map((v) => ({ app, id, index: Number(v.slice(1)) - 1, folder: `${app}/${id}/${v}` })),
+  ),
+);
+
+it("holds, among the real copies, only versions and files of the corpus", () => {
+  for (const c of copies) {
+    const version = corpusCase(c.id).versions[c.index];
+    expect(version, c.folder).toBeDefined();
+    const names = version.files.map((f) => f.name);
+    for (const name of readdirSync(join(REAL, c.folder))) expect(names, c.folder).toContain(name);
+  }
+});
+
+const why = !copies.length ? " [skipped: no copies in workbooks/real/ yet; its README says how they are made]" : WAITING;
+
+describe.skipIf(!BUILT || !copies.length)(`copies saved by the real applications${why}`, () => {
+  // With no copies there is nothing to list, and a suite without a test is an error: the placeholder is skipped.
+  it.each(copies.length ? copies : [{ app: "none", id: "none", index: 0, folder: "none" }])("$folder", async (copy) => {
+    const api = await reader();
+    const c = corpusCase(copy.id);
+    const places = await mapCase(api, c);
+    const version = c.versions[copy.index];
+    const present = readdirSync(join(REAL, copy.folder));
+    const workbooks = await Promise.all(
+      version.files
+        .filter((f) => present.includes(f.name))
+        .map((f) => open(api, { ...file(`${copy.folder}/${f.name}`, f.name, REAL), modified: f.modified })),
+    );
+    expectReading(c, version, api.find(workbooks, { id: 1, places }, contextOf(c, copy.index)));
+  });
+});
