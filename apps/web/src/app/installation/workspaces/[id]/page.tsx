@@ -28,7 +28,7 @@ export default async function WorkspacePage({ params }: { params: Promise<{ id: 
       <div className="layout-reading space-y-6 text-sm">
         <section aria-labelledby="facts" className="rounded-[var(--radius-card)] border border-border p-4">
           <h2 id="facts" className="mb-2 font-medium">Facts</h2>
-          <dl className="grid grid-cols-[10rem_minmax(0,1fr)] gap-y-1">
+          <dl className="grid grid-cols-[7rem_minmax(0,1fr)] gap-x-2 gap-y-1 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <dt className="text-muted-foreground">Owners</dt><dd>{w.owners.length ? w.owners.map((o) => o.name).join(", ") : "No Owner"}</dd>
             {w.organisation && (
               <>
