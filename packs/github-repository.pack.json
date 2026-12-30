@@ -2,7 +2,7 @@
   "format": "ziffr.pack/5",
   "id": "ziffr/github-repository",
   "name": "GitHub repository",
-  "version": "1.5.0",
+  "version": "1.4.0",
   "summary": "Keeps the record of a GitHub repository: stars, downloads, code, issues, pull requests and builds, sent by a GitHub Action, with a dashboard. Counts only.",
   "author": {
     "name": "Ziffr"
@@ -30,7 +30,7 @@
     ],
     "needs": [
       "A GitHub repository you can add one file to",
-      "Room for 27 Metrics (the Free plan holds 10: the Connect page starts with ten)"
+      "Room for 26 Metrics (the Free plan holds 10: the Connect page starts with ten)"
     ],
     "next": [
       {
@@ -51,7 +51,7 @@
         "type": "list",
         "items": [
           "A GitHub repository you can add a file to.",
-          "Room for 27 Metrics. The Free plan allows ten; the Connect page starts with the ten that are the best start."
+          "Room for 26 Metrics. The Free plan allows ten; the Connect page starts with the ten that are the best start."
         ]
       }
     ],
@@ -746,32 +746,6 @@
             "api"
           ]
         }
-      },
-      {
-        "key": "ci-checkouts",
-        "comesFrom": {
-          "by": "system",
-          "system": "GitHub Feed",
-          "note": "Sent by the GitHub Feed, a GitHub Action in your repository."
-        },
-        "metric": {
-          "format": "ziffr.metric/2",
-          "name": "GitHub CI checkouts",
-          "description": "How often your own workflows checked out the repository that day.",
-          "calculationNote": "Counted: successful steps with \"checkout\" in their name, in all jobs and attempts of runs created that day (UTC); clean-up steps left out. A checkout under another step name is missed. Sent from the next day, for the last two days where empty (up to three with history), and not read again, so steps still running then are missed. One call per run: at most 2,000 per Feed run with the traffic token, 500 with the job's token. A day needing more, or with over 999 runs, sends nothing. A private repository may need read permission for actions for the job's token. Sent by the GitHub Feed in your repository: daily, at releases and when you start it.",
-          "category": "GitHub",
-          "period": "day",
-          "aggregation": "sum",
-          "polarity": "target",
-          "unit": "checkouts",
-          "unitPosition": "after",
-          "valueFormat": "number",
-          "decimals": 0,
-          "submissionRule": "overwrite",
-          "sources": [
-            "api"
-          ]
-        }
       }
     ],
     "dashboards": [
@@ -1335,10 +1309,6 @@
             {
               "label": "Health: public copies found",
               "suggests": "public-copies"
-            },
-            {
-              "label": "Builds: CI checkouts",
-              "suggests": "ci-checkouts"
             }
           ],
           "widgets": [
@@ -1435,20 +1405,6 @@
               "h": 6,
               "settings": {
                 "window": 26
-              }
-            },
-            {
-              "view": "bars",
-              "slots": [
-                7
-              ],
-              "title": "Builds: CI checkouts",
-              "x": 6,
-              "y": 18,
-              "w": 6,
-              "h": 6,
-              "settings": {
-                "window": 90
               }
             }
           ]

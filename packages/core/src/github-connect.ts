@@ -46,7 +46,7 @@ export const GITHUB_GROUPS: { title: string; keys: string[] }[] = [
   { title: "Code", keys: ["commits", "active-contributors", "lines-added", "lines-removed", "code-languages", "community-health", "public-copies"] },
   { title: "Issues", keys: ["issues-open", "issues-closed", "issues-opened", "issues-first-answer-hours", "issues-close-hours"] },
   { title: "Pull requests", keys: ["prs-merged", "prs-merge-hours", "prs-opened", "prs-open", "prs-first-review-hours"] },
-  { title: "Builds", keys: ["failed-run-share", "workflow-runs", "workflow-median-minutes", "deployments", "ci-checkouts"] },
+  { title: "Builds", keys: ["failed-run-share", "workflow-runs", "workflow-median-minutes", "deployments"] },
 ];
 
 /** What the tick-list calls each number: shorter than the Metric's name, which says GitHub everywhere else. */
@@ -55,7 +55,7 @@ const LABELS: Record<string, string> = {
   commits: "Commits", "active-contributors": "Active contributors", "lines-added": "Lines added", "lines-removed": "Lines removed", "code-languages": "Code by language", "community-health": "Community health", "public-copies": "Public copies",
   "issues-open": "Issues open", "issues-closed": "Issues closed", "issues-opened": "Issues opened", "issues-first-answer-hours": "Hours to first answer", "issues-close-hours": "Hours to close",
   "prs-merged": "Pull requests merged", "prs-merge-hours": "Hours to merge", "prs-opened": "Pull requests opened", "prs-open": "Pull requests open", "prs-first-review-hours": "Hours to first review",
-  "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments", "ci-checkouts": "CI checkouts",
+  "failed-run-share": "Failed builds (share)", "workflow-runs": "Build runs", "workflow-median-minutes": "Typical build minutes", deployments: "Deployments",
 };
 
 const OWNER = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/;

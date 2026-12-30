@@ -16,9 +16,10 @@ const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").repla
 const VISITORS = ["views", "unique-visitors", "clones", "unique-cloners", "top-referrers", "top-pages"];
 
 describe("the GitHub repository Pack", () => {
-  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts or the switched-on extras", () => {
+  it("has a Metric for every figure of the Feed, with the slug the Feed sends to, and none for the dependency alerts, CI checkouts or the switched-on extras", () => {
+    // CI checkouts is added by hand: it only helps beside the traffic figures, with a calculated Metric.
     // The main workflow and the Feedback issues are sent only when the environment names them (spec 0084 Part A).
-    const optional: string[] = [METRICS.dependencyAlerts.slug, METRICS.mainPassRate.slug, METRICS.mainMinutes.slug, METRICS.feedbackIssues.slug];
+    const optional: string[] = [METRICS.dependencyAlerts.slug, METRICS.ciCheckouts.slug, METRICS.mainPassRate.slug, METRICS.mainMinutes.slug, METRICS.feedbackIssues.slug];
     const wanted = Object.values(METRICS).filter((m) => !optional.includes(m.slug)).map((m) => m.slug);
     expect(pack.contents.metrics.map((e) => slugify(e.metric.name)).sort()).toEqual(wanted.filter((s) => !VISITORS.includes(s.replace(/^github-/, ""))).sort());
     expect(pack.contents.metrics.map((e) => e.key).sort()).toEqual(wanted.map((s) => s.replace(/^github-/, "")).filter((k) => !VISITORS.includes(k)).sort());

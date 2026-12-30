@@ -335,7 +335,7 @@ Three fonts, one by one. Not with `fontSet`.
 | Field | Holds | What it means |
 | --- | --- | --- |
 | `id` | text, matching `^[a-z][a-z0-9-]{0,39}$`; required | Your own short name for the Metric in this Workspace; offers, dashboards and connectors refer to it. |
-| `key` | one of 165 words, such as `absence-rate`, `active-contributors`, `active-subscriptions`, `amount-invoiced`, `aov`, `api-calls`, `arpa`, `arr` (`pnpm showcase vocabulary` lists all) | A Metric Catalog key. Leave it out to declare the Metric yourself with a name. |
+| `key` | one of 164 words, such as `absence-rate`, `active-contributors`, `active-subscriptions`, `amount-invoiced`, `aov`, `api-calls`, `arpa`, `arr` (`pnpm showcase vocabulary` lists all) | A Metric Catalog key. Leave it out to declare the Metric yourself with a name. |
 | `pack` | one of 15 words, such as `ziffr/agency`, `ziffr/board-meeting`, `ziffr/customer-support`, `ziffr/finance`, `ziffr/fulfilment`, `ziffr/github-repository`, `ziffr/online-shop`, `ziffr/people` (`pnpm showcase vocabulary` lists all) | The Pack whose Catalog entry `key` names, when several Packs have that key. |
 | `name` | text, 1 to 80 characters | Required for a declared Metric; for a Catalog Metric it replaces the Catalog's name. |
 | `unit` | one of `number`, `currency`, `percent`, `days`, `months`, `hours`, `multiple`, `people` | Declared Metrics only. Default number. |
