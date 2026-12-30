@@ -10,11 +10,14 @@ import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
+import { Heart, Inbox, LayoutGrid, Users } from "lucide-react";
+import { InSidebar, KitPane, useKitPlace } from "@/components/kit-sidebar";
+import { SidebarItem } from "@/components/ui/sidebar";
 import { toast } from "sonner";
 import { filterKits, inTab, sortKits, withOfferedSystems, type KitFilter, type KitSort } from "@ziffr/core/kit-browse";
 import { favouriteStarterKit } from "@/app/pack-actions";
 import { shown, unwrap } from "@/lib/action-error";
-import { FavouriteHeart, KitLayout } from "./browse";
+import { FavouriteHeart, KitHead, KitLayout, KitSearch, matchesWords } from "./browse";
 import type { OfferedItem } from "@ziffr/core/pack-updates";
 import { Offers } from "./manage";
 import { FindPacks } from "./find";
@@ -51,10 +54,16 @@ type Props = {
   /** The ways after a Starter Kit's set-up (spec 0068), for Owners and Admins. */ after?: PackCard[];
   /** The view the address asks for; one the viewer does not have opens the first. */ view?: string;
   /** The viewer's own Favourite Starter Kits (pack ids); null where they may have none. */ favourites?: string[] | null;
+  /** The way to add a kit from a file, beside the sort. */ actions?: React.ReactNode;
+  /** What stands between the header and the views, such as the terms of bought kits. */ terms?: React.ReactNode;
 };
 
 /** The Starter Kits page's views, with what the page found the viewer may see. */
-export function PacksScreen({ off = null, installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag }: Props) {
+export function PacksScreen({ off = null, installed, manages, exportable = null, drafts = null, authorName = "", offers = [], included = [], marketplace = null, updates = [], withdrawn = [], demo, guest, viewer, numberStyle, after = [], view, solutions = [], favourites = null, tag, actions, terms }: Props) {
+  const [q, setQ] = useState("");
+  const [countAt, setCountAt] = useState<HTMLElement | null>(null);
+  const [sortAt, setSortAt] = useState<HTMLElement | null>(null);
+  const inSidebar = useKitPlace("views") !== null;
   const views: PacksView[] = [...(manages ? ["find" as const] : []), ...(favourites ? ["favourites" as const] : []), "installed", ...(drafts ? ["made" as const] : [])];
   // Owners and Admins start at All; everyone else at what is installed.
   const firstView: PacksView = manages ? "find" : "installed";
@@ -67,7 +76,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
   };
   const [filter, setFilter] = useState<KitFilter>({});
   const [sort, setSort] = useState<KitSort>("suggested");
-  const browsing = { filter, setFilter, sort, setSort };
+  const browsing = { filter, setFilter, sort, setSort, q, setQ };
   const [hearts, setHearts] = useState<ReadonlySet<string>>(() => new Set(favourites ?? []));
   // Shown at once, and taken back when the server refuses.
   const flip = (id: string, on: boolean) => setHearts((was) => { const next = new Set(was); if (on) next.add(id); else next.delete(id); return next; });
@@ -99,7 +108,9 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
       ))}
     </ul>
   );
-  const listedRows = sortKits(filterKits(installedKits, filter), sort);
+  const worded = <K extends { name: string; worksWith: string[] }>(kits: K[]) => kits.filter((k) => matchesWords(k, q));
+  const search = <KitSearch value={q} onChange={setQ} />;
+  const listedRows = sortKits(filterKits(worded(installedKits), filter), sort);
   const installedView = (
     <div className="space-y-8">
       {manages && <Offers offers={offers} />}
@@ -107,7 +118,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
       {guest ? <p className="text-sm text-muted-foreground">Guests do not see the Workspace&rsquo;s Starter Kits.</p>
         : !installed.length ? !solutions.length && <p className="text-sm text-muted-foreground">No Starter Kit yet.{manages ? " Pick one under All, or use Import from file." : ""}</p>
           : (
-            <KitLayout kits={installedKits} browsing={browsing}>
+            <KitLayout kits={worded(installedKits)} browsing={browsing} above={search}>
               {rows(listedRows, "Installed in this Workspace") || <p className="text-sm text-muted-foreground">No Starter Kit matches. Take a filter away.</p>}
             </KitLayout>
           )}
@@ -118,11 +129,11 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
   // Ziffr's own kits, while the connection is off.
   const ownKits = (tab: "all" | "favourites") => {
     const kits = withOfferedSystems([...included].sort((a, b) => place(a.id) - place(b.id)).map((c) => ({ ...c.about, id: c.id, name: c.name, installed: !!c.installed, card: c })));
-    const tabbed = inTab(kits, tab, hearts);
+    const tabbed = worded(inTab(kits, tab, hearts));
     const listed = sortKits(filterKits(tabbed, filter), sort);
-    const others = tab === "favourites" ? sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !kits.some((c) => c.id === k.id)), filter), sort) : [];
+    const others = tab === "favourites" ? sortKits(filterKits(worded(inTab(installedKits, tab, hearts)).filter((k) => !kits.some((c) => c.id === k.id)), filter), sort) : [];
     return (
-      <KitLayout kits={tabbed} browsing={browsing} shown={listed.length + others.length}>
+      <KitLayout kits={tabbed} browsing={browsing} above={search} shown={listed.length + others.length}>
         {listed.length > 0 && <IncludedPacks packs={listed.map((k) => k.card)} viewer={viewer} numberStyle={numberStyle} heart={heart} />}
         {rows(others, "Installed Favourites")}
         {!listed.length && !others.length && <p className="text-sm text-muted-foreground">{tab === "favourites" && !tabbed.length ? "No Favourite here yet. Press the heart on a Starter Kit to keep it." : "No Starter Kit matches. Take a filter away."}</p>}
@@ -131,16 +142,31 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
   };
   const listing = (tab: "all" | "favourites") => marketplace && (
     <FindPacks first={marketplace} installed={installed.map((p) => p.packId)} updatable={installed.filter((p) => offered(p).length).map((p) => p.packId)} initialTag={tag} tab={tab} favourites={hearts} onFavourite={toggle && ((id) => void toggle(id))} browsing={browsing}
-      unlisted={tab === "favourites" ? (listed) => rows(sortKits(filterKits(inTab(installedKits, tab, hearts).filter((k) => !listed.has(k.id)), filter), sort), "Installed Favourites") : undefined} />
+      unlisted={tab === "favourites" ? (listed) => rows(sortKits(filterKits(worded(inTab(installedKits, tab, hearts)).filter((k) => !listed.has(k.id)), filter), sort), "Installed Favourites") : undefined} />
   );
   // A Member has Favourites of what is installed only: they find no kits.
-  const favouriteRows = sortKits(filterKits(inTab(installedKits, "favourites", hearts), filter), sort);
+  const favouriteRows = sortKits(filterKits(worded(inTab(installedKits, "favourites", hearts)), filter), sort);
   const favouritesView = manages ? (marketplace ? listing("favourites") : ownKits("favourites")) : (
-    <KitLayout kits={inTab(installedKits, "favourites", hearts)} browsing={browsing}>
+    <KitLayout kits={worded(inTab(installedKits, "favourites", hearts))} browsing={browsing} above={search}>
       {rows(favouriteRows, "Favourites") || <p className="text-sm text-muted-foreground">No Favourite here yet. Press the heart on a Starter Kit to keep it.</p>}
     </KitLayout>
   );
-  if (views.length === 1) return installedView;
+  const head = (body: React.ReactNode) => (
+    <KitHead.Provider value={{ count: countAt, sort: sortAt }}>
+      <div className="space-y-5">
+        <div className="border-b border-[var(--border)] pb-3">
+          <p role="status" className="text-sm text-muted-foreground"><span className="max-sm:hidden">Ready-made setups for your kind of work.</span><span ref={setCountAt} /></p>
+          <div className="mt-2 flex flex-wrap items-start gap-x-3 gap-y-1">
+            <div ref={setSortAt} className="flex min-h-11 items-center empty:hidden sm:min-h-9" />
+            {actions}
+          </div>
+        </div>
+        {terms}
+        {body}
+      </div>
+    </KitHead.Provider>
+  );
+  if (views.length === 1) return head(installedView);
   // What All says of the installed kits that need a look: their rows, with what can be done, are under Installed.
   const notes = !manages ? [] : [
     ...installed.flatMap((p) => {
@@ -155,9 +181,22 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
     ...(offers.length ? ["New versions are offered for things from your Starter Kits."] : []),
   ];
   const made = installedKits.filter((k) => k.ours);
-  return (
+  const entries: { view: PacksView; label: string; icon: React.ReactNode }[] = [
+    { view: "find", label: "All", icon: <LayoutGrid aria-hidden /> },
+    { view: "favourites", label: "Favourites", icon: <Heart aria-hidden /> },
+    { view: "installed", label: `Installed (${installed.length + solutions.length})`, icon: <Inbox aria-hidden /> },
+    { view: "made", label: "Made by us", icon: <Users aria-hidden /> },
+  ];
+  return head(
     <Tabs value={open} onValueChange={(v) => show(v as PacksView)} className="gap-6">
-      <TabsList variant="line" className="w-full flex-wrap justify-start border-b border-[var(--border)] group-data-horizontal/tabs:h-auto">
+      <InSidebar place="views">
+        <nav aria-label="Starter Kit views" className="flex flex-col gap-0.5">
+          {entries.filter((e) => views.includes(e.view)).map((e) => (
+            <SidebarItem key={e.view} icon={e.icon} label={e.label} active={open === e.view} onClick={() => show(e.view)} className="pointer-coarse:h-11" />
+          ))}
+        </nav>
+      </InSidebar>
+      <TabsList variant="line" className={cn("w-full flex-wrap justify-start border-b border-[var(--border)] group-data-horizontal/tabs:h-auto", inSidebar && "md:hidden")}>
         {manages && <TabsTrigger value="find" className={TAB}>All</TabsTrigger>}
         {favourites && <TabsTrigger value="favourites" className={TAB}>Favourites</TabsTrigger>}
         <TabsTrigger value="installed" className={TAB}>Installed ({installed.length + solutions.length})</TabsTrigger>
@@ -166,6 +205,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
       {manages && (
         // Kept while another view is open, so that a search is still there on the way back.
         <TabsContent value="find" keepMounted className="space-y-8">
+          <KitPane.Provider value={open === "find"}>
           {notes.length > 0 && (
             <ul aria-label="Installed Starter Kits to look at" className="space-y-2">
               {notes.map((note, i) => (
@@ -178,6 +218,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
           )}
           {off && <MarketplaceOff admin={off.admin} />}
           {marketplace ? listing("all") : included.length > 0 && ownKits("all")}
+          </KitPane.Provider>
         </TabsContent>
       )}
       {favourites && <TabsContent value="favourites">{favouritesView}</TabsContent>}
@@ -186,7 +227,7 @@ export function PacksScreen({ off = null, installed, manages, exportable = null,
         <TabsContent value="made" className="space-y-8">
           {/* Drafts are made and published under Developer; here are the ones that became installed kits. */}
           <Link href="/developer-tools/packs" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>My Starter Kits ({drafts.length})</Link>
-          {made.length > 0 ? <KitLayout kits={made} browsing={browsing}>{rows(sortKits(filterKits(made, filter), sort), "Made by us and installed")}</KitLayout>
+          {made.length > 0 ? <KitLayout kits={worded(made)} browsing={browsing} above={search}>{rows(sortKits(filterKits(worded(made), filter), sort), "Made by us and installed")}</KitLayout>
             : <p className="text-sm text-muted-foreground">No Starter Kit you published is installed here yet.</p>}
         </TabsContent>
       )}
