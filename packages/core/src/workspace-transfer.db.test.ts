@@ -170,7 +170,7 @@ describe("answering", () => {
     const saved = process.env.ZIFFR_SECRETS_KEY;
     process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 7).toString("base64");
     cleanups.push(async () => { await db().from("slack_installations").delete().eq("workspace_id", s.own.id); if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; });
-    await db().from("slack_installations").insert({ workspace_id: s.own.id, organisation_id: s.from, team_id: `T${randomUUID().slice(0, 8)}`, app_id: "A0TEST1", bot_user_id: "U0TEST1", bot_token: sealSecret("xoxb-test", slackOrganisationContext(s.from)), token_sealed_by: "organisation" }).throwOnError();
+    await db().from("slack_installations").insert({ workspace_id: s.own.id, organisation_id: s.from, team_id: `T${randomUUID().slice(0, 8).toUpperCase()}`, app_id: "A0TEST1", bot_user_id: "U0TEST1", bot_token: sealSecret("xoxb-test", slackOrganisationContext(s.from)), token_sealed_by: "organisation" }).throwOnError();
     await acceptWorkspaceTransfer(s.admin, (await s.offer()).id);
     const row = (await db().from("slack_installations").select("organisation_id, bot_token").eq("workspace_id", s.own.id).single()).data!;
     expect(row.organisation_id).toBe(s.company.organisation);
