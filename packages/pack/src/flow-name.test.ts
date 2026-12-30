@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FLOW_NAME_MAX, flowName, flowTags, withoutFlowSuffix, ZIFFR_FLOW_NAMES } from "./flow-name.js";
+import { FLOW_NAME_MAX, flowName, flowTags, withoutFlowSuffix, SHIPPED_FLOW_NAMES } from "./flow-name.js";
 
 const folder = new URL("../../../docs/automations/", import.meta.url);
 const BASE = "Google Sheets to Ziffr (values)";
@@ -30,7 +30,7 @@ describe("the name of a downloaded workflow", () => {
 describe("cutting off what Ziffr added, before publishing", () => {
   it("knows every workflow Ziffr ships", () => {
     const shipped = readdirSync(folder).filter((f) => f.endsWith(".json")).map((f) => (JSON.parse(readFileSync(new URL(f, folder), "utf8")) as { name?: string }).name).filter(Boolean);
-    for (const name of shipped) expect(ZIFFR_FLOW_NAMES).toContain(name);
+    for (const name of shipped) expect(SHIPPED_FLOW_NAMES).toContain(name);
     expect(withoutFlowSuffix(`${BASE} · Revenue +2 more · Acme`)).toBe(BASE);
   });
   it("keeps a publisher's own name, unless Ziffr added to it", () => {

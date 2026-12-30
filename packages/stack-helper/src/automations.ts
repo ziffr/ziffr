@@ -28,6 +28,10 @@ export async function webhookAddresses(ctx: Context, name: string, automation: s
 }
 
 const fileName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 80) || "automation";
+// A file name never carries what follows the " · " of a name (a Metric or Workspace, as Ziffr names a download); the key
+// then keeps two automations of one template apart.
+const fileFor = (name: string, key: string, original = name) =>
+  `${fileName(name.split(" · ")[0]!)}${original.includes(" · ") ? `-${fileName(key).slice(0, 8)}` : ""}.json`;
 
 /** Exports a development automation to a file in the work folder. */
 export async function exportToFile(ctx: Context, from: string, automation: string, file?: string): Promise<Answer> {
@@ -36,23 +40,24 @@ export async function exportToFile(ctx: Context, from: string, automation: strin
   // An automation that was itself brought over keeps its key, so it moves on as the same one.
   const key = readLinks(ctx.settings.folder, from).automations.find((a) => a.id === live.id)?.key ?? live.id;
   const exported = exportAutomation(live, key);
-  const path = inFolder(ctx.settings.folder, file ?? `automations/${fileName(live.name)}.json`);
+  const path = inFolder(ctx.settings.folder, file ?? `automations/${fileFor(live.name, key)}`);
   if (existsSync(path) && (readJson(path) as Partial<ExportFile>)?.[EXPORT_MARK] !== 1) throw new Error(`${path} exists and is not an export of the helper. Name another file.`);
   writeJson(path, exported);
   return { done: true, message: `Exported to ${path}. It holds no credential ids; typed secrets the helper recognised were taken out.`, file: path, developmentSettings: exported.developmentSettings, removedSecrets: exported.removedSecrets };
 }
 
-/** Writes an export as a flow of a Starter Kit, into `<kitFolder>/flows/` under the same file name. Publishes nothing. */
+/** Writes an export as a flow of a Starter Kit, into `<kitFolder>/flows/` named after the flow as it is
+ * written there. Publishes nothing. */
 export function exportToKit(ctx: Context, file: string, kitFolder: string): Answer {
   const source = inFolder(ctx.settings.folder, file);
   if ((readJson(source) as Partial<ExportFile> | null)?.[EXPORT_MARK] !== 1) throw new Error(`${source} is not an export of the helper. Export the automation first.`);
-  const { incoming } = readAutomation(ctx, file);
+  const { key, incoming } = readAutomation(ctx, file);
   const { flow, toFill, logins, confirm } = kitFlow(incoming, [...ctx.settings.targets.values()].map((t) => t.ziffrUrl));
-  const path = inFolder(ctx.settings.folder, join(kitFolder, "flows", basename(source)));
+  const path = inFolder(ctx.settings.folder, join(kitFolder, "flows", fileFor(flow.name, key, incoming.name)));
   const there = existsSync(path) ? (readJson(path) as Record<string, unknown> | null) : null;
   if (path === source || (there && (there[EXPORT_MARK] !== undefined || !Array.isArray(there.nodes)))) throw new Error(`${path} exists and is not a kit's flow. Name another folder.`);
   writeJson(path, flow);
-  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.${confirm.map((c) => ` ${c}`).join("")}`, file: path, toFill, logins, confirm, report: flowReportLines(flowReport(flow, basename(source))) };
+  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.${confirm.map((c) => ` ${c}`).join("")}`, file: path, toFill, logins, confirm, report: flowReportLines(flowReport(flow, basename(path))) };
 }
 
 const node = z.object({ name: z.string().min(1).max(200), type: z.string().min(1).max(200), parameters: z.record(z.string(), z.unknown()).optional(), credentials: z.record(z.string(), z.object({ id: z.string().nullish(), name: z.string() })).optional() }).loose();

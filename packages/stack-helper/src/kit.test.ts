@@ -117,5 +117,10 @@ describe("a kit's flow", () => {
     expect(readFileSync(written, "utf8")).not.toContain("Contoso");
     expect(() => exportToKit(ctx, "plain.json", "kits/figures")).toThrow(/not an export/);
     expect(() => exportToKit(ctx, "figures.json", "../out")).toThrow(/inside/);
+
+    // Neither the source file's name nor the flow's carries the Metric or Workspace into the kit's file name.
+    writeFileSync(join(folder, "secret-margin-acme.json"), JSON.stringify(exportAutomation({ ...built, name: "Weekly sales · Secret margin · Acme" }, "w1")));
+    const named = exportToKit(ctx, "secret-margin-acme.json", "kits/figures");
+    expect(named).toMatchObject({ file: join(folder, "kits/figures/flows/weekly-sales-w1.json") });
   });
 });

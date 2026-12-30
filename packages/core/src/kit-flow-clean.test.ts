@@ -5,7 +5,7 @@ import { flowReport } from "@ziffr/pack";
 import { flowProblem } from "@ziffr/pack/kit-check";
 import { refusedIn } from "@ziffr/pack/kit-secrets";
 import { startHereText } from "./feed-template-download";
-import { cleanFlow, ownValues, withValues } from "./kit-flow-clean";
+import { cleanFlow, keptFileName, ownValues, withValues } from "./kit-flow-clean";
 import { n8nFeedWorkflow } from "./n8n-workflow";
 import { sheetStartHere } from "./sheet-connect-file";
 
@@ -260,6 +260,15 @@ describe("the installer’s sign-in goes to their own Ziffr only", () => {
 });
 
 describe("the name and tags Ziffr gave a download", () => {
+  it("renames a file n8n named after the flow, so the file name carries neither either", () => {
+    const raw = JSON.stringify({ name: "Weekly sales · Secret margin · Acme", id: "w1", nodes: [], connections: {} });
+    const cleaned = cleanFlow(raw, { workspace: "Acme" }).text;
+    const kept = keptFileName("Weekly_sales___Secret_margin___Acme.json", raw, cleaned, "Acme");
+    expect(kept).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
+    expect(keptFileName("acme-export.json", cleaned, cleaned, "Acme")).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
+    expect(keptFileName("weekly.json", cleaned, cleaned, "Acme")).toBe("weekly.json");
+  });
+
   // The note Connect n8n adds can be deleted, so nothing here has one.
   it("lists a name it cannot tell apart among what the creator must confirm", () => {
     const { text } = cleanFlow(JSON.stringify({ name: "Weekly sales · Secret margin · Other place", nodes: [], connections: {} }), { workspace: "Acme" });

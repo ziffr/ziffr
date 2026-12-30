@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { type Actor, Refused } from "./actor";
 import { attachedFlows, flowEntries, shownFlows, type ShownFlow } from "./kit-flow-files";
-import { cleanFlow, ownValues, withValues, type OwnValue } from "./kit-flow-clean";
+import { cleanFlow, keptFileName, ownValues, withValues, type OwnValue } from "./kit-flow-clean";
 import { assertMayHaveDrafts, readPackDraft } from "./pack-drafts";
 import { workspaceName } from "./workspace-settings";
 import { keepPublishing, readPublishing, type Publishing } from "./pack-draft-record";
@@ -67,7 +67,11 @@ export async function addPackDraftFlows(actor: Actor, id: string, input: unknown
   }
   if (!sent.length) throw new Refused("Choose the file n8n exported.");
   const workspace = await workspaceName(actor);
-  const cleaned = sent.map(([file, text]) => ({ file, ...cleanFlow(text, { workspace }) }));
+  const cleaned = sent.map(([file, text]) => {
+    const out = cleanFlow(text, { workspace });
+    const kept = keptFileName(file, text, out.text, workspace);
+    return { file: kept, text: out.text, removed: kept === file ? out.removed : [...out.removed, "The name of the file, which n8n takes from the name of the flow"] };
+  });
   const names = new Set(cleaned.map((f) => f.file));
   await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file)), ...cleaned.map(({ file, text }) => ({ file, text }))]);
   return cleaned.map(({ file, removed }) => ({ file, removed }));

@@ -7,7 +7,7 @@ export const FLOW_NAME_MAX = 128;
 const SEP = " · ";
 
 /** The names of the workflows Ziffr ships. A test holds the list to the files under docs/automations. */
-export const ZIFFR_FLOW_NAMES: readonly string[] = [
+export const SHIPPED_FLOW_NAMES: readonly string[] = [
   ...["Airtable", "Any system", "Attio forecast", "BigQuery", "Google Forms", "Google Sheets", "HubSpot", "HubSpot forecast", "Microsoft Excel", "NetSuite", "Notion", "Pipedrive forecast", "Salesforce forecast", "ServiceNow", "Shopify", "Snowflake", "Stripe", "Zendesk", "Zoho CRM forecast", "Zuora"].map((s) => `${s} to Ziffr (values)`),
   ...["Asana", "Google Tasks", "Microsoft To Do", "Planner", "Todoist"].flatMap((s) => [`Ziffr to ${s}`, `${s} to Ziffr`]),
   "Fetch a Ziffr Scheduled Export", "Send a number to Ziffr",
@@ -60,5 +60,5 @@ export function withoutFlowSuffix(name: string, { nodes = [], workspace }: { nod
   const base = name.slice(0, at);
   const own = !!workspace && !!part(workspace) && name.endsWith(SEP + part(workspace));
   const connected = nodes.some((n) => String((n as { parameters?: { content?: unknown } } | null)?.parameters?.content).startsWith(CONNECTED_NOTE));
-  return connected || own || ZIFFR_FLOW_NAMES.includes(base) ? base : name;
+  return connected || own || SHIPPED_FLOW_NAMES.includes(base) ? base : name;
 }
