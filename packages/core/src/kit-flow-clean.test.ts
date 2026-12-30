@@ -260,6 +260,12 @@ describe("the installer’s sign-in goes to their own Ziffr only", () => {
 });
 
 describe("the name and tags Ziffr gave a download", () => {
+  // The note Connect n8n adds can be deleted, so nothing here has one.
+  it("lists a name it cannot tell apart among what the creator must confirm", () => {
+    const { text } = cleanFlow(JSON.stringify({ name: "Weekly sales · Secret margin · Other place", nodes: [], connections: {} }), { workspace: "Acme" });
+    expect(ownValues([{ file: "a.json", text }]).map((v) => v.value)).toContain("Weekly sales · Secret margin · Other place");
+  });
+
   it("are cut off again, so no Metric or Workspace name is published", () => {
     const flow = { name: "Google Sheets to Ziffr (values) · Secret margin +1 more · Acme", tags: [{ name: "Ziffr" }, { name: "Acme" }, { name: "Feed" }], nodes: [], connections: {} };
     const { text } = cleanFlow(JSON.stringify(flow), { workspace: "Acme" });

@@ -38,6 +38,14 @@ describe("a kit's flow", () => {
   it("cuts off the Metric and Workspace names Ziffr put into a downloaded flow's name", () => {
     const flow: Workflow = { name: "Google Sheets to Ziffr (values) · Secret margin · Acme", connections: {}, nodes: [] };
     expect(kitFlow(flow).flow.name).toBe("Google Sheets to Ziffr (values)");
+    expect(kitFlow(flow).confirm).toEqual([]);
+  });
+
+  it("asks about a name it cannot tell apart once the Connect n8n note is deleted, and carries no tags", () => {
+    const flow = { name: "Weekly sales · Secret margin · Acme", tags: [{ name: "Acme" }], connections: {}, nodes: [] } as Workflow;
+    const out = kitFlow(flow);
+    expect(out.confirm.join()).toContain("Weekly sales · Secret margin · Acme");
+    expect(out.flow).not.toHaveProperty("tags");
   });
 
   it("leaves the builder's own Ziffr address to be filled in, wherever it is written", () => {

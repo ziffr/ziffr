@@ -47,12 +47,12 @@ export function exportToKit(ctx: Context, file: string, kitFolder: string): Answ
   const source = inFolder(ctx.settings.folder, file);
   if ((readJson(source) as Partial<ExportFile> | null)?.[EXPORT_MARK] !== 1) throw new Error(`${source} is not an export of the helper. Export the automation first.`);
   const { incoming } = readAutomation(ctx, file);
-  const { flow, toFill, logins } = kitFlow(incoming, [...ctx.settings.targets.values()].map((t) => t.ziffrUrl));
+  const { flow, toFill, logins, confirm } = kitFlow(incoming, [...ctx.settings.targets.values()].map((t) => t.ziffrUrl));
   const path = inFolder(ctx.settings.folder, join(kitFolder, "flows", basename(source)));
   const there = existsSync(path) ? (readJson(path) as Record<string, unknown> | null) : null;
   if (path === source || (there && (there[EXPORT_MARK] !== undefined || !Array.isArray(there.nodes)))) throw new Error(`${path} exists and is not a kit's flow. Name another folder.`);
   writeJson(path, flow);
-  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.`, file: path, toFill, logins, report: flowReportLines(flowReport(flow, basename(source))) };
+  return { done: true, message: `Wrote ${path}. Nothing was published. Read the file, then run “npx @ziffr/pack check-kit” on the kit's folder.${confirm.map((c) => ` ${c}`).join("")}`, file: path, toFill, logins, confirm, report: flowReportLines(flowReport(flow, basename(source))) };
 }
 
 const node = z.object({ name: z.string().min(1).max(200), type: z.string().min(1).max(200), parameters: z.record(z.string(), z.unknown()).optional(), credentials: z.record(z.string(), z.object({ id: z.string().nullish(), name: z.string() })).optional() }).loose();
