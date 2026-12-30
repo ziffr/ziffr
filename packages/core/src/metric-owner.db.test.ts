@@ -13,7 +13,7 @@ import { applyImportPlan } from "./workspace-import-people";
 import { setPreference } from "./questions";
 import { finishSlackInstall, startSlackInstall } from "./slack-connection";
 import { fakeSlack } from "./test/fake-slack";
-import { opened, workspace } from "./test/db-fixtures";
+import { auditRowsOf, opened, workspace } from "./test/db-fixtures";
 
 let slack: Awaited<ReturnType<typeof fakeSlack>>;
 beforeAll(async () => { slack = await fakeSlack(); });
@@ -139,8 +139,11 @@ describe("an import's ownership move", () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
     const m = await w.metric(sara);
     await db().from("metrics").update({ owner_taken_by: sara }).eq("id", m.id);
-    await applyImportPlan(w.id, ben, "member", { name: "Ben", groups: [], shares: [], submits: [], owns: [m.id] });
+    const theirs = await w.metric(ben);
+    await applyImportPlan(w.id, ben, "member", { name: "Ben", groups: [], shares: [], submits: [], owns: [m.id, theirs.id] });
     expect(await ownerOf(m.id)).toBe(ben);
+    // Only the Metric that really moved is on the Audit Log: the other was Ben's already.
+    expect((await auditRowsOf(w.id, "metric.handed_over")).map((r) => r.details)).toMatchObject([{ from_id: sara, to_id: ben }]);
     expect((await db().from("metrics").select("owner_taken_by").eq("id", m.id).single()).data!.owner_taken_by).toBeNull();
   });
 });

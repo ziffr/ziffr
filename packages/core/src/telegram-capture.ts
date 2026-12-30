@@ -11,6 +11,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import { forgetAmong } from "./chat-route";
 import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
@@ -119,6 +120,12 @@ export async function takeUnaskedTelegram(input: { userId: number; chatId: numbe
   let senders = await sendersOf(userId, chatId);
   // Before the Workspace is narrowed: a waiting change lapses in every Workspace of the person.
   await cancelWaitingAmong(senders, "telegram", text);
+  // "Forget this" (spec 0128) erases in every Workspace of the account, before one is chosen; the reply is null where one holds them back.
+  const forgot = await forgetAmong(senders, "telegram", text);
+  if (forgot) {
+    if (forgot.replies) await answer(senders[0], chatId, messageId, forgot.replies);
+    return done("asked", senders[0].workspaceId);
+  }
   // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
   let where: string | null = null;
   if (senders.length > 1 && ofOnePerson(senders).length) {

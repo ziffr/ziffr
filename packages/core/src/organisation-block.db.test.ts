@@ -21,6 +21,13 @@ import { tell } from "./organisation-people";
 
 vi.mock("./organisation-people", async (importOriginal) => ({ ...(await importOriginal<typeof import("./organisation-people")>()), tell: vi.fn(async () => {}) }));
 
+// The implicit Organisation cannot hold a plan, so its screens are switched on here for the one test that needs them.
+const screens = vi.hoisted(() => ({ forced: false }));
+vi.mock("./organisation-gate", async (orig) => {
+  const real = await orig<typeof import("./organisation-gate")>();
+  return { ...real, assertOrganisationAdminScreens: async (id: string) => { if (!screens.forced) await real.assertOrganisationAdminScreens(id); } };
+});
+
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
 const setup = async (on: Parameters<typeof adminSetup>[0] = {}) => { const s = await adminSetup(on); cleanups.push(s.cleanup); return s; };
@@ -240,5 +247,18 @@ describe("what else an Organisation Block stops", () => {
     expect(toOwner).toHaveLength(1);
     expect(toOwner[0]![2]).toContain("The reason given:\n> Left the company");
     expect(boss).toBeTruthy();
+  });
+});
+
+describe("blocking an Installation Admin", () => {
+  it("says why in its own words, not that an Organisation Admin role can be taken away", async () => {
+    // The Installation's own Organisation (not hosted), where Installation Admins count as Organisation Admins.
+    const s = await adminSetup({ hosted: false, feature: false });
+    cleanups.push(s.cleanup);
+    const ops = await s.w.person("member");
+    await db().from("installation_admins").insert({ person_id: ops }).throwOnError();
+    cleanups.push(async () => { screens.forced = false; await db().from("installation_admins").delete().eq("person_id", ops); });
+    screens.forced = true;
+    await expect(blockPerson({ personId: s.owner, organisationId: s.organisation }, ops)).rejects.toThrow("An Installation Admin cannot be blocked");
   });
 });

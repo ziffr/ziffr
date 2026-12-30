@@ -15,6 +15,13 @@ vi.mock("./handover", async (orig) => {
   return { ...real, removeMember: async (...a: Parameters<typeof real.removeMember>) => { const f = beforeRemoval.run; beforeRemoval.run = null; if (f) await f(); return real.removeMember(...a); } };
 });
 
+// A hook that runs once, right after the next Installation Admin check: a promotion between that check and the sign-out.
+const afterAdminCheck = vi.hoisted(() => ({ run: null as null | (() => Promise<void>) }));
+vi.mock("./installation-admins", async (orig) => {
+  const real = await orig<typeof import("./installation-admins")>();
+  return { ...real, isInstallationAdmin: async (...a: Parameters<typeof real.isInstallationAdmin>) => { const is = await real.isInstallationAdmin(...a); const f = afterAdminCheck.run; afterAdminCheck.run = null; if (f) await f(); return is; } };
+});
+
 const MAILPIT = process.env.MAILPIT_URL ?? "http://127.0.0.1:55424";
 const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const saved: Record<string, string | undefined> = {};
@@ -241,5 +248,40 @@ describe("the job", () => {
     await runDueAccountDeletions();
     expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
     expect(await runAccountDeletion(me)).toBe("busy");
+  });
+});
+
+describe("the last reads before the sign-out", () => {
+  it("stops an Admin's request when the person became an Installation Admin since the first check", async () => {
+    const w = await ws("Promoted late"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    await db().from("account_deletions").update({ requested_by_admin: true }).eq("person_id", me).throwOnError();
+    cleanups.push(async () => { await db().from("installation_admins").delete().eq("person_id", me); });
+    afterAdminCheck.run = async () => { await db().from("installation_admins").insert({ person_id: me }).throwOnError(); };
+    expect(await runAccountDeletion(me)).toBe("refused");
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect(await wait(me)).toMatchObject({ refused: "only_admin" });
+  });
+
+  it("fails the run, not skips the sign-out, when the account cannot be read", async () => {
+    const w = await ws("Unreadable"); const me = await w.person("member"); await w.person("owner");
+    await signsIn(me);
+    await confirmed(me, "later");
+    const client = db();
+    const from = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => {
+      const q = from(table);
+      if (table !== "profiles") return q;
+      const select = q.select.bind(q) as (...a: unknown[]) => unknown;
+      return Object.assign(q, { select: (...a: unknown[]) => (a[0] === "auth_user_id" ? { eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) } : select(...a)) });
+    }) as never);
+    try {
+      expect(await runAccountDeletion(me)).toBe("failed");
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+    expect(await wait(me)).not.toBeNull();
   });
 });

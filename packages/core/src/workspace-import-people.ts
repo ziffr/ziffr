@@ -8,7 +8,9 @@
 // escaped, never put into HTML or a link); applying it never gives more than the file named, only to the person who
 // proved the invited address, and a Guest owns nothing.
 import { hashToken } from "./link-token";
+import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { openRows } from "./sealed-columns";
 import { randomBytes } from "node:crypto";
 import { assertGuestMayHold, sharesClosedToGuest } from "./derived-offered";
 
@@ -93,5 +95,18 @@ export async function applyImportPlan(workspaceId: string, personId: string, rol
   for (const part of chunks(submits.map((m) => ({ code: `tk-${randomBytes(18).toString("base64url")}`, metric_id: m, submitter_id: personId })))) await db().from("tokens").insert(part);
   // Ownership moves only from the Owner who imported (never from someone who took a Metric over since).
   const { data: owner } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner").order("created_at").limit(1).maybeSingle();
-  if (owner && owns.length) for (const part of chunks(owns)) await db().from("metrics").update({ owner_id: personId, owner_taken_by: null }).eq("workspace_id", ws).eq("owner_id", owner.user_id as string).in("id", part);
+  if (!owner || !owns.length || owner.user_id === personId) return;
+  const from = owner.user_id as string;
+  const moved: { id: number; name: string }[] = [];
+  for (const part of chunks(owns)) {
+    const { data } = await db().from("metrics").update({ owner_id: personId, owner_taken_by: null }).eq("workspace_id", ws).eq("owner_id", from).in("id", part).select("id, name");
+    moved.push(...((data ?? []) as { id: number; name: string }[]));
+  }
+  if (!moved.length) return;
+  // Each Metric that really moved is on the Audit Log, as for any hand-over; only those the update returned.
+  const { data: people } = await db().from("profiles").select("id, name").in("id", [from, personId]);
+  const nameOf = (id: string) => (people ?? []).find((p) => p.id === id)?.name as string | undefined;
+  for (const m of await openRows("metrics", ws, moved)) {
+    await recordAudit(ws, personId, { kind: "metric.handed_over", object: { type: "metric", id: m.id, name: m.name }, details: { from_id: from, from_name: nameOf(from) ?? "a former member", to_id: personId, to_name: nameOf(personId) ?? "a member" } });
+  }
 }

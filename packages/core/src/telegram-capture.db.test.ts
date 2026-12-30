@@ -1,6 +1,8 @@
 // Values sent to the bot without being asked (spec 0077, ticket #1550), against the database and a fake Bot API: who
 // may send one, the answer with Undo and with buttons, that a choice records once, the limit, and the open request the
 // value answers.
+import { rememberedTurn } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { captureValue } from "./capture";
 import { CAPTURE_TURNS_PER_MINUTE, takeCaptureTurn } from "./capture-limit";
@@ -331,5 +333,18 @@ describe("an open question to the Telegram bot", () => {
     await send(text(s.user, OPEN_QUESTION, { chat: { id: -1001234567, type: "group" } }));
     expect(hook).toHaveBeenCalledTimes(1);
     expect(said(-1001234567)).toEqual([]);
+  });
+});
+
+describe("\"forget this\" from an account in several Workspaces, none chosen (spec 0128)", () => {
+  it.each([false, true])("erases in every one, and says nothing where one holds the person back (held: %s)", async (held) => {
+    const a = await setup();
+    const b = await setup(a.user);
+    for (const s of [a, b]) await rememberedTurn(s.actor, "telegram");
+    if (held) cleanups.push(await blockInOrganisationOf(b.w.id, b.ann));
+    const before = said(a.user).length;
+    await send(text(a.user, "forget this"));
+    for (const s of [a, b]) expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
+    expect(said(a.user)).toHaveLength(before + (held ? 0 : 1));
   });
 });
