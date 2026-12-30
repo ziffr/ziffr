@@ -37,6 +37,18 @@ export type ReadResult = { ok: true; workbook: Workbook } | { ok: false; refusal
 /** A Metric as the reader sees it, to suggest where it is. Only Metrics the person may submit are passed in. */
 export type PlaceMetric = { id: number; name: string; otherNames: string[] };
 
+/**
+ * A name written on the `Ziffr` tab and the Metric it was matched to. Kept with the Source, so renaming the Metric never
+ * breaks the file.
+ */
+export type NamePairing = { name: string; metricId: number };
+
+/** What a name on the `Ziffr` tab stands for. `ambiguous` sends nothing until the person has said which one. */
+export type NameMatch =
+  | { kind: "metric"; metricId: number }
+  | { kind: "ambiguous"; metricIds: number[] }
+  | { kind: "unknown" };
+
 /** Where the period of a single cell comes from: a cell that holds its date, or a rule the person chose. */
 export type DateRule = { kind: "cell"; cell: CellAddress } | { kind: "last_completed" } | { kind: "current" };
 
@@ -101,7 +113,7 @@ export type HeldFigure = { metricId: number; period: string | null; reason: Held
 export type FoundValue = SpreadsheetValue & { change: "new" | "same" | "correction" };
 
 /** A Spreadsheet Source: the Places of one kind of file. */
-export type SpreadsheetSource = { id: number; places: Place[] };
+export type SpreadsheetSource = { id: number; places: Place[]; names?: NamePairing[] };
 
 /** What the reading needs besides the files. `today` is always passed in: nothing depends on the clock. */
 export type ReadingContext = {
@@ -123,6 +135,11 @@ export type PlaceResult = { ok: true; place: Place; preview: SpreadsheetValue[] 
 /** The reader: pure functions, used in the browser for a dropped file and on the server for a fetched one. */
 export type SpreadsheetReader = {
   read(file: SpreadsheetFile, limits?: Partial<WorkbookLimits>): ReadResult | Promise<ReadResult>;
+  /**
+   * Matches a name by displayed name or Other Name, ignoring case and extra spaces; never by id or slug. A pairing comes
+   * first and counts only if its Metric is among `metrics` (those the person may submit).
+   */
+  matchName(name: string, metrics: PlaceMetric[], pairings: NamePairing[]): NameMatch;
   suggestPlaces(workbook: Workbook, metrics: PlaceMetric[]): { metricId: number; at: CellAddress }[];
   placeAt(workbook: Workbook, metric: PlaceMetric, pick: CellAddress, settings: PlaceSettings, today: string): PlaceResult;
   find(files: Workbook[], source: SpreadsheetSource, context: ReadingContext): Reading;

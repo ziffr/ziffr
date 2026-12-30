@@ -16,4 +16,6 @@ value from product code.
 - `real.test.ts` reads copies saved by Excel and Google Sheets (test table G) from
   `packages/core/src/test/workbooks/real/`; it is skipped while that folder holds none. How they are made: its README.
 
+`names.test.ts` holds the cases of the section Names on the Ziffr tab: which Metric a written name stands for.
+
 The contract of the reader and of the automatic way is `packages/core/src/spreadsheet-source.ts`.

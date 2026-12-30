@@ -52,6 +52,16 @@ The file is recognised by what is in it (tabs, labels, headers), never by its na
 - A link to another workbook is read as its saved value; without one it is held.
 - Of two files that both fit, the newest is used if they agree; if they disagree, both are held.
 
+## Names on the Ziffr tab
+
+The `Ziffr` tab names its Metrics in words. **Decided (owner, 2026-12-30):**
+
+- A name matches a Metric by its displayed name or any of its Other Names; case and extra spaces are ignored. Ids and slugs are not offered and do not match: a business user never sees one.
+- Once a name in a file has been matched to a Metric, Ziffr remembers the pairing with the Source, so renaming the Metric in Ziffr never breaks the file. A remembered pairing counts only while the person may submit that Metric.
+- A name that fits two Metrics (the same name, or the Other Name of one equal to the name of another) sends nothing. Ziffr asks once which one is meant and remembers the answer.
+
+A mapped Place is stored against the Metric itself, never its name.
+
 ## Fetching by itself
 
 A downloaded n8n workflow takes the newest file from a OneDrive, SharePoint or Google Drive folder and hands it to Ziffr. **The workflow only transports**; Ziffr finds the values with the same code as the drop-in. Two files that both fit and disagree are held. What was held goes to whoever looks after the Source.
@@ -120,6 +130,7 @@ A failing seed is saved as a fixed case of A. A case that sends a wrong value bl
 | D9 | permissions: a person sees and sends only Metrics they may submit; another person's Source is not visible |
 | D10 | correction of an earlier month goes the usual correction way |
 | D11 | 390 and 320 wide, light and dark, no sideways page scroll; keyboard only |
+| D12 | A name on the `Ziffr` tab fits two Metrics: nothing is sent, Ziffr asks once, the next version goes without asking |
 
 ### E. The automatic way
 
@@ -167,6 +178,8 @@ Test files are in `apps/web/src/spreadsheet-source/` unless a path says otherwis
 | E | `fetch.test.ts` |
 | F | `private.test.ts` |
 | Safety | `safety.test.ts`; D7, D8, D9 |
+| Names | `names.test.ts` (match by Other Name, rename after pairing, two Metrics with one name, Other Name equal to another's name, ids and slugs); D12 |
+| D12 | `apps/web/e2e/spreadsheet.spec.ts`: the test named D12 |
 | Edge cases | cases tagged `EC.*` of the corpus: `corpus.test.ts` (runs today), `reader.test.ts`; two files also `fetch.test.ts`; a single cell's first period also D4 |
 | G | `real.test.ts`; which cases to copy: `packages/core/src/test/workbooks/real/README.md`, checked by `corpus.test.ts` (runs today) |
 

@@ -295,6 +295,30 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
     }
   });
 
+  todo("D12 a name that fits two Metrics sends nothing, is asked once and then remembered", async ({ page, people }) => {
+    const first = await people.metric("Sales", { submitters: ["admin"] });
+    const second = await people.metric("Sales", { submitters: ["admin"] });
+    const ziffrTab = (value: number) => {
+      const book = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Metric", "2026-03"], ["  SALES ", value]]), "Ziffr");
+      return upload("sales.xlsx", XLSX.write(book, { type: "buffer", bookType: "xlsx" }));
+    };
+    const question = page.getByTestId(ids.nameQuestion);
+
+    await drop(page, ziffrTab(5), "2026-04-10");
+    await expect(question).toHaveAttribute("data-name", /sales/i);
+    await expect(page.getByTestId(ids.value)).toHaveCount(0);
+    await question.locator(`[data-testid="${ids.nameChoice}"][data-metric="${second.id}"]`).click();
+    await page.getByTestId(ids.check).click();
+    await send(page);
+    expect(await recorded(second)).toEqual({ "2026-03-01": 5 });
+    expect(await recorded(first)).toEqual({});
+
+    await drop(page, ziffrTab(6), "2026-04-11");
+    await expect(page.locator(`[data-testid="${ids.value}"][data-metric="${second.id}"]`)).toHaveCount(1);
+    await expect(question).toHaveCount(0);
+  });
+
   todo("D10 a correction of an earlier month goes the usual correction way", async ({ people }) => {
     const c = corpus("b-earlier_month_corrected");
     const page = people.admin;

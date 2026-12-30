@@ -49,6 +49,17 @@ describe.skipIf(!BUILT)(`reading the corpus${WAITING}`, () => {
       }
     });
 
+    it("stores each Place against the Metric itself, so a rename changes nothing", async () => {
+      const book = await workbook();
+      for (const p of c.places) {
+        const known = c.metrics[p.metric];
+        const before = api.placeAt(book, known, p.pick, p.settings, first.today);
+        const after = api.placeAt(book, { ...known, name: "Renamed", otherNames: [] }, p.pick, p.settings, first.today);
+        expect(after).toEqual(before);
+        if (before.ok) expect(before.place.metricId).toBe(known.id);
+      }
+    });
+
     it("reads every version with the Places of the first", async () => {
       const places = await mapCase(api, c);
       for (const [i, version] of c.versions.entries()) expectReading(c, version, await readVersion(api, c, places, i));

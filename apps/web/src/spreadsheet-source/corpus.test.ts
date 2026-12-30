@@ -126,8 +126,8 @@ describe("the Spreadsheet Source corpus", () => {
   it("covers every test row in the spec's coverage table", () => {
     const spec = readFileSync(join(__dirname, "../../../../docs/specs/0147-numbers-where-they-are.md"), "utf8");
     const table = spec.slice(spec.indexOf("### Which test covers which spec row"));
-    const rows = [...Object.keys(TRAITS).filter((t) => t !== "EC"), "Edge cases", "C1", "C2", "C3", "C4", "C5", "C6", "E", "F", "G"];
-    for (let i = 1; i <= 11; i++) rows.push(`D${i}`);
+    const rows = [...Object.keys(TRAITS).filter((t) => t !== "EC"), "Edge cases", "C1", "C2", "C3", "C4", "C5", "C6", "E", "F", "G", "Names"];
+    for (let i = 1; i <= 12; i++) rows.push(`D${i}`);
     for (const row of rows) expect(table, row).toContain(`| ${row} |`);
   });
 

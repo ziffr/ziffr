@@ -35,6 +35,11 @@ export const ids = {
   /** Saves the Place shown. */
   save: "spreadsheet-save-place",
 
+  /** A name on the `Ziffr` tab that fits two Metrics, asked about; `data-name` is the name as written. */
+  nameQuestion: "spreadsheet-name-question",
+  /** Inside `nameQuestion`: picks a Metric; `data-metric` is its id. */
+  nameChoice: "spreadsheet-name-choice",
+
   /** To the check of all values. */
   check: "spreadsheet-check",
   /** A value about to be sent; the same attributes as `preview`, and `data-change` new, same or correction. */
