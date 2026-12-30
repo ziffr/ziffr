@@ -33,7 +33,7 @@ export function ProvidersScreen({ step, answers, onChange, onContinue, room, me,
   return (
     <>
       <ScreenHeading title="Who provides these numbers?">{namesWords(step.metrics.map((m) => m.name))}</ScreenHeading>
-      <StepForm problem={stepProblem(step, answers)} onContinue={onContinue} label={choosing?.label}>
+      <StepForm problem={stepProblem(step, answers, undefined, !choosing)} onContinue={onContinue} label={choosing?.label}>
         <Card className="divide-y divide-border py-1">
           <Tick title="I do" hint={me.name} checked={providers.me} onChange={(on) => set({ me: on, nobody: false })} />
           <Tick title="Other people" hint={`Up to ${step.max}`} checked={providers.others} onChange={others} />
