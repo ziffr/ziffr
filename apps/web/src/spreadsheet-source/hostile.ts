@@ -102,7 +102,7 @@ export function odsOf(rows: string, styles = "", utf16 = false): Uint8Array {
 export const odsText = (text: string) => `<table:table-cell office:value-type="string"><text:p>${text}</text:p></table:table-cell>`;
 
 /** An .xlsx written by hand: the rows of one tab, what follows them, and its styles. */
-export function xlsxOf(rows: string, after = "", styles = ""): Uint8Array {
+export function xlsxOf(rows: string, after = "", styles = "", parts: Record<string, string> = {}): Uint8Array {
   const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
   const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
   const pkg = "http://schemas.openxmlformats.org/package/2006";
@@ -113,8 +113,34 @@ export function xlsxOf(rows: string, after = "", styles = ""): Uint8Array {
     "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${pkg}/relationships"><Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`,
     "xl/worksheets/sheet1.xml": `<worksheet xmlns="${main}"><sheetData>${rows}</sheetData>${after}</worksheet>`,
     ...(styles ? { "xl/styles.xml": styles } : {}),
+    ...parts,
   });
 }
 
 /** One text cell of a hand-written .xlsx. */
 export const inline = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`;
+
+/** One record of an .xls stream: its type and its bytes. */
+export type BiffRecord = [type: number, data: number[]];
+
+const word = (n: number) => [n & 0xff, (n >> 8) & 0xff];
+
+/** A workbook stream of one tab holding the given records, written by hand so that they may claim anything. */
+export function biffStream(records: BiffRecord[]): number[] {
+  const record = ([type, data]: BiffRecord) => [...word(type), ...word(data.length), ...data];
+  const bof = (part: number): BiffRecord => [0x0809, [...word(0x0600), ...word(part), ...word(0x0dbb), ...word(0x07cc), 0, 0, 0, 0, 6, 0, 0, 0]];
+  const eof: BiffRecord = [0x000a, []];
+  const boundSheet = (offset: number): BiffRecord => [0x0085, [...word(offset), 0, 0, 0, 0, 1, 0, 65]];
+  const globals = (offset: number) => [bof(0x0005), boundSheet(offset), eof].flatMap(record);
+  return [...globals(globals(0).length), ...[bof(0x0010), ...records, eof].flatMap(record)];
+}
+
+/** An .xls container holding the given streams. */
+export function xlsOf(streams: Record<string, number[]>): Uint8Array {
+  const container = XLSX.CFB.utils.cfb_new();
+  for (const [path, bytes] of Object.entries(streams)) XLSX.CFB.utils.cfb_add(container, path, Buffer.from(bytes));
+  return new Uint8Array(XLSX.CFB.write(container, { type: "buffer" }) as Buffer);
+}
+
+/** A number record of an .xls, of the type given (BIFF8 is 0x0203). */
+export const biffNumber = (row: number, column: number, type = 0x0203): BiffRecord => [type, [...word(row), ...word(column), 0, 0, 0, 0, 0, 0, 0, 0, 0xf0, 0x3f]];

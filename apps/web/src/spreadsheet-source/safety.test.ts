@@ -8,7 +8,21 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { open, reader } from "./corpus";
 import { openBook } from "../../../../packages/core/src/spreadsheet-reading-file";
 import { locate } from "../../../../packages/core/src/spreadsheet-reading-places";
-import { HOSTILE_LABELS, inline, monthHeaders, odsOf, xlsxOf, passwordProtected, workbookOf, zipBomb, type MadeCell } from "./hostile";
+import {
+  biffNumber,
+  biffStream,
+  HOSTILE_LABELS,
+  inline,
+  monthHeaders,
+  odsOf,
+  passwordProtected,
+  workbookOf,
+  xlsOf,
+  xlsxOf,
+  zipBomb,
+  type BiffRecord,
+  type MadeCell,
+} from "./hostile";
 
 const SETTINGS: PlaceSettings = { scale: 1, sign: 1, percent: false, periodLength: "month", actuals: { kind: "up_to_last_completed" } };
 const TODAY = "2026-04-15";
@@ -173,5 +187,102 @@ describe("files that are small and expand or grind", () => {
     const place = { metricId: 1, shape: "across" as const, settings: SETTINGS, anchors: ["Revenue"] };
     expect(locate(opened.book, place, "2026-11-10", { left: 3 })).toEqual({ found: true, line: "too_complex" });
     expect(locate(opened.book, place, "2026-11-10")).not.toEqual({ found: true, line: "too_complex" });
+  });
+});
+
+// The parser is lenient: each of these is read by it in a way a stricter reading would not see.
+describe("files that say it in a way only the parser understands", () => {
+  let api: SpreadsheetReader;
+  beforeAll(async () => {
+    api = await reader();
+  });
+  const refusal = async (bytes: Uint8Array, limits?: Parameters<SpreadsheetReader["read"]>[1]) => {
+    const r = await api.read({ name: "x.xlsx", bytes }, limits);
+    return r.ok ? null : r.refusal;
+  };
+  const row = (attributes: string, cells: string) => `<table:table-row ${attributes}>${cells}</table:table-row>`;
+  const cell = (attributes: string) => `<table:table-cell ${attributes} office:value-type="float" office:value="1"><text:p>1</text:p></table:table-cell>`;
+  const x1 = `<row r="1">${inline("A1", "x")}</row>`;
+  const xls = (records: BiffRecord[]) => xlsOf({ "/Workbook": biffStream(records) });
+
+  it.each([
+    ["a column repeat with a suffix", row("", cell(`number-columns-repeated_x="1000000000"`))],
+    ["a column repeat in another case", row("", cell(`table:Number-Columns-Repeated="1000000000"`))],
+    ["a row repeat with a suffix", row(`number-rows-repeated_x="100000000"`, cell(`table:number-columns-repeated="100"`))],
+    ["a cell closed many times", row("", `<table:table-cell table:number-columns-repeated="1000">${"</table:table-cell>".repeat(10_000)}`)],
+    ["cells behind a quote", row("", `<a b='>${cell(`table:number-columns-repeated="1000000000"`)}'>`)],
+  ])("refuses an .ods with %s", async (_, rows) => {
+    expect(await refusal(odsOf(rows))).toBe("unpacked_too_large");
+  }, 10_000);
+
+  it.each(["REF", "ref_x", "x:Ref"])("refuses an .xlsx link whose area is named %s", async (name) => {
+    const link = `<hyperlinks><hyperlink ${name}="A1:XFD1048576" location="Data!A1"/></hyperlinks>`;
+    expect(await refusal(xlsxOf(x1, link))).toBe("unpacked_too_large");
+  }, 5_000);
+
+  const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+  const rel = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  const sheets = (ids: string[], targets: Record<string, string>) => ({
+    "xl/workbook.xml": `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${rel}"><sheets>${ids
+      .map((id, i) => `<sheet name="S${i}" sheetId="${i + 1}" r:id="${id}"/>`)
+      .join("")}</sheets></workbook>`,
+    "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${pkg}">${Object.entries(targets)
+      .map(([id, target]) => `<Relationship Id="${id}" Type="${rel}/worksheet" Target="${target}"/>`)
+      .join("")}</Relationships>`,
+  });
+
+  it.each([
+    ["two sheets with one relationship", sheets(["rId1", "rId1"], { rId1: "worksheets/sheet1.xml" })],
+    ["two relationships to one part", sheets(["rId1", "rId2"], { rId1: "worksheets/sheet1.xml", rId2: "/xl/worksheets/SHEET1.xml" })],
+  ])("refuses an .xlsx with %s", async (_, parts) => {
+    expect(await refusal(xlsxOf(x1, "", "", parts))).toBe("unreadable");
+  });
+
+  it("refuses more sheets than tabs before parsing them", async () => {
+    const ids = Array.from({ length: 101 }, (_, i) => `rId${i + 1}`);
+    const parts = sheets(ids, Object.fromEntries(ids.map((id) => [id, `worksheets/${id}.xml`])));
+    expect(await refusal(xlsxOf(x1, "", "", parts))).toBe("too_many_tabs");
+  });
+
+  it("counts the cells that comments make", async () => {
+    const parts = {
+      "xl/worksheets/_rels/sheet1.xml.rels": `<Relationships xmlns="${pkg}"><Relationship Id="c" Type="${rel}/comments" Target="../comments1.xml"/></Relationships>`,
+      "xl/comments1.xml": `<comments><commentList>${Array.from({ length: 200 }, (_, i) => `<comment ref="B${i + 1}"><text><t>x</t></text></comment>`).join("")}</commentList></comments>`,
+    };
+    expect(await refusal(xlsxOf(x1, "", "", parts), { cells: 100 })).toBe("unpacked_too_large");
+  });
+
+  it("reads an .xls written by hand", async () => {
+    expect(await refusal(xls([biffNumber(0, 0)]))).toBe(null);
+  });
+
+  it.each([
+    ["a link's area in a following record", 0x01b8],
+    ["a tooltip's area in a following record", 0x0800],
+  ])("refuses an .xls with %s", async (_, type) => {
+    const area = [0, 0, 0xff, 0xff, 0, 0, 0xff, 0];
+    const split: BiffRecord[] = [[type, []], [0x003c, type === 0x0800 ? [0, 8, ...area] : area]];
+    expect(await refusal(xls([biffNumber(0, 0), ...split]))).toBe("unpacked_too_large");
+  });
+
+  it.each([0x0002, 0x0003, 0x0004, 0x0005, 0x0206, 0x0406, 0x00d6, 0x001c])("counts the .xls cells of record %i", async (type) => {
+    const records = Array.from({ length: 200 }, (_, r) => biffNumber(r, 0, type));
+    expect(await refusal(xls(records), { cells: 100 })).toBe("unpacked_too_large");
+  });
+
+  it("checks the .xls stream that the parser reads", async () => {
+    const many = Array.from({ length: 200 }, (_, r) => biffNumber(r, 0));
+    const bytes = xlsOf({ "/Other/Workbook": biffStream([biffNumber(0, 0)]), "/Workbook": biffStream(many) });
+    expect(await refusal(bytes, { cells: 100 })).toBe("unpacked_too_large");
+  });
+});
+
+describe("records of an .xls that are expensive for the parser", () => {
+  it.each([
+    ["a shared formula longer than a record", [[0x04bc, Array(8000).fill(0)], [0x003c, Array(8000).fill(0)]] as BiffRecord[]],
+    ["more merged areas than any table has", Array.from({ length: 200 }, (): BiffRecord => [0x00e5, Array(8210).fill(0)])],
+  ])("refuses %s", (_, records) => {
+    const opened = openBook({ name: "x.xls", bytes: xlsOf({ "/Workbook": biffStream(records) }) });
+    expect(opened).toEqual({ ok: false, refusal: "unpacked_too_large" });
   });
 });

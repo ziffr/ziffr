@@ -142,7 +142,8 @@ function fromZip(bytes: Uint8Array, max: WorkbookLimits): Book {
   if (!entries.has("[Content_Types].xml") && !entries.has("content.xml")) throw new Refused("unreadable");
   // Macros and printer settings go with them; no cell is read from those.
   for (const name of entries.keys()) if (OTHER_FORMAT.test(name)) entries.delete(name);
-  if (zipExcess(entries, max)) throw new Refused("unpacked_too_large");
+  const excess = zipExcess(entries, max);
+  if (excess) throw new Refused(excess);
   // The parser gets a zip rebuilt from what was counted, so it cannot unpack anything else.
   const clean = zipSync(Object.fromEntries(entries), { level: 0 });
   const book = fromWorkbook(clean, max);
@@ -154,11 +155,15 @@ function fromCfb(bytes: Uint8Array, max: WorkbookLimits): Book {
   const container = XLSX.CFB.read(bytes, { type: "array" });
   const names = (container.FileIndex as { name: string }[]).map((entry) => entry.name);
   if (names.includes("EncryptionInfo") || names.includes("EncryptedPackage")) throw new Refused("password_protected");
-  const stream = XLSX.CFB.find(container, "Workbook") ?? XLSX.CFB.find(container, "Book");
+  // The lookup the parser itself uses: by path from the root, so that no stream of the same name elsewhere is checked.
+  const stream = XLSX.CFB.find(container, "/Workbook") || XLSX.CFB.find(container, "/Book");
   if (!stream?.content) throw new Refused("unreadable");
   const records = Uint8Array.from(stream.content as ArrayLike<number>);
   if (xlsExcess(records, max)) throw new Refused("unpacked_too_large");
-  const book = fromWorkbook(bytes, max);
+  // The parser is handed a container holding the checked stream alone, so that it cannot read another one.
+  const checked = XLSX.CFB.utils.cfb_new();
+  XLSX.CFB.utils.cfb_add(checked, "/Workbook", records as unknown as number[]);
+  const book = fromWorkbook(new Uint8Array(XLSX.CFB.write(checked, { type: "buffer" }) as ArrayLike<number>), max);
   mark(book, struckCells(new Map([["Workbook", records]])));
   return book;
 }

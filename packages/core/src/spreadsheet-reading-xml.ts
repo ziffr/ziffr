@@ -11,7 +11,8 @@ export function partText(bytes: Uint8Array | undefined): string {
   return new TextDecoder(encoding).decode(bytes);
 }
 
-const withoutComments = (xml: string): string => {
+/** A part without its comments; one that is never closed is kept. */
+export const withoutComments = (xml: string): string => {
   let out = "";
   let at = 0;
   for (;;) {
@@ -66,4 +67,41 @@ export function attribute(attributes: string, name: string): string | undefined 
   if (!pattern) patterns.set(name, (pattern = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`)));
   const found = pattern.exec(attributes);
   return found?.[1] ?? found?.[2];
+}
+
+/**
+ * A part as the parser matches an .xlsx: one character for each byte, so that its patterns see here what they see
+ * there. A UTF-16LE part is matched over its UTF-8 bytes, as the parser does.
+ */
+export function byteText(bytes: Uint8Array): string {
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) bytes = new TextEncoder().encode(partText(bytes));
+  const pieces: string[] = [];
+  for (let at = 0; at < bytes.length; at += 0x8000) pieces.push(String.fromCharCode(...bytes.subarray(at, at + 0x8000)));
+  return pieces.join("");
+}
+
+const ATTRIBUTES = /\s([^"\s?>/]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^'">\s]+))/g;
+
+/**
+ * The attributes of a tag as the parser reads them (its `parsexmltag`): under their name as written and in lower case,
+ * without the namespace, and, for a name without one, without what follows "_". The last one of a name wins.
+ */
+export function parserAttributes(tag: string): Record<string, string | undefined> {
+  const found = Object.create(null) as Record<string, string | undefined>;
+  for (const [, written, double, single, bare] of tag.matchAll(ATTRIBUTES)) {
+    let name = written!;
+    const value = double ?? single ?? bare!;
+    const colon = name.indexOf(":");
+    if (colon < 0) {
+      const underscore = name.indexOf("_");
+      if (underscore > 0) name = name.slice(0, underscore);
+    } else {
+      const key = (colon === 5 && name.startsWith("xmlns") ? "xmlns" : "") + name.slice(colon + 1);
+      if (found[key] && name.slice(colon - 3, colon) === "ext") continue;
+      name = key;
+    }
+    found[name] = value;
+    found[name.toLowerCase()] = value;
+  }
+  return found;
 }
