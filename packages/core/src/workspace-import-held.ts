@@ -128,9 +128,14 @@ export class Held {
     }
   }
 
-  /** Writes what was held; `metricOf` and `dashboardOf` know only what this Import made. */
-  async write(actor: Actor, metricOf: (label: string) => Made, dashboardOf: (label: string) => number | undefined, tally: AfterTally): Promise<void> {
-    for (const r of this.approvals.values()) await writeApproval(actor, r, metricOf(r.metric), tally);
+  /** Writes what was held; `metricOf` and `dashboardOf` know only what this Import made. `stillMine` throws once another
+   * run or the sweep has taken the job, and is asked before each Approval and before the Snapshots. */
+  async write(actor: Actor, metricOf: (label: string) => Made, dashboardOf: (label: string) => number | undefined, tally: AfterTally, stillMine: () => Promise<void> = async () => undefined): Promise<void> {
+    for (const r of this.approvals.values()) {
+      await stillMine();
+      await writeApproval(actor, r, metricOf(r.metric), tally);
+    }
+    await stillMine();
     await writeSnapshots(actor, [...this.snapshots.values()].flat(), dashboardOf, metricOf, tally);
   }
 }

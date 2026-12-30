@@ -829,6 +829,19 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
   }
 }
 
+/** Sets the Allowed ranges once targets and values are in. The importer owns every Metric here (ownership moves afterwards),
+ * so the Owner-only rule holds; a range the Metric's own targets lie outside of is left out and counted: the import never fails on it. */
+async function setRanges(actor: Actor, ranges: Map<number, { range: AllowedRange; outside: number }>, bump: (k: keyof ImportCounts, n?: number) => void): Promise<void> {
+  for (const [id, held] of ranges) {
+    try {
+      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
+      bump("valuesOutsideRange", held.outside);
+    } catch {
+      bump("rangesLeftOut");
+    }
+  }
+}
+
 /** Writes records of a Workspace Export into a new Workspace through the core's ordinary operations, as its Owner, in
  * the order they come. Returns what was made. */
 export async function writeInto(personId: string, workspaceId: string, header: HeaderRecord, source: WriteSource): Promise<Written> {
@@ -1187,8 +1200,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       checkpointKept = false;
       await source.dropCheckpoint?.();
     }
-    // Before every write that cannot be written twice the job must still carry this run's token. Not fenced in the database (these go through many
-    // operations): a process stalled in the instant between this check and the write can still write once; the import then fails its count, or is undone.
+    // The job must still carry this run's token. Not fenced in the database: a process stalled right after the check can write once (see the threat model).
     if (!REPEATABLE.has(record.kind)) await source.stillMine?.();
     // Formulas once every Metric and Total is made: one may name a Metric listed after it.
     if (record.kind !== "metric" && record.kind !== "total") await writeFormulas();
@@ -1211,23 +1223,16 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   await writeFormulas();
   await series.flush();
   await values.flush();
-  // The ranges after the targets and values are in. The importer owns every Metric here (ownership moves below), so the Owner-only rule holds.
-  // A range the Metric's own targets lie outside of is left out and counted: the import never fails on it.
-  for (const [id, held] of ranges) {
-    try {
-      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
-      bump("valuesOutsideRange", held.outside);
-    } catch {
-      bump("rangesLeftOut");
-    }
-  }
+  await source.stillMine?.(); // The loop's check ends with the last record: a job ended meanwhile gets none of what follows.
+  await setRanges(actor, ranges, bump);
 
-  // What rests on the values: Approvals, decisions and Snapshots. Nothing is sent: tasks are made without delivering them.
-  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally);
+  await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, async () => source.stillMine?.());
 
-  // The people last: their plans are complete.
   await source.progress?.("Keeping the people as invitations", null, counts);
+  await source.stillMine?.();
+  // The people last: their plans are complete. Approvals and Snapshots (above) send nothing.
   await source.keepPeople(actor, [...people.all()], (label) => groups.need(label));
+  await source.stillMine?.();
   await restoreKits(workspaceId, kits, { metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() }, actor.personId);
   for (const [k, n] of Object.entries(tally)) if (n) counts[k as keyof ImportCounts] = n;
   return { figures, counts, groups: groups.map(), metrics: new Map([...metrics.map()].map(([label, m]) => [label, m.id])), dashboards: dashboards.map(), decks: decks.map(), workflows: workflows.map() };
