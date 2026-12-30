@@ -198,6 +198,10 @@ The box says that your questions and the numbers and words needed to answer them
 
 Ziffr keeps one sealed entry per question (who, when, which app, question, answer, steps, tokens). Question and answer are deleted after 30 days; counts stay, and become anonymous when an account is erased. The operator of a self-hosted Ziffr has one more switch ([Installation settings](29-installation-settings.md)). The Audit log shows who switched it on or off and set, removed or changed it, never a key or question text.
 
+### Assistants act after a yes
+
+Not offered yet, so the setting is not shown. Once it is, an Owner or Admin decides here whether connected assistants that a person allowed to may invite, share or send after that person says yes. It is off until someone switches it on. Switching it off stops this for everyone's assistants, including what is still waiting to leave. Each person also ticks the permission on their own connection; see [Connected assistants](28-your-settings.md#connected-assistants).
+
 ### Anonymous views
 
 A fund with the Portfolio Plan also sees **Anonymous views** on this page; see [Offered Metrics](16-offered-metrics.md#where-a-company-stands-without-naming-anyone).

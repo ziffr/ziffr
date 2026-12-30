@@ -322,25 +322,6 @@ Only you, signed in, can widen what it may do or add a Workspace. The Default ca
 
 #### Ready-made requests
 
-### What your assistants did
-
-Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
-
-With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address. An invitation by an assistant can hold figures and a Task until the person joins; **Undo** or **This was not me** drops them.
-
-| Button or case | What happens |
-| --- | --- |
-| **Stop** | Something going to an outside address waits 5 minutes; **Stop** keeps it from leaving |
-| **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. A message already sent cannot be taken back; Ziffr says what stays, and the list says when a stop came too late |
-| **This was not me** | Stops and undoes what that assistant did and takes away its permission to act after a yes |
-| A Workspace it created | It stays. The assistant loses its access to it, and Ziffr says where you delete it |
-| Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |
-| Could not leave within an hour of its time | It is not sent, and Ziffr tells you |
-| **Not certain** | Something was broken off, so Ziffr cannot say whether it was done or taken back. Check in Ziffr; where **Undo** is offered, you can try it again |
-| **Try again** | Something stopped or undone left a part waiting that could not be removed yet. Ziffr also tries this itself |
-| You asked to stop, and it left anyway | Where it could not be taken back, Ziffr emails you |
-| A Task waiting for someone to join | If it cannot be sent, or they cannot be told about it, Ziffr emails you |
-
 Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Claude Code as `/ziffr:weekly_review` or `/mcp__ziffr__weekly_review 2026-03`):
 
 | Starter | Name | Needs beyond reading |
@@ -366,6 +347,25 @@ Pick one of these **Starters** in the assistant (in Claude.ai under "+"; in Clau
 
 Starters only plan and wait for your yes before changing anything, except **Record values**. You can also just ask, and the assistant fetches a Starter itself. In Claude Code each word after a command is one answer, so for longer input start without it.
 
+### What your assistants did
+
+Where an assistant may act after your yes, **Connected assistants** lists what it did in the last 30 days.
+
+With its permission, an assistant can also send figures after your yes (up to 10 Metrics, to someone in the Workspace who may see them, or for Metrics you own to an outside address by email, with a link that stops further mails), and send a Deck Mail to an address you have not approved. Neither approves an address. An invitation by an assistant can hold figures and a Task until the person joins; **Undo** or **This was not me** drops them.
+
+| Button or case | What happens |
+| --- | --- |
+| **Stop** | Something going to an outside address waits 5 minutes; **Stop** keeps it from leaving |
+| **Undo** | Takes back what can still be taken back for 24 hours, such as an invitation nobody has accepted. A message already sent cannot be taken back; Ziffr says what stays, and the list says when a stop came too late |
+| **This was not me** | Stops and undoes what that assistant did and takes away its permission to act after a yes |
+| A Workspace it created | It stays. The assistant loses its access to it, and Ziffr says where you delete it |
+| Someone already joined | They stay in. Ziffr says who, with a link to **Members and Groups**, where you remove them |
+| Could not leave within an hour of its time | It is not sent, and Ziffr tells you |
+| **Not certain** | Something was broken off, so Ziffr cannot say whether it was done or taken back. Check in Ziffr; where **Undo** is offered, you can try it again |
+| **Try again** | Something stopped or undone left a part waiting that could not be removed yet. Ziffr also tries this itself |
+| You asked to stop, and it left anyway | Where it could not be taken back, Ziffr emails you |
+| A Task waiting for someone to join | If it cannot be sent, or they cannot be told about it, Ziffr emails you |
+
 #### What you can ask
 
 For example "What was Revenue last month and why did Churn rate rise?", "Which Metrics are below target?", "Revenue should stay between 40,000 and 60,000 a month" or "Add a line of churn to my Customers dashboard". Say the period in your own words ("last week"); if it does not fit the Metric it asks.
@@ -387,9 +387,19 @@ A clear value ("I sold 3 coffees today") is recorded at once and read back; you 
 | Propose sharing a dashboard or Metrics of yours | Prepare a share of a dashboard or up to 10 Metrics, which you confirm on the Schedule (needs Read dashboards) |
 | Prepare Promotions | Compare two Workspaces you own in the same Organisation and give you the page to apply it; never applies or undoes one (needs Read metrics, dashboards and decks in both) |
 
+**After your yes** (not offered yet). The assistant reads back what it is about to do, in Ziffr's words, and does it only after your yes. That works only when you ticked the permission for the connection and an Owner or Admin switched on **Assistants act after a yes** for the Workspace. Say yes only after you heard the names, the addresses and the numbers. Ziffr cannot hear you, so it emails you about everything that was done, and [lists it](#what-your-assistants-did).
+
+| You tick | It can, after your yes |
+| --- | --- |
+| Create Workspaces | Set up a new Workspace with you as its Owner |
+| Invite people | Invite one Guest or Member, with up to 10 Metrics or dashboards of yours |
+| Share after my yes | Give a Share; together with the permission for new addresses, send a View Link |
+| Send figures after my yes | Send the latest figures of up to 10 Metrics to someone who may see them |
+| Send to new addresses after my yes | Send figures, a Deck or a View Link to an address you have not approved, after waiting 5 minutes |
+
 #### What the assistant cannot do
 
-It cannot approve values, manage Feeds, run Workflows now, name Approvers or who is told, rename or merge Tags, share, manage Groups, invite or remove people, make View Links or read usage figures. It does not delete dashboards or change a Metric's name, description, period or Workflow. Some of these a program's Access Key can be given, an assistant never. It sees only what you see, a Guest cannot connect one (becoming a Guest disconnects yours), and all it does is in the Access Log. It can misread a number, so ask it to show the values.
+It cannot approve values, manage Feeds, run Workflows now, name Approvers or who is told, rename or merge Tags, manage Groups, remove people or read usage figures. It cannot share, invite people or make View Links, except after your yes with the permissions above, once they are offered. It does not delete dashboards or change a Metric's name, description, period or Workflow. Some of these a program's Access Key can be given, an assistant never. It sees only what you see, a Guest cannot connect one (becoming a Guest disconnects yours), and all it does is in the Access Log. It can misread a number, so ask it to show the values.
 
 ## Access Keys
 
