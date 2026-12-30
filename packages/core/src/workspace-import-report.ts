@@ -22,10 +22,7 @@ export const REPORT_USES_TOTAL_MAX = 300_000;
 /** Why a kind of record is not brought in, in words for the person. Every kind of version 4 has an answer here or is written. */
 export const LEFT_OUT: Record<string, string> = {
   offer: "Offers are made again by the people who may make them; a file never makes one.",
-  approval: "Open Approvals are not brought in yet: the values stay, with no task waiting on them. Ask for them again after the import.",
-  decision: "Decided Approvals are not brought in yet.",
   thread: "Threads are not brought in yet: the discussion stays in the Workspace you export from.",
-  snapshot: "Snapshots are not brought in yet: they are fixed numbers that must not be rebuilt from today's values.",
   retention: "A Retention can delete numbers, so it is never switched on by an import: set it again after you have checked the numbers.",
   standin: "Stand-ins are not brought in yet: they stay off until both people have joined, and you choose them again then.",
 };

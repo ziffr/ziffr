@@ -1,6 +1,7 @@
 // @ziffr/sdk (spec 0002, ticket #51; GLOSSARY: Access Key, Metric, Observation): typed calls to the Ziffr API. It
 // knows only HTTP and the API's published shapes, nothing of the server. Safe by default: it waits out a 429 as the
 // server's Retry-After says, and every submission carries an idempotency key, so a retry never records a value twice.
+// A call whose first try is still running on the server is waited for, not given up.
 
 /** How often a Metric has a value: a day, an ISO week, a month, or a quarter or year of the workspace's fiscal year. */
 export type Period = "day" | "week" | "month" | "quarter" | "year";
@@ -789,6 +790,9 @@ export type SectionSettings = { line?: SectionLine; words?: string; metrics?: st
  * its note. */
 export type Widget = { id: number; view: string; title: string | null; metrics: string[]; x: number; y: number; w: number; h: number; words?: FindingWords; note?: Note; section?: Section; display?: DisplayPeriod; numberLook?: "calm" };
 
+/** A Theme's pictures, beside its file. */
+export type ThemePictures = { id: number; logo: string | null; background: string | null };
+
 /** A dashboard with its introduction and its widgets in reading order. */
 export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[] };
 /** A dashboard's Theme (by name) and Font Set, null for the team default, and how often a Snapshot is taken by itself. */
@@ -1050,6 +1054,9 @@ const RETRY_STATUSES = new Set([500, 502, 503, 504]);
 const backoff = (attempt: number) => 2 ** attempt;
 /** A little random extra, up to a quarter second in ms, so many programs do not return together. */
 const jitter = () => Math.random() * 250;
+/** How long, in all, a call waits for its own earlier try that the server is still working on. */
+const IN_PROGRESS_SECONDS = 600;
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const newIdempotencyKey = () => globalThis.crypto.randomUUID();
 
@@ -1212,12 +1219,21 @@ export class Ziffr {
     /** Adds the Template of a file, or changes your own of the same kind and name. */
     save: async (file: Record<string, unknown>): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
       (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("POST", templatePath(String(file.format ?? "").startsWith("ziffr.workflow-template/") ? "workflows" : "dashboards"), undefined, { file })).body,
+    /** Renames your own Template or changes its description. */
+    rename: async (family: TemplateFamily, id: number, change: { name?: string; description?: string }): Promise<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }> =>
+      (await this.request<{ id: number; kind: TemplateFileEntry["kind"]; name: string; created: boolean }>("PATCH", `${templatePath(family)}/${encodeURIComponent(id)}`, undefined, change)).body,
+    /** Deletes your own Template; what was made from it stays. */
+    remove: async (family: TemplateFamily, id: number): Promise<{ id: number; removed: boolean }> => (await this.request<{ id: number; removed: boolean }>("DELETE", `${templatePath(family)}/${encodeURIComponent(id)}`)).body,
   };
 
   themes = {
     all: async (): Promise<Theme[]> => (await this.request<{ themes: Theme[] }>("GET", "/themes")).body.themes,
     /** Changes the Theme with the file's name, or adds it. */
     save: async (file: Record<string, unknown>): Promise<{ id: number; created: boolean }> => (await this.request<{ id: number; created: boolean }>("POST", "/themes", undefined, { file })).body,
+    /** A Theme's logo and background picture as data URLs, which its file does not hold. */
+    pictures: async (id: number): Promise<ThemePictures> => (await this.request<ThemePictures>("GET", `/themes/${encodeURIComponent(id)}/pictures`)).body,
+    /** Sets or (with null) removes them; a program's key only. */
+    savePictures: async (id: number, pictures: { logo?: string | null; background?: string | null }): Promise<ThemePictures> => (await this.request<ThemePictures>("POST", `/themes/${encodeURIComponent(id)}/pictures`, undefined, pictures)).body,
   };
 
   /** The Workspace's View Designs, with the same scopes as Themes. */
@@ -1696,6 +1712,7 @@ export class Ziffr {
     if (body !== undefined) headers["content-type"] = "application/json";
     if (idempotencyKey) headers["idempotency-key"] = idempotencyKey;
     const repeatable = method === "GET" || Boolean(idempotencyKey);
+    let waited = 0;
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try {
@@ -1709,10 +1726,23 @@ export class Ziffr {
       }
       if (res.ok) return { body: (await (asText ? res.text() : res.json())) as T, headers: res.headers };
       const err = await res.json().catch(() => null) as { error?: { code?: string; message?: string } } | null;
-      const retryAfter = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      // A Retry-After that is no number of seconds (an HTTP date from a proxy) waits 10, so the limits below still hold.
+      const header = res.headers.has("retry-after") ? Number(res.headers.get("retry-after")) : null;
+      const retryAfter = header === null || Number.isFinite(header) ? header : 10;
       const error = new ZiffrError(res.status, err?.error?.code ?? "unknown", err?.error?.message ?? `Ziffr answered ${res.status}.`, retryAfter);
+      // 409 in_progress with a key: the first try still runs (a proxy gave up on it, or it was cut off). Asking again with
+      // the same key records nothing twice: it gets the stored answer, or takes over a try that stopped. Not counted
+      // against maxRetries, which would give up long before a large batch is through; maxRetries 0 still means no retry.
+      if (res.status === 409 && error.code === "in_progress" && idempotencyKey && this.maxRetries > 0) {
+        const wait = Math.max(1, retryAfter ?? 10);
+        if (wait > this.maxRetryWait || waited + wait > IN_PROGRESS_SECONDS) throw error;
+        waited += wait;
+        await sleep(wait * 1000);
+        attempt--;
+        continue;
+      }
       // A 429 and a server fault (500, 502, 503, 504) are retried, and only for GETs or submissions with an idempotency
-      // key: both are safe to repeat. Retry-After wins over the growing wait; 400, 401, 403, 404 and 409 never retry.
+      // key: both are safe to repeat. Retry-After wins over the growing wait; 400, 401, 403, 404 and any other 409 never retry.
       const retryable = res.status === 429 || RETRY_STATUSES.has(res.status);
       const wait = retryAfter ?? (res.status === 429 ? 1 : backoff(attempt));
       if (!retryable || attempt >= this.maxRetries || wait > this.maxRetryWait || !repeatable) throw error;

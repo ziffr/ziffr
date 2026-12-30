@@ -299,6 +299,22 @@ describe("Widget settings and Templates", () => {
     expect(out.notes).toContain("it is not made there");
   });
 
+  it("moves a story's Panels by the destination's Metric and a tag source by its name", async () => {
+    const panels = [{ title: "A", metrics: ["rev"] }];
+    const source = side("rev", [widget(1, "story", ["rev"]), widget(2, "number", [], 4)], [{ settings: { panels }, leftOut: [] }, { settings: { tagSource: "Finance" }, leftOut: [] }]);
+    const out = await run(source, side("sales", [], [], { "/dashboards/d/widget-settings": { id: 9 } }));
+    expect(out.sent("POST /dashboards/d/widget-settings")).toEqual([
+      { view: "story", metrics: ["sales"], settings: { panels: [{ title: "A", metrics: ["sales"] }] } },
+      { view: "number", settings: { tagSource: "Finance" } },
+    ]);
+  });
+
+  it("writes a Theme's pictures the destination lacks", async () => {
+    const theme = (logo: string | null) => ({ "/themes": { themes: [{ id: 3, name: "T", file: { a: 1 } }] }, "/themes/3/pictures": { id: 3, logo, background: null } });
+    const out = await run(side("rev", [], [], theme("data:image/png;base64,AAAA")), side("rev", [], [], theme(null)));
+    expect(out.text).toContain("logo");
+  });
+
   it("changes only the settings that differ, and removes the ones that went away", async () => {
     const source = side("rev", [widget(1, "number", ["rev"])], [{ settings: { window: 6 }, leftOut: [] }]);
     const out = await run(source, side("rev", [widget(5, "number", ["rev"])], [{ settings: { window: 12, rows: 3 }, leftOut: [] }]));

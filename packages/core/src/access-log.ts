@@ -52,9 +52,10 @@ const refused = (oldestAt: string | undefined): { ok: false; retryAfter: number 
 };
 
 /** The route a path was for: no query string, and a Metric's slug as {slug}. The log is read by Owners and Admins, who
- * need not see every Metric the key's creator sees, so it names no Metric. */
+ * need not see every Metric the key's creator sees, so it names no Metric. A very long segment (an id padded with
+ * zeros) is shortened before the 200 characters are cut, so the end of the route, which the daily limits match, stays. */
 export function routeOf(path: string): string {
-  return ((path.split("?")[0] || "/").replace(/(\/metrics\/)[^/]+/, "$1{slug}")).slice(0, 200);
+  return ((path.split("?")[0] || "/").replace(/(\/metrics\/)[^/]+/, "$1{slug}")).replace(/[^/]{41,}/g, "{long}").slice(0, 200);
 }
 
 /** Records a call with the key, and forgets calls older than the days the Installation keeps them. */

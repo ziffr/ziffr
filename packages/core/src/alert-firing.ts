@@ -16,6 +16,7 @@ import { offersAreOn } from "./accepts-offers";
 import { stopOfferedAlert } from "./offered-alert-stop";
 import { anyHeld, newServedCache, readServedOffer, type ServedCache } from "./offered-served";
 import { attainment, attainmentText, targetFor } from "./compare";
+import { batchRead } from "./batch-reads";
 import { db } from "./db";
 import { isFinalState } from "./value-state";
 import { deliverAlert } from "./deliveries";
@@ -94,14 +95,14 @@ function reached(metrics: readonly Metric[], id: number): Metric[] {
  * value that caused it. */
 export async function checkAlerts(metricId: number, opts: { imported?: boolean; only?: number[]; period?: string } = {}): Promise<void> {
   try {
-    const { data: row } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
+    const row = await batchRead(`metric-ws:${metricId}`, async () => (await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle()).data);
     // Nothing is sent from the demo (spec 0032).
     if (!row || row.workspace_id === DEMO_WORKSPACE_ID) return;
     const ws = String(row.workspace_id);
     // Alerts of other Workspaces on this Metric as an Offered Metric (spec 0088 ticket 8): their own check, never throws.
     await checkOfferedAlerts(ws, metricId, { imported: !!opts.imported, only: opts.only });
     // The common case first, cheaply: a Workspace without Alerts has nothing to check.
-    if (!(await db().from("alerts").select("id").eq("workspace_id", ws).limit(1)).data?.length) return;
+    if (!(await batchRead(`alerts:${ws}`, async () => (await db().from("alerts").select("id").eq("workspace_id", ws).limit(1)).data))?.length) return;
     const metrics = await getMetrics(ws);
     const ctx: Ctx = { ws, metrics, style: await numberStyleOf(ws), method: await attainmentMethodOf(ws), seeing: new Map() };
     // A calculation over offered numbers has no Alerts in version 1 (spec 0104 decision 5): an Alert it already holds does not fire.
@@ -387,9 +388,9 @@ export const OFFERED_INLINE_CAP = 500;
  * target Workspace, not once per Alert. */
 async function checkOfferedAlerts(source: string, metricId: number, opts: { imported: boolean; only?: number[] }): Promise<void> {
   try {
-    if (!(await offersAreOn())) return;
+    if (!(await batchRead("offers-on", offersAreOn))) return;
     // The common case first, cheaply: nobody holds an Alert on anything of this Workspace.
-    if (!(await db().from("alerts").select("id").eq("source_workspace_id", source).limit(1)).data?.length) return;
+    if (!(await batchRead(`offered-alerts:${source}`, async () => (await db().from("alerts").select("id").eq("source_workspace_id", source).limit(1)).data))?.length) return;
     const reachedIds = reached(await getMetrics(source), metricId).filter((m) => !m.archived_at && !m.uses_offered_inputs).map((m) => m.id);
     if (!reachedIds.length) return;
     const data = await allRows<Record<string, unknown>>((from, to) => {
@@ -417,7 +418,7 @@ async function checkOfferedAlerts(source: string, metricId: number, opts: { impo
  * being imported is skipped. Never throws. */
 async function checkOfferedMissing(source: string, metricId: number, period: string, due: string, today: string): Promise<void> {
   try {
-    if (!(await offersAreOn())) return;
+    if (!(await batchRead("offers-on", offersAreOn))) return;
     const data = await allRows<Record<string, unknown>>((from, to) => db().from("alerts").select(`${COLUMNS}, workspace_id`).eq("source_workspace_id", source).eq("metric_id", metricId).eq("kind", "missing_after_due").eq("paused_by_person", false).is("paused", null).order("id").range(from, to));
     if (!data.length) return;
     const m = (await getMetrics(source)).find((x) => x.id === metricId);

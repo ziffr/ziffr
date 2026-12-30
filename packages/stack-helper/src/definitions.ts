@@ -92,7 +92,17 @@ async function read(api: ZiffrApi, where: string, notes: NotWritten[]): Promise<
     archived,
     workflows: await kind("workflow", "Workflows", workflows),
     dashboards: await kind("dashboard", "Dashboards", async () => withSettings(await api.all<Row>("/dashboards"))),
-    themes: await kind("theme", "Themes", async () => (await api.get<Row>("/themes")).themes as Row[]),
+    themes: await kind("theme", "Themes", async () => {
+      const rows = (await api.get<Row>("/themes")).themes as Row[];
+      // The pictures a Theme file does not hold. A Ziffr that cannot answer them moves the file alone, and says so.
+      for (const t of rows) {
+        t.pictures = await api.get<Row>(`/themes/${t.id}/pictures`).catch((e: Error) => {
+          notes.push({ what: `Pictures of Theme "${t.name}" of ${where}`, why: `Not moved, they could not be read: ${e.message}` });
+          return undefined;
+        });
+      }
+      return rows;
+    }),
     viewDesigns: await kind("view design", "View Designs", async () => (await api.get<Row>("/view-designs")).view_designs as Row[]),
     unread,
   };
@@ -415,7 +425,10 @@ function widgetShape(w: Row, slugs: Map<string, string>): Row | undefined {
   const metrics = map(w.metrics ?? []);
   const sectionMetrics = map(w.section?.metrics ?? []);
   if (!metrics || !sectionMetrics) return undefined;
-  const settings: Row = { ...(w.more?.settings ?? {}), ...(w.display ? { display: w.display } : {}), ...(w.numberLook ? { numberLook: w.numberLook } : {}) };
+  // A story's Panels name Metrics too.
+  const panels = (w.more?.settings?.panels as Row[] | undefined)?.map((p) => ({ ...p, metrics: map(p.metrics ?? []) }));
+  if (panels?.some((p) => !p.metrics)) return undefined;
+  const settings: Row = { ...(w.more?.settings ?? {}), ...(panels ? { panels } : {}), ...(w.display ? { display: w.display } : {}), ...(w.numberLook ? { numberLook: w.numberLook } : {}) };
   return {
     view: w.view,
     title: w.title ?? null,
@@ -428,7 +441,7 @@ function widgetShape(w: Row, slugs: Map<string, string>): Row | undefined {
 }
 
 const identity = (slugs: string[]) => new Map(slugs.map((s) => [s, s]));
-const slugsOf = (w: Row): string[] => [...(w.metrics ?? []), ...(w.section?.metrics ?? [])];
+const slugsOf = (w: Row): string[] => [...(w.metrics ?? []), ...(w.section?.metrics ?? []), ...((w.more?.settings?.panels ?? []) as Row[]).flatMap((p) => (p.metrics ?? []) as string[])];
 
 /** Which widgets to add and change. A widget only on the destination stays and is named. */
 function widgetPlan(from: Row, to: Row | undefined, slugs: Map<string, string>, notes: NotWritten[]): WidgetPlan {
@@ -491,6 +504,11 @@ function lookPatch(from: Row, to: Row | undefined): Row {
     if (to ? stable(from[f] ?? null) !== stable(to[f] ?? null) : Boolean(from[f])) patch[f] = from[f];
   }
   return patch;
+}
+
+/** A Theme's pictures that the source has and the destination lacks or has otherwise. One only the destination has stays. */
+function picturePatch(from: Row, to: Row | undefined): Row {
+  return Object.fromEntries(["logo", "background"].filter((k) => from.pictures?.[k] && from.pictures[k] !== to?.pictures?.[k]).map((k) => [k, from.pictures[k]]));
 }
 
 /** The parts of a Total that are still counted, by slug. */
@@ -570,14 +588,17 @@ function plan(source: Side, dest: Side, links: { from: string; to: string }[], a
       const { to, unclear } = byName(theirs, mine, from);
       if (dest.unread.has(kind)) add(kind, from.name, "unclear", ["This kind cannot be read there: nothing of it is written."]);
       else if (unclear) add(kind, from.name, "unclear", [unclear]);
-      else if (to && stable(to.file) === stable(from.file)) add(kind, from.name, "same");
+      else if (to && stable(to.file) === stable(from.file) && !Object.keys(picturePatch(from, to)).length) add(kind, from.name, "same");
       else {
         const file = (from.file ?? {}) as Row;
         const was = (to?.file ?? {}) as Row;
         // The file replaces the one there, so a field only the destination has is lost and is listed too.
         const fields = [...new Set([...Object.keys(file), ...Object.keys(was)])];
         const differs = Object.fromEntries(fields.filter((f) => stable(file[f] ?? null) !== stable(was[f] ?? null)).map((f) => [f, file[f]]));
-        add(kind, from.name, to ? "changed" : "new", to ? changes(differs, was) : fieldsOf(file), file);
+        const pictures = picturePatch(from, to);
+        // Named without their bytes: the person is shown which pictures are written.
+        const shown = Object.keys(pictures).map((k) => (k === "logo" ? "logo" : "background picture"));
+        add(kind, from.name, to ? "changed" : "new", [...(to ? changes(differs, was) : fieldsOf(file)), ...shown], file);
       }
     }
   }
@@ -741,7 +762,11 @@ async function write(api: ZiffrApi, source: Side, dest: Side, { items, matches, 
   for (const [kind, path, mine] of [["theme", "/themes", source.themes], ["view design", "/view-designs", source.viewDesigns]] as const) {
     for (const from of mine) {
       const s = status(kind, from.name);
-      if (s === "new" || s === "changed") await attempt(notes, `${kind} "${from.name}"`, () => api.post(path, { file: from.file }));
+      if (s !== "new" && s !== "changed") continue;
+      const made = await attempt(notes, `${kind} "${from.name}"`, () => api.post<Row>(path, { file: from.file }));
+      if (kind !== "theme" || !made) continue;
+      const pictures = picturePatch(from, byName(dest.themes, mine, from).to);
+      if (Object.keys(pictures).length) await attempt(notes, `Pictures of Theme "${from.name}"`, () => api.post(`/themes/${made.id}/pictures`, pictures));
     }
   }
 

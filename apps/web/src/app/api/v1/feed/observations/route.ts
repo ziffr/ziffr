@@ -3,7 +3,7 @@
 // counted over all its keys, and a batch that would cross that is refused whole, so a run never half-succeeds silently.
 // One batch runs at a time per Feed; the claim is one locked database step, so parallel requests cannot pass it.
 import { once, type BatchRun, type StoredAnswer } from "@ziffr/core/api-submissions";
-import { callOutcome, claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
+import { callOutcome, claimFeedBatch, FEED_BATCH_MAX, feedUpdateMode, finishFeedBatch, freshResults, submitFeedObservations, type FeedItemResult } from "@ziffr/core/feeds";
 import { FEED_STATE_SETS_MAX, FEED_STATE_SETS_WORDS, feedSetCount } from "@ziffr/core/feed-state";
 import { ApiError, errorBody, feedRoute, jsonBody } from "@/lib/api";
 import { idempotencyKey, idempotentAnswer } from "@/lib/api-idempotency";
@@ -42,8 +42,8 @@ export const POST = feedRoute(async (feed, req) => {
     let outcome: ReturnType<typeof callOutcome> = null;
     try {
       const results = await submitFeedObservations(feed, items, undefined, run && { done: run.done as FeedItemResult[], record: run.record, recordMany: run.recordMany, alive: run.alive });
-      outcome = callOutcome(results.slice(already));
-      taken = results.slice(already).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
+      outcome = callOutcome(freshResults(run?.done ?? [], results));
+      taken = freshResults(run?.done ?? [], results).filter((r) => r.status === "recorded" || r.status === "awaiting_approval").length;
       // A batch the Workspace's Raw Record allowance refused whole recorded nothing: it is not stored, so the same
       // Idempotency-Key works once the allowance is raised. Anything recorded, or any other kind of result, keeps the key,
       // so a mixed batch is never recorded twice.

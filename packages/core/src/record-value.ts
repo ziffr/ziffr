@@ -8,6 +8,7 @@
 import { liveRawRows } from "./raw-live-read";
 import { kitLockRefusal } from "./kit-lock";
 import { BREAKDOWN_PARENTS, readParents } from "@ziffr/pack/breakdown-parents";
+import { batchRead } from "./batch-reads";
 import { db } from "./db";
 import { addUp } from "./adding-up";
 import { numberPlace, openRow, reserveIds } from "./sealed-columns";
@@ -83,21 +84,25 @@ export async function aggregationOf(metricId: number) {
  * period's live Raw Records by the Metric's In-period Aggregation (period-aggregation.ts), in the same transaction. For the demo's preview nothing is written (see submissions.ts). */
 export const recordObservation: Recording = async (workspaceId, metric, period, value, row, imported, rows) => {
   const cipher = await workspaceCipher(workspaceId);
-  const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), aggregationOf(metric.id)]);
+  const [[newId], rowIds, aggregation] = await Promise.all([reserveIds("observations", 1), rows.length ? reserveIds("breakdown_rows", rows.length) : Promise.resolve([] as number[]), batchRead(`aggregation:${metric.id}`, () => aggregationOf(metric.id))]);
   if (!aggregation) return { data: null, error: { message: "The Metric's In-period Aggregation did not read." } };
   // A Rating (spec 0122): the Metric is read again here, by id, whatever the caller holds. The number must be a Step and carry no rows; the figure it
   // makes is checked again below, so no way of adding, averaging or keeping a number that is no Step can reach the period.
-  const rating = await ratingRowOf(workspaceId, metric.id);
+  const [rating, range] = await Promise.all([
+    batchRead(`rating:${workspaceId}:${metric.id}`, () => ratingRowOf(workspaceId, metric.id)),
+    batchRead(`range:${workspaceId}:${metric.id}`, () => rangeForWrite(workspaceId, metric.id)),
+  ]);
   const scale = rating ? scaleOf(rating.scale) : null;
   if (rating) {
     const refusal = await ratingValueRefusal(rating, workspaceId, value, rows.length > 0, false);
     if (refusal) return { data: null, error: { message: refusal.detail, code: NOT_A_STEP_CODE } };
   }
   // The Metric's Allowed range, read once (it fails closed: a range that cannot be read refuses the write). Without one nothing changes.
-  const range = await rangeForWrite(workspaceId, metric.id);
   const started = Date.now();
   for (let attempt = 0; attempt < ATTEMPTS && Date.now() - started < BUDGET_MS; attempt++) {
     // The latest value, and how many the period has (a keep-both period may hold more than a page of them).
+    // The database checks what is read here again as it writes.
+    // The period's live Raw Records, oldest first (a Raw Record's id is taken after it is read, so a later write has a higher one).
     const { data, count } = await db().from("observations").select("id, value, value_sealed, entered_by, submitter_id", { count: "exact" }).eq("workspace_id", workspaceId).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1);
     const latest = ((data ?? []) as Stored[])[0] ?? null;
     const earlier = count ?? (latest ? 1 : 0);

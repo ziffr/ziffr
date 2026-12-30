@@ -309,8 +309,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
-- `renameTemplate` (templates.ts): saving and managing templates and slide layouts
-- `deleteTemplate` (templates.ts): saving and managing templates and slide layouts
 - `nameVersion` (version-history.ts): a page's version history
 - `saveNamedVersion` (version-history.ts): a page's version history
 - `restoreVersion` (version-history.ts): a page's version history
@@ -942,6 +940,9 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `writeLock` (workspace-import-after.ts): locks one period inside the import of a Workspace Export of version 4 through `lockPeriod`; reached only by the import, and a key never imports
 - `writeAlert` (workspace-import-after.ts): makes the importing Owner's own Alert, paused, inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
 - `writeContact` (workspace-import-after.ts): makes a Contact with a name and an address inside the import of a Workspace Export of version 4; reached only by the import, and a key never imports
+- `writeDecision` (workspace-import-held.ts): keeps a decided Approval of a Workspace Export as a closed task of the importing Owner; reached only by the import, and a key never imports
+- `writeSnapshots` (workspace-import-snapshots.ts): writes the file's Snapshots with their fixed figures inside the import; reached only by the import, and a key never imports
+- `recordedWidgets` (tag-widgets.ts): records the Metrics of a Tag widget while a deck's slide is written; reached only inside the deck writes, which the API reaches
 - `resumeWorkspaceImport` (workspace-import.ts): continues a stopped Workspace import from its last saved batch with the same file; only the person who started it, as an Owner and never with a key, and no route or page starts it yet
 - `consolidationPreview` (consolidate-period.ts): the preview of folding a period's readings by hand, on the period page; folding readings is a decision for a person looking at the preview, so a program does not do it (spec 0110)
 - `consolidatePeriod` (consolidate-period.ts): confirms that preview; same reason, and the nightly roll-up and the Lock already fold readings without anyone asking
