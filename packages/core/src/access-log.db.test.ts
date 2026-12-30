@@ -40,6 +40,11 @@ describe("Access Log and limits", () => {
     await recordCall(key, { method: "POST", path: "/api/v1/metrics/payroll/observations?from=2026-01-01", status: 404 });
     expect((await accessLog(w.actor(ben, "member"), id))[0].route).toBe("/api/v1/metrics/{slug}/observations");
   });
+  it("keep the end of a route whose id is padded with zeros, so the daily limits still match it", async () => {
+    const w = await ws(); const ben = await w.person("member"); const { id, key } = await keyFor(w, ben);
+    await recordCall(key, { method: "POST", path: `/api/v1/dashboards/${"0".repeat(300)}1/widgets`, status: 201 });
+    expect((await accessLog(w.actor(ben, "member"), id))[0].route).toBe("/api/v1/dashboards/{long}/widgets");
+  });
   it("show a key's log to its creator and the workspace's Owners and Admins only", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("admin"); const max = await w.person("member");
     const { id, key } = await keyFor(w, ben);

@@ -201,6 +201,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   list_tags: "not in chat yet",
   list_target_series: "not in chat yet",
   list_themes: "MCP only: Theme files for carrying a look to another Workspace; the chat is read only and speaks for one.",
+  get_theme_pictures: "MCP only: which pictures a Theme has, for carrying a look to another Workspace; the chat is read only and speaks for one.",
   list_view_designs: "MCP only: design files for carrying a look to another Workspace; the chat is read only and speaks for one.",
   list_template_files: "MCP only: template files for carrying Templates to another Workspace; the chat is read only and speaks for one.",
   get_template_file: "MCP only: template files for carrying Templates to another Workspace; the chat is read only and speaks for one.",
