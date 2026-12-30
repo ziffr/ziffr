@@ -21,6 +21,7 @@ export type LiveGathered = {
   rows: PackTemplateRow[];
   metricIds: number[];
   steps: Map<number, LiveStep[]>;
+  owners: Map<number, string>;
   leftOut: { name: string; why: string }[];
 };
 
@@ -47,7 +48,7 @@ function workflowBody(config: WorkflowConfig, name: string, leftOut: LiveGathere
 
 /** Converts the picked live things. One the person may not turn into a template is left out, and said. */
 export async function gatherLive(actor: Actor, choice: LiveChoice, seen: ReadonlyMap<number, Metric>): Promise<LiveGathered> {
-  const out: LiveGathered = { rows: [], metricIds: [], steps: new Map(), leftOut: [] };
+  const out: LiveGathered = { rows: [], metricIds: [], steps: new Map(), owners: new Map(), leftOut: [] };
   const needed = new Set<number>();
   const need = (slots: Slot[]) => { for (const s of slots) for (const id of s.exampleIds ?? []) if (seen.has(id)) needed.add(id); };
   const attempt = async (what: string, run: () => Promise<void>) => {
@@ -84,6 +85,7 @@ export async function gatherLive(actor: Actor, choice: LiveChoice, seen: Readonl
         const { body, steps } = workflowBody(config, t.name, out.leftOut);
         out.rows.push({ id: -id, kind: "workflow", name: t.name, description: "", slots: [], body, pack_key: null });
         out.steps.set(id, steps);
+        out.owners.set(id, String(t.ownerId));
       });
     }
   }

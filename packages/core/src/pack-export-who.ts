@@ -33,7 +33,7 @@ export type WhoPicked = {
   /** Live dashboards in the file, by “dashboard:-4”. */
   dashboards: { ref: string; id: number; name: string }[];
   /** Live Workflows in the file, by “workflow:-3”, with their steps. */
-  workflows: { ref: string; name: string; steps: LiveStep[] }[];
+  workflows: { ref: string; name: string; ownerId: string; steps: LiveStep[] }[];
 };
 
 type Line = { id: string; holders: string[]; places: Place[] };
@@ -83,17 +83,21 @@ async function linesOf(ws: string, viewer: string, picked: WhoPicked): Promise<L
   }
 
   for (const w of picked.workflows) {
+    // Who a step tells or gives an item to is the Workflow's owner's business (`withoutSnapshotAudience`,
+    // `withoutChecklistWords`): anyone else learns only of an item that is their own.
+    const owner = w.ownerId === viewer;
     for (const { at, step } of w.steps) {
       const on = { ref: w.ref, step: at };
       if (step.type === "approve") step.approvers.slice(0, 3).forEach((id, n) => add(`p:${id}`, { kind: "approve", ...on, n, words: `approves ${w.name}` }));
+      else if (!owner && !(step.type === "checklist" && step.kind === "tick")) continue;
       else if (step.type === "tell" || step.type === "send_snapshot" || (step.type === "checklist" && step.kind === "info")) {
         const kind = step.type === "send_snapshot" ? "snapshot" as const : "told" as const;
         const words = step.type === "send_snapshot" ? `gets the Snapshot of ${w.name}` : step.type === "tell" ? `is told by ${w.name}` : `is told “${step.text}” (${w.name})`;
         for (const id of step.people) add(`p:${id}`, { kind, ...on, words });
         for (const id of step.groups) add(`g:${id}`, { kind, ...on, words });
       } else if (step.type === "checklist" && step.kind === "tick") {
-        add(step.assignee ? `p:${step.assignee}` : null, { kind: "tick", ...on, words: `ticks off “${step.text}” (${w.name})` });
-        add(step.standIn ? `p:${step.standIn}` : null, { kind: "tickStandIn", ...on, words: `stands in for “${step.text}” (${w.name})` });
+        add(step.assignee && (owner || step.assignee === viewer) ? `p:${step.assignee}` : null, { kind: "tick", ...on, words: `ticks off “${step.text}” (${w.name})` });
+        add(owner && step.standIn ? `p:${step.standIn}` : null, { kind: "tickStandIn", ...on, words: `stands in for “${step.text}” (${w.name})` });
       }
     }
   }

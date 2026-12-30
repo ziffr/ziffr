@@ -65,9 +65,39 @@ describe("Export as Pack with live things", () => {
 
   it("leaves out what the person may not see or change, saying so", async () => {
     const { actor, bo, w, revenue } = await setUp();
-    const theirs = await createDashboard(w.actor(bo), "Bo's own");
+    const theirs = await createDashboard(w.actor(bo, "member"), "Bo's own");
     const { text, leftOut } = await exportPack(actor, MANIFEST, { metrics: [revenue.id], liveDashboards: [theirs] });
     expect(text).not.toContain("Bo's own");
     expect(leftOut.length).toBeGreaterThan(0);
+  });
+
+  it("finds a Slack handle stored with its @, and tells a Member only where a contact detail is", async () => {
+    const { actor, ann, bo, w, revenue } = await setUp();
+    await db().from("profiles").update({ slack_handle: "@annetteq" }).eq("id", ann);
+    const manifest = { ...MANIFEST, summary: "Ping annetteq first." };
+    const choice = { metrics: [revenue.id] };
+    expect((await checkExportNames(actor, manifest, choice)).flatMap((h) => h.words)).toEqual(["annetteq"]);
+    const hits = await checkExportNames(w.actor(bo, "member"), manifest, choice);
+    expect(hits).toEqual([expect.objectContaining({ restricted: true, words: [], text: "" })]);
+    await expect(checkExportNames(w.actor(bo, "member"), { ...MANIFEST, summary: "annetteq ".repeat(2000) }, choice)).rejects.toThrow(/cannot be made/);
+  });
+
+  it("says who a Workflow tells only to its owner", async () => {
+    const { actor, bo, w } = await setUp();
+    const cy = await w.person("member");
+    await db().from("profiles").update({ name: "Cyrus Told" }).eq("id", cy);
+    const flow = await saveWorkflow(w.actor(bo), null, "Bo's flow", { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [bo], values: "every" }, { type: "checklist", kind: "info", text: "Read the plan", people: [cy], groups: [] }, { type: "publish", lock: true }] } as never);
+    const theirs = await exportWho(actor, { liveWorkflows: [flow] });
+    expect(theirs.lines.flatMap((l) => l.holders)).not.toContain("Cyrus Told");
+    const own = await exportWho(w.actor(bo), { liveWorkflows: [flow] });
+    expect(own.lines.flatMap((l) => l.holders)).toContain("Cyrus Told");
+  });
+
+  it("keeps a Tell step with its condition only", async () => {
+    const { actor, bo, revenue } = await setUp();
+    const flow = await saveWorkflow(actor, null, "Watch", { dueWorkingDays: 2, steps: [{ type: "tell", condition: { kind: "changed_more", share: "10" }, people: [bo], groups: [] }, { type: "publish", lock: true }] } as never);
+    const { text, leftOut } = await exportPack(actor, MANIFEST, { metrics: [revenue.id], liveWorkflows: [flow] });
+    expect(leftOut).toEqual([]);
+    expect(JSON.parse(text).contents.workflows[0].template.steps[0]).toMatchObject({ type: "tell", condition: { kind: "changed_more", share: "10" } });
   });
 });

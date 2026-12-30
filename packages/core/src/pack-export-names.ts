@@ -7,16 +7,17 @@
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { getGroups } from "./access";
-import { peopleToHide } from "./submissions";
+import { peopleIn, peopleToHide } from "./submissions";
 import type { Pack } from "./pack";
 
 /** A word of the Workspace found in a text of the file: where (`path`, and `where` in words) and the whole text. */
-export type NameHit = { path: string; where: string; text: string; words: string[] };
+export type NameHit = { path: string; where: string; text: string; words: string[]; restricted?: boolean };
 /** What the person decided about hits: texts changed for this export by their path, and words that are about no person. */
 export type NameDecisions = { texts?: { path: string; text: string }[]; notPeople?: string[] };
 
 /** The words the file is searched for: `exact` as written and in whole words, `any` in any capitalisation. */
-export type CheckWords = { exact: string[]; any: string[] };
+/** `hidden` (lower case) are the words only an Owner or Admin may be told of: contact details, former members, Set up lines. */
+export type CheckWords = { exact: string[]; any: string[]; hidden?: ReadonlySet<string> };
 
 const longestFirst = (words: Iterable<string>) => [...new Set(words)].sort((a, b) => b.length - a.length);
 const clean = (xs: readonly (string | null | undefined)[], min: number) => xs.map((x) => String(x ?? "").trim()).filter((x) => x.length >= min);
@@ -24,20 +25,24 @@ const escape = (s: string) => s.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
 
 /** The words of this Workspace a Pack may not carry unasked. Fails closed: what cannot be read stops the export. */
 export async function checkWords(ws: string): Promise<CheckWords> {
-  const [people, groups, lines] = await Promise.all([
+  const [people, current, groups, lines] = await Promise.all([
     peopleToHide(ws),
+    peopleIn(ws),
     getGroups(ws),
     db().from("pack_setup_lines").select("id, repeat_key, name").eq("workspace_id", ws),
   ]);
   if (lines.error) throw lines.error;
   const opened = await openRows("pack_setup_lines", ws, lines.data as Record<string, unknown>[] | null);
+  const namesOf = (list: readonly { name?: unknown }[]) => clean(list.flatMap((p) => [String(p.name ?? ""), ...String(p.name ?? "").trim().split(/\s+/)]), 2);
+  const groupNames = clean(groups.filter((g) => !g.everyone).map((g) => g.name), 2);
+  const lineNames = clean(opened.map((l) => l.name as string), 2);
+  // An "@" before a handle is how it is written, not part of it: it matches with and without.
+  const contact = clean(people.flatMap((p) => [p.email, String(p.slack_handle ?? "").replace(/^@+/, ""), p.phone]), 3);
+  const open = new Set([...namesOf(current), ...groupNames].map((w) => w.toLowerCase()));
   return {
-    exact: longestFirst([
-      ...clean(people.flatMap((p) => [p.name, ...String(p.name ?? "").trim().split(/\s+/)]), 2),
-      ...clean(groups.filter((g) => !g.everyone).map((g) => g.name), 2),
-      ...clean(opened.map((l) => l.name as string), 2),
-    ]),
-    any: longestFirst(clean(people.flatMap((p) => [p.email, p.slack_handle, p.phone]), 3)),
+    exact: longestFirst([...namesOf(people), ...groupNames, ...lineNames]),
+    any: longestFirst(contact),
+    hidden: new Set([...contact, ...[...namesOf(people), ...lineNames].filter((w) => !open.has(w.toLowerCase()))].map((w) => w.toLowerCase())),
   };
 }
 
@@ -46,8 +51,8 @@ export function wordsIn(text: string, words: CheckWords): string[] {
   const found = new Set<string>();
   for (const [list, flags] of [[words.any, "giu"], [words.exact, "gu"]] as const) {
     if (!list.length) continue;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}@])(?:${list.map(escape).join("|")})(?![\\p{L}\\p{N}])`, flags);
-    for (const [hit] of text.matchAll(re)) found.add(hit);
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])@?(?:${list.map(escape).join("|")})(?![\\p{L}\\p{N}])`, flags);
+    for (const [hit] of text.matchAll(re)) found.add(hit.replace(/^@/, ""));
   }
   return [...found];
 }
@@ -79,12 +84,35 @@ const set = (root: unknown, path: (string | number)[], value: string) => {
   at[path.at(-1)!] = value;
 };
 
-const KEYED = /[\p{L}\p{N}]+/gu;
+/** A word as a key writes it: lower case, in tokens, with and without its accents. */
+const tokensOf = (w: string) => {
+  const low = w.toLowerCase();
+  return [low, low.normalize("NFKD").replace(/\p{M}/gu, "")].map((s) => s.split(/[^a-z0-9]+/).filter(Boolean)).filter((t) => t.join("").length >= 2);
+};
+
+/** The tokens of a key without any word that is in `bad`, a multi-word name as a whole. `cut` says the key may end in
+ * the middle of a word. */
+function without(parts: string[], bad: readonly string[][], cut: boolean): string[] {
+  const out: string[] = [];
+  const same = (t: string, i: number, x: string) => parts[i] === x || (cut && i === parts.length - 1 && t.length >= 3 && x.startsWith(t));
+  for (let i = 0; i < parts.length; ) {
+    const hit = bad.find((word) => word.every((x, j) => i + j < parts.length && same(parts[i + j], i + j, x)));
+    if (hit) i += hit.length;
+    else out.push(parts[i++]);
+  }
+  return out;
+}
+
+/** The words a text names the way an address or a Tag writes them. */
+const slugWords = (text: string, words: CheckWords) => {
+  const parts = text.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+  return [...words.exact, ...words.any].filter((w) => tokensOf(w).some((t) => without(parts, [t], false).length < parts.length));
+};
 
 /** A key is made from a name, so one holding a word about a person is made again: the word goes, and every place that
  * names the key follows. */
 function rekey(pack: Pack, words: CheckWords, allowed: ReadonlySet<string>) {
-  const bad = new Set([...words.exact, ...words.any].map((w) => w.toLowerCase()).filter((w) => !allowed.has(w)));
+  const bad = [...words.exact, ...words.any].filter((w) => !allowed.has(w.toLowerCase())).flatMap(tokensOf).sort((a, b) => b.length - a.length);
   const keys = new Set<string>();
   const collect = (x: unknown) => {
     if (Array.isArray(x)) x.forEach(collect);
@@ -93,9 +121,11 @@ function rekey(pack: Pack, words: CheckWords, allowed: ReadonlySet<string>) {
   collect(pack);
   const renamed = new Map<string, string>();
   for (const key of [...keys].sort()) {
-    const parts = key.match(KEYED) ?? [];
-    if (!parts.some((p) => bad.has(p.toLowerCase()))) continue;
-    const base = parts.filter((p) => !bad.has(p.toLowerCase())).join("-") || "item";
+    const parts = key.split("-").filter(Boolean);
+    const kept = without(parts, bad, key.length >= 36);
+    if (kept.length === parts.length) continue;
+    const joined = kept.join("-") || "item";
+    const base = /^[a-z]/.test(joined) ? joined : `x-${joined}`;
     let next = base;
     for (let n = 2; keys.has(next); n++) next = `${base}-${n}`;
     keys.add(next);
@@ -113,20 +143,23 @@ function rekey(pack: Pack, words: CheckWords, allowed: ReadonlySet<string>) {
 
 /** Puts the person's changed texts into the file and says what is still found. A changed text is taken only for a path
  * that had a hit, so a browser cannot write anywhere else into the file. */
-export function checkNames(pack: Pack, words: CheckWords, decided: NameDecisions = {}): NameHit[] {
+export function checkNames(pack: Pack, words: CheckWords, decided: NameDecisions = {}, all = false): NameHit[] {
   const allowed = new Set((Array.isArray(decided.notPeople) ? decided.notPeople : []).slice(0, 500).flatMap((w) => (typeof w === "string" ? [w.toLowerCase()] : [])));
   const changed = new Map((Array.isArray(decided.texts) ? decided.texts : []).slice(0, 500).flatMap((c) => (typeof c?.path === "string" && typeof c.text === "string" && c.text.length <= 20_000 ? [[c.path, c.text] as const] : [])));
-  const hitsIn = (text: string) => wordsIn(text, words).filter((w) => !allowed.has(w.toLowerCase()));
+  const hitsIn = (text: string, path: (string | number)[]) => [...new Set([...wordsIn(text, words), ...(path[0] === "id" || path[0] === "tags" ? slugWords(text, words) : [])])].filter((w) => !allowed.has(w.toLowerCase()));
   const texts: { path: (string | number)[]; text: string }[] = [];
   textsOf(pack, [], texts);
   const hits: NameHit[] = [];
   for (const { path, text } of texts) {
-    if (!hitsIn(text).length) continue;
+    if (!hitsIn(text, path).length) continue;
     const id = JSON.stringify(path);
     const now = changed.get(id) ?? text;
     if (now !== text) set(pack, path, now);
-    const left = hitsIn(now);
-    if (left.length) hits.push({ path: id, where: whereOf(pack, path), text: now, words: left });
+    const left = hitsIn(now, path);
+    if (!left.length) continue;
+    // Security: the check must not be a way to ask for contact details or hidden names by trying texts.
+    if (!all && left.some((w) => words.hidden?.has(w.toLowerCase()))) hits.push({ path: id, where: `A text in ${WHERE[String(path[0] === "contents" ? path[1] : path[0])] ?? "the file"}`, text: "", words: [], restricted: true });
+    else hits.push({ path: id, where: whereOf(pack, path), text: now, words: left });
   }
   rekey(pack, words, allowed);
   return hits;

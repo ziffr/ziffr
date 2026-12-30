@@ -44,7 +44,7 @@ export function NamesStep({ hits, texts, notPeople, onText, onNotPeople }: { hit
         ))}
       </fieldset>
       {hits.map((h) => (
-        <label key={h.path} className="block text-xs font-medium [overflow-wrap:anywhere]">{h.where}: {h.words.map((w) => `“${w}”`).join(", ")}
+        <label key={h.path} className="block text-xs font-medium [overflow-wrap:anywhere]">{h.where}: {h.restricted ? "it holds a detail only an Owner or Admin may see. Write it anew." : h.words.map((w) => `“${w}”`).join(", ")}
           <Textarea value={texts[h.path] ?? h.text} onChange={(e) => onText(h.path, e.target.value)} className="mt-1 max-sm:text-base" />
         </label>
       ))}

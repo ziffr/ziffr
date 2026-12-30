@@ -14,7 +14,7 @@ import { db } from "./db";
 import { can, Forbidden, type Actor } from "./actor";
 import { ZIFFR_VERSION } from "./ziffr-version";
 import { visibleDashboards, visibleMetricIds } from "./access";
-import { gatherLive, type LiveChoice, type LiveGathered } from "./pack-export-live";
+import { gatherLive, type LiveGathered } from "./pack-export-live";
 import { offeredPositionNames, placePositions, whoLines, type ExportPosition, type WhoDoesWhat, type WhoPicked } from "./pack-export-who";
 import { checkNames, checkWords, type NameDecisions, type NameHit } from "./pack-export-names";
 import { tagSight } from "./tag-sight";
@@ -252,7 +252,14 @@ async function built(actor: Actor, manifest: ExportManifest, choice: ExportChoic
     ...(!asked.used && asked.pack.format === PACK_FORMAT && (guide || said) ? { format: PACK_FORMAT_2 } : {}),
     ...(guide ? { guide } : {}),
   };
-  const hits = checkNames(pack, await checkWords(actor.workspaceId), chosen?.names);
+  // The format's length limits hold before and after the texts change, so no one can try thousands of words at once.
+  const held = () => {
+    const res = checkPack(JSON.stringify(pack));
+    if (!res.ok) throw new Error(`The Starter Kit cannot be made: ${res.problems[0].path ? `${res.problems[0].path} ` : ""}${res.problems[0].message}`);
+  };
+  held();
+  const hits = checkNames(pack, await checkWords(actor.workspaceId), chosen?.names, actor.role === "owner" || actor.role === "admin");
+  held();
   const result = () => {
     const text = `${JSON.stringify(pack, null, 2)}\n`;
     const res = checkPack(text);
@@ -350,6 +357,32 @@ const askOf = (m: Row, formula: unknown, total: unknown) => (!formula && !total 
 /** The lowest Metric format that holds the entry, so an older Ziffr reads every other (specs 0060, 0064). */
 const formatOf = (ask: unknown, note: unknown) => (ask ? "ziffr.metric/5" : note ? "ziffr.metric/2" : "ziffr.metric/1");
 
+/** The ids gathered of one kind: what was picked, and what the picked live things bring. */
+function pickedIds(k: ExportKind, choice: ExportChoice, live: LiveGathered | null, rowsGiven: boolean): number[] {
+  const asPicked = [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
+  if (k === "metrics") return [...new Set([...asPicked, ...(live?.metricIds ?? [])])];
+  const kind = k === "dashboards" ? "dashboard" : k === "decks" ? "deck" : k === "workflows" ? "workflow" : null;
+  // Only live rows have ids below zero: a browser cannot name one.
+  return [...asPicked.filter((id) => id > 0 || rowsGiven), ...(live?.rows ?? []).filter((r) => r.kind === kind).map((r) => r.id)];
+}
+
+/** Writes what only live things bring: which dashboard a Snapshot step sends, and the named Positions. */
+async function writeLive(actor: Actor, pack: Pack, who: WhoPicked, picked: ReadonlyMap<string, string>, sources: ReadonlyMap<string, string>, positions: ExportOptionsChosen["positions"], leftOut: ExportResult["leftOut"]) {
+  linkLive(pack, who, sources);
+  if (!positions?.length) return;
+  const keys = new Map([...picked, ...sources].map(([key, ref]) => [ref, key] as const));
+  await placePositions(actor.workspaceId, actor.personId, pack, who, keys, positions, leftOut);
+}
+
+/** The head of the file, from what was typed; `checkPack` holds it to the format's rules. */
+function headOf(manifest: ExportManifest): Pick<Pack, "format" | "id" | "name" | "version" | "summary" | "author" | "license"> {
+  return {
+    format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
+    summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
+    license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
+  };
+}
+
 /** The Pack of what the person picked, as it would be written and before the whole of it is checked: only what they may
  * put into a file, what had to stay out, and for each Metric Catalog entry of it, by its key, what was picked for it
  * (“metric:12” or “catalog:7”), and likewise in `sources` for each template and Theme (“deck:3”). */
@@ -362,14 +395,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   // its own rows.
   const live = from.templates ? null : await gatherLive(actor, choice ?? {}, seen);
   leftOut.push(...(live?.leftOut ?? []));
-  const liveRows = (kind: string) => (live?.rows ?? []).filter((r) => r.kind === kind).map((r) => r.id);
-  const asPicked = (k: ExportKind) => [...new Set((Array.isArray(choice?.[k]) ? choice[k]! : []).map(Number).filter(Number.isInteger))].slice(0, 50);
-  const ids = (k: ExportKind) => {
-    if (k === "metrics") return [...new Set([...asPicked(k), ...(live?.metricIds ?? [])])];
-    const added = k === "dashboards" ? liveRows("dashboard") : k === "decks" ? liveRows("deck") : k === "workflows" ? liveRows("workflow") : [];
-    // Only live rows have ids below zero: a browser cannot name one.
-    return [...asPicked(k).filter((id) => id > 0 || Boolean(from.templates)), ...added];
-  };
+  const ids = (k: ExportKind) => pickedIds(k, choice, live, Boolean(from.templates));
   const used = new Set<string>(from.taken);
   const sources = new Map<string, string>();
   /** The Pack's own things of one kind, by the Workspace id they were taken from. */
@@ -519,7 +545,7 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
       if (keep(file, checkDeckTemplateFileValue(file), name, leftOut)) { decks.push({ key, template: file }); sources.set(key, `deck:${r.id}`); noteFonts(body, name, leftOut); }
     } else if (r.kind === "workflow" && ids("workflows").includes(Number(r.id))) {
       const b = r.body as WorkflowTemplateBody;
-      const file: WorkflowTemplateFile = { format: "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
+      const file: WorkflowTemplateFile = { format: (b.steps as { type: string }[]).some((s) => s.type === "tell") ? "ziffr.workflow-template/2" : "ziffr.workflow-template/1", ...head, dueWorkingDays: b.dueWorkingDays, steps: b.steps.map((s) => (s.type === "approve" ? { type: "approve", approvers: s.approvers, ...(s.values ? { values: s.values } : {}), ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) } : s)) };
       if (keep(file, checkWorkflowTemplateFileValue(file), name, leftOut)) { workflows.push({ key, template: file }); sources.set(key, `workflow:${r.id}`); }
     } else if (r.kind === "widget" && from.templates) {
       // Only rows built by the caller (a Pack Draft): Export as Pack offers no widgets, and reads none by id.
@@ -538,16 +564,13 @@ export async function gatherPack(actor: Actor, manifest: ExportManifest, choice:
   const [major, minor] = ZIFFR_VERSION.split(".");
   const tags = typedPackTags(manifest?.tags);
   const pack: Pack = {
-    format: PACK_FORMAT, id: String(manifest?.id ?? ""), name: String(manifest?.name ?? "").trim(), version: String(manifest?.version ?? "").trim(),
-    summary: String(manifest?.summary ?? "").replace(/\s+/g, " ").trim(), author: { name: String(manifest?.author ?? "").trim() },
-    license: (PACK_LICENSES as readonly string[]).includes(String(manifest?.license)) ? (manifest.license as Pack["license"]) : "CC-BY-4.0",
+    ...headOf(manifest),
     ...(usedRepeats.length ? { repeats: usedRepeats } : {}), ...(hierarchies.length ? { hierarchies } : {}),
     ...(tags.length ? { tags } : {}), ...(logo ? { logo } : {}), ziffr: `>=${major}.${minor}`, contents,
   };
   if (pack.repeats) pack.format = PACK_FORMAT_2;
   const who = whoPicked(pack, picked, sources, seen, live);
-  if (live) linkLive(pack, who, sources);
-  if (live && chosen.positions?.length) await placePositions(ws, actor.personId, pack, who, new Map([...[...picked].map(([key, ref]) => [ref, key] as const), ...[...sources].map(([key, ref]) => [ref, key] as const)]), chosen.positions, leftOut);
+  if (live) await writeLive(actor, pack, who, picked, sources, chosen.positions, leftOut);
   holdToContent(pack);
   return { pack, leftOut, picked, sources, who };
 }
@@ -584,7 +607,7 @@ function whoPicked(pack: Pack, picked: ReadonlyMap<string, string>, sources: Rea
   return {
     metrics,
     dashboards: refs.filter((r) => r.startsWith("dashboard:")).map((ref) => ({ ref, id: -rows.get(ref)!.id, name: rows.get(ref)!.name })),
-    workflows: refs.filter((r) => r.startsWith("workflow:")).map((ref) => ({ ref, name: rows.get(ref)!.name, steps: live!.steps.get(-rows.get(ref)!.id) ?? [] })),
+    workflows: refs.filter((r) => r.startsWith("workflow:")).map((ref) => ({ ref, name: rows.get(ref)!.name, ownerId: live!.owners.get(-rows.get(ref)!.id) ?? "", steps: live!.steps.get(-rows.get(ref)!.id) ?? [] })),
   };
 }
 
