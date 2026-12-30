@@ -19,7 +19,7 @@ const metric = { name: "Visits", slug: "visits", period: "month", decimals: 0, u
 const at = "2026-11-03T10:00:00Z";
 const row = { type: "action" as const, status: "open" as const, breakdownLabel: null, assigneeName: "Ben", dueDate: null, periodLabel: "Jan 2025", at, mayMarkDone: false, mayClose: false, mayReopen: false };
 const page = (over: Partial<Timeline> = {}): Timeline => ({
-  metricId: 7, earlier: "2026-10-01", people: [{ id: "ben", name: "Ben", me: false }],
+  metricId: 7, earlier: "2026-10-01", unvalued: null, people: [{ id: "ben", name: "Ben", me: false }],
   open: [{ ...row, id: 1, kind: "task", question: "Look into it", mayMarkDone: true }],
   periods: [
     { period: "2026-11-01", label: "Nov 2026", value: 12, mayWriteNote: true, entries: [{ type: "note", at, note: { id: 3, words: "Trade fair.", author: "Sara", correctedBy: null, at, addedLater: false, writtenWhenItShowed: null } }] },
