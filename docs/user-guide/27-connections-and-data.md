@@ -175,7 +175,7 @@ The page estimates how large a run is and says when it is too large; such a run 
 | On an export's page | What it does |
 | --- | --- |
 | **Run now** | A run outside the schedule. |
-| Runs | Time, result, size, rows, Metrics, left out, until when kept (48 hours unless changed), whether fetched or delivered. An expired run never fetched shows a warning. |
+| Runs | Time, result, size, rows, Metrics, left out, until when kept (48 hours unless changed), whether fetched (every file of it) or delivered. An expired run not fetched in full shows a warning. |
 | **What it writes** | The fields above, to change. |
 | **Fetching with a program** | The export's id. Make an [Access Key](#making-a-key) under your own [Access Keys](app:/settings/keys) with **Fetch a Scheduled Export** for this export. Files are fetched by API, not downloaded here. |
 | **Send to your storage** | S3-compatible storage (AWS S3, Cloudflare R2, MinIO) or SFTP. Ziffr only writes there. Each run has its own folder; `manifest.json` comes last and means complete. **Test connection** writes one small object. For SFTP compare the fingerprint and press **It matches: confirm**. The login is sealed and never shown again. |

@@ -7,6 +7,6 @@ export const at = (iso: string, timeZone: string) =>
 /** A size in KB or MB. */
 export const size = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 
-/** What the never-fetched warning says. */
+/** What the not-fetched warning says. */
 export const unfetched = (number: number, expiredAt: string, timeZone: string) =>
-  `Run ${number} was never fetched: its files could only be fetched until ${at(expiredAt, timeZone)}. Check the program that fetches them.`;
+  `Run ${number} was not fetched in full: its files could only be fetched until ${at(expiredAt, timeZone)}. Check the program that fetches them.`;

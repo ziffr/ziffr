@@ -46,7 +46,7 @@ export type ExportRun = {
   files: { name: string; rows: number; size: number; sha256: string }[]; filesDeletedAt: string | null; filesDeletedReason: string | null;
   /** Where the run stands on its way to the export's storage; null when it is not pushed. */
   push: { state: "waiting" | "pushed" | "failed" | "cancelled"; attempts: number; pushedAt: string | null; problem: string | null } | null;
-  /** When a program first fetched a file of this run with an Access Key; null while none has. */
+  /** When a program had first fetched every file of this run with an Access Key; null while it has not. */
   fetchedAt: string | null;
 };
 
