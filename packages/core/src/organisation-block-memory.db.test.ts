@@ -1,0 +1,92 @@
+// An Organisation Block outlives the blocked person's account (GLOSSARY: Organisation Block; spec 0114), against the real database.
+import { randomUUID } from "node:crypto";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { db } from "./db";
+import { erasePerson } from "./erase-person";
+import { unblockPerson } from "./organisation-block";
+import { applyRememberedBlocks } from "./organisation-block-memory";
+import { listOrganisationPeople } from "./organisation-people";
+import { personBlockedIn } from "./user-block";
+import { adminSetup, blockInOrganisationOf } from "./test/organisation-admin-fixtures";
+
+vi.mock("./organisation-people", async (importOriginal) => ({ ...(await importOriginal<typeof import("./organisation-people")>()), tell: vi.fn(async () => {}) }));
+
+const cleanups: (() => Promise<void>)[] = [];
+afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
+
+/** A new account's person, as sign-in makes one. */
+async function newPerson(name: string, email: string | null): Promise<string> {
+  const id = randomUUID();
+  await db().from("profiles").insert({ id, name, email, role: "", color: "#000000" }).throwOnError();
+  cleanups.push(async () => { await db().from("organisation_blocks").delete().eq("person_id", id); await db().from("profiles").delete().eq("id", id); });
+  return id;
+}
+
+/** A blocked person of the Organisation who has left its Workspaces and then deleted their account. */
+async function blockedThenDeleted() {
+  const s = await adminSetup();
+  cleanups.push(s.cleanup);
+  const email = `gone-${randomUUID()}@example.org`;
+  const ben = await s.w.person("member", { email, signIn: true });
+  await db().from("profiles").update({ name: "Ben Gone" }).eq("id", ben).throwOnError();
+  await blockInOrganisationOf(s.w.id, ben);
+  await db().from("memberships").delete().eq("workspace_id", s.w.id).eq("user_id", ben).throwOnError();
+  await erasePerson({ personId: ben });
+  return { s, ben, email, me: { personId: s.owner, organisationId: s.organisation } };
+}
+
+const rowsOf = async (organisation: string) =>
+  (await db().from("organisation_blocks").select("person_id, address_hash, former_name").eq("organisation_id", organisation).throwOnError()).data!;
+
+describe("a block after the account is deleted", () => {
+  it("keeps a hash and the name, never the address, and shows the Admin the entry", async () => {
+    const { s, ben, email, me } = await blockedThenDeleted();
+    const [row] = await rowsOf(s.organisation);
+    expect(row).toMatchObject({ person_id: ben, former_name: "Ben Gone" });
+    expect(row.address_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(row)).not.toContain(email);
+    const list = await listOrganisationPeople(me);
+    expect(list.deletedBlocks).toEqual([expect.objectContaining({ personId: ben, name: "Ben Gone" })]);
+    expect(JSON.stringify(list)).not.toContain(email);
+  });
+
+  it("applies to a later account with that address, however it is written, and to no other", async () => {
+    const { s, email, me } = await blockedThenDeleted();
+    const stranger = await newPerson("Sam", null);
+    await applyRememberedBlocks(stranger, `other-${email}`);
+    expect(await personBlockedIn(stranger, s.w.id)).toBe(false);
+    const before = (await listOrganisationPeople(me)).deletedBlocks;
+    const again = await newPerson("New Name", null);
+    await applyRememberedBlocks(again, `  ${email.toUpperCase()} `);
+    expect(await personBlockedIn(again, s.w.id)).toBe(true);
+    // The Admins see the same entry as before: neither the new name nor that anyone signed up.
+    const after = (await listOrganisationPeople(me)).deletedBlocks;
+    expect(after.map((b) => ({ ...b, personId: "" }))).toEqual(before.map((b) => ({ ...b, personId: "" })));
+    await unblockPerson(me, after[0].personId);
+    expect(await personBlockedIn(again, s.w.id)).toBe(false);
+    expect(await rowsOf(s.organisation)).toEqual([]);
+    const { data: log } = await db().from("organisation_log").select("subject_person_id").eq("organisation_id", s.organisation).eq("kind", "Person unblocked").throwOnError();
+    expect(log).toEqual([{ subject_person_id: null }]);
+  });
+
+  it("is lifted before anyone signs up, and then nothing applies", async () => {
+    const { s, ben, email, me } = await blockedThenDeleted();
+    await unblockPerson(me, ben);
+    const again = await newPerson("Ben Again", null);
+    await applyRememberedBlocks(again, email);
+    expect(await personBlockedIn(again, s.w.id)).toBe(false);
+  });
+
+  it("is never taken from a living account, and never blocks an Organisation Admin", async () => {
+    const { s, ben, email } = await blockedThenDeleted();
+    await applyRememberedBlocks(s.owner, email);
+    expect((await rowsOf(s.organisation))[0].person_id).toBe(ben);
+    const living = await s.w.person("member", { email: `living-${randomUUID()}@example.org` });
+    await blockInOrganisationOf(s.w.id, living);
+    await db().from("organisation_blocks").update({ address_hash: "x", former_name: "Living" }).eq("person_id", living).throwOnError();
+    const other = await newPerson("Other", null);
+    await db().rpc("apply_remembered_organisation_blocks", { p_person: other, p_address_hashes: ["x"] }).throwOnError();
+    expect(await personBlockedIn(other, s.w.id)).toBe(false);
+    expect(await personBlockedIn(living, s.w.id)).toBe(true);
+  });
+});

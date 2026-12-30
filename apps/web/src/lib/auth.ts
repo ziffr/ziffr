@@ -2,6 +2,7 @@ import "server-only";
 // Sign-in (ADR 0003, GLOSSARY: Workspace, Demo Mode): the Supabase session in cookies, and the person it belongs to.
 // In Demo Mode a visitor needs no account; the "view as" cookie decides which demo person they are (see viewer.ts).
 import { cookies, headers } from "next/headers";
+import { applyRememberedBlocks } from "@ziffr/core/organisation-block-memory";
 import { provenEmail } from "@ziffr/core/proven-email";
 import { cache } from "react";
 import { trackAccountCreated } from "@ziffr/core/analytics";
@@ -125,6 +126,15 @@ type SessionAccount = { id: string; email?: string | null; email_confirmed_at?: 
 /** The person an account belongs to. The first time, an existing person with the same proven email is linked;
  * otherwise a new person is created. Safe to call twice at once. Returns their id. */
 export const personFor = cache(async (user: SessionAccount): Promise<string> => {
+  const personId = await accountPerson(user);
+  // An Organisation Block outlives a deleted account (spec 0114): whoever proves the same address takes it over, before anything
+  // else is read or joined. Asked on every request, so a sign-up that was cut off cannot slip past it.
+  const proven = provenEmail(user);
+  if (proven) await applyRememberedBlocks(personId, proven);
+  return personId;
+});
+
+async function accountPerson(user: SessionAccount): Promise<string> {
   const linked = await linkedOnce(user.id);
   if (linked?.erased) throw new Error("This account was deleted.");
   if (linked) return linked.personId;
@@ -152,4 +162,4 @@ export const personFor = cache(async (user: SessionAccount): Promise<string> => 
   // Only the request that stored the person counts the account; the way of signing in is one word, no address or name.
   if (made?.length) trackAccountCreated(person.personId, user.app_metadata?.provider);
   return person.personId;
-});
+}

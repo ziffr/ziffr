@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { currentActor } from "@/lib/viewer";
+import { DeletedBlocks } from "./deleted-blocks";
 import { BlockButton, MakeAdminButton, RemoveButton, StepDownButton, UnblockButton } from "./buttons";
 
 /** Always read fresh: who works here changes while people are added and removed. */
@@ -79,6 +80,7 @@ export default async function OrganisationPeoplePage({ searchParams }: { searchP
           {list.page < last ? <Link href={href(list.page + 1)} className="inline-flex min-h-11 items-center">Next</Link> : <span />}
         </nav>
       )}
+      <DeletedBlocks blocks={list.deletedBlocks} />
       {list.invitations.length > 0 && (
         <section aria-labelledby="waiting" className="flex flex-col gap-2">
           <h2 id="waiting" className="text-base font-semibold">Waiting to join</h2>

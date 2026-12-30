@@ -723,7 +723,7 @@ A person who administers an Organisation, above its Workspaces and not in them: 
 _Avoid_: Owner, Org Owner, super admin
 
 **Organisation Block**:
-An Organisation Admin's block of one person for one Organisation (spec 0114): the person cannot use that Organisation's Workspaces, and nothing acts as them there (Access Keys, Personal Webhooks, replies, links), until it is lifted. Their sign-in, their other Organisations and their history are untouched, what they made and own stays in place and shows as blocked, nothing is sent to them from there, and they are not counted in the People Allowance or Guest Allowance. Unblocking brings it all back. Nobody blocks themself or an Organisation Admin, and a Workspace keeps one Owner who is not blocked. Not a Blocked User, which an Installation Admin sets for a whole account.
+An Organisation Admin's block of one person for one Organisation (spec 0114): the person cannot use that Organisation's Workspaces, and nothing acts as them there (Access Keys, Personal Webhooks, replies, links), until it is lifted. Their sign-in, their other Organisations and their history are untouched, what they made and own stays in place and shows as blocked, nothing is sent to them from there, and they are not counted in the People Allowance or Guest Allowance. Unblocking brings it all back. The block outlasts the account: it applies to a later account that proves the same address. Nobody blocks themself or an Organisation Admin, and a Workspace keeps one Owner who is not blocked. Not a Blocked User, which an Installation Admin sets for a whole account.
 _Avoid_: Ban, suspend, deactivate, disable
 
 **Organisation Request**:

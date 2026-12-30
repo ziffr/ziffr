@@ -141,7 +141,8 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
   const they = { name: mailName(person.name), email: person.email };
   for (const p of places) await recordAudit(p.workspaceId, admin.personId, { kind: "person.organisation_unblocked", object: { type: "person", id: personId, name: person.name } });
-  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person unblocked", actorId: admin.personId, subjectPersonId: personId, details: { workspaces: places.length } });
+  // A block kept from a deleted account names nobody in the log: whoever holds it now must not be shown to the Admins.
+  await writeOrganisationLog({ organisationId: admin.organisationId, kind: "Person unblocked", actorId: admin.personId, subjectPersonId: row.former_name && !places.length ? null : personId, details: { workspaces: places.length } });
   await tell(they.email, `Your access to ${org} is back`, `Your access to ${org}'s Workspaces is back.`);
   for (const [ownerId] of await ownersToTell(places, personId)) {
     const owner = await personFacts(ownerId);
