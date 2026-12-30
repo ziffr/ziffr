@@ -1,6 +1,7 @@
 // Team Widget Templates and Dashboard Templates (GLOSSARY: Widget Template, Dashboard Template, Slot, Placeholder):
 // turning a widget, slide or dashboard into a template with its metrics left open, and filling a template's slots to
 // make it again. Pure.
+import { isGoalView } from "@ziffr/pack";
 import { sectionLineOf, sectionPicks } from "./section-rules";
 import { listOf, metricsInOrder } from "./placeholders";
 import { mapElementWords, type SlideElement } from "./slide-element";
@@ -179,6 +180,9 @@ function templatize(widget: W, metrics: Metric[], choices: Choices, ctx: SlotCtx
     ...(widget.template === "variance-table" && s.varianceColumns ? { varianceColumns: s.varianceColumns } : {}),
     ...(s.callouts ? { callouts } : {}),
     ...(s.panels ? { panels } : {}),
+    // Which Scale and which Periods a Goals widget draws; never `ratingSource`, which follows a person.
+    ...(widget.template === "goals-then-now" && s.thenNowScale ? { thenNowScale: s.thenNowScale } : {}),
+    ...(widget.template === "goals-heatmap" && s.heatmapPeriod ? { heatmapPeriod: s.heatmapPeriod } : {}),
   };
   return { metricSlots, settings, title: p(widget.title ?? undefined) ?? null, notices };
 }
@@ -388,7 +392,7 @@ export const NOT_IN_DASHBOARD_TEMPLATES: TemplateId[] = ["canvas", "note", "slid
 /** The Dashboard Template a dashboard makes: shared slots, each widget with slot numbers instead of Metrics, where
  * it sits, the widgets left out (by title or view) and what changed on the way. Every note tied to one period or row
  * is dropped, as a widget template does by default. */
-export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" | "h">)[], metrics: Metric[], labels: string[] = [], tagNames: ReadonlyMap<string, string> = new Map()) {
+export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" | "h">)[], metrics: Metric[], labels: string[] = [], tagNames: ReadonlyMap<string, string> = new Map(), opts: { goals?: boolean } = {}) {
   const ctx = newCtx();
   const notices: string[] = [];
   const leftOut: string[] = [];
@@ -398,7 +402,10 @@ export function toDashboardTemplate(widgets: (W & Pick<Widget, "x" | "y" | "w" |
   ordered.forEach((w, i) => {
     // A Section comes after the others, whose Slots it names; it keeps its place in the list.
     if (w.template === "section") { sections.push({ at: out.length, w }); out.push({ view: w.template, metricSlots: [], settings: {}, title: null, x: 0, y: w.y, w: w.w, h: w.h }); return; }
-    if (NOT_IN_DASHBOARD_TEMPLATES.includes(w.template)) { leftOut.push(w.title || (w.template === "note" ? "A note widget" : w.template === "analysis" ? "A pinned analysis" : RATING_WIDGET_TITLES[w.template] ?? "A free layout")); return; }
+    // A Starter Kit keeps Goal widgets bound to its own Goals; one that follows every Goal has none to name.
+    const goal = opts.goals && isGoalView(w.template);
+    if (goal && !w.metric_ids?.length) { leftOut.push(w.title || `${RATING_WIDGET_TITLES[w.template] ?? "A Goal tile"} (it follows every Goal: pick the Goals on it to take it along)`); return; }
+    if (!goal && NOT_IN_DASHBOARD_TEMPLATES.includes(w.template)) { leftOut.push(w.title || (w.template === "note" ? "A note widget" : w.template === "analysis" ? "A pinned analysis" : RATING_WIDGET_TITLES[w.template] ?? "A free layout")); return; }
     // A Tag widget needs its Tag's name for its Slot; one the person cannot see is left out, as nothing of it may be read.
     const tag = tagSourceId(w.settings);
     if (tag && !tagNames.has(tag)) { leftOut.push(w.title || "A widget of a Tag"); return; }

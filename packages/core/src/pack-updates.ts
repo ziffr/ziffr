@@ -43,7 +43,7 @@ function stored(table: Table, r: Record<string, unknown>, ownThemes: ReadonlySet
     // As installing hashed it: these fields are there only for an entry that brings Tags or a Calculation Note, or is
     // a Total (packs.ts storedItems).
     const range = r.allowed_min != null || r.allowed_max != null ? { allowed_min: n(r.allowed_min), allowed_max: n(r.allowed_max) } : {};
-    return { ...row, ...range, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}), ...(r.hidden_from_lists ? { hidden_from_lists: true } : {}), ...(r.ask_note && r.ask_note !== "always" ? { ask_note: r.ask_note } : {}), ...(Array.isArray(r.other_names) && r.other_names.length ? { other_names: r.other_names } : {}) };
+    return { ...row, ...range, ...(Array.isArray(r.tags) && r.tags.length ? { tags: r.tags } : {}), ...(r.total ? { total: r.total } : {}), ...(r.calculation_note ? { calculation_note: r.calculation_note } : {}), ...(r.hidden_from_lists ? { hidden_from_lists: true } : {}), ...(r.kind === "rating" ? { kind: "rating", scale: r.scale } : {}), ...(r.ask_note && r.ask_note !== "always" ? { ask_note: r.ask_note } : {}), ...(Array.isArray(r.other_names) && r.other_names.length ? { other_names: r.other_names } : {}) };
   }
   if (table === "templates") {
     // A Deck Template's Theme is the installed Theme's id, which the hash leaves out: it was not known when hashed. Any
@@ -72,7 +72,7 @@ async function installOf(actor: Actor, installId: number) {
 /** Every copy still marked as from this install, with its hash as installed and now. */
 async function copiesOf(actor: Actor, installId: number): Promise<Copy[]> {
   const cols: Record<Table, string> = {
-    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, ask_note, other_names, allowed_min, allowed_max, hidden_from_lists, ${CATALOG_FIELDS.join(", ")}`,
+    catalog: `id, pack_key, pack_hash, pack_offer, tags, total, calculation_note, ask_note, other_names, allowed_min, allowed_max, hidden_from_lists, kind, scale, ${CATALOG_FIELDS.join(", ")}`,
     templates: "id, pack_key, pack_hash, pack_offer, updated_at, kind, name, description, view, slots, body, w, h",
     designs: "id, pack_key, pack_hash, pack_offer, name, body",
     themes: "id, pack_key, pack_hash, pack_offer, updated_at, name, tokens, slides",

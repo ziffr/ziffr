@@ -175,6 +175,8 @@ export function storedItems(pack: Pack) {
       ...(m.askForNote && m.askForNote !== "always" ? { ask_note: m.askForNote } : {}),
       // Hidden from lists (spec 0119): only an entry that says so has the field, so no earlier hash changes.
       ...(m.hidden === true ? { hidden_from_lists: true } : {}),
+      // A Rating (spec 0122): only a Rating entry has the fields, so no earlier hash changes.
+      ...(m.kind === "rating" ? { kind: "rating", scale: m.scale } : {}),
       // And for Other Names (#2507): only an entry the author gave some has the field, so no earlier hash changes.
       ...(m.otherNames?.length ? { other_names: packOtherNames(m.otherNames, m.name) } : {}),
     };
@@ -264,7 +266,7 @@ function sampleEntries(pack: Pack, stored: ReturnType<typeof storedItems>): Pack
   const per = new Map((pack.contents.metrics ?? []).map((m) => [m.key, m.per]));
   return stored.catalog.map((e) => ({
     key: e.key, name: e.name, period: e.period, aggregation: e.aggregation, unit: e.unit, unit_position: e.unit_position, format: e.format, decimals: e.decimals, polarity: e.polarity,
-    target_min: e.target_min, target_max: e.target_max, formula: e.formula, total: "total" in e ? (e.total as PackSampleEntry["total"]) ?? null : null, repeat: repeats.get(per.get(e.key) ?? "") ?? null,
+    target_min: e.target_min, target_max: e.target_max, ...("kind" in e && e.kind === "rating" ? { kind: "rating" as const, scale: e.scale as PackSampleEntry["scale"] } : {}), formula: e.formula, total: "total" in e ? (e.total as PackSampleEntry["total"]) ?? null : null, repeat: repeats.get(per.get(e.key) ?? "") ?? null,
   }));
 }
 

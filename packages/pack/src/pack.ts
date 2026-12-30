@@ -15,6 +15,7 @@ import { checkDashboardTemplateFileValue, dashboardTemplateReferences, DASHBOARD
 import { checkThemeFileValue, holdsTheme3, THEME_3_SINCE, THEME_FILE_FORMAT_3, THEME_FILE_LIMITS, type ThemeFile } from "./theme-file.js";
 import { cleanLogo, logoProblem, PACK_LOGO_MAX_BYTES } from "./logo.js";
 import { checkWidgetTemplateFileValue, widgetTemplateReferences, WIDGET_TEMPLATE_LIMITS, type WidgetTemplateFile } from "./widget-template-file.js";
+import { isGoalView } from "./kinds.js";
 import { deckTemplateReferences, DECK_TEMPLATE_LIMITS } from "./deck-template-file.js";
 import { checkAnyDeckTemplateFileValue, DESCRIBED_DECKS_SINCE, DECK_TEMPLATE_FORMAT_4, isDescribedDeckTemplate, type AnyDeckTemplateFile } from "./described-deck-template.js";
 import { checkWorkflowTemplateFileValue, WORKFLOW_TEMPLATE_FORMAT_2, WORKFLOW_TEMPLATE_LIMITS, type WorkflowTemplateFile } from "./workflow-template-file.js";
@@ -65,13 +66,17 @@ export const FLOWS_SINCE = "0.59";
 export const PACK_FLOW_LIMITS = { flows: 30, fileBytes: 524_288, totalBytes: 2 * 1024 * 1024, name: "^[A-Za-z0-9][A-Za-z0-9._ -]{0,79}[.]json$" } as const;
 /** One flow a Starter Kit lists: its file name and the SHA-256 of its exact text, which travels beside the file. */
 export type PackFlowRef = { file: string; sha256: string };
+/** ziffr.pack/8 (and the flows of /9) plus Rating Metrics with their Scale, and the Goal tiles and Goals widgets that show them (specs 0122, 0124). */
+export const PACK_FORMAT_10 = "ziffr.pack/10";
+/** The first Ziffr that reads ziffr.pack/10. */
+export const RATINGS_SINCE = "0.61";
 /** The first Ziffr that reads ziffr.pack/8. */
 export const SOLUTIONS_SINCE = "0.53";
 /** The oldest Ziffr that reads `whatsNew` (GLOSSARY: Version Note): an older one refuses the field as unknown, so a Pack
  * that uses it states at least this `ziffr` minimum. */
 export const WHATS_NEW_SINCE = "0.56";
 /** Every Pack format this Ziffr reads. */
-export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, PACK_FORMAT_9] as const;
+export const PACK_FORMATS = [PACK_FORMAT, PACK_FORMAT_2, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, PACK_FORMAT_9, PACK_FORMAT_10] as const;
 /** The oldest Ziffr that reads ziffr.pack/4: a Pack of that format states a `ziffr` minimum. */
 export const WIDGETS_SINCE = "0.22";
 /** The exact limits a Pack is held to (spec 0030): 1 MiB, 200 items, 50 of a kind. Each item is also held to its own
@@ -87,11 +92,8 @@ export const PACK_LICENSES = ["CC-BY-4.0", "MIT", "Ziffr-Pack-1.0"] as const;
 /** The kinds of things a Pack holds, each with the field its document is in and how that document is checked. */
 const KINDS = {
   metrics: { field: "metric", what: "Metric Catalog entries", format: "ziffr.metric/1, ziffr.metric/2, ziffr.metric/3, ziffr.metric/5 or ziffr.metric/6", bytes: METRIC_FILE_LIMITS.bytes,
-    // A Rating (spec 0122) is not part of a Pack: the catalog holds no kind or Scale, so it would arrive as a Number.
-    check: (v: unknown, l: Map<string, number>): FormatCheck<MetricFile> => {
-      const r = checkMetricFileValue(v, l);
-      return r.ok && (r.value.kind === "rating" || r.value.scale !== undefined) ? { ok: false, problems: [{ path: "kind", line: l.get("kind") ?? null, message: "A Rating cannot be part of a Pack yet: leave it out." }] } : r;
-    } },
+    // A Rating (spec 0122) comes with its Scale, held to the limits of the Metric file; only ziffr.pack/10 may hold one (`meaning`).
+    check: checkMetricFileValue },
   dashboards: { field: "template", what: "Dashboard Templates", format: "ziffr.dashboard-template/1", bytes: DASHBOARD_TEMPLATE_LIMITS.bytes, check: checkDashboardTemplateFileValue },
   views: { field: "design", what: "View Designs", format: "ziffr.view/1", bytes: VIEW_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<ViewDesign> => { const r = checkViewDesignValue(v, l); return r.ok ? { ok: true, value: r.design } : r; } },
   analyses: { field: "recipe", what: "Analysis Recipes", format: "ziffr.analysis/1 or ziffr.analysis/2", bytes: RECIPE_LIMITS.bytes, check: (v: unknown, l: Map<string, number>): FormatCheck<AnyAnalysisRecipe> => { const r = checkAnalysisRecipeValue(v, l); return r.ok ? { ok: true, value: r.recipe } : r; } },
@@ -411,6 +413,20 @@ function packSchema9(base: Schema): Schema {
 /** The JSON Schema of ziffr.pack/9. */
 export const PACK_9_SCHEMA: Schema = packSchema9(PACK_8_SCHEMA);
 
+function packSchema10(base: Schema): Schema {
+  return {
+    ...base,
+    $id: "https://ziffr.net/schemas/ziffr.pack-10.json",
+    title: "Ziffr Pack (ziffr.pack/10)",
+    description: `A Pack as ziffr.pack/9 whose Metric Catalog entries may be Ratings with their Scale, shown by Goal tiles and Goals widgets on its Dashboard Templates; it need not list flows. It states “ziffr”, at least “>=${RATINGS_SINCE}”.`,
+    properties: { ...base.properties, format: { const: PACK_FORMAT_10, description: "The format and its version." } },
+    required: (base.required ?? []).filter((r) => r !== "flows"),
+  };
+}
+
+/** The JSON Schema of ziffr.pack/10. */
+export const PACK_10_SCHEMA: Schema = packSchema10(PACK_9_SCHEMA);
+
 /** The result of checking a Pack: the Pack with what a person must see before installing it, or every problem found. */
 export type PackCheck =
   | { ok: true; pack: Pack; items: number; needsOwner: boolean; assistantTexts: { path: string; line: number | null; text: string }[] }
@@ -437,7 +453,7 @@ export function checkPack(textIn: string, ziffr?: string): PackCheck {
 export function checkPackValue(value: unknown, lines: Map<string, number> = new Map(), ziffr?: string): PackCheck {
   const format = (value as { format?: unknown } | null)?.format;
   // A format this Ziffr does not read is refused by name before any schema is looked at.
-  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA, [PACK_FORMAT_8]: PACK_8_SCHEMA, [PACK_FORMAT_9]: PACK_9_SCHEMA };
+  const schemas: Record<string, Schema> = { [PACK_FORMAT_2]: PACK_2_SCHEMA, [PACK_FORMAT_3]: PACK_3_SCHEMA, [PACK_FORMAT_4]: PACK_4_SCHEMA, [PACK_FORMAT_5]: PACK_5_SCHEMA, [PACK_FORMAT_6]: PACK_6_SCHEMA, [PACK_FORMAT_7]: PACK_7_SCHEMA, [PACK_FORMAT_8]: PACK_8_SCHEMA, [PACK_FORMAT_9]: PACK_9_SCHEMA, [PACK_FORMAT_10]: PACK_10_SCHEMA };
   const schema = typeof format === "string" && Object.hasOwn(schemas, format) ? schemas[format] : PACK_SCHEMA;
   const res = checkFormat({ family: "ziffr.pack", reads: PACK_FORMATS, schema, meaning: (p: Pack, at) => meaning(p, lines, ziffr, at) }, value, lines);
   if (!res.ok) return res;
@@ -489,8 +505,18 @@ function meaning(p: Pack, lines: Map<string, number>, ziffr: string | undefined,
     const names = new Set<string>();
     (p.flows ?? []).forEach((f, i) => (names.has(f.file.toLowerCase()) ? at(`flows[${i}].file`, "is listed twice.") : names.add(f.file.toLowerCase())));
   }
-  if (p.format === PACK_FORMAT_8 || p.format === PACK_FORMAT_9) {
-    if (p.ziffr === undefined || versionBelow(p.ziffr, SOLUTIONS_SINCE)) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_8} needs the field “ziffr”, at least “>=${SOLUTIONS_SINCE}”: an older Ziffr does not read it.`);
+  if (p.format === PACK_FORMAT_10) {
+    if (p.ziffr === undefined || versionBelow(p.ziffr, RATINGS_SINCE)) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_10} needs the field “ziffr”, at least “>=${RATINGS_SINCE}”: an older Ziffr does not read it.`);
+    const names = new Set<string>();
+    (p.flows ?? []).forEach((f, i) => (names.has(f.file.toLowerCase()) ? at(`flows[${i}].file`, "is listed twice.") : names.add(f.file.toLowerCase())));
+  } else {
+    // An older format has no place for a Rating: an older Ziffr would make a Number of it.
+    (p.contents.metrics ?? []).forEach((m, i) => {
+      if (m?.metric?.kind === "rating" || m?.metric?.scale !== undefined) at(`contents.metrics[${i}].metric.kind`, `A Rating needs ${PACK_FORMAT_10} and Ziffr ${RATINGS_SINCE} or later.`);
+    });
+  }
+  if (p.format === PACK_FORMAT_8 || p.format === PACK_FORMAT_9 || p.format === PACK_FORMAT_10) {
+    if (p.format !== PACK_FORMAT_10 && (p.ziffr === undefined || versionBelow(p.ziffr, SOLUTIONS_SINCE))) at(p.ziffr === undefined ? "format" : "ziffr", `${PACK_FORMAT_8} needs the field “ziffr”, at least “>=${SOLUTIONS_SINCE}”: an older Ziffr does not read it.`);
     checkOffer(p, at);
     if (p.workspaces) return severalWorkspaces(p, lines, ziffr, at);
     if (p.offers !== undefined) at("offers", "are between Workspaces: they need “workspaces”.");
@@ -559,7 +585,7 @@ function severalWorkspaces(p: Pack, lines: Map<string, number>, ziffr: string | 
     keys.add(w.key);
     // Its own name and summary are the Workspace's, not the Starter Kit's: only these belong to what is checked.
     const own = { contents: w.contents, positions: w.positions, repeats: w.repeats, hierarchies: w.hierarchies, setUp: w.setUp, feeds: w.feeds };
-    const one: Pack = { format: PACK_FORMAT_7, id, name, version, summary, author, license, ziffr: p.ziffr, logo, basedOn, ...own };
+    const one: Pack = { format: p.format === PACK_FORMAT_10 ? PACK_FORMAT_10 : PACK_FORMAT_7, id, name, version, summary, author, license, ziffr: p.ziffr, logo, basedOn, ...own };
     meaning(one, lines, ziffr, (path, message) => { if (!path.startsWith("basedOn")) at(`${here}.${path}`, message); }, true);
   });
   checkOffers(p, at);
@@ -618,6 +644,7 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
     for (const role of ["viewers", "editors"] as const)
       if (hidden.has(m.key) && m[role]?.length) at(`contents.metrics[${i}].${role}`, "A Metric hidden from lists is shared with nobody.");
   });
+  checkGoals(p, sound, at);
   // A Derived Metric's formula names the Pack's other entries by key, held to every rule a formula in a Workspace is.
   const inputs: FormulaEntry[] = metrics.map((m) => ({ key: m.key, name: m.metric.name, period: m.metric.period, aggregation: m.metric.aggregation, derived: m.metric.formula !== undefined }));
   metrics.forEach((m, i) => {
@@ -626,5 +653,34 @@ function references(p: Pack, sound: (item: object) => boolean, at: (path: string
     if (typeof m.metric.formula !== "string") return;
     const why = checkPackFormula(m.metric.formula, inputs, { key: m.key, period: m.metric.period });
     if (why) at(`contents.metrics[${i}].metric.formula`, why);
+  });
+}
+
+/** A Rating (GLOSSARY: Rating, Goals) shows only on a Dashboard Template's Goal widgets, and a Goal widget only the
+ * Pack's own Ratings: each of its Slots suggests one. No deck, widget, formula or Total takes a Rating. */
+function checkGoals(p: Pack, sound: (item: object) => boolean, at: (path: string, message: string) => void) {
+  const ratings = new Set((p.contents.metrics ?? []).filter((m) => sound(m) && m.metric.kind === "rating").map((m) => m.key));
+  (p.contents.dashboards ?? []).forEach((d, i) => {
+    if (!sound(d)) return;
+    const slots = d.template.slots;
+    d.template.widgets.forEach((w, j) => {
+      const here = `contents.dashboards[${i}].template.widgets[${j}]`;
+      const used = [...w.slots, ...(w.settings?.panels ?? []).flatMap((x) => (x.slot === undefined ? [] : [x.slot]))];
+      if (isGoalView(w.view)) {
+        if (used.some((n) => !ratings.has(slots[n]?.suggests ?? ""))) at(`${here}.slots`, "A Goal widget shows only Ratings of this Starter Kit: each of its Slots must suggest one.");
+      } else if (used.some((n) => ratings.has(slots[n]?.suggests ?? ""))) at(`${here}.slots`, "A Rating shows only on a Goal tile or a Goals widget.");
+    });
+  });
+  for (const kind of ["decks", "widgets"] as const)
+    (p.contents[kind] ?? []).forEach((t, i) => {
+      if (!sound(t)) return;
+      const refs = kind === "decks" ? deckTemplateReferences(t.template as never) : widgetTemplateReferences(t.template as never);
+      for (const r of refs.metrics ?? []) if (ratings.has(r.key)) at(`contents.${kind}[${i}].template.${r.path}`, "A Rating shows only on a dashboard's Goal tile or Goals widgets.");
+    });
+  (p.contents.metrics ?? []).forEach((m, i) => {
+    if (!sound(m)) return;
+    const inputs = [...String(m.metric.formula ?? "").matchAll(/\{([^{}]+)\}/g)].map((x) => x[1].trim());
+    const parts = (m.total && "parts" in m.total && Array.isArray(m.total.parts) ? m.total.parts : []) as unknown[];
+    if (inputs.some((k) => ratings.has(k)) || parts.some((k) => ratings.has(String(k))) || (m.total && "of" in m.total && ratings.has(String(m.total.of)))) at(`contents.metrics[${i}]`, "A Rating cannot be added up or computed with.");
   });
 }

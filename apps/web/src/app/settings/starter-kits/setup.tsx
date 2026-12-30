@@ -302,6 +302,7 @@ function SetUpForm({ options, viewer, adding, practice = false, onClose }: { opt
       {options.room && !options.refusal && <Fit room={options.room} n={count} />}
       {options.room && options.refusal && <p className="text-xs"><Link href="/settings/plan" className="underline">See your plan</Link></p>}
 
+      {options.goalsLeftOut && <p role="status" className="text-sm">{options.goalsLeftOut}</p>}
       {options.overview && <PackNumbersView overview={options.overview} included={false} />}
 
       <fieldset className="space-y-1">

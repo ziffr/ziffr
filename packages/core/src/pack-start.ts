@@ -159,7 +159,7 @@ export type Source = {
 /** What a Source that is installed already has nothing of. */
 const INSTALLED = { view: null, add: null, fileMark: null } as const;
 /** A Metric Catalog entry with what Sample Data reads of it. */
-type DrawnEntry = DeclaredEntry & Pick<EntryRow, "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max">;
+type DrawnEntry = DeclaredEntry & Pick<EntryRow, "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max"> & Partial<Pick<PackSampleEntry, "kind" | "scale">>;
 
 /** An install of the actor's Workspace as a set-up reads it (Owners and Admins; Forbidden for anyone else's). */
 export async function installedSource(actor: Actor, installId: number): Promise<Source> {
@@ -742,7 +742,7 @@ export function drawingOf(source: Pick<Source, "pack" | "declarations" | "entrie
   const per = new Map(d.metrics.map((m) => [m.key, m.per]));
   const metrics = source.entries.map((e) => ({
     key: e.pack_key, name: e.name, period: e.period, aggregation: e.aggregation, unit: e.unit, unit_position: e.unit_position, format: e.format, decimals: e.decimals, polarity: e.polarity,
-    target_min: e.target_min, target_max: e.target_max, formula: e.formula, total: entryTotal(e), repeat: repeats.get(per.get(e.pack_key) ?? "") ?? null,
+    target_min: e.target_min, target_max: e.target_max, ...(e.kind === "rating" ? { kind: e.kind, scale: e.scale } : {}), formula: e.formula, total: entryTotal(e), repeat: repeats.get(per.get(e.pack_key) ?? "") ?? null,
   }) as PackSampleEntry);
   let dashboard: PackStartDrawing["dashboard"] = null;
   let deck: PackStartDrawing["deck"] = null;

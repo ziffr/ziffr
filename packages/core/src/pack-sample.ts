@@ -4,6 +4,7 @@
 // (practice-relations.ts). Pure, from the Pack's entries alone and a fixed date: nothing of a Workspace is in it.
 import { totalParts, type PackTotal } from "@ziffr/pack";
 import { evaluate, formulaInputs, targetReader } from "./formula";
+import { numberedOf } from "./goal-tile";
 import { JANUARY } from "./periods";
 import { madeUpLevel, madeUpOf, madeUpTargetsOf, type MadeUpMember, type MadeUpSet } from "./practice-relations";
 import { SAMPLE_OWNER, sampleFills, samplePeriods, type SampleData } from "./sample-data";
@@ -11,7 +12,7 @@ import type { Metric, Period, Point, Slot } from "./types";
 
 /** What a Preview's Sample Data reads of one Metric Catalog entry of a Pack. `repeat` is the name of the Repeat it is
  * made for each line of, or null. */
-export type PackSampleEntry = Pick<Metric, "name" | "period" | "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max"> & {
+export type PackSampleEntry = Pick<Metric, "name" | "period" | "aggregation" | "unit" | "unit_position" | "format" | "decimals" | "polarity" | "target_min" | "target_max" | "kind" | "scale"> & {
   key: string; formula: string | null; total: PackTotal | null; repeat: string | null;
 };
 
@@ -30,6 +31,7 @@ function emptyMetrics(pack: string | null, entries: PackSampleEntry[]): Made[] {
       id, slug: `sample-pack-${id * -1}`, name, owner_id: SAMPLE_OWNER, description: "Sample data", formula: null, from_catalog_id: null, created_at: "2025-01-01T00:00:00Z",
       period: entry.period, aggregation: entry.aggregation, unit: entry.unit, unit_position: entry.unit_position, format: entry.format, decimals: entry.decimals, polarity: entry.polarity,
       target_min: entry.target_min, target_max: entry.target_max, attainment_method: null, submission_rule: "overwrite", sources: [],
+      ...(entry.kind === "rating" ? { kind: entry.kind, scale: entry.scale } : {}),
     };
     const numbers = { seed: name, period: entry.period, polarity: entry.polarity, unit: entry.unit, format: entry.format, decimals: entry.decimals, targetMin: entry.target_min, targetMax: entry.target_max, level: madeUpLevel(pack, entry.key) };
     return { entry, line, metric, member: { key: entry.key, line, metric: numbers, computed: Boolean(entry.formula || entry.total), values: new Map(), targets: new Map() } };
@@ -42,10 +44,24 @@ function emptyMetrics(pack: string | null, entries: PackSampleEntry[]): Made[] {
   return wanted.map(([entry, line], i) => made(entry, line, -(1000 + i)));
 }
 
+/** A Rating's made-up check-ins: a numbered Step of its Scale each period, moving at most one Step at a time. */
+function stepsOf(m: Made, periods: string[]): Map<string, number> {
+  const steps = numberedOf(m.entry.scale).map((s) => s.value);
+  if (!steps.length) return new Map();
+  let seed = [...m.metric.name].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
+  let at = seed % steps.length;
+  return new Map(periods.map((p) => {
+    seed = (seed * 1103515245 + 12345) >>> 0;
+    at = Math.min(steps.length - 1, Math.max(0, at + ((seed >>> 16) % 3) - 1));
+    return [p, steps[at]!];
+  }));
+}
+
 /** Values and targets of the Metrics that take values. */
 function takeValues(set: MadeUpSet, all: Made[]) {
   for (const m of all.filter((x) => !x.member.computed)) {
     const periods = samplePeriods(m.entry.period);
+    if (m.entry.kind === "rating") { m.member = { ...m.member, values: stepsOf(m, periods) }; continue; }
     const values = madeUpOf(set, m.member, periods);
     m.member = { ...m.member, values, targets: madeUpTargetsOf(set, m.member, periods, values) };
   }

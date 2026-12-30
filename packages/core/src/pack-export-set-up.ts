@@ -7,6 +7,7 @@
 // the pack kit's own checks (the limits are in @ziffr/pack/set-up), and each of their refusals is said at its field. No
 // text is ever made up from the Workspace, so no name or address of a person enters a file through these fields unless
 // the person types it.
+import { PACK_FORMAT_10 } from "@ziffr/pack";
 import type { PackAskEvery } from "@ziffr/pack/set-up";
 import { checkPackValue, PACK_FORMAT_3, PACK_FORMAT_4, PACK_FORMAT_5, PACK_FORMAT_6, PACK_FORMAT_7, PACK_FORMAT_8, PACK_FORMAT_9, type Pack } from "./pack";
 
@@ -93,7 +94,7 @@ export function withSetUp(pack: Pack, picked: ReadonlyMap<string, string>, input
   return {
     pack: {
       // A later format stays what it is; /9 goes back to /8, since no flows travel with this file.
-      ...base, format: pack.format === PACK_FORMAT_9 ? PACK_FORMAT_8 : pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 ? pack.format : PACK_FORMAT_3,
+      ...base, format: pack.format === PACK_FORMAT_9 ? PACK_FORMAT_8 : pack.format === PACK_FORMAT_4 || pack.format === PACK_FORMAT_5 || pack.format === PACK_FORMAT_6 || pack.format === PACK_FORMAT_7 || pack.format === PACK_FORMAT_8 || pack.format === PACK_FORMAT_10 ? pack.format : PACK_FORMAT_3,
       ...(setUp ? { setUp } : {}), ...(positions ? { positions } : {}), ...(repeats ? { repeats } : {}),
       contents: { ...pack.contents, ...(metrics ? { metrics } : {}) },
     },

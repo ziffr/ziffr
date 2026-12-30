@@ -125,6 +125,14 @@ The first numbers take a few minutes, and the dashboard is empty until then. Mea
 
 You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits). If GitHub shows **404**, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step. The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
+## Goals in a Starter Kit
+
+A Starter Kit can bring Goals (Ratings), each with its Scale, and dashboards with Goal tiles and Goals widgets. Its card and screen say **Goals** under what it contains. Setting it up asks who owns each Goal and who checks in, as for any Metric.
+
+Ratings and Goals are part of a paid plan. On a plan without them, the set-up makes everything else and names the Goals it left out, with their tiles and widgets. A dashboard that shows nothing else is not made.
+
+When you create or export a Starter Kit, the Goals you pick travel with it. A Goals widget goes along only when every Goal on it is in the kit; one set to **all my Ratings** is left out and named. A kit with a Goal needs Ziffr 0.61 or later.
+
 ## Numbers that live in a spreadsheet
 
 A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. A Feed you have made yourself can be connected too: press **Set up** beside **Google Sheet** or **Excel workbook** under its key, or under **Templates** on the screen for sending values. The page then uses that Feed, ticks what it already sends and makes a new key for the file. Keys you made yourself keep working. Your numbers are fetched by n8n, a separate tool: n8n Cloud or your company's own.

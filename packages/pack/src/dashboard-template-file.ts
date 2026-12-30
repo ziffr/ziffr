@@ -6,7 +6,7 @@
 import { checkFormat, parseJson, under, type FormatCheck, type Schema } from "./json-check.js";
 import { itemKey, plainText, words } from "./file-text.js";
 import { checkViewDesignValue, VIEW_DESIGN_SCHEMA, VIEW_LIMITS, type ViewDesign } from "./view-design.js";
-import { TEMPLATE_VIEWS, type AnchorRule, type CompareKey, type DisplayPeriod, type MeasureId, type PanelType, type TemplateView } from "./kinds.js";
+import { GOAL_TEMPLATE_VIEWS, isGoalView, TEMPLATE_VIEWS, type AnchorRule, type CompareKey, type DisplayPeriod, type MeasureId, type PanelType, type TemplateView } from "./kinds.js";
 
 /** The format this Ziffr writes; it reads every version in `DASHBOARD_TEMPLATE_FORMATS`. */
 export const DASHBOARD_TEMPLATE_FORMAT = "ziffr.dashboard-template/1";
@@ -29,6 +29,8 @@ export type WidgetSettingsFile = {
   /** A Section: what the line beside its heading says, its own words for it, and whether it starts folded. The Metrics picked for the line are its Slots. */
   sectionLine?: "problems" | "metrics" | "words" | "none"; sectionWords?: string; sectionFolded?: boolean; varianceColumns?: ("target" | "variance" | "previous")[];
   kicker?: string; headline?: string; subline?: string; footnote?: string; source?: string; callouts?: RuleNote[]; panels?: PanelFile[];
+  /** A Then and now: the one Scale it draws, as its key. A Goals heatmap: the cadence of its columns. */
+  thenNowScale?: string; heatmapPeriod?: "day" | "week" | "month" | "quarter" | "year";
   /** A View Design, written out, or in a Pack the key of one of the Pack's View Designs. */
   design?: ViewDesign | string;
 };
@@ -88,6 +90,8 @@ export const WIDGET_DEFS: Record<string, Schema> = {
       kicker: words(L.words), headline: words(L.words), subline: words(L.words), footnote: words(L.words), source: words(L.words),
       callouts: list(note({}), L.notes, "A story's callouts, each at the period a rule picks."),
       panels: list({ $ref: "#/$defs/panel" }, L.panels, "A story's Panels."),
+      thenNowScale: { type: "string", pattern: "^[0-9a-f]{16}$", description: "A Then and now only: the Scale it draws, as its key." },
+      heatmapPeriod: { enum: ["day", "week", "month", "quarter", "year"], description: "A Goals heatmap only: the cadence of its columns." },
       design: {
         description: "For the view “design”: a View Design (ziffr.view/1) written out, or in a Pack the key of one of its View Designs.",
         oneOf: [itemKey("in a Pack: the key of one of its View Designs"), { type: "object", description: "A View Design (ziffr.view/1), checked as one." }],
@@ -124,6 +128,8 @@ export const DASHBOARD_TEMPLATE_SCHEMA: Schema = {
       type: "array", minItems: 1, maxItems: L.widgets, description: "What it shows, each on the 12-column grid.",
       items: obj({
         ...WIDGET_FIELDS,
+        view: { enum: [...TEMPLATE_VIEWS, ...GOAL_TEMPLATE_VIEWS], description: "The View it is drawn with; “design” for a View Design, “goal” and “goals-…” for Ratings. Free Layouts stay out of templates." },
+        slots: { ...list(slotNumber, L.slots), description: "The Slots that fill it, in order; only a Goals widget takes more than 4." },
         x: { type: "integer", minimum: 0, maximum: 11 },
         y: { type: "integer", minimum: 0, maximum: 400 },
         w: { type: "integer", minimum: 1, maximum: 12 },
@@ -169,6 +175,8 @@ function meaning(t: DashboardTemplateFile, at: At, designSchema: Schema = VIEW_D
   t.widgets.forEach((w, i) => {
     const here = `widgets[${i}]`;
     checkTemplateWidget(w, t.slots.length, here, at, designSchema);
+    if (!isGoalView(w.view) && w.slots.length > 4) at(`${here}.slots`, "names more than 4 Slots.");
+    if (w.view === "goal" && w.slots.length !== 1) at(`${here}.slots`, "A Goal tile shows one Rating.");
     if (w.view === "section" ? w.h !== 1 || w.x !== 0 || w.w !== 12 : w.h < 2) at(here, w.view === "section" ? "is a Section: it starts at x 0, spans w 12 and is h 1." : "is lower than 2 rows.");
     if (w.x + w.w > 12) at(here, `reaches column ${w.x + w.w}; the grid has 12.`);
     for (let j = 0; j < i; j++) {

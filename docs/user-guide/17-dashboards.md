@@ -471,7 +471,7 @@ A copy lands there, as with Add widget. Comparisons of several Metrics are drawn
 
 ## Goals widgets
 
-These show **Ratings** (check-ins on a Goal) and are under **Goals** in the panel (paid plans). Choose **all my Ratings** (worked out again each time, so only what you may see) or tick up to 24 and add **the ticked Ratings**. If a window asks for Ratings when you add an **all my Ratings** card, tick any one and press **Add**: the Widget still shows every Rating you can see. They are left out of Dashboard Templates and Starter Kits, and **all my Ratings** versions do not appear in View Links or Snapshots.
+These show **Ratings** (check-ins on a Goal) and are under **Goals** in the panel (paid plans). Choose **all my Ratings** (worked out again each time, so only what you may see) or tick up to 24 and add **the ticked Ratings**. If a window asks for Ratings when you add an **all my Ratings** card, tick any one and press **Add**: the Widget still shows every Rating you can see. Saved Dashboard Templates leave them out; a [Starter Kit](23-starter-kits.md#goals-in-a-starter-kit) takes them along when you picked the Goals on them. **All my Ratings** versions are not in Starter Kits, View Links or Snapshots.
 
 ### A Goal tile
 

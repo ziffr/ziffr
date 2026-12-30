@@ -153,6 +153,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `pickPackMetrics` (pack-pick.ts): Packs
 - `makeMetrics` (pack-setup.ts): Packs
 - `packSetupOptions` (pack-setup.ts): Packs
+- `installedForSetup` (pack-setup-install.ts): Packs
 - `planPackSetup` (pack-setup-plan.ts): Packs
 - `buildSetup` (pack-setup-build.ts): Packs
 - `startSetupRecord` (pack-setup-record.ts): Packs

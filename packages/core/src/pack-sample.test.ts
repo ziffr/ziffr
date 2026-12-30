@@ -52,3 +52,17 @@ describe("a Pack's Preview", () => {
     expect(JSON.stringify(packSample(pack.id, pack.entries).data)).toBe(JSON.stringify(sample.data));
   });
 });
+
+describe("a Goal in a Preview", () => {
+  it("is drawn as a Rating, its check-ins numbered Steps of its Scale", () => {
+    const scale = [{ label: "Off track", value: 1 }, { label: "At risk", value: 2 }, { label: "On track", value: 3 }];
+    const entry = { key: "ship", name: "Ship", period: "week", aggregation: "last", unit: "", unit_position: "after", format: "number", decimals: 0, polarity: "higher_is_better", target_min: null, target_max: null, formula: null, total: null, repeat: null, kind: "rating", scale } as unknown as PackSampleEntry;
+    const { data } = packSample("test/goals", [entry]);
+    const [m] = data.metrics;
+    expect([m!.kind, m!.scale]).toEqual(["rating", scale]);
+    const values = data.series[m!.slug]!.map((p) => p.value);
+    expect(values.length).toBeGreaterThan(3);
+    expect(values.every((v) => scale.some((s) => s.value === v))).toBe(true);
+    expect((data.targets as unknown as Record<string, unknown[]>)[m!.slug]?.length ?? 0).toBe(0);
+  });
+});

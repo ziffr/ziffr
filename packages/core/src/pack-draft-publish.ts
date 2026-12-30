@@ -12,7 +12,7 @@ import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { marketplaceHandOverAddress, marketplaceHandOverStatus, MarketplaceUnavailable } from "./marketplace";
-import { FLOWS_SINCE, MADE_FOR_SINCE, NEXT_SINCE, PACK_FORMAT_9 } from "@ziffr/pack";
+import { FLOWS_SINCE, MADE_FOR_SINCE, NEXT_SINCE, PACK_FORMAT_9, PACK_FORMAT_10, RATINGS_SINCE } from "@ziffr/pack";
 import { flowRef, type CarriedFlow } from "@ziffr/pack/carried-flows";
 import { ANY_SINCE, classificationProblem } from "@ziffr/pack/audience";
 import { PLAIN } from "@ziffr/pack/file-text";
@@ -59,7 +59,7 @@ export function nextPackVersion(published: PackPublished | undefined, parts: str
 
 /** The first release that reads each format, and the first that reads a Pack's audience and logo (its Pack Tags came
  * later still: TAGS_SINCE, what it is made for: MADE_FOR_SINCE, and a ziffr.theme/3 Theme: THEME_3_SINCE). */
-const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"], [PACK_FORMAT_4, WIDGETS_SINCE], [PACK_FORMAT_5, NEXT_SINCE], [PACK_FORMAT_6, LOOKS_SINCE], [PACK_FORMAT_7, TOTAL_LISTS_SINCE], [PACK_FORMAT_8, SOLUTIONS_SINCE]] as const;
+const FORMATS = [[PACK_FORMAT, "0.12"], [PACK_FORMAT_2, "0.20"], [PACK_FORMAT_3, "0.21"], [PACK_FORMAT_4, WIDGETS_SINCE], [PACK_FORMAT_5, NEXT_SINCE], [PACK_FORMAT_6, LOOKS_SINCE], [PACK_FORMAT_7, TOTAL_LISTS_SINCE], [PACK_FORMAT_8, SOLUTIONS_SINCE], [PACK_FORMAT_10, RATINGS_SINCE]] as const;
 const AUDIENCE_AND_LOGO = "0.16";
 
 /** The What's New the publisher typed, on one line; empty is none. It comes from a browser: held to plain text. */
@@ -87,7 +87,7 @@ export function preparedPackFile(draft: Doc, published?: PackPublished, whatsNew
   else delete doc.flows;
   const id = published?.id ?? `${UNCHOSEN_HANDLE}/${slugOf(doc.name)}`;
   const version = nextPackVersion(published, partsOf(doc));
-  for (const [format, since] of flows.length ? [[PACK_FORMAT_9, FLOWS_SINCE] as const] : FORMATS) {
+  for (const [format, since] of flows.length ? [[PACK_FORMAT_9, FLOWS_SINCE] as const, [PACK_FORMAT_10, RATINGS_SINCE] as const] : FORMATS) {
     let least = format === PACK_FORMAT && (doc.audience !== undefined || doc.logo !== undefined) ? AUDIENCE_AND_LOGO : since;
     if (doc.audience?.any && versionBelow(least, ANY_SINCE)) least = ANY_SINCE;
     if (doc.tags !== undefined && versionBelow(least, TAGS_SINCE)) least = TAGS_SINCE;
