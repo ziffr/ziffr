@@ -2,6 +2,8 @@
 // Your Webhooks (GLOSSARY: Personal Webhook; spec 0037): each of the person's own Webhooks with its masked address,
 // the events and Metrics it hears, a test button, its log, a new secret, switch off and delete, and a form to add one.
 // A secret is shown once, here, and never read back. What a Webhook hears is what this person may see when it is sent.
+import { formatNumber } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
@@ -30,10 +32,11 @@ const EVENTS: { id: string; label: string }[] = [
   { id: "alert.fired", label: "One of your Alerts fires (choose this Webhook on the Alert)" },
 ];
 const VALUE_EVENTS = ["value.recorded", "value.unusual"];
-type Pick = { id: number; name: string };
+/** A Metric as the picker names it. */
+export type Pick = { id: number; name: string };
 
 /** The person's own Webhooks and a form to add one. */
-export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webhooks: PersonalWebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; metrics: Pick[]; names: Pick[]; limits: { most: number; workspaceMost: number; perDay: number; metrics: number; days: number; trial: boolean } }) {
+export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webhooks: PersonalWebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; metrics: Pick[]; names: Pick[]; limits: { most: number; workspaceMost: number; perDay: number; metrics: number; days: number; trial: boolean; numberStyle: NumberStyle } }) {
   const [pending, start] = useTransition();
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const run: Run = (f, ok) => start(async () => { try { await f(); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
@@ -41,7 +44,7 @@ export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webho
     <>
       <SettingsSection
         title="Your Webhooks"
-        description={<>A Webhook is an address outside Ziffr, such as an n8n flow of yours, that gets a signed message when something happens. Yours hears only what you may see in this Workspace, at the moment it is sent, and acts as you: ticking a task off in your own list marks it done here as you. You can have {limits.most} here, up to {limits.perDay.toLocaleString()} messages a day; the log keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}</>}
+        description={<>A Webhook is an address outside Ziffr, such as an n8n flow of yours, that gets a signed message when something happens. Yours hears only what you may see in this Workspace, at the moment it is sent, and acts as you: ticking a task off in your own list marks it done here as you. You can have {limits.most} here, up to {formatNumber(limits.perDay, 0, limits.numberStyle)} messages a day; the log keeps {limits.days} days.{limits.trial && " In a trial the address has to be public: one inside a private network is refused."}</>}
       >
         <Alert role="note" className="text-sm">
           Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. You answer for where your data goes; an Owner or Admin can see that you have a Webhook, where it points (the address masked) and when it sent, never what it sent, and can remove it.
@@ -59,7 +62,7 @@ export function YourWebhooks({ webhooks, logs, metrics, names, limits }: { webho
           </ul>
         )}
       </SettingsSection>
-      {webhooks.length < limits.most && <AddForm metrics={metrics} max={limits.metrics} pending={pending} run={run} onSecret={setSecret} />}
+      {webhooks.length < limits.most && <PersonalAddForm metrics={metrics} max={limits.metrics} pending={pending} run={run} onSecret={setSecret} />}
     </>
   );
 }
@@ -83,15 +86,17 @@ function Metrics({ metrics, chosen, onChange, max, hidden = 0 }: { metrics: Pick
   );
 }
 
-function AddForm({ metrics, max, pending, run, onSecret }: { metrics: Pick[]; max: number; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
+/** The form for a Personal Webhook; on the Workspace's Webhooks page `whom` is the choice it was picked with. */
+export function PersonalAddForm({ whom, metrics, max, pending, run, onSecret }: { whom?: React.ReactNode; metrics: Pick[]; max: number; pending: boolean; run: Run; onSecret: (s: { name: string; value: string }) => void }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [events, setEvents] = useState<string[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createPersonalWebhook({ name, url, events, metricIds: events.some((x) => VALUE_EVENTS.includes(x)) ? picked : [] })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); setEvents([]); setPicked([]); }, "Webhook added"); }}>
-      <SettingsSection title="Add a Webhook" footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
-        <Field><FieldLabel htmlFor="new-webhook-name">New Webhook</FieldLabel><Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My task list" maxLength={80} /></Field>
+      <SettingsSection title={whom ? "New Webhook" : "Add a Webhook"} footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
+        {whom}
+        <Field><FieldLabel htmlFor="new-webhook-name">{whom ? "Name" : "New Webhook"}</FieldLabel><Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My task list" maxLength={80} /></Field>
         <Field><FieldLabel htmlFor="new-webhook-url">Address (https)</FieldLabel><Input id="new-webhook-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://n8n.example.com/webhook/…" maxLength={2000} autoComplete="off" /></Field>
         <Events chosen={events} onChange={setEvents} list={EVENTS} />
         {events.some((x) => VALUE_EVENTS.includes(x)) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} />}

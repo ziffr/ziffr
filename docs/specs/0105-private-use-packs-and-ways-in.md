@@ -6,7 +6,7 @@
 
 Every Pack in Ziffr is for a team or a business. The product works as well for one person, and the website has a "For yourself" tab (ziffr-website #35, #36) with nothing behind it. Someone who wants to follow their mood, their sleep, a wedding budget or their solar panels finds no Pack to start from and no explanation of how their own phone or home system can send numbers.
 
-Two draft Packs were written (PR #2499, drafts of private-use kits): **Daily check-in** and **Project budget: wedding**. The drafts and the other two kits in that folder were removed from the repository on 2026-12-30 at the owner's request, so the file checks and the move described below no longer apply to anything in the tree. This spec says who these are for, what the first release holds, which ways in are enough today, what is missing, and what must be true before anything is published.
+Two draft Packs were written (PR #2499; the draft files were removed from the repository on 2026-12-30 and are in the Git history): **Daily check-in** and **Project budget: wedding**. This spec says who these are for, what the first release holds, which ways in are enough today, what is missing, and what must be true before anything is published.
 
 ## Who it is for
 
@@ -116,7 +116,6 @@ Prerequisites, in order: (1) the notice line is live on ziffr.net; (2) the owner
 
 ## Testing
 
-- The Pack check passes for each file; a test in `packages/pack` (or the existing Pack tests) reads `packs/marketplace-drafts/*.pack.json` once the folder is on `main`, so a draft cannot rot.
 - A database test sets up each Pack on a Free plan Workspace and counts the Metrics (8 and 10), and refuses a second Pack that would pass 10, as spec 0072 requires.
 - A Quick add test for "mood 4, energy 3, sleep 7" against the Daily check-in Metrics, and for "flowers 450" against the wedding Metrics (rule "add up", yearly period, Total spent follows).
 - The Home Assistant and Shortcut guides each hold a `curl` block that the guide tests already run against a test Installation (`skip="..."` where it needs a device), and are **tried by the owner on a real device** before they merge, with the pull request saying so.

@@ -11,6 +11,7 @@ import { PanelBadge, PanelDay, USER_STATUS } from "../../panel-list";
 import { PanelShell } from "../../panel-nav";
 import { AuditLines } from "../../audit-lines";
 import { PersonDanger } from "./danger";
+import { NameAdmin } from "./name-admin";
 
 export default async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -44,6 +45,21 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           ) : <p className="text-muted-foreground">They own no Workspace.</p>}
           <p className="mt-2 text-muted-foreground fig">All Roles: {u.roles.owner} Owner, {u.roles.admin} Admin, {u.roles.member} Member, {u.roles.guest} Guest. Only Workspaces they own are named.</p>
         </section>
+        {u.organisations.length > 0 && (
+          <section aria-labelledby="organisations" className="rounded-[var(--radius-card)] border border-border p-4">
+            <h2 id="organisations" className="mb-2 font-medium">Organisations they administer</h2>
+            <ul className="divide-y divide-border">
+              {u.organisations.map((o) => (
+                <li key={o.organisationId} className="py-1.5">
+                  <span className="break-words">{o.name}</span>
+                  <span className="block text-muted-foreground fig">{o.workspaces} {o.workspaces === 1 ? "Workspace" : "Workspaces"}, {o.admins === 1 ? "they are its only Organisation Admin" : `${o.admins} Organisation Admins`}{o.needsAdmin && o.admins > 1 ? "; no other Admin can act" : ""}</span>
+                  {o.needsAdmin && !o.canNameSuccessor && <span className="block text-muted-foreground">They can name another Organisation Admin themselves. If they cannot sign in, block them first.</span>}
+                  {o.canNameSuccessor && <NameAdmin userId={id} organisation={{ organisationId: o.organisationId, name: o.name }} />}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         <section aria-labelledby="made" className="rounded-[var(--radius-card)] border border-border p-4">
           <h2 id="made" className="mb-1 font-medium">Things they made</h2>
           <p className="mb-2 text-muted-foreground">Counts only, those still in use.</p>

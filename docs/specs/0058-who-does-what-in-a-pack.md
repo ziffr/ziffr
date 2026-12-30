@@ -1,6 +1,8 @@
 # 0058 Who does what in a Pack: named Positions such as "Sales lead", filled at Set up
 
-**Status:** draft. **Tracking issue:** #1164 (label `tracking`); tickets #1177 to #1191 and, for team totals, #1225 to #1227 are its sub-issues, labelled `spec:0058`. The owner approved the direction and, on 2026-11-26, the decisions at the end. Builds on spec 0030 (Packs) and spec 0045 (Checklist Items and Send Snapshot); the community Marketplace that shares such Packs is spec 0059.
+**Status:** parked (owner, 2026-12-30): its open tickets are closed as not planned; what is already on `main` stays.
+
+Before it was parked: draft. **Tracking issue:** #1164 (label `tracking`); tickets #1177 to #1191 and, for team totals, #1225 to #1227 are its sub-issues, labelled `spec:0058`. The owner approved the direction and, on 2026-11-26, the decisions at the end. Builds on spec 0030 (Packs) and spec 0045 (Checklist Items and Send Snapshot); the community Marketplace that shares such Packs is spec 0059.
 
 ## Problem Statement
 

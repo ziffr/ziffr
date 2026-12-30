@@ -9,6 +9,7 @@ import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { NameMySuccessor } from "@/components/name-my-successor";
 import { confirmAccountDeletion, requestAccountDeletion } from "@/app/settings-actions";
 import type { AccountDeletionPlan } from "@ziffr/core/account-deletion";
 
@@ -47,6 +48,7 @@ export function DeleteAccountForm({ plan, waiting }: { plan: AccountDeletionPlan
           <p className="text-sm text-muted-foreground">Erased: your name, address, phone number, chat handles, sign-in, keys and connections. Stays: the values, comments and approvals you gave, shown as &ldquo;Deleted person&rdquo;; the audit log keeps your name for 730 days; text that copied your name, such as snapshots and messages already sent.</p>
           {plan.path && <p className="text-sm text-muted-foreground">{plan.path === "later" ? `Because a Workspace is shared, it happens ${plan.waitDays} days after you confirm. Until then everything works and you can keep your account.` : "Nothing of yours is shared, so it happens as soon as you confirm."}</p>}
           {plan.blocked && <p role="alert" className="text-sm text-destructive">{plan.blocked}</p>}
+          {plan.onlyAdminOf.map((o) => <NameMySuccessor key={o.organisationId} organisation={o} />)}
           {!plan.blocked && !open && <div><Button type="button" variant="destructive" className="min-h-11" onClick={() => setOpen(true)}>Delete my account</Button></div>}
           {!plan.blocked && open && (!sent ? (
             <div><Button type="button" variant="destructive" className="min-h-11" disabled={pending} onClick={ask}>Email me a code</Button></div>

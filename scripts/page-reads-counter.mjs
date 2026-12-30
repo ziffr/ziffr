@@ -15,14 +15,20 @@ function counted(address) {
   return url.pathname + (kept.length ? `?${kept.join("&")}` : "");
 }
 
+/** Whether this is the process reading the stored Installation Settings again, all of them at once, because its copy is a
+ * few seconds old (packages/core/src/settings-in-effect.ts). Whichever request comes first then pays for it, so it says
+ * something about the clock, not the page, and counting it put a page at its limit over it now and then. A page's own
+ * question about one setting (`name=eq.…`) is counted. */
+const settingsRefresh = (url) => url.pathname.endsWith("/installation_settings") && (url.searchParams.get("name") ?? "").startsWith("in.");
+
 const file = process.env.ZIFFR_PAGE_READS_FILE;
 if (file) {
   const request = new AsyncLocalStorage();
   const realFetch = globalThis.fetch;
   globalThis.fetch = function countedFetch(input, init) {
     const reads = request.getStore();
-    if (reads) {
-      const url = new URL(typeof input === "string" ? input : (input?.url ?? String(input)));
+    const url = reads && new URL(typeof input === "string" ? input : (input?.url ?? String(input)));
+    if (reads && !settingsRefresh(url)) {
       const what = `${url.pathname.replace("/rest/v1/", "")} by ${[...url.searchParams.keys()].filter((k) => k !== "select" && k !== "order").join(", ") || "nothing"}`;
       reads.set(what, (reads.get(what) ?? 0) + 1);
     }

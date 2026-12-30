@@ -31,6 +31,7 @@ export default async function ProfilePage() {
   const fn = demo || actor.role === "guest" ? undefined : await myBusinessFunction(actor);
   // Deleting your account (spec 0071): not in the demo, whose people are made up.
   const [plan, waiting] = demo ? [null, null] : await Promise.all([planAccountDeletion(actor), myAccountDeletion(actor)]);
+  // Only where the plan says so: nobody else is shown the people of an Organisation here.
   // Your own data as one file: not in the demo.
   // Your own Spreadsheet Links (spec 0092): none in the demo or where an Owner switched them off, which ended them all.
   const spreadsheets = !demo && (await spreadsheetLinksOn(actor)) ? await mySpreadsheetLinks(actor) : null;
