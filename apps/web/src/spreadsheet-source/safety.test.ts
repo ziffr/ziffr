@@ -244,6 +244,55 @@ describe("files that say it in a way only the parser understands", () => {
     expect(await refusal(xlsxOf(x1, "", "", parts))).toBe("too_many_tabs");
   });
 
+  const rels = (inner: string) => ({ "xl/_rels/workbook.xml.rels": `<Relationships xmlns="${pkg}">${inner}</Relationships>` });
+
+  it.each([
+    ["a sheet with an empty id", sheets([""], { rId1: "worksheets/sheet1.xml" })],
+    ["a sheet with no relationship", sheets(["rId1", "rId9"], { rId1: "worksheets/sheet1.xml" })],
+    ["a relationship without an id", rels(`<Relationship Id="rId1" Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/><Relationship Type="${rel}/worksheet" Target="worksheets/sheet1.xml"/>`)],
+  ])("refuses an .xlsx with %s", async (_, parts) => {
+    expect(await refusal(xlsxOf(x1, "", "", parts))).toBe("unreadable");
+  });
+
+  const long = "A1+".repeat(4000);
+  it.each([
+    ["behind the formula's tag", `<f si="0"><x t="shared"/>${long}</f>`],
+    ["behind a self-closing formula", `<f/><x t="shared"/>${long}</f>`],
+  ])("refuses an .xlsx whose formula says it is shared %s", async (_, formula) => {
+    expect(await refusal(xlsxOf(`<row r="1"><c r="A1">${formula}<v>1</v></c></row>`))).toBe("unpacked_too_large");
+  });
+
+  const rowsOf = (cell: string, n: number) => Array.from({ length: n }, (_, r) => `<row r="${r + 1}">${cell}</row>`).join("");
+
+  it("counts the array formulas that only the text of a formula names", async () => {
+    expect(await refusal(xlsxOf(rowsOf(`<c><f><x t="array"/>1</f></c>`, 20_000)))).toBe("unpacked_too_large");
+  });
+
+  const shared = (formula: string, users: number) =>
+    `<row r="1"><c r="A1"><f t="shared" ref="A1:A${users + 1}" si="0">${formula}</f><v>1</v></c></row>` +
+    Array.from({ length: users }, (_, r) => `<row r="${r + 2}"><c r="A${r + 2}"><f t="shared" si="0"/><v>1</v></c></row>`).join("");
+
+  it("refuses an .xlsx whose shared formulas are too much work together", async () => {
+    expect(await refusal(xlsxOf(shared("A1+".repeat(2700), 30_000)))).toBe("unpacked_too_large");
+  }, 30_000);
+
+  it("reads an .xlsx with many short formulas, shared and written out", async () => {
+    const plain = Array.from({ length: 100_000 }, (_, r) => `<row r="${r + 1}"><c r="B${r + 1}"><f>A1*2</f><v>2</v></c></row>`).join("");
+    expect(await refusal(xlsxOf(shared("SUM(B1:C1)*1.19", 90_000)))).toBe(null);
+    expect(await refusal(xlsxOf(plain))).toBe(null);
+  }, 60_000);
+
+  it("counts rows that have no cell tag as cells", async () => {
+    expect(await refusal(xlsxOf(`<row r="1">x<v>1</v></row>`.repeat(200)), { cells: 100 })).toBe("unpacked_too_large");
+  });
+
+  it.each([
+    ["a DOCTYPE split by a comment", `<!DOC<!---->TYPE x>${row("", cell(""))}`],
+    ["a cell tag split by a comment", row("", `<table:table-<!---->cell table:number-columns-repeated="1000000000"></table:table-<!---->cell>`)],
+  ])("refuses an .ods with %s", async (_, rows) => {
+    expect(await refusal(odsOf(rows))).toBe("unpacked_too_large");
+  }, 10_000);
+
   it("counts the cells that comments make", async () => {
     const parts = {
       "xl/worksheets/_rels/sheet1.xml.rels": `<Relationships xmlns="${pkg}"><Relationship Id="c" Type="${rel}/comments" Target="../comments1.xml"/></Relationships>`,
@@ -280,6 +329,7 @@ describe("files that say it in a way only the parser understands", () => {
 describe("records of an .xls that are expensive for the parser", () => {
   it.each([
     ["a shared formula longer than a record", [[0x04bc, Array(8000).fill(0)], [0x003c, Array(8000).fill(0)]] as BiffRecord[]],
+    ["shared formulas that are too much work together", [[0x04bc, Array(8000).fill(0)], ...Array.from({ length: 30_000 }, (): BiffRecord => [0x0006, Array(22).fill(0)])] as BiffRecord[]],
     ["more merged areas than any table has", Array.from({ length: 200 }, (): BiffRecord => [0x00e5, Array(8210).fill(0)])],
   ])("refuses %s", (_, records) => {
     const opened = openBook({ name: "x.xls", bytes: xlsOf({ "/Workbook": biffStream(records) }) });

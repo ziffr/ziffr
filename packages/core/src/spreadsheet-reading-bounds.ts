@@ -11,6 +11,8 @@ const STRUCTURE = /(^|\/)(styles|workbook)\.xml$|\.rels$|^\[content_types\]\.xml
 const ARRAY_WORK = 200_000_000;
 // Excel's own limit of a formula; a longer shared one would be copied into every cell that shares it.
 const FORMULA_CHARS = 8192;
+// Each cell of a shared formula is written out anew: the longest of them times those cells. Real files stay far below.
+const FORMULA_WORK = 200_000_000;
 // The longest record of an .xls; a shared formula joined out of several would be copied into every cell that shares it.
 const RECORD_BYTES = 8224;
 // Merged areas of one .xls, which the parser gathers one record at a time.
@@ -18,7 +20,7 @@ const MERGE_RECORDS = 5_000;
 const MERGED_AREAS = 200_000;
 
 /** `notes` are comments: each makes a cell on every tab that points to its part. */
-type Count = { cells: number; arrays: number; notes: number };
+type Count = { cells: number; arrays: number; notes: number; shared: number; longest: number };
 
 /** Why the unpacked parts of an .xlsx or .ods are refused, or null. Removes the parts the parser must not see. */
 export function zipExcess(entries: Map<string, Uint8Array>, max: WorkbookLimits): ReadRefusal | null {
@@ -32,7 +34,7 @@ export function zipExcess(entries: Map<string, Uint8Array>, max: WorkbookLimits)
   const book = tabsOf(texts, max);
   if (typeof book === "string") return book;
 
-  const count: Count = { cells: 0, arrays: 0, notes: 0 };
+  const count: Count = { cells: 0, arrays: 0, notes: 0, shared: 0, longest: 0 };
   for (const [name, text] of texts) {
     // Only chart sheets are made into cells, from the numbers a chart keeps; Ziffr reads no charts.
     if (text.includes("<c:numCache>")) {
@@ -40,10 +42,11 @@ export function zipExcess(entries: Map<string, Uint8Array>, max: WorkbookLimits)
       continue;
     }
     if (!xlsxPart(text, count, max)) return "unpacked_too_large";
-    const utf8 = partText(entries.get(name));
-    if (/table-cell|数据/.test(utf8) && !odsPart(utf8, count, max)) return "unpacked_too_large";
+    // As the parser reads an .ods: without its comments, and only then looked at.
+    const plain = withoutComments(partText(entries.get(name)));
+    if (/table-cell|数据/.test(plain) && !odsPart(plain, count, max)) return "unpacked_too_large";
     const cells = count.cells + count.notes * book;
-    if (cells > max.cells || count.arrays * cells > ARRAY_WORK) return "unpacked_too_large";
+    if (cells > max.cells || count.arrays * cells > ARRAY_WORK || count.longest * count.shared > FORMULA_WORK) return "unpacked_too_large";
   }
   return null;
 }
@@ -63,8 +66,8 @@ const entryName = (name: string) => name.replace(/\\/g, "/").replace(/^Root Entr
  * points to it, so no two tabs may share one, and there may be no more of them than tabs are allowed.
  */
 function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadRefusal {
-  const books: string[][] = [];
-  for (const text of texts.values()) {
+  const books: { name: string; ids: string[] }[] = [];
+  for (const [name, text] of texts) {
     if (!/<(?:\w*:)?sheet[ \r\n]/.test(text)) continue;
     if (text.length > STRUCTURE_BYTES) return "unpacked_too_large";
     const ids: string[] = [];
@@ -73,14 +76,17 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       if (!/^<(?:\w+:)?sheet[ \r\n]/.test(tag)) continue;
       if (++tabs > max.tabs) return "too_many_tabs";
       const attributes = parserAttributes(tag);
-      const id = attributes.id ?? attributes.strRelID;
-      if (id !== undefined) ids.push(id);
+      // Without one the parser guesses the tab's part.
+      const id = attributes.id || attributes.strRelID;
+      if (!id) return "unreadable";
+      ids.push(id);
     }
     if (new Set(ids).size !== ids.length) return "unreadable";
-    books.push(ids);
+    books.push({ name, ids });
   }
 
   const names = new Set([...texts.keys()].map(entryName));
+  const related = new Map<string, Set<string>>();
   for (const [name, text] of texts) {
     if (!name.toLowerCase().endsWith(".rels")) continue;
     const targets = new Map<string, string>();
@@ -91,10 +97,12 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       const kind = COMMENT_TYPES.indexOf(attributes.Type ?? "");
       // The parser reads every one of them for its tab; a tab has one of each.
       if (kind >= 0 && ++comments[kind]! > 1) return "unreadable";
-      if (attributes.Id !== undefined && attributes.Target !== undefined) targets.set(attributes.Id, attributes.Target);
+      if (!attributes.Id) return "unreadable";
+      if (attributes.Target !== undefined) targets.set(attributes.Id, attributes.Target);
     }
+    related.set(entryName(name), new Set(targets.keys()));
     const directory = name.replace(/_rels\/[\S\s]*$/, "");
-    for (const ids of books) {
+    for (const { ids } of books) {
       if (!ids.every((id) => targets.has(id))) continue;
       const parts = new Set<string>();
       for (const id of ids) {
@@ -108,7 +116,13 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       }
     }
   }
-  return Math.max(1, ...books.map((ids) => ids.length));
+  // The workbook's own relationships, found as the parser finds them, must name every tab; else it guesses the parts.
+  for (const { name, ids } of books) {
+    const own = entryName(name).replace(/[^/]*$/, (base) => `_rels/${base}.rels`);
+    const found = related.get(own) ?? related.get("xl/_rels/workbook.xml.rels");
+    if (!ids.every((id) => found?.has(id))) return "unreadable";
+  }
+  return Math.max(1, ...books.map(({ ids }) => ids.length));
 }
 
 /** The number of cells of an area like "A1:C9"; null when it is not one. */
@@ -153,18 +167,45 @@ function xlsxPart(text: string, count: Count, max: WorkbookLimits): boolean {
   const shape = /<(?:[\w.-]+:)?shape\b/g;
   while (shape.test(text)) if (++count.notes > max.cells) return false;
 
-  // Where each formula ends, walked forward once.
-  const ends = Array.from(text.matchAll(/<\/(?:[\w.-]+:)?f>/g), (end) => end.index);
+  // Rows are split at their closing tag, and what has no cell tag between them is read as a cell too.
+  const rowEnd = /<\/(?:\w+:)?row>/g;
+  while (rowEnd.test(text)) if (++count.cells > max.cells) return false;
+  return formulas(text, count);
+}
+
+const places = (text: string, pattern: RegExp) => Array.from(text.matchAll(pattern), (found) => found.index);
+
+/** Walks `sorted` forward: the first place at or after `from`, which must never go back. */
+function walk(sorted: number[]) {
   let next = 0;
+  return (from: number) => {
+    while (next < sorted.length && sorted[next]! < from) next++;
+    return sorted[next];
+  };
+}
+
+/** Counts array and shared formulas; false when a shared one is longer than a formula may be. */
+function formulas(text: string, count: Count): boolean {
+  // Each walked forward once. A formula ends inside the cell or row it starts in, split as the parser splits them.
+  const ends = walk(places(text, /<\/(?:\w+:)?f>/g));
+  const cellEnds = walk(places(text, /<(?:\w+:)?c[ />]|<\/(?:\w+:)?row>/g));
+  const saysArray = walk(places(text, /t="array"/g));
+  const saysShared = walk(places(text, /t="shared"/g));
   for (const match of text.matchAll(/<(?:[\w.-]+:)?f\b[^<>]*>/g)) {
     const tag = match[0];
     const type = parserAttributes(tag).t;
-    if (type === "array") count.arrays++;
-    if (type === "shared" && !tag.endsWith("/>")) {
-      const from = match.index + tag.length;
-      while (next < ends.length && ends[next]! < from) next++;
-      if ((ends[next] ?? text.length) - from > FORMULA_CHARS) return false;
-    }
+    const from = match.index + tag.length;
+    const end = ends(from);
+    const close = end !== undefined && end < (cellEnds(from) ?? Infinity) ? end : undefined;
+    // The parser also looks for these words in everything from the tag to the closing one.
+    const said = (at: number | undefined) => at !== undefined && at < (close ?? from);
+    if (type === "array" || said(saysArray(match.index))) count.arrays++;
+    const shared = type === "shared" || said(saysShared(match.index));
+    // A formula closed in its own tag takes the shared one of its group, whatever it calls itself.
+    if (shared || tag.endsWith("/>")) count.shared++;
+    if (!shared || close === undefined) continue;
+    if (close - from > FORMULA_CHARS) return false;
+    count.longest = Math.max(count.longest, close - from);
   }
   return true;
 }
@@ -175,12 +216,13 @@ const repeat = (text: string | undefined) => Math.max(1, Number(text) || 0, pars
 // The pattern the parser splits the content of an .ods into tags with.
 const ODS_TAG = /<(\/?)(?:[^\s?><!/:"]*:|)([^\s?<>:/"]+)(?:\s+[^<>=?"'\s]+="[^"]*?")*\s*\/?>/g;
 
+/** `xml` is a part without its comments. */
 function odsPart(xml: string, count: Count, max: WorkbookLimits): boolean {
   if (xml.includes("<!DOCTYPE")) return false;
   let rows = 1;
   // Of the cell tag last read: the parser writes that many again at every closing tag of a cell.
   let columns = 1;
-  for (const match of withoutComments(xml).matchAll(ODS_TAG)) {
+  for (const match of xml.matchAll(ODS_TAG)) {
     const [tag, slash, full] = match;
     // The parser drops everything after "_" in a tag name.
     const name = full!.replace(/_[\s\S]*$/, "");
@@ -222,6 +264,8 @@ export function xlsExcess(stream: Uint8Array, max: WorkbookLimits): boolean {
   const view = new DataView(stream.buffer, stream.byteOffset, stream.byteLength);
   let cells = 0;
   let arrays = 0;
+  let formulaCells = 0;
+  let longest = 0;
   let merges = 0;
   let merged = 0;
   for (let at = 0; at + 4 <= stream.length; ) {
@@ -256,8 +300,11 @@ export function xlsExcess(stream: Uint8Array, max: WorkbookLimits): boolean {
     } else if (type === 0x0221 || type === 0x0021 || type === 0x04bc) {
       if (length > RECORD_BYTES) return true;
       if (type !== 0x04bc) arrays++;
+      else longest = Math.max(longest, length);
     }
+    if (type === 0x0006 || type === 0x0206 || type === 0x0406) formulaCells++;
     if (cells > max.cells || merges > MERGE_RECORDS || merged > MERGED_AREAS) return true;
   }
-  return arrays * cells > ARRAY_WORK;
+  // Any formula record may take a shared formula.
+  return arrays * cells > ARRAY_WORK || longest * formulaCells > FORMULA_WORK;
 }
