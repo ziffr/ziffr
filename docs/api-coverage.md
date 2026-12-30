@@ -309,8 +309,6 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `deckAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `workflowAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
 - `dashboardAsTemplate` (templates.ts): builds a template in memory for saving one, or for a Pack Draft (spec 0073); stores nothing and is not a read of its own
-- `renameTemplate` (templates.ts): saving and managing templates and slide layouts
-- `deleteTemplate` (templates.ts): saving and managing templates and slide layouts
 - `nameVersion` (version-history.ts): a page's version history
 - `saveNamedVersion` (version-history.ts): a page's version history
 - `restoreVersion` (version-history.ts): a page's version history

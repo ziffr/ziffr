@@ -1,13 +1,16 @@
 // Themes and View Designs for programs (spec 0142; GLOSSARY: Theme, View Design, Access Key): a key reads them with
 // dashboards:read and writes them with workspace:write, as its creator and through the functions the screens use, so only
 // an Owner or Admin changes them. One is matched by its name and changed in place, never copied. A Theme travels as its
-// Theme file, which holds no picture: a changed Theme keeps its logo and background image. An assistant, or any key that
-// is not a program's, is kept from the Theme's footer (the one free text of a Theme that goes into mail, public forms and
-// decks) and may only add View Designs: they have no Versions, so a changed one could not be got back.
+// Theme file, which holds no picture: a changed Theme keeps its logo and background image, which are read and written
+// beside the file. An assistant, or any key that is not a program's, is kept from the Theme's footer and pictures (what a
+// Theme puts into mail, public forms and decks besides colours and fonts) and may only add View Designs: they have no Versions, so a changed one could not be got back.
 import { assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor } from "./actor";
 import { auditedAsActor, audit } from "./audit-log";
 import { db } from "./db";
 import { checkThemeFile, plain, themeFromFile, themeToFile, type ThemeFile } from "./theme-file";
+import { cleanLogo } from "./theme-look";
+import { cleanSlides } from "./theme-tokens";
+import { logoRatio } from "@ziffr/pack/logo";
 import { addViewDesign, changeViewDesign, listViewDesigns } from "./view-designs";
 import { importTheme, saveTheme } from "./workspace-themes";
 import { withVersionNote } from "./versions";
@@ -90,6 +93,54 @@ export async function saveThemeWithKey(actor: KeyActor, file: unknown, call: App
     await saveTheme(creator, Number(stored.id), next.name, next.tokens, { ...next.slides, footer, logo: was.logo ?? null, logo_ratio: was.logo_ratio ?? next.slides.logo_ratio, background_image: was.background_image ?? null });
     await audit(creator, { kind: "theme.changed", object: { type: "theme", id: Number(stored.id), name: next.name } });
     return { id: Number(stored.id), created: false };
+  }));
+}
+
+/** A Theme's logo and background picture as data URLs; null where it has none. */
+export type ApiThemePictures = { id: number; logo: string | null; background: string | null };
+
+const picturesOf = (t: StoredTheme): ApiThemePictures => {
+  // Only what the screens would draw leaves: a stored value that is no sound picture reads as none.
+  const slides = cleanSlides((t.slides ?? {}) as ThemeSlides);
+  return { id: Number(t.id), logo: slides.logo, background: slides.background_image };
+};
+
+const themeById = async (ws: string, id: number) => (await themes(ws)).find((t) => Number(t.id) === id) ?? null;
+
+/** One Theme's pictures (scope dashboards:read); null when the Workspace has no such Theme. */
+export async function getThemePicturesWithKey(actor: KeyActor, id: number): Promise<ApiThemePictures | null> {
+  const stored = await themeById(reader(actor).workspaceId, id);
+  return stored && picturesOf(stored);
+}
+
+/** Sets, replaces or (with null) removes a Theme's logo and background picture (scope workspace:write; Owners and
+ * Admins, a program's key only). What is left out stays; a picture the screens would not take is refused, not dropped. */
+export async function saveThemePicturesWithKey(actor: KeyActor, id: number, pictures: { logo?: unknown; background?: unknown }, call: AppearanceCall = {}): Promise<ApiThemePictures> {
+  assertScope(actor, "workspace:write");
+  const creator = creatorOf(actor);
+  if (creator.role !== "owner" && creator.role !== "admin") throw new Forbidden("Only Owners and Admins change Themes.");
+  if (await isAssistants(actor, call)) throw new Refused("An assistant does not set or change a Theme's pictures: they go into mail, public forms and decks. Change them in Ziffr.");
+  const stored = await themeById(creator.workspaceId, id);
+  if (!stored) throw new Forbidden();
+  const was = (stored.slides ?? {}) as ThemeSlides;
+  const next = { ...was };
+  const { logo, background } = pictures;
+  if (logo === undefined && background === undefined) throw new Refused("Send a logo, a background or both.");
+  if (logo !== undefined) {
+    const clean = logo === null ? null : cleanLogo(logo);
+    if (logo !== null && !clean) throw new Refused("That logo cannot be used: send a data URL of a PNG, JPEG or plain SVG, up to 256 KB and 512 pixels.");
+    next.logo = clean;
+    if (clean) next.logo_ratio = logoRatio(clean);
+  }
+  if (background !== undefined) {
+    const clean = typeof background === "string" ? cleanSlides({ ...was, background_image: background }).background_image : null;
+    if (background !== null && !clean) throw new Refused("That background cannot be used: send a data URL of a PNG, JPEG, WebP or plain SVG, up to 3 MB.");
+    next.background_image = clean;
+  }
+  return auditedAsActor(actor, () => withVersionNote("Changed through the API", async () => {
+    await saveTheme(creator, id, stored.name, stored.tokens, next);
+    await audit(creator, { kind: "theme.changed", object: { type: "theme", id, name: stored.name } });
+    return picturesOf({ ...stored, slides: next });
   }));
 }
 

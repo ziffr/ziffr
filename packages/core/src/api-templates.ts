@@ -12,7 +12,7 @@ import { deckTemplateFromFile } from "./deck-template-file";
 import type { Problem } from "./json-check";
 import { OFFERS_STAY_MESSAGE, offeredIdsOf, offeredMark, packSafeTemplates } from "./template-offered";
 import { deckFile, settingsOf, slideShapeOf, titleOf, widgetFile } from "./pack-export";
-import { names, store } from "./templates";
+import { deleteTemplate, names, renameTemplate, store } from "./templates";
 import { plain } from "./theme-file";
 import { withVersionNote } from "./versions";
 import { listViewDesigns } from "./view-designs";
@@ -231,4 +231,39 @@ export async function saveTemplateFileWithKey(actor: KeyActor, family: TemplateF
     if (newDesign) await audit(creator, { kind: "template.design_added", object: { type: "template", id, name: named.name } });
     return { id, kind: row.kind, name: named.name, created: !old };
   }));
+}
+
+/** The key creator's own team Template of this family, by id. Another person's is refused, as one that does not exist. */
+async function ownRow(actor: KeyActor, family: TemplateFamily, id: number) {
+  const { write, kinds } = FAMILIES[family];
+  assertScope(actor, write);
+  const creator = creatorOf(actor);
+  if (creator.role === "guest") throw new Forbidden();
+  refuseInDemo(creator);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new Forbidden();
+  const { data } = await db().from("team_templates").select("id, kind, name, description").eq("id", id).eq("workspace_id", creator.workspaceId).eq("owner_id", creator.personId).in("kind", [...kinds]).maybeSingle();
+  if (!data) throw new Forbidden();
+  return { creator, row: data as Pick<Row, "id" | "kind" | "name" | "description"> };
+}
+
+/** Renames the key creator's own Template or changes its description; what is left out stays. */
+export async function renameTemplateWithKey(actor: KeyActor, family: TemplateFamily, id: number, patch: { name?: string; description?: string }): Promise<TemplateWritten> {
+  const { creator, row } = await ownRow(actor, family, id);
+  if (patch.name === undefined && patch.description === undefined) throw new Refused("Send a new name, a description or both.");
+  if (patch.name !== undefined && !patch.name.trim()) throw new Refused("A Template needs a name.");
+  const named = names(creator, patch.name ?? row.name, patch.description ?? row.description, "Untitled template");
+  return auditedAsActor(actor, () => withVersionNote("Changed through the API", async () => {
+    await renameTemplate(creator, Number(row.id), named.name, named.description);
+    await audit(creator, { kind: "template.changed", object: { type: "template", id: Number(row.id), name: named.name } });
+    return { id: Number(row.id), kind: row.kind, name: named.name, created: false };
+  }));
+}
+
+/** Deletes the key creator's own Template. What was made from it stays. */
+export async function deleteTemplateWithKey(actor: KeyActor, family: TemplateFamily, id: number): Promise<void> {
+  const { creator, row } = await ownRow(actor, family, id);
+  await auditedAsActor(actor, async () => {
+    await deleteTemplate(creator, Number(row.id));
+    await audit(creator, { kind: "template.deleted", object: { type: "template", id: Number(row.id), name: row.name } });
+  });
 }

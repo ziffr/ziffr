@@ -85,6 +85,15 @@ describe("dashboards and widgets", () => {
     expect(await widgetsOf(d)).toMatchObject([{ x: 0, y: 4, w: 12, h: 1 }]);
     await expect(updateWidget(w.actor(sara), wid.id, { settings: { note: "x".repeat(300_000) } as never })).rejects.toThrow(/too large/);
   });
+  it("keeps the Panels sent while changing a widget to a composed Finding", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
+    const d = await createDashboard(w.actor(sara), "Board");
+    await placeWidget(w.actor(sara), d, { type: "metric", id: m.id });
+    const [wid] = await widgetsOf(d);
+    const panels = [{ type: "line" as const, metricIds: [m.id], periods: 6, title: "Mine" }];
+    await updateWidget(w.actor(sara), wid.id, { template: "story", settings: { panels } });
+    expect((await db().from("widgets").select("settings").eq("id", wid.id).single()).data!.settings.panels).toMatchObject([{ type: "line", periods: 6 }]);
+  });
   it("keeps a widget's Display Period, and refuses one that is not (spec 0018)", async () => {
     const w = await ws(); const sara = await w.person("owner"); const m = await w.metric(sara);
     const d = await createDashboard(w.actor(sara), "Board");

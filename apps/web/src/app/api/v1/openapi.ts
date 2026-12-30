@@ -836,7 +836,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     method: "get", path: "/dashboards/{id}/widget-settings", scope: "dashboards:read", query: S.widgetSettingsQuery, ok: { status: 200, name: "WidgetSettings", schema: S.ApiWidgetSettings },
-    summary: "Read a widget's settings", description: "One widget's view and the settings that hold no Metric id, to set up the same widget elsewhere. `leftOut` names what is set only in Ziffr.",
+    summary: "Read a widget's settings", description: "One widget's view and its settings, to set up the same widget elsewhere. A story's panels name Metrics by slug and a tag widget's source is a Tag name; only what the key may read. `leftOut` names what is set only in Ziffr.",
     errors: [{ status: 404, description: "No such dashboard or widget." }, { status: 422, description: "The widget shows a Metric the key's creator does not see." }],
   },
   {
@@ -855,6 +855,16 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
   },
   {
+    method: "patch", path: "/templates/files/{id}", scope: "dashboards:write", body: S.PatchTemplate, ok: { status: 200, name: "TemplateFileRenamed", schema: S.TemplateFileWritten },
+    summary: "Rename one of your Dashboard, Widget and Deck Templates", description: "Changes the name, the description or both of a Template the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template of the creator's." }, { status: 422, description: "Nothing to change, or an empty name." }],
+  },
+  {
+    method: "delete", path: "/templates/files/{id}", scope: "dashboards:write", ok: { status: 200, name: "TemplateFileRemoved", schema: S.Removed },
+    summary: "Delete one of your Dashboard, Widget and Deck Templates", description: "Deletes a Template the key's creator made. What was made from it stays. Another person's Template is never deleted.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template of the creator's." }],
+  },
+  {
     method: "post", path: "/templates/files", scope: "dashboards:write", body: S.PutTemplateFile, ok: { status: 200, name: "TemplateFileWritten", schema: S.TemplateFileWritten },
     summary: "Add or change one of the Dashboard, Widget and Deck Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
     errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
@@ -870,6 +880,16 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template." }, { status: 422, description: "The Template cannot be written as a file." }],
   },
   {
+    method: "patch", path: "/workflow-templates/files/{id}", scope: "workflows:write", body: S.PatchTemplate, ok: { status: 200, name: "WorkflowTemplateFileRenamed", schema: S.TemplateFileWritten },
+    summary: "Rename one of your Workflow Templates", description: "Changes the name, the description or both of a Template the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template of the creator's." }, { status: 422, description: "Nothing to change, or an empty name." }],
+  },
+  {
+    method: "delete", path: "/workflow-templates/files/{id}", scope: "workflows:write", ok: { status: 200, name: "WorkflowTemplateFileRemoved", schema: S.Removed },
+    summary: "Delete one of your Workflow Templates", description: "Deletes a Template the key's creator made. What was made from it stays. Another person's Template is never deleted.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Template of the creator's." }],
+  },
+  {
     method: "post", path: "/workflow-templates/files", scope: "workflows:write", body: S.PutTemplateFile, ok: { status: 200, name: "WorkflowTemplateFileWritten", schema: S.TemplateFileWritten },
     summary: "Add or change one of the Workflow Templates from a file", description: "Adds a Template from its file, or changes the one of the same kind and name that the key's creator made; its earlier state stays in its Version history. Another person's Template is never changed. The file is checked as any other.",
     errors: [{ status: 403, description: "The key's creator may not create." }, { status: 422, description: "The file is refused, or two of the creator's Templates have that name." }],
@@ -878,6 +898,16 @@ const ENDPOINTS: Endpoint[] = [
     method: "get", path: "/themes", scope: "dashboards:read", ok: { status: 200, name: "ThemeList", schema: S.ApiThemeList },
     summary: "List the Themes", description: "The Workspace's Themes with their files. A Guest's key is refused.",
     errors: [{ status: 403, description: "The key's creator is a Guest." }],
+  },
+  {
+    method: "get", path: "/themes/{id}/pictures", scope: "dashboards:read", ok: { status: 200, name: "ThemePictures", schema: S.ApiThemePictures },
+    summary: "Read a Theme's pictures", description: "The logo and slide background picture, which a Theme file does not hold. A Guest's key is refused.",
+    errors: [{ status: 403, description: "The key's creator is a Guest." }, { status: 404, description: "No such Theme." }],
+  },
+  {
+    method: "post", path: "/themes/{id}/pictures", scope: "workspace:write", body: S.PostThemePictures, ok: { status: 200, name: "ThemePicturesWritten", schema: S.ApiThemePictures },
+    summary: "Set a Theme's pictures", description: "Sets or removes the logo and background picture; what is left out stays. Owners and Admins only, with a program's key: an assistant is refused, since the pictures go into mail, public forms and decks.",
+    errors: [{ status: 403, description: "The key's creator is not an Owner or Admin." }, { status: 404, description: "No such Theme." }, { status: 422, description: "A picture is refused, or an assistant asked." }],
   },
   {
     method: "post", path: "/themes", scope: "workspace:write", body: S.PutTheme, ok: { status: 200, name: "ThemeWritten", schema: S.Written },
