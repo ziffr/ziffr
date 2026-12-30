@@ -23,7 +23,7 @@ You need your own n8n that Ziffr can reach at an `https` address. To add a Webho
 4. In the *Ziffr to Todoist* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
 5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
 6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
-7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the id from step 2. In *Ziffr to Todoist* also fill in your own Ziffr email address as **assigneeEmail**; *Todoist to Ziffr* has no such field.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the id from step 2. In *Ziffr to Todoist* also fill in your own Ziffr email address as **assigneeEmail**; *Todoist to Ziffr* has no such field. With the bundled n8n of a self-hosted Ziffr, "your Ziffr address" is not the one in your browser: without a domain it is `https://ziffr.internal:8443` (with a domain, your domain, plus the port if it is not 443).
 8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
 9. Turn on the *Todoist to Ziffr* workflow.
 

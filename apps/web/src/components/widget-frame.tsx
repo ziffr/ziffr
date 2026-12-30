@@ -626,6 +626,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const [seeing, setSeeing] = useState<Set<string> | null>(null);
   useEffect(() => { void peopleWhoSee(metric.id, candidates.map((p) => p.id)).then((ids) => setSeeing(new Set(ids)), () => setSeeing(new Set())); }, [metric.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const others = seeing ? candidates.filter((p) => seeing.has(p.id)) : candidates;
+  // Empty on a Metric with no value yet: the core then takes the running period, by the Workspace's day.
   const [period, setPeriod] = useState(initialPeriod ?? pts[0]?.period ?? "");
   // Default recipient: whoever reports the metric, else its owner.
   const preferred = [...(data.submitters[metric.id] ?? []), metric.owner_id].find((id) => id !== data.viewer);
@@ -633,7 +634,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const toMe = (id: string | undefined) => id !== undefined && id === data.viewer;
   const assignee = others.some((p) => p.id === chosen) ? chosen : others[0]?.id;
   const draft = (p: string) => {
-    const label = periodLabel(p, metric.period, data.yearStart);
+    const label = p ? periodLabel(p, metric.period, data.yearStart) : "the current period";
     // About one row of a breakdown: "What happened with France in October 2026?"
     if (row) return kind === "task" ? `Look into ${row} for ${metric.name.toLowerCase()} in ${label}` : `What happened with ${row} in ${metric.name.toLowerCase()}, ${label}?`;
     const v = pts.find((x) => x.period === p)?.value;
@@ -669,6 +670,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-period`}>About</FieldLabel>
           <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="w-full">
+            {pts.length === 0 && <NativeSelectOption value="">The current period, no value yet</NativeSelectOption>}
             {pts.slice(0, 36).map((p) => <NativeSelectOption key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</NativeSelectOption>)}
           </NativeSelect>
         </Field>
