@@ -1,6 +1,8 @@
 # 0135: Set up a Workspace from a file
 
-**Status:** draft, 2026-12-23. Nothing is built. **Tracking issue:** #3608, tickets #3609 to #3617 in the order below. Builds on spec 0134 (MCP without a screen, accepted, pull request #3591, ADR 0024), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4 (#3596 to #3599; tracking issue #3595).
+**Status:** parked (owner, 2026-12-30): its open tickets are closed as not planned; what is already on `main` stays.
+
+Before it was parked: draft, 2026-12-23. Nothing is built. **Tracking issue:** #3608, tickets #3609 to #3617 in the order below. Builds on spec 0134 (MCP without a screen, accepted, pull request #3591, ADR 0024), spec 0068 (guided Starter Kit set-up) and spec 0030 (Starter Kits). Nothing here can ship before 0134's tickets 1 to 4 (#3596 to #3599; tracking issue #3595).
 
 ## Why
 
