@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { ASKS_PER_ASSIGNEE_PER_DAY_FROM_KEYS, ASKS_PER_KEY_CREATOR_PER_DAY, ASKS_PER_PERSON_PER_DAY } from "./ask-limits";
 import { db } from "./db";
+import { quickLookTimeline } from "./quick-look-timeline";
 import { ask, askForMissingValues, whoCanBeAsked, markTaskDone, reply, sendDueReminders, setActionStatus, setPreference } from "./questions";
 import { simulateMessage, simulateReply } from "./demo-channels";
 import { approveValue, lockPeriod, saveWorkflow, setAway, setMetricWorkflow, setStandIn, closeWorkflowPeriod } from "./workflows";
@@ -213,5 +214,22 @@ describe("questions and tasks to oneself", () => {
     let last = 0;
     for (let i = 0; i <= SELF_ACTIONS_PER_WAY_PER_WINDOW; i++) last = await ask(w.actor(sara), { metricId: m.id, period: month, assigneeId: sara, text: `Note ${i}` });
     expect(await sentTo(last)).toEqual([{ recipient_id: sara, last_error: SELF_NOT_SENT.window }]);
+  });
+});
+
+describe("a Metric with no value yet", () => {
+  it("takes a Task and a Question about the running period from who sees it, and says when the period is missing", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const ann = await w.person("member");
+    const m = await w.metric(sara); await w.share(m.id, ben);
+    expect((await quickLookTimeline(w.actor(ben, "member"), m.slug)).unvalued?.period).toBe(month);
+    for (const kind of ["task", "question"] as const) expect(await ask(w.actor(ben, "member"), { metricId: m.id, period: month, assigneeId: sara, text: "Please", kind })).toBeGreaterThan(0);
+    await expect(ask(w.actor(ben, "member"), { metricId: m.id, period: "soon", assigneeId: sara, text: "Please", kind: "task" })).rejects.toThrow(/Choose the period/);
+    // The form of such a Metric sends no period: the running one.
+    const id = await ask(w.actor(ben, "member"), { metricId: m.id, period: "", assigneeId: sara, text: "Please", kind: "task" });
+    expect((await db().from("actions").select("period_start").eq("id", id).single()).data?.period_start).toBe(month);
+    // Who does not see the Metric still cannot.
+    await expect(ask(w.actor(ann, "member"), { metricId: m.id, period: month, assigneeId: sara, text: "Please", kind: "task" })).rejects.toThrow();
+    await w.value(m.id, month, 5, sara);
+    expect((await quickLookTimeline(w.actor(ben, "member"), m.slug)).unvalued).toBeNull();
   });
 });

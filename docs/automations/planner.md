@@ -8,7 +8,7 @@ This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that
 
 | File | Direction | What it does |
 |---|---|---|
-| [`planner-from-ziffr.json`](planner-from-ziffr.json) | Ziffr to Planner | A Task given to you becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
+| [`planner-from-ziffr.json`](planner-from-ziffr.json) | Ziffr to Planner | A Task given to you becomes a task; a Task handed over to you arrives too; a Task done in Ziffr is ticked off. |
 | [`planner-to-ziffr.json`](planner-to-ziffr.json) | Planner to Ziffr | Setting a task to 100 % marks the Task done, setting it back reopens it, and a `Reply:` line in the task's notes becomes a message in the Thread. |
 
 You can use one file or both. Without the first, tasks carry no ref, so the second has nothing to report.
@@ -18,14 +18,16 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
 
 1. In n8n, import both files (**Workflows → Import from file**).
-2. Find the ids of the plan and of the bucket for new tasks with Microsoft Graph: `GET /me/planner/plans` and `GET /planner/plans/{id}/buckets`.
-3. Add an **OAuth2 API** credential for Microsoft Graph (Microsoft identity platform, scope `https://graph.microsoft.com/Tasks.ReadWrite offline_access`) and choose it in the HTTP Request nodes.
+2. Find the ids of the plan and of the bucket for new tasks: open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), sign in with the same account and run **GET** `https://graph.microsoft.com/v1.0/me/planner/plans` (allow the permission it asks for under **Modify permissions**). Copy the `id` next to your plan's `title`. Then run **GET** `https://graph.microsoft.com/v1.0/planner/plans/PLAN_ID/buckets` with that id in place of `PLAN_ID`, and copy the `id` next to your bucket's `name`.
+3. Add an **OAuth2 API** credential for Microsoft Graph (Microsoft identity platform, scope `https://graph.microsoft.com/Tasks.ReadWrite offline_access`) and choose it in the HTTP Request nodes of both workflows. In n8n set **Grant Type** to *Authorization Code*, **Authorization URL** to `https://login.microsoftonline.com/organizations/oauth2/v2.0/authorize` and **Access Token URL** to `https://login.microsoftonline.com/organizations/oauth2/v2.0/token`. If your app registration is for your organisation only (single tenant), put your Directory (tenant) ID in place of `organizations` in both. Enter the **OAuth Redirect URL** that n8n shows as a **Web** redirect URI of the app registration.
 4. In the *Ziffr to Planner* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
 5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
 6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
-7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret, your own Ziffr email address as **assigneeEmail** and the ids from step 2.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the ids from step 2. In *Ziffr to Planner* also fill in your own Ziffr email address as **assigneeEmail**; *Planner to Ziffr* has no such field. With the bundled n8n of a self-hosted Ziffr, "your Ziffr address" is not the one in your browser: without a domain it is `https://ziffr.internal:8443` (with a domain, your domain, plus the port if it is not 443).
 8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
 9. Turn on the *Planner to Ziffr* workflow.
+
+A Workspace holds at most 5 Webhooks, unless whoever runs your Ziffr changed that. Each task template takes one and [Scheduled Exports](exports.md) one more, so all five task services and an export do not fit. A Webhook of your own (below) is counted apart, at most 3 for each person.
 
 You now have both directions running. New Tasks arrive within about five minutes, and so do your ticks and replies.
 
@@ -33,9 +35,11 @@ You now have both directions running. New Tasks arrive within about five minutes
 
 ## Work on a Task
 
+To give a Task, open a dashboard, open a Widget's **⋯** menu (or right-click the Widget) and choose **Assign a task…**. Write the task, choose who under **Assign to** (**Me** for yourself), set **Due** and press **Assign task**. A Metric's own page does not give Tasks. Ziffr cannot edit a Task's text or due date afterwards.
+
 Example: in the Northwind Workspace a Task "Check the late deliveries" is given to you on the Metric Average delivery time.
 
-1. Within about five minutes a task with that heading appears in your plan. The notes shows the Metric and period, the value (with the day it was last recorded) and Target, the last values, the latest comment in the Thread, who asked, the Due Date and the Workspace. It ends with a link to Ziffr and the line with the ref that says where to write a reply.
+1. Within about five minutes a task with that heading appears in your plan. The notes show the Metric and period, the value (with the day it was last recorded) and Target, the last values, the latest comment in the Thread, who asked, the Due Date and the Workspace. It ends with a link to Ziffr and the line with the ref that says where to write a reply.
 2. To answer, add a line under the line that ends with `write "Reply: your text" below this line.`, for example `Reply: Two orders were held at customs`. It appears in the Task's Thread in Ziffr, marked as coming through the Webhook.
 3. Set the task to 100 % (**Completed**) in Planner. Ziffr marks the Task done.
 

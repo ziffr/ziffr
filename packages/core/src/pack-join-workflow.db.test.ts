@@ -15,7 +15,7 @@ import { addFeedToMetric, createFeed, createFeedKey } from "./feeds";
 import { installIncludedPack } from "./included-packs";
 import { packSetupOptions, setUpFromPack } from "./pack-setup";
 import { makePackFeedKey } from "./pack-set-up-next";
-import { setPackProviders } from "./pack-after-providers";
+import { packProviders, setPackProviders } from "./pack-after-providers";
 import { startPackStep, type PackStartResult } from "./pack-start";
 import type { StartChoices } from "./pack-start-steps";
 import { opened, workspace } from "./test/db-fixtures";
@@ -131,7 +131,7 @@ describe("the GitHub repository Starter Kit", () => {
 
   it("keeps the daily ones off the Workflow when people are chosen to provide the numbers", async () => {
     const t = await installed();
-    await setPackProviders(t.by, t.install, [{ who: "me" }]);
+    await setPackProviders(t.by, t.install, [{ who: "me" }], (await packProviders(t.by, t.install)).numbers.map((n) => n.id));
     const metrics = await metricsOf(t.w.id);
     expect(metrics.filter((m) => m.period === "day" && (m.workflow_id === t.flow || m.workflow_id === null))).toEqual([]);
     await expectAsking(t);

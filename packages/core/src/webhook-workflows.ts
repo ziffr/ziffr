@@ -1,0 +1,61 @@
+// The ready-made n8n workflows offered where a Webhook is added (GLOSSARY: Automation Template, Webhook, Personal
+// Webhook): the task pairs and the Scheduled Export one, shipped in docs/automations. Security: the files are a fixed
+// list imported into the build; what the browser names is only ever looked up in it, never used as a path. A file holds
+// no secret and no key, and the one value put into it is this Installation's own address.
+import asanaFrom from "../../../docs/automations/asana-from-ziffr.json";
+import asanaTo from "../../../docs/automations/asana-to-ziffr.json";
+import exportsFrom from "../../../docs/automations/exports-from-ziffr.json";
+import googleTasksFrom from "../../../docs/automations/google-tasks-from-ziffr.json";
+import googleTasksTo from "../../../docs/automations/google-tasks-to-ziffr.json";
+import microsoftTodoFrom from "../../../docs/automations/microsoft-todo-from-ziffr.json";
+import microsoftTodoTo from "../../../docs/automations/microsoft-todo-to-ziffr.json";
+import plannerFrom from "../../../docs/automations/planner-from-ziffr.json";
+import plannerTo from "../../../docs/automations/planner-to-ziffr.json";
+import todoistFrom from "../../../docs/automations/todoist-from-ziffr.json";
+import todoistTo from "../../../docs/automations/todoist-to-ziffr.json";
+import { Forbidden, type Actor } from "./actor";
+import { refuseInDemo } from "./demo";
+
+/** One system's workflows, as the page lists them. `tried` follows the guide's own "Tried against" line. */
+export type WebhookWorkflow = { system: string; tried: boolean; guide: string; files: { file: string; label: string }[] };
+
+const FILES: Record<string, unknown> = {
+  "todoist-from-ziffr.json": todoistFrom, "todoist-to-ziffr.json": todoistTo,
+  "asana-from-ziffr.json": asanaFrom, "asana-to-ziffr.json": asanaTo,
+  "google-tasks-from-ziffr.json": googleTasksFrom, "google-tasks-to-ziffr.json": googleTasksTo,
+  "microsoft-todo-from-ziffr.json": microsoftTodoFrom, "microsoft-todo-to-ziffr.json": microsoftTodoTo,
+  "planner-from-ziffr.json": plannerFrom, "planner-to-ziffr.json": plannerTo,
+  "exports-from-ziffr.json": exportsFrom,
+};
+
+const DOCS = "https://docs.ziffr.net/webhooks/automation-";
+const pair = (system: string, slug: string, tried = false): WebhookWorkflow => ({
+  system, tried, guide: `${DOCS}${slug}/`,
+  files: [{ file: `${slug}-from-ziffr.json`, label: `Ziffr to ${system}` }, { file: `${slug}-to-ziffr.json`, label: `${system} to Ziffr` }],
+});
+
+const TASKS: WebhookWorkflow[] = [
+  pair("Todoist", "todoist", true),
+  pair("Asana", "asana"),
+  pair("Google Tasks", "google-tasks"),
+  pair("Microsoft To Do", "microsoft-todo"),
+  pair("Microsoft Planner", "planner"),
+];
+// An export's events are the Workspace's: a Personal Webhook cannot get them.
+const EXPORTS: WebhookWorkflow = { system: "Scheduled Exports", tried: false, guide: `${DOCS}exports/`, files: [{ file: "exports-from-ziffr.json", label: "Fetch the files" }] };
+
+/** The workflows to list; the Scheduled Export one only where a Workspace Webhook can be added. */
+export const webhookWorkflows = (forWorkspace: boolean): WebhookWorkflow[] => (forWorkspace ? [...TASKS, EXPORTS] : TASKS);
+
+const PLACEHOLDER = "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS";
+
+/** One workflow file with this Installation's address in its Settings, for a signed-in Owner, Admin or Member. */
+export function webhookWorkflowFile(actor: Actor, file: string, siteUrl: string | null): { fileName: string; workflow: string } {
+  refuseInDemo(actor);
+  if (actor.key || actor.role === "guest") throw new Forbidden("Your role does not include Webhooks.");
+  if (!Object.hasOwn(FILES, file)) throw new Error("There is no such workflow.");
+  let workflow = JSON.stringify(FILES[file], null, 2);
+  // Only a whole quoted value: the words of the file's own notes stay as written.
+  if (siteUrl) workflow = workflow.replaceAll(JSON.stringify(PLACEHOLDER), () => JSON.stringify(siteUrl.replace(/\/+$/, "")));
+  return { fileName: `ziffr-${file}`, workflow };
+}

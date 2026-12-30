@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
   // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
   "metrics/[slug]/where-used-actions:showStructure",
@@ -162,6 +163,8 @@ const OUTSIDE: readonly string[] = [
   "use-pack/actions:readHolderPlan",
   "use-pack/actions:changeHolder",
   "installation-license-actions:uploadLicense",
+    "installation-actions:loadInstallationSuccessors",
+    "installation-actions:nameInstallationSuccessor",
   "installation-actions:addInstallationAdmin",
   "installation-actions:blockUser",
   "installation-actions:endAccessAgain",
@@ -512,6 +515,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "organisation/people/actions:blockOrganisationPerson",
     "organisation/people/actions:unblockOrganisationPerson",
     "paused/actions:askToLookAgain",
+    "paused/actions:sendDeletionCode",
+    "paused/actions:confirmDeletion",
+    "paused/actions:keepPausedAccount",
     "organisation/people/actions:fileRemovalRequest",
     "settings/organisation-requests/actions:approveRemoval",
     "organisation/requests/actions:fileAddRequest",
@@ -536,6 +542,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "settings-actions:setEmailReminders",
     "settings-actions:setMyQuietHours",
     "settings-actions:setMyBusinessFunction",
+    "settings-actions:appointAdminSuccessor",
     "settings-actions:requestAccountDeletion",
     "settings-actions:confirmAccountDeletion",
     "settings-actions:keepMyAccount",
@@ -582,6 +589,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "metrics/offered/[id]/notes-actions:startThread",
     "metrics/offered/[id]/notes-actions:replyThread",
     "metrics/offered/[id]/notes-actions:deleteNote",
+    // The demo has no Webhooks, so no ready-made workflow is offered for one there.
+    "webhook-workflow-actions:downloadWebhookWorkflow",
     // The demo asks for each figure in a message of its own, so no combined form link exists there (spec 0064).
     "actions:submitCombinedWebForm",
     // The demo takes no note, so it asks for none and no form holds a code to save one with (spec 0064).

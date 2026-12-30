@@ -123,8 +123,13 @@ describe("choosing providers and who approves", () => {
     expect(text()).toContain("Asked by the Workflow “Month close”: Revenue.");
     expect(text()).toContain("People can also type values for Revenue.");
     expect(save).not.toHaveBeenCalled();
+    const me = () => boxes()[0]!;
+    await act(async () => me().click());
+    expect(text()).toContain("Say who provides these numbers.");
+    expect(text()).not.toContain("Nobody for now");
+    await act(async () => me().click());
     await press("Save");
-    expect(save).toHaveBeenCalledWith([{ who: "me" }]);
+    expect(save).toHaveBeenCalledWith([{ who: "me" }], [1]);
     expect(text()).toContain("Nothing was sent just now.");
   });
 

@@ -2,7 +2,7 @@
 
 **Status:** done (2026-11-27). Tracking issue #1325. Replaces the Owner's and Admin's Setup Guide of spec 0052. **Changed by spec 0080 (ticket #1680):** First Steps asks two questions only; see "Two questions, then a set" below, which wins over every older line here that says otherwise.
 
-**Screens:** [0067/screens.html](0067/screens.html) is the clickable draft (open it in a browser). It is the reference for flow, words, layout and simplicity. **Its styling is not the reference**: the app has one design (below). Its sets, suggestions, sample numbers and "Berlin" are examples. Where it differs from this spec, the spec wins.
+**Screens:** the clickable draft this spec was built from was removed on 2026-12-30; it is in the Git history. The app and this spec are the reference.
 
 ## Problem
 

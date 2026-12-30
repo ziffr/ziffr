@@ -56,7 +56,13 @@ export type AccountDeletionPlan = {
   leaving: PlannedWorkspace[];
   /** Plain words when it cannot go ahead. */
   blocked: string | null;
+  /** Organisations that would be left with Workspaces and no Organisation Admin: each needs another Admin first. */
+  onlyAdminOf: { organisationId: string; name: string }[];
 };
+
+/** What an Organisation Admin is told when they are the last one of an Organisation that still has Workspaces. */
+export const onlyOrganisationAdminWords = (orgs: { name: string }[]): string =>
+  `You are the only Organisation Admin of ${orgs.map((o) => `"${o.name}"`).join(", ")}, which still has Workspaces. Make someone else an Organisation Admin first.`;
 
 function personOnly(actor: Actor): string {
   // Only the person themself, signed in: never a key, never someone else's id.
@@ -107,9 +113,13 @@ export async function planFor(personId: string): Promise<AccountDeletionPlan> {
     return { workspaceId: m.workspace_id as string, name: (Array.isArray(w) ? w[0]?.name : w?.name) ?? "A Workspace", role, shared: role !== "guest" && sharedIn.has(m.workspace_id as string) };
   }).sort((a, b) => a.name.localeCompare(b.name));
   const owned = rows.filter((r) => r.role === "owner");
-  const base = { waitDays: DELETION_WAIT_DAYS, owned, leaving: rows.filter((r) => r.role !== "owner") };
+  const { data: alone, error: e3 } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+  if (e3) throw new ServerFault(FAILED);
+  const onlyAdminOf = ((alone ?? []) as { organisation_id: string; name: string }[]).map((o) => ({ organisationId: o.organisation_id, name: o.name }));
+  const base = { waitDays: DELETION_WAIT_DAYS, owned, leaving: rows.filter((r) => r.role !== "owner"), onlyAdminOf };
   if (await onlyAdminOthersUse(personId)) return { ...base, path: null, blocked: "You are the only Installation Admin and other people use this Installation. Add another Installation Admin first." };
   if (owned.length) return { ...base, path: null, blocked: "You own a Workspace. Make someone else its Owner or delete it first." };
+  if (onlyAdminOf.length) return { ...base, path: null, blocked: onlyOrganisationAdminWords(onlyAdminOf) };
   return { ...base, path: rows.some((r) => r.shared) ? "later" : "now", blocked: null };
 }
 
@@ -286,7 +296,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
   const done = { signedOut: before.signedOut === true, removedFrom: Number(before.removedFrom) || 0, deleted: Number(before.deleted) || 0 };
   // Counts only, never a name; best effort, as it only words a mail. Only for the lease this run holds.
   const remember = async () => { await db().from("account_deletions").update({ run_done: done }).eq("person_id", personId).eq("confirmed_at", lease.confirmedAt).eq("run_started_at", lease.mine); };
-  const stop = async (why: "owns_workspace" | "only_admin" | "failed", ends: boolean): Promise<DeletionRun> => {
+  const stop = async (why: "owns_workspace" | "only_admin" | "organisation_admin" | "failed", ends: boolean): Promise<DeletionRun> => {
     // A refusal ends the confirmation (nothing is erased and the job does not come back); a failure keeps it for the next run.
     // Only with the lease this run holds and for the confirmation it claimed: a lost lease, or a request kept meanwhile,
     // changes nothing and says nothing.
@@ -314,6 +324,8 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     // Stops before sign-out, nothing deleted; the request ends and the members are told that nothing was deleted.
     if (whyBlockedCoOwned(split.blockedCoOwned)) return await stop("owns_workspace", true);
     if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);
+    // Asked of the plan itself: owning Workspaces is named first there, and going with the account does not end this block.
+    if (plan.onlyAdminOf.length) return await stop("organisation_admin", true);
     if (plan.blocked && !(withWorkspaces && plan.owned.length && plan.blocked.startsWith("You own a Workspace"))) return await stop("only_admin", true);
     // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
     if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
@@ -348,6 +360,11 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       for (const w of again.coOwned) if (!(await takingOver(w.workspaceId, personId))) return await stop("owns_workspace", true);
     }
     if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
+    // Asked once more just before signing them out: since the plan was read, the other Admin may have left or been blocked, and
+    // the database would refuse only after they were already half removed.
+    const { data: stillLast, error: lastError } = await db().rpc("organisations_left_without_admin", { p_person: personId });
+    if (lastError) throw new ServerFault(FAILED);
+    if (((stillLast ?? []) as unknown[]).length) return await stop("organisation_admin", true);
     const { data: who, error: whoFailed } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
     if (whoFailed) throw new ServerFault(FAILED);
     if (who?.auth_user_id) {

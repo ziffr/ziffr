@@ -4,11 +4,11 @@ Here you can have the Tasks given to you in Ziffr appear in Todoist, and have a 
 
 This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that you import into your own n8n. Ziffr never runs them and never holds your Todoist account. Ziffr does not support Todoist itself; if Todoist changes something and a template breaks, it is fixed by a pull request. The messages and the endpoint the workflows use are in the [Webhooks guide](../guides/webhooks.md).
 
-**Tried against a real n8n and Todoist:** on 2026-12-22 with a real Ziffr Installation, n8n 3.6.8 and Todoist, these four worked: a Task given in Ziffr appears in Todoist, ticking it marks it done in Ziffr, reopening it reopens the Task, and a `Reply:` line becomes a message in the Thread. A changed text and a Task done in Ziffr reaching Todoist were tried with a stand-in for Ziffr. The layout of the description has changed since; the new one is covered by the template tests.
+**Tried against a real n8n and Todoist:** on 2026-12-22 with a real Ziffr Installation, n8n 3.6.8 and Todoist, these four worked: a Task given in Ziffr appears in Todoist, ticking it marks it done in Ziffr, reopening it reopens the Task, and a `Reply:` line becomes a message in the Thread. A Task done in Ziffr reaching Todoist was tried with a stand-in for Ziffr. The layout of the description has changed since; the new one is covered by the template tests.
 
 | File | Direction | What it does |
 |---|---|---|
-| [`todoist-from-ziffr.json`](todoist-from-ziffr.json) | Ziffr to Todoist | A Task given to you becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
+| [`todoist-from-ziffr.json`](todoist-from-ziffr.json) | Ziffr to Todoist | A Task given to you becomes a task; a Task handed over to you arrives too; a Task done in Ziffr is ticked off. |
 | [`todoist-to-ziffr.json`](todoist-to-ziffr.json) | Todoist to Ziffr | Completing a task marks the Task done, reopening it reopens it, and a `Reply:` line in the task's description becomes a message in the Thread. |
 
 You can use one file or both. Without the first, tasks carry no ref, so the second has nothing to report.
@@ -18,20 +18,24 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
 
 1. In n8n, import both files (**Workflows → Import from file**).
-2. Find the id of your Todoist project.
+2. Find the id of your Todoist project: open the project in Todoist on the web. The address ends in `/project/your-project-name-<id>`; the id is what follows the last `-`.
 3. Add the credential **Todoist API** (your API token) and choose it in the HTTP Request nodes (*List tasks*, *Create task*, *Update task*, *Close task*, and in the other workflow *List active tasks* and *List completed tasks*).
 4. In the *Ziffr to Todoist* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
 5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
 6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
-7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret, your own Ziffr email address as **assigneeEmail** and the id from step 2.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the id from step 2. In *Ziffr to Todoist* also fill in your own Ziffr email address as **assigneeEmail**; *Todoist to Ziffr* has no such field. With the bundled n8n of a self-hosted Ziffr, "your Ziffr address" is not the one in your browser: without a domain it is `https://ziffr.internal:8443` (with a domain, your domain, plus the port if it is not 443).
 8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
 9. Turn on the *Todoist to Ziffr* workflow.
+
+A Workspace holds at most 5 Webhooks, unless whoever runs your Ziffr changed that. Each task template takes one and [Scheduled Exports](exports.md) one more, so all five task services and an export do not fit. A Webhook of your own (below) is counted apart, at most 3 for each person.
 
 You now have both directions running. New Tasks arrive within about five minutes, and so do your ticks and replies.
 
 **Only for your own Tasks.** If you want only what concerns you, add the Webhook under **Your settings → Webhooks** instead, with the same events. It hears the tasks and questions given to you or asked by you. An Owner or Admin must allow personal Webhooks first. A Workspace Webhook sends a Task on a Metric that not everyone may see with no text at all.
 
 ## Work on a Task
+
+To give a Task, open a dashboard, open a Widget's **⋯** menu (or right-click the Widget) and choose **Assign a task…**. Write the task, choose who under **Assign to** (**Me** for yourself), set **Due** and press **Assign task**. A Metric's own page does not give Tasks. Ziffr cannot edit a Task's text or due date afterwards.
 
 Example: in the Northwind Workspace a Task "Check the late deliveries" is given to you on the Metric Average delivery time.
 

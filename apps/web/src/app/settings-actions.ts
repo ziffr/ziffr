@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { isDemo } from "@/lib/auth";
 import { APPEARANCE_COOKIE, parseAppearance } from "@ziffr/core/appearance";
-import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
+import { currentActor, DEMO_WORKSPACE_ID, viewerId, WORKSPACE_COOKIE } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import { FLASH_COOKIE } from "@/lib/flash";
 import * as profile from "@ziffr/core/profile";
@@ -26,6 +26,7 @@ import * as quiet from "@ziffr/core/quiet-hours";
 import * as limits from "@ziffr/core/limits";
 import * as announcements from "@ziffr/core/workspace-announcements";
 import * as accountDeletion from "@ziffr/core/account-deletion";
+import * as organisationPeople from "@ziffr/core/organisation-people";
 import * as workspaceDeletion from "@ziffr/core/workspace-deletion-request";
 
 /** Changes your own name and colour. */
@@ -379,6 +380,28 @@ export async function requestAccountDeletion() {
 }
 
 /** Confirms deleting your account with the emailed code; the core decides the way and the day. */
+/** The signed-in person with or without a Workspace: the last Organisation Admin may have been removed from their last one. */
+async function selfActor() {
+  return { personId: await viewerId(), workspaceId: (await isDemo()) ? DEMO_WORKSPACE_ID : "" };
+}
+
+/** Who could be named for one Organisation, read only when the person asks. */
+export async function loadAdminSuccessors(organisationId: string) {
+  return attempt(async () => {
+    const found = await organisationPeople.adminSuccessors(await selfActor());
+    return { people: found.find((o) => o.organisationId === organisationId)?.people ?? [] };
+  });
+}
+
+/** Names another Organisation Admin, so the last one can delete their account. The core decides whether it may. */
+export async function appointAdminSuccessor(organisationId: string, personId: string) {
+  return attempt(async () => {
+    await organisationPeople.appointAdminSuccessor(await selfActor(), String(organisationId ?? "").slice(0, 64), String(personId ?? "").slice(0, 64));
+    revalidatePath("/settings/profile");
+    revalidatePath("/my-data");
+  });
+}
+
 export async function confirmAccountDeletion(code: string) {
   return attempt(async () => {
     const done = await accountDeletion.confirmAccountDeletion(await currentActor(), String(code ?? "").slice(0, 16));

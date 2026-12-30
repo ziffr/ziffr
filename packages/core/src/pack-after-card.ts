@@ -11,7 +11,7 @@ import { packAfter } from "./pack-after";
 import { holderPositions } from "./pack-after-holder";
 import { ownChecks, packInvitees } from "./pack-after-invite";
 import { askedMetrics, numbersLabel } from "./pack-after-numbers";
-import { unprovided } from "./pack-after-providers";
+import { unasked, unprovided } from "./pack-after-providers";
 import { assertSetsUp } from "./pack-setup-install";
 import { setupStates } from "./pack-setup-record";
 
@@ -26,6 +26,8 @@ export type PackCard = {
   finish: "you" | "someone" | null;
   /** How many numbers made here nobody provides and this person may choose for. */
   providers: number;
+  /** Whether only numbers a system is to send have nobody: they can be typed meanwhile, but nothing is missing. */
+  typeable: boolean;
   /** The words of setting the asked numbers again, or null. */
   numbers: string | null;
   /** Whether this person may change who approves. */
@@ -46,7 +48,8 @@ async function cardOf(actor: Actor, installId: number, seen: ReadonlySet<number>
     setUp: states.some((s) => s.finished || s.made > 0),
     dashboard: a.made.find((m) => m.kind === "dashboard" && seen.has(Number(m.id)))?.id ?? null,
     finish: open ? (open.by === actor.personId ? "you" : "someone") : null,
-    providers: unprovided(a).length,
+    providers: unasked(a).length,
+    typeable: unasked(a).length === 0 && unprovided(a).length > 0,
     numbers: numbersLabel(askedMetrics(a)),
     approver: approver > 0,
     invite: invitees.filter((p) => p.state === "open").length,
@@ -64,6 +67,6 @@ export async function packCards(actor: Actor): Promise<PackCard[]> {
   const seen = new Set((await visibleDashboards(actor.workspaceId, actor.personId)).map((d) => Number(d.id)));
   return Promise.all(installs.map((id) => cardOf(actor, id, seen).catch((e: unknown): PackCard => {
     console.error("The ways after a Starter Kit's set-up could not be read:", e);
-    return { installId: id, setUp: true, dashboard: null, finish: null, providers: 0, numbers: null, approver: false, invite: 0, check: false };
+    return { installId: id, setUp: true, dashboard: null, finish: null, providers: 0, typeable: false, numbers: null, approver: false, invite: 0, check: false };
   })));
 }

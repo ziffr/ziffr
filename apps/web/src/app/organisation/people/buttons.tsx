@@ -8,6 +8,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { shown, unwrap } from "@/lib/action-error";
 import { blockOrganisationPerson, fileRemovalRequest, makeOrganisationAdmin, unblockOrganisationPerson, stepDownAsOrganisationAdmin } from "./actions";
 
+// A button that carries a person's name wraps a long one: on a phone a single line runs off both sides.
+const NAMED = "h-auto min-h-11 w-full min-w-0 whitespace-normal break-words py-2 md:h-auto md:min-h-9 md:w-auto";
+
 /** Makes the person an Organisation Admin. */
 export function MakeAdminButton({ personId, name }: { personId: string; name: string }) {
   const [pending, start] = useTransition();
@@ -50,7 +53,7 @@ export function BlockButton({ personId, name }: { personId: string; name: string
       <label className="text-sm" htmlFor={`block-note-${personId}`}>Why (optional, the Owners read it)</label>
       <Textarea id={`block-note-${personId}`} className="text-base" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
       <div className="flex flex-col gap-2 md:flex-row">
-        <Button type="button" variant="destructive" className="h-11 w-full md:h-9 md:w-auto" disabled={pending} onClick={() => start(async () => {
+        <Button type="button" variant="destructive" className={NAMED} disabled={pending} onClick={() => start(async () => {
           try {
             unwrap(await blockOrganisationPerson(personId, note));
             toast.success(`${name} is blocked`);
@@ -102,7 +105,7 @@ export function RemoveButton({ personId, name, workspaces }: { personId: string;
       </label>
       <p className="text-sm text-muted-foreground">{now ? `${name} is removed at once. What ${name} looked after goes to the Owner who has been there longest, who can pass it on. All the Owners are told.` : "The Owners of each Workspace are asked. They choose who takes over, and nothing changes until they do."}</p>
       <div className="flex flex-col gap-2 md:flex-row">
-        <Button type="button" variant={now ? "destructive" : "default"} className="h-11 w-full md:h-9 md:w-auto" disabled={pending || chosen.length === 0} onClick={() => start(async () => {
+        <Button type="button" variant={now ? "destructive" : "default"} className={NAMED} disabled={pending || chosen.length === 0} onClick={() => start(async () => {
           try {
             const done = unwrap(await fileRemovalRequest(personId, chosen, now));
             toast.success(done.state === "removed" ? `${name} is removed` : "Asked. The Owners decide.");

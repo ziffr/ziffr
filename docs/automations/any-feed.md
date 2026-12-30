@@ -27,7 +27,7 @@ First [create the Feed in Ziffr](README.md#set-up-a-feed-in-ziffr) and add it un
 3. In n8n choose **Workflows, Import from file** (some versions call it **Import JSON**) and pick `any-feed.json`.
 4. Open the **Settings** node: the slug of the Metric (`metric-slug`). Add a line for each further Metric if you want to use it in your own code.
 5. Replace the node **Put your system here** with your own nodes: read your system, read only, with its login in an n8n credential. Let your last node output the fields `metric` and `value`, and leave **Figures** as it is; only if your rows look different, edit its code. Until there is a row, the run fails and says so: nothing is sent.
-6. In n8n open the credential `Ziffr Feed Key: your Feed`, which the file already holds on the nodes that talk to Ziffr (the note **Start here** in it says the same). Paste your Feed Key as `Bearer ` followed by the key. Keep the key in the credential, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the credential, choose **Specific Domains** and enter your Ziffr's host name only. If you took the file from the docs and it has no such credential, choose **Create new credential**, name it `Authorization` and use the same value.
+6. In n8n open a step that talks to Ziffr and press **Connect to Header Auth** (if it shows **Select Credential**, open that and choose **Create new credential**). Name the login `Ziffr Feed Key: your Feed`, put `Authorization` in its **Name** and `Bearer ` followed by your Feed Key in its **Value**; n8n puts it on the other steps that talk to Ziffr. The note **Start here** in the downloaded file says the same. Keep the key in the login, never in the workflow, so that you can share the workflow. Where your n8n offers **Allowed HTTP Request Domains** on the login, choose **Specific Domains** and enter your Ziffr's host name only.
 7. Press **Execute workflow** once. Then activate the workflow (newer n8n: **Publish**). The schedule node is named for when it runs: change it there if you want another time.
 8. In Ziffr press **Check my setup** under your Feed, or open https://your-ziffr.example/connectors/coming-in/feeds?check=your-feed-id. It lists every Metric as ready, and says what to open and change for one that is not (for example to add the Feed under **Who submits**).
 
@@ -57,7 +57,7 @@ On the first run, watch for:
 
 ## The yellow notes
 
-The workflow has n8n's yellow notes on the canvas: **Read me** (the whole set-up), **Settings**, **Put your system here**, **What is filled**, **Shape values**, **Send to Ziffr** and **Ziffr did not take the values**. The last one is the single place a failed delivery ends: wire Slack, mail or an Error Trigger there. The notes hold no key and no real address, and you may delete them.
+The workflow has n8n's yellow notes on the canvas: **Read me** (the whole set-up), **Settings**, **Put your system here**, **What is filled**, **Shape values**, **Send to Ziffr** and **Ziffr did not take the values**. The last one is the single place a failed delivery ends: wire Slack, mail or an Error Trigger there. A file downloaded in Ziffr has **Start here** instead of **Read me**, with one list of what is left. The notes hold no key and no real address, and you may delete them.
 
 ## Rules and limits
 

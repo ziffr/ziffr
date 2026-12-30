@@ -72,7 +72,7 @@ You see who was asked and what became of it, or who is asked and when, with a bu
 | Preview | First, for one of Ziffr's own that is not installed. For a Marketplace Starter Kit, its page under **All** is the preview. For a file, its [preview](#installing-from-a-file) comes first. | Nothing |
 | A list, such as your sales team | For each Repeat | A name and email address for each line, or someone already here |
 | A place, such as who approves | For each other Position that is used | **I do**, **Someone already here** or **Someone else** |
-| **Who provides these numbers?** | When no Position submits them | **I do**, other people (up to 5) or **Nobody for now** |
+| **Who provides these numbers?** | When no Position submits them and no system sends them | **I do**, other people (up to 5) or **Nobody for now** |
 | A number, such as a quota | When the Starter Kit asks one | A figure for each line, or one. It becomes the Metric's target |
 | **Where do the numbers come from?** | When a number can come from a system | People type them, or your system or a spreadsheet |
 | **Ready to start?** | Last | A check of everything, and anything you have to confirm |
@@ -94,7 +94,7 @@ The preview says which limit is too small before you answer anything, for exampl
 
 **The Theme.** A dashboard made by a set-up takes the Theme that the Starter Kit's decks name. If they name none, or different ones, it follows the team default. Dashboards you already have keep their look. A Theme that shows the Starter Kit's logo shows it when the dashboard is presented or opened from a View Link. A Theme that shows the Starter Kit author's logo is not applied by itself: choose it in the dashboard's theme picker, which asks first. You can change the Theme there at any time.
 
-**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them**, **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
+**Later,** on the installed Starter Kit (its card's main link, or its page), you see only what applies: **Set it up**, **Open dashboard**, **Choose who provides them** (for numbers a system sends that nothing fills yet: **Have someone type them for now**), **Add a** line, set the numbers for a new quarter, **Change who approves**, **Invite the people from this set-up** and [Choose parts yourself](#set-up-with-positions).
 
 ### To finish, do this
 

@@ -1,6 +1,8 @@
 # 0087 The Catalogue, what an Installation may have, and the license file
 
-**Status:** draft, nothing built. **Placeholder issue:** #1953 (the signed license file); the tracking issue and the tickets are opened only when the owner approves this spec. Builds on spec 0081 (Feature Access), spec 0086 (Organisations), spec 0029 and ADR 0013 (Sizes), spec 0040 and ADR 0015 (trials), specs 0030, 0059, 0070 and 0073 (Packs and the Marketplace). Written after the owner's decisions of 2026-12-05, quoted below; amended the same day with decisions 6 to 9.
+**Status:** parked (owner, 2026-12-30): its open tickets are closed as not planned; what is already on `main` stays.
+
+Before it was parked: draft, nothing built. **Placeholder issue:** #1953 (the signed license file); the tracking issue and the tickets are opened only when the owner approves this spec. Builds on spec 0081 (Feature Access), spec 0086 (Organisations), spec 0029 and ADR 0013 (Sizes), spec 0040 and ADR 0015 (trials), specs 0030, 0059, 0070 and 0073 (Packs and the Marketplace). Written after the owner's decisions of 2026-12-05, quoted below; amended the same day with decisions 6 to 9.
 
 ## Owner decisions that shape this spec (2026-12-05, binding)
 

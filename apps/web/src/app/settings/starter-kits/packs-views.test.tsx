@@ -37,7 +37,7 @@ const pack: ShownPack = {
   added: [{ kind: "metric", name: "Members" }, { kind: "metric", name: "Fees" }, { kind: "dashboard", name: "Club board" }],
 } as unknown as ShownPack;
 const draft: PackDraftSummary = { id: "d1", name: "Bakery", version: "1.0.0", fromGithub: true, updatedAt: "2026-11-01T10:00:00.000Z", published: false, publish: { state: "waiting-for-person", version: "1.0.0" } as PackDraftSummary["publish"] };
-const card = { installId: 7, setUp: true, finish: null, dashboard: 3, providers: 2, numbers: null, approver: false, invite: 0, check: false };
+const card = { installId: 7, setUp: true, finish: null, dashboard: 3, providers: 2, typeable: false, numbers: null, approver: false, invite: 0, check: false };
 const owner = { manages: true, demo: false, guest: false };
 const member = { manages: false, demo: false, guest: false };
 

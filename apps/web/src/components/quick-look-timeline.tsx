@@ -85,7 +85,9 @@ export function QuickLookTimeline({ metric, numberStyle }: { metric: QuickLookMe
   const shown = periods.map((p) => ({ ...p, entries: p.entries.filter((e) => shows(filter, e)) })).filter((p) => filter === "all" || p.entries.length > 0);
   const said = (v: number) => ratingValueWords(metric, v) ?? formatValue(metric, v, numberStyle);
   const choices = (of: typeof periods) => of.flatMap((p) => (p.value === null ? [] : [{ period: p.period, label: p.label, value: said(p.value) }]));
-  const askAbout = people.length ? choices(periods) : [];
+  const valued = choices(periods);
+  const unvalued = pages[0]?.unvalued;
+  const askAbout = !people.length ? [] : valued.length || !unvalued ? valued : [{ ...unvalued, value: "no value yet" }];
   const noteOn = choices(periods.filter((p) => p.mayWriteNote));
   const offers = [
     ...(noteOn.length ? [["note", "Note", NotebookPen] as const] : []),

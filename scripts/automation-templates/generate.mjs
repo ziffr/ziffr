@@ -938,11 +938,13 @@ const ANY_READ_ME = `Any system to Ziffr: values
 
 What it does: on a schedule it asks Ziffr which periods already hold a value, takes the rows your system hands over, checks them, sends them to a Feed with a stable key, waits and tries again when Ziffr is down, and fails the run with the reason when a value is refused.
 
-Downloaded in Ziffr? Follow the note Start here: it lists what is left, the login included. From the docs, four things to do:
+Four things to do:
 1. Fill in the Settings node.
 2. Put your system in: replace the node "Put your system here" with your own nodes, ending in plain rows.
 3. The Feed Key, unless the file holds it already: add a Header Auth credential (name Authorization, value Bearer <your Feed Key>) on every step that calls Ziffr.
 4. Press Execute workflow once, then turn on the schedule (newer n8n: Publish). Until your nodes hand over a row, the run fails and says so, and nothing is sent.
+
+Only if you switch on Something changed: it needs a second login, Ziffr change call, that you make yourself. The note How it updates says what goes in it. On the schedule alone, leave it.
 
 What it never does: hold your system's login for Ziffr, or send anything but rows (a metric, a value and a period).`;
 const anyFeed = () => {
@@ -1334,7 +1336,7 @@ function exportsFrom() {
   const key = ["generic", "httpHeaderAuth", "Ziffr export key"];
   w.http("List runs", "GET", "={{ String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '') }}/api/v1/exports/{{ encodeURIComponent($json.exportId) }}/runs", key, 1100, 260, { query: [["after", "={{ $json.after }}"]] });
   w.code("Files to fetch", code("export-files"), 1320, 260);
-  w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } } };
+  w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } }, batching: { batch: { batchSize: 1, batchInterval: 500 } } };
   w.code("Check files", code("export-check"), 1760, 260);
   w.add("Your step: load the files", "n8n-nodes-base.noOp", {}, 1980, 260);
   is("A run failed?", "failed", 1100, 480);

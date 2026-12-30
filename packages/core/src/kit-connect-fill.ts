@@ -1,7 +1,7 @@
 // "Connect n8n" for a flow of a Starter Kit (GLOSSARY: Starter Kit, Feed, Feed Key): the pure part, which fills a copy of an
 // accepted flow with this Ziffr's address and the chosen Metrics, leaves it switched off, and names every blank that is left.
 // The flow's text is untrusted (it came from a kit author), so the Feed Key is never written into it. A web request node that
-// calls Ziffr is rebuilt (literal address, only known settings) and given an empty login slot that the person fills in n8n.
+// calls Ziffr is rebuilt (literal address, only known settings) and left for the person to give the Feed Key's login in n8n.
 // Only listed kinds of step are taken, and the author's words are shown in what Ziffr says only when they are a plain name.
 // The publisher's words must not steer the person: Ziffr names the steps that take the key and words every blank itself.
 // A flow that needs a Webhook's signing secret is taken only when it is one of Ziffr's own task or export templates.
@@ -16,6 +16,11 @@ import plannerFrom from "../../../docs/automations/planner-from-ziffr.json";
 import plannerTo from "../../../docs/automations/planner-to-ziffr.json";
 import todoistFrom from "../../../docs/automations/todoist-from-ziffr.json";
 import todoistTo from "../../../docs/automations/todoist-to-ziffr.json";
+
+/** How the person gives the Ziffr steps their login, in the words n8n 3.7 shows. */
+function loginTodo(credential: string, [first, ...rest]: string[]): string {
+  return `Open the step ${first} and press \u201cConnect to Header Auth\u201d (if it shows \u201cSelect Credential\u201d, open that and choose \u201cCreate new credential\u201d). Make the login \u201c${credential}\u201d with the key${rest.length ? `; n8n then puts it on ${rest.join(" and ")} too` : ""}. Use it in no other step. Paste the key only into the n8n login, never into a step.`;
+}
 
 /** A node as a flow file holds it; only what is read here is typed. */
 type Node = { name?: string; type?: string; notes?: string; disabled?: boolean; credentials?: unknown; parameters?: Record<string, unknown>; [k: string]: unknown };
@@ -142,7 +147,14 @@ const OPTION_KEYS = ["timeout", "batching", "response"];
 const HEADERS = new Set(["content-type", "accept", "idempotency-key"]);
 const pick = (from: object, keys: string[]) => Object.fromEntries(Object.entries(from).filter(([k]) => keys.includes(k)));
 
-/** A web request node made again for Ziffr: a literal address, redirects off and the named login slot. */
+/**
+ * The login name a file gives a step whose login does not exist yet. It matches nothing on purpose: n8n then offers
+ * "Connect to Header Auth" (or "Select Credential") on the step, and never shows a login as chosen that cannot run, nor puts
+ * another system's login there. Once the person makes one in a step, n8n gives it to every step naming the same one.
+ */
+export const unsetLogin = (credential: string): string => `Not set up yet: ${credential}`;
+
+/** A web request node made again for Ziffr: a literal address, redirects off and the unset login. */
 function rebuild(node: Node, url: string, credential: string): Node {
   const old = node.parameters ?? {};
   const method = typeof old.method === "string" && /^(GET|POST|PUT|PATCH)$/.test(old.method) ? old.method : "GET";
@@ -157,7 +169,7 @@ function rebuild(node: Node, url: string, credential: string): Node {
       ...(headers.length ? { sendHeaders: true, headerParameters: { parameters: headers } } : {}),
       options: { ...pick((old.options as object | undefined) ?? {}, OPTION_KEYS), redirect: { redirect: { followRedirects: false } } },
     },
-    credentials: { httpHeaderAuth: { id: null, name: credential } },
+    credentials: { httpHeaderAuth: { id: null, name: unsetLogin(credential) } },
   };
 }
 
@@ -273,7 +285,7 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   for (const n of nodes) {
     const at = String(n.name ?? "");
     const p = (n.parameters ??= {});
-    const ours = !!n.credentials;
+    const ours = keyed.includes(n);
     if (WEBHOOKS.has(String(n.type)) && isBlank(p.path ?? "")) {
       p.path = fill.path();
       todo.push({ node: at, text: fill.webhook ? "Ziffr gave this step the web address its new Webhook sends to. Leave the path as it is." : "Ziffr made a new web address for this step. Copy its Production URL from n8n into the system that calls it." });
@@ -313,9 +325,7 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   for (const t of todo) t.node = shownStep(t.node);
   // Added after the names are checked: this one belongs to no step.
   if (fill.webhook && exporting) todo.push({ node: "", text: "In Ziffr, choose this Webhook on the export under \u201cWebhook\u201d." });
-  if (!fill.webhook) todo.unshift({ node: "", text: slotted
-    ? `Create the login \u201c${credential}\u201d with the key, then choose it in ${rebuilt.length === 1 ? "this step" : "these steps"} and no other: ${rebuilt.join(", ")}. Paste the key only into the n8n login, never into a step.`
-    : `Ziffr found no step that it knows sends to a Feed.` });
+  if (!fill.webhook) todo.unshift({ node: "", text: slotted ? loginTodo(credential, rebuilt) : `Ziffr found no step that it knows sends to a Feed.` });
   const xs = nodes.map((n) => (n.position as number[] | undefined)?.[0] ?? 0), ys = nodes.map((n) => (n.position as number[] | undefined)?.[1] ?? 0);
   const list = todo.map((t) => `- ${t.node ? `**${t.node}**: ` : ""}${t.text}`).join("\n");
   nodes.push({

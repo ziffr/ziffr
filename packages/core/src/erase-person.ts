@@ -131,6 +131,7 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   if (outcome === "not_new") throw new Refused("This account is no longer new and empty, so Ziffr keeps it.");
   if (outcome === "member") throw new Refused("You are still a member of a Workspace. Leave or delete each Workspace first.");
   if (outcome === "only_admin") throw new Refused("You are the only Installation Admin and other people use this Installation. Add another Installation Admin first.");
+  if (outcome === "last_organisation_admin") throw new Refused("This is the last Organisation Admin of an Organisation that still has Workspaces. Another Admin is named first.");
   if (outcome === "not_a_person") throw new Forbidden("Only a person who signs in can be erased.");
   if (outcome !== "ok") throw new ServerFault(FAILED);
   if (signIn) {
