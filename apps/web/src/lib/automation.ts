@@ -10,3 +10,6 @@ export const N8N_REACHES_ZIFFR: string = process.env.ZIFFR_AUTOMATION_ZIFFR_URL 
 
 /** The public base address of the bundled Automation's webhooks (a domain, or a tunnel or proxy of the operator's), or "" when unknown. */
 export const AUTOMATION_WEBHOOK_URL: string = process.env.ZIFFR_AUTOMATION_WEBHOOK_URL || "";
+
+/** Where Ziffr itself sends events to the bundled Automation: the public address, else the one inside the stack, or "". */
+export const AUTOMATION_SEND_URL: string = AUTOMATION_WEBHOOK_URL || process.env.ZIFFR_AUTOMATION_SEND_URL || "";
