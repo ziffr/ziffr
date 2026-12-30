@@ -24,6 +24,10 @@ export const AUDIT_KINDS = {
   "domain_joining.off": "switched Domain Joining off",
   "org_add.on": "switched on adding people without asking for the Organisation's Admins",
   "org_add.off": "switched off adding people without asking for the Organisation's Admins",
+  "workspace.move_offered": "offered to move to another Organisation the Workspace",
+  "workspace.move_withdrawn": "withdrew the offer to move to another Organisation the Workspace",
+  "workspace.move_declined": "declined, for another Organisation, to take in the Workspace",
+  "workspace.moved": "accepted into another Organisation the Workspace",
   "contact.added": "added the Contact",
   "contact.removed": "removed the Contact",
   "share.granted": "shared",
@@ -239,6 +243,7 @@ export const AUDIT_KINDS = {
   "workspace.assistants_act_after_yes_changed": "switched “Assistants act after a yes” on or off",
   // Offers (spec 0088): the source's log names the Metric and the target; the target's log names the Metric and the source,
   // which an Offered Metric shows its members anyway, and never the person who made it (another Workspace's member).
+  "offer.ended_by_move": "saw Offers end, because a Workspace moved to another Organisation, with",
   "offer.made": "offered the Metric to another Workspace of the Organisation",
   "offer.withdrawn": "withdrew an Offer of the Metric",
   "offer.ended": "saw an Offer of the Metric end, because the person who made it no longer may offer it,",
