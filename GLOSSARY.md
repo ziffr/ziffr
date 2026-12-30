@@ -808,7 +808,7 @@ Copying a Workspace, an Organisation or a person's own settings from one Install
 _Avoid_: Backup, restore, migration, sync, transfer, switch
 
 **Workspace Transfer**:
-A Workspace passing from one Organisation to another on the same Installation (spec 0114): its Owner, signed in, offers it by the e-mail address of an Organisation Admin, and an Organisation Admin of that Organisation accepts or declines within 30 days; the Owner may withdraw. Nothing inside the Workspace changes, and neither do its Plan and billing; from then on the new Organisation's blocks, removals and Allowances apply. The Admin sees only its name, its people with their roles and counts, gains no role, and the offer never tells the sender whether an address is an Admin's. Not a **Move** (a copy to another Installation) and not an **Offer** (of a Metric). Demo, Nordwind and Showcase Workspaces cannot be transferred.
+A Workspace passing from one Organisation to another on the same Installation (spec 0114): its Owner, signed in, offers it by the e-mail address of an Organisation Admin, and that person, and nobody else, accepts or declines within 30 days; the Owner may withdraw. Nothing inside the Workspace changes, and neither do its Plan and billing; from then on the new Organisation's blocks, removals and Allowances apply. The Admin sees only its name, its people with their roles and counts, gains no role, and the offer never tells the sender whether an address is an Admin's. Not a **Move** (a copy to another Installation) and not an **Offer** (of a Metric). Demo, Nordwind and Showcase Workspaces cannot be transferred.
 _Avoid_: Move, migration, hand-over
 
 **Person Move**:

@@ -280,7 +280,7 @@ On a person's row:
 The signed-in Owner of a Workspace sees this card where Organisation screens are switched on. Use it when your company takes over a Workspace you started on your own.
 
 1. Type the email address of an Organisation Admin of the other Organisation and choose **Offer the Workspace**. Ziffr never says whether the address belongs to an Admin.
-2. That Admin opens **Workspace moves** (from the Organisation card in Workspace settings) and chooses **Accept** or **Decline** within 30 days. Until then you can **Withdraw the offer**.
+2. Only that person can answer. They open **Workspace moves** (from the Organisation card in Workspace settings) and chooses **Accept** or **Decline** within 30 days. Until then you can **Withdraw the offer**.
 
 Everything in the Workspace stays: Metrics, values, people, roles, Feeds, Connections, keys, plan and billing. The new Organisation's blocks, removals and allowances apply from then on, and Offers to and from the Workspace end. Its Admins see the name, the people with their roles and counts, never your numbers. To move back, do the same two steps the other way round. You get an email about each step. A demo, Nordwind or Showcase Workspace cannot be moved.
 

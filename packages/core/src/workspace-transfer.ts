@@ -1,5 +1,5 @@
 // Workspace Transfer (GLOSSARY: Workspace Transfer; spec 0114): a Workspace's Owner offers it to another Organisation, named by the
-// email address of one of its Organisation Admins, and an Organisation Admin there accepts or declines. Two yeses, both from a signed-in
+// email address of one of its Organisation Admins, and that person alone, as an Organisation Admin there, accepts or declines. Two yeses, both from a signed-in
 // person, never a key or assistant. The move itself and every check that must hold together with it are one database transaction
 // (accept_workspace_transfer). The Organisation Admin gains no Workspace Role and sees only the name, the people with their roles and
 // how many Metrics there are. Offering answers the same whether or not the address belongs to anyone.
@@ -84,8 +84,10 @@ async function adminsAt(email: string, from: string): Promise<{ organisationId: 
 
 /** Tells the Admin at the address, if there is one. Never awaited by the person offering: the time it takes would tell. */
 async function tellAddressed(email: string, from: string, subject: string, text: (organisation: string) => string): Promise<void> {
-  const [first] = await adminsAt(email, from);
-  if (first) await tell(email, subject, text(await mailOrganisationName(first.organisationId)));
+  const found = await adminsAt(email, from);
+  if (!found.length) return;
+  const names = await Promise.all(found.map((f) => mailOrganisationName(f.organisationId)));
+  await tell(email, subject, text(names.join(" or ")));
 }
 
 /** The Owner offers the Workspace. The answer is the same whether or not the address is an Organisation Admin's. */
@@ -140,16 +142,13 @@ export type IncomingWorkspaceTransfer = {
 
 type Waiting = { id: string; workspaceId: string; from: string; offeredBy: string; expiresAt: string };
 
-/** The offers waiting for this Organisation: addressed to the address of one of its Admins. The one check behind list, accept and decline. */
-async function waitingFor(organisationId: string): Promise<Waiting[]> {
-  const { data: admins, error } = await db().from("organisation_admins").select("person_id").eq("organisation_id", organisationId);
-  if (error) throw new Error("The Organisation could not be read.");
-  const { data: people, error: e2 } = await db().from("profiles").select("email").in("id", (admins ?? []).map((a) => a.person_id as string)).is("erased_at", null);
-  if (e2) throw new Error("The Organisation could not be read.");
-  const emails = (people ?? []).flatMap((p) => (p.email ? [String(p.email).toLowerCase()] : []));
-  if (!emails.length) return [];
+/** The offers this Admin may answer for this Organisation: addressed to their own address, nobody else's. The one check behind list, accept and decline. */
+async function waitingFor(organisationId: string, personId: string): Promise<Waiting[]> {
+  const { data: me, error } = await db().from("profiles").select("email").eq("id", personId).is("erased_at", null).maybeSingle();
+  if (error) throw new Error("The offers could not be read.");
+  if (!me?.email) return [];
   const { data, error: e3 } = await db().from("workspace_transfers").select("id, workspace_id, from_organisation_id, offered_by, expires_at")
-    .eq("state", "waiting").in("to_email", emails).neq("from_organisation_id", organisationId).gt("expires_at", new Date().toISOString()).order("created_at").limit(100);
+    .eq("state", "waiting").eq("to_email", String(me.email).toLowerCase()).neq("from_organisation_id", organisationId).gt("expires_at", new Date().toISOString()).order("created_at").limit(100);
   if (e3) throw new Error("The offers could not be read.");
   const offers: Waiting[] = [];
   // An offer whose maker may no longer make it is as if it were not there: checked before anything about the Workspace is read.
@@ -186,7 +185,7 @@ async function admin(actor: { personId: string; organisationId: string }) {
 export async function incomingWorkspaceTransfers(actor: { personId: string; organisationId: string }): Promise<IncomingWorkspaceTransfer[]> {
   const a = await admin(actor);
   const out: IncomingWorkspaceTransfer[] = [];
-  for (const offer of await waitingFor(a.organisationId)) {
+  for (const offer of await waitingFor(a.organisationId, a.personId)) {
     const [space, members, metrics] = await Promise.all([
       movable(offer.workspaceId),
       db().from("memberships").select("role, profiles!inner(name, email)").eq("workspace_id", offer.workspaceId),
@@ -207,7 +206,7 @@ export async function incomingWorkspaceTransfers(actor: { personId: string; orga
 export async function declineWorkspaceTransfer(actor: { personId: string; organisationId: string }, transferId: string): Promise<void> {
   const a = await admin(actor);
   await assertNotMadeUp(a, "answer an offer of a Workspace");
-  const offer = UUID.test(String(transferId)) ? (await waitingFor(a.organisationId)).find((o) => o.id === transferId) : undefined;
+  const offer = UUID.test(String(transferId)) ? (await waitingFor(a.organisationId, a.personId)).find((o) => o.id === transferId) : undefined;
   if (!offer) throw new Refused(GONE);
   const { data: done, error } = await db().from("workspace_transfers").update({ state: "declined", to_email: null, to_organisation_id: a.organisationId, answered_by: a.personId, answered_at: new Date().toISOString() })
     .eq("id", offer.id).eq("state", "waiting").select("id");
@@ -267,7 +266,7 @@ type Moved = { workspaceId: string; from: string; offeredBy: string; slack: stri
 export async function acceptWorkspaceTransfer(actor: { personId: string; organisationId: string }, transferId: string): Promise<void> {
   const a = await admin(actor);
   await assertNotMadeUp(a, "answer an offer of a Workspace");
-  const offer = UUID.test(String(transferId)) ? (await waitingFor(a.organisationId)).find((o) => o.id === transferId) : undefined;
+  const offer = UUID.test(String(transferId)) ? (await waitingFor(a.organisationId, a.personId)).find((o) => o.id === transferId) : undefined;
   if (!offer) throw new Refused(GONE);
   // The stored limits the database checks against, resolved again first.
   await Promise.all([refreshWorkspaceAllowance(a.organisationId), refreshPeopleAllowance(a.organisationId), refreshGuestAllowance(a.organisationId), refreshMetricLimits(a.organisationId)]);

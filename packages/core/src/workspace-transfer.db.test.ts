@@ -29,6 +29,8 @@ async function setup() {
     await db().from("organisation_blocks").delete().eq("organisation_id", company.organisation);
     await db().from("organisation_log").delete().in("organisation_id", [from, company.organisation]);
     await own.cleanup();
+    // The old Organisation stays after a move; the test takes it away, or the hosted setting cannot be switched off again.
+    await db().from("organisations").delete().eq("id", from);
   });
   const admin = { personId: company.owner, organisationId: company.organisation };
   const offer = async () => { await offerWorkspaceTransfer(own.actor(anna), { email: ` ${boss.toUpperCase()} ` }); return (await incomingWorkspaceTransfers(admin))[0]!; };
@@ -88,6 +90,20 @@ describe("answering", () => {
     expect(await s.where()).toBe(s.from);
   });
 
+  it("is only for the person addressed, not another Admin of the same Organisation", async () => {
+    const s = await setup();
+    const seen = await s.offer();
+    const second = await s.company.w.person("member");
+    await db().from("organisation_admins").insert({ organisation_id: s.company.organisation, person_id: second }).throwOnError();
+    const other = { personId: second, organisationId: s.company.organisation };
+    expect(await incomingWorkspaceTransfers(other)).toEqual([]);
+    await expect(acceptWorkspaceTransfer(other, seen.id)).rejects.toThrow("no longer waiting");
+    await expect(declineWorkspaceTransfer(other, seen.id)).rejects.toThrow("no longer waiting");
+    const { error } = await db().rpc("accept_workspace_transfer", { p_transfer: seen.id, p_org: s.company.organisation, p_admin: second });
+    expect(error?.message).toBe("gone");
+    expect(await s.where()).toBe(s.from);
+  });
+
   it("declines without moving anything", async () => {
     const s = await setup();
     await declineWorkspaceTransfer(s.admin, (await s.offer()).id);
@@ -136,7 +152,7 @@ describe("answering", () => {
     const saved = process.env.ZIFFR_SECRETS_KEY;
     process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 7).toString("base64");
     cleanups.push(async () => { await db().from("slack_installations").delete().eq("workspace_id", s.own.id); if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; });
-    await db().from("slack_installations").insert({ workspace_id: s.own.id, organisation_id: s.from, team_id: `T${randomUUID().slice(0, 8)}`, app_id: "A1", bot_user_id: "U1", bot_token: sealSecret("xoxb-test", slackOrganisationContext(s.from)), token_sealed_by: "organisation" }).throwOnError();
+    await db().from("slack_installations").insert({ workspace_id: s.own.id, organisation_id: s.from, team_id: `T${randomUUID().slice(0, 8)}`, app_id: "A0TEST1", bot_user_id: "U1", bot_token: sealSecret("xoxb-test", slackOrganisationContext(s.from)), token_sealed_by: "organisation" }).throwOnError();
     await acceptWorkspaceTransfer(s.admin, (await s.offer()).id);
     const row = (await db().from("slack_installations").select("organisation_id, bot_token").eq("workspace_id", s.own.id).single()).data!;
     expect(row.organisation_id).toBe(s.company.organisation);

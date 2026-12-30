@@ -38,7 +38,7 @@ export default async function WorkspaceMovesPage() {
               <ul className="flex flex-col gap-1">
                 {o.people.map((p, i) => <li key={i} className="break-words">{p.name}{p.email && p.email !== p.name ? ` (${p.email})` : ""}: {ROLE[p.role] ?? p.role}</li>)}
               </ul>
-              <AnswerTransfer id={o.id} name={o.workspaceName} />
+              <AnswerTransfer id={o.id} name={o.workspaceName} organisation={organisation.name} />
             </Card>
           </li>
         ))}

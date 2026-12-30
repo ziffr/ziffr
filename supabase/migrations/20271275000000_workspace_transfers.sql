@@ -123,13 +123,12 @@ begin
 
   select * into v_to from organisations where id = p_org;
   if not found or v_to.implicit then raise exception 'gone' using errcode = 'ZF0O2'; end if;
-  -- The one accepting is an Admin of the target, and the offer was addressed to one of its Admins.
+  -- The one accepting is an Admin of the target, and the offer was addressed to them and nobody else.
   if not exists (select 1 from organisation_admins a where a.organisation_id = p_org and a.person_id = p_admin)
      or organisation_blocked(p_org, p_admin) then
     raise exception 'gone' using errcode = 'ZF0O2';
   end if;
-  if not exists (select 1 from organisation_admins a join profiles p on p.id = a.person_id
-                 where a.organisation_id = p_org and lower(p.email) = t.to_email) then
+  if not exists (select 1 from profiles p where p.id = p_admin and lower(p.email) = t.to_email) then
     raise exception 'gone' using errcode = 'ZF0O2';
   end if;
   if not exists (select 1 from memberships m where m.workspace_id = w.id and m.user_id = t.offered_by and m.role = 'owner') then

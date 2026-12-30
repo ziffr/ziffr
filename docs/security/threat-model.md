@@ -434,7 +434,7 @@ An Owner offers their Workspace to another Organisation and its Admin accepts. T
 
 | Threat | Mitigation |
 | --- | --- |
-| **A key, assistant or Admin moves a Workspace** (elevation) | Offer and withdraw need the signed-in Owner; accept and decline a signed-in Organisation Admin of the addressed Organisation. The link changes only inside one service-role function; a direct update is refused by the database. |
+| **A key, assistant or Admin moves a Workspace** (elevation) | Offer and withdraw need the signed-in Owner; accept and decline the signed-in person at the named address, as an Admin of the accepting Organisation (another Admin of it cannot), checked in core and database. The link changes only inside one service-role function; a direct update is refused by the database. |
 | **An address is tested** (information disclosure) | The offer answers the same for every address, is rate limited, and the mail goes out without the caller waiting. |
 | **The Admin learns more than a member of their Organisation may** | Before accepting they see the name, people and roles and a count; after it they gain no role. An offer whose maker is no longer an Owner or is blocked shows nothing. |
 | **A move escapes a block** (elevation) | An offer ends when the Owner is blocked there. Accepting is refused while the Owner or a member is blocked in either Organisation, in words that name neither. |
