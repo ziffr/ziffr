@@ -1,5 +1,6 @@
 // Throwaway workspaces for database tests: each test builds what it needs and removes it again, so tests never see
 // each other's rows or the demo's.
+import { pushDialogTurn, type AskDialogApp } from "../ask-dialog";
 import { randomUUID } from "node:crypto";
 import { db } from "../db";
 import { storeCondensedFor, type CondensedInput } from "../condensed-values";
@@ -254,4 +255,11 @@ export async function organisationIdOf(workspaceId: string): Promise<string> {
 export async function implicitOrganisationId(): Promise<string> {
   const { data } = await must(db().from("organisations").select("id").eq("implicit", true).single());
   return (data as { id: string }).id;
+}
+
+/** One remembered Ask Ziffr turn of the acting person in an app, with the Workspace's key and Memory set so that it is kept (spec 0128). */
+export async function rememberedTurn(actor: Actor, app: AskDialogApp): Promise<void> {
+  process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 7).toString("base64");
+  await must(db().from("workspace_model_keys").upsert({ workspace_id: actor.workspaceId, provider: "anthropic", model_key: "x".repeat(40), last_four: "abcd", ask_memory: "24h", ask_memory_ack_at: new Date().toISOString() }));
+  if (!(await pushDialogTurn(actor, app, { question: "q", answer: "a", metricIds: [], startedAt: new Date(Date.now() - 2000) }))) throw new Error("The turn was not remembered.");
 }

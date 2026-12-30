@@ -2,6 +2,8 @@
 // database, the fake Graph API and signed requests: an unasked number is never guessed into a Workspace, a quoted reply
 // goes to the Workspace that sent it, the keyword menu says one thing to every wrong choice, a choice is kept per
 // Organisation, and the Organisation's wiring is shown only to its Admin.
+import { rememberedTurn } from "./test/db-fixtures";
+import { blockInOrganisationOf } from "./test/organisation-admin-fixtures";
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
@@ -169,5 +171,17 @@ describe("WhatsApp messages on the connection of an Organisation", () => {
     delete process.env.ZIFFR_SECRETS_KEY;
     try { await endWhatsAppConnection(one); } finally { process.env.ZIFFR_SECRETS_KEY = key; }
     expect((await db().from("whatsapp_connections").select("workspace_id").eq("organisation_id", orgId)).data).toEqual([]);
+  });
+});
+
+describe("\"forget this\" with no Workspace chosen (spec 0128)", () => {
+  it.each([false, true])("erases in every one, and says nothing where the person is held back (held: %s)", async (held) => {
+    const x = await setup();
+    for (const w of [x.one, x.two]) await rememberedTurn(as(x.ann, w, "member"), "whatsapp");
+    if (held) cleanups.push(await blockInOrganisationOf(x.two, x.ann));
+    const before = said().length;
+    await typed(x, "forget this");
+    for (const w of [x.one, x.two]) expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", w)).data).toEqual([]);
+    expect(said()).toHaveLength(before + (held ? 0 : 1));
   });
 });

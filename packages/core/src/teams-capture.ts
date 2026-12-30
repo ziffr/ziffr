@@ -14,6 +14,7 @@
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { chatWorkspaceAnswer, chooseWorkspaceHint, chosenChatWorkspace, inWorkspace, ofOnePerson } from "./chat-workspace-command";
 import { pressAmong, readCapturePress, takeAmong, type CaptureFrom, type CaptureReply } from "./capture-chat";
+import { forgetAmong } from "./chat-route";
 import { cancelWaitingAmong } from "./chat-waiting-cancel";
 import type { AskProposal } from "./ask-chat";
 import { db } from "./db";
@@ -50,11 +51,28 @@ export async function cancelWaitingTeams(event: TeamsFrom, text: string): Promis
 
 /** The people this account stands for in this chat now, one for each Workspace that may answer them. */
 export async function sendersOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> {
+  const proven = await provenOf(links, from);
+  const held = await Promise.all(proven.map((a) => sendingHeldBack(a.workspaceId, a.personId)));
+  return proven.filter((_, i) => !held[i]);
+}
+
+/** "Forget this" (spec 0128): erases in every Workspace the account is proven in, held back or not, before any narrowing. Nothing is said where one holds them
+ * back. False where the message is not it, so it goes its usual way. */
+export async function forgetTeams(request: TeamsRequest, event: Extract<TeamsEvent, { kind: "typed" }>, links: TeamsLink[]): Promise<boolean> {
+  if (!event.own) return false;
+  const proven = await provenOf(links, event);
+  const forgot = await forgetAmong(proven, "teams", event.text);
+  if (!forgot) return false;
+  if (forgot.replies) await answer(request, proven[0], event, forgot.replies);
+  return true;
+}
+
+/** Every Workspace and person this account and chat are proven for, whether or not they may be answered. */
+async function provenOf(links: TeamsLink[], from: TeamsFrom): Promise<Actor[]> {
   const found = await Promise.all(links.map(async ({ workspace_id: workspaceId, person_id: personId }): Promise<Actor | null> => {
     if (workspaceId === DEMO_WORKSPACE_ID || (await teamsTenantOf(workspaceId)) !== from.tenantId) return null;
     const now = await teamsAccountFor(workspaceId, personId);
     if (now.userId !== from.userId || now.tenantId !== from.tenantId || now.conversationId !== from.conversationId) return null;
-    if (await sendingHeldBack(workspaceId, personId)) return null;
     const { data, error } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
     if (error) throw new Error("The person could not be read.");
     // A Contact has no membership: the least role there is.

@@ -187,10 +187,6 @@ async function askZiffr(ws: string, personId: string, how: { text: string; waId?
     text = words;
   }
   const link = await whatsAppLinkOf(ws, personId);
-  // "Forget this" comes before the turn gate: it calls no model and is not counted, and a person can always erase their turns (spec 0128).
-  const forgotten = (await forgetAmong([actor], "whatsapp", text.slice(0, 5000)))?.replies;
-  if (forgotten && link && Date.now() - link.lastInboundAt.getTime() < WHATSAPP_WINDOW_MS) { await sayAnswer(ws, personId, forgotten); return "answered"; }
-  if (forgotten !== undefined) return "limited";
   if (!link || Date.now() - link.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) return "limited";
   if (!(await takeCaptureTurn(actor, "whatsapp"))) return "limited";
   const proposal = "text" in how && how.waId && how.messageId ? proposalOf(actor, ws, how.waId, how.messageId, text) : undefined;
@@ -233,9 +229,33 @@ function askedOutcome(a: Asked): WhatsAppOutcome {
 
 const LONE_NUMBER_MS = 6 * 3_600_000; // older than this, a number with no quote is not matched to the one waiting Prompt
 
+/** "Forget this" (spec 0128): erases in every place the account is linked, before a held-back person, a switched-off Workspace or the Workspace choice can stop
+ * it. One reply, only where nothing holds the person back and the 24 hours are open. Null where the message is not it (or quotes another). */
+export async function forgetWhatsApp(places: readonly { ws: string; personId: string }[], m: WhatsAppMessage): Promise<WhatsAppHandled | null> {
+  if (m.text === null || m.quoted) return null;
+  const said = m.text.trim().slice(0, 5000);
+  const routed = routeWords("whatsapp", said, false);
+  if (!(routed.step === 2 && routed.command === "forget")) return null;
+  const linked = places.filter((p) => p.ws !== DEMO_WORKSPACE_ID);
+  const actors = await Promise.all(linked.map((p) => actorOf(p.ws, p.personId)));
+  const forgot = await forgetAmong(actors, "whatsapp", said);
+  if (!forgot) return null;
+  await cancelWaitingAmong(actors, "whatsapp", said);
+  if (!forgot.replies) return { outcome: "refused", deliveryId: null };
+  for (const { ws, personId } of linked) {
+    const link = (await whatsAppSends(ws)) ? await whatsAppLinkOf(ws, personId) : null;
+    if (!link || Date.now() - link.lastInboundAt.getTime() >= WHATSAPP_WINDOW_MS) continue;
+    await sayAnswer(ws, personId, forgot.replies);
+    return { outcome: "replied", deliveryId: null };
+  }
+  return { outcome: "ignored", deliveryId: null };
+}
+
 /** What one message from a person linked in this Workspace does. */
 export async function handleWhatsAppMessage(ws: string, personId: string, m: WhatsAppMessage): Promise<WhatsAppHandled> {
   const none: WhatsAppHandled = { outcome: "ignored", deliveryId: null };
+  const forgot = await forgetWhatsApp([{ ws, personId }], m);
+  if (forgot) return forgot;
   if (!(await whatsAppSends(ws))) return none;
   const said = (m.text ?? "").trim();
   // A change waiting for a plain yes lapses with any other message before anything can answer it; a quoted message or a button press is no plain yes.

@@ -9,7 +9,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
-import { isInstallationAdmin, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
+import { isInstallationAdminOrThrow, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
 import { erasePerson } from "./erase-person";
 import { practiceWorkspaceIdOf, removePracticeWorkspaceForErasure } from "./practice-workspace";
 import { removeMember } from "./handover";
@@ -64,15 +64,19 @@ function personOnly(actor: Actor): string {
   return actor.personId;
 }
 
-/** The only Installation Admin of an Installation other people use is refused: they name another first. */
+/** The only Installation Admin of an Installation other people use is refused: they name another first. Every read fails
+ * closed: a "no" made up from an error would let the deletion go on. */
 async function onlyAdminOthersUse(personId: string): Promise<boolean> {
-  if (!(await isInstallationAdmin({ personId }))) return false;
-  const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
+  if (!(await isInstallationAdminOrThrow({ personId }))) return false;
+  const { data: me, error: e1 } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
+  if (e1) throw new ServerFault(FAILED);
   const mine = ((me?.email as string | null) ?? "").toLowerCase();
   if (serverAdminAddresses().some((a) => a !== mine)) return false;
-  const { count: admins } = await db().from("installation_admins").select("person_id", { count: "exact", head: true }).neq("person_id", personId);
+  const { count: admins, error: e2 } = await db().from("installation_admins").select("person_id", { count: "exact", head: true }).neq("person_id", personId);
+  if (e2) throw new ServerFault(FAILED);
   if ((admins ?? 0) > 0) return false;
-  const { count: others } = await db().from("profiles").select("id", { count: "exact", head: true }).neq("id", personId).not("auth_user_id", "is", null).is("made_up_in", null);
+  const { count: others, error: e3 } = await db().from("profiles").select("id", { count: "exact", head: true }).neq("id", personId).not("auth_user_id", "is", null).is("made_up_in", null);
+  if (e3) throw new ServerFault(FAILED);
   return (others ?? 0) > 0;
 }
 
@@ -312,7 +316,7 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
     if (plan.owned.length && !(withWorkspaces && split.sole.every((w) => planned.has(w.workspaceId)))) return await stop("owns_workspace", true);
     if (plan.blocked && !(withWorkspaces && plan.owned.length && plan.blocked.startsWith("You own a Workspace"))) return await stop("only_admin", true);
     // An Installation Admin's request is never run on another Installation Admin: they became one since it was made.
-    if (claimed[0].requested_by_admin && (await isInstallationAdmin({ personId }))) return await stop("only_admin", true);
+    if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
     // Decided again at run time (spec 0071): confirmed as "now", but a shared Workspace came since, so the wait applies. The
     // day moves out, the person is told, and nothing is removed.
     if (claimed[0].path === "now" && plan.path === "later") {
@@ -324,8 +328,9 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       await mailDeletionConfirmed(personId, runAt, "later", undefined, !!claimed[0].requested_by_admin, true);
       return "postponed";
     }
-    // Every role is read again before anything is done to the person, so a promotion since the plan stops the run while
-    // nothing has happened yet (the removal below still refuses an Owner inside the database's own row lock).
+    // Read again before anything is done to the person, so a promotion since the plan stops the run while nothing has
+    // happened yet: their Owner roles, and below, for a request an Admin made, whether they are an Installation Admin now
+    // (the removal below still refuses an Owner inside the database's own row lock).
     const practiceId = await practiceWorkspaceIdOf(personId);
     let ownedNow = db().from("memberships").select("workspace_id").eq("user_id", personId).eq("role", "owner");
     if (practiceId) ownedNow = ownedNow.neq("workspace_id", practiceId);
@@ -342,7 +347,9 @@ export async function runAccountDeletion(personId: string): Promise<DeletionRun>
       if (whyBlockedCoOwned(again.blockedCoOwned)) return await stop("owns_workspace", true);
       for (const w of again.coOwned) if (!(await takingOver(w.workspaceId, personId))) return await stop("owns_workspace", true);
     }
-    const { data: who } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
+    if (claimed[0].requested_by_admin && (await isInstallationAdminOrThrow({ personId }))) return await stop("only_admin", true);
+    const { data: who, error: whoFailed } = await db().from("profiles").select("auth_user_id").eq("id", personId).maybeSingle();
+    if (whoFailed) throw new ServerFault(FAILED);
     if (who?.auth_user_id) {
       const { error: out } = await db().rpc("sign_out_everywhere", { p_user: who.auth_user_id as string });
       if (out) throw new ServerFault(FAILED);
