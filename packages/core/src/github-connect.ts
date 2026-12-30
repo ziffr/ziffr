@@ -16,6 +16,7 @@ import { listObservations } from "./api";
 import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { formatValue, type ValueUnit } from "./format";
+import { githubWorkflowPath } from "./github-connect-token";
 import { makeDeckFromTemplate } from "./deck-write";
 import { createDashboardFromBody } from "./dashboard-templates";
 import { addFeedToMetric, assertManagesFeeds, createFeed, createFeedKey } from "./feeds";
@@ -33,9 +34,6 @@ export const GITHUB_KIT = "ziffr/github-repository";
 
 /** The sender the workflow file runs: a published version that sends every number the page offers. */
 export const GITHUB_FEED_VERSION = "0.60.0";
-
-/** Where the workflow file goes in the repository. */
-export const GITHUB_WORKFLOW_PATH = ".github/workflows/ziffr-github-feed.yml";
 
 /** The numbers made when a repository is connected. */
 export const GITHUB_PRESELECTED = ["stars", "forks", "downloads", "commits", "active-contributors", "issues-open", "issues-closed", "prs-merged", "prs-merge-hours", "failed-run-share"];
@@ -92,7 +90,7 @@ export function githubWorkflowFile(site: string, audience: string): string {
 name: Send numbers to Ziffr
 on:
   push:
-    paths: ["${GITHUB_WORKFLOW_PATH}"] # adding the file starts the first run
+    paths: ["${githubWorkflowPath(audience)}"] # adding the file starts the first run
   schedule:
     - cron: "17 5 * * *"
   workflow_dispatch:
@@ -131,8 +129,8 @@ jobs:
 }
 
 /** Links into GitHub: its editor with the file already written, for a main branch called main and for one called master. */
-export function githubLinks(repository: string, file: string) {
-  const query = new URLSearchParams({ filename: GITHUB_WORKFLOW_PATH, value: file });
+export function githubLinks(repository: string, site: string, audience: string) {
+  const query = new URLSearchParams({ filename: githubWorkflowPath(audience), value: githubWorkflowFile(site, audience) });
   return { add: `https://github.com/${repository}/new/main?${query}`, addOnMaster: `https://github.com/${repository}/new/master?${query}` };
 }
 
@@ -339,7 +337,7 @@ export async function githubConnectState(actor: Actor): Promise<GithubConnectSta
     connection ? keyLives(actor.workspaceId, connection.key_id) : false,
     metrics.length ? tilesOf(actor, metrics) : [],
   ]);
-  const links = connection?.audience && lives && site ? githubLinks(connection.repository, githubWorkflowFile(site, connection.audience)) : null;
+  const links = connection?.audience && lives && site ? githubLinks(connection.repository, site, connection.audience) : null;
   return { repository: connection?.repository ?? null, links, stopped: connection?.key_id != null && !lives, ran: !!connection?.last_run_at, arrived: tiles.length > 0, tiles, groups, room };
 }
 
@@ -417,5 +415,5 @@ export async function githubAddLink(personId: string, workspaceId: string): Prom
   const connection = await connectionOf(workspaceId);
   const site = await siteAddress();
   if (!connection?.audience || !site || !(await keyLives(workspaceId, connection.key_id))) return null;
-  return githubLinks(connection.repository, githubWorkflowFile(site, connection.audience)).add;
+  return githubLinks(connection.repository, site, connection.audience).add;
 }

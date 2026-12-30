@@ -110,11 +110,11 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 
 **Connect your repository** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. The button is on the kit's card and on its page, for Owners and Admins, also after the kit has been added.
 
-1. Paste your repository's address and press **1 · Add the file on GitHub**.
+1. Paste your repository's address and press **1 · Add the file on GitHub**. In the installed app, press **Get your file ready**, then **1 · Add the file on GitHub**.
 2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
 3. Come back. The page changes by itself and shows your numbers and a link to the dashboard.
 
-You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits). The details are in the [GitHub Feed guide](../guides/github-feed.md).
+You copy no key and no password. **Choose other numbers** adds more, among them **Public copies** (other public repositories that hold your commits). If GitHub shows **404**, sign in to GitHub with the account that can see the repository, or open Ziffr in your browser for this step. The details are in the [GitHub Feed guide](../guides/github-feed.md).
 
 ## Numbers that live in a spreadsheet
 
