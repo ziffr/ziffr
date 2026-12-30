@@ -12,11 +12,11 @@ export function DeletedBlocks({ blocks }: { blocks: OrganisationDeletedBlock[] }
       <p className="text-sm text-muted-foreground">The block stays: it applies again if someone signs up with the same email address.</p>
       <ul className="flex flex-col gap-3">
         {blocks.map((b) => (
-          <li key={b.personId}>
+          <li key={b.blockId}>
             <Card className="gap-2 p-4 text-sm">
               <p className="text-base font-medium break-words">{b.name}<span className="ml-2 text-xs font-medium text-destructive">Blocked</span></p>
               <p className="text-muted-foreground break-words">Account deleted. Blocked on {new Date(b.blockedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" })}.{b.note ? ` Reason: ${b.note}` : ""}</p>
-              <UnblockButton personId={b.personId} name={b.name} />
+              <UnblockButton blockId={b.blockId} name={b.name} />
             </Card>
           </li>
         ))}

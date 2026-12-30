@@ -108,7 +108,7 @@ export async function erasePerson(actor: InstallationActor, opts?: {
   const address = (who.email as string | null) ?? null;
   const mailbox = address ? mailboxKey(address) : null;
   // While the address is still there: an Organisation Block must outlive the account (spec 0114).
-  await rememberBlocks(id, address);
+  await rememberBlocks(id);
   // Found before step one and applied inside its transaction, so a refusal changes none of it.
   const found = { names: await namesOnlyTheirs(id), intake: mailbox ? await unmatchedIntake(mailbox, opts?.stillMine) : [] };
   if (address) {

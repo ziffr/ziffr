@@ -100,6 +100,7 @@ export async function workspace(name = "Test", options: { practice?: boolean; or
     // Not silent: a Workspace left behind breaks every demo test after it (the demo must be the only Workspace: assertDemoIsOnlyWorkspace).
     const gone = await db().from("workspaces").delete().eq("id", id);
     if (gone.error) console.error(`Test cleanup: Workspace ${id} was not deleted: ${gone.error.message}`);
+    if (people.length) await db().from("organisation_blocks").delete().in("person_id", people);
     if (people.length) await db().from("profiles").delete().in("id", people);
     for (const u of authUsers) await db().auth.admin.deleteUser(u);
   };

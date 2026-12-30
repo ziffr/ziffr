@@ -7,6 +7,7 @@
 // (spec 0028, ticket #250). It keeps no cursor: what is left to do is read from the data, so it can stop and start at any time, and every
 // row is written only if it has not changed since it was read, so two jobs at once, or a person saving a row while it
 // runs, never lose a write. Security: nothing here logs or returns a key, a value or a row; its answers are counts.
+import { rewrapOrganisationBlockKey } from "./organisation-block-memory";
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import { ALL_SEALED_COLUMNS, numberPlace, ROW_KEY, SEALED_NUMBERS, sealDetails, sealedNumberColumn, type NumberTable, type OpenedTable } from "./sealed-columns";
@@ -600,6 +601,7 @@ export async function reencryptionJob(options: { seconds?: number; batch?: numbe
   // the ones of earlier loads in this process together with this run's.
   out.rewrapFailed = takeRewrapFailures();
   const wrapped = await rewrapInstallationKeys().catch(() => null);
+  await rewrapOrganisationBlockKey().catch(() => { out.errors += 1; });
   takeRewrapFailures();
   if (wrapped) { out.rewrapped = wrapped.rewrapped; out.rewrapFailed += wrapped.failed; out.rewrapLeft = wrapped.left; } else out.errors += 1;
   for (const id of options.only ? options.only.filter((w) => w !== DEMO_WORKSPACE_ID) : await dueWorkspaces(200)) {

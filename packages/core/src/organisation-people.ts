@@ -29,7 +29,7 @@ export type OrganisationPendingInvitation = { email: string | null; workspaceId:
 
 /** A block kept from a deleted account (spec 0114), known to the Admins by the name the person had then; `personId` is only what
  * lifting it takes. Never an address, and nothing that says whether somebody has signed up with it since. */
-export type OrganisationDeletedBlock = { personId: string; name: string; blockedAt: string; note: string | null };
+export type OrganisationDeletedBlock = { blockId: string; name: string; blockedAt: string; note: string | null };
 
 /** One Allowance: `used` of `limit`; a null limit is no limit. */
 export type OrganisationAllowanceUse = { used: number; limit: number | null };
@@ -128,11 +128,20 @@ export async function listOrganisationPeople(actor: { personId: string; organisa
   }
 
   // Blocks kept from deleted accounts: not people of any Workspace, so listed apart or nobody could see or lift them.
-  const { data: kept, error: keptError } = await db().from("organisation_blocks").select("person_id, former_name, created_at, note")
+  const { data: kept, error: keptError } = await db().from("organisation_blocks").select("person_id, block_id, taken_over, former_name, created_at, note")
     .eq("organisation_id", admin.organisationId).not("former_name", "is", null).order("created_at");
   if (keptError) throw new Error("The blocks could not be read.");
-  const deletedBlocks = (kept ?? []).filter((b) => !byPerson.has(b.person_id as string) && (!search || String(b.former_name).toLowerCase().includes(search)))
-    .map((b) => ({ personId: b.person_id as string, name: b.former_name as string, blockedAt: b.created_at as string, note: (b.note as string | null) ?? null }));
+  // Only a deleted account is listed: one that is gone, or one whose block a later account took over (the entry stays the same, so
+  // it says nothing about that). Only the block's own id leaves the server, never a person's.
+  const blocked = (kept ?? []).map((b) => b.person_id as string);
+  const living = new Set<string>();
+  for (let i = 0; i < blocked.length; i += 100) {
+    const { data: rows, error: unread } = await db().from("profiles").select("id").in("id", blocked.slice(i, i + 100)).is("erased_at", null);
+    if (unread) throw new Error("The blocks could not be read.");
+    for (const r of rows ?? []) living.add(r.id as string);
+  }
+  const deletedBlocks = (kept ?? []).filter((b) => !byPerson.has(b.person_id as string) && (b.taken_over || !living.has(b.person_id as string)) && (!search || String(b.former_name).toLowerCase().includes(search)))
+    .map((b) => ({ blockId: b.block_id as string, name: b.former_name as string, blockedAt: b.created_at as string, note: (b.note as string | null) ?? null }));
 
   const inviters = [...new Set((pending.data ?? []).map((i: Record<string, unknown>) => i.created_by as string | null).filter((x): x is string => !!x))];
   const inviterNames = new Map<string, string>();

@@ -514,6 +514,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "organisation/people/actions:stepDownAsOrganisationAdmin",
     "organisation/people/actions:blockOrganisationPerson",
     "organisation/people/actions:unblockOrganisationPerson",
+    "organisation/people/actions:unblockDeletedOrganisationAccount",
     "paused/actions:askToLookAgain",
     "paused/actions:sendDeletionCode",
     "paused/actions:confirmDeletion",

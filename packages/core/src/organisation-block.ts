@@ -150,6 +150,15 @@ export async function unblockPerson(actor: { personId: string; organisationId: s
   }
 }
 
+/** Lifts a block kept from a deleted account, named by the block's own id within the Admin's Organisation. */
+export async function unblockDeletedAccount(actor: { personId: string; organisationId: string }, blockId: string): Promise<void> {
+  const admin = await organisationActor(actor, actor.organisationId);
+  if (typeof blockId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(blockId)) throw new Refused("Pick a block.");
+  const { data: row, error } = await db().from("organisation_blocks").select("person_id").eq("organisation_id", admin.organisationId).eq("block_id", blockId).not("former_name", "is", null).maybeSingle();
+  if (error) throw new Error("The block could not be read.");
+  if (row) await unblockPerson(actor, row.person_id as string);
+}
+
 /** A blocked person asks the Organisation's Admins to look again: one message to the Admins, at most one a day, with no content.
  * Refused for someone who is not blocked in the Organisation. */
 export async function askAdminsToLookAgain(person: { personId: string }, organisationId: string): Promise<void> {

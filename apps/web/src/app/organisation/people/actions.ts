@@ -4,7 +4,7 @@
 import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { organisationOfWorkspaceId } from "@ziffr/core/organisations";
-import { blockPerson, unblockPerson } from "@ziffr/core/organisation-block";
+import { blockPerson, unblockDeletedAccount, unblockPerson } from "@ziffr/core/organisation-block";
 import { requestRemoval } from "@ziffr/core/organisation-removal";
 import { appointOrganisationAdmin, stepDownOrganisationAdmin } from "@ziffr/core/organisation-people";
 import { attempt } from "@/lib/action-result";
@@ -50,6 +50,17 @@ export async function unblockOrganisationPerson(personId: string) {
     refuseInDemo(actor, "organisation-people:unblockOrganisationPerson");
     const organisation = await organisationOfWorkspaceId(actor.workspaceId);
     await unblockPerson({ personId: actor.personId, organisationId: organisation.id }, String(personId));
+    revalidatePath("/organisation/people");
+  });
+}
+
+/** Lifts a block kept from a deleted account. */
+export async function unblockDeletedOrganisationAccount(blockId: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    refuseInDemo(actor, "organisation-people:unblockDeletedOrganisationAccount");
+    const organisation = await organisationOfWorkspaceId(actor.workspaceId);
+    await unblockDeletedAccount({ personId: actor.personId, organisationId: organisation.id }, String(blockId));
     revalidatePath("/organisation/people");
   });
 }
