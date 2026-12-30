@@ -441,9 +441,11 @@ To change a draft, choose **Continue** (or **Update**). **Add more to the Starte
 A draft has five steps above it: **What's in it**, **Tell people**, **Set-up questions**, **Preview** and **Publish**. You can go to any.
 
 1. Open **Tell people**.
-2. Enter the **Name**, one sentence and the **Author** (your name, team or company; everyone who sees the Starter Kit reads it).
-3. If you like, open **Logo, Tags, number sources, license and guide**.
+2. Under **Its card in the list**, enter the **Name**, one sentence and the **Author** (your name, team or company; everyone who sees the Starter Kit reads it). A logo and tags are optional.
+3. Under **What they should know before adding it**, say where each number comes from and choose the license. Under **Help they get after adding it**, write the guide if you like.
 4. Choose **Save and stay here**, or **Save and go to step 3: Set-up questions**.
+
+Beside the fields, **What your users see** shows the card, the kit's page and the guide as you type. Each field has a number, and the same number marks where it shows; the spot of the field you are in is highlighted. On a narrow screen, choose **See what they see**. A screenshot and a square Icon are not part of the draft: you add them on the Marketplace after publishing.
 
 Sentence and Author start empty; [Publish](#publish) waits for both. The license is **CC BY 4.0** (anyone may use and share it, naming you) or **MIT**. A file that names another keeps it. The rest is as in [Describe your Starter Kit](#describe-your-starter-kit). Under its links each step says what to do now and next, and the main button names where it takes you. What stops a save is listed above the buttons.
 
@@ -560,6 +562,8 @@ Limits: no links, addresses, images, HTML or code; 600 characters per paragraph 
 ## Set-up questions and Try it
 
 Write what whoever gets your Starter Kit is asked at set-up, one question per screen. All of it is optional; where you write nothing, Ziffr uses its own words. Plain text only, no links, markup or email addresses. In a draft it is the **Set-up questions** step; in an export it is at the end of **Describe your Starter Kit**.
+
+In a draft, **What your users see** shows the screens those words make, numbered like the fields, and says what each answer changes: your sentence also replaces the one from **Tell people** on the card and the kit's page, and a number asked becomes that Metric's target. On a narrow screen, choose **See what they see**.
 
 | Field | What it is |
 | --- | --- |
