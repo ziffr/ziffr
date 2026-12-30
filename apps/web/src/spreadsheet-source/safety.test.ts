@@ -5,7 +5,7 @@
 import type { Place, PlaceSettings, SpreadsheetReader } from "@ziffr/core/spreadsheet-source";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { BUILT, WAITING, open, reader } from "./corpus";
+import { open, reader } from "./corpus";
 import { HOSTILE_LABELS, monthHeaders, passwordProtected, workbookOf, zipBomb, type MadeCell } from "./hostile";
 
 const SETTINGS: PlaceSettings = { scale: 1, sign: 1, percent: false, periodLength: "month", actuals: { kind: "up_to_last_completed" } };
@@ -20,7 +20,7 @@ describe("the hostile files of these tests", () => {
   });
 });
 
-describe.skipIf(!BUILT)(`reading untrusted files${WAITING}`, () => {
+describe("reading untrusted files", () => {
   let api: SpreadsheetReader;
   beforeAll(async () => {
     api = await reader();

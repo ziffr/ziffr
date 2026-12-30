@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { FetchedFilePorts, HeldFigure, Place, SpreadsheetFile, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BUILT, WAITING, contextOf, corpusCase, filesOf, mapCase, reader, receiver, type TruthCase } from "./corpus";
+import { contextOf, corpusCase, filesOf, mapCase, reader, receiver, type TruthCase } from "./corpus";
 import { passwordProtected, zipBomb } from "./hostile";
 
 const ROOT = join(__dirname, "../../../..");
@@ -18,7 +18,7 @@ const KEY = "key-of-this-source";
 /** Text in the workbooks that no Place reads: none of it may reach any effect. */
 const NEVER_KEPT = [/Monthly OPEX/, /OPEX 2026-11/, /v18act/, /Kosten NEU/, /Notes/, /UEsDB/];
 
-describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
+describe("a fetched file", () => {
   let c: TruthCase;
   let places: Place[];
   let receive: Awaited<ReturnType<typeof receiver>>;
@@ -174,7 +174,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
   });
 });
 
-describe.skipIf(!BUILT)(`the downloaded workflows${WAITING}`, () => {
+describe("the downloaded workflows", () => {
   it.each(["onedrive", "sharepoint", "google-drive"])("the %s workflow only transports the newest file", (where) => {
     const path = join(ROOT, `docs/automations/spreadsheet-${where}-feed.json`);
     expect(existsSync(path), path).toBe(true);

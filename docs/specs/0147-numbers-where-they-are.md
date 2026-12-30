@@ -12,7 +12,7 @@ Builds on [0146](0146-add-your-numbers-from-excel.md) (the `Ziffr` tab, which st
 
 ## Words
 
-- **Place:** where one Metric's values are in one kind of file, and where their dates are. Add it to `GLOSSARY.md` with the build.
+- **Place:** where one Metric's values are in one kind of file, and where their dates are. In `GLOSSARY.md` it is **Place in a file**, since **Place** already means a rank among Peers.
 - **Spreadsheet Source:** one kind of file that comes again and again (the monthly OPEX file, the revenue model), with its Places. One file may hold many Metrics' Places or only one; one Workspace has many Sources.
 
 ## Shapes

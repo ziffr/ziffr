@@ -1,9 +1,8 @@
 /**
  * The contract of the Spreadsheet Source reader: finding numbers in a person's own workbook by their Places (spec 0147).
- * Types only. The reader is not built yet; the tests in apps/web/src/spreadsheet-source are written against these.
+ * Types only, built by ./spreadsheet-reading (`spreadsheetReader`) and ./spreadsheet-receiving
+ * (`receiveSpreadsheetFile`); the tests are in apps/web/src/spreadsheet-source.
  * A period is its first day as yyyy-mm-dd; a week starts on its ISO Monday.
- *
- * To be built: `spreadsheetReader` in ./spreadsheet-reading and `receiveSpreadsheetFile` in ./spreadsheet-receiving.
  */
 
 /**

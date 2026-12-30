@@ -1,0 +1,525 @@
+{
+  "name": "Google Drive spreadsheet to Ziffr",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "Google Drive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder.\n2. Add the Google Drive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, save the file again and it is sent on the next run.",
+        "height": 560,
+        "width": 520
+      },
+      "id": "a26f6bac-07cf-5bb9-8fea-6148244226ca",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "6855fa28-511f-507b-9f48-b11eedb7474a",
+      "name": "Every day at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "e56e983f-6762-57b6-9b42-feb899e7e40d",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c75a22c1-a567-58a7-8475-411d1b751917",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "77fcff87-a327-5635-8e18-51e1918f0358",
+              "name": "folderId",
+              "value": "REPLACE-WITH-THE-FOLDER-ID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "d454ab23-31c9-501a-b40d-8742bbd660f1",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "operation": "search",
+        "searchMethod": "query",
+        "queryString": "trashed = false",
+        "returnAll": true,
+        "filter": {
+          "folderId": {
+            "__rl": true,
+            "mode": "id",
+            "value": "={{ $('Settings').first().json.folderId }}"
+          },
+          "whatToSearch": "files"
+        },
+        "options": {
+          "fields": [
+            "id",
+            "name",
+            "mimeType",
+            "modifiedTime"
+          ]
+        }
+      },
+      "id": "97ff365d-0a72-5ca7-a0c0-09c154f7bec3",
+      "name": "List the folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        450,
+        300
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ac78a3ba-08a0-5c5b-b481-6ea34c1c73a6",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "^(?!~[$]).*[.](xlsx|xlsm|xls|ods|csv)$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            },
+            {
+              "id": "f53b1960-8f71-5673-9d48-215e9391991d",
+              "leftValue": "={{ $json.mimeType }}",
+              "rightValue": "application/vnd.google-apps.spreadsheet",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "0560b970-ae08-5d48-a8aa-2955ae015263",
+      "name": "Spreadsheets only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id + ' ' + $json.modifiedTime }}",
+        "options": {
+          "historySize": 10000
+        }
+      },
+      "id": "56e2b081-b6bf-59ab-a550-f91dea7266f9",
+      "name": "Changed since the last look",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "modifiedTime",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "71581fa5-0c69-59ec-b1b3-1e49cddf6366",
+      "name": "Newest first",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 2
+      },
+      "id": "5b3abd91-12cc-5e0d-9249-f7a659f4803e",
+      "name": "At most two",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {
+          "binaryPropertyName": "data",
+          "fileName": "={{ $json.mimeType === 'application/vnd.google-apps.spreadsheet' ? $json.name + '.xlsx' : $json.name }}",
+          "googleFileConversion": {
+            "conversion": {
+              "sheetsToFormat": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+            }
+          }
+        }
+      },
+      "id": "25a3266e-7680-591b-addd-05c821cf212c",
+      "name": "Download",
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        1780,
+        300
+      ],
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "name": "Google Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {
+          "includeBinaries": true
+        }
+      },
+      "id": "d47ea8e9-991b-5ed6-a42d-40dd18b55c81",
+      "name": "Together",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "6ceac0ec-7c1e-5f69-9675-ceb804938e89",
+              "leftValue": "={{ Object.keys($binary).length }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "bdafb6cc-a516-5d9d-90dd-682ce7ec91ae",
+      "name": "Two files?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/spreadsheet-files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[0].modifiedTime }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data_1"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[1].modifiedTime }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "145435a6-a669-50cb-93ee-d4660d51b44d",
+      "name": "Send both to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Spreadsheet Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/spreadsheet-files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[0].modifiedTime }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "7135a29f-bd0d-5e2b-bf9e-3abe014f9e3b",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Spreadsheet Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Every day at 9": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "List the folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the folder": {
+      "main": [
+        [
+          {
+            "node": "Spreadsheets only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spreadsheets only": {
+      "main": [
+        [
+          {
+            "node": "Changed since the last look",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changed since the last look": {
+      "main": [
+        [
+          {
+            "node": "Newest first",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest first": {
+      "main": [
+        [
+          {
+            "node": "At most two",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "At most two": {
+      "main": [
+        [
+          {
+            "node": "Download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download": {
+      "main": [
+        [
+          {
+            "node": "Together",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Together": {
+      "main": [
+        [
+          {
+            "node": "Two files?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Two files?": {
+      "main": [
+        [
+          {
+            "node": "Send both to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

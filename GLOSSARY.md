@@ -1479,6 +1479,14 @@ _Avoid_: Render token, print token, magic link
 A secret address that shows one person's Schedule in a calendar app, as all-day entries that link into Ziffr. Anyone with the address sees what it shows, so it can leave out the Metrics' names; it shows only what its person may see now, ends when they leave the Workspace, and can be revoked by them or an Owner or Admin. Not a View Link, which shows a dashboard or deck, and not a Feed, which sends values.
 _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 
+**Spreadsheet Source**:
+One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. A file holds many Metrics' Places or one, and a Workspace has many Sources. Not a Spreadsheet Link, which reads values out of Ziffr.
+_Avoid_: template, mapping, file import
+
+**Place in a file**:
+Where one Metric's values are in one Spreadsheet Source, and where their dates are. Found again by the words beside it, not only by its cell. "Place" for short where only a Source is meant; not the Place of a value among Peers.
+_Avoid_: cell mapping, binding, range
+
 **Spreadsheet Link**:
 A secret address a person puts into a spreadsheet (Google Sheets `=IMPORTDATA`, Excel Get Data from the web) to read the values of Metrics they picked, as plain CSV: the Metric, unit, period, its first day, value and status, up to 50 Metrics and the newest 120 periods of each. It is the person's own, up to 5 a Workspace, shown once when made and kept only as a hash; the choice is fixed. It gives no access of its own: each read shows only what its person may see at that moment, a Guest only what is shared with them. It ends when they or an Owner or Admin revoke it, an Owner switches Spreadsheet Links off, the person leaves, is blocked or erased, a Trial ends, or nobody read it for 180 days. Anyone with the address sees what it shows. Not an Import Link (a Release List's numbers, for a Recipient), a View Link, a Calendar Link or an Access Key.
 _Avoid_: feed URL, data link, API key, export link

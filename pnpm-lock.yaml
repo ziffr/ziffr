@@ -505,6 +505,9 @@ importers:
       ssh2:
         specifier: 1.17.0
         version: 1.17.0
+      xlsx:
+        specifier: file:../../vendor/xlsx-0.20.3.tgz
+        version: file:vendor/xlsx-0.20.3.tgz
     devDependencies:
       '@stryker-mutator/api':
         specifier: 10.1.1

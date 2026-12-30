@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { BUILT, CORPUS, WAITING, contextOf, corpusCase, expectReading, file, mapCase, open, reader } from "./corpus";
+import { CORPUS, contextOf, corpusCase, expectReading, file, mapCase, open, reader } from "./corpus";
 
 /** The folder of the real copies, beside the generated ones: the generator never touches it. */
 const REAL = join(CORPUS, "../real");
@@ -33,9 +33,9 @@ it("holds, among the real copies, only versions and files of the corpus", () => 
   }
 });
 
-const why = !copies.length ? " [skipped: no copies in workbooks/real/ yet; its README says how they are made]" : WAITING;
+const why = !copies.length ? " [skipped: no copies in workbooks/real/ yet; its README says how they are made]" : "";
 
-describe.skipIf(!BUILT || !copies.length)(`copies saved by the real applications${why}`, () => {
+describe.skipIf(!copies.length)(`copies saved by the real applications${why}`, () => {
   // With no copies there is nothing to list, and a suite without a test is an error: the placeholder is skipped.
   it.each(copies.length ? copies : [{ app: "none", id: "none", index: 0, folder: "none" }])("$folder", async (copy) => {
     const api = await reader();
