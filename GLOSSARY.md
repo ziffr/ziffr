@@ -1480,8 +1480,8 @@ A secret address that shows one person's Schedule in a calendar app, as all-day 
 _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 
 **Spreadsheet Source**:
-One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. A file holds many Metrics' Places or one, and a Workspace has many Sources. Not a Spreadsheet Link, which reads values out of Ziffr.
-_Avoid_: template, mapping, file import
+One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. It belongs to one person in one Workspace (up to 50), who may submit every Metric it has a Place for at that moment; a Place for any other Metric is left alone. It keeps the Places, the names in the file paired with Metrics and the figures the person confirmed, never the file. Values from it are recorded as if typed by hand. It may have one key, shown once and kept only as a hash, with which a workflow hands a newly saved file over; what is held back from such a file is mailed to the person. It goes when they delete it, leave the Workspace or are erased; recorded values stay. Not a Sheet Connect, a Spreadsheet Link (which reads values out) or a Feed.
+_Avoid_: template, mapping, file import, spreadsheet reader
 
 **Place in a file**:
 Where one Metric's values are in one Spreadsheet Source, and where their dates are. Found again by the words beside it, not only by its cell. "Place" for short where only a Source is meant; not the Place of a value among Peers.
