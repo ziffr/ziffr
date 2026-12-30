@@ -116,6 +116,7 @@ class Case:
         self.id, self.traits, self.today, self.fmt = id, list(traits), today, fmt
         self.name = name or "%s.%s" % (id, "csv" if fmt.startswith("csv") else "xlsx" if fmt == "gsheet" else fmt)
         self.sheets, self.lines, self.metrics, self.recognised, self.external = [], {}, {}, True, False
+        self.modified = "%sT08:00:00Z" % today.isoformat()  # When the folder says the file was last changed.
 
     def sheet(self, name, hidden=False):
         s = Sheet(name)

@@ -13,4 +13,7 @@ value from product code.
   `{"file", "metric": {"id", "name", "otherNames"}, "pick": {"tab", "cell"}, "settings", "today", "next": [file names],
   "values": [{"period", "value"}]}`. `values` is what the last file must read.
 
+- `real.test.ts` reads copies saved by Excel and Google Sheets (test table G) from
+  `packages/core/src/test/workbooks/real/`; it is skipped while that folder holds none. How they are made: its README.
+
 The contract of the reader and of the automatic way is `packages/core/src/spreadsheet-source.ts`.

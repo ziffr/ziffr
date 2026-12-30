@@ -187,6 +187,9 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
       await page.getByTestId(ids.save).click();
     }
     await page.getByTestId(ids.check).click();
+    // The first time, the period of a single cell without a date is the person's to confirm.
+    await expect(heldFor(page, m.cash)).toHaveAttribute("data-code", "single_period_unconfirmed");
+    await heldFor(page, m.cash).getByTestId(ids.confirmHeld).check();
     await send(page);
     expect(await recorded(m.orders)).toEqual({ "2026-01-01": 21, "2026-02-01": 22, "2026-03-01": 23 });
     expect(await recorded(m.cash)).toEqual({ "2026-03-01": 500 });

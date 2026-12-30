@@ -45,6 +45,9 @@ def base(seed):
             c.lines[k].entries[0].period = (c.today.replace(day=1) - dt.timedelta(days=1)).replace(day=1)
     for line in c.lines.values():
         for e in line.entries:
+            # A typed 0 is a figure like any other; test table C2 also writes it as a formula that points to no cell.
+            if number == "typed" and isinstance(e.cell.v, float) and rng.random() < 0.05:
+                e.cell.v, e.value = 0.0, 0.0
             if isinstance(e.cell.v, float) and rng.random() < 0.3:
                 e.cell.f = ["%r+0" % e.cell.v]
     return rng, c
@@ -54,7 +57,7 @@ def change_looks(rng, c):
     for s in c.sheets:
         for x in s.cells:
             if rng.random() < 0.1:
-                x.look = rng.choice([{"fill": "FFF2CC"}, {"color": "C00000"}, {"strike": True}])
+                x.look = rng.choice([{"fill": "FFF2CC"}, {"color": "C00000"}])
         last_row, last_col = max(x.r for x in s.cells), max(x.c for x in s.cells)
         s.hidden_rows.add(rng.randint(0, last_row))
         s.outline_rows.add(rng.randint(0, last_row))
@@ -100,9 +103,6 @@ def damage(rng, c):
     else:
         e = [e for e in line.entries if e.role == "actual"][-1]
         e.cell.v, e.cell.f, e.state = "#REF!", ["#REF!+1"], "broken"
-        for other in line.entries:
-            if other is not e:
-                other.may = True
 
 
 def swap_typed_and_formula(rng, c):

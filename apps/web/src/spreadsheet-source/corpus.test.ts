@@ -36,6 +36,10 @@ const TRAITS: Record<string, string[]> = {
       "section_removed forecast_became_actual earlier_month_corrected single_updated single_not_updated " +
       "single_date_cell_moved single_without_date year_rolls_over similar_file_refused two_files_disagree same_file_again",
   ),
+  EC: words(
+    "broken_holds_the_period_only no_value_listed hidden_label_twice struck_through single_first_time year_asked_at_mapping " +
+      "year_rolls_over_unsaid external_link two_files_agree two_files_disagree zero_formula",
+  ),
 };
 
 const bytes = (folder: string): number =>
@@ -62,7 +66,7 @@ function parsed(text: string, style: string): number {
 type Found = { v?: unknown; t: string; f?: string } | undefined;
 
 function opened(c: TruthCase, version: number, folder: string): (e: Evidence) => Found {
-  const f = c.versions[version].files[0];
+  const f = c.versions[version].files[c.versions[version].main];
   if (f.format.startsWith("csv")) {
     const rows = csvCells(join(folder, f.path), f.format);
     return (e) => {
@@ -78,7 +82,7 @@ function opened(c: TruthCase, version: number, folder: string): (e: Evidence) =>
 function checkFiles(c: TruthCase, folder: string) {
   c.versions.forEach((version, i) => {
     const cell = opened(c, i, folder);
-    const text = version.files[0].format.startsWith("csv");
+    const text = version.files[version.main].format.startsWith("csv");
     const holds = (e: Evidence, what: string) => {
       const found = cell(e);
       const where = `${c.id}: ${what} ${e.tab}!${e.cell}`;
@@ -122,9 +126,18 @@ describe("the Spreadsheet Source corpus", () => {
   it("covers every test row in the spec's coverage table", () => {
     const spec = readFileSync(join(__dirname, "../../../../docs/specs/0147-numbers-where-they-are.md"), "utf8");
     const table = spec.slice(spec.indexOf("### Which test covers which spec row"));
-    const rows = [...Object.keys(TRAITS), "C1", "C2", "C3", "C4", "C5", "C6", "E", "F"];
+    const rows = [...Object.keys(TRAITS).filter((t) => t !== "EC"), "Edge cases", "C1", "C2", "C3", "C4", "C5", "C6", "E", "F", "G"];
     for (let i = 1; i <= 11; i++) rows.push(`D${i}`);
     for (const row of rows) expect(table, row).toContain(`| ${row} |`);
+  });
+
+  it("names, for the real applications, cases that cover every trait of A", () => {
+    const readme = readFileSync(join(__dirname, "../../../../packages/core/src/test/workbooks/real/README.md"), "utf8");
+    const named = new Set([...readme.matchAll(/`([a-z0-9]+-[\w-]+)`/g)].map((m) => m[1]));
+    for (const id of named) expect(cases.map((c) => c.id), `the README names ${id}`).toContain(id);
+    const covered = new Set(cases.filter((c) => named.has(c.id)).flatMap((c) => c.traits));
+    const wanted = Object.entries(TRAITS).filter(([row]) => row.startsWith("A")).flatMap(([row, traits]) => traits.map((t) => `${row}.${t}`));
+    expect(wanted.filter((t) => !covered.has(t))).toEqual([]);
   });
 
   it("stays small and holds every file the truth names", () => {

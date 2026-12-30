@@ -6,8 +6,11 @@
  * To be built: `spreadsheetReader` in ./spreadsheet-reading and `receiveSpreadsheetFile` in ./spreadsheet-receiving.
  */
 
-/** A file as it arrives: untrusted bytes and the name the person gave it. The name never identifies anything. */
-export type SpreadsheetFile = { name: string; bytes: Uint8Array };
+/**
+ * A file as it arrives: untrusted bytes and the name the person gave it. The name never identifies anything.
+ * `modified` is when its folder says it was last changed (ISO time): of two files that agree, the newest is used.
+ */
+export type SpreadsheetFile = { name: string; bytes: Uint8Array; modified?: string };
 
 /** A cell, addressed the way the person sees it: tab name and A1 address. */
 export type CellAddress = { tab: string; cell: string };
@@ -55,6 +58,8 @@ export type PlaceSettings = {
   numberStyle?: "de" | "en" | "fr" | "ch";
   /** The cell that names the year when the headers do not ("KW 46", "M1"). */
   yearCell?: CellAddress;
+  /** The year of headers such as "KW 46" or "M1" where the file does not say it: asked once, at mapping. */
+  year?: number;
   /** What a fiscal year's label means, for headers like "FY27 P03". */
   fiscalYear?: { label: string; starts: string };
   /** Only for a single cell. */
@@ -67,7 +72,13 @@ export type Place = { metricId: number; shape: "across" | "down" | "single"; set
 /** One figure for one period. */
 export type SpreadsheetValue = { metricId: number; period: string; value: number };
 
-/** Why a figure is not sent. Each has a message for people. */
+/**
+ * Why a figure is not sent. Each has a message for people.
+ * `no_value` (empty, "-", "n/a") is listed in the check and is not a problem to fix. `struck_through`, `formula_zero`
+ * (a 0 from a formula whose every referenced cell is empty), `single_period_unconfirmed` and
+ * `single_unchanged_without_date` are sent once the person confirms them. `period_ambiguous` also covers a year that
+ * rolled over without the file saying so, and `files_disagree` holds everything of both files.
+ */
 export type HeldReason =
   | "not_found"
   | "found_twice"
@@ -75,8 +86,11 @@ export type HeldReason =
   | "period_ambiguous"
   | "broken"
   | "not_a_number"
+  | "no_value"
+  | "struck_through"
   | "formula_without_result"
   | "formula_zero"
+  | "single_period_unconfirmed"
   | "single_unchanged_without_date"
   | "files_disagree";
 
@@ -93,7 +107,7 @@ export type SpreadsheetSource = { id: number; places: Place[] };
 export type ReadingContext = {
   today: string;
   previous: SpreadsheetValue[];
-  /** Held figures the person has confirmed (an unchanged single cell, a zero shown by a formula). */
+  /** Held figures the person has confirmed (see `HeldReason` for which can be). */
   confirmed: { metricId: number; period: string }[];
 };
 

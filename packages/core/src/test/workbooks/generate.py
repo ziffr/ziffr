@@ -37,9 +37,12 @@ def settings_out(settings):
     return out
 
 
-def expect(files, previous, confirmed):
+# Held figures that the person may confirm: their value may be previewed.
+CONFIRMABLE = ("formula_zero", "struck_through", "single_period_unconfirmed", "single_unchanged_without_date")
+
+
+def expect(main, previous):
     """The truth of one version: what must be sent, what must be held, and what either may be."""
-    main = files[0]
     if not main.recognised:
         return {"recognised": False, "values": [], "held": [], "may": []}
     values, held, may = [], [], []
@@ -52,7 +55,8 @@ def expect(files, previous, confirmed):
                 continue
             item = {"metric": key, "period": e.period.isoformat()}
             if e.state:
-                held.append({**item, "reason": e.state, "required": not e.may, "at": evidence(e.cell)})
+                value = {"value": e.value} if e.state in CONFIRMABLE else {}
+                held.append({**item, **value, "reason": e.state, "required": not e.may, "at": evidence(e.cell)})
                 continue
             before = previous.get((key, e.period.isoformat()))
             row = {**item, "value": e.value, "change": "new" if before is None else "same" if before == e.value else "correction",
@@ -88,7 +92,8 @@ def write_case(out, case_id, versions, traits, metrics=None, keep=None):
     for i, v in enumerate(versions):
         previous = sent[v["previous"]] if v.get("previous") is not None else {}
         confirmed = [{"metric": m, "period": p.isoformat()} for m, p in v.get("confirmed", [])]
-        truth = expect(v["files"], previous, confirmed)
+        main = v.get("main", 0)
+        truth = expect(v["files"][main], previous)
         sent.append({**previous, **{(x["metric"], x["period"]): x["value"] for x in truth["values"]}})
         files = []
         for f in v["files"]:
@@ -98,8 +103,8 @@ def write_case(out, case_id, versions, traits, metrics=None, keep=None):
             if data is None:
                 data = (keep / path).read_bytes()
             (out / path).write_bytes(data)
-            files.append({"path": path.as_posix(), "name": f.name, "format": f.fmt})
-        doc["versions"].append({"files": files, "today": v["files"][0].today.isoformat(), "previous": v.get("previous"),
+            files.append({"path": path.as_posix(), "name": f.name, "format": f.fmt, "modified": f.modified})
+        doc["versions"].append({"files": files, "main": main, "today": v["files"][0].today.isoformat(), "previous": v.get("previous"),
                                 "confirmed": confirmed, "property": v.get("property"), "expect": truth})
     return doc
 

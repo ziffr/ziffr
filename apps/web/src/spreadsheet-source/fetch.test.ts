@@ -9,7 +9,7 @@ import { join } from "node:path";
 import type { FetchedFilePorts, HeldFigure, Place, SpreadsheetFile, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-import { BUILT, WAITING, contextOf, corpusCase, file, mapCase, reader, receiver, type TruthCase } from "./corpus";
+import { BUILT, WAITING, contextOf, corpusCase, filesOf, mapCase, reader, receiver, type TruthCase } from "./corpus";
 import { passwordProtected, zipBomb } from "./hostile";
 
 const ROOT = join(__dirname, "../../../..");
@@ -52,7 +52,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
   }
 
   const version = (i: number, name?: string): SpreadsheetFile[] =>
-    c.versions[i].files.map((f) => file(f.path, name ?? f.name));
+    filesOf(c.versions[i]).map((f) => ({ ...f, name: name ?? f.name }));
 
   const expected = () =>
     c.versions[1].expect.values.map((v) => `${c.metrics[v.metric].id}|${v.period}|${v.value}`).sort();
@@ -115,7 +115,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
     const same = corpusCase("b-same_file_again");
     const w = world();
     w.ports.sourceForKey = async () => ({ source: { id: 7, places: await mapCase(await reader(), same) }, context: contextOf(same, 1) });
-    expect(await receive(w.ports, { key: KEY, files: same.versions[1].files.map((f) => file(f.path, f.name)) })).toMatchObject({ recorded: 0 });
+    expect(await receive(w.ports, { key: KEY, files: filesOf(same.versions[1]) })).toMatchObject({ recorded: 0 });
     expect(w.recorded).toEqual([]);
   });
 
@@ -140,23 +140,37 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
   it("does not take a similar file of another kind", async () => {
     const other = corpusCase("b-similar_other_file");
     const w = world();
-    const result = await receive(w.ports, { key: KEY, files: other.versions[1].files.map((f) => file(f.path, f.name)) });
+    const result = await receive(w.ports, { key: KEY, files: filesOf(other.versions[1]) });
     expect(result).toMatchObject({ ok: true, recognised: false, recorded: 0 });
     expect(w.recorded).toEqual([]);
   });
 
-  it("holds what two candidates disagree on and reports it to whoever looks after the Source", async () => {
+  it("holds both of two candidates that disagree and reports it to whoever looks after the Source", async () => {
     const two = corpusCase("b-two_files_disagree");
     const mapped = await mapCase(await reader(), two);
     const w = world();
     w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
-    const result = await receive(w.ports, { key: KEY, files: two.versions[1].files.map((f) => file(f.path, f.name)) });
-    const disputed = two.versions[1].expect.held.find((h) => h.required)!;
-    expect(w.reported).toContainEqual(
-      expect.objectContaining({ metricId: two.metrics[disputed.metric].id, period: disputed.period, reason: "files_disagree" }),
-    );
-    expect(w.recorded.filter((v) => v.metricId === two.metrics[disputed.metric].id && v.period === disputed.period)).toEqual([]);
-    expect(result).toMatchObject({ ok: true, held: w.reported.length });
+    const result = await receive(w.ports, { key: KEY, files: filesOf(two.versions[1]) });
+    for (const h of two.versions[1].expect.held) {
+      expect(w.reported).toContainEqual(expect.objectContaining({ metricId: two.metrics[h.metric].id, reason: "files_disagree" }));
+    }
+    expect(w.recorded).toEqual([]);
+    expect(result).toMatchObject({ ok: true, recorded: 0, held: w.reported.length });
+  });
+
+  it("uses the newest of two candidates that agree, whatever order they come in", async () => {
+    const two = corpusCase("b-two_files_agree");
+    const mapped = await mapCase(await reader(), two);
+    const fresh = two.versions[1].expect.values.filter((v) => v.change === "new");
+    for (const files of [filesOf(two.versions[1]), filesOf(two.versions[1]).reverse()]) {
+      const w = world();
+      w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
+      expect(await receive(w.ports, { key: KEY, files })).toMatchObject({ ok: true, held: 0 });
+      for (const v of fresh) {
+        expect(w.recorded).toContainEqual({ metricId: two.metrics[v.metric].id, period: v.period, value: v.value });
+      }
+      expect(w.reported).toEqual([]);
+    }
   });
 });
 

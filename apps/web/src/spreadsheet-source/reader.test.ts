@@ -34,11 +34,13 @@ describe.skipIf(!BUILT)(`reading the corpus${WAITING}`, () => {
         const result = api.placeAt(book, c.metrics[p.metric], p.pick, p.settings, first.today);
         expect(result.ok, `${p.metric} at ${p.pick.cell}`).toBe(true);
         if (!result.ok) continue;
-        const truthValues = [...first.expect.values, ...first.expect.may].filter((v) => v.metric === p.metric);
+        // A figure that is held only until the person confirms it is shown as well.
+        const confirmable = first.expect.held.filter((h) => h.value !== undefined);
+        const truthValues: { metric: string; period: string | null; value?: number }[] = [...first.expect.values, ...first.expect.may, ...confirmable].filter((v) => v.metric === p.metric);
         for (const value of result.preview) {
           const expected = truthValues.find((v) => v.period === value.period);
           expect(expected, `previewed ${p.metric} ${value.period} = ${value.value}`).toBeDefined();
-          expect(value.value).toBeCloseTo(expected!.value, 6);
+          expect(value.value).toBeCloseTo(expected!.value!, 6);
           expect(value.metricId).toBe(id);
         }
         for (const v of first.expect.values.filter((x) => x.metric === p.metric)) {

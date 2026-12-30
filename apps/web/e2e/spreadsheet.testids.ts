@@ -43,7 +43,7 @@ export const ids = {
   held: "spreadsheet-held",
   /** Inside `held`: map this Place again with one click in the grid. */
   fix: "spreadsheet-fix",
-  /** Inside `held`: the person confirms a figure held for them to decide (unchanged single cell, formula's 0). */
+  /** Inside `held`: the person confirms a figure held for them to decide (see `HeldReason` for which). */
   confirmHeld: "spreadsheet-confirm-held",
   send: "spreadsheet-send",
   /** Shown once sent; `data-recorded` is the number of figures recorded. */

@@ -35,11 +35,22 @@ A Place also keeps: the period length, the unit's scale (file in thousands), the
 
 ## Formulas and typed figures
 
-A cell may hold a typed figure or a formula, and may change from one to the other between versions; both are read the same way, as the value the file saved. Ziffr never evaluates a formula. A formula without a saved result is held. A `0` that a formula shows in the newest period is held until the person confirms it, because a formula pointing at empty cells shows `0`; a typed `0` is sent. Whether a period is actual is never decided from "typed or formula" alone.
+A cell may hold a typed figure or a formula, and may change from one to the other between versions; both are read the same way, as the value the file saved. Ziffr never evaluates a formula. A formula without a saved result is held. A formula that shows `0` while it points to at least one cell and every cell it points to is empty is held until the person confirms it; any other `0`, typed or calculated, is sent. Whether a period is actual is never decided from "typed or formula" alone.
 
 ## Every later version
 
 The file is recognised by what is in it (tabs, labels, headers), never by its name. Each Place is looked up by its anchors. It gives a value only if exactly one row, column or cell matches and its period is unambiguous. Held, with the reason shown: not found, found twice, period missing or ambiguous, broken (`#REF!`, `#N/A`, …), not a number, formula without a saved result, single cell without a date and unchanged. Plan and forecast periods, totals, quarters in a monthly series and variance columns are never read as periods. A changed earlier figure is shown as a correction. The person maps again only the held Places.
+
+## Edge cases
+
+- One broken cell holds that period only, not the whole Place.
+- Empty, `-` and `n/a` send nothing and are listed in the check, without being a problem to fix.
+- Hidden rows and columns count: a label that is also on a hidden row is "found twice".
+- A struck-through value is held until the person confirms it.
+- A single cell without a date is sent the first time after the person confirms its period.
+- A fiscal year start, and the year of `KW 46` or `M1…M12` where the file does not say it, are asked once at mapping and kept with the Place. A year rolling over that the file does not say is held.
+- A link to another workbook is read as its saved value; without one it is held.
+- Of two files that both fit, the newest is used if they agree; if they disagree, both are held.
 
 ## Fetching by itself
 
@@ -71,7 +82,7 @@ As for analytics, the expected values come from somewhere other than the code un
 | A4 Dates | real dates, serial numbers, month-end days, "Mär 26", "März 2026", "déc-26", "ene 2026", "gen 2026", "KW 46", "Q3 2026", "FY26 P03", "M1…M12" with the year elsewhere, mixed formats in one header |
 | A5 Traps | actual and plan columns for the same month; forecast months already filled; YTD, total, quarter and variance columns between months; a prior-year block |
 | A6 Numbers | decimal comma; thousands by dot, comma, space, no-break space, apostrophe; currency signs; percent format (0.12 is 12); negatives as `(1.234)` and `1.234-`; "in TEUR", "Mio."; "-", "n/a", empty; numbers stored as text |
-| A7 Broken | `#REF!`, `#DIV/0!`, `#N/A`; formulas without a saved result; links to other workbooks |
+| A7 Broken | `#REF!`, `#DIV/0!`, `#N/A`; formulas without a saved result; links to other workbooks (read as their saved value) |
 | A11 Content | typed figures and formulas mixed in one row, column and block; formulas across tabs; shared and array formulas; a formula replaced by a typed figure and back; a formula showing `0` because its source is empty; a typed `0`; a formula that returns text or an empty string |
 | A8 Looks | coloured rows and columns, conditional formats, grouped and hidden rows, strikethrough, narrow columns showing `####` |
 | A9 Languages | German, English, French, Spanish, Italian, Dutch, Polish labels and month names; mixed in one file |
@@ -86,7 +97,7 @@ New file name in a different scheme each time (`v18act_OPEX`, `OPEX final (2)`, 
 The generator combines the traits of A and B at random. For every case:
 
 1. **Never wrong:** each value sent equals the truth for that Metric and period.
-2. **Looks change nothing:** colours, widths, hiding, grouping.
+2. **Looks change nothing:** colours, widths, hiding, grouping. Nor does writing a typed figure as a formula with the same saved result, or the other way round, unless that formula points only to empty cells.
 3. **Moves change nothing:** inserted rows and columns, reordered tabs and rows.
 4. **Damage only holds:** renaming or breaking one Place holds that one; the others are unchanged.
 5. **Same twice:** sending the same file again records nothing new.
@@ -156,6 +167,12 @@ Test files are in `apps/web/src/spreadsheet-source/` unless a path says otherwis
 | E | `fetch.test.ts` |
 | F | `private.test.ts` |
 | Safety | `safety.test.ts`; D7, D8, D9 |
+| Edge cases | cases tagged `EC.*` of the corpus: `corpus.test.ts` (runs today), `reader.test.ts`; two files also `fetch.test.ts`; a single cell's first period also D4 |
+| G | `real.test.ts`; which cases to copy: `packages/core/src/test/workbooks/real/README.md`, checked by `corpus.test.ts` (runs today) |
+
+### G. Real applications
+
+The generator's files imitate Excel and Google Sheets. So a selection covering every trait of A is also opened and saved by the real applications: Excel (Microsoft 365) and Google Sheets, with its `.xlsx` export. The saved copies are committed in `packages/core/src/test/workbooks/real/`, beside the generated originals, and read against the same truth. Pivot tables, conditional formats and number styles that only the real application writes are added there by hand, once. This runs when the files are made, not on every build, because it needs a sign-in.
 
 ## Not covered
 
@@ -163,4 +180,4 @@ Adding up lines (Ziffr records, it does not calculate), pivot tables whose row o
 
 ## How we know it is done
 
-All of A to E pass, C on 5,000 seeds with no wrong value, and the two private finance files of F map and re-read correctly.
+All of A to E and G pass, C on 5,000 seeds with no wrong value, and the two private finance files of F map and re-read correctly.

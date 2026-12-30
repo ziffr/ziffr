@@ -35,10 +35,12 @@ export type Evidence = CellAddress & { raw: number | string | null; formula: boo
 /** A figure that must (or may) be sent. */
 export type TruthValue = { metric: string; period: string; value: number; change: string; at: Evidence; dateAt: Evidence | null };
 /** A figure that must (or may) be held. */
-type TruthHeld = { metric: string; period: string | null; reason: string; required: boolean; at: Evidence | null };
+type TruthHeld = { metric: string; period: string | null; reason: string; required: boolean; at: Evidence | null; value?: number };
 /** One version of a case: the files of it and what reading them must give. */
 export type TruthVersion = {
-  files: { path: string; name: string; format: string }[];
+  files: { path: string; name: string; format: string; modified: string }[];
+  /** Which of the files the truth is read from: with two, the newest. */
+  main: number;
   today: string;
   previous: number | null;
   confirmed: { metric: string; period: string }[];
@@ -77,6 +79,11 @@ export function corpusCase(id: string): TruthCase {
 /** A generated file. */
 export function file(path: string, name: string, folder = CORPUS): SpreadsheetFile {
   return { name, bytes: new Uint8Array(readFileSync(join(folder, path))) };
+}
+
+/** The files of one version, as they are handed over. */
+export function filesOf(version: TruthVersion, folder = CORPUS): SpreadsheetFile[] {
+  return version.files.map((f) => ({ ...file(f.path, f.name, folder), modified: f.modified }));
 }
 
 /** Runs the generator into a fresh folder, hands it over and removes it. */
@@ -143,7 +150,7 @@ export function contextOf(c: TruthCase, index: number) {
 
 /** Reads one version with the Places mapped on version 1. */
 export async function readVersion(api: SpreadsheetReader, c: TruthCase, places: Place[], index: number, folder = CORPUS) {
-  const workbooks = await Promise.all(c.versions[index].files.map((f) => open(api, file(f.path, f.name, folder))));
+  const workbooks = await Promise.all(filesOf(c.versions[index], folder).map((f) => open(api, f)));
   return api.find(workbooks, { id: 1, places }, contextOf(c, index));
 }
 

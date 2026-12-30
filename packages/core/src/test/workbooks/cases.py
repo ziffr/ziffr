@@ -219,6 +219,7 @@ def a4_fiscal():
     periods = [D(2026, m, 1) for m in range(4, 13)]
     c, _ = dated("fiscal_period", "fy", periods, fiscal_start=D(2026, 4, 1),
                  fiscalYear={"label": "FY27", "starts": "2026-04-01"})
+    c.traits.append("EC.year_asked_at_mapping")
     return c.id, one(c)
 
 
@@ -226,6 +227,27 @@ def a4_fiscal():
 def a4_month_numbers():
     c, _ = dated("month_numbers", "mn", title=("2026", "yearCell"))
     return c.id, one(c)
+
+
+@case
+def a4_week_year_asked():
+    weeks = [D(2026, 10, 5) + dt.timedelta(weeks=i) for i in range(10)]
+    c, _ = dated("week_year_asked", "kw", weeks, periodLength="week", year=2026)
+    c.traits = ["EC.year_asked_at_mapping"]
+    return c.id, one(c)
+
+
+@case
+def a4_year_not_said():
+    a = Case("a4-year_not_said", ["EC.year_asked_at_mapping", "EC.year_rolls_over_unsaid"], today=D(2026, 11, 15))
+    across(a, a.sheet("Plan"), [("revenue", "Revenue"), ("orders", "Orders")], months(2026, 1, 10), style="mn", year=2026)
+    b = Case("a4-year_not_said", today=D(2027, 4, 10), name="a4-year_not_said v2.xlsx")
+    across(b, b.sheet("Plan"), [("revenue", "Revenue"), ("orders", "Orders")], months(2027, 1, 3), style="mn", year=2026)
+    for line in b.lines.values():
+        line.held = "period_ambiguous"  # M1 to M3 again: nothing in the file says that they are of the next year.
+        for e in line.entries:
+            e.cell.v = e.value = e.value + 7
+    return a.id, [dict(files=[a]), dict(files=[b], previous=0)]
 
 
 @case
@@ -341,23 +363,23 @@ def a6_no_number():
     c = numbers("dash_na_empty", ["typed", "typed", "typed", "typed"])
     for line, what in zip(c.lines.values(), ["-", "n/a", None, "tbd"]):
         e = [x for x in line.entries][3]
-        e.cell.v, e.cell.fmt, e.state, e.may = what, "General", "not_a_number", what != "tbd"
+        e.cell.v, e.cell.fmt, e.state = what, "General", "not_a_number" if what == "tbd" else "no_value"
         line.pick = line.entries[-1].cell
+    c.traits.append("EC.no_value_listed")
     return c.id, one(c)
 
 
 # --- A7 broken ------------------------------------------------------------------------------------------------------------
 
 def broken(trait, damage, external=False):
-    c = Case("a7-" + trait, ["A7." + trait])
+    c = Case("a7-" + trait, ["A7." + trait, "EC.broken_holds_the_period_only"])
+    if external:
+        c.traits.append("EC.external_link")
     c.external = external
     pnl(c)
     newest = [e for e in c.lines["orders"].entries if e.role == "actual"][-1]
     damage(c, newest)
     c.lines["orders"].pick = c.lines["orders"].entries[2].cell
-    for e in c.lines["orders"].entries:
-        if e is not newest:
-            e.may = True  # One broken cell may hold the whole Place or that period alone.
     return c.id, one(c)
 
 
@@ -385,8 +407,7 @@ def a7_external_link():
     def damage(c, e):
         e.cell.f, e.cell.saved, e.state = ["[1]Data!B2"], False, "formula_without_result"
         saved = c.lines["revenue"].entries[0].cell
-        saved.f = ["[1]Data!B3"]
-        c.lines["revenue"].entries[0].may = True  # A link with a saved result: the spec does not settle it.
+        saved.f = ["[1]Data!B3"]  # A link with a saved result is read as that value.
     return broken("external_link", damage, external=True)
 
 
@@ -451,23 +472,28 @@ def a11_replaced():
 
 @case
 def a11_zero_formula():
-    c = Case("a11-zero-formula", ["A11.formula_zero_empty_source"])
-    s = pnl(c)
+    c = Case("a11-zero-formula", ["A11.formula_zero_empty_source", "EC.zero_formula"])
+    pnl(c)
     data = c.sheet("Data")
-    newest = [e for e in c.lines["orders"].entries if e.role == "actual"][-1]
-    empty = data.set(0, 0, None)
-    newest.cell.v, newest.cell.f, newest.value, newest.state = 0, [empty], 0, "formula_zero"
-    for e in c.lines["orders"].entries:
-        if e is not newest:
-            e.may = True
+    empty = [data.set(0, 0, None), data.set(0, 1, None)]
+    same = [data.set(1, 0, 5), data.set(1, 1, 5)]
+    nil = data.set(2, 0, 0)
+
+    def zero(key, at, *parts):
+        e = [x for x in c.lines[key].entries if x.role == "actual"][at]
+        e.cell.v, e.cell.f, e.value = 0, list(parts), 0
+        return e
+
+    # Held: every cell the formula points to is empty. Sent: every other 0, however it comes about.
+    held = zero("orders", -1, "SUM(", empty[0], ",", empty[1], ")")
+    held.state = "formula_zero"
+    zero("headcount", -1, same[0], "-", same[1])  # Points to filled cells.
+    zero("revenue", -1, "1-1")  # Points to no cell.
+    zero("revenue", -2, empty[0], "+", nil)  # One cell is empty, the other holds a typed 0.
     c.lines["orders"].pick = c.lines["orders"].entries[2].cell
     again = copy.deepcopy(c)
-    n = [e for e in again.lines["orders"].entries if e.role == "actual"][-1]
-    n.state = None
-    for e in again.lines["orders"].entries:
-        e.may = False
-    assert s
-    return c.id, [dict(files=[c]), dict(files=[again], previous=0, confirmed=[("orders", newest.period)])]
+    [e for e in again.lines["orders"].entries if e.role == "actual"][-1].state = None
+    return c.id, [dict(files=[c]), dict(files=[again], previous=0, confirmed=[("orders", held.period)])]
 
 
 @case
@@ -486,12 +512,8 @@ def a11_text_formula():
     for key, text in [("orders", "pending"), ("headcount", "")]:
         line = c.lines[key]
         newest = [e for e in line.entries if e.role == "actual"][-1]
-        newest.cell.v, newest.cell.f, newest.state = text, ['"%s"' % text], "not_a_number"
-        newest.may = text == ""
+        newest.cell.v, newest.cell.f, newest.state = text, ['"%s"' % text], "not_a_number" if text else "no_value"
         line.pick = line.entries[2].cell
-        for e in line.entries:
-            if e is not newest:
-                e.may = True
     return c.id, one(c)
 
 
@@ -521,20 +543,51 @@ def _hidden(c, s):
     s.widths.update({3: 0, 4: 0})
 
 
-def _strike(c, s):
-    for x in s.cells:
-        if x.r == c.lines["orders"].label.r:
-            x.look = {"strike": True}
-
-
 def _narrow(c, s):
     s.widths.update({i: 2 for i in range(1, 13)})
 
 
-for _trait, _apply in [("colours", _colour), ("conditional_formats", _conditional), ("hidden_and_grouped", _hidden), ("strikethrough", _strike), ("narrow_columns", _narrow)]:
+for _trait, _apply in [("colours", _colour), ("conditional_formats", _conditional), ("hidden_and_grouped", _hidden), ("narrow_columns", _narrow)]:
     def _make(trait=_trait, apply=_apply):
         return looks(trait, apply)
     case(_make)
+
+
+@case
+def a8_strikethrough():
+    c = Case("a8-strikethrough", ["A8.strikethrough", "EC.struck_through"])
+    pnl(c, top=1)
+    newest = [e for e in c.lines["orders"].entries if e.role == "actual"][-1]
+    newest.cell.look, newest.state = {"strike": True}, "struck_through"
+    again = copy.deepcopy(c)
+    [e for e in again.lines["orders"].entries if e.role == "actual"][-1].state = None
+    return c.id, [dict(files=[c]), dict(files=[again], previous=0, confirmed=[("orders", newest.period)])]
+
+
+# --- edge cases ------------------------------------------------------------------------------------------------------------
+
+@case
+def ec_hidden_label_twice():
+    def build(name):
+        c = Case("ec-hidden_label_twice", ["EC.hidden_label_twice"], name=name)
+        across(c, c.sheet("P&L"), [("revenue", "Revenue"), ("orders", "Orders")], H1)
+        down(c, c.sheet("Monthly"), [("cash", "Cash")], H1)
+        return c
+    a, b = build("ec-hidden_label_twice.xlsx"), build("ec-hidden_label_twice v2.xlsx")
+    rows, cols = b.sheets
+    r = b.lines["revenue"].label.r + 1
+    rows.insert("r", r, 1)
+    for x in [x for x in rows.cells if x.r == r - 1]:
+        rows.set(r, x.c, x.v if x.c == 0 else x.v + 1, fmt=x.fmt)
+    rows.hidden_rows.add(r)
+    at = b.lines["cash"].label.c + 1
+    cols.insert("c", at, 1)
+    for x in [x for x in cols.cells if x.c == at - 1]:
+        cols.set(x.r, at, x.v if x.r == 0 else x.v + 1, fmt=x.fmt)
+    cols.widths[at] = 0
+    hold(b, "revenue", "found_twice")
+    hold(b, "cash", "found_twice")
+    return a.id, [dict(files=[a]), dict(files=[b], previous=0)]
 
 
 # --- A9 languages ---------------------------------------------------------------------------------------------------------
@@ -766,14 +819,17 @@ def b_single_rule():
         c = Case("single", today=today, name=name + ".xlsx")
         single(c, c.sheet("Cash"), "cash", "Cash at bank", 2, 1, value, rule="last_completed")
         return c
+    first = build("cash", 1000.5, D(2026, 11, 10))
+    first.lines["cash"].entries[0].state = "single_period_unconfirmed"
     a = build("cash", 1000.5, D(2026, 11, 10))
     unchanged = build("cash copy", 1000.5, D(2026, 12, 10))
-    unchanged.lines["cash"].held = "single_unchanged_without_date"
+    unchanged.lines["cash"].entries[0].state = "single_unchanged_without_date"
     ticked = build("cash copy", 1000.5, D(2026, 12, 10))
     changed = build("cash new", 1100.5, D(2026, 12, 10))
-    return "b-single_without_date", [dict(files=[a]), dict(files=[unchanged], previous=0),
-                                     dict(files=[ticked], previous=0, confirmed=[("cash", D(2026, 11, 1))]),
-                                     dict(files=[changed], previous=0)], ["B.single_without_date"]
+    return "b-single_without_date", [dict(files=[first]), dict(files=[a], previous=0, confirmed=[("cash", D(2026, 10, 1))]),
+                                     dict(files=[unchanged], previous=1),
+                                     dict(files=[ticked], previous=1, confirmed=[("cash", D(2026, 11, 1))]),
+                                     dict(files=[changed], previous=1)], ["B.single_without_date", "EC.single_first_time"]
 
 
 @case
@@ -792,13 +848,23 @@ def b_look_alike():
 def b_two_files():
     a = opex("v18act_OPEX")
     b, other = v2_of("OPEX 2026-11"), v2_of("OPEX 2026-11 (1)")
+    other.modified = "2026-12-09T08:00:00Z"
     e = other.lines["rent"].entries[10]
     e.cell.v = round(e.value + 5, 2)
-    b.lines["rent"].entries[10].state = "files_disagree"
-    for x in b.lines["rent"].entries:
-        if x is not b.lines["rent"].entries[10]:
-            x.may = True
-    return "b-two_files_disagree", [dict(files=[a]), dict(files=[b, other], previous=0)], ["B.two_files_disagree"]
+    for key in b.lines:
+        hold(b, key, "files_disagree")  # Both files are held, so nothing of either is sent.
+    return "b-two_files_disagree", [dict(files=[a]), dict(files=[b, other], previous=0)], ["B.two_files_disagree", "EC.two_files_disagree"]
+
+
+@case
+def b_two_files_agree():
+    a = opex("v18act_OPEX")
+    older, newest = v2_of("OPEX 2026-11"), v2_of("OPEX 2026-11 (1)")
+    for line in older.lines.values():
+        line.entries[10].cell.v = None  # Saved before November was filled in; everything else is the same.
+    older.modified, newest.modified = "2026-12-01T08:00:00Z", "2026-12-08T08:00:00Z"
+    # The newest is handed over second, so that neither the order nor the name picks it.
+    return "b-two_files_agree", [dict(files=[a]), dict(files=[older, newest], previous=0, main=1)], ["EC.two_files_agree"]
 
 
 @case
