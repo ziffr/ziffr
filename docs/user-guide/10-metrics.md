@@ -494,6 +494,8 @@ The choices for **How a period's value is made**:
 
 A Rating offers only **First** and **Last: the newer value replaces the older**, one check-in per period.
 
+**After a Correction, Average, Min and Max start from the corrected figure.** A [Correction](11-adding-values.md#locks-and-corrections-on-a-metric) replaces the period's figure, and from then on that figure counts as one value, not as all the values it was made from. Example with **Average**: a period gets 10 and 20, so it shows 15. A Correction sets it to 18. A later value of 30 gives 24, the average of 18 and 30, not 22, the average that would count 18 twice. **Min** and **Max** work the same way: the values from before the Correction no longer count.
+
 You can change the choice later. Every figure already recorded stays as it is, locked and approved ones too. From the next value on the new way applies, and in a period that already has a figure, that figure counts as one value.
 
 #### When a running total counts
