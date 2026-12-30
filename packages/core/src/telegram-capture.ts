@@ -113,6 +113,16 @@ function proposalOf(actor: Actor, chatId: number, sourceMessageId: number, quest
   };
 }
 
+/** "Forget this" (spec 0128): erases in every Workspace of the account, before one is chosen and before a Channel Test can take the
+ * words as its reply. Nothing is said where one holds the person back. Null where the message is not it. */
+export async function forgetTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string }): Promise<TelegramCaptured | null> {
+  const senders = await sendersOf(input.userId, input.chatId);
+  const forgot = await forgetAmong(senders, "telegram", input.text);
+  if (!forgot) return null;
+  if (forgot.replies) await answer(senders[0], input.chatId, input.messageId, forgot.replies);
+  return done("asked", senders[0].workspaceId);
+}
+
 /** A person's own message in a private chat that replies to nothing. Null where this account has no Workspace that
  * takes it, so the bot answers as to any other message. */
 export async function takeUnaskedTelegram(input: { userId: number; chatId: number; messageId: number | undefined; text: string; quiet: () => Promise<boolean> }, effects: SubmissionEffects = submissionEffects): Promise<TelegramCaptured | null> {
@@ -120,12 +130,6 @@ export async function takeUnaskedTelegram(input: { userId: number; chatId: numbe
   let senders = await sendersOf(userId, chatId);
   // Before the Workspace is narrowed: a waiting change lapses in every Workspace of the person.
   await cancelWaitingAmong(senders, "telegram", text);
-  // "Forget this" (spec 0128) erases in every Workspace of the account, before one is chosen; the reply is null where one holds them back.
-  const forgot = await forgetAmong(senders, "telegram", text);
-  if (forgot) {
-    if (forgot.replies) await answer(senders[0], chatId, messageId, forgot.replies);
-    return done("asked", senders[0].workspaceId);
-  }
   // An account in several Workspaces sends to the one the person chose with /workspace (spec 0112); none chosen, none guessed.
   let where: string | null = null;
   if (senders.length > 1 && ofOnePerson(senders).length) {

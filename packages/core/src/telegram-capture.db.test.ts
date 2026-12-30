@@ -348,3 +348,27 @@ describe("\"forget this\" from an account in several Workspaces, none chosen (sp
     expect(said(a.user)).toHaveLength(before + (held ? 0 : 1));
   });
 });
+
+describe("a plain message right after a Channel Test (spec 0129)", () => {
+  const waiting = async (s: Awaited<ReturnType<typeof setup>>) => {
+    await db().from("channel_tests").insert({ workspace_id: s.w.id, person_id: s.ann, channel: "telegram", state: "waiting", expires_at: new Date(Date.now() + 3_600_000).toISOString() }).throwOnError();
+    return async () => (await db().from("channel_tests").select("state").eq("workspace_id", s.w.id).single()).data!.state;
+  };
+
+  it("\"forget this\" erases and is not taken as the test's reply", async () => {
+    const s = await setup();
+    await rememberedTurn(s.actor, "telegram");
+    const state = await waiting(s);
+    await send(text(s.user, "forget this"));
+    expect((await db().from("ask_dialog_turns").select("id").eq("workspace_id", s.w.id)).data).toEqual([]);
+    expect(await state()).toBe("waiting");
+  });
+
+  it("is not taken or thanked for a sender who is held back", async () => {
+    const s = await setup();
+    const state = await waiting(s);
+    cleanups.push(await blockInOrganisationOf(s.w.id, s.ann));
+    expect(await send(text(s.user, "hello"))).not.toBe("replied");
+    expect(await state()).toBe("waiting");
+  });
+});

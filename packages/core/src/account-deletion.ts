@@ -9,7 +9,7 @@ import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { Forbidden, Refused, type Actor } from "./actor";
 import { refuseInDemo } from "./demo";
 import { db } from "./db";
-import { isInstallationAdmin, isInstallationAdminOrThrow, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
+import { isInstallationAdminOrThrow, serverAdminAddresses, endOperationsExemptions } from "./installation-admins";
 import { erasePerson } from "./erase-person";
 import { practiceWorkspaceIdOf, removePracticeWorkspaceForErasure } from "./practice-workspace";
 import { removeMember } from "./handover";
@@ -64,15 +64,19 @@ function personOnly(actor: Actor): string {
   return actor.personId;
 }
 
-/** The only Installation Admin of an Installation other people use is refused: they name another first. */
+/** The only Installation Admin of an Installation other people use is refused: they name another first. Every read fails
+ * closed: a "no" made up from an error would let the deletion go on. */
 async function onlyAdminOthersUse(personId: string): Promise<boolean> {
-  if (!(await isInstallationAdmin({ personId }))) return false;
-  const { data: me } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
+  if (!(await isInstallationAdminOrThrow({ personId }))) return false;
+  const { data: me, error: e1 } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
+  if (e1) throw new ServerFault(FAILED);
   const mine = ((me?.email as string | null) ?? "").toLowerCase();
   if (serverAdminAddresses().some((a) => a !== mine)) return false;
-  const { count: admins } = await db().from("installation_admins").select("person_id", { count: "exact", head: true }).neq("person_id", personId);
+  const { count: admins, error: e2 } = await db().from("installation_admins").select("person_id", { count: "exact", head: true }).neq("person_id", personId);
+  if (e2) throw new ServerFault(FAILED);
   if ((admins ?? 0) > 0) return false;
-  const { count: others } = await db().from("profiles").select("id", { count: "exact", head: true }).neq("id", personId).not("auth_user_id", "is", null).is("made_up_in", null);
+  const { count: others, error: e3 } = await db().from("profiles").select("id", { count: "exact", head: true }).neq("id", personId).not("auth_user_id", "is", null).is("made_up_in", null);
+  if (e3) throw new ServerFault(FAILED);
   return (others ?? 0) > 0;
 }
 

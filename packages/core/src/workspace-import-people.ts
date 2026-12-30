@@ -8,7 +8,8 @@
 // escaped, never put into HTML or a link); applying it never gives more than the file named, only to the person who
 // proved the invited address, and a Guest owns nothing.
 import { hashToken } from "./link-token";
-import { recordAudit } from "./audit-log";
+import type { Actor } from "./actor";
+import { auditMany } from "./audit-log";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
 import { randomBytes } from "node:crypto";
@@ -103,10 +104,14 @@ export async function applyImportPlan(workspaceId: string, personId: string, rol
     moved.push(...((data ?? []) as { id: number; name: string }[]));
   }
   if (!moved.length) return;
-  // Each Metric that really moved is on the Audit Log, as for any hand-over; only those the update returned.
-  const { data: people } = await db().from("profiles").select("id, name").in("id", [from, personId]);
-  const nameOf = (id: string) => (people ?? []).find((p) => p.id === id)?.name as string | undefined;
-  for (const m of await openRows("metrics", ws, moved)) {
-    await recordAudit(ws, personId, { kind: "metric.handed_over", object: { type: "metric", id: m.id, name: m.name }, details: { from_id: from, from_name: nameOf(from) ?? "a former member", to_id: personId, to_name: nameOf(personId) ?? "a member" } });
+  // Each Metric that really moved is on the Audit Log, as for any hand-over; only those the update returned. The person has
+  // already joined, so a failure here never stops that; only the kind is logged (the details name people).
+  try {
+    const { data: people } = await db().from("profiles").select("id, name").in("id", [from, personId]);
+    const nameOf = (id: string) => (people ?? []).find((p) => p.id === id)?.name as string | undefined;
+    const events = (await openRows("metrics", ws, moved)).map((m) => ({ kind: "metric.handed_over" as const, object: { type: "metric" as const, id: m.id, name: m.name }, details: { from_id: from, from_name: nameOf(from) ?? "a former member", to_id: personId, to_name: nameOf(personId) ?? "a member" } }));
+    await auditMany({ personId, workspaceId: ws, role: role as Actor["role"] }, events);
+  } catch {
+    console.error("Audit Log: could not record metric.handed_over");
   }
 }

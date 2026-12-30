@@ -289,6 +289,25 @@ describe("the last reads before the sign-out", () => {
     expect(await wait(me)).not.toBeNull();
   });
 
+  it("fails a self-made request before anything is done when the Installation Admins cannot be read", async () => {
+    const w = await ws("Self, admins unreadable"); const me = await w.person("member"); await w.person("owner");
+    const { userId } = await signsIn(me);
+    await confirmed(me, "later");
+    const client = db();
+    const from = client.from.bind(client);
+    const spy = vi.spyOn(client, "from").mockImplementation(((table: string) => (table === "installation_admins"
+      ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: "boom" } }) }) }) }
+      : from(table))) as never);
+    try {
+      expect(await runAccountDeletion(me)).toBe("failed");
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await db().from("profiles").select("auth_user_id").eq("id", me).single()).data?.auth_user_id).toBe(userId);
+    expect((await db().from("memberships").select("role").eq("user_id", me)).data).toHaveLength(1);
+    expect(await wait(me)).not.toBeNull();
+  });
+
   it("fails the run, not skips the sign-out, when the account cannot be read", async () => {
     const w = await ws("Unreadable"); const me = await w.person("member"); await w.person("owner");
     await signsIn(me);
