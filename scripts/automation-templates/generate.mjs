@@ -1334,7 +1334,7 @@ function exportsFrom() {
   const key = ["generic", "httpHeaderAuth", "Ziffr export key"];
   w.http("List runs", "GET", "={{ String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '') }}/api/v1/exports/{{ encodeURIComponent($json.exportId) }}/runs", key, 1100, 260, { query: [["after", "={{ $json.after }}"]] });
   w.code("Files to fetch", code("export-files"), 1320, 260);
-  w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } } };
+  w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } }, batching: { batch: { batchSize: 1, batchInterval: 500 } } };
   w.code("Check files", code("export-check"), 1760, 260);
   w.add("Your step: load the files", "n8n-nodes-base.noOp", {}, 1980, 260);
   is("A run failed?", "failed", 1100, 480);

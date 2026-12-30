@@ -8,7 +8,7 @@ This is an [Automation Template](../../GLOSSARY.md): two n8n workflow files that
 
 | File | Direction | What it does |
 |---|---|---|
-| [`asana-from-ziffr.json`](asana-from-ziffr.json) | Ziffr to Asana | A Task given to you becomes a task; changes to its text or due date follow; a Task done in Ziffr is ticked off. |
+| [`asana-from-ziffr.json`](asana-from-ziffr.json) | Ziffr to Asana | A Task given to you becomes a task; a Task handed over to you arrives too; a Task done in Ziffr is ticked off. |
 | [`asana-to-ziffr.json`](asana-to-ziffr.json) | Asana to Ziffr | Completing a task marks the Task done, reopening it reopens it, and a `Reply:` line in the task's description becomes a message in the Thread. |
 
 You can use one file or both. Without the first, tasks carry no ref, so the second has nothing to report.
@@ -18,20 +18,24 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
 
 1. In n8n, import both files (**Workflows → Import from file**).
-2. Find the id of your Asana project: the number after `/0/` in the project's address.
+2. Find the id of your Asana project: open the project in the browser and copy the number after `/project/` in the address (in an older address, the number after `/0/`).
 3. Add the credential **Asana OAuth2 API** and choose it in the HTTP Request nodes (*List tasks*, *Create task*, *Update task*).
 4. In the *Ziffr to Asana* workflow, open **Ziffr event** and replace the path with a long random text. Turn the workflow on (**Publish**, called **Activate** in older n8n) and copy its **production URL**.
 5. In Ziffr, open **Connections → Going out → Webhooks**. Under **New Webhook**, fill in **Name** and **Address (https)** with that URL. Under **Events it gets**, tick **A task or question is given**, **A task or question changes** and **A task is done or closed**. Press **Add Webhook**.
 6. Copy the **Webhook secret** (shown only once), press **I have copied it**, and copy the **Webhook id** from the Webhook's row.
-7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret, your own Ziffr email address as **assigneeEmail** and the id from step 2.
+7. In n8n, open the **Settings** node in **each** workflow and fill in your Ziffr address, the Webhook id, the secret and the id from step 2. In *Ziffr to Asana* also fill in your own Ziffr email address as **assigneeEmail**; *Asana to Ziffr* has no such field.
 8. In Ziffr press **Send test event** on the Webhook. The Webhook's log shows `200`.
 9. Turn on the *Asana to Ziffr* workflow.
+
+A Workspace holds at most 5 Webhooks, unless whoever runs your Ziffr changed that. Each task template takes one and [Scheduled Exports](exports.md) one more, so all five task services and an export do not fit. A Webhook of your own (below) is counted apart, at most 3 for each person.
 
 You now have both directions running. New Tasks arrive within about five minutes, and so do your ticks and replies.
 
 **Only for your own Tasks.** If you want only what concerns you, add the Webhook under **Your settings → Webhooks** instead, with the same events. It hears the tasks and questions given to you or asked by you. An Owner or Admin must allow personal Webhooks first. A Workspace Webhook sends a Task on a Metric that not everyone may see with no text at all.
 
 ## Work on a Task
+
+To give a Task, open a dashboard, open a Widget's **⋯** menu (or right-click the Widget) and choose **Assign a task…**. Write the task, choose who under **Assign to** (**Me** for yourself), set **Due** and press **Assign task**. A Metric's own page does not give Tasks. Ziffr cannot edit a Task's text or due date afterwards.
 
 Example: in the Northwind Workspace a Task "Check the late deliveries" is given to you on the Metric Average delivery time.
 
@@ -44,7 +48,7 @@ The heading is the Task's text if it is one line of at most 100 characters. Othe
 ## What the workflows check
 
 - A message from Ziffr must have a correct signature and be at most five minutes old. A repeated message, one older than the last seen for that Task, and a change that your own tick or reply caused are dropped.
-- Before it makes a Asana task, the workflow looks in the project for one it already wrote, so a retry does not make a second one. It takes an existing task as its own only if it ends with the two lines the workflow writes (the link and the ref). A task where someone else only typed the ref does not count. A changed number or comment does not cause a second task.
+- Before it makes an Asana task, the workflow looks in the project for one it already wrote, so a retry does not make a second one. It takes an existing task as its own only if it ends with the two lines the workflow writes (the link and the ref). A task where someone else only typed the ref does not count. A changed number or comment does not cause a second task.
 - Line breaks and other control characters are removed from everything Ziffr sends, and only a `Reply:` line below the last line Ziffr wrote is read. No name can fake a reply.
 - A tick or reply that Ziffr accepted, or refused because the first change wins, is not sent again. After any other answer it is tried again at the next run.
 - The workflow answers Ziffr before it calls Asana, so that Ziffr does not wait. If Asana then refuses a change (busy, or edited at the same moment), it is not tried again. The next change to the Task brings the task up to date.

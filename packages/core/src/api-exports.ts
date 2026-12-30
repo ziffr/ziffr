@@ -8,6 +8,7 @@ import { auditOrRefuse } from "./audit-log";
 import { db } from "./db";
 import { EXPORT_RUNS_SHOWN, openExportRunFile } from "./export-runs";
 import { storedScheduledExports } from "./scheduled-exports";
+import { openRows } from "./sealed-columns";
 
 const UNREAD = "The export could not be read.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -68,18 +69,31 @@ export async function apiLatestExportRun(actor: Actor | KeyActor, exportId: stri
   return toApiRun(data[0]);
 }
 
-/** One file of a run, byte for byte as written; in the Audit Log before it is handed over, and the run marked as fetched. */
+/** Whether every file of the run has been handed to a key. Read from the Audit Log, written before each file is handed over,
+ * so of two fetches at once at least one sees both. Only file names leave the log's details. */
+async function allFilesRead(ws: string, exportId: string, number: number, since: string, names: string[]): Promise<boolean> {
+  const { data, error } = await db().from("audit_events").select("id, details").eq("workspace_id", ws).eq("kind", "scheduled_export.file_read")
+    .eq("object_id", exportId).not("access_key_id", "is", null).gte("at", since).order("id", { ascending: false }).limit(1000);
+  if (error) throw new Error(UNREAD);
+  const rows = await openRows("audit_events", ws, (data ?? []) as { id: number; details: { run?: number; file?: string } }[]);
+  const read = new Set(rows.filter((r) => r.details.run === number).map((r) => r.details.file));
+  return names.every((n) => read.has(n));
+}
+
+/** One file of a run, byte for byte as written; in the Audit Log before it is handed over. The run is marked as fetched once every file of it has been. */
 export async function apiExportFile(actor: Actor | KeyActor, exportId: string, number: number, name: string): Promise<{ name: string; content: string; sha256: string }> {
   const g = await gate(actor, exportId);
   if (!Number.isInteger(number) || number < 1 || number > MAX_NUMBER) throw new Forbidden();
   const ws = actor.workspaceId;
-  const { data: run, error } = await db().from("export_runs").select("id").eq("workspace_id", ws).eq("export_id", g.exportId).eq("number", number).maybeSingle();
+  const { data: run, error } = await db().from("export_runs").select("id, created_at, files").eq("workspace_id", ws).eq("export_id", g.exportId).eq("number", number).maybeSingle();
   if (error) throw new Error(UNREAD);
   const found = run ? await openExportRunFile(ws, run.id as string, name) : null;
   if (!run || !found) throw new Forbidden();
   await auditOrRefuse(creatorOf(actor), { kind: "scheduled_export.file_read", object: { type: "scheduled_export", id: g.exportId, name: g.name }, details: { run: number, file: found.name }, accessKeyId: g.keyId });
-  // The first fetch only; the Audit Log has each one.
-  const marked = await db().from("export_runs").update({ fetched_at: new Date().toISOString() }).eq("workspace_id", ws).eq("id", run.id as string).is("fetched_at", null);
-  if (marked.error) throw new Error(UNREAD);
+  if (await allFilesRead(ws, g.exportId, number, run.created_at as string, (run.files as ApiExportRun["files"]).map((f) => f.name))) {
+    // The first complete fetch only; the Audit Log has each one.
+    const marked = await db().from("export_runs").update({ fetched_at: new Date().toISOString() }).eq("workspace_id", ws).eq("id", run.id as string).is("fetched_at", null);
+    if (marked.error) throw new Error(UNREAD);
+  }
   return found;
 }
