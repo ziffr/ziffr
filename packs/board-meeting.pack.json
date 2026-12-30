@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/board-meeting",
   "name": "Board meeting deck",
-  "version": "1.8.1",
+  "version": "1.9.0",
+  "whatsNew": "A Board overview dashboard with headings, a Revenue growth dashboard, targets for revenue and headcount, and Google Sheets, Excel and NetSuite automations.",
   "summary": "A Deck Template for a quarterly board meeting, a Theme for it, and the Workflow for the quarter's close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "functions": ["management", "finance"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -22,9 +23,11 @@
     ],
     "needs": [
       "Revenue, cash balance and months of runway",
-      "The number of people you employ"
+      "The number of people you employ",
+      "Your targets (can come later)"
     ]
   },
+  "feeds": [{ "template": "google-sheets", "fills": ["revenue", "cash", "runway", "headcount"] }, { "template": "excel", "fills": ["revenue", "cash", "runway", "headcount"] }, { "template": "netsuite", "fills": ["revenue", "cash"] }],
   "guide": {
     "whatItsFor": [
       {
@@ -81,7 +84,8 @@
             "telegram",
             "api"
           ]
-        }
+        },
+        "ask": { "question": "What revenue do you aim for each month this quarter?", "name": "Revenue target", "every": "quarter" }
       },
       {
         "key": "cash",
@@ -161,7 +165,8 @@
             "telegram",
             "api"
           ]
-        }
+        },
+        "ask": { "question": "How many people do you plan to have this quarter?", "name": "Planned headcount", "every": "quarter" }
       }
     ],
     "decks": [
@@ -601,6 +606,9 @@
           ]
         }
       }
-    ]
+    ],
+    "dashboards": [{ "key": "board-overview", "template": { "format": "ziffr.dashboard-template/1", "name": "Board overview", "description": "The figures the board meets on: where they stand now and how they moved.", "slots": [{ "label": "Revenue", "suggests": "revenue" }, { "label": "Cash balance", "suggests": "cash" }, { "label": "Cash runway", "suggests": "runway" }, { "label": "Headcount", "suggests": "headcount" }], "widgets": [{ "view": "section", "slots": [], "title": "Where we stand", "x": 0, "y": 0, "w": 12, "h": 1 }, { "view": "number", "slots": [0], "x": 0, "y": 1, "w": 3, "h": 4 }, { "view": "number", "slots": [1], "x": 3, "y": 1, "w": 3, "h": 4 }, { "view": "number", "slots": [2], "x": 6, "y": 1, "w": 3, "h": 4 }, { "view": "number", "slots": [3], "x": 9, "y": 1, "w": 3, "h": 4 }, { "view": "section", "slots": [], "title": "Over time", "x": 0, "y": 5, "w": 12, "h": 1 }, { "view": "line", "slots": [0], "x": 0, "y": 6, "w": 6, "h": 6, "settings": { "showTarget": true } }, { "view": "line", "slots": [1], "x": 6, "y": 6, "w": 6, "h": 6, "settings": { "showTarget": true } }, { "view": "line", "slots": [2], "x": 0, "y": 12, "w": 6, "h": 6, "settings": { "showTarget": true } }, { "view": "bars", "slots": [3], "x": 6, "y": 12, "w": 6, "h": 6 }] } }, { "key": "board-growth", "template": { "format": "ziffr.dashboard-template/1", "name": "Revenue growth", "description": "Revenue: growth on the month before, smoothed over three months.", "slots": [{ "label": "Revenue", "suggests": "revenue" }], "widgets": [{ "view": "design", "slots": [0], "x": 0, "y": 0, "w": 12, "h": 7, "settings": { "design": "growth-trend" } }] } }],
+    "views": [{ "key": "growth-trend", "design": { "format": "ziffr.view/1", "name": "Growth, smoothed", "description": "The Metric's growth on the month before, and its three-month moving average.", "kind": "analysis", "slots": [{ "label": "Metric", "metrics": "one" }], "size": { "w": 12, "h": 7 }, "options": { "window": { "label": "Periods", "default": 12 } }, "analysis": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the month before, and its three-month moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-month average", "unit": "percent" }] }, "parts": [{ "mark": "plot", "axes": "regular", "grid": "horizontal", "scale": "auto", "marks": [{ "mark": "bar", "show": "recipe.growth", "tone": "muted" }, { "mark": "line", "show": "recipe.smooth", "tone": "data", "weight": "strong" }] }, { "mark": "text", "style": "caption", "content": ["Three-month average now ", { "show": "recipe.smooth", "style": "strong" }] }] } }],
+    "analyses": [{ "key": "growth-smoothed", "recipe": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the month before, and its three-month moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-month average", "unit": "percent" }] } }]
   }
 }

@@ -143,6 +143,8 @@ It fills the Metrics your set-ups made, a few at a time, and says how far it is.
 
 ## Ziffr's own Starter Kits
 
+Where a usual target exists, such as for a return rate or a response time, the Metric comes with it. Targets only you can know, such as revenue or headcount, are asked at set-up; you may leave them for later and set them on the Metric. Dashboards are grouped under headings. Where growth says something, the kit has a growth dashboard of its own; set-up makes the first dashboard, so you add the growth one with [Choose parts yourself](#set-up-with-positions). Plans without analyses leave it out and set up everything else.
+
 While the Marketplace connection is off, **All** says so and what it would add (an Installation Admin finds a link to the switch there), and lists the Starter Kits that come with your version of Ziffr. Nothing is downloaded and nothing leaves your server, also on a self-hosted Installation with no Marketplace. The most common kinds of work come first.
 
 1. Look at a card: a small picture of its first dashboard and first slide, its name and one line. **What's inside** says how many Metrics, dashboards, decks and Workflows it brings.

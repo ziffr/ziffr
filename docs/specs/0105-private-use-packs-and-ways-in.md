@@ -6,7 +6,7 @@
 
 Every Pack in Ziffr is for a team or a business. The product works as well for one person, and the website has a "For yourself" tab (ziffr-website #35, #36) with nothing behind it. Someone who wants to follow their mood, their sleep, a wedding budget or their solar panels finds no Pack to start from and no explanation of how their own phone or home system can send numbers.
 
-Two draft Packs exist (PR #2499, `packs/marketplace-drafts/`, not published): **Daily check-in** and **Project budget: wedding**. This spec says who these are for, what the first release holds, which ways in are enough today, what is missing, and what must be true before anything is published.
+Two draft Packs were written (PR #2499, drafts of private-use kits): **Daily check-in** and **Project budget: wedding**. The drafts and the other two kits in that folder were removed from the repository on 2026-12-30 at the owner's request, so the file checks and the move described below no longer apply to anything in the tree. This spec says who these are for, what the first release holds, which ways in are enough today, what is missing, and what must be true before anything is published.
 
 ## Who it is for
 

@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/saas-metrics",
   "name": "SaaS metrics",
-  "version": "2.9.1",
+  "version": "2.10.0",
+  "whatsNew": "A target for recurring revenue, headings on the dashboard, growth on a dashboard of its own, and Stripe, Google Sheets and Excel automations.",
   "summary": "MRR and its movements, customers, churn, retention, CAC, cash and runway, with a monthly management report as dashboard and deck, a quarterly board deck, and the Workflows for the monthly and quarterly close.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "industries": ["saas"], "segments": ["b2b"], "functions": ["management", "finance"], "any": ["employeeBands"] },
   "logo": "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCIgd2lkdGg9IjY0IiBoZWlnaHQ9IjY0Ij48dGl0bGU+U2FhUyBtZXRyaWNzPC90aXRsZT48cmVjdCB3aWR0aD0iNjQiIGhlaWdodD0iNjQiIHJ4PSIxMiIgZmlsbD0iIzBGNUM1NCIvPjxyZWN0IHg9IjEyIiB5PSIzOCIgd2lkdGg9IjkiIGhlaWdodD0iMTQiIHJ4PSIyIiBmaWxsPSIjOUZFMEQ1Ii8+PHJlY3QgeD0iMjcuNSIgeT0iMjgiIHdpZHRoPSI5IiBoZWlnaHQ9IjI0IiByeD0iMiIgZmlsbD0iIzlGRTBENSIvPjxyZWN0IHg9IjQzIiB5PSIxNCIgd2lkdGg9IjkiIGhlaWdodD0iMzgiIHJ4PSIyIiBmaWxsPSIjRkZGRkZGIi8+PC9zdmc+",
   "listing": {
@@ -23,9 +24,11 @@
     ],
     "needs": [
       "Monthly figures on recurring revenue, customers and churn",
-      "Cost of winning a customer, cash and months of runway"
+      "Cost of winning a customer, cash and months of runway",
+      "Your targets (can come later)"
     ]
   },
+  "feeds": [{ "template": "stripe", "fills": ["mrr", "customers"] }, { "template": "google-sheets", "fills": ["mrr", "new-mrr", "expansion-mrr", "churned-mrr", "customers", "logo-churn", "nrr", "cac", "cac-payback", "cash", "runway"] }, { "template": "excel", "fills": ["mrr", "new-mrr", "expansion-mrr", "churned-mrr", "customers", "logo-churn", "nrr", "cac", "cac-payback", "cash", "runway"] }],
   "guide": {
     "whatItsFor": [
       {
@@ -94,7 +97,8 @@
             "Monthly report",
             "Board"
           ]
-        }
+        },
+        "ask": { "question": "What monthly recurring revenue do you aim for this quarter?", "name": "MRR target", "every": "quarter" }
       },
       {
         "key": "arr",
@@ -569,13 +573,14 @@
             }
           ],
           "widgets": [
+            { "view": "section", "slots": [], "title": "This month", "x": 0, "y": 0, "w": 12, "h": 1 },
             {
               "view": "number",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -585,7 +590,7 @@
                 6
               ],
               "x": 3,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -595,7 +600,7 @@
                 4
               ],
               "x": 6,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -605,17 +610,18 @@
                 10
               ],
               "x": 9,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
+            { "view": "section", "slots": [], "title": "Recurring revenue", "x": 0, "y": 5, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 4,
+              "y": 6,
               "w": 8,
               "h": 6,
               "settings": {
@@ -629,7 +635,7 @@
                 0
               ],
               "x": 8,
-              "y": 4,
+              "y": 6,
               "w": 4,
               "h": 6
             },
@@ -639,7 +645,7 @@
                 1
               ],
               "x": 0,
-              "y": 10,
+              "y": 12,
               "w": 4,
               "h": 6,
               "settings": {
@@ -652,7 +658,7 @@
                 2
               ],
               "x": 4,
-              "y": 10,
+              "y": 12,
               "w": 4,
               "h": 6,
               "settings": {
@@ -665,20 +671,21 @@
                 3
               ],
               "x": 8,
-              "y": 10,
+              "y": 12,
               "w": 4,
               "h": 6,
               "settings": {
                 "window": 12
               }
             },
+            { "view": "section", "slots": [], "title": "Retention", "x": 0, "y": 18, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 5
               ],
               "x": 0,
-              "y": 16,
+              "y": 19,
               "w": 6,
               "h": 6,
               "settings": {
@@ -692,7 +699,7 @@
                 6
               ],
               "x": 6,
-              "y": 16,
+              "y": 19,
               "w": 6,
               "h": 6,
               "settings": {
@@ -700,13 +707,14 @@
                 "showTarget": true
               }
             },
+            { "view": "section", "slots": [], "title": "Acquisition", "x": 0, "y": 25, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 7
               ],
               "x": 0,
-              "y": 22,
+              "y": 26,
               "w": 6,
               "h": 6,
               "settings": {
@@ -719,7 +727,7 @@
                 8
               ],
               "x": 6,
-              "y": 22,
+              "y": 26,
               "w": 6,
               "h": 6,
               "settings": {
@@ -727,13 +735,14 @@
                 "showTarget": true
               }
             },
+            { "view": "section", "slots": [], "title": "Cash", "x": 0, "y": 32, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 9
               ],
               "x": 0,
-              "y": 28,
+              "y": 33,
               "w": 8,
               "h": 6,
               "settings": {
@@ -747,26 +756,14 @@
                 10
               ],
               "x": 8,
-              "y": 28,
+              "y": 33,
               "w": 4,
               "h": 6
-            },
-            {
-              "view": "design",
-              "slots": [
-                0
-              ],
-              "x": 0,
-              "y": 34,
-              "w": 12,
-              "h": 7,
-              "settings": {
-                "design": "growth-trend"
-              }
             }
           ]
         }
-      }
+      },
+      { "key": "saas-growth", "template": { "format": "ziffr.dashboard-template/1", "name": "MRR growth", "description": "Monthly recurring revenue: growth on the month before, smoothed over three months.", "slots": [{ "label": "Monthly recurring revenue", "suggests": "mrr" }], "widgets": [{ "view": "design", "slots": [0], "x": 0, "y": 0, "w": 12, "h": 7, "settings": { "design": "growth-trend" } }] } }
     ],
     "views": [
       {

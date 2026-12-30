@@ -2,13 +2,14 @@
   "format": "ziffr.pack/3",
   "id": "ziffr/customer-support",
   "name": "Customer support",
-  "version": "1.9.1",
+  "version": "1.10.0",
+  "whatsNew": "Targets for first response and resolution time, headings on the dashboard, a Ticket growth dashboard and an Excel automation.",
   "summary": "Tickets opened, closed and open, the old ones, first response and resolution times, satisfaction and reopens, with a weekly dashboard, a weekly service review deck and a Workflow that asks for last week's figures on Monday.",
   "author": {
     "name": "Ziffr"
   },
   "license": "CC-BY-4.0",
-  "ziffr": ">=0.55",
+  "ziffr": ">=0.56",
   "audience": { "functions": ["customer_support"], "any": ["industries", "employeeBands", "segments"] },
   "listing": {
     "homepage": "https://github.com/ziffr/ziffr/tree/main/packs"
@@ -188,6 +189,7 @@
           "period": "week",
           "aggregation": "average",
           "polarity": "lower",
+          "targetMax": 4,
           "unit": "hours",
           "unitPosition": "after",
           "valueFormat": "number",
@@ -220,6 +222,7 @@
           "period": "week",
           "aggregation": "average",
           "polarity": "lower",
+          "targetMax": 24,
           "unit": "hours",
           "unitPosition": "after",
           "valueFormat": "number",
@@ -341,13 +344,14 @@
             }
           ],
           "widgets": [
+            { "view": "section", "slots": [], "title": "Right now", "x": 0, "y": 0, "w": 12, "h": 1 },
             {
               "view": "number",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -357,7 +361,7 @@
                 1
               ],
               "x": 3,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -367,7 +371,7 @@
                 2
               ],
               "x": 6,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
@@ -377,17 +381,18 @@
                 3
               ],
               "x": 9,
-              "y": 0,
+              "y": 1,
               "w": 3,
               "h": 4
             },
+            { "view": "section", "slots": [], "title": "Over the weeks", "x": 0, "y": 5, "w": 12, "h": 1 },
             {
               "view": "line",
               "slots": [
                 0
               ],
               "x": 0,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
@@ -400,20 +405,21 @@
                 1
               ],
               "x": 6,
-              "y": 4,
+              "y": 6,
               "w": 6,
               "h": 6,
               "settings": {
                 "window": 12
               }
             },
+            { "view": "section", "slots": [], "title": "Tickets in and out", "x": 0, "y": 12, "w": 12, "h": 1 },
             {
               "view": "bars",
               "slots": [
                 4
               ],
               "x": 0,
-              "y": 10,
+              "y": 13,
               "w": 6,
               "h": 6,
               "settings": {
@@ -426,7 +432,7 @@
                 5
               ],
               "x": 6,
-              "y": 10,
+              "y": 13,
               "w": 6,
               "h": 6,
               "settings": {
@@ -435,7 +441,8 @@
             }
           ]
         }
-      }
+      },
+      { "key": "support-growth", "template": { "format": "ziffr.dashboard-template/1", "name": "Ticket growth", "description": "Tickets opened: growth on the week before, smoothed over three weeks.", "slots": [{ "label": "Tickets opened", "suggests": "tickets-opened" }], "widgets": [{ "view": "design", "slots": [0], "x": 0, "y": 0, "w": 12, "h": 7, "settings": { "design": "growth-trend" } }] } }
     ],
     "decks": [
       {
@@ -613,7 +620,9 @@
           ]
         }
       }
-    ]
+    ],
+    "views": [{ "key": "growth-trend", "design": { "format": "ziffr.view/1", "name": "Growth, smoothed", "description": "The Metric's growth on the week before, and its three-week moving average.", "kind": "analysis", "slots": [{ "label": "Metric", "metrics": "one" }], "size": { "w": 12, "h": 7 }, "options": { "window": { "label": "Periods", "default": 12 } }, "analysis": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the week before, and its three-week moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-week average", "unit": "percent" }] }, "parts": [{ "mark": "plot", "axes": "regular", "grid": "horizontal", "scale": "auto", "marks": [{ "mark": "bar", "show": "recipe.growth", "tone": "muted" }, { "mark": "line", "show": "recipe.smooth", "tone": "data", "weight": "strong" }] }, { "mark": "text", "style": "caption", "content": ["Three-week average now ", { "show": "recipe.smooth", "style": "strong" }] }] } }],
+    "analyses": [{ "key": "growth-smoothed", "recipe": { "format": "ziffr.analysis/1", "name": "Growth, smoothed", "description": "Growth on the week before, and its three-week moving average.", "slots": [{ "label": "Metric" }], "steps": [{ "id": "growth", "fn": "growth", "of": "slot1" }, { "id": "smooth", "fn": "movingAverage", "of": "growth", "window": 3 }], "outputs": [{ "step": "growth", "label": "Growth", "unit": "percent" }, { "step": "smooth", "label": "Three-week average", "unit": "percent" }] } }]
   },
   "feeds": [
     {
@@ -626,6 +635,7 @@
       ]
     },
     { "template": "servicenow", "fills": ["tickets-opened", "tickets-closed", "open-tickets", "resolution-time"] },
-    { "template": "zendesk", "fills": ["tickets-opened", "tickets-closed", "open-tickets"] }
+    { "template": "zendesk", "fills": ["tickets-opened", "tickets-closed", "open-tickets"] },
+    { "template": "excel", "fills": ["tickets-opened", "tickets-closed", "open-tickets", "csat"] }
   ]
 }

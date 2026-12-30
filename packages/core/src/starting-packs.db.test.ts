@@ -39,7 +39,7 @@ describe("installing the starting Packs", () => {
     expect(made.metrics).toHaveLength(keys.length);
     expect(made.tagsLeftOut).toEqual([]);
     const { data: widgets } = await db().from("widgets").select("id").eq("dashboard_id", made.dashboardId!);
-    expect(widgets!.length).toBe(16);
+    expect(widgets!.length).toBe(20);
     expect(made.workflowId).not.toBeNull();
   });
 

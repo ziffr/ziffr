@@ -82,12 +82,12 @@ describe("the starting Packs", () => {
     expect(contents.metrics!.flatMap((e) => (e.ask ? [[e.key, e.ask]] : []))).toEqual([["commit", { question: "What is each quota this quarter?", name: "Quota", every: "quarter" }]]);
   });
 
-  // 0.55 is the first release that reads what every starting Pack now says of itself: what it contains and works with.
+  // 0.56 is the first release with whatsNew, which every starting Pack carries; 0.55 was the first release that reads what every starting Pack now says of itself: what it contains and works with.
   it.each(STARTING_PACKS)("%s says where every number that takes values comes from, and needs the release that reads it", (file) => {
     const res = checkPack(startingPack(file));
     if (!res.ok) throw new Error("does not pass");
     // Finance places the Streak and Variance table widgets, which a Dashboard Template holds from 0.59.
-    const needs = file === "finance.pack.json" ? ">=0.59" : ">=0.55";
+    const needs = file === "finance.pack.json" ? ">=0.59" : ">=0.56";
     expect(res.pack.ziffr).toBe(needs);
     expect((res.pack.contents.metrics ?? []).filter((e) => e.metric.formula === undefined && !e.total && !e.comesFrom).map((e) => e.key)).toEqual([]);
     expect(checkPack(startingPack(file), "0.54.0").ok).toBe(false);
@@ -184,7 +184,7 @@ describe("the starting Packs", () => {
     const res = checkPack(startingPack("saas-metrics.pack.json"));
     if (!res.ok) throw new Error("does not pass");
     const c = res.pack.contents;
-    expect(res.pack.version).toBe("2.9.1");
+    expect(res.pack.version).toBe("2.10.0");
     expect(res.pack.logo).toMatch(/^data:image\/svg\+xml;base64,/);
     expect(c.metrics!.every((e) => (e.metric.tags ?? []).length > 0)).toBe(true);
     expect(c.decks!.map((d) => d.key)).toEqual(["monthly-report", "quarterly-board"]);
