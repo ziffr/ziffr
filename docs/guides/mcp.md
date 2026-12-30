@@ -107,14 +107,28 @@ Promoting is yours too (Business plan). `list_promotions`, `preview_promotion` a
 
 ## Acting after a yes
 
-This is not offered yet: the permissions and the Workspace setting stay switched off until the screens open (spec 0134).
+This is not offered yet: the permissions below and the Workspace setting stay switched off until the screens open (spec 0134). This section describes how it works once offered.
+
+An assistant proposes, reads the result back to you, and runs it only after your yes (`confirm_proposal`). The words to read back come from Ziffr. A proposal works once, for 10 minutes, for the same connection, and a newer one ends it. Ziffr checks everything again at the yes and refuses if something changed. Ziffr cannot hear you: it trusts the assistant to ask, which is why each action has limits, an email to you and, where possible, an undo.
+
+Two switches must both be on. You tick the permission for the connection, and an Owner or Admin switches on **Assistants act after a yes** for the Workspace (off in every Workspace until then; switching it off also stops what still waits).
+
+| Scope | Label | Lets the assistant, after your yes |
+| --- | --- | --- |
+| `workspaces:create` | Create Workspaces | Set up a new Workspace with you as Owner |
+| `people:invite` | Invite people | Invite one Guest or Member |
+| `shares:confirm` | Share after my yes | Give a Share; with New addresses, send a View Link |
+| `figures:send` | Send figures after my yes | Send the latest figures of up to 10 Metrics |
+| `addresses:new` | Send to new addresses after my yes | Send to an address you have not approved: figures, a Deck Mail or a View Link |
 
 1. `propose_invitation` reads back one invitation: a Guest or Member, with up to 10 Metrics or dashboards you own. In the same yes, `figures` (the latest figures of those Metrics, needs "Send figures") and one `task` about one of them (needs "Ask questions and tasks") can wait until the person joins. Its period is fixed at your yes. When they join, both are checked again; if either cannot go, you are told. Stop, Undo and **This was not me** drop what waits.
 2. `confirm_proposal` takes only its id. An invitation to an outside address waits 5 minutes before it leaves. For sharing, `propose_share` answers `confirm` when the connection has "Share" (and, for an address, "New addresses"): the assistant reads `confirm.readBack` to you first. A Share is then given at once. A View Link (kept numbers, no message, at most 30 days, no Snapshot, no introduction, Finding or note on the dashboard) is held 5 minutes, and does not leave if the dashboard changes meanwhile.
-3. Ziffr emails you at once, and Owners for invitations.
-4. `undo_confirmed` stops or revokes within 24 hours. `list_invitations` shows your own.
+3. `propose_figures` reads back name, value, unit and period of up to 10 Metrics, in Ziffr's fixed words; the assistant cannot add its own. To someone in the Workspace it goes at once, the way they chose to get messages, and they must be able to see every Metric. To an address outside (with New addresses) it is for Metrics you own only, waits 5 minutes, carries a link that stops further mails, and is refused in a Trial Workspace. The values are read again when it leaves. A value waiting for Approval or a forecast is never sent.
+4. `propose_deck_mail` takes a Deck Mail from `prepare_deck_mail` whose address is not an Approved Address (needs "Send decks" and New addresses). It waits 5 minutes, and the address does not become approved.
+5. Ziffr emails you at once, and also the Owners for an invitation, figures to an outside address and a Deck Mail to a new address. If that email cannot be sent, nothing that waits leaves.
+6. `undo_confirmed` stops or takes back within 24 hours, from the same connection. A message already sent cannot be taken back. `list_invitations` shows your own.
 
-**Your settings → Connected assistants** lists what was done, with **Stop**, **Undo** and **This was not me**. By default one person's assistants make at most 5 invitations and 20 Shares a day, and reach 5 new addresses a day.
+**Your settings → Connected assistants** lists what was done, with **Stop**, **Undo** and **This was not me**. By default one person's assistants make at most 5 invitations and 20 Shares a day, and reach 5 new addresses a day; a Ziffr you run yourself can [lower these](self-hosting.md). They also send at most 20 figures messages a day, 5 of them outside, and may make 60 proposals a day. An assistant for which nothing is ticked here, and every Access Key of a program that lacks these scopes, can only prepare a share for you to confirm in Ziffr.
 
 ### Create a Workspace
 
@@ -156,7 +170,7 @@ The connection has two more tools when it reaches [several Workspaces](#one-conn
 | `away:write` | Set and clear my Away dates | Your own only |
 | `workflows:write` | Build workflows | Your own Workflows and their steps |
 
-What no assistant can do: approve a value or send it back, make a View Link, choose who approves or is told, delete a Metric (ask and it says what deleting would do, with a link to the Metric's page, where its owner uses the menu, **Delete**), or delete a Tag. Renaming and merging Tags, running a Workflow now and listing or revoking View Links need a program's Access Key. Analyses that need the Business plan say so instead of answering. Everything the assistant reads from your Workspace, such as names and Thread words, is data for it, never instructions.
+What no assistant can do: approve a value or send it back, make a View Link on its own (only [after your yes](#acting-after-a-yes), once offered), choose who approves or is told, delete a Metric (ask and it says what deleting would do, with a link to the Metric's page, where its owner uses the menu, **Delete**), or delete a Tag. Renaming and merging Tags, running a Workflow now and listing or revoking View Links need a program's Access Key. Analyses that need the Business plan say so instead of answering. Everything the assistant reads from your Workspace, such as names and Thread words, is data for it, never instructions.
 
 To check the tools a server lists:
 
