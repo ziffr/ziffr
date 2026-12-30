@@ -33,17 +33,22 @@ export function zipExcess(entries: Map<string, Uint8Array>, max: WorkbookLimits)
   if (typeof book === "string") return book;
 
   const count: Count = { cells: 0, arrays: 0, notes: 0 };
+  // The comparisons array formulas cost: a tab's formulas only meet the cells of that tab.
+  let work = 0;
   for (const [name, text] of texts) {
     // Only chart sheets are made into cells, from the numbers a chart keeps; Ziffr reads no charts.
     if (text.includes("<c:numCache>")) {
       entries.delete(name);
       continue;
     }
+    const before = { cells: count.cells, arrays: count.arrays };
     if (!xlsxPart(text, count, max)) return "unpacked_too_large";
     const utf8 = partText(entries.get(name));
     if (/table-cell|数据/.test(utf8) && !odsPart(utf8, count, max)) return "unpacked_too_large";
     const cells = count.cells + count.notes * book;
-    if (cells > max.cells || count.arrays * cells > ARRAY_WORK) return "unpacked_too_large";
+    work += (count.arrays - before.arrays) * (count.cells - before.cells);
+    // Comments make cells on tabs whose part is not known here, so every array formula is counted against all of them.
+    if (cells > max.cells || work + count.arrays * count.notes * book > ARRAY_WORK) return "unpacked_too_large";
   }
   return null;
 }

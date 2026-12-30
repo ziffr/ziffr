@@ -92,9 +92,21 @@ function headerAbove(ctx: Ctx, view: View, line: number, test: (dates: Map<numbe
   for (let h = line - 1; h >= Math.max(0, line - LOOK_UP); h--) {
     const dates = headerDates(ctx, view, h, cache);
     spend(ctx.work, dates.size + 1);
-    if (test(dates)) return h;
+    if (test(dates) && !isRecord(ctx, view, h, dates)) return h;
   }
   return -1;
+}
+
+/** A line of figures that also holds dates (a start date, an end date) heads nothing: it has more numbers than dates. */
+function isRecord(ctx: Ctx, view: View, line: number, dates: Map<number, Dated>): boolean {
+  let first = Infinity;
+  for (const pos of dates.keys()) if (pos < first) first = pos;
+  let numbers = 0;
+  for (const pos of view.filled(line)) {
+    spend(ctx.work);
+    if (pos > first && !dates.has(pos) && view.own(line, pos)?.t === "n") numbers++;
+  }
+  return numbers > dates.size;
 }
 
 /** A position that belongs to another table's labels: nothing heads it and the line has a text there. */
@@ -308,11 +320,21 @@ function lineFigures(ctx: Ctx, c: Candidate, down: boolean): Located {
     if (list) list.push(pos);
     else byPeriod.set(period, [pos]);
   }
+  // One figure merged over several periods (a quarter's across its months) belongs to none of them.
+  const covers = new Map<Cell, Set<number>>();
+  for (const [pos, period] of dates) {
+    const cell = view.at(c.line, pos);
+    if (cell) covers.set(cell, (covers.get(cell) ?? new Set()).add(period));
+  }
   const figures = [...byPeriod]
     .sort(([a], [b]) => a - b)
-    .map(([period, positions]): PeriodFigure =>
-      positions.length > 1 ? { period: iso(period), reason: "period_ambiguous" } : read(ctx, c.sheet, view.at(c.line, positions[0]!), period),
-    );
+    .map(([period, positions]): PeriodFigure => {
+      const cell = view.at(c.line, positions[0]!);
+      const shared = !!cell && covers.get(cell)!.size > 1;
+      // A period's columns that are one merged cell are one figure.
+      const one = positions.length === 1 || (!!cell && positions.every((pos) => view.at(c.line, pos) === cell));
+      return !one || shared ? { period: iso(period), reason: "period_ambiguous" } : read(ctx, c.sheet, cell, period);
+    });
   return { found: true, figures };
 }
 
