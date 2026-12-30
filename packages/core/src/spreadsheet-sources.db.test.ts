@@ -154,10 +154,10 @@ describe("Spreadsheet Sources", () => {
     // The person's hour counts every key they had, so a new key does not start it again.
     const { secret: next } = await createSpreadsheetKey(me(), sourceId);
     expect(await admitSpreadsheetUpload(next)).toBe("ok");
-    const full = { window_started_at: new Date().toISOString(), window_calls: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON };
-    await db().from("spreadsheet_keys").update(full).eq("source_id", sourceId).not("revoked_at", "is", null);
+    const full = { spreadsheet_window_started_at: new Date().toISOString(), spreadsheet_window_calls: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON };
+    await db().from("profiles").update(full).eq("id", ben);
     expect(await admitSpreadsheetUpload(next)).toBe("limited");
-    await db().from("spreadsheet_keys").update({ window_calls: 0 }).eq("source_id", sourceId);
+    await db().from("profiles").update({ spreadsheet_window_calls: 0 }).eq("id", ben);
   }, 60_000);
 
   it("ends the key for good when the person's Guest role changes, and counts its tables as sealed", async () => {
@@ -169,6 +169,20 @@ describe("Spreadsheet Sources", () => {
       const rows = counted.filter((r) => r.table_name === table);
       expect(rows).toHaveLength(1);
       expect(rows[0].plain).toBe(0);
+    }
+  });
+
+  it("counts a person's uploads on, when a Source with its calls is deleted", async () => {
+    const count = async (id: number) => {
+      const { secret } = await createSpreadsheetKey(me(), id);
+      const prefix = secret.split("_")[1];
+      return (await db().rpc("count_spreadsheet_call", { p_prefix: prefix, p_limit: 100, p_person_limit: 2 })).data as boolean;
+    };
+    await db().from("profiles").update({ spreadsheet_window_calls: 0, spreadsheet_window_started_at: null }).eq("id", ben);
+    for (const within of [true, true, false]) {
+      const { id } = await createSpreadsheetSource(me(), "Short lived");
+      expect(await count(id)).toBe(within);
+      await deleteSpreadsheetSource(me(), id);
     }
   });
 

@@ -1,6 +1,6 @@
 # 0147: Numbers where they are
 
-**Status:** draft
+**Status:** accepted
 
 A person keeps their numbers in their own spreadsheets. They show Ziffr once where each number is, and Ziffr finds it there in every later version of the file. Nothing in the file is changed or added.
 
