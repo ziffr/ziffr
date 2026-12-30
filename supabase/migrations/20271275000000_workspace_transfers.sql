@@ -270,3 +270,6 @@ begin
 end $$;
 revoke execute on function accept_workspace_transfer(uuid, uuid, text, text, text, text, text, text, text) from public, anon, authenticated;
 grant execute on function accept_workspace_transfer(uuid, uuid, text, text, text, text, text, text, text) to service_role;
+
+-- A Showcase or Practice Workspace never moves, and an offer sends mail: the database refuses the row too.
+create trigger practice_refuses before insert or update on workspace_transfers for each row execute function practice_refuses();
