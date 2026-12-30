@@ -446,6 +446,8 @@ const CASES: Record<string, Case> = {
   "pack-actions:checkDraftOnGithub": { blocked: () => ["00000000-0000-4000-8000-000000000000"] },
   "pack-actions:exportAsPack": { reads: (i) => [{ id: "visitor/export", name: "Export", version: "1.0.0", summary: "An export.", author: "A visitor", license: "CC-BY-4.0" }, { metrics: [i.metric] }] },
   "pack-actions:tryAsPack": { outside: "reads the file an export would write, for a try of its set-up; writes nothing; switched off" },
+  "pack-actions:exportWhoDoesWhat": { outside: "reads who does what for an export; writes nothing; switched off" },
+  "pack-actions:exportNameCheck": { outside: "reads the file an export would write and checks it for names; writes nothing; switched off" },
   "pack-actions:themeLogoPreview": { reads: () => [1] },
   "pack-guide-actions:readPackGuides": { reads: () => [] },
   "pack-guide-actions:readPackGuide": { reads: () => [1] },

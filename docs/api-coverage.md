@@ -789,6 +789,10 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `exportPack` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `seenMetrics` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `gatherPack` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `gatherLive` (pack-export-live.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `builtPack` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `exportWho` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
+- `checkExportNames` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `draftPackGuide` (pack-export-guide.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `checkExportSetUp` (pack-export.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads
 - `tryExportedPack` (pack-export-try.ts): reads Workspace words, which opening needs the Workspace's key for (spec 0028); the API has its own reads

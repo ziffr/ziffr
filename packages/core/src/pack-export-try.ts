@@ -7,7 +7,7 @@
 // are walked with made-up people.
 import type { Actor } from "./actor";
 import { checkPack } from "./pack";
-import { exportPack, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "./pack-export";
+import { builtPack, type ExportChoice, type ExportManifest, type ExportOptionsChosen } from "./pack-export";
 import { drawingOf, startFromPack, type PackStartDrawing } from "./pack-start";
 import type { StartDeclarations } from "./pack-start-steps";
 
@@ -23,7 +23,8 @@ export type PackExportTry = {
 /** Reads the Pack of this pick as it would be written, for a try (anyone who may export). Throws, as the export does,
  * when the file cannot be made. */
 export async function tryExportedPack(actor: Actor, manifest: ExportManifest, choice: ExportChoice, chosen: ExportOptionsChosen = {}): Promise<PackExportTry> {
-  const { text } = await exportPack(actor, manifest, choice, chosen);
+  // Nothing leaves the screen, so the name check holds back only the download.
+  const { text } = await builtPack(actor, manifest, choice, chosen);
   // The file is read back as an installer's Ziffr reads it.
   const read = checkPack(text);
   if (!read.ok) throw new Error("The Starter Kit cannot be tried: its file did not pass the checks.");

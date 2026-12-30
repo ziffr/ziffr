@@ -264,7 +264,7 @@ export async function workflowAsTemplate(actor: Actor, workflowId: number) {
   const groupIds = (await getGroups(actor.workspaceId)).filter((g) => g.members.includes(actor.personId)).map((g) => g.id);
   const config = data.config as WorkflowConfig;
   const readable = { ...config, steps: config.steps.filter((s) => s.type !== "checklist" || mayReadItem(s, { id: actor.personId, role: actor.role, groupIds }, String(data.owner_id))) };
-  return { name: String(data.name), config, body: toWorkflowTemplate(readable, { forTeam: true }) };
+  return { name: String(data.name), ownerId: String(data.owner_id), config, body: toWorkflowTemplate(readable, { forTeam: true }) };
 }
 
 /** The Tags the actor sees by id, for naming the Slots of Tag widgets: a Tag the actor does not see is not named. */
