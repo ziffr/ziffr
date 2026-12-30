@@ -207,7 +207,7 @@ describe("answering", () => {
     const s = await setup();
     const seen = await s.offer();
     await db().from("organisations").update({ implicit: false, paid_plan: true }).eq("id", s.from).throwOnError();
-    await expect(acceptWorkspaceTransfer(s.admin, seen.id)).rejects.toThrow("running Plan");
+    await expect(acceptWorkspaceTransfer(s.admin, seen.id)).rejects.toThrow("cannot move right now");
     await withdrawWorkspaceTransfer(s.own.actor(s.anna));
     await expect(offerWorkspaceTransfer(s.own.actor(s.anna), { email: s.boss })).rejects.toThrow("running Plan");
     expect(await s.where()).toBe(s.from);

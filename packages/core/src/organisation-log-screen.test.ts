@@ -10,7 +10,7 @@ vi.mock("./db", () => {
   const make = (table: string) => {
     const fails = table === state.failing;
     // The log lists two people so the profile lookup is reached; the failing table answers with an error.
-    const result = fails ? { data: null, error: { message: "boom" }, count: null } : { data: Array.from({ length: state.lines }, (_, i) => ({ id: i + 1, actor_id: "a", subject_person_id: "s" })), error: null, count: 1 };
+    const result = fails ? { data: null, error: { message: "boom" }, count: null } : { data: Array.from({ length: state.lines }, (_, i) => ({ id: i + 1, kind: "block.added", actor_id: "a", subject_person_id: "s" })), error: null, count: 1 };
     const chain: Record<string, unknown> = {};
     for (const m of ["select", "eq", "order", "in", "ilike", "is", "not", "limit"]) chain[m] = () => chain;
     chain.range = async () => result;
