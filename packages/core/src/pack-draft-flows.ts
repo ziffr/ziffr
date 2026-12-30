@@ -68,7 +68,7 @@ export async function addPackDraftFlows(actor: Actor, id: string, input: unknown
   }
   if (!sent.length) throw new Refused("Choose the file n8n exported.");
   const workspace = await workspaceName(actor);
-  const cleaned = sent.map(([file, text]) => {
+  const cleaned = sent.map(([, text]) => {
     const out = cleanFlow(text, { workspace });
     return { file: keptFileName(text, out.text), text: out.text, removed: out.removed };
   });
