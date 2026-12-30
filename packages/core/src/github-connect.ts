@@ -353,7 +353,7 @@ export type GithubNotice = { repository: string; stage: "waiting" | "sending" | 
  * open the connect page; nobody else, and no key, costs a read. A Workspace without a connection costs one. Only
  * whether any value exists is read, never a value. */
 export async function githubNotice(actor: Actor, now = Date.now()): Promise<GithubNotice | null> {
-  if (actor.key || (actor.role !== "owner" && actor.role !== "admin")) return null;
+  if (actor.key || actor.viaKey || (actor.role !== "owner" && actor.role !== "admin")) return null;
   const connection = await connectionOf(actor.workspaceId);
   if (!connection?.feed_id || !connection.audience || connection.key_id === null) return null;
   const { data: asked, error } = await db().from("tokens").select("metric_id").eq("workspace_id", actor.workspaceId).eq("submitter_id", connection.feed_id).is("stands_in_for", null);
