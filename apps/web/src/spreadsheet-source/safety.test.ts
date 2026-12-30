@@ -48,6 +48,17 @@ describe("reading untrusted files", () => {
     return result.ok ? null : result.refusal;
   };
 
+  it("reads the link to another file that Google Sheets writes without an Id, and no tab through one", async () => {
+    const pkg = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const link = `<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/externalLinkPath" TargetMode="External"/>`;
+    const rels = { "xl/charts/_rels/chart1.xml.rels": `<Relationships xmlns="${pkg}">${link}</Relationships>` };
+    const row = `<row r="1">${inline("A1", "x")}</row>`;
+    expect(await refusal(xlsxOf(row, "", "", rels))).toBe(null);
+    const main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+    const workbook = `<workbook xmlns="${main}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Data" sheetId="1" r:id="undefined"/></sheets></workbook>`;
+    expect(await refusal(xlsxOf(row, "", "", { "xl/workbook.xml": workbook }))).toBe("unreadable");
+  });
+
   it.each([
     ["a file too large", "too_large", { fileBytes: 100 }],
     ["too many tabs", "too_many_tabs", { tabs: 1 }],

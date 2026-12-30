@@ -9,8 +9,10 @@ export const receiveSpreadsheetFile: ReceiveSpreadsheetFile = async (ports, requ
   if (!known) return { ok: false, refusal: "wrong_key" };
   if (request.files.length === 0) return { ok: true, recorded: 0, held: 0, recognised: false };
   // Parsed and read in a worker with a time and memory limit, never on the server's own thread.
-  const read = await readIsolated(request.files, known.source, known.context, limits);
+  const read = await readIsolated(request.files, known.source, known.context, known.owner, limits);
   if (!read.ok) return { ok: false, refusal: read.refusal };
+  // Reading may have waited: a key revoked since, or a person who has left, records and reports nothing.
+  if ((await ports.sourceForKey(request.key))?.source.id !== known.source.id) return { ok: false, refusal: "wrong_key" };
   const { reading } = read;
   const values = reading.values
     .filter((v: FoundValue) => v.change !== "same")

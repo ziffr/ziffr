@@ -6,7 +6,7 @@ import { db } from "./db";
 import type { sendMail } from "./mail";
 import type { Place } from "./spreadsheet-source";
 import {
-  admitSpreadsheetUpload, SPREADSHEET_UPLOADS_AN_HOUR,
+  admitSpreadsheetUpload, SPREADSHEET_UPLOADS_AN_HOUR, SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON,
   createSpreadsheetKey, createSpreadsheetSource, deleteSpreadsheetSource, getSpreadsheetSource, listSpreadsheetMetrics,
   listSpreadsheetSources, recordSpreadsheetValues, removeSpreadsheetPlace, renameSpreadsheetSource, revokeSpreadsheetKey,
   saveSpreadsheetName, saveSpreadsheetPlace, spreadsheetPorts, spreadsheetReadingContext,
@@ -151,6 +151,13 @@ describe("Spreadsheet Sources", () => {
     expect(await admitSpreadsheetUpload(key)).toBe("limited");
     await revokeSpreadsheetKey(me(), sourceId);
     expect(await admitSpreadsheetUpload(key)).toBe("wrong_key");
+    // The person's hour counts every key they had, so a new key does not start it again.
+    const { secret: next } = await createSpreadsheetKey(me(), sourceId);
+    expect(await admitSpreadsheetUpload(next)).toBe("ok");
+    const full = { window_started_at: new Date().toISOString(), window_calls: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON };
+    await db().from("spreadsheet_keys").update(full).eq("source_id", sourceId).not("revoked_at", "is", null);
+    expect(await admitSpreadsheetUpload(next)).toBe("limited");
+    await db().from("spreadsheet_keys").update({ window_calls: 0 }).eq("source_id", sourceId);
   }, 60_000);
 
   it("ends the key for good when the person's Guest role changes, and counts its tables as sealed", async () => {

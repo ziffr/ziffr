@@ -509,12 +509,18 @@ async function keyHolder(key: unknown): Promise<{ actor: Actor; sourceId: number
 
 /** How often one key may hand files over in an hour. A workflow calls once a day. */
 export const SPREADSHEET_UPLOADS_AN_HOUR = 30;
+/** How often all keys of one person together may, in every Workspace. */
+export const SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON = 60;
 
 /** Whether an upload with this key may be read at all, asked before its body is: the key is checked as each time it is
- * used, and the call counted against its hour. `wrong_key` says nothing about why. */
+ * used, and the call counted against its hour and its person's. `wrong_key` says nothing about why. */
 export async function admitSpreadsheetUpload(key: unknown): Promise<"ok" | "wrong_key" | "limited"> {
   if (!(await keyHolder(key))) return "wrong_key";
-  const { data, error } = await db().rpc("count_spreadsheet_key_call", { p_prefix: KEY.exec(key as string)![1], p_limit: SPREADSHEET_UPLOADS_AN_HOUR });
+  const { data, error } = await db().rpc("count_spreadsheet_call", {
+    p_prefix: KEY.exec(key as string)![1],
+    p_limit: SPREADSHEET_UPLOADS_AN_HOUR,
+    p_person_limit: SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON,
+  });
   if (error) throw unreadable();
   return data === true ? "ok" : "limited";
 }
@@ -574,7 +580,7 @@ export function spreadsheetPorts(options: { log?: (line: string) => void; effect
       open.add(found.sourceId);
       const { s, source } = await session(found.sourceId);
       await db().from("spreadsheet_sources").update({ last_fetched_at: new Date().toISOString() }).eq("id", source.id);
-      return { source, context: await contextOf(s, source) };
+      return { source, context: await contextOf(s, source), owner: { personId: found.actor.personId, workspaceId: found.actor.workspaceId } };
     },
     async record(sourceId, values) {
       const { actor, row, s, source } = await session(sourceId);

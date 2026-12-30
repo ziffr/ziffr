@@ -34,5 +34,5 @@ are sent, and Ziffr holds any number they disagree on. Ziffr reads a file in mem
 confirmed places and does not store or log the file. What it holds back is reported to whoever looks after the Source.
 
 If a file does not get to Ziffr, the run shows as failed and the files are sent again on the next run.
-Ziffr takes at most 30 calls an hour per key and files of at most 20 MB. A reverse proxy in front of your own Ziffr
+Ziffr takes at most 30 calls an hour per key and 60 per person, one delivery at a time per person and per Workspace, and files of at most 20 MB. A reverse proxy in front of your own Ziffr
 must allow a request of about 40 MB.

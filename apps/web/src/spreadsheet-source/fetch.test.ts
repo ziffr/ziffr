@@ -14,6 +14,7 @@ import { passwordProtected, zipBomb } from "./hostile";
 
 const ROOT = join(__dirname, "../../../..");
 const KEY = "key-of-this-source";
+const OWNER = { personId: "person", workspaceId: "workspace" };
 
 /** Text in the workbooks that no Place reads: none of it may reach any effect. */
 const NEVER_KEPT = [/Monthly OPEX/, /OPEX 2026-11/, /v18act/, /Kosten NEU/, /Notes/, /UEsDB/];
@@ -37,7 +38,7 @@ describe("a fetched file", () => {
     const note = (...args: unknown[]) => void effects.push(args);
     for (const method of ["log", "info", "warn", "error", "debug", "trace"] as const) vi.spyOn(console, method).mockImplementation(note);
     const ports: FetchedFilePorts = {
-      sourceForKey: async (key) => (key === KEY ? { source: { id: 7, places }, context: contextOf(c, version) } : null),
+      sourceForKey: async (key) => (key === KEY ? { source: { id: 7, places }, context: contextOf(c, version), owner: OWNER } : null),
       record: async (sourceId, values) => {
         note(sourceId, values);
         recorded.push(...values);
@@ -114,7 +115,7 @@ describe("a fetched file", () => {
   it("records nothing new when the same file comes twice", async () => {
     const same = corpusCase("b-same_file_again");
     const w = world();
-    w.ports.sourceForKey = async () => ({ source: { id: 7, places: await mapCase(await reader(), same) }, context: contextOf(same, 1) });
+    w.ports.sourceForKey = async () => ({ source: { id: 7, places: await mapCase(await reader(), same) }, context: contextOf(same, 1), owner: OWNER });
     expect(await receive(w.ports, { key: KEY, files: filesOf(same.versions[1]) })).toMatchObject({ recorded: 0 });
     expect(w.recorded).toEqual([]);
   });
@@ -149,7 +150,7 @@ describe("a fetched file", () => {
     const two = corpusCase("b-two_files_disagree");
     const mapped = await mapCase(await reader(), two);
     const w = world();
-    w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
+    w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1), owner: OWNER });
     const result = await receive(w.ports, { key: KEY, files: filesOf(two.versions[1]) });
     for (const h of two.versions[1].expect.held) {
       expect(w.reported).toContainEqual(expect.objectContaining({ metricId: two.metrics[h.metric].id, reason: "files_disagree" }));
@@ -164,7 +165,7 @@ describe("a fetched file", () => {
     const fresh = two.versions[1].expect.values.filter((v) => v.change === "new");
     for (const files of [filesOf(two.versions[1]), filesOf(two.versions[1]).reverse()]) {
       const w = world();
-      w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
+      w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1), owner: OWNER });
       expect(await receive(w.ports, { key: KEY, files })).toMatchObject({ ok: true, held: 0 });
       for (const v of fresh) {
         expect(w.recorded).toContainEqual({ metricId: two.metrics[v.metric].id, period: v.period, value: v.value });

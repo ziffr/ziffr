@@ -7164,7 +7164,7 @@ The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Cont
 
 `POST /spreadsheet-files` · scope `spreadsheet`
 
-For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.
+For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key and 60 per person an hour. One delivery at a time per person and per Workspace. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.
 
 **Body** (multipart/form-data)
 

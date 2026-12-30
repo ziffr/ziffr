@@ -153,7 +153,7 @@ export type SpreadsheetReader = {
  * A Source and its context are given only for a key of that Source.
  */
 export type FetchedFilePorts = {
-  sourceForKey(key: string): Promise<{ source: SpreadsheetSource; context: ReadingContext } | null>;
+  sourceForKey(key: string): Promise<{ source: SpreadsheetSource; context: ReadingContext; owner: { personId: string; workspaceId: string } } | null>;
   record(sourceId: number, values: SpreadsheetValue[]): Promise<void>;
   /** Tells whoever looks after the Source what was held. */
   report(sourceId: number, held: HeldFigure[]): Promise<void>;

@@ -83,7 +83,8 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       const attributes = parserAttributes(tag);
       // Without one the parser guesses the tab's part.
       const id = attributes.id || attributes.strRelID;
-      if (!id) return "unreadable";
+      // "undefined" is what the parser files a relationship without an Id under.
+      if (!id || id === "undefined") return "unreadable";
       ids.push(id);
     }
     if (new Set(ids).size !== ids.length) return "unreadable";
@@ -102,6 +103,8 @@ function tabsOf(texts: Map<string, string>, max: WorkbookLimits): number | ReadR
       const kind = COMMENT_TYPES.indexOf(attributes.Type ?? "");
       // The parser reads every one of them for its tab; a tab has one of each.
       if (kind >= 0 && ++comments[kind]! > 1) return "unreadable";
+      // Google Sheets writes a link to another file with neither an Id nor a Target; no tab can be found through it.
+      if (!attributes.Id && attributes.TargetMode === "External" && attributes.Target === undefined) continue;
       if (!attributes.Id) return "unreadable";
       if (attributes.Target !== undefined) targets.set(attributes.Id, attributes.Target);
     }

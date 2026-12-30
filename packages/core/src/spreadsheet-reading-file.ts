@@ -132,6 +132,7 @@ function unzip(bytes: Uint8Array, limit: number): Map<string, Uint8Array> {
       whole.set(chunk, offset);
       offset += chunk.length;
     }
+    chunks.length = 0;
     out.set(name, whole);
   }
   return out;
@@ -146,8 +147,11 @@ function fromZip(bytes: Uint8Array, max: WorkbookLimits): Book {
   if (excess) throw new Refused(excess);
   // The parser gets a zip rebuilt from what was counted, so it cannot unpack anything else.
   const clean = zipSync(Object.fromEntries(entries), { level: 0 });
+  // The unpacked parts are let go before the parser makes its own copies of them.
+  const struck = struckCells(entries);
+  entries.clear();
   const book = fromWorkbook(clean, max);
-  mark(book, struckCells(entries));
+  mark(book, struck);
   return book;
 }
 
