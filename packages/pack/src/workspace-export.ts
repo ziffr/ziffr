@@ -47,8 +47,11 @@ export const WORKSPACE_EXPORT_LOOKS_FORMAT = "ziffr.workspace-export/7";
 export const WORKSPACE_EXPORT_KITS_FORMAT = "ziffr.workspace-export/8";
 /** Version 9: a file that holds when a Metric asks for a note, when that is not "always", or the earlier words of a Value Note (spec 0064). */
 export const WORKSPACE_EXPORT_NOTES_FORMAT = "ziffr.workspace-export/9";
+/** Version 10: a file that says which values are left out of every number, whether a decision approved or sent back, or what the figures
+ * of Totals in a Snapshot rested on. An older Ziffr refuses it by name, so it never lets such a value count. */
+export const WORKSPACE_EXPORT_HELD_FORMAT = "ziffr.workspace-export/10";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
@@ -79,6 +82,8 @@ export const WORKSPACE_EXPORT_LIMITS = {
   threadText: 2000,
   threadMessages: 200,
   snapshotFigures: 5_000,
+  /** The most entries of `rests` one figure names: the Totals one formula reads. */
+  restsPerFigure: 64,
   name: 120,
   id: 64,
   email: 254,
@@ -195,13 +200,15 @@ export type NoteRecord = { kind: "note"; metric: string; period: string; text: s
 /** A Lock (GLOSSARY: Lock): the period of a Metric takes no more values. An import locks it after its values. Version 4. */
 export type LockRecord = { kind: "lock"; metric: string; period: string };
 /** A value waiting for an Approval (GLOSSARY: Approval): the period, who is asked as a person of the file, and the words of the task. Version 4. */
-export type ApprovalRecord = { kind: "approval"; metric: string; period: string; assignee?: string; asker?: string; text: string; at: string; heldForRange?: boolean };
-/** An Approval that was decided: the period, who decided it as a name and when. `hold` says it was a value held outside its Allowed range. Version 4. */
-export type DecisionRecord = { kind: "decision"; metric: string; period: string; by?: string; at: string; hold?: boolean };
+export type ApprovalRecord = { kind: "approval"; metric: string; period: string; assignee?: string; asker?: string; text: string; at: string; heldForRange?: boolean; leftOut?: boolean };
+/** An Approval that was decided: the period, who decided it as a name and when. `hold` says it was a value held outside its Allowed range;
+ * `outcome` whether it was approved or sent back (left out where the Workspace does not know). Version 4; `outcome` version 10. */
+export type DecisionRecord = { kind: "decision"; metric: string; period: string; by?: string; at: string; hold?: boolean; outcome?: "approved" | "sent_back" };
 /** A Thread (GLOSSARY: Thread): the question or task of an Action and its replies, as names and plain text. Version 4. */
 export type ThreadRecord = { kind: "thread"; metric: string; period: string; text: string; by?: string; assignee?: string; status: "open" | "answered" | "closed"; at: string; messages?: { by?: string; text: string; at: string }[]; repliesLeftOut?: number };
-/** A Snapshot (GLOSSARY: Snapshot) of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. Version 4. */
-export type SnapshotRecord = { kind: "snapshot"; dashboard: string; label: string; start: string; end: string; takenAt: string; shown: boolean; name?: string; intro?: string; figures: { metric: string; period: string; value: number }[] };
+/** A Snapshot (GLOSSARY: Snapshot) of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. A figure that rests on Totals names, by position in `rests`, the Totals it read and
+ * the Metrics each counted then. Version 4; `rests` version 10. */
+export type SnapshotRecord = { kind: "snapshot"; dashboard: string; label: string; start: string; end: string; takenAt: string; shown: boolean; name?: string; intro?: string; rests?: { total: string; parts: string[] }[]; figures: { metric: string; period: string; value: number; rests?: number[] }[] };
 /** One of the exporting Owner's own Alerts (GLOSSARY: Alert), never anybody else's. No Webhook travels. Version 4. */
 export type AlertRecord = { kind: "alert"; metric: string; person: string; condition: "share_of_target" | "at_or_above" | "below" | "changed_more" | "missing_after_due"; level?: string; delivery: string; includeUnapproved: boolean; paused: boolean };
 /** A Retention (GLOSSARY: Retention): a Metric's own, or the Workspace's default when `metric` is left out. Only a confirmed one. Version 4. */
@@ -409,10 +416,10 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("lock", "The period of a Metric takes no more values. An import locks it after its values. A file with such a record is version 4.", { metric: ref("the Metric"), period: PERIOD_START }, ["metric", "period"]),
     record("approval", "A value waiting for an Approval: the period, who is asked and the words of the task. A file with such a record is version 4.", {
       metric: ref("the Metric"), period: PERIOD_START, assignee: ref("the person asked"), asker: ref("the person who asked"), text: { ...appText(L.threadText), minLength: 1 }, at: INSTANT,
-      heldForRange: { type: "boolean", description: "Whether the value is held because it lies outside the Metric's Allowed range." },
+      leftOut: { type: "boolean", description: "Not waiting: the value is left out of every number until a new one comes. Version 10." }, heldForRange: { type: "boolean", description: "Whether the value is held because it lies outside the Metric's Allowed range." },
     }, ["metric", "period", "text", "at"]),
     record("decision", "An Approval that was decided: the period, who decided as a name and when. A file with such a record is version 4.", {
-      metric: ref("the Metric"), period: PERIOD_START, by: { ...appText(L.name), minLength: 1, description: "Who decided it, as a name." }, at: INSTANT, hold: { type: "boolean", description: "It was a value held outside its Allowed range." },
+      metric: ref("the Metric"), period: PERIOD_START, by: { ...appText(L.name), minLength: 1, description: "Who decided it, as a name." }, at: INSTANT, outcome: { enum: ["approved", "sent_back"], description: "What was decided, where known. Version 10." }, hold: { type: "boolean", description: "It was a value held outside its Allowed range." },
     }, ["metric", "period", "at"]),
     record("thread", "The question or task of an Action about a period of a Metric and its replies, as names and text on one line. A file with such a record is version 4.", {
       metric: ref("the Metric"), period: PERIOD_START, text: { ...appText(L.threadText), minLength: 1 }, by: { ...appText(L.name), minLength: 1, description: "Who asked, as a name." }, assignee: { ...appText(L.name), minLength: 1, description: "Who was asked, as a name." },
@@ -423,7 +430,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
     record("snapshot", "A Snapshot of a dashboard of the file: its period, its words and the fixed numbers it kept of the Metrics of the file. A file with such a record is version 4.", {
       dashboard: ref("the dashboard"), label: { ...appText(L.name), minLength: 1 }, start: PERIOD_START, end: PERIOD_START, takenAt: INSTANT, shown: { type: "boolean", description: "Whether it is shown (not a draft)." },
       name: { ...appText(L.name), minLength: 1, description: "The dashboard's name then." }, intro: appText(L.threadText, "The introduction written after it was taken, on one line."),
-      figures: { type: "array", maxItems: L.snapshotFigures, items: obj({ metric: ref("the Metric"), period: PERIOD_START, value: number("The value it kept.") }, ["metric", "period", "value"]), description: "The values it kept of the Metrics of the file." },
+      rests: { type: "array", maxItems: L.snapshotFigures, items: obj({ total: ref("the Total"), parts: { type: "array", maxItems: 2 * L.totalParts, items: ref("a Metric it counted") } }, ["total", "parts"]), description: "What figures of Totals rested on. Version 10." },
+      figures: { type: "array", maxItems: L.snapshotFigures, items: obj({ metric: ref("the Metric"), period: PERIOD_START, value: number("The value it kept."), rests: { type: "array", maxItems: L.restsPerFigure, items: { type: "integer", minimum: 0, maximum: L.snapshotFigures - 1 } } }, ["metric", "period", "value"]), description: "The values it kept of the Metrics of the file." },
     }, ["dashboard", "label", "start", "end", "takenAt", "shown", "figures"]),
     record("alert", "One of the exporting Owner's own Alerts on a Metric of the file; never another person's. No Webhook travels. A file with such a record is version 4.", {
       metric: ref("the Metric"), person: ref("the Owner whose Alert it is"),
@@ -806,7 +814,7 @@ export class WorkspaceExportChecker {
       case "retention":
       case "contact":
       case "standin":
-        return this.afterRecord(r, at, known);
+        return this.afterRecord(r, at, known, distinct);
       case "target": {
         const m = this.metricOf(r.metric, "metric", at);
         this.period(r.period, "period", m, at);
@@ -848,13 +856,14 @@ export class WorkspaceExportChecker {
   }
 
   /** The records of version 4: the file says so in its header, and every name is of a record listed before. */
-  private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void) {
+  private afterRecord(r: Extract<WorkspaceExportRecord, { kind: (typeof WORKSPACE_EXPORT_AFTER_KINDS)[number] }>, at: (path: string, message: string) => void, known: (kind: "person" | "dashboard" | "metric", label: string, path: string) => void, distinct: (path: string, list: string[], what: string) => void) {
     if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_AFTER_FORMAT)) at("kind", `A file with a “${r.kind}” record is ${WORKSPACE_EXPORT_AFTER_FORMAT}, and its header says so.`);
     const periodOf = (label: string | undefined, text: string, path: string) => {
       const m = label === undefined ? undefined : this.metrics.get(label);
       if (label !== undefined && !m) at(path === "period" ? "metric" : path, `names “${label}”, which is no metric listed before this record.`);
       this.period(text, path, m, at);
     };
+    const held = (path: string) => void (!formatFrom(this.header?.format, WORKSPACE_EXPORT_HELD_FORMAT) && at(path, `A file with this is ${WORKSPACE_EXPORT_HELD_FORMAT}, and its header says so.`));
     const instant = (text: string, path: string) => void (!realInstant(text) && at(path, "is not a real moment between the years 1900 and 2200."));
     switch (r.kind) {
       case "note":
@@ -870,9 +879,11 @@ export class WorkspaceExportChecker {
         instant(r.at, "at");
         if (r.assignee !== undefined) known("person", r.assignee, "assignee");
         if (r.asker !== undefined) known("person", r.asker, "asker");
+        if (r.leftOut !== undefined) held("leftOut");
         return;
       case "decision":
         periodOf(r.metric, r.period, "period");
+        if (r.outcome !== undefined) held("outcome");
         return instant(r.at, "at");
       case "thread":
         periodOf(r.metric, r.period, "period");
@@ -887,7 +898,14 @@ export class WorkspaceExportChecker {
         if (!b) at("end", `“${r.end}” is not a real day between the years ${L.firstYear} and ${L.lastYear}.`);
         if (r.end < r.start) at("end", "is before the start.");
         instant(r.takenAt, "takenAt");
+        if (r.rests) held("rests");
+        r.rests?.forEach((x, i) => {
+          for (const [n, label] of [x.total, ...x.parts].entries()) if (!this.metrics.has(label)) at(`rests[${i}]${n ? ".parts" : ".total"}`, `names “${label}”, which is no metric listed before this record.`);
+          distinct(`rests[${i}].parts`, x.parts, "Metric");
+        });
         r.figures.forEach((f, i) => {
+          if (f.rests) distinct(`figures[${i}].rests`, f.rests.map(String), "position");
+          if (f.rests?.some((n) => !r.rests?.[n])) at(`figures[${i}].rests`, "names a position that is not in `rests`.");
           if (!this.metrics.has(f.metric)) at(`figures[${i}].metric`, `names “${f.metric}”, which is no metric listed before this record.`);
           else this.period(f.period, `figures[${i}].period`, this.metrics.get(f.metric), at);
           if (!decimalsOk(f.value, L.decimals)) at(`figures[${i}].value`, `has more than ${L.decimals} decimals.`);

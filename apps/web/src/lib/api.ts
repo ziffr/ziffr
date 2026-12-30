@@ -139,6 +139,8 @@ async function run<A, C>(actor: A, req: Request, ctx: C, handler: (actor: A, req
     if (e instanceof LimitReached) { const { status, body } = limitErrorBody(e); return json(body, status); }
     if (e instanceof z.ZodError) return apiError("invalid_request", e.issues.map((i) => `${i.path.join(".") || "request"}: ${i.message}`).join("; "));
     if (e instanceof Forbidden) return apiError("not_found", "Not found.");
+    // The core's own words for a request it cannot carry out.
+    if (e instanceof Refused) return apiError("unprocessable", e.message);
     console.error("API error", e);
     return apiError("internal", "Something went wrong.");
   }

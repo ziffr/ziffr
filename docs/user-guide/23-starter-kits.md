@@ -104,7 +104,7 @@ Ziffr fills in your Workspace's name and the address numbers are sent to. The pr
 
 ### The GitHub repository Starter Kit
 
-**Use this Starter Kit** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens.
+**Connect your repository** on **GitHub repository** opens **Connect your GitHub repository** instead of the question screens. The button is on the kit's card and on its page, for Owners and Admins, also after the kit has been added.
 
 1. Paste your repository's address and press **1 · Add the file on GitHub**.
 2. On GitHub press **2 · Commit changes…**, then **Commit changes**.
@@ -114,7 +114,7 @@ You copy no key and no password. **Choose other numbers** adds more. The details
 
 ## Numbers that live in a spreadsheet
 
-A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. Your numbers are fetched by n8n, a separate tool: n8n Cloud or your company's own.
+A Starter Kit that is filled from a Google Sheet or an Excel workbook has **Connect your Google Sheet** or **Connect your Excel workbook** on its own page, for Owners and Admins. The same pages are under **Connections**, **Coming in**, **Feeds**, with or without a Starter Kit. A Feed you have made yourself can be connected too: press **Set up** beside **Google Sheet** or **Excel workbook** under its key, or under **Templates** on the screen for sending values. The page then uses that Feed, ticks what it already sends and makes a new key for the file. Keys you made yourself keep working. Your numbers are fetched by n8n, a separate tool: n8n Cloud or your company's own.
 
 Put your numbers on a tab named `Ziffr` in your file, with the columns Name, Period and Value (or names down and months across). On the page, tick the numbers to send and paste the file's link, from Google Sheets, Excel, OneDrive, SharePoint or Teams. A name in the tab that Ziffr does not know is listed in n8n and not sent. Downloading again ends the key of your earlier file: an older workflow stops until you import the new one.
 

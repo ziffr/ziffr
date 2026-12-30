@@ -134,4 +134,13 @@ describe("a Marketplace Starter Kit's page", () => {
     expect(tick.closest('[role="tabpanel"], details')).toBeNull();
     expect(button(host, "Add to my Workspace").disabled).toBe(true);
   });
+
+  it("sends the GitHub kit to its connect page, whatever its version and terms, with no button to add it", () => {
+    const manifest = { ...preview.manifest, id: "ziffr/github-repository", version: "1.0.0" };
+    const html = renderToStaticMarkup(<MarketplacePackView viewer="me" numberStyle={"en" as never} preview={{ ...preview, manifest }} listing={listing({})} installed={false} install={async () => {}} />);
+    expect(html).toContain('href="/connect-github"');
+    expect(html).toContain("Connect your repository");
+    expect(html).not.toContain("Add to my Workspace");
+    expect(html).not.toContain("Use this Starter Kit");
+  });
 });

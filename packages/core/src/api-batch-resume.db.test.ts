@@ -90,8 +90,12 @@ describe("a batch of values that crashed half way", () => {
     // It stalls for a minute: a taker takes over, the slow call finds the key no longer its own and stops.
     await db().from("api_idempotency").update({ progress_at: new Date(Date.now() - 120_000).toISOString() }).eq("idempotency_key", "run-3");
     const taker = await once(actor, "run-3", { items }, batch(actor, items), { resumable: true });
+    // The stall is real for the slow call too: its clock is past the point where it asks again whether the key is its own.
+    const later = Date.now() + 120_000;
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later);
     release();
     expect(await slow).toMatchObject({ conflict: "in_progress" });
+    clock.mockRestore();
     expect(okResults(taker)).toHaveLength(5);
     expect(await total(m.id)).toBe(150);
   });

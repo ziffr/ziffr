@@ -38,7 +38,7 @@ import { deckFile, settingsOf, slideShapeOf, titleOf, type TextFit } from "./pac
 import { themeToFile } from "./theme-file";
 import { validateAppLook } from "./app-look";
 import { offerRecords } from "./workspace-export-offers";
-import { afterRecords, hasNoteHistory, AFTER_LINE_BUDGET } from "./workspace-export-after";
+import { afterRecords, hasNoteHistory, AFTER_LINE_BUDGET, hasHeld } from "./workspace-export-after";
 import { calculationSources, exportedCalculationNote } from "./calculated-sources";
 import { writeWorkspaceExport } from "./workspace-export-file";
 export { WorkspaceExportBusy, WorkspaceExportProblem } from "./workspace-export-file";
@@ -46,7 +46,7 @@ import { assertCanEditDashboard } from "./dashboards";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { METRIC_FILE_FORMAT_5 } from "@ziffr/pack";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
@@ -764,6 +764,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => r.kind === "kit")) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_KITS_FORMAT;
   // And when a Metric asks for a note, or a note's earlier words, only by a Ziffr that keeps both (spec 0064).
   if (records.some((r) => r.kind === "metric" && r.metric.format === METRIC_FILE_FORMAT_5) || (!everything && (await hasNoteHistory(ws, [...metricLabel.keys()])))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_NOTES_FORMAT;
+  // And values left out, decisions' outcomes and what Snapshot figures rest on: an older Ziffr would let those count (asked up front, the records are streamed).
+  if (!everything && (await hasHeld(ws, [...metricLabel.keys()]))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_HELD_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }

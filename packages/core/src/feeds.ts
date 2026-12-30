@@ -3,6 +3,7 @@
 // its own (a person row, like a Contact) and uses Feed Keys. Owners and Admins make and remove Feeds and their keys;
 // a Metric's owner and Editors choose an existing Feed as a Submitter. A Feed Key can only record values for its
 // Feed's Metrics and learn which periods already have one: never a value, a person, or another Metric.
+import { withBatchReads } from "./batch-reads";
 import { choiceOf } from "./metric-choices";
 import { openWorkflowRows } from "./workflow-rows";
 import { randomBytes, randomUUID } from "node:crypto";
@@ -12,7 +13,7 @@ import { track } from "./analytics";
 import { sendingLimit } from "./sending-limit";
 import { sendingLimitDefault } from "./sending-limits";
 import { openRows } from "./sealed-columns";
-import { FEED_SCOPE, Forbidden, type Actor, type FeedActor } from "./actor";
+import { FEED_SCOPE, Forbidden, Refused, type Actor, type FeedActor } from "./actor";
 import { insertKey } from "./internal/key-store";
 import { ownNoteProblem, REFUSED, resumedResults, type BatchProgress } from "./api-submissions";
 import type { NoteSaved } from "./value-note-store";
@@ -446,16 +447,49 @@ export async function finishFeedBatch(feed: FeedActor, batchId: number, taken: n
 
 /** Records a Feed's batch, item by item, each through the same path as any value (In-period Aggregation, Locks, Approvals),
  * so one bad item does not stop the rest. A value for a past period that has none yet is an Import and skips the
- * Unusual Value check (spec 0012); the current period and anything that replaces a value are checked as usual. */
+ * Unusual Value check (spec 0012); the current period and anything that replaces a value are checked as usual. The values share their settings reads (batch-reads.ts): a full batch must answer before a proxy gives up. */
 export async function submitFeedObservations(feed: FeedActor, items: FeedItem[], effects: SubmissionEffects = submissionEffects, progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {
+  return withBatchReads(() => recordFeedBatch(feed, items, effects, progress));
+}
+
+/** The results an earlier call stored, each at its item's place: one that names no item (`at`) is in the order sent. */
+function storedByItem(done: readonly unknown[]): [number, FeedItemResult][] {
+  return done.map((stored, i) => {
+    const { at, ...r } = stored as FeedItemResult & { at?: number };
+    return [at ?? i, r];
+  });
+}
+
+/** The results of a batch that this call made itself: those of items no earlier call of the same Idempotency-Key took. */
+export function freshResults(done: readonly unknown[], results: readonly FeedItemResult[]): FeedItemResult[] {
+  const stored = new Set(storedByItem(done).map(([at]) => at));
+  return results.filter((_, i) => !stored.has(i));
+}
+
+/** How many Metrics of one batch are recorded at the same time. A retry of a call that died may write at most this many values twice. */
+const FEED_METRICS_AT_ONCE = 5;
+
+async function recordFeedBatch(feed: FeedActor, items: FeedItem[], effects: SubmissionEffects, progress?: BatchProgress<FeedItemResult>): Promise<FeedItemResult[]> {
   const mode = await feedUpdateMode(feed.workspaceId, feed.feedId);
   const cap = mode === "state" ? FEED_STATE_MAX : FEED_BATCH_MAX;
   if (!Array.isArray(items) || items.length > cap) throw new Error(`A batch holds 1 to ${cap} items.`);
   const mine = new Map((await feedMetricRows(feed)).map((x) => [x.metric.slug, x]));
-  // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again.
-  const results: FeedItemResult[] = resumedResults(progress, items.length);
-  const already = results.length;
-  const add = async (r: FeedItemResult) => { results.push(r); await progress?.record(r); };
+  // Items an earlier call of the same Idempotency-Key took keep their stored results and are not run again. Metrics run
+  // side by side, so a stored result names its item (`at`); state mode stores them in order.
+  const results: FeedItemResult[] = [];
+  const stored = resumedResults(progress, items.length);
+  // Events stores results by item (`at`), in any order; a State set is carried on by position, which would leave gaps.
+  if (mode === "state" && stored.some((r) => "at" in (r as object))) {
+    throw new Refused("This Feed changed from events to state while this batch was unfinished, so it cannot be carried on. Ask GET /api/v1/idempotency/{key} what was recorded, then send the current values with a new Idempotency-Key.");
+  }
+  for (const [at, r] of storedByItem(stored)) results[at] = r;
+  // One progress write after the other: each names how many are stored already.
+  let written = Promise.resolve();
+  const add = async (at: number, r: FeedItemResult) => {
+    results[at] = r;
+    written = written.then(() => progress?.record(Object.assign({}, r, { at })));
+    await written;
+  };
   const day = await workspaceToday(feed.workspaceId);
   if (mode === "state") {
     if (feedSetCount(items) > FEED_STATE_SETS_MAX) throw new Error(FEED_STATE_SETS_WORDS);
@@ -467,15 +501,15 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
       return r.note ? r : { ...r, note: { saved: false, reason: "Nothing was written for this set, so the note was not saved." } };
     });
   }
-  for (const [at, raw] of items.entries()) {
-    if (at < already) continue;
+  const one = async (at: number) => {
     await progress?.alive?.();
+    const raw = items[at]!;
     const slug = String(raw?.metric ?? "");
     const named = raw?.period ? String(raw.period) : null;
     const target = mine.get(slug);
     // A Metric of another workspace, one the Feed does not feed and one whose API is off all read the same.
-    if (!target) { await add({ metric: slug, period: named, status: "refused", code: "not_found", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "This Feed does not submit values to that Metric." }); continue; }
-    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) { await add({ metric: slug, period: named, status: "refused", code: "not_a_number", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "A value is a finite number." }); continue; }
+    if (!target) { await add(at, { metric: slug, period: named, status: "refused", code: "not_found", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "This Feed does not submit values to that Metric." }); return; }
+    if (typeof raw.value !== "number" || !Number.isFinite(raw.value)) { await add(at, { metric: slug, period: named, status: "refused", code: "not_a_number", ...(raw?.note != null ? { note: { saved: false, reason: "The value was not recorded, so the note was not saved." } } : {}), detail: "A value is a finite number." }); return; }
     const value = Number(raw.value);
     const hasNote = raw.note !== undefined && raw.note !== null;
     const breakdown = batchBreakdown(raw.breakdown);
@@ -487,12 +521,33 @@ export async function submitFeedObservations(feed: FeedActor, items: FeedItem[],
     }, effects);
     // Visibility: a Feed may not read values, so why a note was not kept is only ever about its own words.
     const noted = (kept?: NoteSaved): { note?: NoteSaved } => !hasNote ? {} : { note: kept && !kept.saved ? { saved: false, reason: ownNoteProblem(raw.note) } : kept ?? { saved: false, reason: "The value was not recorded, so the note was not saved." } };
-    if (r.outcome === "proposed_locked") { await add({ metric: slug, period, status: "locked", ...noted(r.valueNote), detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); continue; }
-    if (!r.ok) { await add({ metric: slug, period, status: "refused", ...noted(), code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); continue; }
+    if (r.outcome === "proposed_locked") { await add(at, { metric: slug, period, status: "locked", ...noted(r.valueNote), detail: "The period is locked; the value went to the Metric's owner as a proposed correction." }); return; }
+    if (!r.ok) { await add(at, { metric: slug, period, status: "refused", ...noted(), code: r.outcome.replace(/^rejected_/, ""), detail: r.outcome === "rejected_breakdown" || r.outcome === "rejected_rate_limited" ? r.detail : REFUSED[r.outcome] ?? "The Metric's rules refused the value." }); return; }
     const { data: state } = await db().from("period_states").select("state").eq("metric_id", target.metric.id).eq("period_start", period).maybeSingle();
     const waiting = state?.state === "approval";
-    await add({ metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", ...noted(r.valueNote), imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
+    await add(at, { metric: slug, period, status: waiting ? "awaiting_approval" : "recorded", ...noted(r.valueNote), imported: Boolean(r.imported), detail: r.imported ? "Imported." : waiting ? `${DONE[r.outcome] ?? "Recorded."} It waits for Approval.` : DONE[r.outcome] ?? "Recorded." });
+  };
+  // One Metric's items stay in the order sent (In-period Aggregation); different Metrics do not meet, so a few run at once.
+  const queues = new Map<string, number[]>();
+  for (const at of items.keys()) {
+    if (results[at]) continue;
+    const slug = String(items[at]?.metric ?? "");
+    const key = String(mine.get(slug)?.metric.id ?? slug);
+    queues.set(key, [...(queues.get(key) ?? []), at]);
   }
+  const waiting = [...queues.values()];
+  let stopped = false;
+  const worker = async () => {
+    for (let queue = waiting.shift(); queue && !stopped; queue = waiting.shift()) {
+      for (const at of queue) {
+        if (stopped) return;
+        await one(at).catch((e) => { stopped = true; throw e; });
+      }
+    }
+  };
+  // All are waited for before an error goes on: the batch is handed to a retry only once nothing here still writes.
+  const failed = (await Promise.allSettled(Array.from({ length: FEED_METRICS_AT_ONCE }, worker))).find((w) => w.status === "rejected");
+  if (failed) throw failed.reason;
   return results;
 }
 

@@ -272,7 +272,7 @@ describe("hostile files", () => {
     expect(problems(withRows([...many, { label: "R200", value: 1, parent: "R0" }]))).not.toHaveLength(0);
   });
   it("refuses a newer format by name, an unknown record and a wrong kind", () => {
-    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/10" }))))[0]).toContain("This file is in format ziffr.workspace-export/10; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
+    expect(messages(text(edit(0, (r) => ({ ...r, format: "ziffr.workspace-export/99" }))))[0]).toContain("This file is in format ziffr.workspace-export/99; this Ziffr reads ziffr.workspace-export/1, ziffr.workspace-export/2");
     expect(messages(text(edit(at("group"), (r) => ({ ...r, kind: "gizmo" }))))[0]).toContain("is not a record this Ziffr reads");
     expect(messages(text([RECORDS[0], "[]"]))[0]).toContain("must be an object");
     expect(messages(text([RECORDS[0], '{"id":"x"}']))[0]).toContain("needs the field “kind”");
@@ -513,3 +513,17 @@ describe("a dashboard with 30 Slots (the 'Sales forecast' case)", () => {
   });
 });
 
+
+describe("what figures of a Snapshot rested on", () => {
+  const snapshot = (rests: unknown, at: number[]) => ({ kind: "snapshot", dashboard: "d1", label: "May", start: "2026-05-01", end: "2026-05-31", takenAt: "2026-06-01T00:00:00Z", shown: true, rests, figures: [{ metric: "m1", period: "2026-05-01", value: 1, rests: at }] });
+  const file = (r: object) => text([{ ...RECORDS[0], format: "ziffr.workspace-export/10" }, ...RECORDS.slice(1, -1), r, { kind: "end", counts: { ...(RECORDS.at(-1) as { counts: object }).counts, snapshot: 1 } }]);
+  const entry = { total: "m2", parts: ["m1"] };
+
+  it("names no position and no Metric twice, and no more positions than a formula reads Totals", () => {
+    expect(messages(file(snapshot([entry], [0])))).toEqual([]);
+    expect(messages(file(snapshot([entry], [0, 0]))).join()).toContain("figures[0].rests names a position twice");
+    expect(messages(file(snapshot([{ total: "m2", parts: ["m1", "m1"] }], [0]))).join()).toContain("rests[0].parts names a Metric twice");
+    const many = Array.from({ length: WORKSPACE_EXPORT_LIMITS.restsPerFigure + 1 }, (_, i) => i);
+    expect(checkWorkspaceExport(file(snapshot(many.map(() => entry), many))).ok).toBe(false);
+  });
+});

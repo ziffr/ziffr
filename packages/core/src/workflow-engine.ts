@@ -58,6 +58,7 @@ type Ctx = { m: Metric; wf: Workflow; period: string; yearStart: YearStart; numb
 
 /** The Metric and its Workflow for a period, or null when it has none. */
 async function metricCtx(metricId: number, period: string): Promise<Ctx | null> {
+  // Read afresh every time, never kept for a batch: a Workflow attached meanwhile must still judge the value just written.
   const { data: sealedRow } = await db().from("metrics").select("*").eq("id", metricId).single();
   const row = await openOne("metrics", String(sealedRow?.workspace_id), sealedRow);
   if (!row?.workflow_id) return null;
@@ -97,10 +98,12 @@ async function stateRow(metricId: number, period: string, patch: StatePatch): Pr
 }
 
 /** Writes the Workflow state of one period. */
-async function setState(metricId: number, period: string, patch: StatePatch) {
-  await db().from("period_states").upsert(await stateRow(metricId, period, patch), { onConflict: "metric_id,period_start", ignoreDuplicates: false });
+export async function setState(metricId: number, period: string, patch: StatePatch) {
+  const { error } = await db().from("period_states").upsert(await stateRow(metricId, period, patch), { onConflict: "metric_id,period_start", ignoreDuplicates: false });
   // The Lock rolls the period's Raw Records up (spec 0110, ticket 4); a roll-up that fails is caught up by the nightly job.
   if (patch.state === "locked") await rollUpAtLock(metricId, period);
+  // Handed back for a caller to whom a state that was not saved matters.
+  return { error };
 }
 
 /** Writes the state a judged value leads to, unless a value of the period was undone since `undos` was counted: the

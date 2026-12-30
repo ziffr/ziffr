@@ -6,7 +6,7 @@
 import { useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { installIncludedPackFile, readIncludedPackFile, readIncludedUpdatePlan, updateIncludedPackFile } from "@/app/pack-actions";
 import type { IncludedPackCard } from "@ziffr/core/included-pack-cards";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -17,7 +17,7 @@ import { CardTitle, InstalledMark, PublisherName } from "./marketplace-card";
 import { KIT_CARD, KIT_COVER, KIT_GRID } from "./card-shape";
 import { KitTags } from "./kit-tags";
 import { KitThumbnail } from "./kit-thumb";
-import { packSetUpPath, setsUp } from "@/app/use-pack/paths";
+import { CONNECT_GITHUB, GITHUB_KIT_ID, packSetUpPath, setsUp } from "@/app/use-pack/paths";
 
 const KIND: Record<IncludedPackCard["brings"][number]["kind"], [string, string]> = {
   metric: ["Metric", "Metrics"], dashboard: ["dashboard", "dashboards"], deck: ["deck", "decks"], workflow: ["Workflow", "Workflows"],
@@ -31,6 +31,9 @@ const short = (id: string) => id.slice(id.indexOf("/") + 1);
 export const place = (id: string) => { const i = SHOWN_ORDER.indexOf(short(id)); return i < 0 ? SHOWN_ORDER.length : i; };
 
 const counted = (b: IncludedPackCard["brings"][number]) => `${b.count} ${KIND[b.kind][b.count === 1 ? 0 : 1]}`;
+
+// Above the stretched link of another card part, filled, as the way into the GitHub connection.
+const CONNECT = buttonVariants({ className: "relative z-20 mt-2 h-11 w-full" });
 
 // The card's one action, stretched over all of it. Not `Button`: its press-down shift would shrink the stretched area.
 const USE = "inline-flex h-auto min-h-11 max-w-full items-center self-start px-0 text-left text-sm font-medium whitespace-normal text-primary underline-offset-4 hover:underline after:absolute after:inset-0 after:z-10";
@@ -69,7 +72,10 @@ export function IncludedPacks({ packs, viewer, numberStyle, heart }: { /** In th
             <p className="mt-0.5 text-[0.8125rem] text-muted-foreground"><PublisherName listing={{ author: "Ziffr" }} kit={p.about} /></p>
             <p className="mt-1 truncate text-[0.8125rem] text-muted-foreground">{p.line ?? p.summary}</p>
             <KitTags tags={p.tags} className="mt-1.5" />
-            {p.installed ? <div className="mt-1.5"><InstalledMark /></div>
+            {p.installed && <div className="mt-1.5"><InstalledMark /></div>}
+            {/* The GitHub kit is connected rather than set up, also once it is added. */}
+            {p.id === GITHUB_KIT_ID ? <a href={CONNECT_GITHUB} className={CONNECT}>Connect your repository</a>
+              : p.installed ? null
               : setsUp(p.brings.map((b) => b.kind))
                 // The guided set-up is loaded as a whole page; its first screen is the preview.
                 ? <a href={packSetUpPath(p.id)} className={USE}>Use this Starter Kit<span className="sr-only">: {p.name}</span></a>
