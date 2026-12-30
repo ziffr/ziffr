@@ -276,7 +276,7 @@ export async function checkedMetrics(actor: Actor, ids: unknown): Promise<{ id: 
 }
 
 /** Both ways and "Connect n8n" for a kit flow use this: the Feed, its Metrics and, when asked, a new key. */
-export async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null, checked?: { id: number; slug: string; name: string }[]) {
+export async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, label: string, keyName: string, templateId: string | null, checked?: { id: number; slug: string; name: string }[], sheetTool?: "google" | "excel") {
   assertSiteAddress(siteUrl);
   const feedInput = input.feed as { id?: unknown; name?: unknown } | null;
   if (!feedInput || (typeof feedInput.id !== "string" && typeof feedInput.name !== "string")) throw new Error("Pick a Feed, or name a new one.");
@@ -301,7 +301,7 @@ export async function feedFor(actor: Actor, siteUrl: string, input: FeedChoice, 
   if (input.makeKey === true) {
     // A key ends within a year, the rule for every Feed Key: 364 days leaves no room for a clock that is a day out.
     const expiresOn = new Date(Date.now() + 364 * 86_400_000).toISOString().slice(0, 10);
-    const made = await createFeedKey(actor, feed.id, { name: keyName, expiresOn }).catch((e: unknown) => {
+    const made = await createFeedKey(actor, feed.id, { name: keyName, expiresOn }, sheetTool).catch((e: unknown) => {
       // The Feed stays, so what joined stays too, and the error says so.
       if (e instanceof Error && joined.length) e.message = `${e.message} ${joinedWords(joined)}`;
       throw e;
@@ -414,7 +414,7 @@ export async function checkedFigures(actor: Actor, info: FeedTemplateInfo, asked
 
 /** Makes the download (Owners and Admins). Everything is checked before anything is made; the Feed, its place among
  * the Metrics' Submitters and its key are made through the core's own operations, audited as any. */
-export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl, webhookBase: string = "", keyName?: string): Promise<TemplateDownload> {
+export async function automationTemplateFor(actor: Actor, siteUrl: string, input: TemplateDownloadInput, n8nReaches: string = siteUrl, webhookBase: string = "", keyName?: string, sheetTool?: "google" | "excel"): Promise<TemplateDownload> {
   assertManagesFeeds(actor);
   const tool = input?.tool ?? "n8n";
   if (!(TEMPLATE_TOOLS as readonly string[]).includes(tool)) throw new Error("Pick n8n or Make.");
@@ -439,7 +439,7 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
   const fields = sheetFieldsOf(template.id);
   const typed = checkedSheet(template.id, input.sheet);
   const cells = checkedCells(template.id, input.sheet?.cells, checked);
-  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, template.label, keyName ?? `n8n: ${template.label}`, template.id, checked);
+  const { metrics, feed, key, joined } = await feedFor(actor, siteUrl, input, template.label, keyName ?? `n8n: ${template.label}`, template.id, checked, sheetTool);
   const where = await rememberSheet(actor, feed.id, template.id, typed);
 
   // The file: the template as shipped, with this Ziffr's address and the checked values in its Settings node, and, when

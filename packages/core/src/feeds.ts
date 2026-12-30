@@ -303,8 +303,9 @@ function assertOwnSignIn(actor: Actor): void {
 }
 
 /** Creates a Feed Key (Owners and Admins), working through the end of a day within a year. It acts for the Feed, not
- * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. */
-export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }): Promise<{ id: number; secret: string }> {
+ * for its creator, and keeps working after they leave. Returns the secret, which is shown this once. `sheetTool` marks a key
+ * the sheet pages made, written with the key itself; it is never taken from the browser. */
+export async function createFeedKey(actor: Actor, feedId: string, input: { name: string; expiresOn: string }, sheetTool?: "google" | "excel"): Promise<{ id: number; secret: string }> {
   await assertNotMadeUp(actor, "make a Feed Key");
   assertManagesFeeds(actor);
   assertOwnSignIn(actor);
@@ -317,7 +318,7 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
   const expires = String(input?.expiresOn ?? "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(expires) || expires <= today() || expires > latest) throw new Error("Pick an end date within a year.");
   const name = cleanName(input?.name) || `${feed.name} key`;
-  const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, feed_id: feed.person_id, name, scopes: [FEED_SCOPE], expires_on: expires });
+  const key = await insertKey({ workspace_id: actor.workspaceId, created_by: actor.personId, feed_id: feed.person_id, name, scopes: [FEED_SCOPE], expires_on: expires, sheet_tool: sheetTool });
   await audit(actor, { kind: "feed.key_created", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { key: name, expires_on: key.expires_on } });
   return { id: key.id, secret: key.secret };
 }
