@@ -829,6 +829,19 @@ async function verifyImport(workspaceId: string, written: Written, report: Impor
   }
 }
 
+/** Sets the Allowed ranges once targets and values are in. The importer owns every Metric here (ownership moves afterwards),
+ * so the Owner-only rule holds; a range the Metric's own targets lie outside of is left out and counted: the import never fails on it. */
+async function setRanges(actor: Actor, ranges: Map<number, { range: AllowedRange; outside: number }>, bump: (k: keyof ImportCounts, n?: number) => void): Promise<void> {
+  for (const [id, held] of ranges) {
+    try {
+      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
+      bump("valuesOutsideRange", held.outside);
+    } catch {
+      bump("rangesLeftOut");
+    }
+  }
+}
+
 /** Writes records of a Workspace Export into a new Workspace through the core's ordinary operations, as its Owner, in
  * the order they come. Returns what was made. */
 export async function writeInto(personId: string, workspaceId: string, header: HeaderRecord, source: WriteSource): Promise<Written> {
@@ -1211,15 +1224,7 @@ export async function writeInto(personId: string, workspaceId: string, header: H
   await series.flush();
   await values.flush();
   await source.stillMine?.(); // The loop's check ends with the last record: a job ended meanwhile gets none of what follows.
-  // The ranges after targets and values. The importer owns every Metric here (ownership moves below); a range its own targets lie outside of is left out and counted.
-  for (const [id, held] of ranges) {
-    try {
-      await updateMetricDetails(actor, id, { allowedMin: held.range.min, allowedMax: held.range.max });
-      bump("valuesOutsideRange", held.outside);
-    } catch {
-      bump("rangesLeftOut");
-    }
-  }
+  await setRanges(actor, ranges, bump);
 
   await held.write(actor, (l) => metrics.find(l), (l) => dashboards.find(l), tally, async () => source.stillMine?.());
 
