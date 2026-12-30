@@ -9,28 +9,17 @@ import { join } from "node:path";
 import type { FetchedFilePorts, HeldFigure, Place, SpreadsheetFile, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-<<<<<<< HEAD
 import { contextOf, corpusCase, filesOf, mapCase, reader, receiver, type TruthCase } from "./corpus";
-=======
-import { BUILT, WAITING, contextOf, corpusCase, filesOf, mapCase, reader, receiver, type TruthCase } from "./corpus";
->>>>>>> origin/main
 import { passwordProtected, zipBomb } from "./hostile";
 
 const ROOT = join(__dirname, "../../../..");
 const KEY = "key-of-this-source";
-<<<<<<< HEAD
 const OWNER = { personId: "person", workspaceId: "workspace" };
-=======
->>>>>>> origin/main
 
 /** Text in the workbooks that no Place reads: none of it may reach any effect. */
 const NEVER_KEPT = [/Monthly OPEX/, /OPEX 2026-11/, /v18act/, /Kosten NEU/, /Notes/, /UEsDB/];
 
-<<<<<<< HEAD
 describe("a fetched file", () => {
-=======
-describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
->>>>>>> origin/main
   let c: TruthCase;
   let places: Place[];
   let receive: Awaited<ReturnType<typeof receiver>>;
@@ -49,11 +38,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
     const note = (...args: unknown[]) => void effects.push(args);
     for (const method of ["log", "info", "warn", "error", "debug", "trace"] as const) vi.spyOn(console, method).mockImplementation(note);
     const ports: FetchedFilePorts = {
-<<<<<<< HEAD
       sourceForKey: async (key) => (key === KEY ? { source: { id: 7, places }, context: contextOf(c, version), owner: OWNER } : null),
-=======
-      sourceForKey: async (key) => (key === KEY ? { source: { id: 7, places }, context: contextOf(c, version) } : null),
->>>>>>> origin/main
       record: async (sourceId, values) => {
         note(sourceId, values);
         recorded.push(...values);
@@ -130,11 +115,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
   it("records nothing new when the same file comes twice", async () => {
     const same = corpusCase("b-same_file_again");
     const w = world();
-<<<<<<< HEAD
     w.ports.sourceForKey = async () => ({ source: { id: 7, places: await mapCase(await reader(), same) }, context: contextOf(same, 1), owner: OWNER });
-=======
-    w.ports.sourceForKey = async () => ({ source: { id: 7, places: await mapCase(await reader(), same) }, context: contextOf(same, 1) });
->>>>>>> origin/main
     expect(await receive(w.ports, { key: KEY, files: filesOf(same.versions[1]) })).toMatchObject({ recorded: 0 });
     expect(w.recorded).toEqual([]);
   });
@@ -169,11 +150,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
     const two = corpusCase("b-two_files_disagree");
     const mapped = await mapCase(await reader(), two);
     const w = world();
-<<<<<<< HEAD
     w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1), owner: OWNER });
-=======
-    w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
->>>>>>> origin/main
     const result = await receive(w.ports, { key: KEY, files: filesOf(two.versions[1]) });
     for (const h of two.versions[1].expect.held) {
       expect(w.reported).toContainEqual(expect.objectContaining({ metricId: two.metrics[h.metric].id, reason: "files_disagree" }));
@@ -188,11 +165,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
     const fresh = two.versions[1].expect.values.filter((v) => v.change === "new");
     for (const files of [filesOf(two.versions[1]), filesOf(two.versions[1]).reverse()]) {
       const w = world();
-<<<<<<< HEAD
       w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1), owner: OWNER });
-=======
-      w.ports.sourceForKey = async () => ({ source: { id: 7, places: mapped }, context: contextOf(two, 1) });
->>>>>>> origin/main
       expect(await receive(w.ports, { key: KEY, files })).toMatchObject({ ok: true, held: 0 });
       for (const v of fresh) {
         expect(w.recorded).toContainEqual({ metricId: two.metrics[v.metric].id, period: v.period, value: v.value });
@@ -202,11 +175,7 @@ describe.skipIf(!BUILT)(`a fetched file${WAITING}`, () => {
   });
 });
 
-<<<<<<< HEAD
 describe("the downloaded workflows", () => {
-=======
-describe.skipIf(!BUILT)(`the downloaded workflows${WAITING}`, () => {
->>>>>>> origin/main
   it.each(["onedrive", "sharepoint", "google-drive"])("the %s workflow only transports the newest file", (where) => {
     const path = join(ROOT, `docs/automations/spreadsheet-${where}-feed.json`);
     expect(existsSync(path), path).toBe(true);

@@ -135,13 +135,9 @@ class Case:
 
 def across(case, sheet, rows, periods, top=0, left=0, style="date", two_row=False, traps=(), number="typed",
            rng=None, fiscal_start=None, scale=1, sign=1, **settings):
-<<<<<<< HEAD
     """A row per Metric, a column per period. `rows`: ("section", text), ("title", text[, note]) for a title one column
     left of the labels, ("blank",), ("parent", label) for a figures line that heads the lines below it, or
     (key, label, {name, other, number})."""
-=======
-    """A row per Metric, a column per period. `rows`: ("section", text) or (key, label, {name, other, number})."""
->>>>>>> origin/main
     cols, c = [], left + 1
     for p in periods:
         cols.append(("period", p, c))
@@ -172,7 +168,6 @@ def across(case, sheet, rows, periods, top=0, left=0, style="date", two_row=Fals
             sheet.set(r, left, row[1])
             r += 1
             continue
-<<<<<<< HEAD
         if row[0] == "title":
             sheet.set(r, left - 1, row[1])
             if len(row) > 2:
@@ -188,8 +183,6 @@ def across(case, sheet, rows, periods, top=0, left=0, style="date", two_row=Fals
                 sheet.set(r, c, round(c / 100, 2), fmt="0%")
             r += 1
             continue
-=======
->>>>>>> origin/main
         key, label = row[0], row[1]
         opts = row[2] if len(row) > 2 else {}
         kind = opts.get("number", number)
