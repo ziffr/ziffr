@@ -618,19 +618,30 @@ async function whyNot(k: KeyRow): Promise<string> {
   return m ? "not available now" : "no longer a member";
 }
 
-/** How many /mcp requests a connection may make in a minute, as a multiple of what its keys may call together: a
- * stateless client may send its handshake and tool list again with every tool call. */
+/** How many /mcp requests a connection or an Access Key may make in a minute, as a multiple of what a connection's keys
+ * may call together: a stateless client may send its handshake and tool list again with every tool call. */
 export const REQUESTS_PER_CALL = 2;
 
-/** Counts one request to /mcp for the connection an access token belongs to, before anything else is looked up:
- * 0 when it may go on, else the seconds to wait. An unknown or expired token counts nothing (the door refuses it). */
-export async function countAssistantRequest(token: string): Promise<number> {
-  if (!/^zat_[A-Za-z0-9_-]{43}$/.test(String(token ?? ""))) return 0;
+/** Counts one request to /mcp apart from the Access Log, so a tool call costs its key nothing more there:
+ * 0 when it may go on, else the seconds to wait. */
+async function claimRequest(subject: { p_token_hash: string } | { p_key_id: number }): Promise<number> {
   const limit = (await sendingLimit("callsPerKey")) * CONNECTION_CALL_FACTOR * REQUESTS_PER_CALL;
-  const { data, error } = await db().rpc("claim_assistant_request", { p_token_hash: hash(token), p_limit: limit });
+  const { data, error } = await db().rpc("claim_assistant_request", { ...subject, p_limit: limit });
   // A database that does not answer admits nothing.
   if (error || typeof data !== "number") throw new Error("Ziffr could not count this request. Try again in a moment.");
   return data;
+}
+
+/** Counts a request for the connection an access token belongs to, before anything else is looked up. An unknown or
+ * expired token counts nothing (the door refuses it). */
+export async function countAssistantRequest(token: string): Promise<number> {
+  if (!/^zat_[A-Za-z0-9_-]{43}$/.test(String(token ?? ""))) return 0;
+  return claimRequest({ p_token_hash: hash(token) });
+}
+
+/** Counts a request made with an Access Key the caller has already verified. */
+export async function countKeyRequest(actor: KeyActor): Promise<number> {
+  return claimRequest({ p_key_id: Number(actor.key.id) });
 }
 
 /** The door of /mcp for an assistant's access token: it lets the request in when at least ONE key of the connection

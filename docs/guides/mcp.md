@@ -214,7 +214,7 @@ With an Access Key the assistant reaches one Workspace, the key's. A program tha
 
 - The remote server is on where `ZIFFR_SITE_URL` is https; `ZIFFR_REMOTE_MCP=1` or `0` decides. While it is off, `/mcp` and the sign-in addresses answer 404. See [self-hosting](self-hosting.md).
 - `/mcp` speaks MCP's Streamable HTTP, stateless. `GET` and `DELETE` answer 405. Every request needs `Authorization: Bearer` with an assistant's access token or an Access Key.
-- Calls are limited, logged in the Access Log and checked like an Access Key with the same scopes. A browser page on another site gets 403. Requests to `/mcp` are counted per connection, handshakes and tool lists included: four times the calls per API key in a minute (240 unless the Installation sets otherwise), answering 429 with `Retry-After`.
+- Calls are limited, logged in the Access Log and checked like an Access Key with the same scopes. A browser page on another site gets 403. Requests to `/mcp` are counted per connection or Access Key, handshakes and tool lists included: four times the calls per API key in a minute (240 unless the Installation sets otherwise), answering 429 with `Retry-After`.
 - Ziffr signs assistants in with OAuth 2.1 and is its own authorization server, following the [MCP authorization spec](https://modelcontextprotocol.io/specification/2025-11-25/basic/authorization):
 
 | Address | What it is |

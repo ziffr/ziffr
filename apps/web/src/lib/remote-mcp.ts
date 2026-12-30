@@ -9,7 +9,7 @@ import { actorForKey } from "@ziffr/core/access-keys";
 import { admitCall, recordCall } from "@ziffr/core/access-log";
 import { Forbidden, Refused, type KeyActor } from "@ziffr/core/actor";
 import { confirmFirstWorkspace, proposeFirstWorkspace, type FirstConnection } from "@ziffr/core/assistant-first-workspace";
-import { assistantDoor, countAssistantRequest, firstWorkspaceDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
+import { assistantDoor, countAssistantRequest, countKeyRequest, firstWorkspaceDoor, resolveConnectionWorkspace, type ConnectionView } from "@ziffr/core/assistant-connections";
 import { createServer, type FirstAnswer, type WorkspaceHooks } from "@ziffr/mcp";
 import { Ziffr } from "@ziffr/sdk";
 import { inProcessFetch } from "@/lib/api-in-process";
@@ -90,6 +90,9 @@ function hooksOf(view: ConnectionView, connectionId: string): WorkspaceHooks {
   };
 }
 
+/** The answer to a request over the limit of requests to /mcp. */
+const tooMany = (wait: number) => plain(429, `Too many requests; try again in ${wait} seconds.`, { "retry-after": String(wait) });
+
 /** Refuses an oversized request and counts it against the key's limit: it was read, so it costs a call. */
 async function tooLarge(actor: KeyActor): Promise<Response> {
   const admitted = await admitCall(actor);
@@ -152,13 +155,16 @@ export async function handleMcp(req: Request): Promise<Response> {
   if (secret && req.method !== "POST") return plain(405, "Send MCP messages with POST.", { allow: "POST" });
   // Counted before the checks below, which grow with the connection's Workspaces.
   const wait = secret ? await countAssistantRequest(secret) : 0;
-  if (wait) return plain(429, `Too many requests from this assistant; try again in ${wait} seconds.`, { "retry-after": String(wait) });
+  if (wait) return tooMany(wait);
   // The same check the API makes on every call; the API makes it again for each tool's call.
   const { actor, view } = secret ? await credentialActor(secret) : { actor: null, view: null };
   // A connection of a person with no Workspace (spec 0134) has no key, so no Actor: it gets its own, narrow way in.
   const first = !actor && secret?.startsWith("zat_") ? await firstWorkspaceDoor(secret) : null;
   if (secret && first) return handleFirstMcp(req, secret, first);
   if (!secret || !actor) return plain(401, "Sign in to Ziffr: connect this assistant, or send an Access Key as \"Authorization: Bearer <key>\".", challenge());
+  // An Access Key is counted once it is verified; an assistant's token was counted above.
+  const keyWait = secret.startsWith("zat_") ? 0 : await countKeyRequest(actor);
+  if (keyWait) return tooMany(keyWait);
   // Counted in bytes while it arrives, never buffered whole first (limited-body.ts).
   // The larger room is only for a credential that may check a Set-up File at all.
   const mayCheck = actor.key.scopes.includes("metrics:read") || view?.workspaces.some((w) => w.scopes.includes("metrics:read"));

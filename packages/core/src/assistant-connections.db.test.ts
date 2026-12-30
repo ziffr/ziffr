@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { actorForSecret, listAccessKeys, revokeAccessKey } from "./access-keys";
 import {
-  actorForAssistantToken, assistantDoor, countAssistantRequest, REQUESTS_PER_CALL, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyAssistantCards, listMyConnections, mcpResource, OAuthError, registerClient,
+  actorForAssistantToken, assistantDoor, countAssistantRequest, countKeyRequest, REQUESTS_PER_CALL, resolveConnectionWorkspace, writableWorkspaces, addWorkspaceToConnection, approveConnection, disconnectEverywhere, MAX_CONNECTION_WORKSPACES, setConnectionDefault, setConnectionWorkspaceScopes, upgradeLegacyConnection, checkAuthorizationRequest, disconnectMine, listMyAssistantCards, listMyConnections, mcpResource, OAuthError, registerClient,
   REGISTRATIONS_PER_NETWORK, revokeToken, tokenRequest, type TokenAnswer,
 } from "./assistant-connections";
 import { removeMember } from "./handover";
@@ -594,6 +594,19 @@ describe("requests to the assistant address", () => {
     await db().from("assistant_request_counts").update({ window_started: new Date(Date.now() - 61_000).toISOString() }).gte("requests", limit);
     expect(await countAssistantRequest(second.access_token)).toBe(0);
   }, 60_000);
+
+  it("are counted per Access Key, apart from its Access Log, and unused rows are deleted", async () => {
+    const limit = REQUESTS_PER_MINUTE * CONNECTION_CALL_FACTOR * REQUESTS_PER_CALL;
+    const id = Math.floor(Math.random() * 1e12) + 1e12;
+    const actor = { key: { id } } as unknown as Parameters<typeof countKeyRequest>[0];
+    const stale = `key:${id + 1}`;
+    await db().from("assistant_request_counts").insert({ subject: stale, window_started: new Date(Date.now() - 2 * 86_400_000).toISOString() });
+    expect(await countKeyRequest(actor)).toBe(0);
+    expect((await db().from("assistant_request_counts").select("subject").eq("subject", stale)).data).toEqual([]);
+    expect((await db().from("access_log").select("at").eq("key_id", id)).data).toEqual([]);
+    await db().from("assistant_request_counts").update({ requests: limit }).eq("subject", `key:${id}`);
+    expect(await countKeyRequest(actor)).toBeGreaterThan(0);
+  });
 
   it("count nothing for a token that is not one", async () => {
     expect(await countAssistantRequest("zat_" + "a".repeat(43))).toBe(0);
