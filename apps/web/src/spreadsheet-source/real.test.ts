@@ -8,7 +8,7 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { CORPUS, contextOf, corpusCase, expectReading, file, mapCase, open, reader } from "./corpus";
+import { BIG, CORPUS, contextOf, expectReading, file, mapCase, open, reader, truth } from "./corpus";
 
 /** The folder of the real copies, beside the generated ones: the generator never touches it. */
 const REAL = join(CORPUS, "../real");
@@ -16,6 +16,15 @@ const APPS = ["excel", "google"];
 
 const folders = (path: string) =>
   existsSync(path) ? readdirSync(path, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name) : [];
+
+// The large workbooks have a truth table of their own.
+const cases = [...truth(), ...truth(BIG)];
+const caseOf = (id: string) => {
+  const found = cases.find((c) => c.id === id);
+  if (!found) throw new Error(`No case ${id}`);
+  return found;
+};
+const folderOf = (id: string) => (id.startsWith("big-") ? BIG : CORPUS);
 
 /** One saved version: `<application>/<case id>/v<number>/`. */
 const copies = APPS.flatMap((app) =>
@@ -26,7 +35,7 @@ const copies = APPS.flatMap((app) =>
 
 it("holds, among the real copies, only versions and files of the corpus", () => {
   for (const c of copies) {
-    const version = corpusCase(c.id).versions[c.index];
+    const version = caseOf(c.id).versions[c.index];
     expect(version, c.folder).toBeDefined();
     const names = version.files.map((f) => f.name);
     for (const name of readdirSync(join(REAL, c.folder))) expect(names, c.folder).toContain(name);
@@ -39,8 +48,8 @@ describe.skipIf(!copies.length)(`copies saved by the real applications${why}`, (
   // With no copies there is nothing to list, and a suite without a test is an error: the placeholder is skipped.
   it.each(copies.length ? copies : [{ app: "none", id: "none", index: 0, folder: "none" }])("$folder", async (copy) => {
     const api = await reader();
-    const c = corpusCase(copy.id);
-    const places = await mapCase(api, c);
+    const c = caseOf(copy.id);
+    const places = await mapCase(api, c, folderOf(copy.id));
     const version = c.versions[copy.index];
     const present = readdirSync(join(REAL, copy.folder));
     const workbooks = await Promise.all(

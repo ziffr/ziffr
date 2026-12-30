@@ -4,6 +4,7 @@
  */
 import type { Place, PlaceSettings, SpreadsheetReader } from "@ziffr/core/spreadsheet-source";
 import { beforeAll, describe, expect, it } from "vitest";
+import * as XLSX from "xlsx";
 
 import { open, reader } from "./corpus";
 import { openBook } from "../../../../packages/core/src/spreadsheet-reading-file";
@@ -351,4 +352,48 @@ describe("records of an .xls that are expensive for the parser", () => {
     const opened = openBook({ name: "x.xls", bytes: xlsOf({ "/Workbook": biffStream(records) }) });
     expect(opened).toEqual({ ok: false, refusal: "unpacked_too_large" });
   });
+});
+
+/** Real finance files the first build of the reader got wrong, in small. */
+describe("shapes from real workbooks", () => {
+  let api: Awaited<ReturnType<typeof reader>>;
+  beforeAll(async () => {
+    api = await reader();
+  });
+  const metric = { id: 1, name: "Revenue", otherNames: [] };
+  const sheetOf = (rows: MadeCell[][], merges: string[] = []) => {
+    const sheet = XLSX.utils.aoa_to_sheet(rows);
+    sheet["!merges"] = merges.map((m) => XLSX.utils.decode_range(m));
+    return sheet;
+  };
+  const bytesOf = (tabs: Record<string, XLSX.WorkSheet>) => {
+    const book = XLSX.utils.book_new();
+    for (const [name, sheet] of Object.entries(tabs)) XLSX.utils.book_append_sheet(book, sheet, name);
+    return { name: "x.xlsx", bytes: new Uint8Array(XLSX.write(book, { type: "array", bookType: "xlsx" }) as ArrayBuffer) };
+  };
+
+  it("holds a quarter's figure merged across its months, and reads it for a quarterly Metric", async () => {
+    const book = await open(api, bytesOf({ P: sheetOf([monthHeaders(3), ["Revenue", 90, null, null]], ["B2:D2"]) }));
+    const monthly = api.placeAt(book, metric, { tab: "P", cell: "B2" }, SETTINGS, TODAY);
+    expect(monthly).toEqual({ ok: true, place: expect.anything(), preview: [] });
+    const quarterly = api.placeAt(book, metric, { tab: "P", cell: "B2" }, { ...SETTINGS, periodLength: "quarter" }, TODAY);
+    expect(quarterly.ok && quarterly.preview.map((v) => [v.period, v.value])).toEqual([["2026-01-01", 90]]);
+  });
+
+  it("does not take a line that holds start and end dates for the header of the lines below", async () => {
+    const day = (text: string) => ({ t: "n" as const, v: Date.parse(text) / 86_400_000 + 25_569, z: "yyyy-mm-dd" });
+    const sheet = sheetOf([["", "", "", ...monthHeaders(3).slice(1)], ["Costs", null, null, 7, 8, 9], ["Revenue", null, null, 1, 2, 3]]);
+    sheet.B2 = day("2024-10-01");
+    sheet.C2 = day("2025-10-01");
+    const book = await open(api, bytesOf({ P: sheet }));
+    const result = api.placeAt(book, metric, { tab: "P", cell: "D3" }, SETTINGS, TODAY);
+    expect(result.ok && result.preview.map((v) => v.value)).toEqual([1, 2, 3]);
+  });
+
+  it("counts the cost of array formulas tab by tab", async () => {
+    const formulas = XLSX.utils.aoa_to_sheet(Array.from({ length: 2_000 }, () => [1]));
+    for (let r = 1; r <= 2_000; r++) Object.assign(formulas[`A${r}`]!, { f: "1", F: `A${r}` });
+    const figures = XLSX.utils.aoa_to_sheet(Array.from({ length: 15_000 }, () => Array<number>(10).fill(1)));
+    await open(api, bytesOf({ Formulas: formulas, Figures: figures }));
+  }, 30_000);
 });
