@@ -51,6 +51,8 @@ ZIFFR_GITHUB_FEED_KEY=zk_... ZIFFR_GITHUB_FEED_URL=https://app.ziffr.net ZIFFR_G
 | Commits, lines, contributors, issues, pull requests | nothing more; the history reaches back about a year |
 | Builds (workflow runs, deployments), community health, code by language, public copies found | nothing more; builds reach back as far as GitHub keeps them (90 days normally) |
 | Views, visitors, clones, top sites, top pages | the token from "Add traffic figures" |
+| Pass rate and duration of your main workflow | the variable `ZIFFR_GITHUB_MAIN_WORKFLOW`, see "Main workflow and feedback issues" |
+| Feedback filed as issues | the variable `ZIFFR_GITHUB_FEEDBACK_LABEL`, see the same place |
 | Open dependency alerts | the token from "Add traffic figures" with read access to Dependabot alerts added, and the variable `ZIFFR_SECURITY` set to `1` |
 
 ## What is absent, and why
@@ -104,6 +106,9 @@ Every Metric has a daily period. Downloads, stars, forks and watchers are cumula
 | `github-failed-run-share` | Share of workflow runs that failed | percent, 0 to 100, of the week's runs that failed or timed out out of those that passed or failed; cancelled and skipped runs are left out (week) | none | what GitHub still lists |
 | `github-workflow-median-minutes` | Median minutes of a workflow run | minutes from a run's start to its last update, for runs created that week (week) | none | what GitHub still lists |
 | `github-deployments` | Deployments | deployments created in the week (week) | none | what GitHub still lists |
+| `github-main-workflow-pass-rate` | Pass rate of the main workflow | percent, 0 to 100, of the day's runs that passed, out of those that passed or failed (day; **off unless a workflow is named**) | none | 90 days |
+| `github-main-workflow-median-minutes` | Median minutes of the main workflow | minutes from start to last update of the day's runs that passed or failed (day; **off unless a workflow is named**) | none | 90 days |
+| `github-feedback-issues` | Feedback filed as issues | issues with the named label made that day (day; **off unless a label is named**) | none | about a year |
 | `github-community-health` | Community health score | GitHub's community profile score, 0 to 100, as of now (week) | none | none |
 | `github-code-languages` | Code by language | bytes of code, as of now (week) | per language | none |
 | `github-public-copies` | Public copies found | other public GitHub repositories, not forks, that hold commits of this one, as of now (week) | none | none |
@@ -132,6 +137,15 @@ The Metric slugs are fixed, so a Workspace holds one repository. The Breakdown l
 **Code, issues and pull requests are per week.** GitHub counts its weeks from Sunday; the code figures use the Monday-to-Sunday week that holds six of the seven days. GitHub computes code statistics when asked: when it answers "still computing" (202) the Feed waits a few seconds, tries twice more, and then sends nothing for code that run, never zero. Only the 100 most active committers are in GitHub's statistics. The first-answer and first-review medians need one call per item and cover up to the 150 newest; weeks that reach past that stay empty. Issue and pull request history goes back about a year, at most 1,000 items; a week the Feed cannot see completely stays empty. GitHub keeps no history of what was open, so for a past week the open counts are worked back from today's count and the dates of opening and closing; an issue or pull request that was closed and reopened counts as open all along.
 
 **Builds, health and security.** Workflow runs and deployments are read as far back as GitHub still lists them (workflow runs are kept 90 days unless the repository keeps them longer); a week that starts before the oldest entry GitHub lists stays empty, because it may have expired rather than been quiet, and a repository with none listed sends nothing. The median minutes run from a run's start to its last update, so waiting for an approval or a re-run makes it longer. The community score, the languages and the alerts are GitHub's state now: only today's period gets them and they cannot be filled for earlier weeks. The languages are bytes of code as GitHub counts them, with the language names as Breakdown labels.
+
+**Main workflow and feedback issues.** Two extras, off until you name them in the environment of the step that runs the Feed (add the lines under `env:` in the workflow file):
+
+```yaml
+ZIFFR_GITHUB_MAIN_WORKFLOW: ci.yml   # the file name in .github/workflows
+ZIFFR_GITHUB_FEEDBACK_LABEL: feedback
+```
+
+Create the Metrics you want from the table with the period day and the Feed as Submitter. Days are GitHub's days (UTC) and are sent from the next day on, the last three where empty, and not read again. The pass rate counts all runs of that workflow, pull requests included; cancelled and skipped runs are left out of both figures, and a day with no run that passed or failed stays empty. The workflow takes one call per day filled. Feedback counts issues with the label, open or closed, not pull requests: a day without one is 0. Ziffr's Feedback bridge files problems as issues labelled `feedback`; ideas and questions go to Discussions and are not counted. Only the number is sent, never the words or who wrote them.
 
 **Public copies found.** The Feed takes up to five commits of your default branch (the oldest and four newer ones), asks GitHub's commit search for each and counts the other repositories that hold one, forks left out. Only the number goes to Ziffr; the names are printed to the job's log (`Public copy found: owner/name`). In a public repository that log can be read by others. What it does not find: clones, private copies, copies on other hosts, copies with rewritten history (such as a squashed or fresh first commit), copies GitHub has not indexed, and branches other than the default one. A repository you started from, such as an upstream whose history yours contains, is counted too. A copy is not necessarily misuse. In a private repository the expected number is 0; anything found means its code is public somewhere. When GitHub cannot be read, answers incompletely, matches more than 100 repositories for one commit, or does not yet find a public repository's own commits, nothing is sent, never zero.
 
