@@ -38,7 +38,7 @@ export function storyDefaults(widget: W, data: CanvasData, m: Metric) {
   const name = m.name.toLowerCase();
   const b = storyBreakdown(widget, data, m);
   const when = b.period ? periodLabel(b.period, m.period, data.yearStart) : "";
-  const via = m.sources.filter((s) => s !== "teams" || data.teamsOffered).map((s) => SOURCE_LABEL[s]).join(" and ") || (m.formula ? "derived from other metrics" : "");
+  const via = m.sources.filter((s) => !data.notSetUp?.includes(s)).map((s) => SOURCE_LABEL[s]).join(" and ") || (m.formula ? "derived from other metrics" : "");
   // A Metric with no Source that is not calculated names no way.
   const reported = `Source: ${m.name} in Ziffr${via ? `, reported via ${via}` : ""}`;
   const source = `${reported}${when ? `, ${when}` : ""}`;

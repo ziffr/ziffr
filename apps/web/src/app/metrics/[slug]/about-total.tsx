@@ -12,7 +12,6 @@ import { targetInEffect } from "@ziffr/core/target-in-effect";
 import { getNumberStyle, getToday } from "@/lib/data";
 import { totalPage, totalsCounting } from "@ziffr/core/total-page";
 import type { Actor } from "@ziffr/core/actor";
-import { offeredWays } from "@ziffr/core/teams-api";
 import type { Metric, Point } from "@ziffr/core/types";
 import { periodChoices } from "../period-choices";
 import type { CountingTotal } from "./archive-metric";
@@ -81,7 +80,7 @@ export function targetNote(metric: Metric, period: string | undefined, series: b
 
 /** What stands in place of the chart while there is no value to draw. `problem` is why a formula's inputs cannot be
  * combined; `seen` the Metrics this person sees. */
-export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metric: Metric; /** Whether Teams is offered here. */ teams: boolean; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordOffer | null }) {
+export function NoValues({ metric, notSetUp, problem, seen, aimed, offer }: { metric: Metric; /** Channels that are not set up here, which the sentence leaves out. */ notSetUp: ReadonlySet<string>; problem: string | null; seen: Metric[]; aimed: Record<number, Point[]>; /** Set for someone who submits the Metric. */ offer?: RecordOffer | null }) {
   const box = "rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center text-sm text-muted-foreground";
   // A Derived Metric whose inputs cannot be combined says why, instead of an empty chart (spec 0022).
   if (problem) return <div role="status" className={box}>{problem}</div>;
@@ -89,7 +88,7 @@ export function NoValues({ metric, teams, problem, seen, aimed, offer }: { metri
   if (metric.kind === "rating") return null;
   if (metric.total || metric.reads_total) return <div role="status" className={box}>{noValuesWords(metric)}</div>;
   if (metric.formula) return <div role="status" className={box}>No values yet. {targetProblem(metric, seen, aimed) ?? "It has one for each period in which every Metric it is calculated from has a value."}</div>;
-  const ways = offeredWays(metric.sources, teams).map((s) => SOURCE_LABEL[s]).join(" or ");
+  const ways = metric.sources.filter((s) => !notSetUp.has(s)).map((s) => SOURCE_LABEL[s]).join(" or ");
   const how = <>{ways && <>They arrive by {ways}. </>}<Link href="?tab=settings" className="inline-flex min-h-11 items-center underline sm:min-h-0">See who submits</Link>.</>;
   if (!offer) return <div className={box}>No values yet. {how}</div>;
   return (

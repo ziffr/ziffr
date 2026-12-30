@@ -121,7 +121,7 @@ describe("choosing providers and who approves", () => {
     await show(<ProvidersTask view={{ pack: "Finance", numbers: [{ id: 1, name: "Revenue", workflow: "Month close", opens: true }], me: { id: "me", name: "Mia" }, people: [], practice: false, trial: false, max: 5, mail: true }} save={save} inviteHref="/i" done="/p" />);
     expect(text()).not.toContain("Nobody for now");
     expect(text()).toContain("Asked by the Workflow “Month close”: Revenue.");
-    expect(text()).toContain("The web form, email, Slack and Telegram open for Revenue.");
+    expect(text()).toContain("People can also type values for Revenue.");
     expect(save).not.toHaveBeenCalled();
     await press("Save");
     expect(save).toHaveBeenCalledWith([{ who: "me" }]);

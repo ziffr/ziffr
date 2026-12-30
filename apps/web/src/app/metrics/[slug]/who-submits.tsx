@@ -21,7 +21,7 @@ import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
 import { isPracticeOrShowcase } from "@ziffr/core/practice";
 import { can } from "@ziffr/core/actor";
-import { offeredWays, teamsOffered } from "@ziffr/core/teams-api";
+import { unreachableSources } from "@ziffr/core/what-works-here";
 
 /** A Token as the Metric's page may show it. */
 type Row = { id: number; code: string | null; submitter_id: string; stand_in_id?: string | null; stands_in_for?: string | null; feed: boolean };
@@ -82,6 +82,8 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
     initial: named && { ...named, onlyThisMetric },
   } : undefined;
   const webForm = metric.sources.includes("web_form");
+  // Only the channels that are set up here are named.
+  const notSetUp = changes ? await unreachableSources(actor) : null;
   return (
     <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
       <h2 className="mb-1 flex items-center gap-2 text-base leading-snug font-semibold"><KeyRound aria-hidden className="size-4" /> Who submits</h2>
@@ -116,7 +118,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
         ))}
         {!tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
-      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: offeredWays(metric.sources, await teamsOffered(actor.workspaceId)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
+      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
       {(canEdit || tokens.some((t) => t.feed)) && (
         <div className="mt-5 border-t border-border pt-4">

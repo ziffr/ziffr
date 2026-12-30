@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bundledPacks } from "./included-packs";
 import { installManifest, storedItems } from "./packs";
 import { declarationsFrom, type DeclaredEntry, type DeclaredTemplate } from "./pack-start-declarations";
-import { defaultChoices, startSteps, type StartRoom, type StartStep } from "./pack-start-steps";
+import { defaultChoices, startSelection, startSteps, type StartRoom, type StartStep } from "./pack-start-steps";
 import { planStart } from "./pack-start-plan";
 
 const UNLIMITED: StartRoom = { metrics: null, trial: null, practice: false };
@@ -37,7 +37,9 @@ describe("the steps of every Starter Kit Ziffr ships", () => {
     const lines = steps.flatMap((s) => (s.step === "lines" ? [{ repeat: s.repeat, person: { who: "me" as const } }] : []));
     const plan = planStart(d, UNLIMITED, { ...choices, lines }, { me: { id: "me-id", name: "Olive Owner" }, people: [] });
     expect(plan.problems).toEqual([]);
-    expect(plan.leftOut).toEqual([]);
+    // Only the dashboards beyond the first are left out, each named (spec 0068).
+    expect(plan.leftOut.filter((l) => !l.name.startsWith("the dashboard "))).toEqual([]);
+    expect(plan.leftOut.length + startSelection(d).dashboards.length).toBe(d.dashboards?.length ?? 0);
     expect(plan.metrics).toHaveLength(d.metrics.length);
     expect(plan.invite).toEqual([]);
     expect(plan.contacts).toEqual([]);

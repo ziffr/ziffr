@@ -46,7 +46,7 @@ When the Marketplace connection is on, your server tells the Marketplace that a 
 
 ## Use this Starter Kit
 
-This sets up a Starter Kit one question at a time. Owners and Admins can do it. Nothing is made and nobody is asked before you press the last button. The one exception is a Starter Kit from a file, which is installed on its preview.
+This sets up a Starter Kit one question at a time. Owners and Admins can do it. It makes one dashboard (one for each Repeat); the last screens name the others, which you add with [Choose parts yourself](#set-up-with-positions). Nothing is made and nobody is asked before you press the last button. The one exception is a Starter Kit from a file, which is installed on its preview.
 
 For example, Sara Lindqvist, founder of Northwind, sets up a Starter Kit for her weekly sales meeting. Which questions come up depends on the Starter Kit.
 
@@ -442,7 +442,7 @@ Sentence and Author start empty; [Publish](#publish) waits for both. The license
 ## Preview
 
 1. Open **Preview**: it shows your Starter Kit as an installer sees it, with Sample Data and **Try it**.
-2. Fix what is listed first, such as a missing sentence. Nothing here installs or publishes anything.
+2. Fix what is listed first, such as a missing sentence. Nothing here installs or publishes anything. Flows for n8n that the Starter Kit brings are listed below the preview.
 3. Switch **Desktop** and **Phone** (a 390 pixel frame; a phone shows only the first widgets, and decks and Workflows only listed). A line above the frame names what to look at on a phone. For the desktop size, open the draft on a computer.
 4. Under **Made for**, choose **Desktop**, **Phone** or **Both**, tick **I looked at these sizes**, and choose **Go to step 5: Publish**.
 

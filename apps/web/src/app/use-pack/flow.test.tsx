@@ -264,12 +264,23 @@ describe("a Starter Kit without Positions", () => {
     expect(heading()).toBe("Where do the numbers come from?");
     expect(button(/^From our system/).getAttribute("aria-pressed")).toBe("true");
     expect(text()).toContain("Google Sheets");
+    expect(text()).toContain("You named nobody for them");
+    expect(text()).not.toContain("the people you named");
     await press("Continue");
     await press("Set it up");
     expect(actions.takeStep.mock.calls[0][0]).toMatchObject({ providers: [], source: "system" });
     expect(host.querySelector('[data-testid="n8n"]')?.textContent).toBe("1/1");
     // Somebody provides it, so the done screen says which ways that opens.
-    expect(text()).toContain("the web form, email, Slack and Telegram are open for it too.");
+    expect(text()).toContain("it can be typed in too.");
+    expect(text()).toContain("remove the people from that Metric.");
+  });
+
+  it("does not mention people at the end when nobody was named", async () => {
+    const actions = server(board, [{ done: true, result: result({ dashboards: [], source: "system", unasked: [{ id: 1, slug: "revenue", name: "Revenue" }] }) }]);
+    await show(data(board), actions);
+    for (const step of ["Use this Starter Kit", "Continue", "Continue", "Set it up"]) await press(step);
+    expect(text()).toContain("Revenue: no values until your system sends them.");
+    expect(text()).not.toContain("remove the people");
   });
 });
 

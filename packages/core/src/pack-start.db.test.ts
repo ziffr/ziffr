@@ -107,7 +107,9 @@ describe.each(["an ordinary Workspace", "a trial"])("every Pack Ziffr ships, in 
     expect(result.dashboards).toHaveLength(selected.dashboards.length);
     expect(result.workflows).toHaveLength(selected.workflows.length);
     expect(result.decks).toHaveLength(selected.decks.length);
-    expect(result.leftOut).toEqual([]);
+    // A set-up makes one dashboard: each other one of the file is named, with where to add it, and nothing else is left out.
+    const unmade = (declared.dashboards ?? []).filter((d) => !selected.dashboards.includes(d));
+    expect(result.leftOut).toEqual(unmade.map((d) => ({ name: `the dashboard ${d.name}`, why: "A set-up makes one dashboard. Add this one with Choose parts yourself, on the Starter Kits page." })));
     expect(result.invite).toEqual([]);
     await nothingSent(t.id);
 

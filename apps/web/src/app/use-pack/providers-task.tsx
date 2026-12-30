@@ -24,7 +24,7 @@ function changes(view: PackProviders): string[] {
   const opened = view.numbers.filter((n) => n.opens).map((n) => n.name);
   return [
     ...flows.map((flow) => `Asked by the Workflow “${flow}”: ${namesWords(view.numbers.filter((n) => n.workflow === flow).map((n) => n.name))}.`),
-    ...(opened.length ? [`The web form, email, Slack and Telegram open for ${namesWords(opened)}.`] : []),
+    ...(opened.length ? [`People can also type values for ${namesWords(opened)}.`] : []),
   ];
 }
 

@@ -226,6 +226,16 @@ describe("where the Owner resumes", () => {
     await db().from("memberships").delete().eq("workspace_id", workspaceId).eq("user_id", other);
   });
 
+  it("counts a value a system sent under an Access Key, which needs no value of the Owner's own", async () => {
+    const { workspaceId, owner } = await made();
+    const m = await metric(workspaceId, owner.personId);
+    const { data: key, error } = await db().from("access_keys").insert({ workspace_id: workspaceId, name: "Feed", prefix: randomUUID().slice(0, 6), secret_hash: randomUUID(), scopes: ["values:submit"], expires_on: "2099-01-01", created_by: owner.personId }).select("id").single();
+    if (error) throw error;
+    const sent = await db().from("observations").insert({ workspace_id: workspaceId, metric_id: m, period_start: "2026-01-01", value: 1, submitter_id: owner.personId, source: "api", imported: true, access_key_id: key.id });
+    if (sent.error) throw sent.error;
+    expect((await firstStepsState(owner))!.resume).toBe("sender");
+  });
+
   it("resumes at the value step when someone was chosen and the Owner has sent nothing", async () => {
     const { workspaceId, owner } = await made();
     await metric(workspaceId, owner.personId);

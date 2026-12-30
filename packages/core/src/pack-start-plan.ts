@@ -9,7 +9,7 @@
 import { PLAIN, textPasses } from "@ziffr/pack/file-text";
 import type { PackAskEvery } from "@ziffr/pack/set-up";
 import { DAILY_NOT_APPROVED } from "./pack-join-words";
-import { askFits, needsRole, START_PROVIDERS_MAX, startSelection, startSteps, type StartChoices, type StartDeclarations, type StartMetric, type StartPerson, type StartRoom, type StartSlot, type StartStep, type StartWorkflow } from "./pack-start-steps";
+import { askFits, fills, needsRole, START_PROVIDERS_MAX, startSelection, startSteps, type StartChoices, type StartDeclarations, type StartMetric, type StartPerson, type StartRoom, type StartSlot, type StartStep, type StartWorkflow } from "./pack-start-steps";
 import { periodEnd, periodStart, shiftPeriod, type YearStart } from "./periods";
 import { whyNot, type PersonKind, type Place } from "./pack-setup-who";
 import type { Period, ShareRole } from "./types";
@@ -368,8 +368,11 @@ export function planStart(d: StartDeclarations, room: StartRoom, choices: StartC
   const metrics = plannedMetrics(p);
   plan.metrics = metrics.map(({ entry: _entry, ...m }) => m); // eslint-disable-line @typescript-eslint/no-unused-vars
   plan.dashboards = selection.dashboards.flatMap((t) => linesOf(p, t.per).map((line) => ({ key: t.key, name: withLine(t.name, line), line: line?.name ?? null })));
-  for (const per of new Set((d.dashboards ?? []).map((t) => t.per))) {
-    if (!selection.dashboards.some((t) => t.per === per)) plan.leftOut.push(...(d.dashboards ?? []).filter((t) => t.per === per).map((t) => ({ name: `the dashboard ${t.name}`, why: "Its Slots take Metrics this set-up does not make." })));
+  // Every dashboard the set-up does not make is named, so none is dropped without a word.
+  for (const t of d.dashboards ?? []) {
+    if (selection.dashboards.includes(t)) continue;
+    const why = fills(t.slots, t.per, selection.entries) ? "A set-up makes one dashboard. Add this one with Choose parts yourself, on the Starter Kits page." : "Its Slots take Metrics this set-up does not make.";
+    plan.leftOut.push({ name: `the dashboard ${t.name}`, why });
   }
   plan.decks = selection.decks.map((t) => ({ key: t.key, name: t.name }));
   plan.asked = [...p.people.keys()].flatMap((ref) => {

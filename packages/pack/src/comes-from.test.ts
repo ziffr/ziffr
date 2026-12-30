@@ -85,6 +85,13 @@ describe("the overview of a Pack", () => {
     expect(readOverview(JSON.parse(JSON.stringify(kept)))).toEqual(kept);
   });
 
+  it("says the template for any system in plain words", () => {
+    const o = { ...packOverview(PACK), numbers: [{ key: "n", name: "N", by: "system" as const, system: FEED_TEMPLATE_LABELS.any!, templates: ["any"] }] };
+    expect(comesFromWords(o.numbers[0]!)).toEqual({ from: "Another system sends it", delivered: "Fill it from any system (template included); you connect it." });
+    expect(includedAndNeeded(o).needed).toContain("A connection to a system of yours for N, using a delivered n8n template that you connect");
+    expect(includedAndNeeded(o).included).toContain("An n8n template for any system");
+  });
+
   it("says what is included and what is still needed", () => {
     expect(includedAndNeeded(overview, overview.targets)).toEqual({
       included: [
