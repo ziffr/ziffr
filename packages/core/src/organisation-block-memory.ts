@@ -1,11 +1,12 @@
 // What is kept of an Organisation Block when the blocked person's account is deleted (GLOSSARY: Organisation Block; spec 0114), so
-// it applies again to a later account with the same address. Only a keyed hash of the address is kept. The hash key is its own
+// it applies again to a later account with the same address. Only keyed hashes are kept, of the proven address and of the
+// provider's id of the account. The hash key is its own
 // random key, so changing the Installation's secrets never stops a block from matching; it is stored sealed with ZIFFR_SECRETS_KEY
 // (in clear on an Installation without one) and sealed again when that key changes. Nothing here answers a question about an
 // address: both calls act on a person the database or the sign-in service named.
 import { createHmac, randomBytes } from "node:crypto";
 import { db } from "./db";
-import { provenSignInAddress } from "./proven-email";
+import { provenEmail } from "./proven-email";
 import { openSecretRotating, sealSecret, secretsKey } from "./secrets";
 import { ServerFault } from "./server-fault";
 
@@ -33,9 +34,20 @@ async function addressKey(): Promise<Buffer> {
   return Buffer.from(opened.plain, "hex");
 }
 
-/** The address normalised as sign-in does it, hashed. */
-async function addressHash(address: string): Promise<string> {
-  return createHmac("sha256", await addressKey()).update(address.trim().toLowerCase()).digest("hex");
+/** A way of signing in of an account, as the sign-in service lists it. */
+export type SignInIdentity = { provider: string; id?: string; identity_data?: { sub?: unknown } | null };
+
+/** What a later sign-in can prove again: the proven address, normalised as sign-in does it, and each provider's own id of the
+ * account (the only thing to match for a provider that does not prove the address). The email link's id is the account itself. */
+async function matchHashes(address: string | null, identities: SignInIdentity[]): Promise<string[]> {
+  const values = address ? [address.trim().toLowerCase()] : [];
+  for (const i of identities) {
+    const subject = String(i.identity_data?.sub ?? i.id ?? "");
+    if (i.provider !== "email" && subject) values.push(`identity:${i.provider}:${subject}`);
+  }
+  if (!values.length) return [];
+  const key = await addressKey();
+  return values.map((v) => createHmac("sha256", key).update(v).digest("hex"));
 }
 
 /** For the key job, after ZIFFR_SECRETS_KEY changed: seals the hash key under the current one, so the previous can be dropped. */
@@ -45,28 +57,33 @@ export async function rewrapOrganisationBlockKey(): Promise<void> {
   if (data.length) await addressKey();
 }
 
-/** Before an account is deleted, by any path: stamps each of the person's Organisation Blocks with the hash of their address and
- * their name. Throws when it cannot, so the deletion does not go ahead (the database refuses it too). */
+/** Before an account is deleted, by any path: stamps each of the person's Organisation Blocks with what matches their next
+ * sign-in, and their name, so the Admins keep seeing it even when nothing can be matched. Throws when it cannot, so the deletion
+ * does not go ahead (the database refuses it too). */
 export async function rememberBlocks(personId: string): Promise<void> {
   const { data, error } = await db().from("organisation_blocks").select("organisation_id").eq("person_id", personId).limit(1);
   if (error) throw new ServerFault(FAILED);
   if (!data.length) return;
-  const { data: who, error: unread } = await db().from("profiles").select("email").eq("id", personId).maybeSingle();
+  const { data: who, error: unread } = await db().from("profiles").select("email, auth_user_id").eq("id", personId).maybeSingle();
   if (unread) throw new ServerFault(FAILED);
+  const found = who?.auth_user_id ? await db().auth.admin.getUserById(who.auth_user_id as string) : null;
+  if (found?.error && found.error.status !== 404) throw new ServerFault(FAILED);
+  const account = found?.data.user ?? null;
   // An account whose address another profile already held keeps none on its own; the sign-in service still has it.
-  const address = (who?.email as string | null) ?? (await provenSignInAddress(personId));
-  if (!address) return;
-  const { error: failed } = await db().rpc("remember_organisation_blocks", { p_person: personId, p_address_hash: await addressHash(address) });
+  const address = (who?.email as string | null) ?? (account ? provenEmail(account) : null);
+  const { error: failed } = await db().rpc("remember_organisation_blocks", { p_person: personId, p_hashes: await matchHashes(address, account?.identities ?? []) });
   if (failed) throw new ServerFault(FAILED);
 }
 
-/** For a signed-in person whose address is proven (never one merely claimed): takes over the blocks remembered for it. Throws when
- * it cannot be read, so nothing goes ahead on an unread block. */
-export async function applyRememberedBlocks(personId: string, provenAddress: string): Promise<void> {
+/** For a signed-in account: takes over the blocks remembered for its proven address (never one merely claimed) or for one of its
+ * providers' ids. Throws when it cannot be read, so nothing goes ahead on an unread block. */
+export async function applyRememberedBlocks(personId: string, provenAddress: string | null, identities: SignInIdentity[] = []): Promise<void> {
   // Nothing remembered anywhere, the usual case: one read, and the key is not needed.
-  const { data, error } = await db().from("organisation_blocks").select("organisation_id").not("address_hash", "is", null).limit(1);
+  const { data, error } = await db().from("organisation_blocks").select("organisation_id").not("match_hashes", "is", null).limit(1);
   if (error) throw new ServerFault(FAILED);
   if (!data.length) return;
-  const { error: failed } = await db().rpc("apply_remembered_organisation_blocks", { p_person: personId, p_address_hash: await addressHash(provenAddress) });
+  const hashes = await matchHashes(provenAddress, identities);
+  if (!hashes.length) return;
+  const { error: failed } = await db().rpc("apply_remembered_organisation_blocks", { p_person: personId, p_hashes: hashes });
   if (failed) throw new ServerFault(FAILED);
 }

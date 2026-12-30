@@ -36,14 +36,14 @@ async function blockedThenDeleted() {
 }
 
 const rowsOf = async (organisation: string) =>
-  (await db().from("organisation_blocks").select("person_id, address_hash, former_name").eq("organisation_id", organisation).throwOnError()).data!;
+  (await db().from("organisation_blocks").select("person_id, match_hashes, former_name").eq("organisation_id", organisation).throwOnError()).data!;
 
 describe("a block after the account is deleted", () => {
   it("keeps a hash and the name, never the address, and shows the Admin the entry", async () => {
     const { s, ben, email, me } = await blockedThenDeleted();
     const [row] = await rowsOf(s.organisation);
     expect(row).toMatchObject({ person_id: ben, former_name: "Ben Gone" });
-    expect(row.address_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(row.match_hashes).toEqual([expect.stringMatching(/^[0-9a-f]{64}$/)]);
     expect(JSON.stringify(row)).not.toContain(email);
     const list = await listOrganisationPeople(me);
     expect(list.deletedBlocks).toEqual([expect.objectContaining({ blockId: expect.any(String), name: "Ben Gone" })]);
@@ -84,9 +84,9 @@ describe("a block after the account is deleted", () => {
     expect((await rowsOf(s.organisation))[0].person_id).toBe(ben);
     const living = await s.w.person("member", { email: `living-${randomUUID()}@example.org` });
     await blockInOrganisationOf(s.w.id, living);
-    await db().from("organisation_blocks").update({ address_hash: "x", former_name: "Living" }).eq("person_id", living).throwOnError();
+    await db().from("organisation_blocks").update({ match_hashes: ["x"], former_name: "Living" }).eq("person_id", living).throwOnError();
     const other = await newPerson("Other", null);
-    await db().rpc("apply_remembered_organisation_blocks", { p_person: other, p_address_hash: "x" }).throwOnError();
+    await db().rpc("apply_remembered_organisation_blocks", { p_person: other, p_hashes: ["x"] }).throwOnError();
     expect(await personBlockedIn(other, s.w.id)).toBe(false);
     expect(await personBlockedIn(living, s.w.id)).toBe(true);
     // Stamped but still there: not listed as a deleted account.
@@ -119,6 +119,31 @@ describe("a block after the account is deleted", () => {
     vi.stubEnv("ZIFFR_SECRETS_KEY_PREVIOUS", "");
     const again = await newPerson("Ben Again", null);
     await applyRememberedBlocks(again, email);
+    expect(await personBlockedIn(again, s.w.id)).toBe(true);
+  });
+
+  it.each([
+    ["keeps a Microsoft account's block by the provider's id", [{ provider: "azure", id: "row", identity_data: { sub: `sub-${randomUUID()}` } }]],
+    ["lists a block even when nothing of the account can be matched", []],
+  ])("%s", async (_title, identities) => {
+    const s = await adminSetup();
+    cleanups.push(s.cleanup);
+    const ben = await s.w.person("member", { signIn: true });
+    await db().from("profiles").update({ email: null }).eq("id", ben).throwOnError();
+    await blockInOrganisationOf(s.w.id, ben);
+    await db().from("memberships").delete().eq("user_id", ben).throwOnError();
+    expect((await db().rpc("delete_lone_person", { p_person: ben })).error?.message).toContain("organisation_block_unremembered");
+    const spy = vi.spyOn(db().auth.admin, "getUserById").mockResolvedValue({ data: { user: { app_metadata: { provider: "azure" }, identities } }, error: null } as never);
+    await erasePerson({ personId: ben });
+    spy.mockRestore();
+    const me = { personId: s.owner, organisationId: s.organisation };
+    expect((await listOrganisationPeople(me)).deletedBlocks).toHaveLength(1);
+    if (!identities.length) return;
+    const other = await newPerson("Other", null);
+    await applyRememberedBlocks(other, null, [{ provider: "azure", identity_data: { sub: "someone-else" } }]);
+    expect(await personBlockedIn(other, s.w.id)).toBe(false);
+    const again = await newPerson("Again", null);
+    await applyRememberedBlocks(again, null, identities);
     expect(await personBlockedIn(again, s.w.id)).toBe(true);
   });
 });
