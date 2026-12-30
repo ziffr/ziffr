@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "Google Drive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder.\n2. Add the Google Drive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, save the file again and it is sent on the next run.",
+        "content": "Google Drive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder.\n2. Add the Google Drive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, the run shows as failed and the files are sent again on the next run.",
         "height": 560,
         "width": 520
       },
@@ -160,7 +160,8 @@
         "operation": "removeItemsSeenInPreviousExecutions",
         "dedupeValue": "={{ $json.id + ' ' + $json.modifiedTime }}",
         "options": {
-          "historySize": 10000
+          "historySize": 10000,
+          "scope": "workflow"
         }
       },
       "id": "56e2b081-b6bf-59ab-a550-f91dea7266f9",
@@ -237,7 +238,11 @@
         "googleDriveOAuth2Api": {
           "name": "Google Drive account"
         }
-      }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -339,7 +344,8 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -382,7 +388,38 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "clearDeduplicationHistory",
+        "mode": "cleanDatabase",
+        "options": {
+          "scope": "workflow"
+        }
+      },
+      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a01",
+      "name": "Try these again next time",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The file did not get to Ziffr. It is sent again on the next run. If this stays, download the workflow again in Ziffr."
+      },
+      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a02",
+      "name": "Show that it failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        660
+      ]
     }
   ],
   "connections": {
@@ -482,6 +519,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -508,6 +552,41 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send both to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try these again next time": {
+      "main": [
+        [
+          {
+            "node": "Show that it failed",
             "type": "main",
             "index": 0
           }

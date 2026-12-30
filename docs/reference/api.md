@@ -7160,6 +7160,36 @@ The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Cont
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Hand over spreadsheet files
+
+`POST /spreadsheet-files` · scope `spreadsheet`
+
+For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key an hour.
+
+**Body** (multipart/form-data)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `file` | array of string (at most 2) | yes | One or two spreadsheet files, at most 20 MB each. |
+| `modified` | array of string, at most 40 characters (at most 2) | no | When each file was last changed (ISO 8601), in the same order. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `recorded` | integer | yes | Values recorded. |
+| `held` | integer | yes | Figures held because two files disagree. |
+| `recognised` | boolean | yes | A file held confirmed places. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 413: `invalid_request`, message `too_large`: a file or the whole body is too large.
+- 422: `unprocessable`: a file cannot be read; the message is a code such as `password_protected`.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Errors
 
 Every error answer has this shape:

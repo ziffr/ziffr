@@ -10,6 +10,7 @@ const SEP = " · ";
 export const SHIPPED_FLOW_NAMES: readonly string[] = [
   ...["Airtable", "Any system", "Attio forecast", "BigQuery", "Google Forms", "Google Sheets", "HubSpot", "HubSpot forecast", "Microsoft Excel", "NetSuite", "Notion", "Pipedrive forecast", "Salesforce forecast", "ServiceNow", "Shopify", "Snowflake", "Stripe", "Zendesk", "Zoho CRM forecast", "Zuora"].map((s) => `${s} to Ziffr (values)`),
   ...["Asana", "Google Tasks", "Microsoft To Do", "Planner", "Todoist"].flatMap((s) => [`Ziffr to ${s}`, `${s} to Ziffr`]),
+  ...["OneDrive", "SharePoint", "Google Drive"].map((s) => `${s} spreadsheet to Ziffr`),
   "Fetch a Ziffr Scheduled Export", "Send a number to Ziffr",
 ];
 

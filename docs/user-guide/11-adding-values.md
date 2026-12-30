@@ -194,6 +194,16 @@ The preview says what is new, what changed (with the value it had) and what is u
 
 Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again. The button belongs to the Workspace the number is in: if you have another one open, Ziffr asks you to switch first. The Workspace's name stands next to **Yes, send these**, and if you switch Workspaces in another tab, nothing is sent until you reload.
 
+## Let a spreadsheet come by itself
+
+For a spreadsheet whose numbers you have confirmed once, Ziffr can take each new version from a folder in OneDrive, SharePoint or Google Drive. On the spreadsheet's page:
+
+1. Choose where the folder is and paste its link.
+2. Choose **Download my workflow**. The file is ready for n8n, a separate tool: nothing to type. It holds a key, so keep it to yourself.
+3. In n8n, import it, sign in to Microsoft or Google in the two boxes that ask, try it once and publish it. These sign-ins are done by hand, and your IT may have to approve them once.
+
+n8n then looks every day and hands over the newest file. Ziffr takes your confirmed numbers and does not keep the file. A new download ends the earlier key; **Cancel the key** ends it at once.
+
 ## Paste values from a spreadsheet
 
 Use this for values you already keep in a spreadsheet, for example three months of Revenue.

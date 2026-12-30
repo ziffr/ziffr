@@ -506,6 +506,18 @@ async function keyHolder(key: unknown): Promise<{ actor: Actor; sourceId: number
 
 // ---- The automatic way ----
 
+/** How often one key may hand files over in an hour. A workflow calls once a day. */
+export const SPREADSHEET_UPLOADS_AN_HOUR = 30;
+
+/** Whether an upload with this key may be read at all, asked before its body is: the key is checked as each time it is
+ * used, and the call counted against its hour. `wrong_key` says nothing about why. */
+export async function admitSpreadsheetUpload(key: unknown): Promise<"ok" | "wrong_key" | "limited"> {
+  if (!(await keyHolder(key))) return "wrong_key";
+  const { data, error } = await db().rpc("count_spreadsheet_key_call", { p_prefix: KEY.exec(key as string)![1], p_limit: SPREADSHEET_UPLOADS_AN_HOUR });
+  if (error) throw unreadable();
+  return data === true ? "ok" : "limited";
+}
+
 /** A held list as it is kept: known reasons for Metrics of the Source, without `no_value`, which is not a problem. */
 function heldCodes(held: { metricId: number; period: string | null; reason: string }[], allowed: Set<number>): HeldCode[] {
   const out = new Map<string, HeldCode>();

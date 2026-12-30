@@ -375,8 +375,6 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
 - `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only
 - `spreadsheetReadingContext` (spreadsheet-sources.ts): what the reader compares a dropped file with, at the screen
-- `settingFor` (paste-values.ts): what pasted and spreadsheet values are read against; a step of other operations
-- `claimPasted` (paste-values.ts): counts towards the person's daily limit; a step of other operations
 - `createSpreadsheetSource` (spreadsheet-sources.ts): starts a Spreadsheet Source from a file the person drops at the screen
 - `renameSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
 - `deleteSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
@@ -386,6 +384,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `recordSpreadsheetValues` (spreadsheet-sources.ts): values the person checked on screen; a program sends values through the values endpoint, and a fetched file goes to the Source's own endpoint with its key
 - `createSpreadsheetKey` (spreadsheet-sources.ts): a key shown once to a signed-in person
 - `revokeSpreadsheetKey` (spreadsheet-sources.ts): a signed-in person ends their own key
+- `spreadsheetWorkflow` (spreadsheet-workflow.ts): the download that holds a new key; a signed-in person only
 - `makeSpreadsheetLink` (spreadsheet-links.ts): an address that outlives a key; a signed-in person only
 - `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
 - `listSpreadsheetLinks` (spreadsheet-links.ts): who has a Spreadsheet Link; a signed-in Owner or Admin only

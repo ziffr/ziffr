@@ -3,7 +3,7 @@
   "nodes": [
     {
       "parameters": {
-        "content": "OneDrive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder.\n2. Add the Microsoft OneDrive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, save the file again and it is sent on the next run.",
+        "content": "OneDrive spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder's share token (the download in Ziffr fills both in).\n2. Add the Microsoft OneDrive credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, the run shows as failed and the files are sent again on the next run.",
         "height": 560,
         "width": 520
       },
@@ -77,14 +77,16 @@
     },
     {
       "parameters": {
-        "resource": "folder",
-        "operation": "getChildren",
-        "folderId": "={{ $('Settings').first().json.folderId }}"
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/shares/{{ encodeURIComponent($('Settings').first().json.folderId) }}/driveItem/children?$top=999&$select=id,name,lastModifiedDateTime,file,parentReference",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {}
       },
       "id": "c3414a2d-ddec-5795-bad3-0af95c0e9100",
       "name": "List the folder",
-      "type": "n8n-nodes-base.microsoftOneDrive",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         450,
         300
@@ -94,6 +96,20 @@
           "name": "Microsoft Drive account"
         }
       }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "value",
+        "options": {}
+      },
+      "id": "5a7adbda-506e-5228-ba6f-c3ba583280c9",
+      "name": "One per file",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
     },
     {
       "parameters": {
@@ -133,7 +149,8 @@
         "operation": "removeItemsSeenInPreviousExecutions",
         "dedupeValue": "={{ $json.id + ' ' + $json.lastModifiedDateTime }}",
         "options": {
-          "historySize": 10000
+          "historySize": 10000,
+          "scope": "workflow"
         }
       },
       "id": "a7446ae4-58a6-5c8d-941e-1063230aee3c",
@@ -181,15 +198,23 @@
     },
     {
       "parameters": {
-        "resource": "file",
-        "operation": "download",
-        "fileId": "={{ $json.id }}",
-        "binaryPropertyName": "data"
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/drives/{{ encodeURIComponent($json.parentReference.driveId) }}/items/{{ encodeURIComponent($json.id) }}/content",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
       },
       "id": "cdb69843-2cb8-5a95-9833-f78f16c6e817",
       "name": "Download",
-      "type": "n8n-nodes-base.microsoftOneDrive",
-      "typeVersion": 1,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
       "position": [
         1780,
         300
@@ -198,7 +223,11 @@
         "microsoftOneDriveOAuth2Api": {
           "name": "Microsoft Drive account"
         }
-      }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     },
     {
       "parameters": {
@@ -300,7 +329,8 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
     },
     {
       "parameters": {
@@ -343,7 +373,38 @@
       },
       "retryOnFail": true,
       "maxTries": 3,
-      "waitBetweenTries": 5000
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "clearDeduplicationHistory",
+        "mode": "cleanDatabase",
+        "options": {
+          "scope": "workflow"
+        }
+      },
+      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a01",
+      "name": "Try these again next time",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The file did not get to Ziffr. It is sent again on the next run. If this stays, download the workflow again in Ziffr."
+      },
+      "id": "7c1b2f4e-0d3a-4a58-9a57-1b6f0e1c5a02",
+      "name": "Show that it failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        660
+      ]
     }
   ],
   "connections": {
@@ -384,7 +445,7 @@
       "main": [
         [
           {
-            "node": "Spreadsheets only",
+            "node": "One per file",
             "type": "main",
             "index": 0
           }
@@ -443,6 +504,13 @@
             "type": "main",
             "index": 0
           }
+        ],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
         ]
       ]
     },
@@ -469,6 +537,52 @@
         [
           {
             "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One per file": {
+      "main": [
+        [
+          {
+            "node": "Spreadsheets only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send both to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try these again next time": {
+      "main": [
+        [
+          {
+            "node": "Show that it failed",
             "type": "main",
             "index": 0
           }
