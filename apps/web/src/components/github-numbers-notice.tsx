@@ -37,7 +37,7 @@ export function GithubNumbersNotice({ notice: first }: { notice: GithubNotice })
       const now = await githubNoticeNow().catch(() => undefined);
       if (now === undefined) return;
       setNotice(now);
-      if (now === null) router.refresh();
+      if (now === null) { clearInterval(timer); router.refresh(); }
     }, EVERY[stage]);
     return () => clearInterval(timer);
   }, [stage, since, router]);
