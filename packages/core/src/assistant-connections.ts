@@ -277,7 +277,7 @@ export async function approveConnection(actor: Actor, params: Record<string, unk
 }
 
 /** Whether the consent screen may offer this person a connection without a Workspace (spec 0134, ticket #3605): offered on this
- * Installation, they are a member nowhere, not blocked and not made up, and a new Workspace may be made here at all. */
+ * Installation, they have no Workspace but their practice workspace, not blocked and not made up, and a new Workspace may be made here at all. */
 export async function mayConnectWithoutWorkspace(personId: string): Promise<boolean> {
   if (!AFTER_A_YES_OFFERED || !(await hasNoWorkspace(personId)) || (await personBlocked(personId))) return false;
   try {

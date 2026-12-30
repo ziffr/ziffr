@@ -91,7 +91,7 @@ A Workspace setting, **Assistants act after a yes**, lets an Owner or Admin swit
 - A connection holding `workspaces:create` always gets the tool list for several Workspaces, so the `workspace` argument does not appear halfway through a conversation. The Default Workspace does not change.
 - An older connection with a single key must be upgraded or connected again first.
 
-**Someone with no Workspace yet** may connect an assistant with only `workspaces:create`. The consent screen and the check that a connection has a working key both need a case for this.
+**Someone with no Workspace yet** (their own practice workspace does not count, and stays closed to assistants) may connect an assistant with only `workspaces:create`. The consent screen and the check that a connection has a working key both need a case for this.
 
 **API.** `POST /api/v1/workspaces` for a program's key with `workspaces:create`, with a required idempotency key and the same limits. A program's key is bound to one Workspace and does not reach the new one; the answer says so. The same holds for the MCP Server on the person's own computer.
 

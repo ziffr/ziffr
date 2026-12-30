@@ -51,7 +51,7 @@ On the first two steps, **Welcome to Ziffr** stands above the list. In a trial, 
 
 Before the Workspace exists, your answers are kept in this browser only. Reloading brings them back; another device starts again. What you answer stays in your Workspace and is sent to nobody else.
 
-**Start it with your assistant instead.** Where assistants may act after your yes, you can connect an assistant before you have any Workspace. The screen it opens says so: tick **Create Workspaces**, choose what it may do in the Workspace it makes, and select **Connect**. Until then it can do one thing: read back a Workspace, and make it after your yes. You are its Owner and get an email. This works only while you belong to no Workspace. First Steps lists the waiting assistant, and **Disconnect** there ends it.
+**Start it with your assistant instead.** Where assistants may act after your yes, you can connect an assistant before you have a Workspace of your own (your Nordwind Workspace does not count, and no assistant reaches it). The screen it opens says so: tick **Create Workspaces**, choose what it may do in the Workspace it makes, and select **Connect**. Until then it can do one thing: read back a Workspace, and make it after your yes. You are its Owner and get an email. This works only while you belong to no other Workspace. First Steps lists the waiting assistant, and **Disconnect** there ends it.
 
 First Steps sits inside Ziffr's usual frame: the [sidebar](28-your-settings.md#the-sidebar) on a computer, the bar at the bottom on a phone. Until your Workspace exists you cannot open the entries. **Help** opens the user guide, and your own menu (on a phone, **More**) has **Sign out** and [**Download my data**](28-your-settings.md#download-my-data).
 

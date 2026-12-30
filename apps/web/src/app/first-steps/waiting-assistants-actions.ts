@@ -8,4 +8,5 @@ import { viewerId } from "@/lib/viewer";
 export async function disconnectWaiting(form: FormData): Promise<void> {
   await disconnectFirstConnection(await viewerId(), String(form.get("connection") ?? ""));
   revalidatePath("/first-steps");
+  revalidatePath("/settings/assistants");
 }

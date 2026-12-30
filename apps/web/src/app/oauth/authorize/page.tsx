@@ -50,21 +50,23 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   // Someone with no workspace yet would otherwise be sent on to start one, and this request would be lost on the way.
   // Say so instead: the assistant starts a fresh request once they have one.
   const workspaces = await myWorkspaces(personId);
+  // Their own practice workspace is none for this (spec 0134): it takes no assistants and stays closed to them.
+  const own = workspaces.filter((w) => !w.practice);
+  // Spec 0134: where a new Workspace may be made, the assistant may be connected just to make the first one.
+  if (!own.length && (await mayConnectWithoutWorkspace(personId))) {
+    const target = new URL(request.redirectUri);
+    return (
+      <FirstWorkspaceConsentForm
+        request={JSON.stringify(Object.fromEntries(KEPT.filter((k) => params[k] !== undefined).map((k) => [k, params[k]])))}
+        clientName={request.client.name}
+        returnHost={target.host}
+        onThisComputer={target.protocol === "http:"}
+        endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
+        latest={inDays(365)}
+      />
+    );
+  }
   if (!workspaces.length) {
-    // Spec 0134: where a new Workspace may be made, the assistant may be connected just to make the first one.
-    if (await mayConnectWithoutWorkspace(personId)) {
-      const target = new URL(request.redirectUri);
-      return (
-        <FirstWorkspaceConsentForm
-          request={JSON.stringify(Object.fromEntries(KEPT.filter((k) => params[k] !== undefined).map((k) => [k, params[k]])))}
-          clientName={request.client.name}
-          returnHost={target.host}
-          onThisComputer={target.protocol === "http:"}
-          endsOn={inDays(DEFAULT_CONNECTION_DAYS)}
-          latest={inDays(365)}
-        />
-      );
-    }
     return (
       <Message title="Start a workspace first">
         An assistant connects to one of your workspaces, and you have none here yet. <a href="/first-steps" className="underline">Start a workspace</a>, then press Connect in your assistant again.
@@ -76,7 +78,7 @@ export default async function AuthorizePage({ searchParams }: { searchParams: Pr
   // A Workspace the core would refuse a key for (a Nordwind or Showcase Workspace) is not offered, so "Select all" never ticks it.
   const allowed = await Promise.all(members.map((w) => keysAllowed(w.id)));
   const open = members.filter((_, i) => allowed[i]);
-  if (!members.length && workspaces.some((w) => w.role === "guest")) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
+  if (!members.some((w) => !w.practice) && own.some((w) => w.role === "guest")) return <Message title="Guests cannot connect assistants">You are a Guest in your workspaces. Ask an Owner or Admin to make you a Member, then press Connect in your assistant again.</Message>;
   if (!open.length) {
     return (
       <Message title="Start a workspace first">
