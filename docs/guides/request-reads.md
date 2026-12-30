@@ -16,7 +16,7 @@ One page load must not read the same row again and again. A layout, the app fram
 
 `pnpm precheck` runs `scripts/request-reads.mjs`: an exported async function in `apps/web/src/lib` that calls `currentWorkspaceId()` or `currentActor()` must be wrapped in `cache(` or carry a comment `// uncached: <why>` on its line or the line above (it takes different arguments each call, or it changes data). The allowance in `scripts/request-reads-allow.json` is empty and may only stay so.
 
-`scripts/page-reads.mjs` counts how often Home, the Metric list, a Metric page, the dashboards list and a dashboard ask the database, and fails when one asks more often than its limit. CI runs it on the built app with the demo's data. To run it yourself, start the built app and the check with the same file; `--most` lists what each page asks for most:
+`scripts/page-reads.mjs` counts how often Home, the Metric list, a Metric page, the dashboards list and a dashboard ask the database, and fails when one asks more often than its limit. One read is left out: the server reading all stored Installation Settings again because its copy is a few seconds old, which falls to whichever page load comes first. CI runs it on the built app with the demo's data. To run it yourself, start the built app and the check with the same file; `--most` lists what each page asks for most:
 
 ```sh skip="needs the built app and a database, in two terminals"
 export ZIFFR_PAGE_READS_FILE=/tmp/page-reads.jsonl
