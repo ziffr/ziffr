@@ -160,6 +160,24 @@ describe("resuming a stopped import", () => {
     expect((await db().from("workspaces").select("importing_at").eq("id", s.ws).single()).data?.importing_at).toBeNull();
   });
 
+  it("writes no forecast twice when the stop came after forecasts that followed the checkpoint", async () => {
+    const { person, email } = await importer();
+    const month = (ahead: number) => new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + ahead, 1)).toISOString().slice(0, 10);
+    // Forecasts after the 600th value: behind the first checkpoint (500 values, the only one at this interval) and before the stop.
+    const withForecasts = (): WorkspaceExportRecord[] => {
+      const rs = records(email);
+      const at = rs.findIndex((r) => r.kind === "value") + 600;
+      return [...rs.slice(0, at), ...[2, 3].map((n): WorkspaceExportRecord => ({ kind: "value", metric: "m1", period: month(n), value: n, forecast: true })), ...rs.slice(at)];
+    };
+    const s = await stopped(person, withForecasts(), 3, 1e9);
+    const count = async () => (await db().from("forecasts").select("id", { count: "exact", head: true }).eq("workspace_id", s.ws)).count;
+    expect(await count()).toBe(2);
+    const resumed = await resumeWorkspaceImport(asOwner(person, s.ws), s.id, await fileOf(withForecasts()), { checkpointEveryMs: 1e9 });
+    await resumed.done;
+    expect(await importStatus(person, s.id)).toMatchObject({ status: "done", problem: null });
+    expect(await count()).toBe(2);
+  });
+
   it("refuses a different file, and the same one still works afterwards", async () => {
     const { person, email } = await importer();
     const s = await stopped(person, records(email), 2, 0);
