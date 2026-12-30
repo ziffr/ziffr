@@ -12,6 +12,8 @@ permissions:
   contents: read
   # For the CI figures, the checkouts of our own runs among them.
   actions: read
+  # For counting the issues the Feedback bridge filed.
+  issues: read
 jobs:
   downloads:
     runs-on: ubuntu-latest
@@ -34,6 +36,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # Optional: a read-only token of the owner's, for views and clones only (docs/guides/github-feed.md).
           ZIFFR_GITHUB_TRAFFIC_TOKEN: ${{ secrets.ZIFFR_TRAFFIC_TOKEN }}
+          # Spec 0084 Part A: pass rate and duration of CI, and the Feedback filed as issues, per day.
+          ZIFFR_GITHUB_MAIN_WORKFLOW: ci.yml
+          ZIFFR_GITHUB_FEEDBACK_LABEL: feedback
         run: |
           if [ -z "$ZIFFR_GITHUB_FEED_KEY" ]; then
             echo "The secret ZIFFR_DOGFOOD_FEED_KEY is not set, so nothing is sent. See docs/guides/github-feed.md."

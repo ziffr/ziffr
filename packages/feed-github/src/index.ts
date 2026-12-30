@@ -47,6 +47,11 @@ export const METRICS = {
   failedRunShare: { slug: "github-failed-run-share", name: "Share of workflow runs that failed" },
   runMinutes: { slug: "github-workflow-median-minutes", name: "Median minutes of a workflow run" },
   deployments: { slug: "github-deployments", name: "Deployments" },
+  // The main workflow (day; off unless one is named).
+  mainPassRate: { slug: "github-main-workflow-pass-rate", name: "Pass rate of the main workflow" },
+  mainMinutes: { slug: "github-main-workflow-median-minutes", name: "Median minutes of the main workflow" },
+  // Feedback filed as issues (day; off unless a label is named).
+  feedbackIssues: { slug: "github-feedback-issues", name: "Feedback filed as issues" },
   // Health (week): as of now, no history.
   communityHealth: { slug: "github-community-health", name: "Community health score" },
   codeLanguages: { slug: "github-code-languages", name: "Code by language" },
@@ -73,9 +78,18 @@ export type GithubSettings = {
   /** Whether to send the open dependency alerts (ZIFFR_GITHUB_SECURITY=1). Off by default: a shared dashboard would show
    * them. Read with the same own token as traffic, which then also needs read access to Dependabot alerts. */
   securityAlerts: boolean;
+  /** The file name of the repository's main workflow, such as `ci.yml` (ZIFFR_GITHUB_MAIN_WORKFLOW): its pass rate and
+   * duration are sent per day. Absent: neither is sent. */
+  mainWorkflow?: string;
+  /** The label of the issues that are filed Feedback (ZIFFR_GITHUB_FEEDBACK_LABEL, `feedback` for Ziffr's bridge): they
+   * are counted per day. Absent: nothing is sent. */
+  feedbackLabel?: string;
 };
 
 const REPO_SHAPE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\/[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}$/;
+
+const WORKFLOW_SHAPE = /^[A-Za-z0-9_-][A-Za-z0-9_.-]{0,99}\.ya?ml$/;
+const LABEL_SHAPE = /^[A-Za-z0-9][A-Za-z0-9 _.:-]{0,49}$/;
 
 /** The settings from an environment, or null while the Feed Key is missing: then the Feed is off and does nothing. */
 export function settingsFrom(vars: Record<string, string | undefined>): GithubSettings | null {
@@ -87,7 +101,11 @@ export function settingsFrom(vars: Record<string, string | undefined>): GithubSe
   const repo = given("GITHUB_REPOSITORY") || given("ZIFFR_GITHUB_REPO");
   if (!repo) throw new Error("No repository: run this in a GitHub Action (GITHUB_REPOSITORY is set there) or set ZIFFR_GITHUB_REPO to owner/name.");
   if (!REPO_SHAPE.test(repo)) throw new Error("The repository must look like owner/name.");
-  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN"), trafficToken: given("ZIFFR_GITHUB_TRAFFIC_TOKEN"), securityAlerts: ["1", "true"].includes(given("ZIFFR_GITHUB_SECURITY").toLowerCase()) };
+  const mainWorkflow = given("ZIFFR_GITHUB_MAIN_WORKFLOW");
+  if (mainWorkflow && !WORKFLOW_SHAPE.test(mainWorkflow)) throw new Error("ZIFFR_GITHUB_MAIN_WORKFLOW must be a workflow file name, such as ci.yml.");
+  const feedbackLabel = given("ZIFFR_GITHUB_FEEDBACK_LABEL");
+  if (feedbackLabel && !LABEL_SHAPE.test(feedbackLabel)) throw new Error("ZIFFR_GITHUB_FEEDBACK_LABEL must be one label of up to 50 letters, numbers, spaces or _.:-");
+  return { repo, feedUrl, feedKey, githubToken: given("GITHUB_TOKEN"), trafficToken: given("ZIFFR_GITHUB_TRAFFIC_TOKEN"), securityAlerts: ["1", "true"].includes(given("ZIFFR_GITHUB_SECURITY").toLowerCase()), ...(mainWorkflow && { mainWorkflow }), ...(feedbackLabel && { feedbackLabel }) };
 }
 
 /** One release file's download count. */

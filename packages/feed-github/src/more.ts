@@ -127,6 +127,10 @@ export type Extras = {
   checkouts?: (day: string) => Promise<number | null>;
   /** How many other public repositories hold commits of this one, as of now. */
   publicCopies?: () => Promise<number | null>;
+  /** The main workflow's finished runs started on one day (YYYY-MM-DD); only given when a workflow is named. */
+  mainRuns?: (day: string) => Promise<Run[] | null>;
+  /** When each issue with the Feedback label was made; only given when a label is named. */
+  feedback?: () => Promise<{ times: number[]; coveredFrom: number } | null>;
   /** The clock, for tests. */
   now?: () => number;
 };
@@ -137,6 +141,9 @@ const CHECKOUT_DAYS = 3;
 const MAX_CHECKOUT_CALLS = 2000;
 /** The same with only the job's token (1,000 an hour), which leaves room for the other figures. */
 const MAX_JOB_TOKEN_CHECKOUT_CALLS = 500;
+
+/** How long GitHub keeps workflow runs unless the repository says otherwise: older days are not asked for. */
+const RUN_DAYS = 90;
 
 /** The Metrics for traffic, code, issues and pull requests, from loaders that read GitHub at most once each. */
 export function extraMetrics(extras: Extras): Record<string, MetricSource> {
@@ -281,6 +288,38 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
       return listedWeek(l, s) ? l.items.filter((t) => inRange(t, s, startOf(periodEnd))).length : null;
     },
   };
+  // The main workflow, by GitHub's (UTC) days: only finished days, since a recorded day is not asked for again.
+  const byDay = new Map<string, Promise<Run[] | null>>();
+  const mainFigure = (pick: (rs: Run[]) => number | null): MetricSource => ({
+    settle: 1,
+    lookBack: 3,
+    fetch: async ({ period }) => {
+      if (period >= utcDay(0) || startOf(period) < now() - RUN_DAYS * DAY_MS) return null;
+      let p = byDay.get(period);
+      if (!p) byDay.set(period, (p = extras.mainRuns!(period).catch(() => null)));
+      const rs = await p;
+      return rs && pick(rs);
+    },
+  });
+  // A run that was cancelled or skipped did not do the work, so its duration would mislead.
+  const decidedMinutes = (rs: Run[]) => median(rs.flatMap((r) => (r.minutes === null || (r.conclusion !== "success" && !FAILED.includes(r.conclusion ?? "")) ? [] : [r.minutes])));
+  const passRate = (rs: Run[]) => {
+    const failed = failedShare(rs);
+    return failed === null ? null : Math.round((100 - failed) * 10) / 10;
+  };
+  const feedback = lazy(extras.feedback);
+  const filed: MetricSource = {
+    settle: 1,
+    lookBack: 3,
+    fetch: async ({ period }) => {
+      const s = startOf(period);
+      if (period >= utcDay(0) || s < floor()) return null;
+      const f = await feedback();
+      // A day without an issue had none filed; a day the list does not reach is unknown.
+      return f && s >= f.coveredFrom ? f.times.filter((t) => inRange(t, s, s + DAY_MS)).length : null;
+    },
+  };
+
   // Health, languages and alerts are GitHub's state now and have no history: only today's period gets them.
   const nowOnly = (get: () => Promise<number | null>): MetricSource => ({ fetch: async ({ current }) => (current ? get().catch(() => null) : null) });
   const languages: MetricSource = {
@@ -295,6 +334,8 @@ export function extraMetrics(extras: Extras): Record<string, MetricSource> {
     [METRICS.failedRunShare.slug]: runFigure(failedShare),
     [METRICS.runMinutes.slug]: runFigure((rs) => median(rs.flatMap((r) => (r.minutes === null ? [] : [r.minutes])))),
     [METRICS.deployments.slug]: deployed,
+    ...(extras.mainRuns ? { [METRICS.mainPassRate.slug]: mainFigure(passRate), [METRICS.mainMinutes.slug]: mainFigure(decidedMinutes) } : {}),
+    ...(extras.feedback ? { [METRICS.feedbackIssues.slug]: filed } : {}),
     [METRICS.communityHealth.slug]: nowOnly(async () => (extras.health ? extras.health() : null)),
     [METRICS.codeLanguages.slug]: languages,
     // Absent unless the developer switched alerts on: then there is no loader and nothing is sent.
@@ -464,7 +505,7 @@ export function parseLanguages(body: unknown): BreakdownRow[] | null {
 /** Reads traffic, code, issues and pull requests from GitHub. Each loader says in one line why it gave nothing, through
  * `log`, and returns null; the Feed's other figures are not affected. The checkouts have a caller of their own
  * (`checkoutCaller`), so its rate-limit stop does not stop the others. */
-export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken" | "securityAlerts">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number; checkoutCaller?: GithubCaller } = {}): Extras {
+export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings, "repo" | "trafficToken" | "securityAlerts" | "mainWorkflow" | "feedbackLabel">, options: { log?: (line: string) => void; wait?: (ms: number) => Promise<void>; now?: () => number; checkoutCaller?: GithubCaller } = {}): Extras {
   const log = options.log ?? (() => {});
   const wait = options.wait ?? ((ms) => new Promise<void>((r) => setTimeout(r, ms)));
   const now = options.now ?? Date.now;
@@ -723,6 +764,50 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
+  async function mainRuns(on: string): Promise<Run[] | null> {
+    try {
+      const out: Run[] = [];
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const { body } = await caller.get(`/actions/workflows/${encodeURIComponent(settings.mainWorkflow!)}/runs?status=completed&created=${on}&per_page=100&page=${page}`);
+        const parsed = parseRuns(body);
+        if (!parsed) throw new Error("GitHub's answer is not as expected.");
+        out.push(...parsed);
+        if (parsed.length < 100) return out;
+      }
+      throw new Error("GitHub lists only the first 1,000.");
+    } catch (e) {
+      log(`Main workflow ${on}: ${(e as { status?: number }).status === 404 ? `GitHub knows no workflow ${settings.mainWorkflow} in this repository.` : why(e)} Nothing is sent for that day.`);
+      return null;
+    }
+  }
+
+  // Only the creation times are kept: the words and the authors of the issues never leave this function.
+  async function feedback(): Promise<{ times: number[]; coveredFrom: number } | null> {
+    const since = now() - HISTORY_DAYS * DAY_MS;
+    const times: number[] = [];
+    try {
+      for (let page = 1; page <= MAX_PAGES; page++) {
+        const { body } = await caller.get(`/issues?state=all&labels=${encodeURIComponent(settings.feedbackLabel!)}&sort=created&direction=desc&per_page=100&page=${page}`);
+        if (!Array.isArray(body) || body.length > 100) throw new Error("GitHub's answer is not as expected.");
+        let last = Infinity;
+        for (const row of body) {
+          const r = rec(row);
+          const t = time(r.created_at);
+          if (t === null) throw new Error("GitHub's answer is not as expected.");
+          last = t;
+          if (r.pull_request === undefined) times.push(t);
+        }
+        if (body.length < 100 || last < since) return { times, coveredFrom: -Infinity };
+        // More than the pages read: the list is complete only back to its last entry.
+        if (page === MAX_PAGES) return { times, coveredFrom: last + 1 };
+      }
+      return null;
+    } catch (e) {
+      log(`GitHub feedback issues: ${why(e)} Nothing is sent for them.`);
+      return null;
+    }
+  }
+
   // Dependabot alerts: the built-in token cannot read them (it has no Dependabot permission). Only asked when switched on.
   async function alerts(): Promise<number | null> {
     if (!settings.trafficToken) {
@@ -746,5 +831,5 @@ export function githubExtras(caller: GithubCaller, settings: Pick<GithubSettings
     }
   }
 
-  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, publicCopies, alerts: settings.securityAlerts ? alerts : undefined, now };
+  return { traffic, code, issues: () => activity("issue"), pulls: () => activity("pr"), openNow, runs, deployments, checkouts, health, languages, publicCopies, alerts: settings.securityAlerts ? alerts : undefined, mainRuns: settings.mainWorkflow ? mainRuns : undefined, feedback: settings.feedbackLabel ? feedback : undefined, now };
 }

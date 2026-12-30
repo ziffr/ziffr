@@ -18,7 +18,9 @@ Settings: ZIFFR_GITHUB_FEED_KEY (without it nothing runs), ZIFFR_GITHUB_FEED_URL
 GITHUB_REPOSITORY (set by GitHub Actions; the repository the Action runs in) or ZIFFR_GITHUB_REPO (owner/name)
 GITHUB_TOKEN (optional, lifts GitHub's rate limit) and ZIFFR_GITHUB_TRAFFIC_TOKEN (optional: your own read-only token;
 without it the traffic figures send nothing and everything else still arrives), and ZIFFR_GITHUB_SECURITY=1 (optional:
-also send the open dependency alerts; needs that token to read Dependabot alerts too).`;
+also send the open dependency alerts; needs that token to read Dependabot alerts too).
+ZIFFR_GITHUB_MAIN_WORKFLOW (optional, a file name such as ci.yml: its pass rate and median minutes per day) and
+ZIFFR_GITHUB_FEEDBACK_LABEL (optional: issues with this label, counted per day).`;
 
 async function main() {
   const [command, ...rest] = process.argv.slice(2);
