@@ -35,10 +35,10 @@ const HARMLESS = /^(?:accept|accept-encoding|accept-language|content-type|limit|
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => !!x && typeof x === "object" && !Array.isArray(x);
 
-/** The file name an uploaded export is kept under. n8n names the file after the flow, so a download's Metric and
- * Workspace would travel in it: such a file is renamed after the cleaned flow, with a short mark of the flow's id so that
- * two downloads of one template stay apart and the same one sent again replaces itself. Any other name stays. */
-export function keptFileName(file: string, raw: string, cleaned: string, workspace: string): string {
+/** The file name an uploaded export is kept under: always after the cleaned flow, never the sent file's own name, which
+ * n8n takes from the flow and so may name a Metric or Workspace. The short mark of the flow's id (else of the cleaned
+ * text) keeps two downloads of one template apart and lets the same one sent again replace itself. */
+export function keptFileName(raw: string, cleaned: string): string {
   const read = (text: string): { name?: unknown; id?: unknown } => {
     try {
       return (JSON.parse(text) as { name?: unknown; id?: unknown } | null) ?? {};
@@ -46,13 +46,9 @@ export function keptFileName(file: string, raw: string, cleaned: string, workspa
       return {};
     }
   };
-  const words = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const was = read(raw);
-  const own = words(workspace);
-  const carries = String(was.name).includes(" · ") || file.includes("·") || (own !== "" && ` ${words(file)} `.includes(` ${own} `));
-  if (!carries) return file;
-  const base = words(String(read(cleaned).name ?? "").split(" · ")[0]).replaceAll(" ", "-").slice(0, 80) || "automation";
-  return `${base}-${createHash("sha256").update(String(was.id ?? file)).digest("hex").slice(0, 6)}.json`;
+  // Short enough for the kit check's file name, with the mark behind it.
+  const base = String(read(cleaned).name ?? "").split(" · ")[0].toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+/, "").slice(0, 70).replace(/-+$/, "") || "automation";
+  return `${base}-${createHash("sha256").update(String(read(raw).id ?? cleaned)).digest("hex").slice(0, 6)}.json`;
 }
 
 /** One raw export, cleaned: the text and what was removed. A text that is not a flow comes back as it is, for the

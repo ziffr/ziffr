@@ -218,6 +218,9 @@ function withoutOwnZiffr(flow: Workflow, ziffrUrls: (string | undefined)[], toFi
   return { ...(clean({ ...flow, nodes: [] }) as Workflow), nodes };
 }
 
+/** What the person is asked about a name that still has Ziffr's separator. */
+export const nameQuestion = (name: string, before: string) => `The name of the workflow, “${name}”, may hold the name of a Metric or Workspace. Change it in the file if it does, before ${before}.`;
+
 /** An exported automation as a flow of a Starter Kit, for other people's stacks: no credential, not even its name, no
  * Settings text, nothing picked in the builder's accounts, no web address of its own. It does not replace the kit check,
  * which also refuses what this cannot recognise, nor reading the file: other written text stays. */
@@ -242,7 +245,7 @@ export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = 
   const flow = withoutOwnZiffr({ name: withoutFlowSuffix(exported.name, { nodes: exported.nodes }), nodes, connections: exported.connections, settings }, ziffrUrls, toFill);
   // A name that is not one of Ziffr's and still has its separator may hold a Metric or Workspace name (the note that
   // tells a connected flow apart can be deleted), so the builder is asked about it.
-  const confirm = flow.name.includes(" · ") ? [`The name of the workflow, “${flow.name}”, may hold the name of a Metric or Workspace. Change it in the file if it does, before you publish.`] : [];
+  const confirm = flow.name.includes(" · ") ? [nameQuestion(flow.name, "you publish")] : [];
   return { flow, toFill, logins, confirm };
 }
 

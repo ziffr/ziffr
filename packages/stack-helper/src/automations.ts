@@ -5,7 +5,7 @@ import { basename, join } from "node:path";
 // Read by path, not as a dependency: the build compiles these two pure files of the pack package into this one's.
 import { flowReport, flowReportLines } from "../../pack/src/flow-report.js";
 import { z } from "zod";
-import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, kitFlow, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
+import { apiBody, differences, EXPORT_MARK, exportAutomation, changesBesideKept, fingerprint, hash, kitFlow, nameQuestion, plan, putBackChanges, type ExportFile, type Plan, type Workflow } from "./automation.js";
 import { find, question, stack, unanswered, type Answer, type Context, type Question } from "./context.js";
 import { inFolder, readJson, savedVersions, saveVersion, writeJson } from "./files.js";
 import { AUTOMATION_KEY, readLinks, writeLinks, type Links } from "./links.js";
@@ -33,6 +33,9 @@ const fileName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-"
 const fileFor = (name: string, key: string, original = name) =>
   `${fileName(name.split(" · ")[0]!)}${original.includes(" · ") ? `-${fileName(key).slice(0, 8)}` : ""}.json`;
 
+// An export keeps the name it has on its stack, so the person is told before it goes anywhere else, as for a kit's flow.
+const nameNote = (name: string) => (name.includes(" · ") ? ` ${nameQuestion(name, "you apply it elsewhere or publish it")}` : "");
+
 /** Exports a development automation to a file in the work folder. */
 export async function exportToFile(ctx: Context, from: string, automation: string, file?: string): Promise<Answer> {
   const api = stack(ctx, from);
@@ -43,7 +46,7 @@ export async function exportToFile(ctx: Context, from: string, automation: strin
   const path = inFolder(ctx.settings.folder, file ?? `automations/${fileFor(live.name, key)}`);
   if (existsSync(path) && (readJson(path) as Partial<ExportFile>)?.[EXPORT_MARK] !== 1) throw new Error(`${path} exists and is not an export of the helper. Name another file.`);
   writeJson(path, exported);
-  return { done: true, message: `Exported to ${path}. It holds no credential ids; typed secrets the helper recognised were taken out.`, file: path, developmentSettings: exported.developmentSettings, removedSecrets: exported.removedSecrets };
+  return { done: true, message: `Exported to ${path}. It holds no credential ids; typed secrets the helper recognised were taken out.${nameNote(live.name)}`, file: path, developmentSettings: exported.developmentSettings, removedSecrets: exported.removedSecrets };
 }
 
 /** Writes an export as a flow of a Starter Kit, into `<kitFolder>/flows/` named after the flow as it is
@@ -153,7 +156,8 @@ function overwriteQuestions(to: string, live: LiveWorkflow, p: Plan, written: st
 /** Creates the automation on the target, switched off, or overwrites the one made before (export or template file). */
 export async function applyAutomation(ctx: Context, to: string, file: string): Promise<Answer> {
   const { incoming } = readAutomation(ctx, file);
-  return { ...(await applyRead(ctx, to, file)), report: flowReportLines(flowReport(incoming, basename(file))) };
+  const answer = await applyRead(ctx, to, file);
+  return { ...answer, message: `${answer.message ?? ""}${nameNote(incoming.name)}`, report: flowReportLines(flowReport(incoming, basename(file))) };
 }
 
 /** The writing itself; `applyAutomation` adds the fixed-rule report of the file to its answer. */

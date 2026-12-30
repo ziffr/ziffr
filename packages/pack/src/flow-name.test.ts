@@ -40,3 +40,13 @@ describe("cutting off what Ziffr added, before publishing", () => {
     expect(withoutFlowSuffix("Weekly sales · Revenue · Acme", { workspace: "Acme" })).toBe("Weekly sales");
   });
 });
+
+describe("withoutFlowSuffix on a shortened or odd flow", () => {
+  it("cuts a Workspace name that was shortened to fit", () => {
+    expect(withoutFlowSuffix("Mine · A very long Workspa…", { workspace: "A very long Workspace name" })).toBe("Mine");
+    expect(withoutFlowSuffix("Mine · Other…", { workspace: "A very long Workspace name" })).toBe("Mine · Other…");
+  });
+  it("does not throw on a note that is no text", () => {
+    expect(withoutFlowSuffix("Mine · x", { nodes: [{ parameters: { content: { toString: 1 } } }] })).toBe("Mine · x");
+  });
+});

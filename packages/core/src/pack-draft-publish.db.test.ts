@@ -145,9 +145,9 @@ describe("publishing a Pack Draft", () => {
     expect((await packDraftFlows(actor, id)).confirmed).toBe(true);
     // A draft an earlier release kept and confirmed: cleaned again before it is listed, and to be confirmed again.
     const old = JSON.stringify(raw);
-    const oldMark = createHash("sha256").update(JSON.stringify([["weekly.json", old]])).digest("hex");
+    const oldMark = createHash("sha256").update(JSON.stringify([[added.file, old]])).digest("hex");
     const { publishing: now } = await readPublishing(actor, id);
-    await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, flows: [{ file: "weekly.json", text: old }], flowsConfirmed: oldMark } }));
+    await keepPublishing(actor, id, (was) => ({ ...was, publishing: { ...was.publishing, flows: [{ file: added.file, text: old }], flowsConfirmed: oldMark } }));
     const again = await packDraftFlows(actor, id);
     expect(again.confirmed).toBe(false);
     expect(again.values.map((v) => v.value)).not.toContain("mine");
@@ -156,7 +156,7 @@ describe("publishing a Pack Draft", () => {
 
     const prepared = await preparePackHandOver(actor, id);
     const file = JSON.parse(prepared.file);
-    expect(file).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: "weekly.json", sha256: flowRef(prepared.flows[0]).sha256 }] });
+    expect(file).toMatchObject({ format: "ziffr.pack/9", ziffr: ">=0.59", flows: [{ file: added.file, sha256: flowRef(prepared.flows[0]).sha256 }] });
     expect(prepared.flows[0].text).not.toMatch(/"17"|credentials|instanceId|pinData/);
     const fields = handOverFields(prepared.file, SITE, prepared.nonce, prepared.flows);
     if (!fields.ok) throw new Error(fields.problems[0].message);
@@ -164,7 +164,7 @@ describe("publishing a Pack Draft", () => {
 
     // They stay with the draft for the next version, until removed.
     expect((await preparePackHandOver(actor, id)).flows).toHaveLength(1);
-    await removePackDraftFlow(actor, id, "weekly.json");
+    await removePackDraftFlow(actor, id, added.file);
     expect((await preparePackHandOver(actor, id)).flows).toEqual([]);
   });
 

@@ -263,10 +263,10 @@ describe("the name and tags Ziffr gave a download", () => {
   it("renames a file n8n named after the flow, so the file name carries neither either", () => {
     const raw = JSON.stringify({ name: "Weekly sales · Secret margin · Acme", id: "w1", nodes: [], connections: {} });
     const cleaned = cleanFlow(raw, { workspace: "Acme" }).text;
-    const kept = keptFileName("Weekly_sales___Secret_margin___Acme.json", raw, cleaned, "Acme");
-    expect(kept).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
-    expect(keptFileName("acme-export.json", cleaned, cleaned, "Acme")).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
-    expect(keptFileName("weekly.json", cleaned, cleaned, "Acme")).toBe("weekly.json");
+    expect(keptFileName(raw, cleaned)).toMatch(/^weekly-sales-[0-9a-f]{6}\.json$/);
+    const long = JSON.stringify({ name: "x".repeat(128) });
+    expect(keptFileName(long, long).length).toBeLessThanOrEqual(85);
+    expect(keptFileName("{}", "{}")).toMatch(/^automation-[0-9a-f]{6}\.json$/);
   });
 
   // The note Connect n8n adds can be deleted, so nothing here has one.

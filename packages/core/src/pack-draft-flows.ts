@@ -61,7 +61,8 @@ async function keep(actor: Actor, id: string, change: (flows: Flow[]) => Flow[],
 export async function addPackDraftFlows(actor: Actor, id: string, input: unknown): Promise<{ file: string; removed: string[] }[]> {
   let sent: (readonly [string, string])[];
   try {
-    sent = flowEntries(input) ?? [];
+    // Longer names than a kit takes are let in: every file is renamed below.
+    sent = flowEntries(input, 400) ?? [];
   } catch (e) {
     throw new Refused(e instanceof Error ? e.message : "The flows cannot be read.");
   }
@@ -69,8 +70,7 @@ export async function addPackDraftFlows(actor: Actor, id: string, input: unknown
   const workspace = await workspaceName(actor);
   const cleaned = sent.map(([file, text]) => {
     const out = cleanFlow(text, { workspace });
-    const kept = keptFileName(file, text, out.text, workspace);
-    return { file: kept, text: out.text, removed: kept === file ? out.removed : [...out.removed, "The name of the file, which n8n takes from the name of the flow"] };
+    return { file: keptFileName(text, out.text), text: out.text, removed: out.removed };
   });
   const names = new Set(cleaned.map((f) => f.file));
   await keep(actor, id, (flows) => [...flows.filter((f) => !names.has(f.file)), ...cleaned.map(({ file, text }) => ({ file, text }))]);

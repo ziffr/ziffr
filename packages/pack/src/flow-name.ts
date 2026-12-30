@@ -58,7 +58,13 @@ export function withoutFlowSuffix(name: string, { nodes = [], workspace }: { nod
   const at = name.indexOf(SEP);
   if (at < 0) return name;
   const base = name.slice(0, at);
-  const own = !!workspace && !!part(workspace) && name.endsWith(SEP + part(workspace));
-  const connected = nodes.some((n) => String((n as { parameters?: { content?: unknown } } | null)?.parameters?.content).startsWith(CONNECTED_NOTE));
+  // The last part is the publisher's Workspace, whole or as `shortened` cut it for n8n's limit.
+  const last = name.slice(name.lastIndexOf(SEP) + SEP.length);
+  const mine = workspace ? part(workspace) : "";
+  const own = !!mine && (last === mine || (last.length > 1 && last.endsWith("…") && mine.startsWith(last.slice(0, -1))));
+  const connected = nodes.some((n) => {
+    const content = (n as { parameters?: { content?: unknown } } | null)?.parameters?.content;
+    return typeof content === "string" && content.startsWith(CONNECTED_NOTE);
+  });
   return connected || own || SHIPPED_FLOW_NAMES.includes(base) ? base : name;
 }
