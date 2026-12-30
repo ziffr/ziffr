@@ -48,9 +48,40 @@ export async function checkWords(ws: string): Promise<CheckWords> {
 
 /** A stored phone number: digits and the signs numbers are written with, nothing else. */
 const isPhone = (w: string) => /^\+?[\d\s.\-/()]+$/.test(w) && w.replace(/\D/g, "").length >= 6;
-// What may stand between two digits of a number as people write it, the "(0)" of an international number included.
-const BETWEEN = "(?:\\(0\\)|[\\s\\p{Pd}./()\\[\\]])*";
 const whole = (body: string, flags: string) => new RegExp(`(?<![\\p{L}\\p{N}])@?(?:${body})(?![\\p{L}\\p{N}])`, flags);
+
+// Digits with what may stand between them as people write a number. The two classes share no character, so the pattern
+// cannot backtrack: a text typed by anyone is read once.
+const RUN = /\d+(?:[\s\p{Pd}./()[\]]+\d+)*/gu;
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+/** The stored phone numbers a text holds, however their digits are spaced, with or without one "(0)". Digit strings are
+ * compared, over whole groups of digits and never more of them than the longest number has digits. */
+function phonesIn(text: string, phones: readonly string[]): string[] {
+  const stored = new Map(phones.map((p) => [p.replace(/\D/g, ""), p]));
+  const longest = Math.max(...[...stored.keys()].map((d) => d.length));
+  const found: string[] = [];
+  for (const run of text.matchAll(RUN)) {
+    const groups = [...run[0].matchAll(/\d+/g)].map((g) => ({ digits: g[0], from: run.index + g.index, to: run.index + g.index + g[0].length }));
+    for (let i = 0; i < groups.length; i++) {
+      if (WORD_CHAR.test(text.charAt(groups[i].from - 1))) continue;
+      let asWritten = "";
+      let zeroLeftOut = new Set<string>();
+      for (let j = i; j < groups.length && asWritten.length <= longest + 1; j++) {
+        const { digits, from, to } = groups[j];
+        zeroLeftOut = new Set([...zeroLeftOut].map((d) => d + digits).filter((d) => d.length <= longest));
+        if (digits === "0" && text[from - 1] === "(" && text[to] === ")") zeroLeftOut.add(asWritten);
+        asWritten += digits;
+        if (WORD_CHAR.test(text.charAt(to))) continue;
+        for (const candidate of [asWritten, ...zeroLeftOut]) {
+          const number = stored.get(candidate);
+          if (number) found.push(number);
+        }
+      }
+    }
+  }
+  return found;
+}
 
 /** The words found in one text. A phone number written another way is reported as it is stored, so that what is hidden
  * stays hidden. */
@@ -61,10 +92,7 @@ export function wordsIn(text: string, words: CheckWords): string[] {
     if (!list.length) continue;
     for (const [hit] of text.matchAll(whole(list.map(escape).join("|"), flags))) found.add(hit.replace(/^@/, ""));
   }
-  if (phones.length) {
-    const body = phones.map((p) => `(\\+?${p.replace(/\D/g, "").split("").join(BETWEEN)})`).join("|");
-    for (const hit of text.matchAll(whole(body, "gu"))) found.add(phones[hit.slice(1).findIndex((g) => g !== undefined)]);
-  }
+  if (phones.length) for (const p of phonesIn(text, phones)) found.add(p);
   return [...found];
 }
 

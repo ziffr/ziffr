@@ -41,6 +41,15 @@ describe("a stored phone number", () => {
       expect(wordsIn(other, words), other).toEqual([]);
   });
 
+  it("is found after other figures, and reads a hostile text quickly", () => {
+    expect(wordsIn("In 2026 49 151 1234 5678 was called", words)).toEqual(["+4915112345678"]);
+    const zeros = { exact: [], any: ["+49000000000000"] };
+    const before = Date.now();
+    expect(wordsIn(`+49 ${"0".repeat(20_000)}x ${"(0)".repeat(7_000)}x ${"0 ".repeat(10_000)}x`, zeros)).toEqual([]);
+    expect(wordsIn(`+49 ${"(0) ".repeat(5_000)}000000000000`, zeros)).toEqual(["+49000000000000"]);
+    expect(Date.now() - before).toBeLessThan(2_000);
+  });
+
   it("stays hidden when written another way", () => {
     const pack = { id: "northwind/x", summary: "Call +49 151 1234 5678", contents: {} } as unknown as Pack;
     expect(checkNames(pack, words, { notPeople: ["+49 151 1234 5678"] })).toMatchObject([{ restricted: true, words: [] }]);
