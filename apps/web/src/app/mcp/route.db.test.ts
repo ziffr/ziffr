@@ -355,6 +355,12 @@ describe("/mcp", () => {
     expect(json(await client.callTool({ name: "list_view_designs", arguments: {} })).view_designs).toHaveLength(1);
   });
 
+  it("answers other methods without looking up the credential", async () => {
+    const res = await GET(new Request(MCP, { headers: { authorization: "Bearer zat_" + "a".repeat(43) } }));
+    expect(res.status).toBe(405);
+    expect((await GET(new Request(MCP))).status).toBe(401);
+  });
+
   it("never caches an answer and sends no CORS headers", async () => {
     const { key } = await setup();
     const res = await post(initialize, { authorization: `Bearer ${key.secret}` });

@@ -79,13 +79,19 @@ describe("fetching", () => {
     const log = await must(db().from("audit_events").select("kind,access_key_id").eq("workspace_id", w.id).eq("kind", "scheduled_export.file_read"));
     expect(log).toHaveLength(2);
     expect(log!.map((e) => String(e.access_key_id))).toEqual([String(key.key.id), String(key.key.id)]);
-    const runs = await listExportRuns(a, id);
-    expect(runs.find((r) => r.number === 2)!.fetchedAt).toBeTruthy();
-    expect(runs.find((r) => r.number === 1)!.fetchedAt).toBeNull();
-    // The first fetch's moment stays.
-    const at = runs.find((r) => r.number === 2)!.fetchedAt;
+    const fetchedAt = async (n: number) => (await listExportRuns(a, id)).find((r) => r.number === n)!.fetchedAt;
+    // One file of three, however often, is not a fetched run; the other run's files do not count.
+    expect(await fetchedAt(2)).toBeNull();
+    await apiExportFile(key, id, 2, "metrics.csv");
+    await apiExportFile(key, id, 1, "manifest.json");
+    expect(await fetchedAt(2)).toBeNull();
     await apiExportFile(key, id, 2, "manifest.json");
-    expect((await listExportRuns(a, id)).find((r) => r.number === 2)!.fetchedAt).toBe(at);
+    const at = await fetchedAt(2);
+    expect(at).toBeTruthy();
+    expect(await fetchedAt(1)).toBeNull();
+    // The first complete fetch's moment stays.
+    await apiExportFile(key, id, 2, "values.csv");
+    expect(await fetchedAt(2)).toBe(at);
   });
 
   it("refuses another export, another Workspace, a missing id, a wrong scope and an unknown run or file alike", async () => {
@@ -136,7 +142,7 @@ describe("fetching", () => {
 });
 
 describe("the warning when nobody fetches", () => {
-  it("names an export whose run expired unfetched after its key was made, until a run is fetched", async () => {
+  it("names an export whose run expired unfetched after its key was made, until every file of a run is fetched", async () => {
     const { a, id, keyFor } = await setup();
     const run = await runScheduledExportNow(a, id);
     const later = new Date(Date.parse(run.expiresAt) + 1000);
@@ -145,6 +151,9 @@ describe("the warning when nobody fetches", () => {
     expect(await listUnfetchedExports(a)).toEqual([]); // Not expired yet.
     expect(await listUnfetchedExports(a, later)).toMatchObject([{ exportId: id, number: 1 }]);
     await apiExportFile(key, id, 1, "values.csv");
+    expect(await listUnfetchedExports(a, later)).toMatchObject([{ exportId: id, number: 1 }]); // Only one file of it.
+    await apiExportFile(key, id, 1, "metrics.csv");
+    await apiExportFile(key, id, 1, "manifest.json");
     expect(await listUnfetchedExports(a, later)).toEqual([]);
   });
 

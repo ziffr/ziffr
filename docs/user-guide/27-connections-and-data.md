@@ -175,7 +175,7 @@ The page estimates how large a run is and says when it is too large; such a run 
 | On an export's page | What it does |
 | --- | --- |
 | **Run now** | A run outside the schedule. |
-| Runs | Time, result, size, rows, Metrics, left out, until when kept (48 hours unless changed), whether fetched or delivered. An expired run never fetched shows a warning. |
+| Runs | Time, result, size, rows, Metrics, left out, until when kept (48 hours unless changed), whether fetched (every file of it) or delivered. An expired run not fetched in full shows a warning. |
 | **What it writes** | The fields above, to change. |
 | **Fetching with a program** | The export's id. Make an [Access Key](#making-a-key) under your own [Access Keys](app:/settings/keys) with **Fetch a Scheduled Export** for this export. Files are fetched by API, not downloaded here. |
 | **Send to your storage** | S3-compatible storage (AWS S3, Cloudflare R2, MinIO) or SFTP. Ziffr only writes there. Each run has its own folder; `manifest.json` comes last and means complete. **Test connection** writes one small object. For SFTP compare the fingerprint and press **It matches: confirm**. The login is sealed and never shown again. |
@@ -392,7 +392,7 @@ To fill Metrics from a sheet or another system without writing a Feed, use **Fil
 
 ## Webhooks
 
-A **Webhook** is an address outside Ziffr that gets a signed message when something happens, such as a task given or done. A program there, such as n8n, passes it on. It belongs to the Workspace. [Connections → Going out → Webhooks](app:/connectors/going-out/webhooks) is for Owners and Admins, and others see a note to ask one; the demo has none. In the app the list is **Workspace Webhooks**.
+A **Webhook** is an address outside Ziffr that gets a signed message when something happens, such as a task given or done. A program there, such as n8n, passes it on. It belongs to the Workspace, or to one person ([Personal Webhooks](#personal-webhooks)). On [Connections → Going out → Webhooks](app:/connectors/going-out/webhooks), Owners and Admins see the Workspace's Webhooks. A Member can add one of their own there and sees nothing of the Workspace's; a Guest sees a note to ask; the demo has none. In the app the list is **Workspace Webhooks**.
 
 | Limit | Value |
 | --- | --- |
@@ -404,10 +404,13 @@ Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encrypti
 
 ### Adding a Webhook
 
-1. Under **New Webhook**, type a **name**, such as "Microsoft To Do", and the **address**. It starts with `https://`, holds no user name, password or `#`, and is not inside Ziffr's own network.
-2. Tick the **events** it gets.
-3. Press **Add Webhook**.
-4. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
+1. Press **New Webhook**. Under **Who it is for**, choose **The whole Workspace** (Owners and Admins) or **Only me**. **Only me** makes a Personal Webhook, with its events and Metrics, and needs personal Webhooks to be allowed; where they are not, the page says so and an Owner or Admin can press **Allow people to add their own Webhooks** there. **Your Webhooks** below leads to your own.
+2. For the whole Workspace, type a **name**, such as "Microsoft To Do", and the **address**. It starts with `https://`, holds no user name, password or `#`, and is not inside Ziffr's own network.
+3. Tick the **events** it gets.
+4. Press **Add Webhook**.
+5. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
+
+**Ready-made workflows for your n8n** on the same page holds the files for Todoist, Asana, Google Tasks, Microsoft To Do, Microsoft Planner and Scheduled Exports, each with a link to its [guide](../automations/README.md) and, where it is so, **Not yet tried against a real account**. A downloaded file already holds this Ziffr's address. Scheduled Exports is offered to Owners and Admins only, as its events need a Workspace Webhook.
 
 ### Each Webhook
 

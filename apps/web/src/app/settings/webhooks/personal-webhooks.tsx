@@ -13,7 +13,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useConfirm } from "@/components/confirm-dialog";
 import { shown, unwrap } from "@/lib/action-error";
 import { removePersonalWebhook, setPersonalWebhooksAllowed } from "@/app/personal-webhook-actions";
-import { EVENTS, Log, OFF, when, type Run } from "./webhooks";
+import { RelativeTime } from "@/components/relative-time";
+import { EVENTS, Log, OFF, type Run } from "./webhooks";
 
 /** The switch and the list of Personal Webhooks. */
 export function PersonalWebhooks({ allowed, webhooks, logs }: { allowed: boolean; webhooks: Omit<PersonalWebhookAdminInfo, "ownerId">[]; logs: Record<string, WebhookLogEntry[]> }) {
@@ -43,7 +44,7 @@ export function PersonalWebhooks({ allowed, webhooks, logs }: { allowed: boolean
                 <span>of {w.ownerName || "a person"}</span>
                 <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{w.address}</span>
                 {!w.enabled && <span className="text-destructive">{OFF[w.disabledReason ?? "owner"]}</span>}
-                <span className="text-muted-foreground">{w.lastSendAt ? `last send ${when(w.lastSendAt)}` : "nothing sent yet"}</span>
+                <span className="text-muted-foreground">{w.lastSendAt ? <>last send <RelativeTime at={w.lastSendAt} /></> : "nothing sent yet"}</span>
                 <Button size="sm" variant="outline" className="ml-auto" disabled={pending} aria-label={`Remove ${w.name} of ${w.ownerName || "a person"}`} onClick={async () => { if (await confirm({ title: `Remove the Webhook “${w.name}” of ${w.ownerName || "this person"}?`, description: "Nothing more is sent to it, and they are told that you removed it.", confirmLabel: "Remove Webhook" })) run(async () => unwrap(await removePersonalWebhook(w.id)), "Webhook removed"); }}>Remove</Button>
               </div>
               <p className="text-muted-foreground">{w.events.length ? <>Hears: {w.events.map((e) => EVENTS.find((x) => x.id === e)?.label ?? e).join("; ")}.</> : "Hears no events."}</p>

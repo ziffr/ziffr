@@ -263,7 +263,7 @@ This removes your sign-in and details, never a Workspace others share. The card 
 
 **Erased:** name, address, phone number, chat handles, sign-in, keys and connections. **Stays:** your values, comments and approvals as "Deleted person"; your name in the Audit Log for 730 days; text that copied your name, such as Snapshots and sent messages. If you said no to Tips or stopped other optional emails, a hash of your mailbox is kept so Tips are not switched on again.
 
-You get an email when you confirm, a reminder the day before, a note if it could not go ahead because you own a Workspace, and a last note afterwards (your address is kept sealed for that note and removed once sent, or after 7 days). A Ziffr without email sends none. The only Installation Admin of an Installation others use must name another first. The demo has no such card.
+You get an email when you confirm, a reminder the day before, a note if it could not go ahead because you own a Workspace, and a last note afterwards (your address is kept sealed for that note and removed once sent, or after 7 days). A Ziffr without email sends none. The only Installation Admin of an Installation others use must name another first. The demo has no such card. If an Organisation has paused your access and you have no Workspace left to open, the **Your access is paused** page has **Delete my account** (the same code by email) and, while it waits, **Keep my account**. A Workspace you own cannot be handed over while you are paused: ask the Admins named there.
 
 If an Installation Admin asked to delete the only Owner of a Workspace you are in, you get an email and a notice. **Download what you own** (also `/my-data/owned`) gives your Metrics with history and notes, dashboards and decks, as one file or one CSV per Metric; a Guest gets only their own values. It can be made three times an hour.
 
@@ -419,6 +419,8 @@ The list shows each key, its end date and last use. Use the button beside it to 
 A Webhook sends a signed message to your own tool, such as an n8n flow, when something happens. It hears only what you may see, and acts as you.
 
 Owners, Admins and Members only. It needs an Owner or Admin to switch on **People may add their own Webhooks** (Connections, Going out, Webhooks); otherwise the page says **Your Workspace does not allow personal Webhooks; ask an Owner or Admin.**
+
+**Ready-made workflows for your n8n**, below your Webhooks, holds the task files for Todoist, Asana, Google Tasks, Microsoft To Do and Microsoft Planner, with their guides. They work with your own Webhook for the tasks given to you. You can also add a Webhook from [Connections → Going out → Webhooks](app:/connectors/going-out/webhooks) by choosing **Only me**.
 
 1. Open [Webhooks](app:/settings/your-webhooks). Fill in **New Webhook** and **Address (https)**.
 2. Tick **Events it gets**: a task or question given to you or asked by you, its changes, answers and closing, values recorded or unusual (for Metrics you pick, up to 50), or your Alerts.

@@ -35,7 +35,7 @@ export function Runs({ runs, timeZone }: { runs: ExportRun[]; timeZone: string }
             <p><span className="font-medium">Run {r.number}: {RESULT[r.status]}</span> <span className="text-muted-foreground">{at(r.createdAt, timeZone)}, {r.trigger === "now" ? "Run now" : "on schedule"}</span></p>
             {r.reason && <p className="text-destructive">{r.reason}</p>}
             {r.status === "ready" && <p className="text-muted-foreground">{size(r.size ?? 0)}, {count(r.rows ?? 0, "row")}, {count(r.metrics ?? 0, "Metric")}{r.leftOut ? `, ${r.leftOut} left out (see manifest.json)` : ""}.</p>}
-            {r.status === "ready" && <p className="text-muted-foreground">{files(r, timeZone)} {r.fetchedAt ? `Fetched ${at(r.fetchedAt, timeZone)}.` : "Not fetched by a program."}</p>}
+            {r.status === "ready" && <p className="text-muted-foreground">{files(r, timeZone)} {r.fetchedAt ? `Fetched ${at(r.fetchedAt, timeZone)}.` : "Not fetched in full by a program."}</p>}
             {r.push && <p className="text-muted-foreground">{push(r.push, timeZone)}</p>}
           </li>
         ))}
