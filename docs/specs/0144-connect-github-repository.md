@@ -12,7 +12,7 @@ The GitHub repository Starter Kit (Pack `ziffr/github-repository`, bundled) is s
 - The token lives a few minutes, less than a first run can take, so the run swaps it once (`POST /api/v1/feed/github-pass`) for a pass of 30 minutes. The pass acts as the connection's own Feed Key, whose secret is never shown: same scopes, limits, Access Log and revocation, and writes still go through `/api/v1/feed/observations`. One token gives one pass.
 - Each connection's workflow file has a name of its own, `.github/workflows/ziffr-github-feed-<12 hex of the audience>.yml`, as GitHub takes no second file of one name and a repository may be connected to several Workspaces or sites. Connections made before this keep the shared name `ziffr-github-feed.yml` as a second accepted name.
 - In the installed app the first press opens no window (it would keep GitHub inside the app, signed out); the next screen's link opens the device's browser.
-- The workflow file pins `@ziffr/feed-github` 0.58.0, which sends the pass where it sends a key; no package release is needed.
+- The workflow file pins `@ziffr/feed-github` 0.60.0, which sends the pass where it sends a key; no package release is needed.
 - The link adds the file on `main`, with a second link for `master`.
 - Visitor numbers are not part of the page or the Starter Kit: they need a token. The Feed keeps supporting them.
 
