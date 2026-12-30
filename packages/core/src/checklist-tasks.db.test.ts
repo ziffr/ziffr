@@ -373,6 +373,8 @@ describe("every reader of actions.metric_id", () => {
     // Each file that reads the `actions` table, and how it treats a Task whose `metric_id` is null. A file that starts
     // reading `actions` and is not listed fails here, so its author has to decide the same.
     const handled: Record<string, string> = {
+      "workspace-export-after.ts": "exports only the Actions the Owner may read that are about an exported Metric (metric_id not null): a Checklist Task is left out",
+      "workspace-import-held.ts": "asks for the open Approval of one imported Metric and period, and writes only Approvals on a Metric: a Task with no Metric never matches",
       "action-state.ts": "changeActionState and announceNewAction tell no Webhook of an Action with no Metric (queueWebhookEvent)",
       "action-links.ts": "opens an Action by its sealed id and refuses one with no Metric (metric_id null)",
       "api-actions.ts": "metric: null and workflow: { id, name }; readable through threadReader with the key's role",
