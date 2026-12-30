@@ -151,7 +151,8 @@ function sectionOf(ctx: Ctx, view: View, header: number, line: number, lc: numbe
   return undefined;
 }
 
-const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook)([^\p{L}]|$)/iu;
+// Plan and variance columns under the same month are not the figure that happened.
+const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook|var|variance|varianz|abw|abweichung|delta|diff|Δ)([^\p{L}]|$)/iu;
 
 /** The header texts of a position: the header itself, what stands above it, and sub-headers below it. */
 function stacks(ctx: Ctx, view: View, header: number, line: number, lc: number): (pos: number) => string[] {
@@ -222,7 +223,13 @@ function actualPositions(ctx: Ctx, view: View, header: number, line: number, lc:
   const at = address(rule.cell.cell);
   const given = at ? (view.down ? at.c : at.r) : -1;
   const near = [given, header - 1, header - 2, header + 1];
-  const flags = near.find((l) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos)), rule.words)));
+  const flagged = (l: number) => l >= 0 && l !== line && positions.some((pos) => has(textOf(view.at(l, pos)), rule.words));
+  let flags = near.find(flagged);
+  if (flags === undefined && positions.length > 0) {
+    // Moved further off, as a status column beside a table does: it says something for every period, and there is one.
+    const found = filled(ctx.work, view.sheet, !view.down, positions[0]!).filter((l) => flagged(l) && positions.every((pos) => textOf(view.at(l, pos)) !== ""));
+    if (found.length === 1) flags = found[0];
+  }
   return flags === undefined ? "period_ambiguous" : positions.filter((pos) => has(textOf(view.at(flags, pos)), rule.words));
 }
 
