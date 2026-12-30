@@ -19,7 +19,7 @@ const tagOf = (anchors: string[], tag: string) =>
   anchors.find((anchor) => anchor.startsWith(tag + SEPARATOR))?.slice(tag.length + 1);
 
 /** The labels among a Place's anchors, the nearest one first. */
-export const labelsOf = (anchors: string[]) => anchors.filter((anchor) => !/^(tab|section|date|datetab|offset)\u001f/.test(anchor));
+export const labelsOf = (anchors: string[]) => anchors.filter((anchor) => !/^(tab|section|title|lead|date|datetab|offset)\u001f/.test(anchor));
 
 /** A cell, or the first cell of the merged area that covers it. */
 function cellAt(work: Work, sheet: Sheet, r: number, c: number): Cell | undefined {
@@ -164,6 +164,54 @@ function sectionOf(ctx: Ctx, view: View, header: number, line: number, lc: numbe
 }
 
 // Plan and variance columns under the same month are not the figure that happened.
+/**
+ * The title of the block a line is in, where it stands left of the labels: the nearest row above with a text there and
+ * no figure of its own. One header over several blocks with the same lines.
+ */
+function titleOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
+  if (view.down) return undefined;
+  const wanted = new Set(positions);
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    spend(ctx.work);
+    let title: { c: number; text: string } | undefined;
+    let figures = false;
+    for (const [c, cell] of view.sheet.rows.get(r) ?? []) {
+      spend(ctx.work);
+      if (wanted.has(c) && (cell.t !== "s" || cell.f)) figures = true;
+      else if (c < lc && label(ctx, cell) && !(title && title.c < c)) title = { c, text: cell.s! };
+    }
+    if (title && !figures) return title.text;
+  }
+  return undefined;
+}
+
+/**
+ * The first line of the group a line is in, a group being the rows since the last empty one: a line with figures of its
+ * own can head the lines below it without being a section heading. None for the first line itself.
+ */
+function leadOf(ctx: Ctx, view: View, header: number, line: number, lc: number, positions: number[]): string | undefined {
+  if (view.down) return undefined;
+  const wanted = new Set(positions);
+  let lead: string | undefined;
+  for (let r = line - 1; r > Math.max(header, line - LOOK_UP); r--) {
+    spend(ctx.work);
+    let text: { c: number; text: string } | undefined;
+    let used = false;
+    for (const [c, cell] of view.sheet.rows.get(r) ?? []) {
+      spend(ctx.work);
+      if (c > lc && !wanted.has(c)) continue;
+      used = true;
+      if (c <= lc && label(ctx, cell) && !(text && text.c > c)) text = { c, text: cell.s! };
+    }
+    if (!used) return lead;
+    lead = text?.text;
+  }
+  return lead;
+}
+
+// What tells a line apart where its labels and section are there twice, tried in this order when it is mapped.
+const TELLING = [["title", titleOf], ["lead", leadOf]] as const;
+
 const PLAN = /(^|[^\p{L}])(plan|planned|budget|forecast|fc|prior year|previous year|vorjahr|target|soll|ziel|prognose|outlook|var|variance|varianz|abw|abweichung|delta|diff|Δ)([^\p{L}]|$)/iu;
 
 /** The header texts of a position: the header itself, what stands above it, and sub-headers below it. */
@@ -406,6 +454,13 @@ function candidates(ctx: Ctx, down: boolean, anchors: string[]): Candidate[] {
         const under = sectionOf(ctx, view, header, line, lc, positions);
         if (under === undefined || labelKey(under) !== labelKey(section)) continue;
       }
+      const told = TELLING.every(([tag, of]) => {
+        const wanted = tagOf(anchors, tag);
+        if (wanted === undefined) return true;
+        const found = of(ctx, view, header, line, lc, positions);
+        return found !== undefined && labelKey(found) === labelKey(wanted);
+      });
+      if (!told) continue;
       out.push({ sheet, line, lc, header, positions });
       // Two on one tab already mean "found twice", whatever else there is.
       if (out.filter((o) => o.sheet === sheet).length > 1) break;
@@ -584,7 +639,7 @@ function placeFrom(
   }
 
   // The dates are above the cell (a table across) or left of it (a table down): the nearer header with a label wins.
-  let best: { down: boolean; anchors: string[]; distance: number } | null = null;
+  let best: { down: boolean; anchors: string[]; distance: number; told: () => string[] } | null = null;
   for (const down of [false, true]) {
     const view = viewOf(ctx.work, sheet, down);
     const cache: Cache = new Map();
@@ -600,9 +655,27 @@ function placeFrom(
     const before = labelsBefore(ctx, view, header, line, first, cache);
     if (before.length === 0 || (best && best.distance <= line - header)) continue;
     const anchors = before.map((j) => view.at(line, j)!.s!);
-    const section = sectionOf(ctx, view, header, line, before[0]!, block(ctx, view, header, line, before[0]!, cache));
+    const lc = before[0]!;
+    const positions = block(ctx, view, header, line, lc, cache);
+    const section = sectionOf(ctx, view, header, line, lc, positions);
     if (section !== undefined) anchors.push(tagged("section", section));
-    best = { down, anchors: [...anchors, tab], distance: line - header };
+    const told = () =>
+      TELLING.flatMap(([tag, of]) => {
+        const text = of(ctx, view, header, line, lc, positions);
+        return text === undefined ? [] : [tagged(tag, text)];
+      });
+    best = { down, anchors: [...anchors, tab], distance: line - header, told };
   }
-  return best ? done(best.down ? "down" : "across", best.anchors) : { ok: false, reason: "not_found" };
+  if (!best) return { ok: false, reason: "not_found" };
+  const shape = best.down ? "down" : "across";
+  const plain = done(shape, best.anchors);
+  if (plain.ok || plain.reason !== "found_twice") return plain;
+  // One more thing is remembered only where it is needed, and only if it then means the clicked line and no other.
+  for (const more of best.told()) {
+    const anchors = [...best.anchors, more];
+    const found = onTab(ctx, anchors, candidates(ctx, best.down, anchors));
+    const only = found.length === 1 ? found[0]! : undefined;
+    if (only?.sheet === sheet && only.line === (best.down ? at.c : at.r)) return done(shape, anchors);
+  }
+  return plain;
 }

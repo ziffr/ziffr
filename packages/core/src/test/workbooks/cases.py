@@ -163,6 +163,39 @@ def a3_sections():
 
 
 @case
+def a3_block_titles():
+    # The same lines in three blocks under one header; only a title left of the labels tells the blocks apart.
+    def make():
+        c = Case("a3-block-titles", ["A3.same_label_sections"])
+        rows = []
+        for key, title in (("north", "Harbour depot"), ("south", "Valley depot"), ("west", "Ridge depot")):
+            rows.append(("title", title, "checked") if key == "south" else ("title", title))
+            rows += [(key + "_fuel", "Fuel", {"name": "Fuel " + title}), (key + "_tyres", "Tyres", {"name": "Tyres " + title})]
+        across(c, c.sheet("Fleet"), rows, H1, left=1)
+        return c
+
+    a, b = make(), make()
+    # One title is deleted: its lines fall under the title above, and neither block can be told any more.
+    gone = next(x for x in b.sheets[0].cells if x.v == "Valley depot")
+    b.sheets[0].cells.remove(gone)
+    for part in ("fuel", "tyres"):
+        hold(b, "north_" + part, "found_twice")
+        hold(b, "south_" + part, "not_found")
+    return a.id, [dict(files=[a]), dict(files=[b], previous=0)]
+
+
+@case
+def a3_parent_row():
+    # One title over two groups with the same lines; the second group is led by a line with figures of its own.
+    c = Case("a3-parent-row", ["A3.same_label_sections"])
+    across(c, c.sheet("Plan"), [("title", "Workshop"), ("first_parts", "Parts", {"name": "Parts, repairs"}),
+                                ("first_hours", "Hours", {"name": "Hours, repairs"}), ("blank",), ("parent", "Service share"),
+                                ("second_parts", "Parts", {"name": "Parts, service"}),
+                                ("second_hours", "Hours", {"name": "Hours, service"})], H1, left=1)
+    return c.id, one(c)
+
+
+@case
 def a3_near_identical():
     c = Case("a3-near-identical", ["A3.near_identical"])
     across(c, c.sheet("P&L"), [("interco", "Intercompany sales"), ("sales", "Sales"), ("returns", "Sales returns")], H1)
