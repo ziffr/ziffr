@@ -32,7 +32,7 @@ const OPENED_9 = [
 /** What ticket 11 opened: Metrics, Targets and Projections, Tags, Questions and Tasks, Shares and Groups among the made-up people, the preferred channel. */
 const OPENED_11 = [
   "access-actions:decideAccess", "access-actions:requestAccess",
-  "actions:createAction", "actions:createDerivedMetric", "actions:createMetric", "actions:replyToAction", "actions:setActionStatus",
+  "actions:createAction", "actions:createDerivedMetric", "actions:createMetric", "actions:createMetricToConnect", "actions:replyToAction", "actions:setActionStatus",
   "canvas-actions:assignInPlace", "canvas-actions:markTaskDone", "canvas-actions:setGroupShare", "canvas-actions:setShare",
   "connector-actions:setPreference", "home-waiting-actions:answerOnHome",
   "series-actions:archiveMetric", "series-actions:removeSeriesRows", "series-actions:restoreMetric", "series-actions:saveSeriesRows", "series-actions:setMetricHidden", "series-actions:setMetricSources", "series-actions:updateMetricDetails",

@@ -348,6 +348,16 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 
 **Back** keeps everything you typed. Nothing is saved until you press the button in step 3. If a required field is missing, Ziffr takes you to its step.
 
+### Connect a spreadsheet or a system
+
+After **Create and connect** you stay on the page: it says that your Metric is created, and you connect it there. The Metric is kept even if you leave.
+
+- **From a spreadsheet, A file.** Drop an Excel, CSV or OpenDocument file, show where the number is, check the value as Ziffr would record it and send it.
+- **From a spreadsheet, A live Google Sheet.** Owners and Admins connect a Google Sheet (not in the demo).
+- **From a system.** Owners and Admins choose a Feed or name a new one. The key is shown once, next to the template downloads and the **Send values** code. Members choose an existing Feed, or ask an Owner or Admin. The page says **Waiting for the first number …** and changes when it arrives; **Check** looks at once.
+
+**Later** and **Open the metric** leave. Until the first value arrives, the Metric's page shows **Connect it** to those who may connect it.
+
 | Step 3 choice | What happens |
 | --- | --- |
 | **Someone sends it** | The people you pick get a form link and a request for each period. |

@@ -7,7 +7,9 @@ import { flushSync } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
-import { createDerivedMetric, createMetric } from "@/app/actions";
+import { createDerivedMetric, createMetric, createMetricToConnect } from "@/app/actions";
+import { connectData, type ConnectData } from "../connect-actions";
+import { ConnectStep, type ConnectWay } from "../connect-step";
 import { createTotal } from "@/app/total-actions";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
@@ -32,7 +34,7 @@ import { createRatingAction } from "./rating/actions";
 import { ScaleFields, START_SCALE, type Scale } from "./scale-fields";
 
 /** What the form starts from: a blank, a catalog example or a duplicate. */
-export type WizardStart = {
+type WizardStart = {
   name: string; description: string; calculationNote: string; unit: string; unitPosition: UnitPosition;
   format: "number" | "currency" | "percent"; decimals: number; period: string; polarity: Polarity;
   targetMin: number | null; targetMax: number | null; fromCatalogId: number | null; duplicateOf: number | null;
@@ -84,6 +86,9 @@ function withSettings(json: string, more: Record<string, unknown>): string {
 
 const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
+/** The Metric that was just saved and waits to be connected. */
+type Made = { connect: ConnectData; way: ConnectWay; partly: boolean; newName?: string; template?: string };
+
 function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money, numberStyle, catalog, own, packs, fit, fromFile, moreOptions }: WizardProps) {
   const router = useRouter();
   const period = useFormPeriod();
@@ -96,6 +101,8 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const [picked, setPicked] = useState<number[]>([]);
   const [targets, setTargets] = useState("own");
   const [error, setError] = useState<string | null>(null);
+  // Set once the Metric is saved and is to be connected: the steps give way, so nothing can be sent or changed again.
+  const [made, setMade] = useState<Made | null>(null);
   const [busy, begin] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -107,7 +114,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   useEffect(() => {
     if (!moved.current) return;
     heading.current?.focus();
-  }, [step]);
+  }, [step, made]);
   const go = (to: number) => { moved.current = true; setError(null); setStep(to); };
 
   /** Shows the first field of steps 1 to `last` that is not filled in as it must be, on its step. */
@@ -134,6 +141,19 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: scale.preset, steps, settings });
       if (isActionError(made)) return made;
       router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}`);
+      return;
+    }
+    if (chosen === "spreadsheet" || system) {
+      // A file's values are sent from the web form.
+      if (chosen === "spreadsheet" && !f.getAll("sources").includes("web_form")) f.append("sources", "web_form");
+      f.set("connect_way", chosen);
+      const answer = await createMetricToConnect(f);
+      if (isActionError(answer)) return answer;
+      const connect = await connectData(answer.id);
+      // Nothing this person may connect: the Metric's own page.
+      if (!connect) return router.push("/metrics");
+      moved.current = true;
+      setMade({ connect, way: chosen as ConnectWay, partly: answer.partly, newName: text("new_feed").trim() || undefined, template: text("template") || undefined });
       return;
     }
     if (chosen !== "calculated") return createMetric(f);
@@ -180,6 +200,17 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
 
   const blocked = step === 3 && (rating ? !ratingsAvailable : chosen === "calculated" && (way === "formula" ? data.formulas.length === 0 : picked.length === 0));
   const label = step < 3 ? "Next" : rating ? "Create rating" : chosen === "spreadsheet" || system ? "Create and connect" : data.isCopy ? "Create duplicate" : "Create metric";
+
+  if (made) {
+    return (
+      <div className="max-w-2xl min-w-0 space-y-4">
+        <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none [overflow-wrap:anywhere]">✓ {made.connect.connection.name} is created</h2>
+        {made.partly && <p role="status" className="text-sm text-destructive">Not everything chosen could be saved. Look over the settings on its page.</p>}
+        <p className="text-muted-foreground">{made.way === "spreadsheet" ? "Now connect your spreadsheet." : "Now connect your system."}</p>
+        <ConnectStep initial={made.connect} way={made.way} newName={made.newName} template={made.template} />
+      </div>
+    );
+  }
 
   return (
     <form ref={form} onSubmit={submit} noValidate aria-busy={busy} className="max-w-2xl space-y-4">

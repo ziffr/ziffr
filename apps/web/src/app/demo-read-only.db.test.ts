@@ -75,6 +75,7 @@ const CASES: Record<string, Case> = {
   "access-actions:decideAccess": { nothing: "the demo holds no access request to decide", open: () => [1, true] },
   "actions:setViewer": { outside: "chooses whose view is shown: a cookie, no row" },
   "actions:createMetric": { open: () => [form({ name: "Visitor metric", period: "month", format: "number", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", decimals: "0", sources: "web_form" })] },
+  "actions:createMetricToConnect": { open: () => [form({ name: "Visitor metric", period: "month", format: "number", submission_rule: "overwrite", polarity: "higher", aggregation: "sum", decimals: "0", sources: "web_form" })] },
   "metrics/new/rating/actions:createRatingAction": { open: () => [{ name: "Visitor rating", description: "", period: "month", polarity: "higher", scalePreset: "1-5", steps: [] }] },
   // The demo seeds no Rating, so this pass copies a Metric that is none (refused, not in the demo's words); a visitor's own Rating is made and copied in the ticket 11 walk below.
   "metrics/new/rating/actions:copyRatingWithScaleAction": { nothing: "the demo seeds no Rating, so the copy of a Metric that is none is refused for that before the demo's sentence; the walk below copies a visitor's own Rating", open: (i) => [i.ownMetric, { name: "Visitor rating copy", scalePreset: "1-5", steps: [] }] },
@@ -356,6 +357,7 @@ const CASES: Record<string, Case> = {
   "feed-actions:removeFeedFromMetric": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x"] },
   "feed-actions:setFeedFigure": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x", "stage=won"] },
   "feed-check-actions:checkFeedSetupAction": { nothing: "the demo has no Feeds", blocked: () => ["feed-x"] },
+  "metrics/connect-actions:connectData": { reads: (i) => [i.metric] },
   "feedback-actions:sendFeedback": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => [{ kind: "idea", words: "More charts", route: "/dashboards" }] },
   "feedback-actions:myFeedback": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => [] },
   "feedback-actions:myFeedbackThread": { nothing: "feedback is hosted Ziffr only, never in the demo, and the core refuses a demo actor", blocked: () => ["00000000-0000-0000-0000-000000000000"] },

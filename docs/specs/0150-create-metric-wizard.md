@@ -1,6 +1,6 @@
 # 0150: New metric in three steps
 
-Status: in progress
+Status: built
 
 ## Why
 
@@ -25,5 +25,7 @@ Done when: every way can be submitted, the old forms and buttons are gone, and t
 ## Part 2: connecting inside step 3
 
 After **Create and connect**, the person stays in step 3 and connects there: the spreadsheet (Excel file or Google Sheet) or the system, using the connection screens that exist. The Metric already exists at that point, so leaving keeps it.
+
+Built as follows. **A file** reuses the spreadsheet reader for this one Metric; **A live Google Sheet** reuses the Google Sheet set-up (Owners and Admins). For a system, Owners and Admins pick a Feed or name a new one, and the key, the template downloads and the **Send values** code are on the spot; Members choose an existing Feed or are told to ask. A Metric that was meant for a spreadsheet or system and has no value shows **Connect it** on its page. This needs one column, `metrics.connect_way`, because the intent cannot be derived.
 
 Done when: a person can go from **New metric** to a first value from a spreadsheet or system without leaving the page, checked on a phone at 390 and 320 wide, light and dark.

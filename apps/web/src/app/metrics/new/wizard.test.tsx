@@ -5,8 +5,10 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const actions = vi.hoisted(() => ({ createMetric: vi.fn(), createDerivedMetric: vi.fn(), createTotal: vi.fn(), createRatingAction: vi.fn(async () => ({ slug: "mood" })) }));
-vi.mock("@/app/actions", () => ({ createMetric: actions.createMetric, createDerivedMetric: actions.createDerivedMetric }));
+const actions = vi.hoisted(() => ({ createMetric: vi.fn(), createDerivedMetric: vi.fn(), createTotal: vi.fn(), createMetricToConnect: vi.fn(async () => ({ id: 7, partly: false })), createRatingAction: vi.fn(async () => ({ slug: "mood" })) }));
+vi.mock("@/app/actions", () => ({ createMetric: actions.createMetric, createMetricToConnect: actions.createMetricToConnect, createDerivedMetric: actions.createDerivedMetric }));
+vi.mock("../connect-actions", () => ({ connectData: vi.fn(async () => ({ connection: { id: 7, name: "Deals" } })) }));
+vi.mock("../connect-step", () => ({ ConnectStep: ({ way }: { way: string }) => <p>Connect by {way}</p> }));
 vi.mock("@/app/total-actions", () => ({ createTotal: actions.createTotal }));
 vi.mock("./rating/actions", () => ({ createRatingAction: actions.createRatingAction }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/metrics/new" }));
@@ -115,5 +117,20 @@ describe("New metric in three steps", () => {
     await press("Next");
     expect(button("Create metric").disabled).toBe(true);
     expect(form().has("submitters")).toBe(false);
+  });
+
+  it("saves a spreadsheet Metric once, then shows its connection with no way back to the form", async () => {
+    await mount({ source: "spreadsheet" }, "Deals");
+    await press("Next");
+    await press("Next");
+    await press("Create and connect");
+    expect(actions.createMetricToConnect).toHaveBeenCalledTimes(1);
+    const posted = (actions.createMetricToConnect.mock.calls[0] as unknown as [FormData])[0];
+    expect(posted.get("connect_way")).toBe("spreadsheet");
+    expect(posted.getAll("sources")).toContain("web_form");
+    expect(shown()).toBe("✓ Deals is created");
+    expect(host.textContent).toContain("Connect by spreadsheet");
+    expect(host.querySelector("form")).toBeNull();
+    expect(button("Back")).toBeUndefined();
   });
 });
