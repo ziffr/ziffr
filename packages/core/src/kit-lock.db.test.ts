@@ -1,6 +1,9 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
-import { createDashboard } from "./dashboards";
+import { createDashboard, placeWidget } from "./dashboards";
+import { getCanvasData } from "./access";
+import { importProvisional } from "./provisional";
+import { metricQuickLook } from "./quick-look";
 import { deleteDashboard } from "./dashboard-deletion";
 import { previewContentDelete } from "./content-delete";
 import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
@@ -154,6 +157,23 @@ describe("a priced Starter Kit", () => {
     await deleteWorkflow(actor, flow);
     const states = (await db().from("period_states").select("metric_id, state").in("metric_id", [kit, own]).throwOnError()).data!;
     expect(Object.fromEntries(states.map((s) => [s.metric_id, s.state]))).toEqual({ [kit]: "submitted", [own]: "published" });
+  });
+
+  it("shows no Provisional value of a locked kit: not on a canvas, in Quick Look or through a View Link", async () => {
+    const { w, actor, sara, kit } = await installed();
+    const board = await createDashboard(actor, "Mine");
+    await placeWidget(actor, board, { type: "metric", id: kit });
+    await importProvisional(w.id, kit, `${new Date().toISOString().slice(0, 7)}-01`, 987654, { asOf: new Date().toISOString().slice(0, 10) });
+    const token = await createViewLink(actor, "dashboard", board, { label: "Board", expires: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10), frozen: false });
+    const slug = (await db().from("metrics").select("slug").eq("id", kit).single().throwOnError()).data!.slug as string;
+    const shown = async () => ({
+      canvas: (await getCanvasData(w.id, sara, { seriesOf: [kit] })).provisional?.[kit]?.value,
+      quick: (await metricQuickLook(actor, slug).catch(() => null))?.provisional?.value,
+      link: JSON.stringify(await openViewLink(token)).includes("987654"),
+    });
+    expect(await shown()).toEqual({ canvas: 987654, quick: 987654, link: true });
+    await lock(w.id);
+    expect(await shown()).toEqual({ canvas: undefined, quick: undefined, link: false });
   });
 
   it("keeps the trial when a code ends before it", async () => {

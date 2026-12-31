@@ -1,6 +1,7 @@
 // Provisional values (GLOSSARY: Provisional value, Update Request; spec 0149). A value given for the running period in
 // answer to an Update Request is kept in `provisional_values`, never among the Observations, so nothing that reads
 // Observations counts it. The first ordinary value of the period replaces it; a newer provisional one replaces an older.
+import { withoutLocked } from "./kit-lock";
 import { randomUUID } from "node:crypto";
 import { condensedSpans } from "./condensed-values";
 import { db } from "./db";
@@ -54,9 +55,10 @@ export async function provisionalValues(ws: string, metricIds: number[]): Promis
 
 /** For each Metric, the Provisional value of its latest such period: what a page shows beside the final numbers.
  * Visibility is the caller's: pass only Metrics the person sees. */
-export async function shownProvisional(ws: string, metricIds: number[]): Promise<Record<number, ShownProvisional>> {
+export async function shownProvisional(ws: string, metricIds: number[], forExport = false): Promise<Record<number, ShownProvisional>> {
   const out: Record<number, ShownProvisional> = {};
-  for (const p of await provisionalValues(ws, metricIds)) {
+  // A locked Starter Kit's numbers are shown nowhere (kit-lock.ts); a data export keeps them, as it keeps ordinary values.
+  for (const p of await provisionalValues(ws, forExport ? metricIds : await withoutLocked(ws, metricIds, (id) => id))) {
     if (!out[p.metricId] || out[p.metricId].period < p.period) out[p.metricId] = { period: p.period, asOf: p.asOf, value: p.value };
   }
   return out;
