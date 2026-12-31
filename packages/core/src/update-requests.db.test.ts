@@ -3,6 +3,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDashboard, placeWidget } from "./dashboards";
+import { createDerivedMetric } from "./derived-metrics";
+import { must, offeredSetup } from "./test/offered-fixtures";
 import { db } from "./db";
 import { shiftPeriod } from "./periods";
 import { dueDate } from "./workflow-rules";
@@ -201,4 +203,32 @@ describe("a Provisional value beside everything that counts", () => {
       await w.cleanup();
     }
   });
+});
+
+describe("a key and a calculation over offered numbers without Beyond members", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+  const saved = process.env.ZIFFR_SECRETS_KEY;
+  beforeAll(async () => {
+    process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 96).toString("base64");
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+  });
+  afterAll(async () => {
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+    for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
+    if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+  }, 120_000);
+
+  it("is not found by its slug and left out of a dashboard's preview", async () => {
+    const s = await offeredSetup(cleanups);
+    await s.offer({ allow_calculations: true, beyond_members: false });
+    const made = await createDerivedMetric(s.mine, { name: "Doubled", formula: `{offered:${s.metric.id}} * 2` });
+    const board = await createDashboard(s.mine, "Numbers");
+    await placeWidget(s.mine, board, { type: "spec", template: "number", metricIds: [made.id] });
+    const key = { ...s.mine, key: { id: "0", scopes: ["actions:ask", "metrics:read", "dashboards:read"] } };
+    const named = (p: { fresh: { metricId: number }[]; ask: { metricId: number }[]; derived: { metricId: number }[]; cannot: { metricId: number }[] }) => [...p.fresh, ...p.ask, ...p.derived, ...p.cannot].map((r) => r.metricId);
+
+    expect(named(await previewUpdateRequest(s.mine, { dashboardId: board }))).toContain(made.id);
+    await expect(proposeUpdateRequestWithKey(key, { slug: made.slug })).rejects.toThrow();
+    expect(named(await proposeUpdateRequestWithKey(key, { dashboardId: board }))).not.toContain(made.id);
+  }, 120_000);
 });

@@ -1,7 +1,7 @@
 // Update Requests (GLOSSARY: Update Request; spec 0149): one person's request for the running period's numbers of a
 // dashboard or of one Metric. Preview and send share one plan, so what is shown is what is asked. Only Metrics the
 // requester may see are planned, and no name is shown that they may not see.
-import { visibleMetricIds } from "./access";
+import { visibleToActor } from "./access";
 import { audit } from "./audit-log";
 import type { Actor } from "./actor";
 import { Forbidden, Refused } from "./actor";
@@ -36,7 +36,8 @@ const NOTE_LIMIT = 200;
 async function targetMetrics(actor: Actor, target: UpdateTarget): Promise<{ metrics: Metric[]; visible: Metric[] }> {
   if (actor.workspaceId === DEMO_WORKSPACE_ID || actor.role === "guest") throw new Forbidden();
   const all = await getOrdinaryMetrics(actor.workspaceId);
-  const sees = await visibleMetricIds(actor.workspaceId, actor.personId, all);
+  // A key is served only what a program may (spec 0104 decision 4): no calculation over offered numbers without Beyond members.
+  const sees = await visibleToActor(actor, all);
   const visible = all.filter((m) => sees.has(m.id));
   if (!("dashboardId" in target)) {
     const metric = visible.find((m) => ("slug" in target ? m.slug === target.slug : m.id === target.metricId));
