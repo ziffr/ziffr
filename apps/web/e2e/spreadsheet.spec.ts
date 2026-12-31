@@ -1,6 +1,5 @@
 // Numbers where they are (GLOSSARY: Metric, Workspace; spec 0147, test table D): a person shows Ziffr once where each
-// number is in a workbook, and later versions are read by themselves. Every test is `test.fixme` until the screens are
-// built: change `todo` below to `test` then. The controls are named in ./spreadsheet.testids, the expected figures come
+// number is in a workbook, and later versions are read by themselves. The controls are named in ./spreadsheet.testids, the expected figures come
 // from the corpus's truth table, and "today" is fixed per file version.
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +12,7 @@ import { ROUTE, ids } from "./spreadsheet.testids";
 import { stack } from "./support/stack";
 import { adminClient, type MetricRef } from "./support/world";
 
-const todo = test.fixme;
+const todo = test;
 
 const CORPUS = path.join(__dirname, "../../../packages/core/src/test/workbooks/corpus");
 type Figure = { metric: string; period: string; value: number; change?: string };
@@ -295,7 +294,8 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
     }
   });
 
-  todo("D12 a name that fits two Metrics sends nothing, is asked once and then remembered", async ({ page, people }) => {
+  todo("D12 a name that fits two Metrics sends nothing, is asked once and then remembered", async ({ people }) => {
+    const page = people.admin;
     const first = await people.metric("Sales", { submitters: ["admin"] });
     const second = await people.metric("Sales", { submitters: ["admin"] });
     const ziffrTab = (value: number) => {
@@ -368,6 +368,136 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
         await press(ids.send);
         await expect(page.getByTestId(ids.sent)).toBeVisible();
         await noSideways();
+      });
+    }
+  }
+});
+
+test.describe("a Spreadsheet Source's own page", { tag: "@spreadsheet" }, () => {
+  const file = (months: number, name = "figures.xlsx") =>
+    upload(name, workbookOf({ P: [monthHeaders(months), ["Revenue", ...[11, 12, 13, 14, 15].slice(0, months)]] }));
+
+  /** Chooses a Google Drive folder on a Source's page and downloads its workflow. */
+  async function downloadWorkflow(page: Page) {
+    await page.getByLabel("Where is the folder?").selectOption("google-drive");
+    await page.getByRole("textbox", { name: /folder.s link/ }).fill("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWx");
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download my workflow" }).click();
+    return download;
+  }
+
+  /** One Source with one confirmed Place, sent once; returns the Metric and the Source's id. */
+  async function aSource(people: People) {
+    const revenue = await people.metric("Revenue", { submitters: ["admin"] });
+    const page = people.admin;
+    await drop(page, file(3), "2026-04-15");
+    await row(page, revenue).getByTestId(ids.confirm).click();
+    await page.getByTestId(ids.save).click();
+    await page.getByTestId(ids.check).click();
+    await send(page);
+    await page.goto(ROUTE);
+    const id = await page.getByTestId(ids.source).getAttribute("data-source");
+    return { revenue, id: id! };
+  }
+
+  test("rename and delete, from the list and from the Source", async ({ people }) => {
+    const { revenue, id } = await aSource(people);
+    const page = people.admin;
+    await page.getByRole("button", { name: "Rename My spreadsheet" }).click();
+    await page.getByRole("textbox", { name: "Name of this spreadsheet" }).fill("Monthly figures");
+    await page.getByRole("button", { name: "Save name" }).click();
+    await expect(page.getByRole("link", { name: "Monthly figures" })).toBeVisible();
+    await page.goto(`${ROUTE}/${id}`);
+    await expect(page.getByRole("heading", { level: 1, name: "Monthly figures" })).toBeVisible();
+    await page.getByRole("button", { name: "Delete Monthly figures" }).click();
+    await page.getByRole("button", { name: "Keep it" }).click();
+    await page.getByRole("button", { name: "Delete Monthly figures" }).click();
+    await page.getByRole("button", { name: "Yes, delete" }).click();
+    await expect(page).toHaveURL(new RegExp(`${ROUTE}$`));
+    await expect(page.getByTestId(ids.source)).toHaveCount(0);
+    // What was sent stays.
+    expect(Object.keys(await recorded(revenue))).toHaveLength(3);
+  });
+
+  test("forget where a number is", async ({ people }) => {
+    const { revenue, id } = await aSource(people);
+    const page = people.admin;
+    await page.goto(`${ROUTE}/${id}`);
+    await page.getByRole("button", { name: `Forget where ${revenue.name} is` }).click();
+    await expect(page.getByText("None yet. Choose the file above and show us where they are.")).toBeVisible();
+    await page.reload();
+    await expect(page.getByRole("button", { name: `Forget where ${revenue.name} is` })).toHaveCount(0);
+  });
+
+  test("the mail link opens the person's own Source and ignores another's", async ({ people }) => {
+    const { id } = await aSource(people);
+    await people.admin.goto(`${ROUTE}?source=${id}`);
+    await expect(people.admin).toHaveURL(new RegExp(`${ROUTE}/${id}$`));
+    await people.member.goto(`${ROUTE}?source=${id}`);
+    await expect(people.member.getByTestId(ids.file)).toBeAttached();
+    await expect(people.member).toHaveURL(new RegExp(`source=${id}$`));
+  });
+
+  test("a file sent with the key of the downloaded workflow is recorded, until the key is cancelled", async ({ people, baseURL }) => {
+    const { revenue, id } = await aSource(people);
+    const page = people.admin;
+    await page.goto(`${ROUTE}/${id}`);
+    const download = await downloadWorkflow(page);
+    const key = /Bearer (zs_[A-Za-z0-9_-]+)/.exec(readFileSync((await download.path())!, "utf8"))![1];
+    const post = (f: Upload, as = key) =>
+      fetch(new URL("/api/v1/spreadsheet-files", baseURL), {
+        method: "POST",
+        headers: { authorization: `Bearer ${as}` },
+        body: (() => {
+          const form = new FormData();
+          form.append("file", new Blob([new Uint8Array(f.buffer)]), f.name);
+          form.append("modified", new Date().toISOString());
+          return form;
+        })(),
+      });
+    const taken = await post(file(5));
+    expect(await taken.json()).toEqual({ recorded: 2, held: 0, recognised: true });
+    expect(await recorded(revenue)).toMatchObject({ "2026-04-01": 14, "2026-05-01": 15 });
+    // A file the reader will not take is refused by its worker, and the server goes on answering.
+    const refused = await post(upload("bomb.xlsx", zipBomb(600)));
+    expect(refused.status).toBe(422);
+    expect((await refused.json()).error.message).toBe("unpacked_too_large");
+    await page.getByRole("button", { name: "Cancel the key" }).click();
+    await page.getByRole("button", { name: "Yes, cancel the key" }).click();
+    await expect(page.getByText("No key is in use.")).toBeVisible();
+    expect((await post(file(5))).status).toBe(401);
+  });
+
+  for (const width of [390, 320]) {
+    for (const scheme of ["light", "dark"] as const) {
+      test(`${width} wide, ${scheme}: every part fits and can be tapped`, async ({ people }) => {
+        const { revenue, id } = await aSource(people);
+        const page = people.admin;
+        await page.setViewportSize({ width, height: 800 });
+        await page.emulateMedia({ colorScheme: scheme });
+        const fits = async (step: string) => {
+          expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+          // Every control of the page's own content: 44 px to tap, and 16 px in a field so that iOS does not zoom.
+          const small = await page.locator("main").evaluate((main) =>
+            [...main.querySelectorAll<HTMLElement>("button, input:not([type=file]), select, a[href]")]
+              .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden")
+              .filter((e) => e.getBoundingClientRect().height < 44 || (/INPUT|SELECT/.test(e.tagName) && parseFloat(getComputedStyle(e).fontSize) < 16))
+              .map((e) => `${e.tagName} ${(e.textContent || e.getAttribute("aria-label") || "").slice(0, 40)} ${e.getBoundingClientRect().height}`),
+          );
+          expect(small).toEqual([]);
+          await page.screenshot({ path: test.info().outputPath(`${step}.png`), fullPage: true });
+        };
+        await page.goto(ROUTE);
+        await fits("list");
+        await page.getByRole("button", { name: "Rename My spreadsheet" }).click();
+        await fits("list-rename");
+        await page.goto(`${ROUTE}/${id}`);
+        await fits("source");
+        await page.getByRole("button", { name: "Delete My spreadsheet" }).click();
+        await downloadWorkflow(page);
+        await page.getByRole("button", { name: "Cancel the key" }).click();
+        await fits("source-open");
+        await expect(page.getByRole("button", { name: `Forget where ${revenue.name} is` })).toBeVisible();
       });
     }
   }

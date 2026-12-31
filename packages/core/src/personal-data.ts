@@ -254,6 +254,9 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const rollUpsSet = await rows(budget, "Hierarchy roll-up settings", mine("hierarchy_rollups", "created_by", "number_id, from_period, created_at"), "number_id");
   const trees = await rows(budget, "Hierarchies", mine("hierarchies", "created_by", "id, name, created_at"));
   const openTrees = new Map((seesHierarchies ? await opened("hierarchies", ws, trees) ?? [] : []).map((r) => [r.id, r]));
+  // The person's own Spreadsheet Sources: the name they gave each and when; their places are about Metrics and stay with them.
+  const sources = await rows(budget, "spreadsheets", mine("spreadsheet_sources", "person_id", "id, name, created_at, last_fetched_at"));
+  const openSources = new Map((sight ? await opened("spreadsheet_sources", ws, sources) ?? [] : []).map((r) => [r.id, r]));
 
   const groupIds = (await rows(budget, "groups", mine("group_members", "user_id"), "group_id")).map((g) => g.group_id as number);
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
@@ -334,6 +337,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
     personalWebhooks: (await rows(budget, "personal webhooks", mine("webhooks", "owner_id", "id, name, created_at, disabled_at"))).map((w) => ({ ...(sight ? { name: w.name } : {}), created: w.created_at, switchedOff: w.disabled_at })),
     calendarLinks: (await rows(budget, "calendar links", mine("calendar_links", "person_id", "id, created_at, last_fetched_at"))).map((c) => ({ created: c.created_at, lastRead: c.last_fetched_at })),
     spreadsheetLinks: (await rows(budget, "spreadsheet links", mine("spreadsheet_links", "person_id", "id, name, created_at, last_read_at"))).map((l) => ({ ...(sight ? { name: l.name } : {}), created: l.created_at, lastRead: l.last_read_at })),
+    spreadsheetSources: sources.map((r) => ({ ...(openSources.get(r.id)?.name ? { name: openSources.get(r.id)!.name } : {}), created: r.created_at, lastFetched: r.last_fetched_at })),
     captureAddresses: (await rows(budget, "capture addresses", mine("capture_addresses", "person_id", "id, created_at"))).map((c) => ({ created: c.created_at })),
     accessRequests: (await list("requests", "access_requests", "id", "requester_id")).map((r) => ({ date: r.created_at, for: r.object_type, status: r.status })),
     joinRequests: (await list("requests", "join_requests", "id")).map((r) => ({ date: r.created_at, status: r.status })),

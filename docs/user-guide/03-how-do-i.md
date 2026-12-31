@@ -25,6 +25,7 @@ Here you find where each task is explained. Use it when you know what you want t
 | --- | --- |
 | Define a new number | [New metric](10-metrics.md#new-metric) |
 | Make many Metrics from a file | [Create Metrics from a file](11-adding-values.md#create-metrics-from-a-file) |
+| Send numbers from my own spreadsheet, as it is | [Send numbers from your spreadsheet](11-adding-values.md#send-numbers-from-your-spreadsheet) |
 | Paste history from a spreadsheet | [Paste values from a spreadsheet](11-adding-values.md#paste-values-from-a-spreadsheet) |
 | Send a value nobody asked me for | [Sending a value unasked](11-adding-values.md#sending-a-value-unasked) |
 | Answer a request by reply | [Answering by reply](11-adding-values.md#answering-by-reply) |
