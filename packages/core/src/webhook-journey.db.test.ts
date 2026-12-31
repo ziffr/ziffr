@@ -56,6 +56,20 @@ describe("the events of a Metric's journey", () => {
     }
   });
 
+  it("gives a Workspace Webhook an email address only of the person asked or reminded", async () => {
+    const x = await setup(["value.asked", "value.reminded", "value.submitted"]);
+    await x.w.shareWithEveryone(x.m.id);
+    const address = `asked-${x.sara}@example.test`;
+    await db().from("profiles").update({ email: address }).eq("id", x.sara).throwOnError();
+    for (const type of ["value.asked", "value.reminded", "value.submitted"] as const) await announceJourney(type, x.m.id, PERIOD, { personId: x.sara });
+    const rows = await x.rows();
+    expect(rows).toHaveLength(3);
+    for (const row of rows) {
+      const built = await journeyMessage(row, { ...x.env, type: row.type } as never);
+      expect(JSON.stringify(built).includes(address)).toBe(row.type !== "value.submitted");
+    }
+  });
+
   it("tells a lock made in the app once", async () => {
     const x = await setup(["value.locked", "value.unlocked"]);
     await x.w.value(x.m.id, "2026-08-01", 3);

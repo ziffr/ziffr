@@ -4,7 +4,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
-import { checkAlerts } from "./alert-firing";
+import { checkAlerts, checkMissingAlerts } from "./alert-firing";
 import { AlertRefused, createOfferedAlert, listMyAlerts, updateAlert } from "./alerts";
 import { db } from "./db";
 import { createPersonalWebhook, ownPersonalWebhookLog, setPersonalWebhooksAllowed } from "./personal-webhooks";
@@ -183,6 +183,23 @@ describe.skipIf(!hasOpenssl)("what a Webhook hears of an offered Alert", () => {
     expect(Object.keys(body.data.metric).sort()).toEqual(["id", "name"]);
     for (const leak of [SECRET, "Offer source", String(s.src.id), "formula", "owner", "description"]) expect(text.toLowerCase()).not.toContain(leak.toLowerCase());
     expect((await s.sends()).map((r) => r.state)).toEqual(["delivered"]);
+  });
+
+  it("a missing value is told with an empty value, and not once the value is in", async () => {
+    for (const arrives of [false, true]) {
+      if (rx) rx.seen.length = 0;
+      const s = await setup(true);
+      await createOfferedAlert(s.A, { metricId: s.metric.id, condition: { kind: "missing_after_due" }, webhookIds: [s.hook.id] });
+      await checkMissingAlerts(s.src.id, s.metric.id, "2026-03-01", "2026-03-10", "2026-03-11");
+      expect(await s.sends()).toHaveLength(1);
+      if (arrives) await s.src.value(s.metric.id, "2026-03-01", 30);
+      await sendWaitingWebhooks(50, s.target.id);
+      expect(rx.seen).toHaveLength(arrives ? 0 : 1);
+      if (!arrives) {
+        expect(JSON.parse(rx.seen[0].body)).toMatchObject({ type: "alert.fired", data: { period: "2026-03-01", value: "", condition: { kind: "missing_after_due" } } });
+        expect(rx.seen[0].body).not.toContain(SECRET);
+      }
+    }
   });
 
   it("with the switch off at the send: nothing leaves, the log says why in plain words, the Alert stays and its other channel is unaffected", async () => {

@@ -136,7 +136,6 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const ALERT_WEBHOOKS_MAX = 3;
 const NO_WEBHOOK = "That Webhook was not found.";
 const OFFER_NOT_OUTSIDE = "The Offer of this Metric does not allow sending it outside the Workspace members, so this Alert cannot also go to a Webhook.";
-const MISSING_NO_WEBHOOK = "An Alert on a missing value has no value to send, so it cannot also go to a Webhook.";
 
 /** The Personal Webhooks an Alert is to send to, checked: only the acting person's own, in this Workspace, each once. A
  * Webhook that is someone else's or not there is refused in the same words, so the answer tells nothing about it. Only a
@@ -199,7 +198,6 @@ export async function checkAlert(actor: Actor, input: AlertInput) {
   await checkPossible(actor, metric, input.condition);
   const { kind, level } = split(input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
-  if (webhookIds.length && kind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
   return { metric, delivery, include, kind, level, webhookIds };
 }
 
@@ -328,9 +326,6 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
       if (hooks.some((h) => !had.includes(h)) && !(await mayNameWebhooks(actor, Number(data.metric_id)))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
       own.webhook_ids = hooks;
     }
-    const hooksAfter = (own.webhook_ids as string[] | undefined) ?? ((data.webhook_ids as string[] | null) ?? []);
-    const offeredKind = change.condition !== undefined ? split(change.condition).kind : (data.kind as AlertKind);
-    if (hooksAfter.length && offeredKind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
     // A new condition is checked against what the Offer serves this person now, and starts armed.
     if (change.condition !== undefined) {
       const { kind, level } = await checkOffered(actor, await servedToMember(actor, Number(data.metric_id)), change.condition);
@@ -350,10 +345,6 @@ export async function updateAlert(actor: Actor, id: number, change: AlertChange)
   }
   if (change.paused !== undefined && typeof change.paused !== "boolean") throw new AlertRefused("An Alert is paused or not.");
   if (change.webhookIds !== undefined) patch.webhook_ids = await checkedWebhooks(actor, change.webhookIds);
-  // The Webhooks it will have after this change: an Alert on a missing value has no value to send.
-  const after = (patch.webhook_ids as string[] | undefined) ?? ((data.webhook_ids as string[] | null) ?? []);
-  const kindAfter = change.condition !== undefined ? split(change.condition).kind : (data.kind as AlertKind);
-  if (after.length && kindAfter === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
   if (change.paused !== undefined) patch.paused_by_person = change.paused;
   if (change.condition !== undefined) {
     await checkPossible(actor, metric, change.condition);
@@ -458,7 +449,6 @@ export async function createOfferedAlert(actor: Actor, input: { metricId: number
   await checkReachable(actor, delivery);
   const { kind, level } = await checkOffered(actor, offered, input.condition);
   const webhookIds = input.webhookIds === undefined ? [] : await checkedWebhooks(actor, input.webhookIds);
-  if (webhookIds.length && kind === "missing_after_due") throw new AlertRefused(MISSING_NO_WEBHOOK);
   if (webhookIds.length && !(await mayNameWebhooks(actor, input.metricId))) throw new AlertRefused(OFFER_NOT_OUTSIDE);
   const [id] = await reserveIds("alerts", 1);
   const row = await sealRow("alerts", actor.workspaceId, { id, level });

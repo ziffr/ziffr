@@ -74,6 +74,8 @@ Each Webhook chooses its events; none by default.
 | `alert.fired` | A **Tell** step of a Workflow fires. Only a Webhook that is chosen on that step and has **A Tell step fires** ticked. | [schema](../reference/webhook-events.schema.json) |
 | `ping` | The **Send test event** button. No `workspace`; `data.webhook.name` only. | [ping.json](../automations/fixtures/ping.json) |
 
+Where an event names a `person`, a Workspace Webhook gets their email address only in `value.asked` and `value.reminded` (the person asked); otherwise it is `null`.
+
 An Action is a Task or a Question, so there are no separate question events: read `data.kind`.
 
 ### The "Call a Webhook" step
@@ -292,7 +294,7 @@ None is chosen by default. A picked Metric the person has lost sight of is skipp
 
 **The full message** has every field described under [What you get](#what-you-get) and nothing else: no Breakdowns, Contacts, dashboards, Share lists or Thread messages before the latest one. The numbers are the ones that person sees (a Total's sum is of the parts they may see). Of people, a message names the assignee, the asker and the latest comment's author, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses, so `assignee.email` can be `null` on a Task the person asked of someone else.
 
-**Alerts.** An Alert's form has **Also send to** with the person's Personal Webhooks (up to 3 per Alert; none ticked at first). The Alert still tells the person as usual; a ticked Webhook also gets `alert.fired` with `metric`, `period`, `value`, `target`, the condition and a link, once each time the Alert fires. It is judged again when it is sent: if the person lost sight of the Metric, the Alert is paused or no longer names the Webhook, the Webhook is off or gone, or the value no longer meets the condition, nothing is sent. Only the person can tick a Webhook on their Alert: an Access Key, an API call or an assistant cannot. A Workspace Webhook never gets an Alert.
+**Alerts.** An Alert's form has **Also send to** with the person's Personal Webhooks (up to 3 per Alert; none ticked at first). The Alert still tells the person as usual; a ticked Webhook also gets `alert.fired` with `metric`, `period`, `value`, `target`, the condition and a link, once each time the Alert fires. It is judged again when it is sent: if the person lost sight of the Metric, the Alert is paused or no longer names the Webhook, the Webhook is off or gone, or the value no longer meets the condition (for a missing value: it has arrived), nothing is sent. An Alert on a missing value sends `value` as an empty text. Only the person can tick a Webhook on their Alert: an Access Key, an API call or an assistant cannot. A Workspace Webhook never gets an Alert.
 
 **Status back as the person.** `POST /api/webhooks/<id>/in` takes a Personal Webhook's signed requests, with the same body, signature, replay claim and answers. It acts **as the person**, for Actions sent to this Webhook that the person can still see: `link`, `done`, `reply`, `answer` and `reopen`. `done`, `reopen` and `answer` only for Actions given to the person; `reply` also for one they asked. The Thread says "Marked done in <Webhook name>" and the change is the person's. It can never approve or send back a value, share, invite or change a setting. The switch, the person's role and their sight are checked at every request; a request that fails any of them answers the same `404` as an unknown id.
 

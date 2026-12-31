@@ -1,7 +1,7 @@
 // What "Connect n8n" takes and writes (spec 0142; GLOSSARY: Feed Key, Webhook), without a database.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkKitFlow, fillKitFlow, webhookUse, type KitFlowFile } from "./kit-connect-fill";
+import { checkKitFlow, fillKitFlow, webhookEvents, webhookUse, type KitFlowFile } from "./kit-connect-fill";
 
 const DIR = new URL("../../../docs/automations/", import.meta.url);
 const templates = readdirSync(DIR).filter((f) => /-ziffr\.json$|^[a-z-]+\.json$/.test(f) && !["feed-templates.json", "template-steps.json"].includes(f)).map((f) => [f, JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as KitFlowFile] as const);
@@ -28,6 +28,13 @@ describe("Connect n8n: what is taken", () => {
     expect(webhookUse(templates.find(([f]) => f === "todoist-to-ziffr.json")![1])).toBe("reports");
     expect(webhookUse(templates.find(([f]) => f === "exports-from-ziffr.json")![1])).toBe("sends");
     expect(webhookUse(templates.find(([f]) => f === "any-feed.json")![1])).toBeNull();
+  });
+
+  it("asks for the events each flow is for", () => {
+    const events = (name: string) => webhookEvents(templates.find(([f]) => f === name)![1]);
+    expect(events("run-feed-again-from-ziffr.json")).toEqual(["value.missing"]);
+    expect(events("exports-from-ziffr.json")).toEqual(["export.ready", "export.failed"]);
+    expect(events("todoist-from-ziffr.json")).toEqual(["action.created", "action.updated", "action.done"]);
   });
 
   it("asks for a signing secret only in Ziffr's own flows, and takes no look-alike", () => {
