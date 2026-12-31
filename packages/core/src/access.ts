@@ -639,6 +639,15 @@ export async function forecastsFor(actor: Actor, slug: string): Promise<Point[]>
   return (await getForecastSeries(actor.workspaceId, metrics, [metric.id]))[slug] ?? [];
 }
 
+/** The Provisional values (spec 0149) of those of these Metrics the person sees; nothing is told of any other. */
+export async function provisionalFor(actor: Actor, ids: readonly number[]) {
+  const wanted = new Set(ids);
+  if (!wanted.size) return {};
+  const metrics = await getMetrics(actor.workspaceId);
+  const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
+  return shownProvisional(actor.workspaceId, [...wanted].filter((id) => seen.has(id)));
+}
+
 /** What sharing these metrics would show each person or Group that they cannot see on their own: they don't
  * own them, don't submit to them, and they were not shared with them directly. Keys: person id, or "g<id>". */
 export async function revealedBy(ws: string, metricIds: number[], ownerId: string): Promise<Record<string, string[]>> {

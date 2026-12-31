@@ -76,7 +76,7 @@ export function QuickLookPanel({ slug, back }: { slug: string; back?: { label: s
         </div>
       </div>
       {provisional && <p className="text-sm" data-provisional><span className="fig font-semibold">{ratingValueWords(m, provisional.value) ?? formatValue(m, provisional.value, numberStyle)}</span> <span className="text-muted-foreground">{provisionalMark(provisional.asOf)}</span></p>}
-      {m.kind !== "rating" && pts.length > 1 && <Sparkline points={pts} height={64} tone={health(against, last?.value)} />}
+      {m.kind !== "rating" && pts.length > 1 && <Sparkline provisional={provisional?.value} points={pts} height={64} tone={health(against, last?.value)} />}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Target</dt><dd className="fig min-w-0 text-right">{target.words}</dd>
         <dt className="text-muted-foreground">Owner</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{ownerName ?? "–"}</dd>
