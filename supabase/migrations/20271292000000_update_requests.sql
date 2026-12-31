@@ -205,7 +205,7 @@ $$;
 alter table webhook_sends add column provisional boolean;
 
 -- Only counts what was told once (spec 0148); no visitor writes it. It was on neither list of the demo (spec 0051).
-insert into demo_closed_tables (table_name, reason) values ('webhook_events_once', 'Webhooks are not for the demo');
+insert into demo_closed_tables (table_name, reason) values ('webhook_events_once', 'Webhooks are not for the demo') on conflict do nothing;
 
 -- Retention also removes the Provisional values of the periods it condenses or deletes.
 create or replace function retention_remove_values(p_ws uuid, p_metric int, p_from date, p_to date, p_periods date[], p_expected int, p_states boolean, p_condensed uuid default null)
