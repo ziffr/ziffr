@@ -58,7 +58,16 @@ export function useSnapshotEntry({ dashboardId, snapshots, canTake, auto, yearSt
 
 /** Picks the period to take a Snapshot of: by default the last complete month that has values and no Snapshot yet.
  * The core says which periods have none or are taken; those cannot be chosen, and a taken one can be opened. */
-function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: number; yearStart: YearStart; today: string; onClose: () => void }) {
+function TakeDialog(props: React.ComponentProps<typeof TakeForm>) {
+  // The form holds its state inside the panel, which reads its content once.
+  return (
+    <SlideOverWindow title="Take a Snapshot" onClose={props.onClose}>
+      <TakeForm {...props} />
+    </SlideOverWindow>
+  );
+}
+
+function TakeForm({ dashboardId, yearStart, today, onClose }: { dashboardId: number; yearStart: YearStart; today: string; onClose: () => void }) {
   const [kind, setKind] = useState<SnapshotPeriodKind>("month");
   // Undefined while asking; null when the read failed, which rules no period out: taking says why not.
   const [choices, setChoices] = useState<SnapshotChoices | null | undefined>(undefined);
@@ -87,7 +96,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
   const id = useId();
   return (
-    <SlideOverWindow title="Take a Snapshot" onClose={onClose}>
+    <>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">The dashboard as it is now, with the values up to the end of the period. Its numbers never change; you write its words afterwards. It is a draft for you and the dashboard’s Editors until you show it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -118,19 +127,28 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
           <Button disabled={blocked} onClick={() => take(takeSnapshot)}>{chosen?.closes ? "Take Closing Snapshot" : "Take interim Snapshot"}</Button>
         </div>
       </div>
-    </SlideOverWindow>
+    </>
   );
 }
 
 /** Whether, and how often, the dashboard takes a Snapshot by itself, and how long it waits for the Locks. */
-function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto: { every: SnapshotPeriodKind | null; waitDays: number }; onClose: () => void }) {
+function AutoDialog(props: React.ComponentProps<typeof AutoForm>) {
+  // The form holds its state inside the panel, which reads its content once.
+  return (
+    <SlideOverWindow title="Take Snapshots by themselves" onClose={props.onClose}>
+      <AutoForm {...props} />
+    </SlideOverWindow>
+  );
+}
+
+function AutoForm({ dashboardId, auto, onClose }: { dashboardId: number; auto: { every: SnapshotPeriodKind | null; waitDays: number }; onClose: () => void }) {
   const router = useRouter();
   const [kind, setKind] = useState<string>(auto.every ?? "");
   const [wait, setWait] = useState(String(auto.waitDays));
   const [pending, run] = useTransition();
   const id = useId();
   return (
-    <SlideOverWindow title="Take Snapshots by themselves" onClose={onClose}>
+    <>
       <div className="space-y-4">
         <p className="text-sm text-muted-foreground">Each period’s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -154,6 +172,6 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
           })}>Save</Button>
         </div>
       </div>
-    </SlideOverWindow>
+    </>
   );
 }

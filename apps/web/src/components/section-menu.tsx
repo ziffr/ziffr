@@ -66,7 +66,16 @@ export function SectionMenu({ section, widgets, data, canUp, canDown, onMove }: 
   );
 }
 
-function SectionForm({ section, widgets, data, onSave, onClose }: Pick<Props, "section" | "widgets" | "data"> & { onSave: (patch: Parameters<typeof updateWidget>[1]) => void; onClose: () => void }) {
+function SectionForm(props: React.ComponentProps<typeof SectionFields>) {
+  // The form holds its state inside the panel, which reads its content once.
+  return (
+    <SlideOverWindow title="Edit section" description="Every card below it, down to the next section, belongs to it." onClose={props.onClose}>
+      <SectionFields {...props} />
+    </SlideOverWindow>
+  );
+}
+
+function SectionFields({ section, widgets, data, onSave, onClose }: Pick<Props, "section" | "widgets" | "data"> & { onSave: (patch: Parameters<typeof updateWidget>[1]) => void; onClose: () => void }) {
   const id = useId();
   const [heading, setHeading] = useState(section.title ?? "");
   const [line, setLine] = useState<SectionLineKind>(sectionLineOf(section.settings));
@@ -81,7 +90,7 @@ function SectionForm({ section, widgets, data, onSave, onClose }: Pick<Props, "s
   const [picks, setPicks] = useState<number[]>(() => sectionPicks(section.settings).filter((p) => choices.some((c) => c.id === p)));
   const save = () => onSave({ title: heading.trim() || null, settings: { sectionLine: line, sectionWords: words, sectionMetrics: picks, sectionFolded: folded } });
   return (
-    <SlideOverWindow title="Edit section" description="Every card below it, down to the next section, belongs to it." onClose={onClose}>
+    <>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <label className="block space-y-1 text-sm"><span className="font-medium">Heading</span>
             <Input autoFocus value={heading} onChange={(e) => setHeading(e.target.value)} maxLength={NOTE_HEADING_MAX} placeholder="Sales, for example" className="max-md:h-11" />
@@ -126,6 +135,6 @@ function SectionForm({ section, widgets, data, onSave, onClose }: Pick<Props, "s
             <Button type="submit" className="max-md:h-11">Save</Button>
           </div>
         </form>
-    </SlideOverWindow>
+    </>
   );
 }

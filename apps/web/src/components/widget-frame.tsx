@@ -729,7 +729,7 @@ function AskPanel({ initialKind, metric, data, initialPeriod, row, onDone }: { i
           </NativeSelect>
         </Field>
       </div>
-      <Button type="submit" className="w-full" disabled={pending || !text.trim() || !assignee}>{kind === "task" ? "Assign task" : "Send question"}</Button>
+      <Button type="submit" className="w-full" disabled={pending || !seeing || !text.trim() || !assignee}>{kind === "task" ? "Assign task" : "Send question"}</Button>
     </form>
   );
 }
