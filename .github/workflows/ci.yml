@@ -505,7 +505,7 @@ jobs:
           # The local Supabase's address and keys are fixed development values, not secrets.
           eval "$(supabase status -o json | node -e 'const s = JSON.parse(require("fs").readFileSync(0, "utf8")); for (const k of ["API_URL", "ANON_KEY", "SERVICE_ROLE_KEY"]) console.log(`export ${k}=${JSON.stringify(s[k])}`)')"
           export SUPABASE_URL="$API_URL" SUPABASE_SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" NEXT_PUBLIC_SUPABASE_URL="$API_URL" NEXT_PUBLIC_SUPABASE_ANON_KEY="$ANON_KEY"
-          pnpm --filter @ziffr/web build
+          NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @ziffr/web build
           # Counts what each page asks the database, for the step "Reads per page"; the app itself is as built.
           export ZIFFR_PAGE_READS_FILE="$RUNNER_TEMP/page-reads.jsonl"
           export NODE_COUNTER="--import $GITHUB_WORKSPACE/scripts/page-reads-counter.mjs"
