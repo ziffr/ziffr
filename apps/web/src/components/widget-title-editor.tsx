@@ -24,8 +24,7 @@ export function WidgetTitleEditor({ widget, data, onSave }: { widget: FrameWidge
   const fallback = previewTitle(widget, data, "");
   const shown = previewTitle(widget, data, text);
   return (
-    <form className="space-y-3 p-3 text-sm" onSubmit={(e) => { e.preventDefault(); onSave(text.trim() || null); }}>
-      <div className="font-semibold">Title</div>
+    <form className="space-y-3 text-sm" onSubmit={(e) => { e.preventDefault(); onSave(text.trim() || null); }}>
       <label className="block space-y-1">
         <span className="text-xs text-muted-foreground">Leave empty for the default title. Words in braces fill themselves in, see below.</span>
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder={fallback} maxLength={MAX_TITLE} aria-label="Title" />

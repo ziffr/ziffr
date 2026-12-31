@@ -12,10 +12,10 @@ import { removeWidget, updateWidget } from "@/app/canvas-actions";
 import { shown, unwrap } from "@/lib/action-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { sectionName } from "./section-bar";
 
 const LINES: { value: SectionLineKind; label: string; hint: string }[] = [
@@ -37,7 +37,7 @@ type Props = {
 /** The menu at the end of a Section's bar, and the window it opens. */
 export function SectionMenu({ section, widgets, data, canUp, canDown, onMove }: Props) {
   const [editing, setEditing] = useState(false);
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
   const name = sectionName(section);
   const act = (f: () => Promise<unknown>, title: string, then?: () => void) => start(async () => {
     try { unwrap(await f()); then?.(); } catch (e) { toast.error(title, { description: shown(e) }); }
@@ -59,14 +59,14 @@ export function SectionMenu({ section, widgets, data, canUp, canDown, onMove }: 
         </DropdownMenuContent>
       </DropdownMenu>
       {editing && (
-        <SectionForm section={section} widgets={widgets} data={data} pending={pending} onClose={() => setEditing(false)}
+        <SectionForm section={section} widgets={widgets} data={data} onClose={() => setEditing(false)}
           onSave={(patch) => act(() => updateWidget(section.id, patch), "Not saved", () => setEditing(false))} />
       )}
     </>
   );
 }
 
-function SectionForm({ section, widgets, data, pending, onSave, onClose }: Pick<Props, "section" | "widgets" | "data"> & { pending: boolean; onSave: (patch: Parameters<typeof updateWidget>[1]) => void; onClose: () => void }) {
+function SectionForm({ section, widgets, data, onSave, onClose }: Pick<Props, "section" | "widgets" | "data"> & { onSave: (patch: Parameters<typeof updateWidget>[1]) => void; onClose: () => void }) {
   const id = useId();
   const [heading, setHeading] = useState(section.title ?? "");
   const [line, setLine] = useState<SectionLineKind>(sectionLineOf(section.settings));
@@ -81,13 +81,8 @@ function SectionForm({ section, widgets, data, pending, onSave, onClose }: Pick<
   const [picks, setPicks] = useState<number[]>(() => sectionPicks(section.settings).filter((p) => choices.some((c) => c.id === p)));
   const save = () => onSave({ title: heading.trim() || null, settings: { sectionLine: line, sectionWords: words, sectionMetrics: picks, sectionFolded: folded } });
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent>
+    <SlideOverWindow title="Edit section" description="Every card below it, down to the next section, belongs to it." onClose={onClose}>
         <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save(); }}>
-          <DialogHeader>
-            <DialogTitle>Edit section</DialogTitle>
-            <DialogDescription>Every card below it, down to the next section, belongs to it.</DialogDescription>
-          </DialogHeader>
           <label className="block space-y-1 text-sm"><span className="font-medium">Heading</span>
             <Input autoFocus value={heading} onChange={(e) => setHeading(e.target.value)} maxLength={NOTE_HEADING_MAX} placeholder="Sales, for example" className="max-md:h-11" />
           </label>
@@ -126,12 +121,11 @@ function SectionForm({ section, widgets, data, pending, onSave, onClose }: Pick<
             <Checkbox checked={folded} onCheckedChange={(v) => setFolded(v === true)} />
             <span>Starts folded<span className="block text-xs text-muted-foreground">Everyone can open it. Print and Present always show its cards.</span></span>
           </label>
-          <DialogFooter>
+          <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" className="max-md:h-11" onClick={onClose}>Cancel</Button>
-            <Button type="submit" className="max-md:h-11" disabled={pending}>Save</Button>
-          </DialogFooter>
+            <Button type="submit" className="max-md:h-11">Save</Button>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+    </SlideOverWindow>
   );
 }

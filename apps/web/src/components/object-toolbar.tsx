@@ -6,7 +6,7 @@ import { Fragment, useState } from "react";
 import { Check, Eye, History, Link2, MoreHorizontal, Palette } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "./slide-over-window";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ShareSheet } from "./share-sheet";
 import { useShowWhoCanSee } from "./who-can-see";
@@ -16,6 +16,7 @@ import { FontsPicker } from "./fonts-picker";
 import { ThemePicker } from "./theme-picker";
 import type { Group, Profile, Share, Theme } from "@ziffr/core/types";
 import { cn } from "@/lib/utils";
+import { isActionError } from "@/lib/action-error";
 
 type Open = "theme" | null;
 
@@ -119,15 +120,22 @@ export function ObjectToolbar({ type, id, people, children, phone, share, viewLi
       </DropdownMenu>
       <VersionsSheetOpen type={type} id={id} people={people} />
       {open === "theme" && theme && (
-        <Dialog open onOpenChange={(o) => { if (!o) close(); }}>
-          <DialogContent>
-            <DialogTitle>App Content</DialogTitle>
-            <DialogDescription>The colours and fonts this {type} is drawn in. Ziffr&rsquo;s own screens keep their look.</DialogDescription>
-            <ThemePicker {...theme} />
-            {fonts && <FontsPicker {...fonts} />}
-          </DialogContent>
-        </Dialog>
+        <SlideOverWindow title="App Content" description={`The colours and fonts this ${type} is drawn in. Ziffr’s own screens keep their look.`} short onClose={close}>
+          <LookForm theme={theme} fonts={fonts} />
+        </SlideOverWindow>
       )}
+    </div>
+  );
+}
+
+/** The App Content and fonts pickers. The side panel reads its content once, so what was picked is kept here. */
+function LookForm({ theme, fonts }: Pick<ObjectToolbarProps, "fonts"> & { theme: NonNullable<ObjectToolbarProps["theme"]> }) {
+  const [value, setValue] = useState(theme.value);
+  const [font, setFont] = useState(fonts?.value ?? null);
+  return (
+    <div className="space-y-3">
+      <ThemePicker {...theme} value={value} onChange={async (id) => { const r = await theme.onChange(id); if (!isActionError(r)) setValue(id); return r; }} />
+      {fonts && <FontsPicker {...fonts} value={font} tokens={theme.themes.find((t) => t.id === value)?.tokens ?? fonts.tokens} onChange={async (key) => { const r = await fonts.onChange(key); if (!isActionError(r)) setFont(key); return r; }} />}
     </div>
   );
 }

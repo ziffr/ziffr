@@ -12,7 +12,7 @@ import { closePeriodNow, setAutoSnapshots, snapshotChoices, takeSnapshot } from 
 import { useConfirm, type ConfirmOptions } from "@/components/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { formatDate } from "@ziffr/core/format";
@@ -32,7 +32,7 @@ export const closeWords = (label: string): ConfirmOptions => ({
   confirmLabel: "Close period now", cancelLabel: "Keep waiting", destructive: false,
 });
 
-/** The Snapshots entry of one dashboard’s More menu, and the two windows it opens; `canTake` for its owner and Editors who may
+/** The Snapshots entry of one dashboard’s More menu, and the two panels it opens; `canTake` for its owner and Editors who may
  * create. `auto` is how it takes Snapshots by itself, given only to its owner, who alone may change it (#176). `today` is
  * the day it is in the Workspace, from the server: which periods are complete never follows the browser’s calendar. The
  * entry is null for whoever sees none and may take none. Draw `dialogs` once beside the toolbar. */
@@ -87,12 +87,9 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
   const pick = (k: SnapshotPeriodKind) => { setKind(k); setStart(null); };
   const id = useId();
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogTitle>Take a Snapshot</DialogTitle>
-        <DialogDescription>
-          The dashboard as it is now, with the values up to the end of the period. Its numbers never change; you write its words afterwards. It is a draft for you and the dashboard&rsquo;s Editors until you show it.
-        </DialogDescription>
+    <SlideOverWindow title="Take a Snapshot" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">The dashboard as it is now, with the values up to the end of the period. Its numbers never change; you write its words afterwards. It is a draft for you and the dashboard’s Editors until you show it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={`${id}-kind`}>Period</FieldLabel>
@@ -115,13 +112,13 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
         {dialog}
         {existing && <Link href={`/dashboards/${dashboardId}/snapshots/${existing.takenId}`} onClick={onClose} className="inline-flex min-h-11 items-center text-sm underline underline-offset-2">Open the Closing Snapshot of {existing.label}</Link>}
         {none && <p role="status" className="text-sm">{none}</p>}
-        <DialogFooter>
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           {chosen && !chosen.closes && choices && <Button variant="outline" disabled={blocked} onClick={async () => { if (await confirm(closeWords(chosen.label))) take(closePeriodNow); }}>Close period now…</Button>}
           <Button disabled={blocked} onClick={() => take(takeSnapshot)}>{chosen?.closes ? "Take Closing Snapshot" : "Take interim Snapshot"}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </SlideOverWindow>
   );
 }
 
@@ -133,12 +130,9 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
   const [pending, run] = useTransition();
   const id = useId();
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
-      <DialogContent>
-        <DialogTitle>Take Snapshots by themselves</DialogTitle>
-        <DialogDescription>
-          Each period&rsquo;s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.
-        </DialogDescription>
+    <SlideOverWindow title="Take Snapshots by themselves" onClose={onClose}>
+      <div className="space-y-4">
+        <p className="text-sm text-muted-foreground">Each period’s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field>
             <FieldLabel htmlFor={`${id}-every`}>Take one</FieldLabel>
@@ -152,14 +146,14 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
             <Input id={`${id}-wait`} aria-label="Wait at most, in days" type="number" min={0} max={60} value={wait} onChange={(e) => setWait(e.target.value)} disabled={!kind} />
           </Field>
         </div>
-        <DialogFooter>
+        <div className="flex flex-wrap justify-end gap-2">
           <Button variant="outline" onClick={onClose}>Cancel</Button>
           <Button disabled={pending} onClick={() => run(async () => {
             try { unwrap(await setAutoSnapshots(dashboardId, kind || null, Number(wait))); toast.success(kind ? `A Snapshot of every ${every(kind as SnapshotPeriodKind)} is taken by itself` : "Snapshots are taken by hand only"); onClose(); router.refresh(); }
             catch (err) { toast.error("Not saved", { description: shown(err) }); }
           })}>Save</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </div>
+      </div>
+    </SlideOverWindow>
   );
 }
