@@ -6,7 +6,8 @@
 // from lists) and their series from `allSeriesFor` as this reader; a pin of a Metric that is no longer visible is skipped.
 // The pins are read for this person and Workspace only, with ids the database holds, never from the message. Only a name,
 // a figure, its period and a change leave here, and counts of the person's own waiting items and Schedule.
-import { allSeriesFor } from "./access";
+import { allSeriesFor, provisionalFor } from "./access";
+import { earlyWords } from "./chat-answers";
 import type { Actor } from "./actor";
 import type { CaptureReply } from "./capture-chat";
 import { contextOf } from "./capture";
@@ -49,20 +50,22 @@ export async function homeAnswer(actor: Actor, language: Language): Promise<Capt
     chosen = (await byRecency(actor.workspaceId, mine.length ? mine : metrics.filter((m) => m.kind !== "rating"))).slice(0, MOST);
   }
   chosen = chosen.slice(0, MOST);
-  const [{ series }, context, yearStart, site, s, worth] = await Promise.all([
+  const [{ series }, context, yearStart, site, s, worth, early] = await Promise.all([
     chosen.length ? allSeriesFor(actor, { points: 6, slugs: chosen.map((m) => m.slug) }) : Promise.resolve({ series: {} as Record<string, { period: string; value: number }[]> }),
     contextOf(actor.workspaceId),
     yearStartOf(actor.workspaceId),
     siteOf(),
     schedule(actor),
     worthALook(actor).catch(() => ({ items: [] as { kind: string }[] })),
+    provisionalFor(actor, chosen.map((m) => m.id)),
   ]);
   const ok = new Set(metrics.map((m) => m.id));
   const lines: string[] = [];
   for (const m of chosen) {
     const points = latestOfEach(series[m.slug] ?? []);
     const at = points.at(-1);
-    if (!at) { lines.push(`- ${m.name}: ${say(language, "no value yet", "noch kein Wert")}`); continue; }
+    const soon = early[m.id] ? earlyWords(m, early[m.id], context.style, language, yearStart) : "";
+    if (!at) { lines.push(`- ${m.name}: ${soon || say(language, "no value yet", "noch kein Wert")}`); continue; }
     const scale = m.kind === "rating" ? scaleOf(m.scale) : null;
     const shown = scale ? stepLabel(scale, at.value) : formatValue(m, at.value, context.style);
     const before = scale ? undefined : points.find((p) => p.period === shiftPeriod(at.period, m.period, -1));
@@ -72,7 +75,7 @@ export async function homeAnswer(actor: Actor, language: Language): Promise<Capt
       const c = changesInPoints(m) ? formatPoints(difference(at.value, before.value), m.decimals, context.style) : pct === null ? null : formatChange(pct, context.style);
       if (c) change = `, ${c} ${say(language, "on the period before", "gegenüber der Vorperiode")}`;
     }
-    lines.push(`- ${m.name}: ${shown} (${periodLabel(at.period, m.period, yearStart)})${change}`);
+    lines.push(`- ${m.name}: ${shown} (${periodLabel(at.period, m.period, yearStart)})${change}${soon ? ` · ${soon}` : ""}`);
   }
   // At most three attention lines: what waits, what is late, what is worth a look.
   const waiting = (await waitingItems(actor, s)).total;

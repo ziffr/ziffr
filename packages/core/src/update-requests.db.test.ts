@@ -2,6 +2,8 @@
 // the Observations, the ordinary asking stays, and only the people who may send a request can.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { myMetricsAnswer, oneMetricAnswer } from "./chat-answers";
+import { homeAnswer } from "./chat-home";
 import { createDashboard, placeWidget } from "./dashboards";
 import { createDerivedMetric } from "./derived-metrics";
 import { must, offeredSetup } from "./test/offered-fixtures";
@@ -72,6 +74,7 @@ describe("an Update Request", () => {
     expect(r).toMatchObject({ ok: true, detail: expect.stringContaining("today's number") });
     expect(await valuesOf(first.id)).toEqual([]);
     expect(await provisionalValues(w.id, [first.id])).toMatchObject([{ value: 40, submitterId: sara }]);
+    for (const answer of [await oneMetricAnswer(actor, first.id, "", "en"), await myMetricsAnswer(actor, "en"), await homeAnswer(actor, "en")]) expect(answer[0].text).toContain("40 (provisional, ");
     expect((await prompts(first.id))[0].answered_at).not.toBeNull();
     const { data: request } = await db().from("update_requests").select("told_at").eq("id", sent.id).single();
     expect(request!.told_at).not.toBeNull();
