@@ -14,6 +14,8 @@ import type { Actor } from "./actor";
 
 const sara: Actor = { personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" };
 const all = { ratingSource: "all" } as const;
+// Only the seed's own: the demo's roles (demo-role-packs.db.test.ts) add Goals of theirs, and a shard may run them first.
+const SEEDED = ["team-health-check", "sprint-goal-met", "project-confidence", "customer-satisfaction", "onboarding-experience"];
 
 beforeAll(async () => {
   const { error } = await db().rpc("prototype_seed_goals");
@@ -22,7 +24,7 @@ beforeAll(async () => {
 
 describe("the demo's Ratings", () => {
   it("are five, each with at least eight check-ins by made-up people", async () => {
-    const { data: ratings } = await db().from("metrics").select("id, slug").eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "rating");
+    const { data: ratings } = await db().from("metrics").select("id, slug").eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "rating").in("slug", SEEDED);
     expect((ratings ?? []).length).toBe(5);
     for (const r of ratings ?? []) {
       const { data: obs } = await db().from("observations").select("submitter_id").eq("metric_id", r.id);
@@ -33,7 +35,7 @@ describe("the demo's Ratings", () => {
 
   it("are not made twice by a second call", async () => {
     await db().rpc("prototype_seed_goals");
-    const { count } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "rating");
+    const { count } = await db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("kind", "rating").in("slug", SEEDED);
     expect(count).toBe(5);
     const { count: boards } = await db().from("dashboards").select("id", { count: "exact", head: true }).eq("workspace_id", DEMO_WORKSPACE_ID).eq("name", "Goals");
     expect(boards).toBe(1);
