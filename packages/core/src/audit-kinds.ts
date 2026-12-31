@@ -76,6 +76,8 @@ export const AUDIT_KINDS = {
   "feed.update_mode_changed": "changed how the Feed updates",
   "feed.wins_over_people_changed": "changed whether the Feed wins over other channels",
   "feed.schedule_changed": "changed how often the Feed runs",
+  "feed.run": "ran the Feed",
+  "feed.run_address": "changed where Ziffr calls the Feed",
   "feed.deleted": "deleted the Feed",
   "feed.figure_set": "set the figure a Feed brings in for a Metric of",
   "feed.check_run": "ran Check my setup for",

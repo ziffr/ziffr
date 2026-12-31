@@ -104,6 +104,14 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
     if (mine.some((p) => p.update_request_id === null)) return null;
     ids = mine.map((p) => Number(p.update_request_id));
   }
+  // A Feed has no Prompts: what it sends for a Metric asked of it (Run now) is early too.
+  if (!ids.length && senderId && replied === undefined) {
+    const { data: feed } = await db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", senderId).maybeSingle();
+    if (feed) {
+      const { data: items } = await db().from("update_request_metrics").select("request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period);
+      ids = (items ?? []).map((i) => Number(i.request_id));
+    }
+  }
   if (!ids.length) return null;
   const { data: open } = await db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws)).limit(1);
   return open?.[0] ? { requestId: Number(open[0].id) } : null;

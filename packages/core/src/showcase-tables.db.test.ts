@@ -20,6 +20,8 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "kit_terms",
   // Asking for today's numbers (spec 0149): the Workspace's own requests and the values answered; they are asked the way prompts are, and let nobody in.
   "provisional_values", "update_requests", "update_request_metrics",
+  // Where a Feed's automation takes "Ziffr asks" (spec 0149): an outbound address and its secret, never carried.
+  "feed_runs",
   // Which Webhook events were already told once: keys and days; the sending itself is the Webhooks' own.
   "webhook_events_once",
   // The automation flows kept from a Starter Kit (spec 0142): files to read and download; Ziffr never runs them, and they send nothing and let nobody in.

@@ -55,6 +55,7 @@ Each Webhook chooses its events; none by default.
 | `value.recorded` | A value counted or was replaced for a Metric, after Approval where one is needed. Never for an Import. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
 | `value.asked` | Someone is asked for a number. | [value-asked.json](../automations/fixtures/value-asked.json) |
 | `value.reminded` | They are reminded. | [value-reminded.json](../automations/fixtures/value-reminded.json) |
+| `value.update_requested` | Somebody pressed Run now, or asked for today's numbers: the Feed that sends the Metric is to run once. The Feed is named. | [value-update-requested.json](../automations/fixtures/value-update-requested.json) |
 | `value.missing` | No value by the Due Date, told once; the Feed that sends the Metric is named. | [value-missing.json](../automations/fixtures/value-missing.json) |
 | `value.submitted` | A number is sent in. It carries no figure; `waiting` says whether it waits for a check or an Approval. | [value-submitted.json](../automations/fixtures/value-submitted.json) |
 | `value.approval_requested` | A number waits for a Self-check or an Approval. | [value-approval-requested.json](../automations/fixtures/value-approval-requested.json) |
