@@ -760,3 +760,10 @@ Every n8n flow Ziffr ships has a webhook that is switched on, so its address is 
 
 - **Real Connectors.** Ticket systems are still simulated (WhatsApp is a preview, item 34). Making them real needs signed webhooks, an allowlist of the addresses they call, and their own threat review, like email (spec 0004) and Slack (spec 0007) had.
 - **Lawyer review** of the license texts before the repository is public (ADR 0002).
+
+## Running a Feed from Ziffr (spec 0149)
+
+- Ziffr makes an outgoing call to an address an Owner or Admin entered. It goes through `outboundRequest` (https, no private host unless the Installation allows it), is signed with the Feed's own secret, and a Feed is run at most once in 10 minutes. The answer body is not shown.
+- The address and the signing secret are sealed with the Workspace Key. The secret leaves only inside the automation file, which only Owners and Admins download.
+- Someone who may send an Update Request for a Metric can thereby run its Feed. Only the Metrics they asked for are announced; the run covers all the Feed's Metrics, so their early values stay Provisional. If what was asked cannot be read, the value is refused, not recorded as final.
+
