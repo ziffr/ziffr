@@ -54,6 +54,7 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
           <p>This Feed suggests where Ziffr should call its automation. Nothing is called until you accept it.</p>
           <p className="font-mono [overflow-wrap:anywhere]">{info.suggested}</p>
           {info.url && <p className="text-muted-foreground">Accepting replaces the address below.</p>}
+          <p className="text-base">Ziffr would call the server <strong className="[overflow-wrap:anywhere]">{new URL(info.suggested).host}</strong></p>
           <div className="flex flex-wrap gap-2">
             <Button type="button" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await acceptFeedRunSuggestion(feedId, info.suggested)))}>Accept address</Button>
             <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await dismissFeedSuggestion(feedId)))}>Dismiss</Button>

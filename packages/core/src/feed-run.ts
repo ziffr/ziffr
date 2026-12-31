@@ -87,7 +87,7 @@ export async function keepFeedAskAddress(actor: Actor, feedId: string, path: str
   await ensureRow(ws, feedId);
   const row = await rowOf(ws, feedId);
   const fill = url && !row?.url && !outboundUrlProblem(url, { privateHosts: (await webhookRules(ws)).privateHosts });
-  await write(ws, feedId, { ask_path: path, ...(fill ? { url } : {}) });
+  await write(ws, feedId, { ask_path: path, ...(fill ? { url: new URL(url).href } : {}) });
 }
 
 /** Sets or clears where the Feed's automation is called (Owners and Admins). */
@@ -109,6 +109,8 @@ export async function setFeedRunAddress(actor: Actor, feedId: string, address: s
  */
 export async function suggestFeedRunAddress(feed: FeedActor, address: string): Promise<{ suggested: true }> {
   const ws = feed.workspaceId;
+  // SECURITY: characters nobody can see (control, bidi, zero-width) would let a suggestion read as another address.
+  if (/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(String(address ?? "").trim())) throw new Refused("That address holds characters that cannot be seen.");
   const url = await checkedAddress(ws, address);
   if (!url) throw new Refused("Send an address.");
   const target = await liveFeed(ws, feed.feedId);
@@ -145,13 +147,14 @@ export async function dismissFeedRunSuggestion(actor: Actor, feedId: string): Pr
   await audit(actor, { kind: "feed.run_address_dismissed", object: { type: "feed", id: feed.person_id, name: feed.name } });
 }
 
-/** An address trimmed and passed through the outbound checks; empty stays empty. */
+/** An address passed through the outbound checks, in its parsed form; empty stays empty. SECURITY: what is stored, shown,
+ * compared and called is this one form, so a look-alike host shows as what it is (`xn--`). */
 async function checkedAddress(ws: string, address: string): Promise<string> {
   const url = String(address ?? "").trim();
   if (url.length > 2000) throw new Refused("That address is too long.");
   const problem = url ? outboundUrlProblem(url, { privateHosts: (await webhookRules(ws)).privateHosts }) : null;
   if (problem) throw new Refused(problem);
-  return url;
+  return url ? new URL(url).href : "";
 }
 
 /** Whether a Workspace Webhook listens for `value.update_requested`, so a run can be heard without an address. */

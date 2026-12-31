@@ -106,6 +106,18 @@ describe("Run now on a Feed", () => {
     expect(sentTo(url)).toEqual([]);
   });
 
+  it("keeps the parsed form of an address and refuses characters nobody sees", async () => {
+    const feed = await feedOf("Look-alike", [(await w.metric(owner, { name: "Look-alike visits" })).id]);
+    for (const hidden of ["\u200b", "\u202e", "\u0007", "\u2066", "\n"]) await expect(suggestFeedRunAddress(asFeed(feed), `https://exam${hidden}ple.com/x`)).rejects.toThrow("cannot be seen");
+    // A Cyrillic "a" in the host shows as what it is.
+    await suggestFeedRunAddress(asFeed(feed), "https://ex\u0430mple.com:443/a b");
+    const { suggested } = (await feedRuns(admin(), [feed]))[feed];
+    expect(suggested).toMatch(/^https:\/\/xn--[a-z0-9-]+\.com\/a%20b$/);
+    await acceptFeedRunAddress(admin(), feed, suggested);
+    await setFeedRunAddress(admin(), feed, "HTTPS://Example.COM");
+    expect((await feedRuns(admin(), [feed]))[feed].url).toBe("https://example.com/");
+  });
+
   it("never replaces an accepted address by itself, and drops a dismissed suggestion", async () => {
     const feed = await feedOf("Kept", [first.id]);
     await setFeedRunAddress(admin(), feed, "https://example.com/mine");
