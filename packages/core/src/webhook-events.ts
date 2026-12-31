@@ -28,6 +28,10 @@ export type SendSubject = {
   personId?: string | null;
   /** Whether a value that was sent in then waited. */
   waiting?: boolean;
+  /** A "Call a Webhook" step: its id in the Workflow. */
+  stepId?: string;
+  /** A "Call a Webhook" step: the Workspace Webhooks it names; no other Workspace Webhook hears it. */
+  named?: readonly string[];
   /** Tell this only once in the Workspace under this key, however often the change is seen again. */
   once?: string;
 };
@@ -62,7 +66,7 @@ export async function queueWebhookEvents(workspaceId: string, type: WebhookEvent
       const hears = hooks.filter((h) => {
         // No echo: a change a Webhook reported is not sent back to that Webhook (Ziffr is the single source of truth).
         if (source.type === "webhook" && h.id === source.webhookId) return false;
-        if (h.owner_id === null) return passesFilter(h, metricIds, workflowId);
+        if (h.owner_id === null) return (!subject.named || subject.named.includes(h.id)) && passesFilter(h, metricIds, workflowId);
         if (type.startsWith("action.")) {
           const a = actions.get(subject.actionId as number);
           return !!a && (h.owner_id === a.asker_id || h.owner_id === a.assignee_id);
@@ -75,7 +79,7 @@ export async function queueWebhookEvents(workspaceId: string, type: WebhookEvent
     const rows = due.filter((d) => !d.subject.once || told.has(d.subject.once)).flatMap(({ subject: s, hookIds }) => hookIds.map((id) => ({
       workspace_id: workspaceId, webhook_id: id, type,
       action_id: s.actionId ?? null, thread_message_id: s.threadMessageId ?? null, metric_id: s.metricId ?? null, period_start: s.period ?? null,
-      workflow_id: s.workflowId ?? null, person_id: s.personId ?? null, waiting: s.waiting ?? null,
+      workflow_id: s.workflowId ?? null, tell_step_id: s.stepId ?? null, person_id: s.personId ?? null, waiting: s.waiting ?? null,
       source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: s.reason ?? null,
     })));
     if (!rows.length) return 0;

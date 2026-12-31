@@ -194,7 +194,7 @@ describe("who may name a Webhook", () => {
     await saveWorkflow(c.w.actor(c.sara, "member"), c.flow, "Renamed", { dueWorkingDays: 2, steps: [tell([], { people: [ann] }), { type: "publish", lock: false }] });
     expect(await stored(c.flow)).toEqual([c.hook.id]);
     // The editor lists Webhooks (names, never the address) for an Owner or Admin only.
-    expect((await tellEditorFacts(c.w.actor(c.sara, "owner"), c.flow)).webhooks).toEqual([{ id: c.hook.id, name: "Chat", enabled: true, hearsAlerts: true }]);
+    expect((await tellEditorFacts(c.w.actor(c.sara, "owner"), c.flow)).webhooks).toEqual([{ id: c.hook.id, name: "Chat", enabled: true, hearsAlerts: true, hearsSteps: false }]);
     expect((await tellEditorFacts(c.w.actor(ann, "member"), null)).webhooks).toEqual([]);
   });
 

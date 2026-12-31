@@ -2,6 +2,7 @@
 // are then, and the made-up messages of the test button. SECURITY (AGENTS.md rule 3): a Workspace Webhook gets words,
 // values, a person or a Feed only for what every Member sees; for anything else the message holds ids, the period and a
 // link. A Personal Webhook gets a message only for what its person may see now, and nothing otherwise.
+import type { WorkflowConfig, WorkflowStep } from "./types";
 import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { alertContext, viewAt } from "./alert-firing";
 import { db } from "./db";
@@ -16,7 +17,7 @@ import { seenByEveryone } from "./webhook-task-facts";
 import { openWorkflowRow } from "./workflow-rows";
 
 type Env = Omit<MessageEnvelope, "replyText">;
-type Send = { workspace_id: string; type: string; thread_message_id: number | null; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null };
+type Send = { webhook_id?: string; tell_step_id?: string | null; workspace_id: string; type: string; thread_message_id: number | null; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null };
 type Personal = { personId: string; metricIds: readonly number[] };
 type Built = { full: WebhookMessage; redacted: null } | null;
 
@@ -72,12 +73,19 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   } else {
     full = (thread?.read_group_id ?? null) === null && (await seenByEveryone(ws, m.id)) && !(await hiddenFromOutsiders(ws, ctx.metrics)).has(m.id);
   }
+  // A "Call a Webhook" step: it must still be there, and a Workspace Webhook still named by it.
+  const step = send.type === "workflow.step" ? await calledStep(ws, send, !personal) : undefined;
+  if (step === null) return null;
   const link = linkTo(`/metrics/${m.id}`);
   const workflowId = send.workflow_id;
   if (!full) {
     return { full: buildJourneyMessage(send.type, { workflow: workflowId === null ? null : { id: workflowId }, metric: { id: m.id }, period, waiting: send.waiting, link }, env), redacted: null };
   }
   const facts: JourneyFacts = { workflow: workflowId === null ? null : { id: workflowId, name: await workflowName(ws, workflowId) }, metric: { id: m.id, name: m.name }, period, waiting: send.waiting, link };
+  if (step) {
+    const view = await viewAt(ctx, m, period);
+    Object.assign(facts, { step: { name: step.name }, valueIn: !!view && view.value !== null && !view.soFar });
+  }
   const approval = send.type === "value.approval_requested";
   // A value only once it counts; one waiting for Approval only to a person who may see it (never a Workspace Webhook).
   if (VALUE_AFTER.includes(send.type) || (approval && personal && !m.formula)) {
@@ -93,6 +101,19 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   }
   if (send.person_id) Object.assign(facts, await concerned(ws, send.person_id, personal?.personId));
   return { full: buildJourneyMessage(send.type, facts, env), redacted: null };
+}
+
+/** The step a `workflow.step` send came from, as it is now: null when it is gone, or, for a Workspace Webhook, when the step
+ * no longer names it or the Workflow's owner is no longer an Owner or Admin. */
+async function calledStep(ws: string, send: Send, named: boolean): Promise<{ name: string } | null> {
+  if (send.workflow_id === null || !send.tell_step_id) return null;
+  const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, config, owner_id").eq("id", send.workflow_id).eq("workspace_id", ws).maybeSingle()).data);
+  const step = ((wf?.config as WorkflowConfig | undefined)?.steps ?? []).find((s): s is Extract<WorkflowStep, { type: "call_webhook" }> => s.type === "call_webhook" && s.id === send.tell_step_id);
+  if (!wf || !step) return null;
+  if (!named) return step;
+  if (!send.webhook_id || !step.webhooks.includes(send.webhook_id)) return null;
+  const { data: owner } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", wf.owner_id as string).maybeSingle();
+  return owner?.role === "owner" || owner?.role === "admin" ? step : null;
 }
 
 async function periodMessage(send: Send, env: Env, period: string, personal?: Personal): Promise<Built> {
@@ -168,6 +189,7 @@ export function sampleMessage(type: string, webhookName: string, env: Pick<Messa
   const counted = VALUE_AFTER.includes(type);
   return buildJourneyMessage(type, {
     workflow: { id: 1, name: "Example workflow" }, metric, period, link, ...(counted ? { value: "90", target: "100" } : {}),
-    ...(type === "value.submitted" ? { waiting: false } : {}), ...(type === "value.published" || type === "value.recorded" ? {} : { person: somebody }),
+    ...(type === "value.submitted" ? { waiting: false } : {}), ...(type === "value.published" || type === "value.recorded" || type === "workflow.step" ? {} : { person: somebody }),
+    ...(type === "workflow.step" ? { step: { name: "Fetch the CRM numbers" }, valueIn: false } : {}),
   }, full);
 }

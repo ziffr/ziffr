@@ -2,6 +2,7 @@
 // Lock, Feed).
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
+import { runCallWebhooks } from "./call-webhook";
 import { mailName } from "./mail-links";
 import { assertKitOpen, lockedKitThings } from "./kit-lock";
 import { rollUpAtLock } from "./raw-roll-up";
@@ -394,7 +395,8 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
   const metrics = (rows ?? []).map((r) => normalizeMetric(r) as Metric);
   for (const wf of workflows.values()) {
     if (scope === "unscheduled" ? wf.config.asking : typeof scope === "object" && wf.id !== scope.workflowId) continue;
-    if (!wf.config.steps.some((s) => s.type === "checklist" || s.type === "send_snapshot")) continue;
+    if (!wf.config.steps.some((s) => s.type === "checklist" || s.type === "send_snapshot" || s.type === "call_webhook")) continue;
+    try { log.push(...(await runCallWebhooks(workspaceId, wf, metrics, asOf, yearStart))); } catch (e) { console.error("Webhook steps could not be run:", e instanceof Error ? e.message : e); }
     // A failing item never fails the Metrics' run; its claim keeps it from going twice.
     try { log.push(...(await runChecklistItems(workspaceId, wf, metrics, asOf, yearStart))); } catch (e) { console.error("Checklist Items could not be run:", e instanceof Error ? e.message : e); }
     // Then the catch-up of the Send Snapshot step: a period may have finished while nothing changed (a Task closed by the owner, a step added).

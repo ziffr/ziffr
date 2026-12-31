@@ -34,7 +34,7 @@ const value = { metric: { id: 3, name: "Monthly revenue" }, period: "2026-10-01"
 const ana = { id: "7b1c0a3e-52d1-4c7e-8d0f-2f4a9a6c1e10", name: "Ana Silva", email: "ana@example.test" };
 const JOURNEY = Object.fromEntries([...JOURNEY_EVENTS, ...WORKFLOW_EVENTS].map((type, i) => [`${type.replace(/[._]/g, "-")}.json`, buildJourneyMessage(type, (WORKFLOW_EVENTS as readonly string[]).includes(type)
   ? { workflow: { id: 2, name: "Month end" }, period: value.period, link: "https://ziffr.example.test/workflows/2" }
-  : { metric: value.metric, period: value.period, person: ana, ...(type === "value.submitted" ? { waiting: true } : {}), ...(type === "value.published" ? { value: "48,200", target: "50,000" } : {}), link: value.link }, env(20 + i))]));
+  : { metric: value.metric, period: value.period, person: ana, ...(type === "value.submitted" ? { waiting: true } : {}), ...(type === "workflow.step" ? { step: { name: "Fetch the CRM numbers" }, valueIn: false } : {}), ...(type === "value.published" ? { value: "48,200", target: "50,000" } : {}), link: value.link }, env(20 + i))]));
 
 /** The fixtures: file name and the message the builders make. */
 const FIXTURES: Record<string, unknown> = {

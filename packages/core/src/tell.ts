@@ -29,21 +29,23 @@ export type TellEditorFacts = {
   groups: TellGroup[];
   /** The Webhooks a step may name, for an Owner or Admin only (empty for anyone else): the name and whether it is on and
    * chose `alert.fired`; never the address or the secret. */
-  webhooks: { id: string; name: string; enabled: boolean; hearsAlerts: boolean }[];
+  webhooks: { id: string; name: string; enabled: boolean; hearsAlerts: boolean; hearsSteps: boolean }[];
+  /** Whether this person may add a "Call a Webhook" step: an Owner or Admin (spec 0148). */
+  mayCall: boolean;
   steps: { id: string; skipped: { person: string; metric: string }[] }[];
 };
 
 /** The Groups and, for a saved Workflow the actor owns, who each Tell step reaches and who it skips. */
 export async function tellEditorFacts(actor: Actor, workflowId: number | null): Promise<TellEditorFacts> {
   // A Guest makes no Workflows, so they are not shown the Workspace's Groups to tell (rule 3).
-  if (actor.role === "guest") return { groups: [], webhooks: [], steps: [] };
+  if (actor.role === "guest") return { mayCall: false, groups: [], webhooks: [], steps: [] };
   const groups = (await getGroups(actor.workspaceId)).map((g) => ({ id: g.id, name: g.name, members: g.members.length }));
-  const webhooks = mayManageWebhooks(actor) ? (await listWebhooks(actor)).map((w) => ({ id: w.id, name: w.name, enabled: w.enabled, hearsAlerts: w.events.includes("alert.fired") })) : [];
-  if (workflowId === null || !Number.isInteger(workflowId)) return { groups, webhooks, steps: [] };
+  const webhooks = mayManageWebhooks(actor) ? (await listWebhooks(actor)).map((w) => ({ id: w.id, name: w.name, enabled: w.enabled, hearsAlerts: w.events.includes("alert.fired"), hearsSteps: w.events.includes("workflow.step") })) : [];
+  if (workflowId === null || !Number.isInteger(workflowId)) return { mayCall: mayManageWebhooks(actor), groups, webhooks, steps: [] };
   const wf = await openWorkflowRow(actor.workspaceId, (await db().from("workflows").select("id, owner_id, config").eq("id", workflowId).eq("workspace_id", actor.workspaceId).maybeSingle()).data);
-  if (!wf || wf.owner_id !== actor.personId) return { groups, webhooks, steps: [] };
+  if (!wf || wf.owner_id !== actor.personId) return { mayCall: mayManageWebhooks(actor), groups, webhooks, steps: [] };
   const steps = tellSteps(wf.config);
-  if (!steps.length) return { groups, webhooks, steps: [] };
+  if (!steps.length) return { mayCall: mayManageWebhooks(actor), groups, webhooks, steps: [] };
   const [metrics, { data: on }] = await Promise.all([getMetrics(actor.workspaceId), db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", workflowId).is("archived_at", null).is("formula", null)]);
   const mine = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
   const onIt = metrics.filter((m) => (on ?? []).some((o) => o.id === m.id) && mine.has(m.id));
@@ -57,7 +59,7 @@ export async function tellEditorFacts(actor: Actor, workflowId: number | null): 
     }
     out.push({ id: step.id, skipped });
   }
-  return { groups, webhooks, steps: out };
+  return { mayCall: mayManageWebhooks(actor), groups, webhooks, steps: out };
 }
 
 /** A Workflow that tells the person, as Your settings lists it. */

@@ -2089,6 +2089,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -2247,6 +2262,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -2409,6 +2439,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -2567,6 +2612,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -2729,6 +2789,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -2887,6 +2962,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -3049,6 +3139,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -3207,6 +3312,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -3369,6 +3489,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -3527,6 +3662,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -3689,6 +3839,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -3847,6 +4012,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {
@@ -4009,6 +4189,196 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "workflow.step"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -4169,6 +4539,21 @@
             "waiting": {
               "type": "boolean"
             },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
             "source": {
               "type": "object",
               "required": [
@@ -4327,6 +4712,21 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
               "type": "boolean"
             },
             "source": {

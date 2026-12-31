@@ -118,6 +118,10 @@ export type JourneyFacts = {
   feed?: { name: string } | null;
   /** The person concerned: asked, sending, approving, correcting or locking. */
   person?: PersonFacts | null;
+  /** `workflow.step`: the step's short name. */
+  step?: { name: string } | null;
+  /** `workflow.step`: whether the value is in. */
+  valueIn?: boolean | null;
   /** `value.submitted`: whether it then waits for a check or an Approval. */
   waiting?: boolean | null;
   link: string;
@@ -130,7 +134,7 @@ export function buildJourneyMessage(type: string, f: JourneyFacts, env: Pick<Mes
     ...(f.workflow ? { workflow: f.workflow } : {}), ...(f.metric ? { metric: f.metric } : {}), period: f.period,
     ...(f.value != null ? { value: f.value } : {}), ...(f.target != null ? { target: f.target } : {}),
     ...(f.feed ? { feed: f.feed } : {}), ...(f.person ? { person: person(f.person) } : {}),
-    ...(f.waiting != null ? { waiting: f.waiting } : {}), source: sourceOf(env.source), link: f.link,
+    ...(f.waiting != null ? { waiting: f.waiting } : {}), ...(f.step ? { step: f.step } : {}), ...(f.valueIn != null ? { value_in: f.valueIn } : {}), source: sourceOf(env.source), link: f.link,
   };
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
 }
@@ -170,7 +174,7 @@ const journey_ = (required: string[]) => ({
   type: "object", required: [...required, "period", "source", "link"],
   properties: {
     workflow: ref_, metric: ref_, period: str, value: str, target: str, feed: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false },
-    person: person_, waiting: { type: "boolean" }, source: source_, link: str,
+    person: person_, waiting: { type: "boolean" }, step: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false }, value_in: { type: "boolean" }, source: source_, link: str,
   },
   additionalProperties: false,
 });

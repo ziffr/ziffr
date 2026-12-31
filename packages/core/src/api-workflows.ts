@@ -68,7 +68,7 @@ const toStep = (s: ApiWorkflowStep): WorkflowStep => {
   }
 };
 
-/** A stored step as a program reads it; Send Snapshot (spec 0045) is not a program's to read or send, so it has no form here. */
+/** A stored step as a program reads it; Send Snapshot (spec 0045) and "Call a Webhook" (spec 0148) are not a program's to read or send, so they have no form here. */
 const fromStep = (s: WorkflowStep): ApiWorkflowStep | null => {
   switch (s.type) {
     case "remind": return { type: "remind", days_before: s.daysBefore };
@@ -81,7 +81,8 @@ const fromStep = (s: WorkflowStep): ApiWorkflowStep | null => {
       const base = { type: "checklist" as const, id: s.id, text: s.text, ...(s.readGroup !== undefined ? { read_group: s.readGroup } : {}) };
       return s.kind === "tick" ? { ...base, kind: "tick", assignee: s.assignee, ...(s.standIn ? { stand_in: s.standIn } : {}), due_working_days: s.dueWorkingDays } : { ...base, kind: "info", day: s.day, people: s.people, groups: s.groups };
     }
-    case "send_snapshot": return null;
+    // Spec 0148: no key or assistant adds, changes or reads a "Call a Webhook" step.
+    case "send_snapshot": case "call_webhook": return null;
   }
 };
 
@@ -204,8 +205,9 @@ export async function updateWorkflowWithKey(actor: KeyActor, id: number, patch: 
   const config: WorkflowConfig = {
     dueWorkingDays: patch.due_working_days ?? w.config.dueWorkingDays,
     // Send Snapshot (spec 0045) is never a program's to read, send or change: it names a dashboard and who gets the
-    // Workspace's numbers, which only the owner decides in the app. Steps sent in its place keep the stored one as it is.
-    steps: patch.steps ? [...patch.steps.map(toStep), ...w.config.steps.filter((x) => x.type === "send_snapshot")] : w.config.steps,
+    // Workspace's numbers, which only the owner decides in the app. A "Call a Webhook" step (spec 0148) likewise. Steps sent
+    // in their place keep the stored ones as they are.
+    steps: patch.steps ? [...patch.steps.map(toStep), ...w.config.steps.filter((x) => x.type === "send_snapshot" || x.type === "call_webhook")] : w.config.steps,
     ...((patch.lock_summary ?? w.config.lockSummary === true) ? { lockSummary: true } : {}),
     // Left out stays, null goes back to the Workspace's run.
     ...((patch.asking === undefined ? w.config.asking : patch.asking) ? { asking: (patch.asking === undefined ? w.config.asking : patch.asking) as AskingSchedule } : {}),

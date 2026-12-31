@@ -29,6 +29,7 @@ export const WEBHOOK_EVENT_LIST = [
   { type: "action.updated", group: "Tasks and Questions", label: "A Task or Question changes", personal: true },
   { type: "action.answered", group: "Tasks and Questions", label: "A Question is answered", personal: true },
   { type: "action.done", group: "Tasks and Questions", label: "A Task or Question is done", personal: true },
+  { type: "workflow.step", group: "Alerts", label: "A Workflow step calls", personal: true },
   { type: "alert.fired", group: "Alerts", label: "An Alert fires", personal: true },
   { type: "export.ready", group: "Exports", label: "A Scheduled Export is ready", personal: false },
   { type: "export.failed", group: "Exports", label: "A Scheduled Export fails", personal: false },
@@ -40,7 +41,7 @@ export type WebhookEventName = (typeof WEBHOOK_EVENT_LIST)[number]["type"];
 /** The events about one Metric's number in one period, apart from `value.unusual` (an older message of its own). */
 export const JOURNEY_EVENTS = [
   "value.asked", "value.reminded", "value.missing", "value.submitted", "value.recorded", "value.approval_requested", "value.approved",
-  "value.sent_back", "value.corrected", "correction.proposed", "value.published", "value.locked", "value.unlocked",
+  "value.sent_back", "value.corrected", "correction.proposed", "value.published", "value.locked", "value.unlocked", "workflow.step",
 ] as const satisfies readonly WebhookEventName[];
 
 /** The events about a Workflow's period and no one Metric. */

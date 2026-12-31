@@ -460,6 +460,8 @@ export function toWorkflowTemplate(c: WorkflowConfig, opts: { forTeam?: boolean 
         // Workspace Export (an Owner's own file) keeps the words, and the Group does not travel.
         case "checklist": if (opts.forTeam && s.readGroup !== undefined) return []; return [s.kind === "tick" ? { type: "checklist", kind: "tick", text: s.text, dueWorkingDays: s.dueWorkingDays } : { type: "checklist", kind: "info", text: s.text, day: s.day }];
         case "send_snapshot": return [{ type: "send_snapshot" }];
+        // The Webhooks are the Workspace's own and never travel.
+        case "call_webhook": return [{ type: "call_webhook", name: s.name, from: s.from, day: s.day }];
         default: return [s];
       }
     }),
@@ -480,6 +482,7 @@ export function fromWorkflowTemplate(t: WorkflowTemplateBody, approvers: string[
         case "approve": return { type: "approve", approvers: approvers.slice(next, (next += s.approvers)), values: s.values ?? "unusual", ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) };
         case "checklist": return s.kind === "tick" ? { type: "checklist", id: "", kind: "tick", text: s.text, assignee: null, dueWorkingDays: s.dueWorkingDays } : { type: "checklist", id: "", kind: "info", text: s.text, day: s.day, people: [], groups: [] };
         case "send_snapshot": return { type: "send_snapshot", id: "", dashboardId: 0, people: [], groups: [], sendAnyway: DEFAULT_SEND_ANYWAY };
+        case "call_webhook": return { type: "call_webhook", id: "", name: s.name, from: s.from, day: s.day, webhooks: [] };
         default: return s;
       }
     }),
