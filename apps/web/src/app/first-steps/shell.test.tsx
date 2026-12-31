@@ -70,8 +70,8 @@ describe("which screen opens", () => {
 
   it("is where the person was once there is one", () => {
     expect(screenFor(null, "start")).toBe("first");
-    expect(screenFor("about", "value")).toBe("about");
-    expect(screenFor("who", "value")).toBe("workspace");
+    expect(screenFor("about", "dashboard")).toBe("about");
+    expect(screenFor("who", "dashboard")).toBe("workspace");
   });
 });
 

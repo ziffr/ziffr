@@ -445,8 +445,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
 - `kitWorkspaceOffer` (kit-workspace.ts): whether using a Starter Kit asks where it should go, for the app's screen
 - `makeKitWorkspace` (kit-workspace.ts): the new Workspace a Starter Kit goes into, from the app's screen; a program proposes one with propose_workspace
-- `firstStepsState` (first-steps.ts): where the Owner resumes First Steps, for the app's screens; a program is led nowhere
-- `firstStepsDoneFor` (first-steps.ts): whether First Steps are finished, for the app's Setup Guide
+- `firstDashboardMetrics` (first-dashboard.ts): the numbers First Steps draws on a first Dashboard, for the app's screen; a program lists Metrics with list_metrics
+- `createFirstDashboard` (first-dashboard.ts): the last step of First Steps, in the app; a program makes a Dashboard with create_dashboard
 - `openFirstSteps` (first-steps.ts): the Owner's next open step, for the app's line, Home and Help; a program is led nowhere
 - `leadToFirstSteps` (first-steps.ts): Home leads the Owner to First Steps once, in the app
 - `noteFirstStepsLeft` (first-steps.ts): that the Owner left First Steps on purpose, for the app

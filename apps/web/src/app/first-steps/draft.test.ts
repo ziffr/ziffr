@@ -41,21 +41,21 @@ describe("the screen a step opens", () => {
   it("is the plan while there is no Workspace, unless a chapter that needs none is asked for", () => {
     for (const asked of [null, "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("plan");
     expect(screenFor("who", null)).toBe("workspace");
-    expect(screenFor("who", "value")).toBe("workspace");
+    expect(screenFor("who", "dashboard")).toBe("workspace");
   });
 
   it("resumes where the Workspace is, starting at the suggestions", () => {
     expect(screenFor(null, "start")).toBe("first");
     expect(screenFor("start", "start")).toBe("first");
-    expect(screenFor(null, "sender")).toBe("sender");
+    expect(screenFor(null, "dashboard")).toBe("dashboard");
     expect(screenFor(null, "finished")).toBe("done");
-    expect(screenFor("workspace", "value")).toBe("workspace");
+    expect(screenFor("workspace", "dashboard")).toBe("workspace");
     expect(screenFor("sets", "start")).toBe("sets");
   });
 
   it("steps back the way it came", () => {
     expect(screenBefore("set")).toBe("sets");
-    for (const screen of ["sets", "own", "value"] as const) expect(screenBefore(screen), screen).toBe("first");
+    for (const screen of ["sets", "own", "value", "dashboard"] as const) expect(screenBefore(screen), screen).toBe("first");
     expect(screenBefore("sender")).toBe("value");
     expect(screenBefore("first")).toBe("workspace");
   });

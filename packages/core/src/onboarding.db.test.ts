@@ -1,5 +1,5 @@
 // The About you chapter and the invited person's start against the real database (spec 0151; GLOSSARY: First Steps,
-// Invitation): only the Owner of a Workspace First Steps made saves the first, only someone who accepted an Invitation
+// Invitation): only the Owner of a Workspace First Steps made saves the first, only someone who joined the Workspace
 // gets the second, and it offers nothing their role does not allow.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -55,6 +55,8 @@ describe("saving About you", () => {
     const { workspaceId } = await createFirstStepsWorkspace(person, { ...NO_ANSWERS, name: "Acme", timeZone: "Europe/Berlin", weekStart: 1 });
     cleanups.push(async () => { await db().from("workspaces").delete().eq("id", workspaceId); });
     const owner: Actor = { personId: person, workspaceId, role: "owner" };
+    // Nothing picked is no refusal: the name is still saved.
+    await saveFirstStepsAbout(owner, { name: "Anna Berg", area: "", industry: "", company: "" });
     await saveFirstStepsAbout(owner, { name: "Anna Berg", area: "sales", industry: "saas", company: "" });
     expect(await nameOf(person)).toBe("Anna Berg");
     expect(await myBusinessFunction(owner)).toBe("sales");
@@ -72,7 +74,7 @@ describe("the invited person's start", () => {
   it("is offered to a member invited by email or by link, until finished", async () => {
     for (const byLink of [false, true]) {
       const { actor, person } = await joined("member", byLink);
-      expect(await invitedStart(actor)).toMatchObject({ workspaceName: "Nord Co", name: "Nia Berg", area: { value: null }, asked: 0, mayCreate: true, hasDashboards: false });
+      expect(await invitedStart(actor)).toMatchObject({ workspaceName: "Nord Co", name: "Nia Berg", area: { value: null }, asked: [], mayCreate: true, hasDashboards: false });
       await saveInvitedAbout(actor, { name: "Nia B.", area: "sales" });
       expect(await nameOf(person)).toBe("Nia B.");
       expect(await myBusinessFunction(actor)).toBe("sales");
@@ -87,11 +89,14 @@ describe("the invited person's start", () => {
     await expect(saveInvitedAbout(actor, { area: "sales" })).rejects.toBeInstanceOf(Forbidden);
   });
 
-  it("is not there for someone who was not invited", async () => {
+  it("is there for someone added any other way, and not for the Owner", async () => {
     const w = await ws();
     const sara = w.actor(await w.person("owner"));
     expect(await invitedStart(sara)).toBeNull();
     await expect(saveInvitedAbout(sara, { name: "x" })).rejects.toBeInstanceOf(Forbidden);
     await expect(finishInvitedStart(sara)).rejects.toBeInstanceOf(Forbidden);
+    // As a domain join approval adds them: a membership and nothing else.
+    const ben = w.actor(await w.person("member"), "member");
+    expect(await invitedStart(ben)).toMatchObject({ workspaceName: "Nord Co", mayCreate: true });
   });
 });

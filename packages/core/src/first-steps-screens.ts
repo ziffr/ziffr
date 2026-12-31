@@ -6,7 +6,7 @@ import type { Polarity } from "./types";
 export const FIRST_STEPS_PATH = "/first-steps";
 
 /** The screens, by the name `?step=` takes. */
-export const FIRST_STEPS_SCREENS = ["plan", "about", "workspace", "sets", "set", "first", "own", "value", "sender", "done"] as const;
+export const FIRST_STEPS_SCREENS = ["plan", "about", "workspace", "sets", "set", "first", "own", "value", "sender", "dashboard", "done"] as const;
 /** One screen. */
 export type FirstStepsScreen = (typeof FIRST_STEPS_SCREENS)[number];
 
@@ -64,7 +64,7 @@ export type FirstStepsAnswers = {
 export const NO_ANSWERS: FirstStepsAnswers = { name: "", country: null, currency: null, timeZone: null, weekStart: null };
 
 /** Where the Owner of a made Workspace resumes, worked out from what the Workspace has: "start" is the first number. */
-export type FirstStepsResume = "start" | "value" | "sender" | "finished";
+export type FirstStepsResume = "start" | "dashboard" | "finished";
 
 /** The screen to show for what `?step=` asks. Before the Workspace exists only the plan, About you and the Workspace
  * screen open, the plan first; once it exists every screen does. `?step=who`, the question First Steps no longer asks,
@@ -79,7 +79,7 @@ export function screenFor(asked: string | null, resume: FirstStepsResume | null)
 /** The screen before one that was opened or reloaded directly, where the browser has no step to go back to. */
 export function screenBefore(screen: FirstStepsScreen): FirstStepsScreen {
   if (screen === "set") return "sets";
-  if (screen === "sets" || screen === "own" || screen === "value") return "first";
+  if (screen === "sets" || screen === "own" || screen === "value" || screen === "dashboard") return "first";
   if (screen === "sender") return "value";
   if (screen === "done") return "sender";
   return screen === "workspace" ? "about" : screen === "about" || screen === "plan" ? "plan" : "workspace";
@@ -94,7 +94,7 @@ export function chapterOf(screen: FirstStepsScreen): number | null {
   if (screen === "plan") return null;
   if (screen === "about") return 0;
   if (screen === "workspace") return 1;
-  return screen === "done" ? 3 : 2;
+  return screen === "done" || screen === "dashboard" ? 3 : 2;
 }
 
 /** A person's name as sign-in stored it, or "" where it is only their email address's first part or a placeholder. */

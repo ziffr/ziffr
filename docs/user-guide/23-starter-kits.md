@@ -174,7 +174,7 @@ A Starter Kit that holds a Theme needs an Owner. An installed one shows its vers
 
 A Starter Kit with nothing to set up offers **Preview with Sample Data** instead. It opens beside the list (on a phone over the whole screen); **Back to the list**, the close button or Escape close it without adding anything.
 
-Their files are also in the `packs` folder of Ziffr's code. [First Steps](02-getting-started.md#a-ready-made-set-or-a-single-number) offers them to someone who makes a Workspace. Those for usage figures can also be [set up with one button](26-members-and-access.md#your-usage-as-metrics).
+Their files are also in the `packs` folder of Ziffr's code. [First Steps](02-getting-started.md#your-first-metric) offers them to someone who makes a Workspace. Those for usage figures can also be [set up with one button](26-members-and-access.md#your-usage-as-metrics).
 
 The preview of a Starter Kit shows, from the top:
 

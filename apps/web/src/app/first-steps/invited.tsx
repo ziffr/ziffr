@@ -1,6 +1,7 @@
 "use client";
 // The invited person's first screens (spec 0151; GLOSSARY: First Steps, Invitation, Business Function): a greeting with
 // the Workspace's name, their name and what they do, then only the things the core would let them do there.
+import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { firstName, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
@@ -9,7 +10,9 @@ import { FRAME_TAP as TAP } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
+import { Input } from "@/components/ui/input";
 import { AboutFields } from "./about-fields";
+import { sendFirstNumber } from "./dashboard-actions";
 import { finishInvited, saveInvited } from "./actions";
 import { ScreenHeading } from "./parts";
 import { Progress } from "./progress";
@@ -21,19 +24,22 @@ function leaveFor(workspaceId: string, url: string) {
 }
 
 /** The two screens of an invited person. */
-export function InvitedFlow({ workspaceId, invited }: { workspaceId: string; invited: InvitedStart }) {
+export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { workspaceId: string; invited: InvitedStart; wizard?: React.ReactNode; dashboard?: React.ReactNode }) {
   const [name, setName] = useState(invited.name);
   const [area, setArea] = useState<string>(invited.area?.value ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const ready = useSearchParams().get("step") === "done";
+  const step = useSearchParams().get("step");
+  const atDashboard = step === "dashboard" && invited.mayCreate;
+  const ready = step === "done" || atDashboard;
+  const [values, setValues] = useState<Record<number, string>>({});
   const hello = firstName(name);
-  const numbers = invited.asked > 0 || invited.mayCreate;
-  const dashboard = invited.hasDashboards || invited.mayCreate;
+  const numbers = invited.asked.length > 0 || invited.mayCreate;
+  const boards = invited.hasDashboards || invited.mayCreate;
   const chapters = [
     { title: "About you", short: "You", onOpen: () => window.history.back() },
     ...(numbers ? [{ title: "Your first Metric", short: "Metric" }] : []),
-    ...(dashboard ? [{ title: "Your first Dashboard", short: "Dashboard" }] : []),
+    ...(boards ? [{ title: "Your first Dashboard", short: "Dashboard" }] : []),
   ];
 
   async function submit() {
@@ -50,28 +56,69 @@ export function InvitedFlow({ workspaceId, invited }: { workspaceId: string; inv
     setBusy(false);
   }
 
-  const doing = [
-    invited.asked > 0 && { words: "Add your first number", url: "/schedule" },
-    invited.mayCreate && { words: "Create a Metric", url: "/metrics/new" },
-    invited.hasDashboards && { words: "Look at the Dashboards", url: "/dashboards" },
-  ].filter((x): x is { words: string; url: string } => Boolean(x));
+  const dashboardUrl = `${FIRST_STEPS_PATH}?step=dashboard`;
+  const goOn = () => window.location.assign(dashboardUrl);
+
+  // The numbers typed here, one after another; the first refusal stays on the screen.
+  async function send() {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      for (const m of invited.asked) {
+        const value = values[m.id]?.trim();
+        if (!value) continue;
+        const r = await sendFirstNumber(workspaceId, m.id, value);
+        if (isActionError(r) || !r.ok) {
+          setError(`${m.name}: ${isActionError(r) ? r.error : r.detail}`);
+          return setBusy(false);
+        }
+      }
+      if (invited.mayCreate) return goOn();
+      leaveFor(workspaceId, "/");
+    } catch {
+      setError(UNEXPECTED);
+      setBusy(false);
+    }
+  }
+
+  const later = <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => leaveFor(workspaceId, "/")}>{invited.mayCreate ? "Finish later" : "Go to Ziffr"}</Button>;
 
   return (
     <Column>
-      <Progress current={ready ? 1 : 0} chapters={chapters} />
+      <Progress current={atDashboard ? chapters.length - 1 : ready ? 1 : 0} chapters={chapters} />
       <div className="mt-2 rounded-[var(--radius-card)] border border-border bg-card p-4 text-card-foreground shadow-[var(--shadow-card)] sm:p-6">
-        {ready ? (
-          <>
-            <ScreenHeading key="ready" title={hello ? `You're all set, ${hello}.` : "You're all set."}>
-              {invited.asked > 0
-                ? `You are asked for ${invited.asked === 1 ? "1 number" : `${invited.asked} numbers`} in ${invited.workspaceName}.`
-                : `${invited.workspaceName} is yours to look around. You see what is shared with you.`}
+        {atDashboard ? (
+          <>{dashboard}{later}</>
+        ) : ready && invited.asked.length > 0 ? (
+          <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
+            <ScreenHeading key="numbers" title={hello ? `Your first number, ${hello}?` : "Your first number?"}>
+              You are asked for {invited.asked.length === 1 ? "1 number" : `${invited.asked.length} numbers`} in {invited.workspaceName}. Send what you have; leave the rest empty.
             </ScreenHeading>
-            <div className="flex flex-col gap-2">
-              {doing.map((d, i) => (
-                <Button key={d.url} type="button" variant={i === 0 ? "default" : "outline"} className="h-11 w-full md:h-10" onClick={() => leaveFor(workspaceId, d.url)}>{d.words}</Button>
+            <div className="space-y-3">
+              {invited.asked.slice(0, 6).map((m) => (
+                <div key={m.id}>
+                  <label htmlFor={`fs-value-${m.id}`} className="mb-1.5 block text-sm font-medium [overflow-wrap:anywhere]">{m.name}</label>
+                  <Input id={`fs-value-${m.id}`} type="number" step="any" inputMode="decimal" className="max-sm:text-base" value={values[m.id] ?? ""} onChange={(e) => setValues({ ...values, [m.id]: e.target.value })} />
+                </div>
               ))}
-              <a href="/" className={cn(buttonVariants({ variant: doing.length ? "ghost" : "default" }), TAP)} onClick={(e) => { e.preventDefault(); leaveFor(workspaceId, "/"); }}>Go to Ziffr</a>
+            </div>
+            <p role="alert" className="mt-3 text-sm text-destructive empty:mt-0">{error}</p>
+            <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy}>{busy ? "Sending…" : "Next"}</Button>
+            {later}
+          </form>
+        ) : ready && invited.mayCreate ? (
+          <>
+            <ScreenHeading key="metric" title="Add your first number?">A number you follow over time is a metric.</ScreenHeading>
+            {wizard}
+            {later}
+          </>
+        ) : ready ? (
+          <>
+            <ScreenHeading key="ready" title={hello ? `You're all set, ${hello}.` : "You're all set."}>{invited.workspaceName} is yours to look around. You see what is shared with you.</ScreenHeading>
+            <div className="flex flex-col gap-2">
+              {invited.hasDashboards && <Button type="button" className="h-11 w-full md:h-10" onClick={() => leaveFor(workspaceId, "/dashboards")}>Look at the Dashboards</Button>}
+              <Link href="/" className={cn(buttonVariants({ variant: invited.hasDashboards ? "ghost" : "default" }), TAP)} onClick={(e) => { e.preventDefault(); leaveFor(workspaceId, "/"); }}>Go to Ziffr</Link>
             </div>
           </>
         ) : (

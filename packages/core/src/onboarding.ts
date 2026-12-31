@@ -7,7 +7,7 @@ import { visibleDashboards } from "./access";
 import { can, Forbidden, type Actor, Refused } from "./actor";
 import { myBusinessFunction, setMyBusinessFunction, type BusinessFunction } from "./business-function";
 import { db } from "./db";
-import { saveFirstStepsPicks } from "./first-steps";
+import { saveFirstStepsPicks, ownersFirstSteps } from "./first-steps";
 import { usableName } from "./first-steps-screens";
 import { organisationToRename, renameOrganisation } from "./organisations";
 import { updateMyProfile } from "./profile";
@@ -44,7 +44,9 @@ function answers(input: unknown, fields: readonly string[]): Partial<Record<(typ
 export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise<void> {
   const a = answers(input, FIELDS);
   // First, as it refuses everyone who is not the Owner before anything else changes.
-  await saveFirstStepsPicks(actor, { ...(a.area ? { area: a.area } : {}), ...(a.industry ? { industry: a.industry } : {}) });
+  const picks = { ...(a.area ? { area: a.area } : {}), ...(a.industry ? { industry: a.industry } : {}) };
+  if (Object.keys(picks).length) await saveFirstStepsPicks(actor, picks);
+  else if (!(await ownersFirstSteps(actor))) throw new Forbidden("First Steps did not make this Workspace: change it in its settings.");
   if (a.name) await updateMyProfile(actor, { name: a.name });
   if (a.company) {
     const org = await organisationToRename(actor);
@@ -59,7 +61,7 @@ export type InvitedStart = {
   /** Null for a Guest, who holds no Business Function, so none is asked. */
   area: { value: BusinessFunction | null } | null;
   /** How many Metrics they are asked for. */
-  asked: number;
+  asked: { id: number; name: string }[];
   mayCreate: boolean;
   /** Whether any Dashboard is theirs to see. */
   hasDashboards: boolean;
@@ -67,23 +69,34 @@ export type InvitedStart = {
 
 // Having accepted an Invitation is what makes someone invited: a Workspace's creator has none. Read from the Audit Log,
 // which records an accept by email and by link alike (an Invitation row names who accepted only for one by email).
-async function wasInvited(actor: Actor): Promise<boolean> {
-  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) return false;
-  const { count, error } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "invitation.accepted");
+// Whether the person joined this Workspace, by whatever way, and has a short start of their own. A membership made
+// from now on has it (the database says so); an Owner has First Steps instead.
+async function joinedPerson(actor: Actor): Promise<boolean> {
+  if (actor.key || actor.role === "owner" || actor.workspaceId === DEMO_WORKSPACE_ID) return false;
+  const { data, error } = await db().from("memberships").select("short_start").eq("workspace_id", actor.workspaceId).eq("user_id", actor.personId).maybeSingle();
   if (error) throw new Error("First Steps could not be read.");
-  return (count ?? 0) > 0;
+  return Boolean(data?.short_start);
+}
+
+/** Whether Home should lead someone who joined to their short start by itself: it is open, and First Steps made the
+ * Workspace. An accepted Invitation leads there itself. */
+export async function leadToShortStart(actor: Actor): Promise<boolean> {
+  if (!(await joinedPerson(actor)) || (await guidePerson(actor)).seen) return false;
+  const { data, error } = await db().from("setup_guides").select("first_steps_at").eq("workspace_id", actor.workspaceId).maybeSingle();
+  if (error) throw new Error("First Steps could not be read.");
+  return Boolean(data?.first_steps_at);
 }
 
 /** The invited person's start in this Workspace, or null when there is none for them: they were not invited, or they
  * have been through it (or opened the Setup Guide, which asks the same). */
 export async function invitedStart(actor: Actor): Promise<InvitedStart | null> {
-  if (!(await wasInvited(actor)) || (await guidePerson(actor)).seen) return null;
+  if (!(await joinedPerson(actor)) || (await guidePerson(actor)).seen) return null;
   const guest = actor.role === "guest";
   const [ws, name, area, tokens, dashboards] = await Promise.all([
     db().from("workspaces").select("name").eq("id", actor.workspaceId).single(),
     startingName(actor),
     guest ? Promise.resolve(null) : myBusinessFunction(actor),
-    db().from("tokens").select("metric_id, metrics!inner(archived_at)").eq("workspace_id", actor.workspaceId).eq("submitter_id", actor.personId).is("stands_in_for", null).is("metrics.archived_at", null),
+    db().from("tokens").select("metric_id, metrics!inner(name, archived_at)").eq("workspace_id", actor.workspaceId).eq("submitter_id", actor.personId).is("stands_in_for", null).is("metrics.archived_at", null),
     visibleDashboards(actor.workspaceId, actor.personId),
   ]);
   if (ws.error || tokens.error) throw new Error("First Steps could not be read.");
@@ -91,7 +104,8 @@ export async function invitedStart(actor: Actor): Promise<InvitedStart | null> {
     workspaceName: String(ws.data.name),
     name,
     area: guest ? null : { value: area },
-    asked: new Set((tokens.data ?? []).map((t) => t.metric_id)).size,
+    // Their own Tokens: a Submitter sees the name of what they are asked for.
+    asked: [...new Map((tokens.data ?? []).map((t) => [Number(t.metric_id), String((t.metrics as unknown as { name: string }).name)]))].map(([id, name]) => ({ id, name })),
     mayCreate: can(actor, "create"),
     hasDashboards: dashboards.length > 0,
   };
@@ -100,7 +114,7 @@ export async function invitedStart(actor: Actor): Promise<InvitedStart | null> {
 /** Saves the invited person's own name and, unless they are a Guest, their Business Function. Refuses anyone who was not
  * invited to this Workspace. */
 export async function saveInvitedAbout(actor: Actor, input: unknown): Promise<void> {
-  if (!(await wasInvited(actor))) throw new Forbidden();
+  if (!(await joinedPerson(actor))) throw new Forbidden();
   const a = answers(input, ["name", "area"]);
   if (a.area) await setMyBusinessFunction(actor, a.area);
   if (a.name) await updateMyProfile(actor, { name: a.name });
@@ -108,6 +122,6 @@ export async function saveInvitedAbout(actor: Actor, input: unknown): Promise<vo
 
 /** Notes that the invited person has been through their first screens or chose Later, so they are not shown again. */
 export async function finishInvitedStart(actor: Actor): Promise<void> {
-  if (!(await wasInvited(actor))) throw new Forbidden();
+  if (!(await joinedPerson(actor))) throw new Forbidden();
   if (!(await guidePerson(actor)).seen) await setGuidePerson(actor, { first_seen_at: new Date().toISOString() });
 }

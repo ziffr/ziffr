@@ -38,6 +38,9 @@ export type FirstStepsContext = {
   practice?: { id: string; ready: boolean } | null;
   /** The Workspace was made, but not every answer was saved. */
   unsaved: boolean;
+  /** The chapters the server draws: the New metric wizard and the first Dashboard. */
+  wizard?: React.ReactNode;
+  dashboard?: React.ReactNode;
 };
 
 /** A screen's way to read and give answers and to move on. */

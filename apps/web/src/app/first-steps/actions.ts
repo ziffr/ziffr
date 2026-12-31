@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createFirstStepsWorkspace, hideFirstStepsLine, noteFirstStepsLeft, saveFirstStepsAnswers, saveFirstStepsPicks } from "@ziffr/core/first-steps";
 import { saveFirstStepsAbout, saveInvitedAbout, finishInvitedStart } from "@ziffr/core/onboarding";
-import { makeFirstMetric } from "@ziffr/core/first-steps-metric";
 import { firstStepsSet, firstStepsSets } from "@ziffr/core/first-steps-sets";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import type { ActionError } from "@/lib/action-error";
@@ -89,16 +88,6 @@ export async function hideNextStepLine() {
   return attempt(async () => {
     await hideFirstStepsLine(await currentActor());
     revalidatePath("/", "layout");
-  });
-}
-
-/** Adds the first Metric, from a suggestion or from a name, a unit and how often, in the Workspace the screen was drawn
- * for; a pick of null goes on with the one there is. The core checks the pick and who makes it; the browser is told no
- * more than that it is there. */
-export async function addFirstMetric(workspaceId: string, pick: unknown): Promise<{ added: true } | ActionError> {
-  return attempt(async () => {
-    await makeFirstMetric(await drawnFor(workspaceId), pick);
-    return { added: true as const };
   });
 }
 

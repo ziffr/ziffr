@@ -85,7 +85,7 @@ describe("a trial, before and after the Owner's own value", () => {
     expect(await deliveries(w.id)).toEqual([]);
     expect(await submitters(m.id)).toEqual([owner]);
     expect(await firstStepsProgress(o)).toMatchObject({ value: { metric: "Signups", value: "42", byReply: false, waitsApproval: false }, canInvite: true, reply: null });
-    expect((await firstStepsState(o))!.resume).toBe("sender");
+    expect((await firstStepsState(o))!.resume).toBe("dashboard");
     expect((await firstStepsSender(o)).locked).toBe(false);
 
     const email = address("sam");
@@ -98,7 +98,7 @@ describe("a trial, before and after the Owner's own value", () => {
     expect(await submitters(m.id)).toEqual([contact]);
     expect(await deliveries(w.id)).toEqual([]);
     expect(await workflowOf(m.id)).toMatchObject({ name: "Ask on the 1st of the month" });
-    expect((await firstStepsState(o))!.resume).toBe("finished");
+    expect((await firstStepsState(o))!.resume).toBe("dashboard");
     expect(await firstStepsDone(o)).toMatchObject({ open: false, invitesLocked: false, asked: `${email.split("@")[0]} (once they accept)` });
 
     // Choosing the same colleague again changes nothing.
@@ -205,7 +205,7 @@ describe("an ordinary Workspace", () => {
     expect(await workflowOf(m.id)).toBeNull();
     expect(await submitters(m.id)).toEqual([owner]);
     expect(await contacts(w.id)).toEqual([]);
-    expect((await firstStepsState(o))!.resume).toBe("value");
+    expect((await firstStepsState(o))!.resume).toBe("dashboard");
     expect(await firstStepsDone(o)).toMatchObject({ open: true, invitesLocked: false, asked: "Nobody for now" });
     expect(await deliveries(w.id)).toEqual([]);
   });
@@ -230,7 +230,7 @@ describe("an ordinary Workspace", () => {
     await chooseProviders(o, { choice: "colleague", email: address("sam") });
     await sendFirstStepsValue(o, "7");
     expect(await submitters(m.id)).toEqual(await contacts(w.id));
-    expect((await firstStepsState(o))!.resume).toBe("finished");
+    expect((await firstStepsState(o))!.resume).toBe("dashboard");
   });
 
   it("refuses a choice or an address it does not know", async () => {

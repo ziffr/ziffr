@@ -15,8 +15,7 @@ import { cn } from "@/lib/utils";
 
 const NEXT: Record<OpenFirstSteps["next"], { title: string; body: string }> = {
   start: { title: "Choose what to track", body: "Pick the numbers you care about. Ziffr asks for them from then on." },
-  value: { title: "Send a value yourself", body: "One number is enough to start. You will see it here and on a dashboard." },
-  sender: { title: "Say who sends the values", body: "Name the person Ziffr asks for each number." },
+  dashboard: { title: "Make your first Dashboard", body: "See your numbers in one place." },
 };
 
 /** The card: Continue opens First Steps at that step; Hide puts the card away for this person. */

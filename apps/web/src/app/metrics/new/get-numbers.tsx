@@ -3,6 +3,8 @@
 // each with its own fields. A way that is not chosen is a disabled fieldset, so it posts and requires nothing while what
 // was chosen in it stays. Only the choices a Rating supports are offered for one: the core takes it no Feed and no
 // calculation.
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -51,12 +53,16 @@ export type GetNumbersData = {
 };
 
 /** The four choices and the fields of each; `moreOptions` are the settings of a Metric people or systems send values for. */
-export function GetNumbers({ data, rating, source, onSource, way, onWay, formula, onFormula, picked, onPicked, targets, onTargets, moreOptions }: {
+export function GetNumbers({ data, rating, source, onSource, way, onWay, formula, onFormula, picked, onPicked, targets, onTargets, moreOptions, noCalculation, firstNumber }: {
   data: GetNumbersData; rating: boolean; source: Source; onSource: (s: Source) => void; way: Way; onWay: (w: Way) => void;
   formula: string; onFormula: (f: string) => void; picked: number[]; onPicked: (p: number[]) => void;
   targets: string; onTargets: (t: string) => void; moreOptions: React.ReactNode;
+  /** Leaves out "Calculated": in First Steps there is nothing to calculate from yet. */
+  noCalculation?: boolean;
+  /** Offers this period's number right here, for whoever sends it themself. */
+  firstNumber?: boolean;
 }) {
-  const offered = SOURCES.filter((s) => (rating ? s.id === "someone" : s.id !== "calculated" || !data.isCopy));
+  const offered = SOURCES.filter((s) => (rating ? s.id === "someone" : s.id !== "calculated" || (!data.isCopy && !noCalculation)));
   const calculated = source === "calculated";
   const sent = !calculated && !rating;
   return (
@@ -120,7 +126,16 @@ export function GetNumbers({ data, rating, source, onSource, way, onWay, formula
       {rating ? (
         <ExtraDetails kind="rating" choices={data.choices} />
       ) : (
+        <>
+        {firstNumber && !rating && source === "someone" && (
+          <div>
+            <Label htmlFor="new-first-number" className="mb-1.5 block">This period’s number, if you send it yourself (optional)</Label>
+            <Input id="new-first-number" name="first_number" type="number" step="any" inputMode="decimal" className="max-sm:text-base" />
+            <p className="mt-1 text-xs text-muted-foreground">So your Dashboard has something to show. Leave it empty to send it later.</p>
+          </div>
+        )}
         <fieldset disabled={calculated} hidden={calculated} className="min-w-0">{moreOptions}</fieldset>
+        </>
       )}
     </div>
   );

@@ -852,7 +852,7 @@ The ZIP file of everything Ziffr keeps about some Metrics, which their Metric Ow
 _Avoid_: Backup, dump, archive, full export
 
 **First Steps**:
-The guided start of a new Workspace (specs 0067, 0093, 0151): after a plan screen, four chapters (About you, your Workspace, your first Metric, your first Dashboard), ending with a first value the Owner sends in. It belongs to the Owners of the Workspace it made, at first the one who answered it. Someone who accepted an Invitation gets a shorter start of their own, About them and what they may do there. Not the section "First steps" of a Starter Kit Guide.
+The guided start of a new Workspace (specs 0067, 0093, 0151): after a plan screen, four chapters (About you, your Workspace, your first Metric, your first Dashboard), ending with the Owner's first Dashboard. It belongs to the Owners of the Workspace it made, at first the one who answered it. Someone who joins a Workspace, by Invitation or otherwise, gets a shorter start of their own, About them and what they may do there. Not the section "First steps" of a Starter Kit Guide.
 _Avoid_: Wizard, onboarding, tour
 
 **Setup Reminder**:

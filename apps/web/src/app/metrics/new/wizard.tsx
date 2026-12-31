@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 import { createDerivedMetric, createMetric, createMetricToConnect } from "@/app/actions";
 import { connectData, type ConnectData } from "../connect-actions";
+import { sendFirstNumber } from "@/app/first-steps/dashboard-actions";
 import { ConnectStep, type ConnectWay } from "../connect-step";
 import { createTotal } from "@/app/total-actions";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
@@ -61,7 +62,12 @@ export type WizardProps = {
   fromFile: boolean;
   /** The settings of a Metric people or systems send values for, drawn by the page. */
   moreOptions: React.ReactNode;
+  /** Set where the wizard is a chapter of First Steps (spec 0151). */
+  onboarding?: WizardOnboarding;
 };
+
+/** The wizard inside First Steps: where it goes when the Metric is there, and what stands under step 1. */
+export type WizardOnboarding = { workspaceId: string; next: string; startFrom?: React.ReactNode };
 
 const STEPS = ["Measure", "Describe", "Get numbers"];
 const QUESTIONS = ["What do you want to measure?", "How would you describe what you measure?", "How do you get the number?"];
@@ -89,7 +95,7 @@ const number = (v: string) => (v.trim() === "" || !Number.isFinite(Number(v)) ? 
 /** The Metric that was just saved and waits to be connected. */
 type Made = { connect: ConnectData; way: ConnectWay; partly: boolean; newName?: string; template?: string };
 
-function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money, numberStyle, catalog, own, packs, fit, fromFile, moreOptions }: WizardProps) {
+function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money, numberStyle, catalog, own, packs, fit, fromFile, moreOptions, onboarding }: WizardProps) {
   const router = useRouter();
   const period = useFormPeriod();
   const [step, setStep] = useState(1);
@@ -103,6 +109,8 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const [error, setError] = useState<string | null>(null);
   // Set once the Metric is saved and is to be connected: the steps give way, so nothing can be sent or changed again.
   const [made, setMade] = useState<Made | null>(null);
+  // Inside First Steps: the Metric is saved, its first number was not accepted.
+  const [refused, setRefused] = useState<string | null>(null);
   const [busy, begin] = useTransition();
   const form = useRef<HTMLFormElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -141,6 +149,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       });
       const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: scale.preset, steps, settings });
       if (isActionError(made)) return made;
+      if (onboarding) return window.location.assign(onboarding.next);
       router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}`);
       return;
     }
@@ -152,12 +161,21 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       if (isActionError(answer)) return answer;
       const connect = await connectData(answer.id);
       // Nothing this person may connect: the Metric's own page.
-      if (!connect) return router.push("/metrics");
+      if (!connect) return onboarding ? window.location.assign(onboarding.next) : router.push("/metrics");
       moved.current = true;
       setMade({ connect, way: chosen as ConnectWay, partly: answer.partly, newName: text("new_feed").trim() || undefined, template: text("template") || undefined });
       return;
     }
-    if (chosen !== "calculated") return createMetric(f);
+    if (chosen !== "calculated") {
+      if (!onboarding) return createMetric(f);
+      const answer = await createMetricToConnect(f);
+      if (isActionError(answer)) return answer;
+      // The Metric exists from here: a number that is refused is not a reason to make it a second time.
+      const value = text("first_number").trim();
+      const sent = value && f.getAll("submitters").includes(data.viewer) ? await sendFirstNumber(onboarding.workspaceId, answer.id, value) : null;
+      if (sent && ("error" in sent || !sent.ok)) return setRefused("error" in sent ? sent.error : sent.detail);
+      return window.location.assign(onboarding.next);
+    }
     if (way === "total") {
       const made = await createTotal({ name: text("name"), description: text("description"), calculationNote: text("calculation_note") || null, otherNames: otherNamesFromLines(text("other_names")), parts: picked, from: text("from") || null, targets, targetMin: targets === "own" ? number(text("target_min")) : null, targetMax: targets === "own" ? number(text("target_max")) : null, settings: withSettings(text("settings"), { polarity: text("polarity") }) });
       if (isActionError(made)) return made;
@@ -202,13 +220,22 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const blocked = step === 3 && (rating ? !ratingsAvailable : chosen === "calculated" && (way === "formula" ? data.formulas.length === 0 : picked.length === 0));
   const label = step < 3 ? "Next" : rating ? "Create rating" : chosen === "spreadsheet" || system ? "Create and connect" : data.isCopy ? "Create duplicate" : "Create metric";
 
+  if (refused && onboarding) {
+    return (
+      <div className="max-w-2xl space-y-4">
+        <p role="alert" className="text-sm text-destructive">Your Metric is saved. The number was not: {refused}</p>
+        <Button type="button" className="max-sm:min-h-11" onClick={() => window.location.assign(onboarding.next)}>Go on</Button>
+      </div>
+    );
+  }
+
   if (made) {
     return (
       <div className="max-w-2xl min-w-0 space-y-4">
         <h2 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none [overflow-wrap:anywhere]">✓ {made.connect.connection.name} is created</h2>
         {made.partly && <p role="status" className="text-sm text-destructive">Not everything chosen could be saved. Look over the settings on its page.</p>}
         <p className="text-muted-foreground">{made.way === "spreadsheet" ? "Now connect your spreadsheet." : "Now connect your system."}</p>
-        <ConnectStep initial={made.connect} way={made.way} newName={made.newName} template={made.template} />
+        <ConnectStep initial={made.connect} way={made.way} newName={made.newName} template={made.template} next={onboarding?.next} />
       </div>
     );
   }
@@ -273,7 +300,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
           {rating && <div className="sm:col-span-2"><ScaleFields scale={scale} onChange={setScale} /></div>}
         </div>
         {rating && !ratingsAvailable && <p role="status" className="rounded-[var(--radius-card)] border border-[var(--border)] bg-[var(--muted)] p-3 text-sm">Ratings are part of a paid plan. You can read this page, but making a Rating needs a plan that includes them. <Link href="/settings/plan" className="inline-flex min-h-11 items-center underline sm:min-h-0">See the plans</Link></p>}
-        {!data.isCopy && <StartFrom items={catalog} fit={fit} money={money} numberStyle={numberStyle} fromFile={fromFile} />}
+        {onboarding ? onboarding.startFrom : !data.isCopy && <StartFrom items={catalog} fit={fit} money={money} numberStyle={numberStyle} fromFile={fromFile} />}
       </div>
 
       <div data-step="2" hidden={step !== 2} className="stock grid gap-4 rounded-[var(--radius-card)] p-5">
@@ -286,7 +313,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       </div>
 
       <div data-step="3" hidden={step !== 3}>
-        <GetNumbers data={data} rating={rating} source={chosen} onSource={setSource} way={way} onWay={setWay} formula={formula} onFormula={setFormula} picked={picked} onPicked={setPicked} targets={targets} onTargets={setTargets} moreOptions={moreOptions} />
+        <GetNumbers data={data} rating={rating} source={chosen} onSource={setSource} way={way} onWay={setWay} formula={formula} onFormula={setFormula} picked={picked} onPicked={setPicked} targets={targets} onTargets={setTargets} moreOptions={moreOptions} noCalculation={Boolean(onboarding)} firstNumber={Boolean(onboarding)} />
       </div>
 
       {step === 3 && <p className="text-sm text-muted-foreground">Owner: you ({ownerName}). The owner keeps the description up to date and accepts corrections to its values.</p>}
@@ -296,7 +323,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
         {step > 1 && <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={() => go(step - 1)}>Back</Button>}
         {/* The second press of a double click must not press the button the next step puts in the same place. */}
         <PendingButton pending={busy} disabled={blocked} className="max-sm:min-h-11" onClick={(e: React.MouseEvent) => { if (e.detail > 1) e.preventDefault(); }}>{label}</PendingButton>
-        {step === 1 && <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>}
+        {step === 1 && !onboarding && <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>}
       </div>
     </form>
   );

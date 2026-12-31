@@ -57,7 +57,9 @@ function Flow({ context }: { context: FirstStepsContext }) {
     : loadAbout(key) ?? { name: context.personName, company: "", area: "", industry: "" });
   const step = useSearchParams().get("step");
   // Someone who starts one more Workspace has seen the plan and answered About you: they begin at the Workspace.
-  const screen = !made && context.hasWorkspace ? "workspace" : screenFor(step, made?.resume ?? null);
+  // Where they stood when the page was opened: making the Metric draws the page again and must not move the screen.
+  const [resume] = useState(made?.resume ?? null);
+  const screen = !made && context.hasWorkspace ? "workspace" : screenFor(step, resume);
 
   // A page the browser brings back from its memory may show the Workspace as not made yet: load it anew.
   useEffect(() => {

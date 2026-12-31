@@ -166,30 +166,15 @@ export async function saveFirstStepsPicks(actor: Actor, input: unknown): Promise
   if ("industry" in raw) await setWorkspaceProfile(actor, { ...(await workspaceProfile(actor)), industry: industry ?? null });
 }
 
-// Whether a value has come in under an Access Key, as every Feed's and system's does.
-async function systemHasSentValue(workspaceId: string): Promise<boolean> {
-  const { count, error } = await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).not("access_key_id", "is", null);
-  if (error) throw new Error("First Steps could not be read.");
-  return (count ?? 0) > 0;
-}
-
-// Worked out from facts, never from a stored screen: a Metric, an Owner's or Admin's own value (the rule that opens a
-// trial's invitations), and whether it was chosen who sends the values.
+// Worked out from facts, never from a stored screen: the first Dashboard made, else whether there is a Metric yet.
 async function resumeAt(workspaceId: string): Promise<FirstStepsResume> {
   const [metrics, guide] = await Promise.all([
     db().from("metrics").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId).is("archived_at", null).is("hierarchy_item_id", null),
-    db().from("setup_guides").select("providers_chosen_at").eq("workspace_id", workspaceId).maybeSingle(),
+    db().from("setup_guides").select("first_dashboard_at").eq("workspace_id", workspaceId).maybeSingle(),
   ]);
   if (metrics.error || guide.error) throw new Error("First Steps could not be read.");
-  if (!metrics.count) return "start";
-  const own = await ownerOrAdminHasOwnValue(workspaceId);
-  const chosen = Boolean(guide.data?.providers_chosen_at);
-  if (own) return chosen ? "finished" : "sender";
-  // A value a system sent (a Feed or an Access Key) is a first value too, except in a trial, where invitations wait for
-  // one of the Owner's own.
-  if (!(await trialEndsAt(workspaceId)) && (await systemHasSentValue(workspaceId))) return chosen ? "finished" : "sender";
-  // Without a value of their own the Owner is taken to the form for it, whether or not it was chosen who sends the rest.
-  return "value";
+  if (guide.data?.first_dashboard_at) return "finished";
+  return metrics.count ? "dashboard" : "start";
 }
 
 /** For the Setup Guide's step about an Owner's numbers: whether First Steps are finished in a Workspace they made, or null

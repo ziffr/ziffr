@@ -205,42 +205,16 @@ describe("who may read and save", () => {
 });
 
 describe("where the Owner resumes", () => {
-  it("starts without a Metric, then asks for a value, then for who sends them", async () => {
+  it("starts without a Metric, goes on to the Dashboard with one, and is finished once that is made", async () => {
     const { workspaceId, owner } = await made();
     const resume = async () => (await firstStepsState(owner))!.resume;
     const archived = await metric(workspaceId, owner.personId, { archived_at: new Date().toISOString() });
     expect(await resume()).toBe("start");
-    const m = await metric(workspaceId, owner.personId);
-    expect(await resume()).toBe("value");
-    // An imported value and another person's are not the Owner's own.
-    await value(workspaceId, m, owner.personId, true);
-    const other = await newcomer();
-    await db().from("memberships").insert({ workspace_id: workspaceId, user_id: other, role: "member" });
-    await value(workspaceId, m, other);
-    expect(await resume()).toBe("value");
-    await value(workspaceId, m, owner.personId);
-    expect(await resume()).toBe("sender");
-    await db().from("setup_guides").update({ providers_chosen_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
+    await metric(workspaceId, owner.personId);
+    expect(await resume()).toBe("dashboard");
+    await db().from("setup_guides").update({ first_dashboard_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
     expect(await resume()).toBe("finished");
     expect(archived).toBeGreaterThan(0);
-    await db().from("memberships").delete().eq("workspace_id", workspaceId).eq("user_id", other);
-  });
-
-  it("counts a value a system sent under an Access Key, which needs no value of the Owner's own", async () => {
-    const { workspaceId, owner } = await made();
-    const m = await metric(workspaceId, owner.personId);
-    const { data: key, error } = await db().from("access_keys").insert({ workspace_id: workspaceId, name: "Feed", prefix: randomUUID().slice(0, 6), secret_hash: randomUUID(), scopes: ["values:submit"], expires_on: "2099-01-01", created_by: owner.personId }).select("id").single();
-    if (error) throw error;
-    const sent = await db().from("observations").insert({ workspace_id: workspaceId, metric_id: m, period_start: "2026-01-01", value: 1, submitter_id: owner.personId, source: "api", imported: true, access_key_id: key.id });
-    if (sent.error) throw sent.error;
-    expect((await firstStepsState(owner))!.resume).toBe("sender");
-  });
-
-  it("resumes at the value step when someone was chosen and the Owner has sent nothing", async () => {
-    const { workspaceId, owner } = await made();
-    await metric(workspaceId, owner.personId);
-    await db().from("setup_guides").update({ providers_chosen_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
-    expect((await firstStepsState(owner))!.resume).toBe("value");
   });
 });
 
@@ -254,7 +228,7 @@ describe("the way back to unfinished First Steps", () => {
     expect(await openFirstSteps(owner)).toMatchObject({ hidden: true });
     const m = await metric(workspaceId, owner.personId);
     await value(workspaceId, m, owner.personId);
-    await db().from("setup_guides").update({ providers_chosen_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
+    await db().from("setup_guides").update({ first_dashboard_at: new Date().toISOString() }).eq("workspace_id", workspaceId);
     expect(await openFirstSteps(owner)).toBeNull();
   });
 
@@ -297,7 +271,7 @@ describe("changing the answers", () => {
     expect(await owned(person)).toEqual([workspaceId]);
     expect(await workspaceName(owner)).toBe("Only mine");
     expect(await workspaceProfile(owner)).toMatchObject({ country: null, currency: null });
-    expect((await firstStepsState(owner))!).toMatchObject({ resume: "sender" });
+    expect((await firstStepsState(owner))!).toMatchObject({ resume: "dashboard" });
     expect((await db().from("metrics").select("id").eq("workspace_id", workspaceId)).data).toEqual([{ id: m }]);
     expect((await db().from("observations").select("id", { count: "exact", head: true }).eq("workspace_id", workspaceId)).count).toBe(1);
     // A refused answer changes nothing.

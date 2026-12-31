@@ -130,7 +130,7 @@ export function SendFirst({ ws, view, reload, go, leave }: SendProps) {
             {progress.canInvite && <li>You can invite colleagues</li>}
           </ul>
         </section>
-        <Button type="button" className={MAIN_BUTTON} onClick={() => go(view.chosen ? "done" : "sender")}>Go on</Button>
+        <Button type="button" className={MAIN_BUTTON} onClick={() => leave("/first-steps?step=dashboard")}>Go on</Button>
       </div>
     );
   }

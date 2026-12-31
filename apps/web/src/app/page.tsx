@@ -13,6 +13,7 @@ import { Pin } from "lucide-react";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
 import { buttonVariants } from "@/components/ui/button";
 import { leadToFirstSteps } from "@ziffr/core/first-steps";
+import { leadToShortStart } from "@ziffr/core/onboarding";
 import { githubNoticeOnce, waitingForYouOnce } from "@/lib/request-reads";
 import { GithubNumbersNotice } from "@/components/github-numbers-notice";
 import { isDemo } from "@/lib/auth";
@@ -33,7 +34,7 @@ export default async function Home() {
   const actor = await currentActor();
   // Only a page loaded anew leads to First Steps: someone who chose Home inside the app is not sent back.
   const loaded = (await headers()).get("sec-fetch-dest") !== "empty";
-  const firstSteps = loaded ? await leadToFirstSteps(actor).catch(() => false) : false;
+  const firstSteps = loaded ? (await leadToFirstSteps(actor).catch(() => false)) || (await leadToShortStart(actor).catch(() => false)) : false;
   const to = homeRedirect({ firstSteps, guest: actor.role === "guest" });
   if (to) redirect(to);
   const demo = await isDemo();

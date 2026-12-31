@@ -1,6 +1,6 @@
 # 0151: First Steps in four chapters
 
-Status: part 1 built; part 2 open
+Status: built
 
 ## Why
 
@@ -19,14 +19,15 @@ The rules of specs 0067 and 0093 stay: Finish later and resume, one more Workspa
 
 ### Invited people
 
-Someone who accepted an Invitation gets a shorter start: "Hi <name>, you've been invited to <Workspace>", their name and what they do (not for a Guest), then only what they may do there: add the numbers they are asked for, create a Metric, look at Dashboards. **Later** ends it. They are led there from the Invitation page only; being added another way (domain join, the API) leads nowhere new.
+Someone who joins a Workspace, by Invitation, company domain or any other way, gets a shorter start: "Hi <name>, you've been invited to <Workspace>", their name and what they do (not for a Guest), then only what they may do there: type the numbers they are asked for, or create a Metric with the wizard; then their first Dashboard; else look at the Dashboards. **Later** ends it.
 
 ## Decisions
 
 - **Asked once.** About you writes the same Business Function as the Setup Guide's "About you" step, which is therefore ticked and prefilled. Finishing the invited start marks the Setup Guide as seen.
 - **Nothing is saved before there is somewhere to save it.** Before the Workspace exists the answers stay in this browser. Creating it saves them through the core (`saveFirstStepsAbout`), which refuses everyone but the new Workspace's Owner and renames the Organisation only where they may.
 - **The company names only a new Organisation.** Where the Workspace joins an existing one the field is not shown.
-- **No migration.** Invited means an accepted Invitation in the Audit Log; done means the Setup Guide was seen.
+- **Two facts are stored** (migration `20271301000000_first_dashboard.sql`): `setup_guides.first_dashboard_at` says First Steps is done, `memberships.short_start` says who gets the short start. No reading of the Audit Log. Workspaces and people from before are set so that nothing opens for them.
+- **The first Dashboard** is made by `createFirstDashboard` (core, Actor first): the Metrics the person owns or is asked for and may see, at most six, as one of three looks. Keys, the demo and Guests are refused.
 
 ## Part 1: the start
 
@@ -36,4 +37,4 @@ Done when: a new person and an invited person can get through at 390 and 320 wid
 
 ## Part 2: the first Metric and Dashboard
 
-Chapter 3 embeds the create wizard of spec 0150; chapter 4 builds the first Dashboard with a choice of visualisations. Where the parts meet: `chapterOf` in `packages/core/src/first-steps-screens.ts` says which screen belongs to which chapter, `screens/registry.ts` maps a screen to its component, and the invited closing screen (`invited.tsx`) links to what part 2 may embed.
+Chapter 3 is the create wizard of spec 0150 (`NewMetric` with an `onboarding` prop), without Calculated, with the catalog and the sets as ways to start and an optional first number for a person who sends it themself. Chapter 4 offers Big number, Line over time and Bars, previews each with the person's own numbers, creates the Dashboard and opens it. Resume: the Dashboard chapter once there is a Metric, finished once the first Dashboard is made. `chapterOf` in `packages/core/src/first-steps-screens.ts` says which screen belongs to which chapter and `screens/registry.ts` maps a screen to its component.
