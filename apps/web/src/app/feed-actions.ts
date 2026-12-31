@@ -1,6 +1,6 @@
 "use server";
 // Feeds (spec 0012, GLOSSARY: Feed, Feed Key): thin calls into the core (@ziffr/core/feeds), which checks who may.
-import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedRunsOfMetric, runFeedNow, setFeedRunAddress } from "@ziffr/core/feed-run";
+import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedRunsOfMetric, replaceFeedRunSecret, runFeedNow, setFeedRunAddress } from "@ziffr/core/feed-run";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -137,4 +137,9 @@ export async function acceptFeedRunSuggestion(feedId: string, seen: string) {
 /** Drops the suggested address (Owners and Admins). */
 export async function dismissFeedSuggestion(feedId: string) {
   return attempt(async () => dismissFeedRunSuggestion(await currentActor(), String(feedId)));
+}
+
+/** "Replace the secret" of a Feed's run (Owners and Admins). */
+export async function replaceFeedSecret(feedId: string) {
+  return attempt(async () => replaceFeedRunSecret(await currentActor(), String(feedId)));
 }

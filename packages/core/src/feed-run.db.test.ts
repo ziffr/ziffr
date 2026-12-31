@@ -3,9 +3,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createHmac } from "node:crypto";
 import { db } from "./db";
-import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedSigningSecret, runFeedNow, setFeedRunAddress, suggestFeedRunAddress } from "./feed-run";
+import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedAskPath, feedRuns, feedSigningSecret, keepFeedAskAddress, replaceFeedRunSecret, runFeedNow, setFeedRunAddress, suggestFeedRunAddress } from "./feed-run";
 import { openFeedRequest } from "./feed-run-request";
-import { createFeed } from "./feeds";
+import { createFeed, createFeedKey, revokeFeedKey } from "./feeds";
 import { outboundRequest } from "./outbound-request";
 import { updateAskAnswered } from "./provisional";
 import { openRows } from "./sealed-columns";
@@ -95,6 +95,22 @@ describe("Run now on a Feed", () => {
     expect(await ask()).toEqual({ requestId: sent.id });
     await db().from("update_requests").update({ expires_on: "2000-01-01" }).eq("id", sent.id);
     expect(await ask()).toBeNull();
+  });
+
+  it("replaces the run secret on request and when a Feed Key is revoked", async () => {
+    const m = await w.metric(owner, { name: "Secret", period: "month" });
+    const feed = await feedOf("Secret feed", [m.id]);
+    const first = await feedSigningSecret(admin(), feed);
+    await keepFeedAskAddress(admin(), feed, "ask-1", "");
+    await expect(replaceFeedRunSecret(w.actor(member, "member"), feed)).rejects.toThrow("Owners and Admins");
+    await replaceFeedRunSecret(admin(), feed);
+    expect((await feedRuns(admin(), [feed]))[feed].hasSecret).toBe(false);
+    expect(await feedAskPath(admin(), feed)).toBeNull();
+    const second = await feedSigningSecret(admin(), feed);
+    expect(second).not.toBe(first);
+    const { id } = await createFeedKey(admin(), feed, { name: "k", expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
+    await revokeFeedKey(admin(), id);
+    expect((await feedRuns(admin(), [feed]))[feed].hasSecret).toBe(false);
   });
 
   const asFeed = (feedId: string) => ({ feedId, workspaceId: admin().workspaceId, feed: true as const, key: { id: "k", scopes: [] } }) as never;

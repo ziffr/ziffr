@@ -20,7 +20,7 @@ import {
   assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, feedTemplates,
 } from "./feed-template-download";
 import { checkedSheet, type TemplateSheet } from "./feed-template-slots";
-import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, retireFeedKey } from "./feeds";
 import { cleanFeedSchedule, type FeedSchedule, knownTimeZone, scheduleSentence } from "./feed-schedule-rules";
 import { feedScheduleOf, setFeedSchedule } from "./feed-schedule";
 import { mailName } from "./mail-links";
@@ -550,7 +550,7 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const saved = await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id);
   if (saved.error) {
     // A key the proposal does not name could not be given a new code after: it must not stay alive.
-    await revokeFeedKey(actor, keyId);
+    await retireFeedKey(actor, keyId);
     throw new Error("The key could not be saved.");
   }
   return {

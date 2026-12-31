@@ -291,6 +291,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-actions:runFeed",
     "feed-actions:renameFeed",
     "feed-actions:revokeFeedKey",
+    "feed-actions:replaceFeedSecret",
     "feed-actions:saveFeedRunAddress",
     "feed-actions:setFeedFigure",
     "feed-actions:setFeedSchedule",

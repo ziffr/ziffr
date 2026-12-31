@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/action-error";
-import { acceptFeedRunSuggestion, dismissFeedSuggestion, feedRunState, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
+import { acceptFeedRunSuggestion, dismissFeedSuggestion, feedRunState, replaceFeedSecret, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
 import type { FeedRunInfo } from "@ziffr/core/feed-run";
 import { callTime } from "@/components/recent-calls";
 
@@ -29,6 +29,7 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
   const [info, setInfo] = useState<FeedRunInfo | null>(null);
   const [address, setAddress] = useState("");
   const [busy, start] = useTransition();
+  const [replacing, setReplacing] = useState(false);
   const load = useCallback(async () => {
     const next = await unwrap(await feedRunState(feedId));
     setInfo(next);
@@ -72,6 +73,17 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
         {info.state === "asked" && <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => run(load)}>Check again</Button>}
       </div>
       <p role="status" className={info.state === "failed" || info.state === "nothing" ? "text-destructive" : "text-muted-foreground"}>{SAID[info.state](info)}</p>
+      {info.hasSecret && (replacing ? (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <p>Ziffr stops using the old secret at once. Download the automation file again and use it in place of the old one, or Run now does not work.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" className="min-h-11" disabled={busy} onClick={() => run(async () => { unwrap(await replaceFeedSecret(feedId)); setReplacing(false); toast.success("Replaced. Download the automation file again."); })}>Replace now</Button>
+            <Button type="button" variant="ghost" className="min-h-11" onClick={() => setReplacing(false)}>Cancel</Button>
+          </div>
+        </div>
+      ) : (
+        <Button type="button" variant="ghost" className="min-h-11" onClick={() => setReplacing(true)}>Replace the secret</Button>
+      ))}
     </div>
   );
 }

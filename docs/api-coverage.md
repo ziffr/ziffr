@@ -517,6 +517,8 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `feedSigningSecret` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
 - `feedAskPath` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
 - `keepFeedAskAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `revokeFeedKey` (feeds.ts): a person revokes a Feed's key on screen; it also replaces the run's secret. No key or assistant may; set-up runs that replace a key go through `retireFeedKey`
+- `replaceFeedRunSecret` (feed-run.ts): replaced on screen by an Owner or Admin who handles the downloaded file; no key or assistant may (spec 0149)
 - `setFeedRunAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
 - `startFeed` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
 - `runFeedNow` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)

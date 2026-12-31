@@ -341,6 +341,7 @@ const CASES: Record<string, Case> = {
   "feed-proposal-actions:newFeedCode": { nothing: "the demo has no Feed Proposals", blocked: () => [1] },
   "feed-actions:createFeedKey": { blocked: () => ["feed-x", { name: "k", expiresOn: day(30) }] },
   "feed-actions:revokeFeedKey": { blocked: () => [1] },
+  "feed-actions:replaceFeedSecret": { blocked: () => ["feed-x"] },
   "feed-actions:addFeedToMetric": { nothing: "the demo has no Feeds", blocked: (i) => [i.metric, "feed-x"] },
   "feed-template-actions:makeZapierBlocks": { nothing: "the demo has no Feeds", blocked: (i) => [{ metrics: [i.metric], feedId: null, newFeedName: "x", makeKey: false }] },
   "feed-template-actions:emailTemplateSteps": { nothing: "the demo has no Feeds", blocked: (i) => [{ tool: "n8n", template: "google-sheets", metrics: [i.metric], feedId: "feed-x" }] },

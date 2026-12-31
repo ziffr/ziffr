@@ -5,7 +5,7 @@ import { openOne } from "./sealed-columns";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { trialEndsAt } from "./trials";
-import { addFeedToMetric, createFeed, createFeedKey, revokeFeedKey } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, retireFeedKey } from "./feeds";
 
 /** A Feed Key as the page may show it: enough to recognise it on the Feeds page. */
 export type GuideFeedKey = { prefix: string; expiresOn: string };
@@ -74,7 +74,7 @@ export async function makeGuideFeedKey(actor: Actor, replace = false): Promise<G
   // Checked each time: the Owner may have taken the Feed off the Metric since.
   const { data: token } = await db().from("tokens").select("id").eq("metric_id", metricId).eq("submitter_id", feed.id).is("stands_in_for", null).maybeSingle();
   if (!token) await addFeedToMetric(actor, metricId, feed.id);
-  if (feed.key) await revokeFeedKey(actor, feed.key.id);
+  if (feed.key) await retireFeedKey(actor, feed.key.id);
   const { secret } = await createFeedKey(actor, feed.id, { name: "n8n key", expiresOn: lastDay });
   // What this call made, not read back: a second press at the same moment must not show the other one's key.
   const prefix = secret.split("_")[1];

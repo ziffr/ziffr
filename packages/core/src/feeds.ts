@@ -336,12 +336,28 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
 
 /** Revokes a Feed Key (Owners and Admins); it stops at once. */
 export async function revokeFeedKey(actor: Actor, keyId: number): Promise<void> {
+  const feedId = await retireFeedKey(actor, keyId);
+  // SECURITY: whoever revokes a key may fear a leaked automation file, which also carries the run's signing secret.
+  await forgetFeedRunSecret(actor.workspaceId, feedId);
+}
+
+/** Clears the secret a Feed's run is signed with, and its "Ziffr asks" path: the next download makes new ones (spec 0149).
+ * The caller checks who may. */
+export async function forgetFeedRunSecret(workspaceId: string, feedId: string): Promise<void> {
+  const { error } = await db().from("feed_runs").update({ secret: null, ask_path: null, updated_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("feed_id", feedId);
+  if (error) throw new Error("The Feed could not be saved.", { cause: error });
+}
+
+/** Ends a Feed Key because a new one took its place; the Feed's run secret stays, as the automation in use checks it.
+ * Returns the Feed. */
+export async function retireFeedKey(actor: Actor, keyId: number): Promise<string> {
   assertManagesFeeds(actor);
   assertOwnSignIn(actor);
   const { data } = await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", Number(keyId)).eq("workspace_id", actor.workspaceId).not("feed_id", "is", null).is("revoked_at", null).select("id, name, feed_id");
   if (!data?.length) throw new Forbidden();
   const { data: feed } = await db().from("feeds").select("name").eq("person_id", data[0].feed_id).maybeSingle();
   await audit(actor, { kind: "feed.key_revoked", object: { type: "feed", id: data[0].feed_id, name: feed?.name ?? null }, details: { key: data[0].name } });
+  return data[0].feed_id as string;
 }
 
 /** A Metric as its Feed sees it: enough to know what to fetch and what is still missing, never a value. */

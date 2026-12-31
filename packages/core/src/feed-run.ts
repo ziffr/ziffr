@@ -13,7 +13,7 @@ import { recordAudit } from "./audit-log";
 import { visibleMetricIds } from "./access";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { openFeedRequest } from "./feed-run-request";
-import { assertManagesFeeds, liveFeed } from "./feeds";
+import { assertManagesFeeds, forgetFeedRunSecret, liveFeed } from "./feeds";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { periodStart } from "./periods";
 import { openRows, sealRow } from "./sealed-columns";
@@ -33,7 +33,7 @@ const ARRIVAL_MS = 5 * 60_000;
 /** How the last Run now of a Feed stands. */
 export type FeedRunState = "never" | "failed" | "asked" | "arrived" | "nothing";
 /** What an Owner or Admin sees of a Feed's Run now. SECURITY: never the secret. */
-export type FeedRunInfo = { url: string; state: FeedRunState; asked_at: string | null; failure: string | null; listened: boolean; /** An address the Feed Key suggested, waiting for an Owner or Admin; empty if none. */ suggested: string };
+export type FeedRunInfo = { url: string; state: FeedRunState; asked_at: string | null; failure: string | null; listened: boolean; /** An address the Feed Key suggested, waiting for an Owner or Admin; empty if none. */ suggested: string; /** Whether a download has made a signing secret; the secret itself never leaves this way. */ hasSecret: boolean };
 
 type Row = { feed_id: string; workspace_id: string; url: string | null; secret: string | null; ask_path: string | null; suggested_url: string | null; asked_at: string | null; failure: string | null };
 
@@ -71,6 +71,15 @@ export async function feedSigningSecret(actor: Actor, feedId: string): Promise<s
   const secret = (await rowOf(ws, feedId))?.secret;
   if (!secret) throw new Error("The Feed could not be saved.");
   return secret;
+}
+
+/** "Replace the secret" (Owners and Admins): the old one stops counting at once; the automation is downloaded again. */
+export async function replaceFeedRunSecret(actor: Actor, feedId: string): Promise<void> {
+  // Owners and Admins in person: refuses keys (and so assistants) and the demo.
+  assertManagesFeeds(actor);
+  const feed = await liveFeed(actor.workspaceId, feedId);
+  await forgetFeedRunSecret(actor.workspaceId, feed.person_id);
+  await audit(actor, { kind: "feed.run_secret_replaced", object: { type: "feed", id: feed.person_id, name: feed.name } });
 }
 
 /** The path of the Feed's "Ziffr asks" webhook from its last download, or null. */
@@ -246,18 +255,20 @@ export async function feedRuns(actor: Actor, feedIds: string[]): Promise<Record<
   const ws = actor.workspaceId;
   if (!feedIds.length) return {};
   const [{ data, error }, { data: keys }, listened] = await Promise.all([
-    db().from("feed_runs").select("feed_id, url, suggested_url, asked_at, failure").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
+    db().from("feed_runs").select("feed_id, url, secret, suggested_url, asked_at, failure").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
     db().from("access_keys").select("feed_id, last_used_at").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
     runIsListened(ws),
   ]);
   if (error) throw new Error("The Feeds could not be read.", { cause: error });
-  const rows = await openRows("feed_runs", ws, (data ?? []) as { feed_id: string; url: string | null; suggested_url: string | null; asked_at: string | null; failure: string | null }[]);
+  // SECURITY: only whether there is a secret; it is not opened.
+  const withSecret = new Set((data ?? []).filter((r) => r.secret).map((r) => r.feed_id as string));
+  const rows = await openRows("feed_runs", ws, (data ?? []).map((r) => ({ ...r, secret: null })) as { feed_id: string; url: string | null; suggested_url: string | null; asked_at: string | null; failure: string | null }[]);
   return Object.fromEntries(feedIds.map((id) => {
     const row = rows.find((r) => r.feed_id === id);
     const asked = row?.asked_at ?? null;
     const arrived = !!asked && (keys ?? []).some((k) => k.feed_id === id && k.last_used_at && Date.parse(String(k.last_used_at)) >= Date.parse(asked));
     const state: FeedRunState = !asked ? "never" : row?.failure ? "failed" : arrived ? "arrived" : Date.now() - Date.parse(asked) > ARRIVAL_MS ? "nothing" : "asked";
-    return [id, { url: row?.url ?? "", state, asked_at: asked, failure: row?.failure ?? null, listened, suggested: row?.suggested_url ?? "" }];
+    return [id, { url: row?.url ?? "", state, asked_at: asked, failure: row?.failure ?? null, listened, suggested: row?.suggested_url ?? "", hasSecret: withSecret.has(id) }];
   }));
 }
 
