@@ -281,6 +281,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `snapshotStepStatus` (snapshot-status.ts): how each period of a Send Snapshot step stands, shown on the Workflow's page
 - `readMissing` (missing.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
 - `missingOfSnapshot` (snapshots.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
+- `closesOn` (closing.ts): answers only which periods are closed, for the app's Snapshot screens and the taking itself; no operation of its own for programs
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
