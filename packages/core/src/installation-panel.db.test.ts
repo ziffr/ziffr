@@ -260,6 +260,22 @@ describe("what a block stops", () => {
     expect(await secretOf(untouched)).toBe("new");
   });
 
+  it("writes no run-secret line when the Feeds cannot be read, so that the next sweep resets them", async () => {
+    const w = await ws(); await w.person("owner"); const ben = await w.person("admin"); const a = await account(ben);
+    const lines = async () => (await db().from("installation_audit_events").select("kind").eq("subject", a.userId).eq("kind", "user.run_secrets_reset")).data;
+    const real = db().from.bind(db());
+    // A test double: every read of the Feeds answers with an error, as a failed request does.
+    const failed: Record<string, unknown> = {};
+    for (const step of ["select", "in", "eq", "order", "range"]) failed[step] = () => failed;
+    failed.then = (done: (r: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(done);
+    const spy = vi.spyOn(db(), "from").mockImplementation(((table: string) => (table === "feeds" ? failed : real(table as never))) as never);
+    await expect(blockUser(admin.actor, a.userId)).rejects.toThrow(/could not end everything/);
+    spy.mockRestore();
+    expect(await lines()).toEqual([]);
+    await endBlockedAccessAgain(admin.actor, a.userId);
+    expect(await lines()).toHaveLength(1);
+  });
+
   it("keeps the block when the sweep fails, and ending access again finishes it in every Workspace and touches nobody else", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const a = await account(ben);
     const w2 = await ws(); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });

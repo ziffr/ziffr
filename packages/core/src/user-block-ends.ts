@@ -13,7 +13,7 @@ import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { endFeedProposals } from "./feed-proposal-end";
 import { forgetFeedRunSecret } from "./feeds";
-import { allRows } from "./workspace-data";
+import { allRows, mustRead } from "./workspace-data";
 
 /** What ended for one Workspace. */
 type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number };
@@ -35,7 +35,7 @@ export async function forgetRunSecretsSeenBy(personId: string): Promise<void> {
   const id = String(personId ?? "").slice(0, 64);
   if (!id) return;
   type Row = { id: string; workspace_id: string };
-  const rows = <T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) => allRows<T>(page).catch(() => { throw new Error(FAILED); });
+  const rows = <T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) => allRows<T>((from, to) => mustRead(page(from, to), FAILED));
   const run = got(await db().from("memberships").select("workspace_id").eq("user_id", id).in("role", ["owner", "admin"])).map((m) => m.workspace_id as string);
   const [theirs, made, keyed] = await Promise.all([
     run.length ? rows<{ person_id: string; workspace_id: string }>((from, to) => db().from("feeds").select("person_id, workspace_id").in("workspace_id", run).order("person_id").range(from, to)) : [],
