@@ -28,7 +28,7 @@ export type SendSetup = { address: string; automationAddress: string; metrics: S
 
 /** The Metric picker and the code for one Feed. `metricIds` are the Metrics the Feed submits to; `keyName` is the name (never
  * the value) of the key the placeholder names. */
-export function SendValues({ setup, feeds, feedId, metricIds, keyName, templatesOpen, onTemplatesOpenChange }: { setup: SendSetup; feeds: { id: string; name: string; metricCount?: number }[]; feedId: string; metricIds: number[]; keyName?: string; templatesOpen: boolean; onTemplatesOpenChange: (open: boolean) => void }) {
+export function SendValues({ setup, feeds, feedId, metricIds, keyName, templatesOpen, onTemplatesOpenChange }: { setup: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; feedId: string; metricIds: number[]; keyName?: string; templatesOpen: boolean; onTemplatesOpenChange: (open: boolean) => void }) {
   const { address, automationAddress, metrics, templates, makeTemplates } = setup;
   const list = metrics.filter((m) => metricIds.includes(m.id));
   const [picked, setPicked] = useState("");

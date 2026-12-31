@@ -111,7 +111,7 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, send }: { feeds: Fe
   // A panel opened from here closes by going back; one reached by a link has nothing of this page behind it.
   const close = () => { if (window.history.state?.feedPanel) window.history.back(); else window.history.replaceState(null, "", address(null)); };
 
-  const choices = feeds.map((f) => ({ id: f.id, name: f.name, metricCount: f.metrics.length }));
+  const choices = feeds.map((f) => ({ id: f.id, name: f.name, metricCount: f.metrics.length, hasKey: f.keys.some((k) => !k.revoked) }));
   const rows = shownFeeds(feeds, find, sort);
   const sortHead = (by: FeedSort["by"], label: string) => {
     const on = sort.by === by;

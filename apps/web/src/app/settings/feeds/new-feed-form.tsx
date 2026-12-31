@@ -115,7 +115,7 @@ export function scheduleOf(v: { kind: FeedSchedule["kind"]; time: string; every:
 }
 
 /** The one form that makes a Feed. `onMade` says whether the Feed just made has a key; `onClose` is called when the person is done with the result (or cancels). */
-export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel, initial }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean; /** Where one Metric is being connected: it starts ticked, and only its template is listed first. */ initial?: { name: string; metricId: number; template?: string } }) {
+export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel, initial }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean; /** Where one Metric is being connected: it starts ticked, and only its template is listed first. */ initial?: { name: string; metricId: number; template?: string } }) {
   const { templates, makeTemplates } = send;
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [pending, start] = useTransition();
@@ -221,7 +221,7 @@ export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClo
         ) : null}
         <div className="min-w-0 space-y-2 border-t border-border pt-3">
           <h3 className="text-sm font-medium">Step 3: send values</h3>
-          <SendValues setup={send} feeds={feeds.some((f) => f.id === made.feedId) ? feeds : [...feeds, { id: made.feedId, name: made.name, metricCount: made.metricIds.length }]} feedId={made.feedId} metricIds={made.metricIds} keyName={made.secret ? keyName : undefined} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
+          <SendValues setup={send} feeds={feeds.some((f) => f.id === made.feedId) ? feeds : [...feeds, { id: made.feedId, name: made.name, metricCount: made.metricIds.length, hasKey: true }]} feedId={made.feedId} metricIds={made.metricIds} keyName={made.secret ? keyName : undefined} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
         </div>
       </SettingsSection>
     );
