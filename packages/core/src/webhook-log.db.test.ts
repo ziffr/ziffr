@@ -40,6 +40,15 @@ describe("the log, the test and Send again", () => {
     expect((await refusal(sendTestWebhook(a, id)))?.message).toMatch(/Wait a minute/);
   });
 
+  it("queues a sample of a chosen event, and refuses one that does not exist", async () => {
+    const w = await ws(); const owner = await w.person("owner"); const a = w.actor(owner);
+    const { id } = await createWebhook(a, { name: "Hook", url: URL1, events: ["value.published"] });
+    expect(await refusal(sendTestWebhook(a, id, "value.bogus"))).not.toBeNull();
+    await sendTestWebhook(a, id, "value.published");
+    const { data } = await db().from("webhook_sends").select("type, sample").eq("webhook_id", id);
+    expect(data).toEqual([{ type: "value.published", sample: true }]);
+  });
+
   it("sends a failed send again, and nothing else, and not from a switched-off Webhook", async () => {
     const w = await ws(); const owner = await w.person("owner"); const a = w.actor(owner);
     const { id } = await createWebhook(a, { name: "Hook", url: URL1 });
