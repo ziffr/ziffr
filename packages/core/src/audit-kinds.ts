@@ -78,6 +78,7 @@ export const AUDIT_KINDS = {
   "feed.schedule_changed": "changed how often the Feed runs",
   "feed.run": "ran the Feed",
   "feed.run_secret_replaced": "replaced the secret Ziffr calls the Feed with",
+  "member.run_secrets_forgotten": "ended the secrets of the Feed automations (download them again)",
   "feed.run_address": "changed where Ziffr calls the Feed",
   "feed.run_address_suggested": "suggested where Ziffr calls the Feed",
   "feed.run_address_dismissed": "dismissed a suggested address for the Feed",

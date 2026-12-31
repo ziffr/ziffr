@@ -5,6 +5,8 @@ import { createHmac } from "node:crypto";
 import { db } from "./db";
 import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedAskPath, feedRuns, feedSigningSecret, keepFeedAskAddress, replaceFeedRunSecret, runFeedNow, setFeedRunAddress, suggestFeedRunAddress } from "./feed-run";
 import { openFeedRequest } from "./feed-run-request";
+import { removeMember } from "./handover";
+import { setRole } from "./invitations";
 import { createFeed, createFeedKey, revokeFeedKey } from "./feeds";
 import { outboundRequest } from "./outbound-request";
 import { updateAskAnswered } from "./provisional";
@@ -111,6 +113,29 @@ describe("Run now on a Feed", () => {
     const { id } = await createFeedKey(admin(), feed, { name: "k", expiresOn: new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10) });
     await revokeFeedKey(admin(), id);
     expect((await feedRuns(admin(), [feed]))[feed].hasSecret).toBe(false);
+  });
+
+  it("forgets every run secret of the Workspace when an Owner or Admin is demoted or removed", async () => {
+    const feed = await feedOf("Role loss", [first.id]);
+    const demoted = await w.person("admin");
+    const removed = await w.person("admin");
+    const plain = await w.person("member");
+    const has = async () => (await feedRuns(admin(), [feed]))[feed].hasSecret;
+    await feedSigningSecret(admin(), feed);
+    await keepFeedAskAddress(admin(), feed, "ask-2", "");
+    await setRole(admin(), plain, "guest");
+    await removeMember(admin(), plain, owner);
+    await setRole(admin(), demoted, "owner");
+    await setRole(admin(), demoted, "admin");
+    expect(await has()).toBe(true);
+    await setRole(admin(), demoted, "member");
+    expect(await has()).toBe(false);
+    expect(await feedAskPath(admin(), feed)).toBeNull();
+    await feedSigningSecret(admin(), feed);
+    await removeMember(admin(), removed, owner);
+    expect(await has()).toBe(false);
+    const { data } = await db().from("audit_events").select("kind").eq("workspace_id", admin().workspaceId).eq("kind", "member.run_secrets_forgotten");
+    expect(data?.length).toBe(2);
   });
 
   const asFeed = (feedId: string) => ({ feedId, workspaceId: admin().workspaceId, feed: true as const, key: { id: "k", scopes: [] } }) as never;

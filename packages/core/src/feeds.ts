@@ -348,6 +348,19 @@ export async function forgetFeedRunSecret(workspaceId: string, feedId: string): 
   if (error) throw new Error("The Feed could not be saved.", { cause: error });
 }
 
+/**
+ * An Owner or Admin may download a Feed's automation, which carries the secret Ziffr signs its run with. So before one
+ * loses that role or leaves, every such secret of the Workspace is forgotten and the Audit Log says how many Feeds need
+ * their automation downloaded again (spec 0149). The caller checks who may, and calls before the change: a failure here
+ * must stop it.
+ */
+export async function forgetRunSecretsOnRoleLoss(actor: Actor, person: { id: string; name: string }): Promise<void> {
+  const { data, error } = await db().from("feed_runs").update({ secret: null, ask_path: null, updated_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).or("secret.not.is.null,ask_path.not.is.null").select("feed_id");
+  if (error) throw new Error("The Feeds could not be saved, so nothing was changed. Try again in a moment.", { cause: error });
+  if (data.length) await audit(actor, { kind: "member.run_secrets_forgotten", object: { type: "person", id: person.id, name: person.name }, details: { feeds: data.length } });
+}
+
 /** Ends a Feed Key because a new one took its place; the Feed's run secret stays, as the automation in use checks it.
  * Returns the Feed. */
 export async function retireFeedKey(actor: Actor, keyId: number): Promise<string> {

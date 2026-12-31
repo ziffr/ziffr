@@ -9,6 +9,7 @@ import { unseenOnObjects } from "./reveal-consent";
 import { trimObject } from "./take-off";
 import { recordVersion, type VersionType } from "./versions";
 import { audit } from "./audit-log";
+import { forgetRunSecretsOnRoleLoss } from "./feeds";
 import { LAST_OWNER_MESSAGE } from "./last-owner-message";
 import { getMetrics } from "./workspace-data";
 import { queueWebhookEvent } from "./webhook-events";
@@ -108,6 +109,9 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   const leftOff = await takeOffUnseen(ws, successorId, owned, actor.personId, to);
   // Counts only, and written now: a hand-over that fails below still leaves this line for what was already taken off.
   if (leftOff.total) await audit(actor, { kind: "member.metrics_left_off", object: { type: "person", id: personId, name: from }, details: { successor_id: successorId, successor_name: to, metrics_left_off: leftOff.total } });
+  // They may hold a downloaded Feed automation: its secret ends before they go (spec 0149, fail closed).
+  const forget = async () => { if (leaving.role === "owner" || leaving.role === "admin") await forgetRunSecretsOnRoleLoss(actor, { id: personId, name: from }); };
+  await forget();
   // The Actions waiting on them: noted before the handover moves them to the successor, who is then named in `action.updated`.
   const { data: waiting } = await db().from("actions").select("id, metric_id, period_start").eq("workspace_id", ws).eq("assignee_id", personId).in("status", ["open", "answered"]);
   // Their open Totals, which the hand-over closes.
@@ -121,6 +125,8 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
       throw new Error(/at least one Owner/.test(error.message) ? LAST_OWNER_MESSAGE : "The handover did not work; nothing was changed.");
     }
   });
+  // Again: one downloaded while the hand-over ran. They are gone by now, so a failure is only logged.
+  await forget().catch((e) => console.error("Run secrets could not be forgotten after a removal:", e instanceof Error ? e.message : e));
   await endOperationsExemptions();
   // A Checklist Task handed on from them is no longer theirs to read.
   await db().from("actions").update({ previous_assignee_id: null }).eq("workspace_id", ws).eq("previous_assignee_id", personId);
