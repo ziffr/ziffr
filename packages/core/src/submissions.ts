@@ -69,6 +69,9 @@ export type SubmissionInput = {
   sender: string;
   text: string;
   promptId?: number;
+  /** The Prompt of the form row a value was typed into, set by the server, never taken from a browser. It only says
+   * whether the value answers an Update Request; the Token and the words of the answer do not depend on it. */
+  formPromptId?: number;
   /** A note sent with the value (GLOSSARY: Value Note; spec 0064), untrusted: checked where it is saved, after the
    * value, which it never blocks. A program's longer note is not saved; any other is cut. */
   valueNote?: unknown;
@@ -202,7 +205,7 @@ const whenWords = (label: string, forecast: boolean): string => (forecast ? `${l
  * A Metric that adds up its values records it as usual. */
 async function asTodaysNumber(v: { ws: string; metric: Metric; period: string; value: number; submitterId: string | null | undefined; senderId: string; filled: Filled | null; ownerFill: unknown; input: SubmissionInput; unasked: boolean }, words: string): Promise<string | null> {
   if (v.unasked || v.ownerFill || v.metric.in_period_aggregation === "sum") return null;
-  const asked = await updateAskAnswered(v.ws, v.metric.id, v.period, v.senderId, v.input.promptId ?? null, v.filled?.forId ?? null);
+  const asked = await updateAskAnswered(v.ws, v.metric.id, v.period, v.senderId, v.input.promptId ?? v.input.formPromptId ?? null, v.filled?.forId ?? null, v.input.source === "web_form");
   if (!asked) return null;
   await recordProvisional({ ws: v.ws, metricId: v.metric.id, period: v.period, value: v.value, submitterId: v.submitterId ?? null, source: v.input.source, requestId: asked.requestId, said: "a number for today is in." });
   return `Noted as today's number: ${words}. You are still asked for the final one.`;

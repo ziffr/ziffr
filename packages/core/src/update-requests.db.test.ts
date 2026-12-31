@@ -8,6 +8,7 @@ import { createDashboard, placeWidget } from "./dashboards";
 import { createDerivedMetric } from "./derived-metrics";
 import { must, offeredSetup } from "./test/offered-fixtures";
 import { db } from "./db";
+import { deliverPrompt } from "./deliveries";
 import { shiftPeriod } from "./periods";
 import { dueDate } from "./workflow-rules";
 import { proposeUpdateRequestWithKey } from "./api-update-requests";
@@ -95,7 +96,33 @@ describe("an Update Request", () => {
     expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 6 }]);
   });
 
+  it("keeps a correction and a late answer by a personal link early, unless the person was asked the ordinary way", async () => {
+    const actor = w.actor(owner, "owner");
+    const send = (sender: string, text: string) => submitValue({ source: "web_form", sender, text });
+    const m = await w.metric(owner, { name: "Corrected early", period: "month" });
+    const theirs = await w.token(m.id, sara);
+    const sent = await sendUpdateRequest(actor, { metricId: m.id });
+    await send(theirs, "6");
+    // The first number closed the Prompt: the correction is still early.
+    await send(theirs, "7");
+    await cancelUpdateRequest(actor, sent.id);
+    await send(theirs, "8");
+    expect(await valuesOf(m.id)).toEqual([]);
+    expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 8 }]);
+
+    const late = await w.metric(owner, { name: "Cancelled link", period: "month" });
+    const lateCode = await w.token(late.id, sara);
+    await cancelUpdateRequest(actor, (await sendUpdateRequest(actor, { metricId: late.id })).id);
+    await send(lateCode, "9");
+    expect(await valuesOf(late.id)).toEqual([]);
+    await deliverPrompt({ metricId: late.id, submitterId: sara, senderId: owner });
+    await send(lateCode, "10");
+    expect(await valuesOf(late.id)).toMatchObject([{ value: 10 }]);
+  });
+
   it("is replaced by the final number", async () => {
+    // Asked the ordinary way too, what the person sends is the period's number.
+    await deliverPrompt({ metricId: first.id, submitterId: sara, senderId: owner });
     await submitValue({ source: "web_form", sender: code, text: "55" });
     expect(await valuesOf(first.id)).toMatchObject([{ value: 55 }]);
     expect(await provisionalValues(w.id, [first.id])).toEqual([]);

@@ -131,8 +131,10 @@ export async function importProvisional(ws: string, metricId: number, period: st
 /** The Update Request a value from this sender answers, or null when the value is an ordinary one: it came by a Prompt
  * of one, or the sender has such a Prompt open for this Metric and period (in the same person's place, `standsFor`) and
  * was not also asked the ordinary way. While the period runs, an expired or cancelled request still counts: the number
- * cannot be the final one yet. A period that is over or has a value takes only ordinary ones. */
-export async function updateAskAnswered(ws: string, metricId: number, period: string, senderId: string | null, promptId: number | null, standsFor: string | null = null): Promise<{ requestId: number } | null> {
+ * cannot be the final one yet. A form names no Prompt on a personal link, so there a closed one counts too: that is how
+ * an early number is corrected, or a cancelled request answered late. A period that is over or has a value takes only
+ * ordinary ones. */
+export async function updateAskAnswered(ws: string, metricId: number, period: string, senderId: string | null, promptId: number | null, standsFor: string | null = null, typedInForm = false): Promise<{ requestId: number } | null> {
   const [{ data, error }, { data: firm, error: unread }, { data: metric, error: noMetric }] = await Promise.all([
     db().from("prompts").select("id, submitter_id, stands_in_for, answered_at, update_request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period),
     db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).limit(1),
@@ -151,7 +153,7 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
   let ids: number[];
   if (replied) ids = [Number(replied.update_request_id)];
   else {
-    const mine = all.filter((p) => p.submitter_id === senderId && (p.stands_in_for ?? null) === standsFor && p.answered_at === null);
+    const mine = all.filter((p) => p.submitter_id === senderId && (p.stands_in_for ?? null) === standsFor && (typedInForm || p.answered_at === null));
     if (mine.some((p) => p.update_request_id === null)) return null;
     ids = mine.map((p) => Number(p.update_request_id));
   }
