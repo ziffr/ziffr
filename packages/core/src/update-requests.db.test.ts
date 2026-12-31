@@ -17,6 +17,7 @@ import { submitValue } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
 import { createTotal } from "./total-changes";
 import { journeyMessage } from "./webhook-journey";
+import { createViewLink, openViewLink } from "./view-links";
 import { createWebhook } from "./webhooks";
 import { runWorkflows } from "./workflow-engine";
 import { saveWorkflow, setAway, setStandIn } from "./workflows";
@@ -189,6 +190,11 @@ describe("a Provisional value beside everything that counts", () => {
       expect(await shownProvisional(w.id, [total.id])).toEqual({});
       expect(await shownProvisional(w.id, [total.id], false, (id) => id === total.id)).toEqual({});
       expect(await valuesOf(doubled.id)).toEqual([]);
+
+      // A live View Link of a closed Total carries the Metric's early number and none of the Total's.
+      const token = await createViewLink(actor, "dashboard", dash, { label: "Board", expires: day(10), frozen: false });
+      const linked = await openViewLink(token);
+      expect(Object.keys((linked as { data: { provisional?: object } }).data.provisional ?? {}).map(Number).sort()).toEqual([m.id, doubled.id].sort());
 
       const sends = (await db().from("webhook_sends").select("*").eq("webhook_id", hook)).data ?? [];
       expect(sends.map((r) => r.type).sort()).toEqual(["value.recorded", "value.submitted"]);

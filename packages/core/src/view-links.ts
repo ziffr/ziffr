@@ -146,7 +146,8 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     pending: numbers.pending,
     // Only the shown Metrics', like `pending`.
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
-    ...(full.provisional ? { provisional: pick(full.provisional, ids) } : {}),
+    // No early number of anything that rests on a Total: `totals` judges the periods of the series, not this one (spec 0058).
+    ...(full.provisional ? { provisional: pick(full.provisional, new Set([...ids].filter((id) => !full.metrics.some((m) => m.id === id && restsOnTotal(m))))) } : {}),
     locked: pick(full.locked, ids),
     yearStart: full.yearStart,
     numberStyle: full.numberStyle,

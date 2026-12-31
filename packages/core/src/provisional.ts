@@ -76,7 +76,12 @@ export async function shownProvisional(ws: string, metricIds: number[], forExpor
   if (!held?.length) return out;
   const metrics = await getMetrics(ws);
   const wanted = new Set(ids);
-  const worked = metrics.filter((m) => wanted.has(m.id) && m.formula && !m.uses_offered_inputs && (sees || !restsOnTotal(m)));
+  // Nor is a number worked out from a locked one: its value would tell of the input.
+  const derived = metrics.filter((m) => wanted.has(m.id) && m.formula && !m.uses_offered_inputs && (sees || !restsOnTotal(m)));
+  const inputsOf = new Map(derived.map((m) => [m.id, withInputs(metrics, [m.id])]));
+  const all = [...new Set([...inputsOf.values()].flat())];
+  const open = new Set(forExport ? all : await withoutLocked(ws, all, (id) => id));
+  const worked = derived.filter((m) => inputsOf.get(m.id)!.every((id) => open.has(id)));
   const needed = withInputs(metrics, worked.map((m) => m.id));
   const early = await provisionalValues(ws, [...new Set([...ids, ...needed])]);
   for (const p of early) if (wanted.has(p.metricId)) take(p.metricId, p);

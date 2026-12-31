@@ -10,6 +10,7 @@ import { db } from "./db";
 import { withoutKeptInDocument } from "./deck-content";
 import { describedDeck, describedMetricIds } from "./deck-form";
 import { slidesForRecipient } from "./deck-mail-recipient";
+import { restsOnTotal } from "./totals";
 import { latestPoint } from "./deck-drawing/slides/listed";
 import { cutSlide, isSectionSlide, lateAmong, SECTION_SUMMARY_SLIDE, slidesFor, widgetsOfSlides, withoutLoneSummary } from "./deck-sections";
 import { lateForSections } from "./section-late";
@@ -165,6 +166,8 @@ export async function readDeck(actor: Actor, id: number, opts: { forFile?: boole
   const sent = description.slides.filter((s) => (role !== "viewer" && opts.mailTo === undefined) || !s.hidden);
   const listed = new Set(sent.flatMap((s) => s.metrics));
   const full = await withWorkspaceDay(actor.workspaceId, await getCanvasData(actor.workspaceId, actor.personId, { cells: [...listed], seriesOf: (visible) => visible.filter((m) => listed.has(m.id)).map((m) => m.id) }));
+  // A Deck Mail carries no early number of anything that rests on a Total: its period is not judged for the recipient (spec 0058).
+  if (opts.mailTo !== undefined && full.provisional) full.provisional = Object.fromEntries(Object.entries(full.provisional).filter(([id]) => !full.metrics.some((m) => m.id === Number(id) && restsOnTotal(m))));
   // A key or an assistant reads of the own Metrics only what a program may (no calculation closed to programs); an Offered one as `beyond` below.
   const forProgram = actor.viaKey ? await visibleToPrograms(actor.workspaceId, actor.personId, full.metrics) : null;
   const seen = new Set(full.metrics.map((m) => m.id).filter((m) => !forProgram || forProgram.has(m)));

@@ -1,6 +1,8 @@
 // What a Deck Mail holds for its recipient, against the real database (GLOSSARY: Deck Mail, Total, Snapshot Part): a slide
 // showing a number that rests on a closed Total goes only to an address that may see that Total, on every way a mail is
 // sent and in both formats. Mail and the PDF service are stubs.
+import { importProvisional } from "./provisional";
+import { createViewLink, openViewLink } from "./view-links";
 import { randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -102,6 +104,21 @@ describe("a Total in a Deck Mail", () => {
     await s.open();
     expect(await slidesTo(s, outsider())).toEqual(["sl_rev", "sl_total"]);
     expect(await slidesTo(s, s.partial.email)).toEqual(["sl_rev", "sl_total"]);
+  });
+
+  it("is sent no Provisional value of a Total", async () => {
+    const s = await setup();
+    const today = new Date().toISOString().slice(0, 10);
+    await importProvisional(s.w.id, s.rev.id, `${today.slice(0, 7)}-01`, 700, { asOf: today });
+    await importProvisional(s.w.id, s.costs.id, `${today.slice(0, 7)}-01`, 30, { asOf: today });
+    const early = async (to?: string) => Object.keys((await readDeck(s.owner, s.deck, { forFile: true, mailTo: to })).data.provisional ?? {}).map(Number).sort((a, b) => a - b);
+    expect(await early()).toEqual([s.rev.id, s.costs.id, s.total.id].sort((a, b) => a - b));
+    expect(await early(s.full.email)).toEqual([s.rev.id, s.costs.id]);
+    // Nor does any slide type get it to print: a questions slide over the Total, mailed or behind a View Link.
+    await s.redraw([{ ...slide("sl_q", "questions", [s.total.id]), answers: [{ question: "Why?", text: "Because.", writtenOn: null }] }]);
+    expect(JSON.stringify((await readDeck(s.owner, s.deck, { forFile: true, mailTo: outsider() })).data)).not.toContain("730");
+    const token = await createViewLink(s.owner, "deck", s.deck, { label: "Deck", expires: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10), frozen: false });
+    expect(JSON.stringify(await openViewLink(token))).not.toContain('"value":730');
   });
 
   it("stays out on each way of sending, and the sender is told", async () => {

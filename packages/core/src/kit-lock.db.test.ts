@@ -2,7 +2,8 @@
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
 import { createDashboard, placeWidget } from "./dashboards";
 import { getCanvasData } from "./access";
-import { importProvisional } from "./provisional";
+import { importProvisional, shownProvisional } from "./provisional";
+import { createDerivedMetric } from "./derived-metrics";
 import { metricQuickLook } from "./quick-look";
 import { deleteDashboard } from "./dashboard-deletion";
 import { previewContentDelete } from "./content-delete";
@@ -174,6 +175,16 @@ describe("a priced Starter Kit", () => {
     expect(await shown()).toEqual({ canvas: 987654, quick: 987654, link: true });
     await lock(w.id);
     expect(await shown()).toEqual({ canvas: undefined, quick: undefined, link: false });
+  });
+
+  it("works out no Provisional value from a locked input", async () => {
+    const { w, actor, kit } = await installed();
+    const { slug } = (await db().from("metrics").select("slug").eq("id", kit).single().throwOnError()).data!;
+    const made = await createDerivedMetric(actor, { name: "Twice", formula: `{${slug}} * 2` });
+    await importProvisional(w.id, kit, `${new Date().toISOString().slice(0, 7)}-01`, 21, { asOf: new Date().toISOString().slice(0, 10) });
+    expect((await shownProvisional(w.id, [made.id]))[made.id]?.value).toBe(42);
+    await lock(w.id);
+    expect(await shownProvisional(w.id, [made.id])).toEqual({});
   });
 
   it("keeps the trial when a code ends before it", async () => {
