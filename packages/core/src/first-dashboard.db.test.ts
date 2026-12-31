@@ -3,6 +3,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden, Refused } from "./actor";
 import { db } from "./db";
+import { DEMO_WORKSPACE_ID } from "./team";
 import { recordingOffer } from "./record-own-value";
 import { addEarlierValues, createFirstDashboard, firstDashboardMetrics } from "./first-dashboard";
 import { workspace } from "./test/db-fixtures";
@@ -43,6 +44,7 @@ describe("earlier values", () => {
     const actor = w.actor(ben, "member");
     const offer = (await recordingOffer(actor, mine.id))!;
     const past = offer.periods.filter((p) => p.start < offer.current).slice(0, 3).map((p) => p.start);
+    await expect(addEarlierValues({ ...actor, workspaceId: DEMO_WORKSPACE_ID }, mine.id, [{ period: past[0], value: "1" }])).rejects.toBeInstanceOf(Forbidden);
     const result = await addEarlierValues(actor, mine.id, past.map((period, i) => ({ period, value: String(10 + i) })));
     expect(result).toEqual({ recorded: 3, refused: [] });
     expect((await recordingOffer(actor, mine.id))!.periods.filter((p) => p.has !== null)).toHaveLength(3);

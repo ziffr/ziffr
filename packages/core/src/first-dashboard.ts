@@ -64,7 +64,7 @@ export type EarlierResult = { recorded: number; refused: { period: string; detai
  * the same checks. Only periods before the running one that the Record a value form offers; where the person may not
  * record history, the values are checked like any other. The browser's text is read by the paste reader only. */
 export async function addEarlierValues(actor: Actor, metricId: number, entries: unknown): Promise<EarlierResult> {
-  if (!Number.isSafeInteger(metricId)) throw new Forbidden();
+  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID || !Number.isSafeInteger(metricId)) throw new Forbidden();
   const offer = await recordingOffer(actor, metricId);
   if (!offer) throw new Forbidden("You do not submit this Metric, so you cannot record a value for it here.");
   const past = new Map(offer.periods.filter((p) => p.start < offer.current).map((p) => [p.start, p.label]));
