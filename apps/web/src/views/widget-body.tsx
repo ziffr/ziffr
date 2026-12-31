@@ -16,6 +16,7 @@ import { CompareStrip, DEFAULT_COMPARE } from "@/components/compare-strip";
 import { templateOf } from "./templates";
 import { useSeriesReady } from "@/canvas/series-store";
 import { widgetMetricIds } from "@ziffr/core/widget-metrics";
+import { holdsManyRatings } from "@ziffr/core/rating-widget-kinds";
 import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
@@ -96,7 +97,11 @@ export function WidgetBody(props: Props) {
   const { widget, data } = props;
   // In words under every View, so no kind of Widget can drop a number because it cannot draw a mark (spec 0149).
   // A widget of a kept period (`asOf`) shows completed values only.
-  const marked = widget.template === "note" || widget.settings.asOf ? [] : widgetMetricIds(widget.metric_ids, widget.settings);
+  // A Goals Widget set to all Ratings keeps no ids: its caption names those of the Ratings it reads.
+  const allRatings = holdsManyRatings(widget.template) && (widget.settings as { ratingSource?: unknown }).ratingSource === "all";
+  const marked = widget.template === "note" || widget.settings.asOf ? []
+    : allRatings ? data.metrics.filter((m) => m.kind === "rating" && !m.archived_at && !m.hidden_from_lists).map((m) => m.id)
+    : widgetMetricIds(widget.metric_ids, widget.settings);
   if (!marked.some((id) => data.provisional?.[id])) return <Body {...props} />;
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
