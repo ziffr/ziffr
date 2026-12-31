@@ -221,7 +221,7 @@ export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClo
         ) : null}
         <div className="min-w-0 space-y-2 border-t border-border pt-3">
           <h3 className="text-sm font-medium">Step 3: send values</h3>
-          <SendValues setup={send} feeds={feeds.some((f) => f.id === made.feedId) ? feeds : [...feeds, { id: made.feedId, name: made.name, metricCount: made.metricIds.length }]} feedId={made.feedId} metricIds={made.metricIds} keyName={made.secret ? keyName : undefined} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
+          <SendValues setup={send} feeds={feeds.some((f) => f.id === made.feedId) ? feeds : [...feeds, { id: made.feedId, name: made.name, metricCount: made.metricIds.length, hasKey: true }]} feedId={made.feedId} metricIds={made.metricIds} keyName={made.secret ? keyName : undefined} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
         </div>
       </SettingsSection>
     );
