@@ -25,6 +25,7 @@ export const ROUTE_TIERS = {
   // A quick look, and recording a value.
   "/metrics": "phone-first",
   "/metrics/[slug]": "phone-first",
+  "/metrics/[slug]/connect": "phone-first",
   "/metrics/offered/[id]": "phone-first",
   "/metrics/[slug]/[period]": "phone-first",
   "/submit/[code]": "phone-first",
@@ -205,6 +206,7 @@ export const ROUTE_LAYOUTS = {
   "/stories/[id]": "redirect",
   "/metrics": "wide",
   "/metrics/[slug]": "reading",
+  "/metrics/[slug]/connect": "reading",
   "/metrics/offered/[id]": "reading",
   "/metrics/[slug]/[period]": "reading",
   "/submit/[code]": "public",

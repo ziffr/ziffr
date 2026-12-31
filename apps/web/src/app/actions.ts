@@ -41,8 +41,8 @@ export async function setViewer(id: string) {
   revalidatePath("/", "layout");
 }
 
-/** Creates a Metric from the form; the core checks the role and every field. */
-export async function createMetric(form: FormData): Promise<ActionError | void> {
+/** The work of both ways to create from the form: the Metric, made once per form, and the new Feed it named. */
+async function metricFromForm(form: FormData): Promise<ActionError | { id: number; slug: string; partly: boolean; feedId: string }> {
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
   const actor = await currentActor();
   // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
@@ -53,7 +53,7 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
     format: String(form.get("format") ?? ""), decimals: Number(form.get("decimals") ?? 0), period: String(form.get("period") ?? ""),
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
     targetMin: num("target_min"), targetMax: num("target_max"), attainmentMethod: String(form.get("attainment_method") ?? ""), askNote: String(form.get("ask_note") ?? ""), fromCatalogId: num("from_catalog_id"),
-    workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), hidden: form.get("hidden") === "1",
+    workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), connectWay: String(form.get("connect_way") ?? ""), hidden: form.get("hidden") === "1",
     sources: form.getAll("sources").map(String), submitters: form.getAll("submitters").map(String).slice(0, 1000), feeds: form.getAll("feeds").map(String).slice(0, 21),
   }).catch((e) => {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
@@ -68,7 +68,6 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
   // "A new Feed" and a template (Owners and Admins, never in the demo: the core refuses): the Feed is made and linked now,
   // and the Metric's page opens the template's download. A failure leaves the Metric, and says it is only partly set up.
   const newFeed = String(form.get("new_feed") ?? "").trim();
-  const template = String(form.get("template") ?? "");
   let feedId = String(form.get("feeds") ?? "");
   let partly = "warning" in made && Boolean(made.warning);
   if (newFeed && "id" in made) {
@@ -82,8 +81,25 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
     }
   }
   revalidatePath("/", "layout");
-  const open = template && feedId ? `&tab=settings&template=${encodeURIComponent(template)}&feed=${encodeURIComponent(feedId)}` : "";
-  redirect(`/metrics/${made.slug}?created=1${partly ? "&partly=1" : ""}${open}`);
+  return { id: made.id, slug: made.slug, partly, feedId };
+}
+
+/** Creates a Metric from the form and opens its page; the core checks the role and every field. */
+export async function createMetric(form: FormData): Promise<ActionError | void> {
+  const made = await metricFromForm(form);
+  if (isActionError(made)) return made;
+  const template = String(form.get("template") ?? "");
+  const open = template && made.feedId ? `&tab=settings&template=${encodeURIComponent(template)}&feed=${encodeURIComponent(made.feedId)}` : "";
+  redirect(`/metrics/${made.slug}?created=1${made.partly ? "&partly=1" : ""}${open}`);
+}
+
+/** Creates the Metric like createMetric and stays on the page: the last step then connects it. A new Feed named in the
+ * wizard is made there, by the form that shows its key once, so it is not made here. */
+export async function createMetricToConnect(form: FormData): Promise<ActionError | { id: number; partly: boolean }> {
+  form.delete("new_feed");
+  const made = await metricFromForm(form);
+  if (isActionError(made)) return made;
+  return { id: made.id, partly: made.partly };
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words

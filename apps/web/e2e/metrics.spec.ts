@@ -10,6 +10,8 @@ test.describe("Metrics", { tag: "@metrics" }, () => {
     for (const name of names) {
       await admin.goto("/metrics/new");
       await admin.getByPlaceholder("e.g. Customer satisfaction").fill(name);
+      await admin.getByRole("button", { name: "Next", exact: true }).click();
+      await admin.getByRole("button", { name: "Next", exact: true }).click();
       await admin.getByRole("button", { name: "Create metric" }).click();
       await admin.waitForURL((u) => !u.pathname.startsWith("/metrics/new"));
     }

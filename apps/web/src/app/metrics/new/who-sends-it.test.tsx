@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "A Feed" under Who sends it on New metric (GLOSSARY: Submitter, Feed, Automation Template): what the form posts for an
+// "From a system" in step 3 of New metric (GLOSSARY: Submitter, Feed, Automation Template): what the form posts for an
 // existing Feed, a new one and a template, and that a Member is offered no new Feed.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -15,7 +15,7 @@ const template = (id: string, label: string, period: string | null) => ({ id, la
 const templates = [template("google-sheets", "Google Sheets", null), template("stripe", "Stripe", "month")];
 async function mount(mayCreateFeeds: boolean, feeds = [{ id: "f1", name: "n8n" }], period = "week") {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
-  await act(async () => { root.render(<form><PeriodProvider initial={period}><PeriodField /><WhoSendsIt people={[]} initial={[]} viewer="u1" feeds={feeds} mayCreateFeeds={mayCreateFeeds} templates={templates} /></PeriodProvider></form>); });
+  await act(async () => { root.render(<form><PeriodProvider initial={period}><PeriodField /><WhoSendsIt mode="feed" people={[]} initial={[]} viewer="u1" feeds={feeds} mayCreateFeeds={mayCreateFeeds} templates={templates} /></PeriodProvider></form>); });
 }
 afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); });
 const type = async (selector: string, value: string) => act(async () => {

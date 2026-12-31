@@ -73,10 +73,10 @@ describe("the template route", () => {
 describe("the entry points and the screen (source checks)", () => {
   const src = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
   it("offers the buttons and the link only to who may use it, and not in the demo", () => {
-    const list = src("../../page.tsx");
-    expect(list).toMatch(/const fromFile = mayUseMetricFile\(actor\) && !demo;/);
-    expect(list.match(/\{fromFile &&/g)?.length ?? 0).toBeGreaterThanOrEqual(1);
-    expect(src("../page.tsx")).toMatch(/mayUseMetricFile\(actor\) && !demo && .*\/metrics\/new\/from-file/);
+    // The Metrics list has one "New metric" button; the file is reached from step 1 of the new-Metric page.
+    expect(src("../../page.tsx")).not.toContain("/metrics/new/from-file");
+    expect(src("../page.tsx")).toMatch(/fromFile=\{!copy && mayUseMetricFile\(actor\) && !demo\}/);
+    expect(src("../name-start.tsx")).toMatch(/\{fromFile && \(\s*<Link href="\/metrics\/new\/from-file"/);
   });
   it("shows the refusal of a file in an alert", () => {
     expect(src("./screen.tsx")).toMatch(/\{error && <p role="alert"[^>]*>\{error\}<\/p>\}/);

@@ -1,5 +1,8 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import Link from "next/link";
+import { buttonVariants } from "@/components/ui/button";
+import { metricConnection } from "@ziffr/core/metric-connect";
 import { ProvisionalValue } from "@/views/provisional-note";
 import { ProposedUpdate } from "@/components/update-request";
 import { promoteHref } from "@/lib/promote";
@@ -123,6 +126,20 @@ const WIDE_TABS: ReadonlySet<Tab> = new Set(["history", "where-used"]);
 /** One metric: its latest value, chart and comparisons, and tabs for analyses, targets, history and settings. */
 /** The sentence under a just-created Metric: only for its owner and Editors, and only right after creating it. */
 const createdNoteFor = (created: string | undefined, canEdit: boolean, actor: Parameters<typeof firstAsksFor>[0], id: number) => (created && canEdit ? firstAsksFor(actor, id) : Promise.resolve(null));
+
+/** "Connect it" (spec 0150): a Metric meant to get numbers from a spreadsheet or system that has none yet. Shown only
+ * where the core says this person may connect it. */
+async function ConnectIt({ empty, actor, id, by, slug }: { empty: boolean; actor: Actor; id: number; by?: "spreadsheet" | "system" | null; slug: string }) {
+  if (!empty || !by) return null;
+  const c = await metricConnection(actor, id);
+  if (!c || c.arrived) return null;
+  return (
+    <Card className="mb-3"><CardContent className="flex flex-wrap items-center justify-between gap-2">
+      <span>{c.connectWay === "spreadsheet" ? "No numbers yet: your spreadsheet is not connected." : "No numbers yet from your system."}</span>
+      <Link href={`/metrics/${slug}/connect`} className={buttonVariants({ className: "max-sm:min-h-11" })}>Connect it</Link>
+    </CardContent></Card>
+  );
+}
 
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
 function CreatedNote({ derived, total, note, demo, tagsLeftOut, partly }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
@@ -359,6 +376,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
     <div className={WIDE_TABS.has(tab) ? undefined : "layout-reading"}>
       {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} />}
+      <ConnectIt empty={all.length === 0} actor={actor} id={metric.id} by={metric.connect_way} slug={slug} />
       <DetailPage {...header}>
 
       {tab === "overview" && (

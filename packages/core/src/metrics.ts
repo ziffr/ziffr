@@ -84,6 +84,8 @@ export type MetricInput = {
   numberStyle?: NumberStyle;
   /** The Metric this one duplicates; the actor must see it. */
   duplicateOf?: number | null;
+  /** "spreadsheet" or "system": where it was meant to get numbers from (metric-connect.ts); anything else stores nothing. */
+  connectWay?: string;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
   hidden?: boolean;
   /** Made as a Hierarchy cell (spec 0131), as a Workspace Export file carries it. */
@@ -260,6 +262,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
     sources: [...new Set([...(input.sources ?? ALL_SOURCES).filter((s): s is SourceId => SOURCES.includes(s as SourceId)), ...(feedIds.length ? ["api" as SourceId] : [])])],
     from_catalog_id: fromCatalogId,
     workflow_id: workflowId,
+    ...(input.connectWay === "spreadsheet" || input.connectWay === "system" ? { connect_way: input.connectWay } : {}),
     access_key_id: Number.isInteger(origin.accessKeyId) ? origin.accessKeyId : null,
     ...(input.hidden === true ? { hidden_from_lists: true } : {}),
     ...(origin.installationFigures === true ? { installation_figures: true } : {}),

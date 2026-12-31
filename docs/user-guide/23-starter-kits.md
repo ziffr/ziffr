@@ -30,7 +30,7 @@ At the top of the page are the number of kits shown, **Sort by** and, for Owners
 
 Someone with only one view sees its content without a choice of views.
 
-Owners and Admins are also led here from empty pages: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Starter Kit**, and making a Metric, deck or Workflow offers **From a Starter Kit**. On the New metric page, **From a Starter Kit** instead [picks single Metrics](10-metrics.md) of installed Starter Kits. The [New dashboard panel](17-dashboards.md#creating-a-dashboard) offers **A Starter Kit**: **Set it up** opens that Starter Kit's set-up, and **All Starter Kits** opens this page.
+Owners and Admins are also led here from empty pages: an empty Dashboards, Metrics, Decks or Workflows page shows **Start from a Starter Kit**, and making a Metric offers **a Starter Kit**, a deck or Workflow **From a Starter Kit**. On the New metric page, **From a Starter Kit** instead [picks single Metrics](10-metrics.md) of installed Starter Kits. The [New dashboard panel](17-dashboards.md#creating-a-dashboard) offers **A Starter Kit**: **Set it up** opens that Starter Kit's set-up, and **All Starter Kits** opens this page.
 
 ## Browse Starter Kits
 

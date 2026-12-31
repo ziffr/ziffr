@@ -52,7 +52,7 @@ A dashboard's [status list](17-dashboards.md#status-of-a-dashboard) opens the sa
 ### Download values
 
 1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric on this page of the list. Turning the page takes the ticks off, so finish one page first.
-2. In the bar above the list, press **Download values**. It takes the place of the **Create metric** buttons and stays at the top while you scroll; on a phone, and for a Guest, it is at the foot of the screen. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
+2. In the bar above the list, press **Download values**. It takes the place of the **New metric** button and stays at the top while you scroll; on a phone, and for a Guest, it is at the foot of the screen. The same bar has **Change…** (see [Change many Metrics at once](#change-many-metrics-at-once)).
 
 You get one CSV file with every value of those Metrics, one row per value, oldest first for each Metric.
 
@@ -149,9 +149,9 @@ Each line has the Metric, its unit, the period, the period's first day, the valu
 
 **On a phone** (under 640 px) each Metric is a card: name, latest value large, change, period and how often. A line appears only when something is off: such as "Too high", **Due today**, "Due 7 Dec" or **Late**. Filters and **Sort** are in a **Filters** sheet; a number on the button counts the filters that are on. The whole card is one tap. **Paste values** is made for a computer; where the phone block is on, a phone says it needs a larger screen.
 
-With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Create from a file**, **Add numbers from Excel** (drop a workbook with a Ziffr tab, see [Adding values](11-adding-values.md#add-your-numbers-from-excel)) and **Start from a Starter Kit**.
+With no Metrics yet the list says "No metrics yet" and offers **New metric**, **Add numbers from Excel** (drop a workbook with a Ziffr tab, see [Adding values](11-adding-values.md#add-your-numbers-from-excel)) and **Start from a Starter Kit**.
 
-**Above the list** you find **Create metric**: **Singular** (a number people report), **Calculated** (worked out from other Metrics) and **Import** (many from a file, for Owners and Admins). On a phone only the icons show. Owners and Admins, and anyone with access to an item, also find **Hierarchies** there (see [Hierarchies](15-hierarchies.md)).
+**Above the list** you find **New metric**. It opens one page with three steps, for every kind of Metric: a number people report, a Rating, one worked out from others, or many from a file (see [New metric](#new-metric)). Owners and Admins, and anyone with access to an item, also find **Hierarchies** there (see [Hierarchies](15-hierarchies.md)).
 If your fund has shown your company where it stands among its other companies, a card **Where you stand among peers** sits above the list: your own number, your place in one of four steps and, from 7 companies, a rounded middle. It names no other company and shows none of their numbers; if it cannot be shown safely it says only "Not available". How it is made is in [Offered Metrics](16-offered-metrics.md#where-a-company-stands-without-naming-anyone).
 Where [Offers](16-offered-metrics.md) are on, numbers other Workspaces of your Organisation offer you are listed below the table under **Offered to this Workspace**, each under the name of the Workspace that offers it. Pressing one opens its [read-only page](16-offered-metrics.md#its-page).
 
@@ -208,7 +208,7 @@ A Metric's page has one main button, **Record a value** for whoever submits the 
 | **⋯** → **Who can see this** | Opens a panel on the right that lists everyone who has access, with why: owner, a Share, a Group, a shared dashboard or deck, or sending in values, and who is a Guest or gets an Alert. Below it, the outside recipients of your Release Lists by address (recipients on another Owner's list only as a number) and the Workspaces the Metric is offered to, by name. It shows who has access, not who looked, and it does not list who opens a View Link. | The Metric Owner and the Workspace Owners who see the Metric |
 | **⋯** → **Versions** | Shows earlier states of the description and of how it is defined ([how it works](12-managing-metrics.md#versions)). | Everyone who sees the Metric |
 
-**A Feed and a ready-made template.** Owners and Admins can set this up as they create a Metric: under **Who sends it**, choose an existing Feed or **A new Feed…**, name it, and, at **Ready-made template**, press **Choose…** if one fits. The panel lists the templates in groups (spreadsheets and tables, CRM, shop and billing, data warehouse, anything else), says what each reads and needs, and searches names and descriptions. **Change** and **Remove** follow once one is chosen. While you have not picked **How often** yourself, choosing a template sets it to what the template needs, and says so; once you have, templates that do not fit stand at the bottom, greyed, with the reason. After **Create**, the download opens. A Metric with no Feed offers the same under **Who submits**, and **Templates** there opens the download again. With **Make a new Feed Key** ticked the file holds the key: do not share it. A template for another period than the Metric's cannot be chosen for it. Not in the demo. If connecting the Feed puts a Metric on a [Starter Kit's](23-starter-kits.md) Workflow, Ziffr names the Workflow; the Approvers there can see the Metric's values.
+**A Feed and a ready-made template.** Owners and Admins can set this up as they create a Metric: in the last step choose **From a system**, then an existing Feed or **A new Feed…**, name it, and, at **Ready-made template**, press **Choose…** if one fits. The panel lists the templates in groups (spreadsheets and tables, CRM, shop and billing, data warehouse, anything else), says what each reads and needs, and searches names and descriptions. **Change** and **Remove** follow once one is chosen. While you have not picked **How often** yourself, choosing a template sets it to what the template needs, and says so; once you have, templates that do not fit stand at the bottom, greyed, with the reason. After **Create**, the download opens. A Metric with no Feed offers the same under **Who submits**, and **Templates** there opens the download again. With **Make a new Feed Key** ticked the file holds the key: do not share it. A template for another period than the Metric's cannot be chosen for it. Not in the demo. If connecting the Feed puts a Metric on a [Starter Kit's](23-starter-kits.md) Workflow, Ziffr names the Workflow; the Approvers there can see the Metric's values.
 
 On [Analyze](19-analyze.md), **Add earlier values** under a question with too little history opens the same dialog with the ways that take pasted or uploaded values.
 
@@ -340,33 +340,52 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 
 ### Create a Metric
 
-1. Open [Metrics](app:/metrics) and press **Singular** (or **New metric** when the list is empty).
-2. Type the **Name**. Choose **Format**, **Unit**, **Which way is good** and, if you like, a target.
-3. Open **Who sends it** to pick how often and who. You are chosen to start with.
-4. Open **Description** and **More options** only if you need them.
-5. Press **Create metric**.
+1. Open [Metrics](app:/metrics) and press **New metric**.
+2. **1 Measure.** Type the **Name**. Choose **Format**, **Unit**, **How often**, **Which way is good** and, if you like, a target. Press **Next**.
+3. **2 Describe.** Say what the number is and how it is counted, if you like. Press **Next**.
+4. **3 Get numbers.** Keep **Someone sends it** (you are chosen to start with) or choose another of the four ways. Open **More options** only if you need them.
+5. Press **Create metric**, or **Create and connect** for a spreadsheet or a system.
+
+**Back** keeps everything you typed. Nothing is saved until you press the button in step 3. If a required field is missing, Ziffr takes you to its step.
+
+### Connect a spreadsheet or a system
+
+After **Create and connect** you stay on the page: it says that your Metric is created, and you connect it there. The Metric is kept even if you leave.
+
+- **From a spreadsheet, A file.** Drop an Excel, CSV or OpenDocument file, show where the number is, check the value as Ziffr would record it and send it.
+- **From a spreadsheet, A live Google Sheet.** Owners and Admins connect a Google Sheet (not in the demo).
+- **From a system.** Owners and Admins choose a Feed or name a new one. The key is shown once, next to the template downloads and the **Send values** code. Members choose an existing Feed, or ask an Owner or Admin. The page says **Waiting for the first number …** and changes when it arrives; **Check** looks at once.
+
+**Later** and **Open the metric** leave. Until the first value arrives, the Metric's page shows **Connect it** to those who may connect it.
+
+| Step 3 choice | What happens |
+| --- | --- |
+| **Someone sends it** | The people you pick get a form link and a request for each period. |
+| **From a spreadsheet** | The Metric is made with you as its Submitter, so an Excel file or Google Sheet can then send its values. |
+| **From a system** | A Feed sends the values: a CRM, a workflow tool or a database. Owners and Admins can make the Feed here; Members choose an existing one, or ask an Owner or Admin. Not in the demo. |
+| **Calculated from other Metrics** | A [formula](12-managing-metrics.md#calculated-from-other-metrics) or the total of a group. Nobody is asked. The name, unit, period and description you typed are used. |
 
 The Metric's page opens with "Metric created. It has no values yet." and one sentence saying what happened: who got a form link and a first request and how, that nobody submits it yet, or that nothing was sent because this Ziffr sends no email. In the demo the note ends with **Go to Replies**.
 
-Example: Northwind wants to count complaints. Sara types the name "Complaints", keeps **Number**, chooses **Lower is better**, sets **Target to** to 5, and presses **Create metric**.
+Example: Northwind wants to count complaints. Sara types the name "Complaints", keeps **Number**, chooses **Lower is better**, sets **Target to** to 5, presses **Next** twice and then **Create metric**.
 
 You can change everything afterwards, except the period once there are values or targets.
 
 ### Start from an example
 
-1. On **New metric**, press **Examples** under **Start from:**.
+1. In step 1 of **New metric**, press **an example** under **Start from:**.
 2. Search, pick a category or the **Business** or **Personal** tab, then click a card.
-3. Check the filled-in form and press **Create metric**.
+3. Check the filled-in steps and press **Create metric** in the last one.
 
 The Metric is yours and does not follow later changes to the catalog.
 
 The catalog also holds the entries of the Starter Kits your Workspace added. Such an entry can fill in **How it is defined** and can carry Tags, shown as small chips on its card; the Metric gets them. If a Tag limit kept some off, the Metric's page says so.
 
-Owners and Admins also see **A Starter Kit…** under **Start from:**. Tick Metrics of an added [Starter Kit](23-starter-kits.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. One you have says **Already made** and you are asked before a second is made. Other names that a Starter Kit gives are skipped where another Metric uses them ("Some other names were left out…").
+Owners and Admins also see **a Starter Kit** under **Start from:**, and **a file with many Metrics** (see [Create many from a file](11-adding-values.md)). Tick Metrics of an added [Starter Kit](23-starter-kits.md) and press **Make Metrics**. Only those, and what a calculated one needs, are made. One you have says **Already made** and you are asked before a second is made. Other names that a Starter Kit gives are skipped where another Metric uses them ("Some other names were left out…").
 
 **Suggestions as you type.** After two letters, up to five suggestions show under the name: **You already have** (opens it, so you do not make it twice), **From the catalog** (fills the form) and, for Owners and Admins, **In a Starter Kit you have added** (opens the kit with the Metric ticked). Short forms work: "csat", "cust sat", "mrr", "nps", "churn", and capitals and accents do not matter. Use the arrow keys and Enter; Escape closes the list. Enter with nothing chosen saves as usual.
 
-**Who can create.** Owners, Admins and Members. Guests create nothing; with nothing shared, their list says "Nothing has been shared with you yet". Where the Workspace has a **Workspace Limit** (see [Installation settings](29-installation-settings.md)), from 90 % the form shows "This Workspace holds 48 of 50 Metrics." At the limit, creating waits until a Metric is archived or the limit rises; values keep arriving. Guests see neither, and no **New metric**, **Paste values** or **Examples**.
+**Who can create.** Owners, Admins and Members. Guests create nothing; with nothing shared, their list says "Nothing has been shared with you yet". Where the Workspace has a **Workspace Limit** (see [Installation settings](29-installation-settings.md)), from 90 % the form shows "This Workspace holds 48 of 50 Metrics." At the limit, creating waits until a Metric is archived or the limit rises; values keep arriving. Guests see neither, and no **New metric** or **Paste values**.
 
 ### Finding a Metric in the catalog
 
@@ -377,11 +396,11 @@ Owners and Admins also see **A Starter Kit…** under **Start from:**. Tick Metr
 | **All** | Shows the whole catalog. |
 | A category, such as Finance | Shows only that category. Click it again to show all. |
 
-The category chips are buttons: the one that is pressed is filled. Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to fill the form in and close the panel. If nothing matches, try another word or close the panel and write your own. On the pages for **Calculated** and **A Starter Kit…**, a path at the top (**New metric**, then the page) takes you back one step.
+The category chips are buttons: the one that is pressed is filled. Each card shows the Metric's name, what it counts, its period, which way is good and its target. Click or tap a card to fill the form in and close the panel. If nothing matches, try another word or close the panel and write your own. On the page for a Starter Kit, a path at the top (**New metric**, then the page) takes you back one step.
 
 ### The form
 
-The form is short: the first part holds the name, unit, how often, which way is good and an optional target; below it, **Who sends it**, **Description** and **More options** are folded, and each says its current setting beside its title. The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Create metric** saves it; **Cancel** goes back to the list. Under **In lists**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)). It is ticked already when the Metric Catalog entry you picked comes from a Starter Kit that hides it.
+The page has three steps, shown at the top: **1 Measure** (name, format, unit, how often, which way is good and an optional target), **2 Describe** (**Description**, **How it is defined** and **Other names**) and **3 Get numbers** (the four ways, with **More options** folded). The panel on the right says that you become the **Owner**: "The owner keeps the description up to date and accepts corrections to its values." **Cancel** goes back to the list. Under **In lists** in **More options**, **Hide from lists** keeps the Metric out of lists and pickers while calculations can still use it (see [Hiding a Metric from lists](12-managing-metrics.md#hiding-a-metric-from-lists)). It is ticked already when the Metric Catalog entry you picked comes from a Starter Kit that hides it.
 
 **What do you want to follow?**
 
@@ -390,18 +409,18 @@ The form is short: the first part holds the name, unit, how often, which way is 
 | **Name** | What everyone will call it, such as "Customer satisfaction". Required. |
 | **Description** | What the number is and why it matters. Would a new colleague understand it? |
 | **How it is defined** | The **Calculation Note**: exactly what counts and what does not, where the figure comes from and which adjustments are made. For annual recurring revenue, say what happens to one-off fees, discounts and contracts that have not started. Optional, up to 2,000 characters; line breaks are kept. |
-| **Other names** | The other words people use for this Metric, such as "kcal" or "Kalorien", in any language. Choose **Add other names** to show the field, then write one per line: at most 10, each at most 60 characters. A name listed twice, or the same as the Metric's own name, is kept once or left out. Optional. They are part of the Metric Description: only people who may see the Metric can get them, each change is in the Metric's **Versions**, and they are never on a View Link, in a Snapshot or in a Starter Kit. **Duplicate** and the Metric Catalog do not bring any. |
+| **Other names** | The other words people use for this Metric, such as "kcal" or "Kalorien", in any language. In step 2, write one per line: at most 10, each at most 60 characters. A name listed twice, or the same as the Metric's own name, is kept once or left out. Optional. They are part of the Metric Description: only people who may see the Metric can get them, each change is in the Metric's **Versions**, and they are never on a View Link, in a Snapshot or in a Starter Kit. **Duplicate** and the Metric Catalog do not bring any. |
 | **Format** | **Number**, **Money** or **Percent**. Choosing **Money** fills in the unit of the Workspace Profile's currency: "€" after the number for euros, "$" before it for dollars, otherwise the currency's code before it, such as "CHF ". You can change it. A Percent Metric's values are numbers such as 12.5, not 0.125. |
 | **Unit** | What stands next to the number, such as "€", "$", "d", "pc" or "%". Any text up to 20 characters; leave it empty for plain numbers. |
 
-**How often, and who sends it** (the second is folded)
+**How often** (step 1) **and who sends it** (step 3)
 
 | Field | What it does |
 | --- | --- |
 | **How often** (the Period) | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**: one value per period. Quarters and years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, Q1 is April to June. The period cannot change once the Metric has values, or targets or projections on its Targets tab. |
-| **Who submits** | **Who sends it** opens with a choice, **People** or **A Feed**. Under **People**, the people who send in its values, members and Contacts alike, show as small chips with a cross to remove them; **Add people** opens a search field over everyone else, so it works with five people or five hundred. Each one gets a personal form link for this Metric and a first request for the value. You are chosen to start with; a copy starts with the original's Submitters. Under **A Feed**, choose one of the Workspace's [Feeds](12-managing-metrics.md#who-submits): it sends through the API, which this turns on, and is never asked for a value. With no Feed yet, the card says so and, for an Owner or Admin, links to Connections → Coming in → Feeds; others are told an Owner or Admin must set one up. The n8n and Zapier files need the Metric to exist first. |
+| **Who submits** | In step 3, choose **Someone sends it** or **From a system**. Under **Someone sends it**, the people who send in its values, members and Contacts alike, show as small chips with a cross to remove them; **Add people** opens a search field over everyone else, so it works with five people or five hundred. Each one gets a personal form link for this Metric and a first request for the value. You are chosen to start with; a copy starts with the original's Submitters. Under **From a system**, choose one of the Workspace's [Feeds](12-managing-metrics.md#who-submits): it sends through the API, which this turns on, and is never asked for a value. With no Feed yet, the card says so and, for an Owner or Admin, links to Connections → Coming in → Feeds; others are told an Owner or Admin must set one up. The n8n and Zapier files need the Metric to exist first. |
 
-**Which way is good and the target** (in the first part)
+**Which way is good and the target** (step 1)
 
 | Field | What it does |
 | --- | --- |
@@ -445,11 +464,11 @@ Defaults: the unit stands where its sign suggests (before a "$", after a "%" or 
 
 It is all or nothing: if one of these is refused, the form says why, keeps what you typed, and no Metric is created and nobody is asked for a value. Everything is in place before the first request for a value goes out.
 
-The **Calculated**, **Total** and **Rating** forms have their own **More options** with the settings that apply to them:
+A calculated Metric, a Total and a Rating have their own **More options** in step 3, with the settings that apply to them:
 
-- **Calculated**: also **Format**, **Unit goes**, **How periods add up** and **Attainment**.
-- **Total**: also **Which way is good**, **Decimals**, **Attainment** and **Hide from lists**. Its unit, format and **How periods add up** come from the Metrics it adds up.
-- **Rating**: also **Calculation Note**, **Other names**, **Values arrive by**, **How a period's value is made**, **Ask for a note** and **Hide from lists**.
+- **Calculated**: also **Unit goes**, **How periods add up** and **Attainment**.
+- **Total**: also **Decimals**, **Attainment** and **Hide from lists**. Its unit, format and **How periods add up** come from the Metrics it adds up.
+- **Rating**: also **Values arrive by**, **How a period's value is made**, **Ask for a note** and **Hide from lists**.
 
 Nobody sends values to a Calculated Metric or a Total, so they have no Workflow, Stand-in, Feed figure, Allowed range or forecasts. A Rating has no exact target, offers or Alert.
 
@@ -664,7 +683,7 @@ When only a number comes in, Ziffr can ask once whether anything is behind it: "
 
 To change when Ziffr asks, you need to own or edit the Metric:
 
-1. Open the Metric's **Settings** tab and press **Edit details…** (on **New metric**, open **More options**).
+1. Open the Metric's **Settings** tab and press **Edit details…** (on **New metric**, open **More options** in step 3).
 2. Choose under **Ask for a note**.
 3. Save.
 
@@ -695,10 +714,10 @@ A **Rating** is a Metric whose value is one Step of a **Scale**, such as 1 to 5,
 
 ### Create a Rating
 
-1. On **New metric**, choose **Rating** in **Format** (choose **Number** to go back).
-2. Type the **Name**. Choose **How often** (**Weekly** to start with) and **Which is better** (**A higher Step** or **A lower Step**).
-3. Under **Steps**, pick a ready Scale or **Your own list of Steps**.
-4. Under **Who submits**, keep yourself ticked or tick others (or **Select all**). Only these people get **Check in** and the question.
+1. In step 1 of **New metric**, choose **Rating** in **Format** (choose **Number** to go back).
+2. Type the **Name**. Choose **How often** (**Weekly** to start with) and **Which is better** (**A higher Step** or **A lower Step**). Under **Steps**, pick a ready Scale or **Your own list of Steps**.
+3. Press **Next**, describe it if you like, and press **Next** again.
+4. A Rating is always sent by people: under **Who submits**, keep yourself ticked or tick others (or **Select all**). Only these people get **Check in** and the question.
 5. Press **Create rating**.
 
 Example: Northwind asks each week how the release is going. "Release confidence" is a Rating with the Scale "Off track, At risk, On track, Done".

@@ -251,7 +251,7 @@ While there is nothing to look at yet, each page offers its own first step:
 | Page | What you can choose |
 | --- | --- |
 | **Home** | The **Next step** card, **Choose what to track**, with **Continue** and **Hide** |
-| **Metrics** | **New metric**, **Create from a file**, **Start from a Starter Kit** |
+| **Metrics** | **New metric**, **Start from a Starter Kit** |
 | **Dashboards** | **New dashboard**, **Browse the Gallery** |
 
 A Guest with nothing shared sees "Nothing has been shared with you yet".

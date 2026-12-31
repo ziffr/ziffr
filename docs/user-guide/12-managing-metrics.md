@@ -259,10 +259,10 @@ A Guest sees it through a share that names them or their Group, not through **Ev
 
 A **Derived Metric** is worked out from other Metrics, such as a margin. Nobody is asked for it. It has a value for each period in which the Metrics it uses have one.
 
-1. On [Metrics](app:/metrics), choose **Calculated** under **Create metric** (or **New metric**, then **Calculated**). Keep **Formula**.
-2. Enter a **Name**. You can add a **Description**, **How it is defined** and **Add other names**.
+1. On [Metrics](app:/metrics), choose **New metric**. Enter a **Name** in step 1; in step 2 you can add a **Description**, **How it is defined** and **Other names**.
+2. In step 3, choose **Calculated from other Metrics**. Keep **Formula**.
 3. Build the **Formula**. Choose **Metrics** and click a Metric to put it in, as its name in curly brackets. Type numbers and signs, or use the **+ − × ÷ ( )** buttons. **Enlarge** gives more room.
-4. Under **How is it shown?** you may set **Unit**, **Decimals**, **Period**, **Which way is good**, **Target from** and **Target up to**. Empty fields are taken from the Metrics you used.
+4. **Unit**, **How often**, **Which way is good** and the target come from step 1; **Decimals** is under **More options**. Fields you left empty are taken from the Metrics you used.
 5. Choose **Create metric**.
 
 The line under the formula says **The formula can be read**, or why not. After saving, the Metric has a **Derived** label.
@@ -305,8 +305,8 @@ With nothing, the period stays empty, never 0. The Metric also needs a value in 
 
 A **Total** adds up a list of Metrics, such as every salesperson's forecast. You can add and end Metrics later and past totals stay.
 
-1. On [Metrics](app:/metrics), next to **Create metric**, choose **Calculated**, then **Total**.
-2. Enter a **Name**.
+1. On [Metrics](app:/metrics), choose **New metric** and enter a **Name**.
+2. In step 3, choose **Calculated from other Metrics**, then **Total**.
 3. Tick 1 to 50 Metrics under **Which Metrics does it add up?** They must be ones you own or edit, take values and share a period, unit, number format and **How periods add up**. Others grey out.
 4. Set **Count them from**. **First period with a value** also counts history added later; the page then reads **Counted from its first value**.
 5. Choose **Target**: **Its own target** or **The targets of its Metrics, added up**.

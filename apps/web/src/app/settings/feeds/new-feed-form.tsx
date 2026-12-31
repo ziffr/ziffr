@@ -115,13 +115,13 @@ export function scheduleOf(v: { kind: FeedSchedule["kind"]; time: string; every:
 }
 
 /** The one form that makes a Feed. `onMade` says whether the Feed just made has a key; `onClose` is called when the person is done with the result (or cancels). */
-export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean }) {
+export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel, initial }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean; /** Where one Metric is being connected: it starts ticked, and only its template is listed first. */ initial?: { name: string; metricId: number; template?: string } }) {
   const { templates, makeTemplates } = send;
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [name, setName] = useState("");
+  const [name, setName] = useState(initial?.name ?? "");
   const [kind, setKind] = useState<FeedKind>("tool");
-  const [ticked, setTicked] = useState<Record<number, string>>({});
+  const [ticked, setTicked] = useState<Record<number, string>>(initial ? { [initial.metricId]: "" } : {});
   const [find, setFind] = useState("");
   // A program of one’s own names its numbers itself, so its figures sit behind "Advanced".
   const [advanced, setAdvanced] = useState(false);
@@ -171,7 +171,7 @@ export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClo
 
   if (result) {
     const { made } = result;
-    const list = [...templates.map((t) => ({ ...t, tool: "n8n" as const, group: "n8n" })), ...makeTemplates.map((t) => ({ ...t, tool: "make" as const, group: "Make" }))];
+    const list = [...templates.map((t) => ({ ...t, tool: "n8n" as const, group: "n8n" })), ...makeTemplates.map((t) => ({ ...t, tool: "make" as const, group: "Make" }))].sort((a, b) => Number(b.id === initial?.template) - Number(a.id === initial?.template));
     return (
       <SettingsSection title={`Feed “${made.name}” is ready`} footer={<Button type="button" onClick={onClose}>Done</Button>}>
         {made.secret ? (

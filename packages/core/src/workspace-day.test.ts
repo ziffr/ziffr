@@ -27,6 +27,7 @@ const FROM_THE_CLOCK = [
 /** Where the clock's day is right: stamps, file names, expiry dates and limits that are not a day of any Period, the
  * demo's own pretend days, and what only previews or filters on screen. */
 const ALLOWED: Record<string, [places: number, why: string]> = {
+  "apps/web/src/app/metrics/connect-step.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/oauth/authorize/page.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/feeds/feed-panel.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "apps/web/src/app/settings/feeds/new-feed-form.tsx": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],

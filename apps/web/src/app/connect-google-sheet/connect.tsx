@@ -41,7 +41,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
 }
 
 /** The page: the numbers, the link, the download, the steps in n8n and the waiting line. */
-export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl }: { tool: SheetTool; workspaceId: string; feedId?: string; state: SheetConnectState; automationUrl: string | null }) {
+export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl, onRefresh }: { tool: SheetTool; workspaceId: string; feedId?: string; state: SheetConnectState; automationUrl: string | null; /** Where the state was not rendered by the page: how to read it again. */ onRefresh?: () => unknown }) {
   const router = useRouter();
   const words = WORDS[tool];
   const { connected } = state;
@@ -55,9 +55,9 @@ export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl }
 
   useEffect(() => {
     if (!waiting) return;
-    const every = setInterval(() => router.refresh(), 15_000);
+    const every = setInterval(() => void (onRefresh ? onRefresh() : router.refresh()), 15_000);
     return () => clearInterval(every);
-  }, [waiting, router]);
+  }, [waiting, router, onRefresh]);
 
   const tick = (id: number, on: boolean) => {
     setMade(null);
@@ -76,7 +76,7 @@ export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl }
       if ("error" in r) return setError(String(r.error));
       setMade(r);
       save(r.fileName, r.workflow, "application/json");
-      router.refresh();
+      if (onRefresh) onRefresh(); else router.refresh();
     });
   const ready = !!ticked.size && !!link.trim();
 

@@ -1,0 +1,136 @@
+// @vitest-environment happy-dom
+// "New metric" in three steps (spec 0150; GLOSSARY: Metric, Rating, Submitter, Derived Metric): nothing is saved before
+// step 3, Back keeps what was typed, and each way of getting the number posts only its own fields.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const actions = vi.hoisted(() => ({ createMetric: vi.fn(), createDerivedMetric: vi.fn(), createTotal: vi.fn(), createMetricToConnect: vi.fn(async () => ({ id: 7, partly: false })), createRatingAction: vi.fn(async () => ({ slug: "mood" })) }));
+vi.mock("@/app/actions", () => ({ createMetric: actions.createMetric, createMetricToConnect: actions.createMetricToConnect, createDerivedMetric: actions.createDerivedMetric }));
+vi.mock("../connect-actions", () => ({ connectData: vi.fn(async () => ({ connection: { id: 7, name: "Deals" } })) }));
+vi.mock("../connect-step", () => ({ ConnectStep: ({ way }: { way: string }) => <p>Connect by {way}</p> }));
+vi.mock("@/app/total-actions", () => ({ createTotal: actions.createTotal }));
+vi.mock("./rating/actions", () => ({ createRatingAction: actions.createRatingAction }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/metrics/new" }));
+vi.mock("next/link", () => ({ default: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
+vi.mock("@/components/metrics-side-panel", () => ({ MetricsSidePanel: () => null }));
+vi.mock("../name-field", () => ({ NameField: () => null }));
+vi.mock("@/components/retention-form", () => ({ draftOf: () => ({}), settingOf: () => null, RetentionFields: () => null }));
+vi.mock("./name-start", () => ({ NameStart: ({ defaultValue }: { defaultValue: string }) => <input id="new-name" name="name" required defaultValue={defaultValue} />, StartFrom: () => null }));
+
+import { MetricWizard, type WizardInitial } from "./wizard";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+let host: HTMLElement; let root: Root;
+const choices = { viewer: "u1", members: [], groups: [], workflows: [], offerTargets: [], tags: [], dashboards: [], feeds: [], allowedRange: false, sources: [] } as never;
+
+async function mount(initial: Partial<WizardInitial> = {}, name = "") {
+  host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+  await act(async () => {
+    root.render(
+      <MetricWizard
+        once="x" initial={{ rating: false, source: "someone", way: "formula", ...initial }}
+        start={{ name, description: "", calculationNote: "", unit: "", unitPosition: "after", format: "number", decimals: 0, period: "month", polarity: "higher", targetMin: null, targetMax: null, fromCatalogId: null, duplicateOf: null }}
+        data={{ people: [], submitters: ["u1"], viewer: "u1", feeds: [{ id: "f1", name: "n8n" }], mayCreateFeeds: true, templates: [], demo: false, formulas: [], totals: [], yearStart: { month: 1, day: 1 } as never, today: "2026-12-31", choices, workflow: null, isCopy: false, hidden: false }}
+        ratingsAvailable ownerName="Ada" money={{ unit: "€", unit_position: "after" }} numberStyle={"en" as never}
+        catalog={[]} own={[]} packs={[]} fit={null} fromFile={false} moreOptions={null}
+      />,
+    );
+  });
+}
+afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi.clearAllMocks(); });
+
+const button = (label: string) => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!;
+const press = (label: string) => act(async () => { button(label).click(); });
+const type = async (selector: string, value: string) => act(async () => {
+  const el = host.querySelector<HTMLInputElement>(selector)!;
+  Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, value);
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const shown = () => host.querySelector("h2")!.textContent;
+const pick = (source: string) => act(async () => { host.querySelector<HTMLInputElement>(`input[value="${source}"]`)!.click(); });
+// What a browser posts: happy-dom does not leave out the fields of a disabled fieldset as browsers do.
+const form = () => {
+  const f = new FormData();
+  for (const el of host.querySelectorAll<HTMLInputElement>("form [name]"))
+    if (!el.closest("fieldset[disabled]") && (!["radio", "checkbox"].includes(el.type) || el.checked)) f.append(el.name, el.value);
+  return f;
+};
+
+describe("New metric in three steps", () => {
+  it("stays on step 1 without a name, then keeps what was typed through the steps and back", async () => {
+    await mount();
+    await press("Next");
+    expect(shown()).toContain("measure?");
+    await type("#new-name", "Deals");
+    await press("Next");
+    await press("Next");
+    expect(shown()).toBe("How do you get the number?");
+    await press("Back");
+    await press("Back");
+    expect(host.querySelector<HTMLInputElement>("#new-name")!.value).toBe("Deals");
+    expect(actions.createMetric).not.toHaveBeenCalled();
+  });
+
+  it("creates with the person as Submitter, posting no Feed", async () => {
+    await mount({}, "Deals");
+    await press("Next");
+    await press("Next");
+    await press("Create metric");
+    const posted = actions.createMetric.mock.calls[0]![0] as FormData;
+    expect(posted.get("name")).toBe("Deals");
+    expect(posted.getAll("submitters")).toEqual(["u1"]);
+    expect(posted.has("feeds")).toBe(false);
+    expect(posted.has("formula")).toBe(false);
+  });
+
+  it("says Create and connect for a spreadsheet and a system, and posts the Feed only for a system", async () => {
+    await mount({}, "Deals");
+    await press("Next");
+    await press("Next");
+    await pick("spreadsheet");
+    expect(button("Create and connect")).toBeDefined();
+    expect(form().getAll("submitters")).toEqual(["u1"]);
+    await pick("system");
+    await act(async () => {
+      const el = host.querySelector<HTMLSelectElement>("#new-feed")!;
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, "f1");
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    expect(form().get("feeds")).toBe("f1");
+    await pick("someone");
+    expect(form().has("feeds")).toBe(false);
+  });
+
+  it("offers a Rating only people, and creates it with its Scale", async () => {
+    await mount({ rating: true }, "Mood");
+    await press("Next");
+    await press("Next");
+    expect([...host.querySelectorAll('input[name="get_by"]')].map((i) => (i as HTMLInputElement).value)).toEqual(["someone"]);
+    await press("Create rating");
+    expect(actions.createRatingAction).toHaveBeenCalledWith(expect.objectContaining({ name: "Mood", period: "week", polarity: "higher", submitters: ["u1"], scalePreset: "1-5" }));
+  });
+
+  it("has the calculation preselected by a deep link, with nothing to calculate from disabling the button", async () => {
+    await mount({ source: "calculated" }, "Margin");
+    await press("Next");
+    await press("Next");
+    expect(button("Create metric").disabled).toBe(true);
+    expect(form().has("submitters")).toBe(false);
+  });
+
+  it("saves a spreadsheet Metric once, then shows its connection with no way back to the form", async () => {
+    await mount({ source: "spreadsheet" }, "Deals");
+    await press("Next");
+    await press("Next");
+    await press("Create and connect");
+    expect(actions.createMetricToConnect).toHaveBeenCalledTimes(1);
+    const posted = (actions.createMetricToConnect.mock.calls[0] as unknown as [FormData])[0];
+    expect(posted.get("connect_way")).toBe("spreadsheet");
+    expect(posted.getAll("sources")).toContain("web_form");
+    expect(shown()).toBe("✓ Deals is created");
+    expect(host.textContent).toContain("Connect by spreadsheet");
+    expect(host.querySelector("form")).toBeNull();
+    expect(button("Back")).toBeUndefined();
+  });
+});

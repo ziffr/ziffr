@@ -50,8 +50,10 @@ export const WALK: Record<string, Walk> = {
   "/stories/[id]": { skip: REDIRECT },
   "/metrics": { open: "/metrics", sees: "Metrics" },
   "/metrics/new": { open: "/metrics/new", sees: "New metric" },
-  "/metrics/new/rating": { open: "/metrics/new/rating", sees: "New rating" },
+  // The old address of the Rating form: "New metric" with the Format chosen (spec 0150), so the Scale's words show.
+  "/metrics/new/rating": { open: "/metrics/new/rating", sees: "A higher Step" },
   "/metrics/[slug]": { open: "/metrics/gross-margin", sees: /gross margin/i },
+  "/metrics/[slug]/connect": { skip: "The demo connects nothing, and the page is not found there." },
   "/metrics/[slug]/[period]": { open: "/metrics/gross-margin?tab=history", follow: /^\/metrics\/gross-margin\/\d{4}-\d{2}-\d{2}$/, sees: /gross margin/i },
   "/metrics/offered/[id]": { skip: "The demo has no Offer (no second Workspace), and the page is not found there." },
   "/submit/[code]": { open: "/submit/tk-mia-gross-margin", sees: "please report" },

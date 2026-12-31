@@ -1,7 +1,7 @@
 "use client";
 // The Name of a new Metric with what helps to start it (GLOSSARY: Metric, Metric Catalog, Pack): suggestions while
-// typing, and a quiet "Start from" row with Examples (the Metric Catalog in a panel) and, for those who may add a Pack,
-// A Pack. Suggestions are filtered here from lists the page read once, so nothing goes to the server per keystroke, and
+// typing, and the quiet "Start from" line with an example (the Metric Catalog in a panel), a Starter Kit for those who may
+// add a Pack, and a file with many Metrics. Suggestions are filtered here from lists the page read once, so nothing goes to the server per keystroke, and
 // nothing is applied until the person chooses it: Enter without an arrowed suggestion saves the form as before.
 // Extension point: Metrics inside Packs that are not added yet would be one more group, fed by a Marketplace search
 // index (a later level); it has no place here until that exists.
@@ -30,15 +30,12 @@ type Option = { id: string; group: string; label: string; hint: string; go: stri
 /** Where choosing a Pack's Metric leads: the picker of that Pack with it ticked, which asks before a second one is made. */
 const packHref = (m: PackMetric) => `${PICK_FROM_PACK_PAGE}?pack=${m.installId}&key=${encodeURIComponent(m.key)}`;
 
-/** The Name field, its suggestions and the Start from row. */
-export function NameStart({ defaultValue, items, own, packs, fit, money, numberStyle }: {
+/** The Name field and its suggestions. */
+export function NameStart({ defaultValue, items, own, packs }: {
   defaultValue: string;
   items: CatalogMetric[];
   own: OwnMetric[];
   packs: PackMetric[];
-  fit: CatalogFit | null;
-  money: { unit: string; unit_position: UnitPosition };
-  numberStyle: NumberStyle;
 }) {
   const router = useRouter();
   const listId = useId();
@@ -47,7 +44,6 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const [panel, setPanel] = useState(false);
 
   // Debounced: the list follows the typing a moment later.
   useEffect(() => {
@@ -82,7 +78,6 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
     else if (e.key === "Enter" && shown && active >= 0) { e.preventDefault(); choose(options[active]); }
   };
 
-  const quiet = "max-sm:min-h-11 max-sm:flex-1 max-sm:text-base";
   return (
     <div onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) { setOpen(false); setActive(-1); } }}>
       <NameField
@@ -117,24 +112,45 @@ export function NameStart({ defaultValue, items, own, packs, fit, money, numberS
         ))}
       </ul>
 
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-muted-foreground max-sm:w-full">Start from:</span>
-        <Sheet open={panel} onOpenChange={setPanel}>
-          <SheetTrigger render={<Button type="button" variant="outline" size="sm" className={quiet} />}><BookOpen aria-hidden /> Examples</SheetTrigger>
-          <SheetContent short className="p-4">
-            <SheetHeader className="p-0">
-              <SheetTitle>Examples</SheetTitle>
-              <SheetDescription>The Metric Catalog. Choosing one fills the form; change anything afterwards.</SheetDescription>
-            </SheetHeader>
-            <CatalogBrowser items={items} fit={fit} money={money} numberStyle={numberStyle} compact onPick={() => setPanel(false)} />
-          </SheetContent>
-        </Sheet>
-        {mayAddPack && (
-          <Link href={PICK_FROM_PACK_PAGE} className={buttonVariants({ variant: "outline", size: "sm", className: quiet })}>
-            <Package aria-hidden /> A Starter Kit…
-          </Link>
-        )}
-      </div>
+    </div>
+  );
+}
+
+/** "Start from:" under step 1: an example from the Metric Catalog, a Starter Kit (only who may add a Pack) and, with
+ * `fromFile`, a file with many Metrics. */
+export function StartFrom({ items, fit, money, numberStyle, fromFile }: {
+  items: CatalogMetric[];
+  fit: CatalogFit | null;
+  money: { unit: string; unit_position: UnitPosition };
+  numberStyle: NumberStyle;
+  fromFile: boolean;
+}) {
+  const mayAddPack = usePackOffered();
+  const [panel, setPanel] = useState(false);
+  const quiet = "min-h-11 px-1 text-muted-foreground underline sm:min-h-8";
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 text-sm">
+      <span className="text-muted-foreground">Start from:</span>
+      <Sheet open={panel} onOpenChange={setPanel}>
+        <SheetTrigger render={<Button type="button" variant="link" size="sm" className={quiet} />}><BookOpen aria-hidden /> an example</SheetTrigger>
+        <SheetContent short className="p-4">
+          <SheetHeader className="p-0">
+            <SheetTitle>Examples</SheetTitle>
+            <SheetDescription>The Metric Catalog. Choosing one fills the form; change anything afterwards.</SheetDescription>
+          </SheetHeader>
+          <CatalogBrowser items={items} fit={fit} money={money} numberStyle={numberStyle} compact onPick={() => setPanel(false)} />
+        </SheetContent>
+      </Sheet>
+      {mayAddPack && (
+        <Link href={PICK_FROM_PACK_PAGE} className={buttonVariants({ variant: "link", size: "sm", className: quiet })}>
+          <Package aria-hidden /> a Starter Kit
+        </Link>
+      )}
+      {fromFile && (
+        <Link href="/metrics/new/from-file" className={buttonVariants({ variant: "link", size: "sm", className: quiet })}>
+          a file with many Metrics
+        </Link>
+      )}
     </div>
   );
 }
