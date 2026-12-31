@@ -108,7 +108,8 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
   const chosen: Source = rating ? "someone" : source;
-  const system = chosen === "system" && !data.demo && (data.mayCreateFeeds || data.feeds.length > 0);
+  // Also with no Feed to choose: the Metric keeps the way and the next screen says whom to ask.
+  const system = chosen === "system" && !data.demo;
 
   // A new step starts at its question, for eyes and screen readers.
   useEffect(() => {

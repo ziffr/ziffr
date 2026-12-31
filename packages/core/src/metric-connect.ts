@@ -25,8 +25,10 @@ export type MetricConnection = {
   file: (PlaceMetric & { period: Period }) | null;
   /** They may add a Feed to it (its owner or an Editor, outside Practice and Showcase Workspaces). */
   maySetFeeds: boolean;
-  /** They may make Feeds and Feed Keys (Owners and Admins). */
+  /** They may make Feeds and Feed Keys (Owners and Admins, outside Practice and Showcase Workspaces). */
   mayMakeFeeds: boolean;
+  /** This Workspace takes no Feed Keys (Practice and Showcase). */
+  noFeeds: boolean;
   /** The Feeds that submit to it. */
   feeds: { id: string; name: string }[];
   /** The Feeds they may add to it. */
@@ -63,7 +65,8 @@ export async function metricConnection(actor: Actor, metricId: number): Promise<
     arrived: (count ?? 0) > 0,
     file,
     maySetFeeds,
-    mayMakeFeeds: actor.role === "owner" || actor.role === "admin",
+    mayMakeFeeds: !closed && (actor.role === "owner" || actor.role === "admin"),
+    noFeeds: closed,
     feeds: choices.filter((f) => linked.has(f.id)),
     choices,
   };

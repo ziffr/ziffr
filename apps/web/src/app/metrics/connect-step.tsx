@@ -119,6 +119,8 @@ function System({ data, reload, newName, template }: { data: ConnectData; reload
     } catch (e) { setError(shown(e)); }
   });
 
+  // Nothing to set up and nobody to ask: Practice and Showcase Workspaces take no Feeds.
+  if (connection.noFeeds) return <p className={BOX}>This Workspace is for trying Ziffr, so no system can send numbers to it. The Metric is saved.</p>;
   if (making && send) {
     return (
       <div className="min-w-0 space-y-4">

@@ -24,6 +24,14 @@ describe("metricConnection", () => {
     expect(await metricConnection({ ...w.actor(ben, "member"), viaKey: true }, made.id)).toBeNull();
   });
 
+  it("offers no new Feed in a Practice Workspace, not even to its Owner", async () => {
+    const w = await workspace("Practice", { practice: true }); cleanups.push(w.cleanup);
+    const ben = await w.person("owner", { id: w.practiceFor! });
+    const made = await createMetric(w.actor(ben, "owner"), { name: "Leads", submitters: [ben], sources: ["web_form"], connectWay: "system" });
+    if (!made || !("id" in made)) throw new Error("not made");
+    expect(await metricConnection(w.actor(ben, "owner"), made.id)).toMatchObject({ mayMakeFeeds: false, maySetFeeds: false, noFeeds: true, choices: [] });
+  });
+
   it("stores only the two ways, and answers nothing for an Archived Metric or an unknown id", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const ben = await w.person("owner");

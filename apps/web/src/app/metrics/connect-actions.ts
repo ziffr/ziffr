@@ -31,8 +31,9 @@ export async function connectData(metricId: number): Promise<ConnectData | null>
   const actor = await currentActor();
   const connection = await metricConnection(actor, Number(metricId));
   if (!connection || await trialEnded(actor.workspaceId)) return null;
-  const base = { connection, workspaceId: actor.workspaceId, automationUrl: AUTOMATION_URL };
-  if (!connection.mayMakeFeeds) return { ...base, zone: "UTC", send: null, sheet: null };
+  const base = { connection, workspaceId: actor.workspaceId };
+  // n8n's address is for those who make Feeds, so nobody else's browser gets it.
+  if (!connection.mayMakeFeeds) return { ...base, automationUrl: null, zone: "UTC", send: null, sheet: null };
   const [clock, sendable, state] = await Promise.all([
     workspaceClock(actor),
     feedSendableMetrics(actor),
@@ -48,6 +49,7 @@ export async function connectData(metricId: number): Promise<ConnectData | null>
   const numbers = state?.numbers.map((n) => (n.id === connection.id ? { ...n, ticked: true } : n));
   return {
     ...base,
+    automationUrl: AUTOMATION_URL,
     zone: clock.timeZone,
     send: { address: SITE_URL, automationAddress: N8N_REACHES_ZIFFR, metrics: mine ? [mine] : [], templates: feedTemplates(), makeTemplates: makeTemplates() },
     sheet: state && numbers?.some((n) => n.id === connection.id) ? { ...state, numbers } : null,
