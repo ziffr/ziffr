@@ -107,6 +107,9 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
  * no longer names it or the Workflow's owner is no longer an Owner or Admin. */
 async function calledStep(ws: string, send: Send, named: boolean): Promise<{ name: string } | null> {
   if (send.workflow_id === null || !send.tell_step_id) return null;
+  // Judged again at send time: a Metric archived or moved to another Workflow since is no longer this step's to report.
+  const { data: metric } = await db().from("metrics").select("workflow_id, archived_at").eq("id", send.metric_id).eq("workspace_id", ws).maybeSingle();
+  if (!metric || metric.archived_at || metric.workflow_id !== send.workflow_id) return null;
   const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, config, owner_id").eq("id", send.workflow_id).eq("workspace_id", ws).maybeSingle()).data);
   const step = ((wf?.config as WorkflowConfig | undefined)?.steps ?? []).find((s): s is Extract<WorkflowStep, { type: "call_webhook" }> => s.type === "call_webhook" && s.id === send.tell_step_id);
   if (!wf || !step) return null;

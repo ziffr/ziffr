@@ -111,7 +111,7 @@ export function stepLabel(s: WorkflowStep, people: Profile[], groups: { id: numb
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];
       return `${s.day} working day${s.day === 1 ? "" : "s"} after the period: tell ${who.length ? who.join(", ") : "the people chosen"} ${words}`;
     }
-    case "call_webhook": return `${callWords(s)}: call ${s.webhooks.length ? `${s.webhooks.length} Webhook${s.webhooks.length === 1 ? "" : "s"}` : "no Webhook yet"}${s.name ? ` (${s.name})` : ""}`;
+    case "call_webhook": return `${callWords(s)}: call ${!s.webhooks ? "a Webhook" : s.webhooks.length ? `${s.webhooks.length} Webhook${s.webhooks.length === 1 ? "" : "s"}` : "no Webhook yet"}${s.name ? ` (${s.name})` : ""}`;
     case "send_snapshot": {
       // The dashboard is named only when the viewer may open it (the page is given those); otherwise it is "a dashboard".
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];

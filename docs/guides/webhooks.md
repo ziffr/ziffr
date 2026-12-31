@@ -68,12 +68,19 @@ Each Webhook chooses its events; none by default.
 | `period.finished` | A Workflow's period is finished. | [period-finished.json](../automations/fixtures/period-finished.json) |
 | `snapshot.sent` | A Snapshot is sent. | [snapshot-sent.json](../automations/fixtures/snapshot-sent.json) |
 | `value.unusual` | A value waits for Approval because it is an Unusual Value. It carries no value. | [value-unusual.json](../automations/fixtures/value-unusual.json) |
+| `workflow.step` | A **Call a Webhook** step of a Workflow calls (below). | [schema](../reference/webhook-events.schema.json) |
 | `export.ready` | A run of a [Scheduled Export](scheduled-exports.md) is written, and sent to the storage where one is set. Only the Webhook chosen on that export. | [export-ready.json](../automations/fixtures/export-ready.json) |
 | `export.failed` | A run could not be written or could not be sent to the storage. Only the Webhook chosen on that export. | [export-failed.json](../automations/fixtures/export-failed.json) |
 | `alert.fired` | A **Tell** step of a Workflow fires. Only a Webhook that is chosen on that step and has **A Tell step fires** ticked. | [schema](../reference/webhook-events.schema.json) |
 | `ping` | The **Send test event** button. No `workspace`; `data.webhook.name` only. | [ping.json](../automations/fixtures/ping.json) |
 
 An Action is a Task or a Question, so there are no separate question events: read `data.kind`.
+
+### The "Call a Webhook" step
+
+An Owner or Admin adds it to a Workflow of their own: a short name (such as "Fetch the CRM numbers"), when it calls (working days after the period ends, or before or after the Due Date) and which Webhooks. A Workflow has at most 3. It sends `workflow.step` once for each Metric and period, also when the Workflow runs again: `workflow`, `metric`, `period` and `link`, plus `step.name` and `value_in` for a Metric that Everyone sees. For any other Metric a Workspace Webhook gets the ids, the period and the link only. A Personal Webhook hears it for its picked Metrics that its person may see. The step holds no address, and an Access Key or an assistant cannot add or change it.
+
+A named Webhook also needs the event ticked. Nothing is sent once the Metric is archived or has moved to another Workflow, or, for a Workspace Webhook, once the step no longer names it or the Workflow's owner is no longer an Owner or Admin.
 
 ### Export events
 
