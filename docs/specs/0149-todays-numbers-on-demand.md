@@ -69,7 +69,7 @@ Ziffr never pulls. `value.update_requested` (Metric, period, as-of day, Feed) le
 
 - Dashboard: its owner and Editors. Metric: whoever may ask a Question about it and owns it, or an Owner or Admin.
 - The request covers only Metrics the requester may see. Nobody is shown a Metric's name, or who was asked, that they may not see.
-- Never a Guest, a Contact, a View Link or the demo.
+- Guests, Contacts, View Links and the demo cannot send a request.
 - At most once a day per Metric, however many people press.
 
 ## Progress
@@ -82,19 +82,33 @@ Phone screens, user guide, API reference, `docs/api-coverage.md`, Audit Log entr
 
 ## Done when
 
+- Every place that shows a provisional number shows the word and the day, checked per Widget kind and export.
 - A monthly Metric given a provisional value is still prompted, reminded and escalated on its normal days.
 - A closed month's Snapshot and totals are the same with and without earlier provisional values.
 - A dashboard with daily, weekly and monthly Metrics asks only the ones that are not fresh.
 - A person with three Metrics gets one message.
 
-## Open for the owner
+## Decided (owner, 2026-12-31)
 
-1. Should the whole team see provisional values, or only the requester? This spec says everyone who sees the Metric.
-2. Does "Fresh" default to today only, or the last few days? This spec says 1 day, adjustable per request.
+1. Everyone who can see the numbers sees provisional ones too.
+2. "Fresh" is 1 day, adjustable on each request.
+3. Provisional numbers are marked as provisional, on the number and on the dashboard.
+
+## Marking provisional numbers
+
+Always in words, never by colour or line style alone, and with the as-of day.
+
+- **The number:** "Provisional, as of 14 October" on cards, tables, gauges, Home, the Metrics list, the Metric page, Quick Look and the status panel.
+- **Charts and sparklines:** the provisional point is hollow with a dashed line to it; its tooltip and the data table say so.
+- **A Widget** with any provisional number, also one worked out from one (total, share, comparison), shows "Provisional".
+- **The dashboard:** a line under its title, "Includes provisional numbers: 3 of 8, as of 14 October", with a way to show final numbers only. The dashboard list and Home mark such a dashboard.
+- **Leaving Ziffr:** View Links, shared or exported pictures, PDF, decks, mails, chat answers, API and MCP carry the same mark (`provisional`, `asOf` for programs). Where the mark cannot be shown, the provisional number is left out.
+- The mark goes away by itself when the final value arrives or the dashboard shows only completed periods.
 
 ## Tickets
 
-1. Provisional values: storage, "in" rule, what ignores them, display.
+1. Provisional values: storage, "in" rule, what ignores them.
+1a. Marking: numbers, charts, Widgets, the dashboard line, everything that leaves Ziffr.
 2. Update Request: preview, permissions, limits, one message per person.
 3. Feeds: the Webhook event and templates.
 4. Status panel progress and the requester's notice.
