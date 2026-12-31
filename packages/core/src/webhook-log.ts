@@ -10,6 +10,7 @@ import { refFor } from "./deliveries";
 import { audit } from "./audit-log";
 import { webhookRules } from "./webhook-trial";
 import { sendWebhookNow } from "./webhook-send";
+import { cleanEvents } from "./webhooks";
 import { daysNow } from "./keep-days";
 
 /** One send as the page lists it. */
@@ -66,11 +67,13 @@ export async function webhookLog(actor: Actor, webhookId: string, limit = 50): P
 }
 
 /** Queues a `ping` for a Webhook and sends it now, at most one a minute per Webhook (a Workspace's or a Personal one: the caller has checked who may). */
-export async function queueTestPing(workspaceId: string, webhookId: string): Promise<void> {
+export async function queueTestPing(workspaceId: string, webhookId: string, event?: unknown): Promise<void> {
+  // A sample of one event (spec 0148): made up, checked against the list of events.
+  const [type] = event === undefined ? ["ping"] : cleanEvents([event]);
   const wait = "A test was sent a moment ago. Wait a minute before sending another.";
-  const recent = () => db().from("webhook_sends").select("id").eq("webhook_id", webhookId).eq("type", "ping").gte("created_at", new Date(Date.now() - 60_000).toISOString()).order("created_at").order("id").limit(1);
+  const recent = () => db().from("webhook_sends").select("id").eq("webhook_id", webhookId).or("type.eq.ping,sample.eq.true").gte("created_at", new Date(Date.now() - 60_000).toISOString()).order("created_at").order("id").limit(1);
   if ((await recent()).data?.length) throw new Error(wait);
-  const { data: made, error } = await db().from("webhook_sends").insert({ workspace_id: workspaceId, webhook_id: webhookId, type: "ping", source_type: "app" }).select("id").single();
+  const { data: made, error } = await db().from("webhook_sends").insert({ workspace_id: workspaceId, webhook_id: webhookId, type, sample: event !== undefined, source_type: "app" }).select("id").single();
   if (error || !made) throw new Error("The test could not be queued. Try again in a moment.");
   // Two tests at the same moment both got here: the earlier one stands, the other is taken back.
   if ((await recent()).data?.[0]?.id !== made.id) {
@@ -83,12 +86,12 @@ export async function queueTestPing(workspaceId: string, webhookId: string): Pro
 
 /** Sends a `ping` to a Webhook now (Owners and Admins), at most once a minute per Webhook; the log shows what came
  * back. It holds the Webhook's name and nothing of the Workspace. A switched-off Webhook gets none. */
-export async function sendTestWebhook(actor: Actor, webhookId: string): Promise<void> {
+export async function sendTestWebhook(actor: Actor, webhookId: string, event?: string): Promise<void> {
   assertReadsWebhookLog(actor);
   await assertMaySend(actor);
   const hook = await ownWebhook(actor, webhookId);
   if (hook.disabled) throw new Forbidden("Switch the Webhook on to send a test.");
-  await queueTestPing(actor.workspaceId, hook.id);
+  await queueTestPing(actor.workspaceId, hook.id, event);
 }
 
 /** Puts a failed send of this Workspace's Webhook back in the queue (Owners and Admins): it goes out again with the

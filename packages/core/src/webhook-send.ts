@@ -19,7 +19,7 @@ import { deliverNotice, linkTo, refFor } from "./deliveries";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { webhookMayHear } from "./visibility";
-import { buildActionMessage, buildAlertFiredMessage, buildExportMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
+import { buildActionMessage, buildAlertFiredMessage, buildExportMessage, buildPingMessage, buildValueUnusualMessage, type ActionFacts, type MessageEnvelope, type PersonFacts, type WebhookMessage } from "./webhook-messages";
 import { daysStrict } from "./keep-days";
 import { WEBHOOK_DAYS_FAILING_BEFORE_OFF, WEBHOOK_FAILURES_BEFORE_OFF, PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, WEBHOOK_MESSAGE_MAX_BYTES, WEBHOOK_RETRY_AFTER_MAX_MS, WEBHOOK_RETRY_WAITS_MS, WEBHOOK_SEND_CONCURRENCY, WEBHOOK_SEND_NOW_BUDGET_MS } from "./webhook-limits";
 import { maskedHost } from "./webhooks";
@@ -33,11 +33,12 @@ import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
 import { seenByEveryone, taskFacts } from "./webhook-task-facts";
 import type { DoneReason } from "./webhook-events";
+import { isJourneyMessage, journeyMessage, sampleMessage } from "./webhook-journey";
 
 /** One row of `webhook_sends` as the job reads it. */
 type Send = {
   id: string; workspace_id: string; webhook_id: string; type: string; action_id: number | null; thread_message_id: number | null; metric_id: number | null;
-  period_start: string | null; workflow_id: number | null; tell_step_id: string | null; alert_id: number | null; export_run_id: string | null; source_type: string; source_webhook_id: string | null; reason: DoneReason | null; attempts: number; created_at: string;
+  period_start: string | null; person_id: string | null; waiting: boolean | null; sample: boolean; workflow_id: number | null; tell_step_id: string | null; alert_id: number | null; export_run_id: string | null; source_type: string; source_webhook_id: string | null; reason: DoneReason | null; attempts: number; created_at: string;
 };
 
 /** What became of one send, for the log and for the job's counts. */
@@ -114,8 +115,7 @@ async function alertFired(send: Send, env: Omit<MessageEnvelope, "replyText">, m
 /** A Personal Webhook's person and the Metrics they picked (spec 0037): what makes a message theirs and in full. */
 type Personal = { personId: string; metricIds: readonly number[] };
 
-/** `value.recorded` or `value.unusual` for a Personal Webhook, built now from the value as it counts now. `value.recorded`
- * only for a value that counts (not one waiting for Approval or sent back); `value.unusual` carries the number only where
+/** `value.unusual` for a Personal Webhook, built now from the value as it counts now. It carries the number only where
  * the person may see a value waiting for Approval. Null, so nothing is sent, when the value is gone. */
 async function personalValueMessage(send: Send, env: Omit<MessageEnvelope, "replyText">, metric: { id: number; name: string }, period: string, personId: string): Promise<WebhookMessage | null> {
   const ctx = await alertContext(send.workspace_id);
@@ -126,11 +126,6 @@ async function personalValueMessage(send: Send, env: Omit<MessageEnvelope, "repl
   const view = await viewAt(ctx, m, period);
   const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const link = linkTo(`/metrics/${metric.id}`);
-  if (send.type === "value.recorded") {
-    // Nor a running total: it is told once it is final.
-    if (!view || view.pending || view.soFar || view.value === null) return null;
-    return buildValueRecordedMessage({ metric, period, value: at(view.value) ?? "", target: at(view.target.value), link }, env);
-  }
   if (!view) return null;
   // The number only where the person may see a waiting value, asked after the value was read, so a value that arrived
   // in between is judged by the state it came with. Never because a value merely looks published.
@@ -154,11 +149,16 @@ async function personalAlertFired(send: Send, env: Omit<MessageEnvelope, "replyT
   if (data.state !== "fired" || data.fired_period !== period) return null;
   const [alert] = await openRows("alerts", ws, [data as Record<string, unknown>]);
   const c = alertConditionOf({ kind: alert.kind as never, level: (alert.level as string | null) ?? null });
-  if (!c || c.kind === "missing_after_due") return null;
+  if (!c) return null;
   const ctx = await alertContext(ws);
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m || m.archived_at) return null;
   const view = await viewAt(ctx, m, period, personId);
+  // A missing-value Alert (spec 0148) says there is none: once a value arrived, nothing is sent.
+  if (c.kind === "missing_after_due") {
+    if (view && view.value !== null) return null;
+    return { full: buildAlertFiredMessage({ metric, period, value: "", target: view ? (view.target.value === null ? null : formatValue(m, Number(view.target.value), ctx.style)) : null, condition: { kind: c.kind, level: null }, link: linkTo(`/metrics/${metric.id}`) }, env), redacted: null };
+  }
   if (!view || view.value === null || (view.soFar && waitsForFinal(c.kind))) return null;
   // A Derived Metric waits when any input waits, and who may see that input is not who owns the Derived Metric: its
   // waiting value is never sent out.
@@ -194,11 +194,13 @@ async function exportMessage(send: Send, eventId: string, createdAt: string): Pr
 async function buildMessage(send: Send, webhookName: string, personal?: Personal): Promise<{ full: WebhookMessage; redacted: WebhookMessage | null } | { held: string } | null> {
   const eventId = `evt_${send.id.replace(/-/g, "")}`;
   const createdAt = new Date(send.created_at).toISOString();
+  if (send.sample) return { full: sampleMessage(send.type, webhookName, { eventId, createdAt, workspaceId: send.workspace_id }), redacted: null };
   if (send.type === "ping") { const m = buildPingMessage(webhookName, { eventId, createdAt }); return { full: m, redacted: null }; }
   if (send.type === "export.ready" || send.type === "export.failed") return exportMessage(send, eventId, createdAt);
   const ws = send.workspace_id;
   const source = send.source_type === "webhook" && send.source_webhook_id ? { type: "webhook" as const, webhookId: send.source_webhook_id } : { type: send.source_type as Exclude<MessageEnvelope["source"]["type"], "webhook"> };
   const env: Omit<MessageEnvelope, "replyText"> = { eventId, createdAt, workspaceId: ws, source, reason: send.reason, externalIds: [] };
+  if (isJourneyMessage(send.type)) return journeyMessage(send, env, personal);
   // An Alert on an Offered Metric (spec 0088 ticket 11): its Metric is the source's, so it is judged by the Offer, not by this Workspace's Metrics.
   if (personal && send.type === "alert.fired" && send.action_id === null) {
     const offered = await offeredAlertHearing(send, env, personal.personId);
@@ -225,7 +227,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
     const { data: seat } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", personal.personId).maybeSingle();
     if (!seat) return null;
     const actor = { personId: personal.personId, workspaceId: ws, role: seat.role as "owner" | "admin" | "member" | "guest" };
-    const heard = await personalWebhookMayHear(actor, action ? { type: send.type as "action.created", actionId: send.action_id as number } : { type: send.type as "value.recorded", metricId: metricFacts.id, period });
+    const heard = await personalWebhookMayHear(actor, action ? { type: send.type as "action.created", actionId: send.action_id as number } : { type: send.type as "value.unusual", metricId: metricFacts.id, period });
     if (!heard) return null;
     // The Metrics a person picked are for the value events; an Alert names its Metric itself (and its own Webhook).
     if (heard.kind === "value" && send.type !== "alert.fired" && !personal.metricIds.includes(metricFacts.id)) return null;
@@ -241,9 +243,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
   }
   if (!action) {
     const link = linkTo(`/metrics/${metric.id}`);
-    if (send.type === "value.unusual") return { full: buildValueUnusualMessage({ metric: metricFacts, period, link }, env), redacted: null };
-    // `value.recorded` is not queued yet (it needs the value at the moment it counts); none is sent without one.
-    return null;
+    return send.type === "value.unusual" ? { full: buildValueUnusualMessage({ metric: metricFacts, period, link }, env), redacted: null } : null;
   }
   const ids = [String(action.asker_id), String(action.assignee_id)];
   const [{ data: profiles }, { data: contacts }, reply] = await Promise.all([
@@ -273,7 +273,7 @@ async function buildMessage(send: Send, webhookName: string, personal?: Personal
     }
   }
   const facts: ActionFacts = {
-    ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? question, due: (action.due_date as string | null) ?? null,
+    ref: refFor(action.id as number), kind: action.kind as ActionFacts["kind"], purpose: (action.purpose as string | null) ?? null, status: action.status as ActionFacts["status"], title: (personal && action.assignee_id === personal.personId ? null : systemTitle(action.purpose)) ?? question, due: (action.due_date as string | null) ?? null,
     metric: metricFacts, period, assignee: who(String(action.assignee_id)), askerName: who(String(action.asker_id)).name, link: linkTo(`/actions/${action.id}`), updatedAt: new Date(String(action.updated_at)).toISOString(),
   };
   if (hearing === "full") facts.facts = await taskFacts(ws, { actionId: send.action_id as number, metricId: metricFacts.id, period, due: facts.due, purpose: action.purpose }, personal?.personId);
@@ -301,7 +301,8 @@ async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   const rules = await webhookRules(ws);
   if (!rules.allowed) return { state: "dropped" };
   const { data } = await db().from("webhooks").select("id, name, url, secret, secret_previous, secret_previous_until, events, disabled_at, owner_id, metric_ids, created_by").eq("id", send.webhook_id).eq("workspace_id", ws).maybeSingle();
-  if (!data || data.disabled_at || (send.type !== "ping" && !((data.events as string[]) ?? []).includes(send.type))) return { state: "dropped" };
+  // A test (the Webhook page's button) goes out whether or not its event is chosen: it says nothing of the Workspace.
+  if (!data || data.disabled_at || (send.type !== "ping" && !send.sample && !((data.events as string[]) ?? []).includes(send.type))) return { state: "dropped" };
   // From a Practice Workspace (spec 0063) only to a Webhook its person made.
   if (await heldBack(ws, "webhook", { recipientId: String(data.created_by ?? "") })) return { state: "dropped" };
   // A Personal Webhook (spec 0037) hears as its person (buildMessage); while its Workspace does not allow them, or its

@@ -21,11 +21,12 @@ import { webhookRules, type WebhookRules } from "./webhook-trial";
 import { outboundRequest } from "./outbound-request";
 import { WEBHOOK_NAME_MAX, WEBHOOK_SECRET_OVERLAP_HOURS, WEBHOOK_URL_MAX } from "./webhook-limits";
 import { isIP } from "node:net";
+import { WEBHOOK_EVENT_LIST, type WebhookEventName } from "./webhook-event-list";
 
 /** The events a Webhook may choose (spec 0034, "Events").  `export.ready` and `export.failed` are sent to a Workspace Webhook only for a Scheduled Export that names it (spec 0132).  `alert.fired` is sent to a Workspace Webhook only for a Workflow's Tell step that names it, and to a Personal Webhook only for its person's own Alert that names it (spec 0037). */
-export const WEBHOOK_EVENTS = ["action.created", "action.updated", "action.answered", "action.done", "value.recorded", "value.unusual", "alert.fired", "export.ready", "export.failed"] as const;
+export const WEBHOOK_EVENTS: readonly WebhookEventName[] = WEBHOOK_EVENT_LIST.map((e) => e.type);
 /** One event a Webhook may choose. */
-export type WebhookEvent = (typeof WEBHOOK_EVENTS)[number];
+export type WebhookEvent = WebhookEventName;
 
 /** A Webhook as an Owner or Admin reads it: the address masked, never the secret. */
 export type WebhookInfo = {
@@ -34,6 +35,9 @@ export type WebhookInfo = {
   /** The host and the first characters of the path; the rest of an address may be a secret. */
   address: string;
   events: WebhookEvent[];
+  /** The filter of a Workspace Webhook (spec 0148): both empty means every Workflow and Metric. */
+  onlyWorkflowIds: number[];
+  onlyMetricIds: number[];
   enabled: boolean;
   disabledReason: "owner" | "failing" | "gone" | null;
   disabledAt: string | null;
@@ -46,7 +50,7 @@ export type WebhookInfo = {
 const NOT_FOUND = "That Webhook was not found.";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** The columns of a Webhook a page reads: never the secret. */
-export const WEBHOOK_COLUMNS = "id, name, url, events, disabled_at, disabled_reason, secret_previous_until, created_at";
+export const WEBHOOK_COLUMNS = "id, name, url, events, only_workflow_ids, only_metric_ids, disabled_at, disabled_reason, secret_previous_until, created_at";
 
 /** Refuses anyone but a signed-in Owner or Admin, and the demo (read-only). */
 export function assertManagesWebhooks(actor: Actor): void {
@@ -101,6 +105,30 @@ export function cleanEvents(raw: unknown): WebhookEvent[] {
     if (!out.includes(e as WebhookEvent)) out.push(e as WebhookEvent);
   }
   return out;
+}
+
+/** How many Workflows, and how many Metrics, a Workspace Webhook can be narrowed to. */
+export const WEBHOOK_FILTER_MAX = 100;
+
+/** The Workflows or Metrics a Workspace Webhook is narrowed to, checked: whole numbers, each once, no more than the
+ * limit, and every one of this Workspace (one that is not is refused in the same words as one that is not there). */
+async function cleanOnly(ws: string, table: "workflows" | "metrics", raw: unknown): Promise<number[]> {
+  const word = table === "workflows" ? "Workflows" : "Metrics";
+  if (!Array.isArray(raw) || raw.length > WEBHOOK_FILTER_MAX) throw new Error(`Choose up to ${WEBHOOK_FILTER_MAX} ${word} from the list.`);
+  if (!raw.every((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0)) throw new Error(`Choose ${word} from the list.`);
+  const ids = [...new Set(raw as number[])];
+  if (!ids.length) return [];
+  const { data } = await db().from(table).select("id").eq("workspace_id", ws).in("id", ids).throwOnError();
+  if ((data ?? []).length !== ids.length) throw new Forbidden(`One of those ${word} was not found.`);
+  return ids;
+}
+
+/** What a Workspace Webhook is narrowed to, as the columns to write: only the parts that were given. */
+async function filterColumns(ws: string, input: { onlyWorkflowIds?: unknown; onlyMetricIds?: unknown }): Promise<{ only_workflow_ids?: number[]; only_metric_ids?: number[] }> {
+  return {
+    ...(input.onlyWorkflowIds === undefined ? {} : { only_workflow_ids: await cleanOnly(ws, "workflows", input.onlyWorkflowIds) }),
+    ...(input.onlyMetricIds === undefined ? {} : { only_metric_ids: await cleanOnly(ws, "metrics", input.onlyMetricIds) }),
+  };
 }
 
 /** The address, checked as the shared outbound request judges it, in words for people: https only, no user or
@@ -205,7 +233,7 @@ export async function findWebhook(actor: Actor, id: unknown, owner: string | nul
 
 /** Makes a Webhook (Owners and Admins; not in the demo; in a trial within its limits) and returns its id and its secret, which
  * is shown this once and never read back. The limit is checked in the database under a lock. */
-export async function createWebhook(actor: Actor, input: { name: string; url: string; events?: string[] }): Promise<{ id: string; secret: string }> {
+export async function createWebhook(actor: Actor, input: { name: string; url: string; events?: string[]; onlyWorkflowIds?: number[]; onlyMetricIds?: number[] }): Promise<{ id: string; secret: string }> {
   assertManagesWebhooks(actor);
   await assertNotMadeUp(actor, "make a Webhook");
   if (typeof input !== "object" || input === null) throw new Error("That is not a Webhook.");
@@ -216,6 +244,7 @@ export async function createWebhook(actor: Actor, input: { name: string; url: st
   if (!rules.allowed) throw new Forbidden(rules.why ?? "Webhooks are not possible here.");
   const name = cleanName(input.name);
   const events = cleanEvents(input.events ?? []);
+  const only = await filterColumns(actor.workspaceId, input);
   const url = await checkedAddress(input.url, rules.privateHosts);
   const id = randomUUID();
   const secret = newSecret();
@@ -227,8 +256,16 @@ export async function createWebhook(actor: Actor, input: { name: string; url: st
     throw new Error("The Webhook could not be saved. Try again in a moment.");
   }
   if (data === "limit") throw new Error(tooMany(rules));
+  if (only.only_workflow_ids?.length || only.only_metric_ids?.length) {
+    const { error: narrowed } = await db().from("webhooks").update(only).eq("id", id).eq("workspace_id", actor.workspaceId);
+    // Never leave a Webhook that hears more than was asked for.
+    if (narrowed) {
+      await db().from("webhooks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
+      throw new Error("The Webhook could not be saved. Try again in a moment.");
+    }
+  }
   const address = maskedHost(url);
-  await audit(actor, { kind: "webhook.created", object: { type: "webhook", id, name }, details: { address, events } });
+  await audit(actor, { kind: "webhook.created", object: { type: "webhook", id, name }, details: { address, events, ...filterDetails(only) } });
   await tellOwners(actor, "added", name, address);
   return { id, secret };
 }
@@ -246,6 +283,7 @@ export async function listWebhooks(actor: Actor): Promise<WebhookInfo[]> {
 export function webhookInfo(r: Record<string, unknown>, now: number): WebhookInfo {
   return {
     id: String(r.id), name: String(r.name), address: maskAddress(String(r.url ?? "")), events: (r.events as WebhookEvent[]) ?? [],
+    onlyWorkflowIds: ((r.only_workflow_ids as number[] | null) ?? []).map(Number), onlyMetricIds: ((r.only_metric_ids as number[] | null) ?? []).map(Number),
     enabled: !r.disabled_at, disabledReason: (r.disabled_reason as WebhookInfo["disabledReason"]) ?? null, disabledAt: (r.disabled_at as string | null) ?? null,
     replacingSecret: !!r.secret_previous_until && new Date(String(r.secret_previous_until)).getTime() > now,
     createdAt: String(r.created_at),
@@ -253,19 +291,26 @@ export function webhookInfo(r: Record<string, unknown>, now: number): WebhookInf
 }
 
 
-/** Changes a Webhook's name or the events it gets (Owners and Admins). */
-export async function updateWebhook(actor: Actor, id: string, change: { name?: string; events?: string[] }): Promise<void> {
+// The filter as the Audit Log says it: ids only.
+const filterDetails = (f: { only_workflow_ids?: number[]; only_metric_ids?: number[] }) => ({
+  ...(f.only_workflow_ids ? { workflows: f.only_workflow_ids.map(String) } : {}), ...(f.only_metric_ids ? { metrics: f.only_metric_ids.map(String) } : {}),
+});
+
+/** Changes a Webhook's name, the events it gets or what it is narrowed to (Owners and Admins). */
+export async function updateWebhook(actor: Actor, id: string, change: { name?: string; events?: string[]; onlyWorkflowIds?: number[]; onlyMetricIds?: number[] }): Promise<void> {
   assertManagesWebhooks(actor);
   if (typeof change !== "object" || change === null) throw new Error("That is not a change to a Webhook.");
   const { row, address } = await findWebhook(actor, id);
   const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
   if (change.name !== undefined) patch.name = cleanName(change.name);
   if (change.events !== undefined) patch.events = cleanEvents(change.events);
+  const only = await filterColumns(actor.workspaceId, change);
+  Object.assign(patch, only);
   const { data: changed, error } = await db().from("webhooks").update(patch).eq("id", String(row.id)).eq("workspace_id", actor.workspaceId).select("id");
   if (error) throw new Error("The Webhook could not be saved. Try again in a moment.");
   if (!changed?.length) throw new Forbidden(NOT_FOUND);
   const name = String(patch.name ?? row.name);
-  await audit(actor, { kind: "webhook.changed", object: { type: "webhook", id: String(row.id), name }, details: { address, ...(patch.events ? { events: patch.events as string[] } : {}), ...(patch.name ? { from: String(row.name) } : {}) } });
+  await audit(actor, { kind: "webhook.changed", object: { type: "webhook", id: String(row.id), name }, details: { address, ...(patch.events ? { events: patch.events as string[] } : {}), ...(patch.name ? { from: String(row.name) } : {}), ...filterDetails(only) } });
   await tellOwners(actor, "changed", name, address);
 }
 
