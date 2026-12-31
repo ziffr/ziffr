@@ -107,7 +107,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
                   {picked && !misfit && <p className="text-xs text-muted-foreground">Once the Metric is created, its download is offered at once.</p>}
                 </>
               )}
-              <p className="text-xs text-muted-foreground">A Feed is a program that sends values in, such as n8n or a data warehouse. It sends through the API, which this turns on, and is never asked for a value.{chosen.length ? ` The ${chosen.length === 1 ? "person" : "people"} chosen under “Someone sends it” send too.` : ""}</p>
+              <p className="text-xs text-muted-foreground">A Feed is a program that sends values in, such as n8n or a data warehouse. It sends through the API, which this turns on, and is never asked for a value.{chosen.length ? ` The ${chosen.length === 1 ? "person" : "people"} chosen under “Someone sends it” ${chosen.length === 1 ? "sends" : "send"} too.` : ""}</p>
             </>
           ) : (
             <p className="rounded-[var(--radius-card)] border border-border p-4 text-sm"><span className="font-medium">No Feed yet.</span> An Owner or Admin must set one up.</p>
