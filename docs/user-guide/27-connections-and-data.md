@@ -398,6 +398,7 @@ A **Webhook** is an address outside Ziffr that gets a signed message when someth
 | --- | --- |
 | Webhooks per Workspace | 5, unless changed in [Installation settings](29-installation-settings.md) (**Sending limits**); the page shows the numbers. Lowering never removes one. |
 | Messages a day | 10,000, the same way |
+| Sends a day | The page shows **Used today** (the day ends at midnight UTC). When the limit is reached, what is still to be sent waits until tomorrow, and the Owners are told once that day. |
 | Trials | By default 2 Webhooks and 200 sends a day, only to public addresses. The **Try it** guide shows the number in force. Private hosts an operator allows never apply to a trial. An operator can switch trial Webhooks off ([Installation settings](29-installation-settings.md), **Trials**). |
 
 Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encryption: the receiver keeps what it gets as it likes. A message holds only what everyone in the Workspace may see; other things arrive with their words left out. A task or question heard in full also names the value and Target, earlier periods, the latest comment and its author, and the Workspace.

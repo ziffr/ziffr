@@ -46,7 +46,7 @@ function onlyWords(value: FilterChoice, options: FilterOptions): string {
 }
 
 /** The workspace's Webhooks and a form to add one. */
-export function Webhooks({ webhooks, logs, limits, options = NO_OPTIONS }: { options?: FilterOptions; webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; trial: boolean; numberStyle: NumberStyle } }) {
+export function Webhooks({ webhooks, logs, limits, options = NO_OPTIONS }: { options?: FilterOptions; webhooks: WebhookInfo[]; logs: Record<string, WebhookLogEntry[]>; limits: { most: number; days: number; perDay: number; sentToday: number; trial: boolean; numberStyle: NumberStyle } }) {
   const [pending, start] = useTransition();
   const [secret, setSecret] = useState<{ name: string; value: string } | null>(null);
   const run: Run = (f, ok) => start(async () => { try { await f(); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
@@ -56,6 +56,10 @@ export function Webhooks({ webhooks, logs, limits, options = NO_OPTIONS }: { opt
         title="Workspace Webhooks"
         description={<>An address outside Ziffr that gets a signed message when something happens here. Up to {limits.most} Webhooks and {formatNumber(limits.perDay, 0, limits.numberStyle)} messages a day.{limits.trial && " In a trial the address has to be public."}</>}
       >
+        <p className="text-sm text-muted-foreground">
+          Used today: {formatNumber(Math.min(limits.sentToday, limits.perDay), 0, limits.numberStyle)} of {formatNumber(limits.perDay, 0, limits.numberStyle)} messages (the day ends at midnight UTC).
+          {limits.sentToday >= limits.perDay && " The limit is reached: what is still to be sent waits until tomorrow."}
+        </p>
         <Alert role="note">
           <AlertDescription>Messages leave Ziffr in clear text over TLS, opened for sending: Workspace Keys seal data in the database, not on its way out, and the receiving system keeps what it gets as it sees fit. This is not end-to-end encryption. A message holds only what everyone in the Workspace may see; other things reach it with their words left out.</AlertDescription>
         </Alert>

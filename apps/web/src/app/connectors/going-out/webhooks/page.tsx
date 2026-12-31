@@ -3,7 +3,7 @@
 // Webhooks and everyone's Personal ones are read and shown for Owners and Admins only; a Member gets the way to add and
 // find their own and nothing about the Workspace's; a Guest and the demo have none. The core checks again and returns
 // the address masked and never a secret.
-import { listWebhooks, WEBHOOK_FILTER_MAX } from "@ziffr/core/webhooks";
+import { listWebhooks, webhookSendsToday, WEBHOOK_FILTER_MAX } from "@ziffr/core/webhooks";
 import { newMetricWorkflows } from "@ziffr/core/new-metric-settings";
 import { listOwnPersonalWebhooks, listPersonalWebhooksForAdmin, personalWebhookLogForAdmin } from "@ziffr/core/personal-webhooks";
 import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
@@ -65,12 +65,12 @@ export default async function WebhooksSubPage() {
     onlyWorkflowIds: workflows.length ? w.onlyWorkflowIds.filter((id) => workflows.some((f) => f.id === id)) : w.onlyWorkflowIds,
   }));
   const logs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(hooks.map(async (w) => [w.id, await webhookLog(actor, w.id)] as const)));
-  const [allowed, personal] = await Promise.all([personalWebhooksAllowed(actor.workspaceId), listPersonalWebhooksForAdmin(actor)]);
+  const [allowed, personal, sentToday] = await Promise.all([personalWebhooksAllowed(actor.workspaceId), listPersonalWebhooksForAdmin(actor), webhookSendsToday(actor)]);
   // Statuses and times only: what a Personal Webhook sent is its person's.
   const personalLogs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(personal.map(async (w) => [w.id, await personalWebhookLogForAdmin(actor, w.id)] as const)));
   return (
     <SubPage tab="going-out">
-      <Webhooks options={options} webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), numberStyle: await getNumberStyle(), perDay: rules.sendsPerDay, trial: rules.trial }} />
+      <Webhooks options={options} webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), numberStyle: await getNumberStyle(), perDay: rules.sendsPerDay, sentToday, trial: rules.trial }} />
       {add(hooks.length < rules.maxWebhooks ? null : `This Workspace has ${rules.maxWebhooks} Webhooks, the most it may.`)}
       {yours}
       <ReadyWorkflows workflows={webhookWorkflows(true)} />

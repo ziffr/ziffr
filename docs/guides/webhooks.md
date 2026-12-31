@@ -310,7 +310,7 @@ None is chosen by default. A picked Metric the person has lost sight of is skipp
 |---|---|
 | Webhooks per Workspace | 5 |
 | Message size | 16 KB |
-| Sends per Workspace per day | 10,000; past that they wait for tomorrow and the page says so |
+| Sends per Workspace per day | 10,000; past that they wait for tomorrow (UTC). The page shows how many of the day are used, and the Owners are told once that day |
 | Log | 14 days |
 | Answer within | 10 seconds |
 | Requests back | 60 a minute per Webhook, 16 KB each |

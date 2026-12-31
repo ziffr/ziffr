@@ -293,6 +293,19 @@ async function tellOwnersSwitchedOff(ws: string, name: string, address: string, 
   }
 }
 
+/** Tells the Owners, once that day, that sends wait because the day's limit is used up. The notice names no Webhook,
+ * address or content, and failing to tell never changes what happens to the send. */
+async function tellOwnersHeld(ws: string, perDay: number): Promise<void> {
+  try {
+    const { data: first } = await db().rpc("claim_webhook_held_notice", { p_workspace: ws, p_cap: perDay }).throwOnError();
+    if (first !== true) return;
+    const { data } = await db().from("memberships").select("user_id").eq("workspace_id", ws).eq("role", "owner");
+    for (const o of data ?? []) await deliverNotice(ws, { recipientId: String(o.user_id), senderId: null, subject: "Webhook messages are waiting until tomorrow", text: `This Workspace has used today's limit of ${perDay} Webhook messages. What is still to be sent waits and goes after midnight UTC.`, link: "/connectors/going-out/webhooks" });
+  } catch (e) {
+    console.error("Webhooks: could not tell the Owners:", (e as Error).message);
+  }
+}
+
 /** One send: the Webhook's current state, the message, the signed request, and the answer judged. */
 async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   const ws = send.workspace_id;
@@ -333,7 +346,10 @@ async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   const { data: slot } = ownerId
     ? await db().rpc("take_personal_webhook_send_slot", { p_workspace: ws, p_person: ownerId, p_person_cap: PERSONAL_WEBHOOK_SENDS_PER_PERSON_PER_DAY, p_workspace_cap: rules.sendsPerDay })
     : await db().rpc("take_webhook_send_slot", { p_workspace: ws, p_cap: rules.sendsPerDay });
-  if (slot !== true) return { state: "deferred" };
+  if (slot !== true) {
+    await tellOwnersHeld(ws, rules.sendsPerDay);
+    return { state: "deferred" };
+  }
   try {
     const res = await outboundRequest(new URL(url), {
       method: "POST", body, maxBytes: 64 * 1024, privateHosts, signal,

@@ -262,6 +262,18 @@ export async function createWebhook(actor: Actor, input: { name: string; url: st
   return { id, secret };
 }
 
+/** How many of the day's (UTC) Webhook sends the Workspace has used, for the Webhooks page: a count only (Owners and
+ * Admins). In a trial it includes what deleted Workspaces of the trial sent, as the limit does. */
+export async function webhookSendsToday(actor: Actor): Promise<number> {
+  assertManagesWebhooks(actor);
+  const day = new Date().toISOString().slice(0, 10);
+  const [{ data }, { data: spent }] = await Promise.all([
+    db().from("webhook_send_days").select("n").eq("workspace_id", actor.workspaceId).eq("day", day).maybeSingle().throwOnError(),
+    db().rpc("trial_spent_since", { p_workspace: actor.workspaceId, p_kind: "webhook", p_since: `${day}T00:00:00Z` }).throwOnError(),
+  ]);
+  return Number(data?.n ?? 0) + Number(spent ?? 0);
+}
+
 /** The Workspace's Webhooks, newest first, the address masked and no secret (Owners and Admins). */
 export async function listWebhooks(actor: Actor): Promise<WebhookInfo[]> {
   assertManagesWebhooks(actor);
