@@ -89,7 +89,8 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
   const rows = metrics.map((m): StatusRow => {
     const points = (data.series[m.slug] ?? []).filter((p) => !p.forecast);
     const latest = points.at(-1)?.period;
-    const its = states.filter((s) => s.metric_id === m.id);
+    // A Guest gets no words from a period nobody has vouched for (waiting for Approval or sent back).
+    const its = states.filter((s) => s.metric_id === m.id && !(actor.role === "guest" && (s.state === "approval" || s.rejected || s.unapproved)));
     const ended = workingPeriod(dates.today, m.period, dates.yearStart);
     const next = shiftPeriod(ended, m.period, 1);
     const askedFor = !m.formula && !m.total && m.kind !== "rating";

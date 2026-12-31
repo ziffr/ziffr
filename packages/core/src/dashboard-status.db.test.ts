@@ -58,6 +58,11 @@ describe("the status list of a Dashboard", () => {
     }
   });
 
+  it("tells a Guest nothing of a period that waits for Approval", async () => {
+    const guests = await dashboardStatus(w.actor(guest, "guest"), dash, NOW);
+    expect(guests.map((r) => r.words).join(" ")).not.toMatch(/Approval|sent back/);
+  });
+
   it("says late as the Section does, not due yet before the Due Date, and so far for a running total", async () => {
     const actor = w.actor(owner, "owner");
     const { data: flow } = await db().from("workflows").insert({ owner_id: owner, name: "Close", config: { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] }, workspace_id: w.id }).select("id").single();
