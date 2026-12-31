@@ -105,8 +105,8 @@ export function WidgetBody(props: Props) {
   if (!marked.some((id) => data.provisional?.[id])) return <Body {...props} />;
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
-      <div className="min-h-0 flex-1"><Body {...props} /></div>
-      <ProvisionalNote data={data} metricIds={marked} className="max-h-[45%] shrink-0 overflow-y-auto px-3 pb-1" />
+      <div className="min-h-0 flex-1 overflow-auto"><Body {...props} /></div>
+      <ProvisionalNote data={data} metricIds={marked} named={marked.length > 1 || !!widget.title} className="max-h-[45%] shrink-0 overflow-y-auto px-3 pb-1" />
     </div>
   );
 }
