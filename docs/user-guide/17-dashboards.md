@@ -234,7 +234,7 @@ Choose a Metric to open its quick look, and **Back to the status list** to retur
 
 A number for a week or month usually arrives after it has ended. When you need to know where it stands now, choose **Get today's numbers** in the Status panel, or **Get today's number** in a Metric's quick look. The dashboard's owner and Editors can ask for a dashboard; for a single Metric, its owner and the Workspace's Owners and Admins. Guests, Contacts and View Links cannot.
 
-Nothing is sent until you have seen who is asked. The preview lists the Metrics that **will be asked**, those **already in** (you choose how many days a value counts as fresh), those **worked out from others** and those that **cannot be asked**, with the reason. Untick what you do not need, add a short note and choose **Ask for**. Each person gets one message with all their Metrics. No reminders follow, the request ends at the end of the next working day, and a Metric is asked this way at most once a day.
+Nothing is sent until you have seen who is asked. The preview lists the Metrics that **will be asked**, those whose **Feed will be run**, those **already in** (you choose how many days a value counts as fresh), those **worked out from others** and those that **cannot be asked**, with the reason. Untick what you do not need, add a short note and choose **Ask for**. Each person gets one message with all their Metrics. No reminders follow, the request ends at the end of the next working day, and a Metric is asked this way at most once a day.
 
 If the period already has a value, the preview says so: a reply is then handled the ordinary way, like any new value.
 

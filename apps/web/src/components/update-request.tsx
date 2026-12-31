@@ -70,14 +70,16 @@ export function UpdateRequest({ of, label }: { of: Of; label: string }) {
     }
   };
   const look = (n: number) => { setDays(n); void run(() => previewUpdate(of, n), (p) => setPlan(p)); };
-  const asking = plan?.ask.filter((r) => !skip.includes(r.metricId)).length ?? 0;
+  // A Metric that only a Feed sends is sent for like the others, so it counts too.
+  const asking = plan ? [...plan.ask, ...plan.feed].filter((r) => !skip.includes(r.metricId)).length : 0;
+  const onSkip = (id: number, off: boolean) => setSkip((s) => (off ? [...s, id] : s.filter((x) => x !== id)));
 
   return (
     <section aria-label={label} className="mb-3 flex flex-col gap-2 border-b border-border pb-3">
       {state.open.map((p) => (
         <div key={p.id} className="text-sm">
           <p className="font-medium">{p.in} of {p.total} in</p>
-          <ul className="text-muted-foreground">{p.waiting.map((w) => <li key={w.name}>{w.name}: no answer yet{w.asked ? ` from ${w.asked}` : ""}</li>)}</ul>
+          <ul className="space-y-1 text-muted-foreground [overflow-wrap:anywhere]">{p.waiting.map((w) => <li key={w.name}>{w.name}: no answer yet{w.asked ? ` from ${w.asked}` : ""}</li>)}</ul>
           {p.mine && <Button type="button" variant="ghost" className="min-h-11 px-0" disabled={busy} onClick={() => void run(() => cancelUpdate(p.id), () => setTries((n) => n + 1))}>Cancel the request</Button>}
         </div>
       ))}
@@ -89,7 +91,8 @@ export function UpdateRequest({ of, label }: { of: Of; label: string }) {
               {[1, 2, 3, 7].map((n) => <NativeSelectOption key={n} value={n}>{n === 1 ? "today" : `${n} days`}</NativeSelectOption>)}
             </NativeSelect>
           </label>
-          <Group title="Will be asked" rows={plan.ask} skip={skip} onSkip={(id, off) => setSkip((s) => (off ? [...s, id] : s.filter((x) => x !== id)))} />
+          <Group title="Will be asked" rows={plan.ask} skip={skip} onSkip={onSkip} />
+          <Group title="Its Feed will be run" rows={plan.feed} skip={skip} onSkip={onSkip} />
           <Group title="Already in" rows={plan.fresh} />
           <Group title="Worked out from others" rows={plan.derived} />
           <Group title="Cannot be asked" rows={plan.cannot} />

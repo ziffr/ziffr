@@ -64,12 +64,12 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
       )}
       <Field>
         <FieldLabel htmlFor={`run-${feedId}`}>Where Ziffr calls the automation</FieldLabel>
-        <Input id={`run-${feedId}`} className="h-11 text-base" type="url" inputMode="url" placeholder="Paste the address of the “Ziffr asks” step" value={address} onChange={(e) => setAddress(e.target.value)} />
+        <Input id={`run-${feedId}`} className="h-11 text-base" type="url" inputMode="url" placeholder="Address of the “Ziffr asks” step" value={address} onChange={(e) => setAddress(e.target.value)} />
       </Field>
       <p className="text-muted-foreground">Download the automation file after making this Feed, so that it knows Ziffr&apos;s signature. Testing an address runs the automation once.</p>
       <div className="flex flex-wrap gap-2">
         {address !== info.url && <Button type="button" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await saveFeedRunAddress(feedId, address)))}>{address.trim() ? "Save and test" : "Remove the address"}</Button>}
-        {info.url && address === info.url && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await runFeed(feedId)))}>Run now</Button>}
+        {(info.url || info.listened) && address === info.url && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await runFeed(feedId)))}>Run now</Button>}
         {info.state === "asked" && <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => run(load)}>Check again</Button>}
       </div>
       <p role="status" className={info.state === "failed" || info.state === "nothing" ? "text-destructive" : "text-muted-foreground"}>{SAID[info.state](info)}</p>
