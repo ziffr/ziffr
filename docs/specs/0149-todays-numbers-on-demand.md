@@ -58,7 +58,7 @@ Ziffr never reads the source itself. `value.update_requested` (Metric, period, a
 Today every Feed template has a webhook trigger, but it is off (except Attio's), it waits for the source system, and it expects a login header that a Ziffr Webhook does not send. So:
 
 - **Every Feed template** (all files in `docs/automations/` that send values, also those of Starter Kits, and the Make and Zapier notes) gains its own trigger **Ziffr asks**, beside "Something changed". It checks Ziffr's signature and timestamp, refuses anything else, ignores a repeated delivery and then runs the normal read. It is switched on in the download.
-- **The address** is kept per Feed: filled in by itself for bundled Automations and the Stack Helper, pasted once otherwise, checked with a test call. The download carries the secret the trigger checks.
+- **The address** is kept per Feed: filled in by Ziffr itself for bundled Automations, pasted once otherwise, checked with a test call. The Stack Helper, with the Feed's own key, only **suggests** it (decided, owner, 2026-12-31): the suggestion is stored sealed, shown on the Feed with the full address (elsewhere only as "address waiting"), and never called or tested until a signed-in Owner or Admin accepts it. It can be dismissed, is in the Audit Log, and never replaces an accepted address without that acceptance. Keys, assistants and the demo cannot accept. The download carries the secret the trigger checks.
 - **Owners and Admins** press Run now; a dashboard's owner and Editors reach it through an Update Request. At most once every 10 minutes per Feed.
 - **The result** is shown: asked, values arrived, or nothing arrived after a few minutes, with what to check.
 - A test fails when a Feed template is added without the trigger.

@@ -50,8 +50,11 @@ export function tooRarely(schedule: FeedSchedule, metric: { name: string; period
 /** Said instead of a warning for a Feed whose downloaded template does not follow the Feed's schedule. */
 export const UNCHECKED_TIMING = "This Feed's template runs on its own timing, set in the automation, so how often it runs is not checked.";
 
+/** Said where a Feed Key suggested a run address nobody has accepted yet. */
+export const ADDRESS_WAITING = "An address for Run now is waiting on the Feed.";
+
 /** How a Feed's timing fits its Metrics: a sentence per Metric it is too slow for, or `unchecked` when Ziffr cannot tell. */
-export type FeedTiming = { warnings: { metricId: number; words: string }[]; unchecked: boolean };
+export type FeedTiming = { warnings: { metricId: number; words: string }[]; unchecked: boolean; addressWaiting: boolean };
 
 /** The warnings of one schedule for these Metrics of the Workspace. SECURITY: the sentences name the Metrics, so pass only ids this person may see. */
 export async function scheduleWarnings(ws: string, schedule: FeedSchedule, metricIds: number[], today: string): Promise<FeedTiming["warnings"]> {
@@ -74,9 +77,10 @@ export async function scheduleWarnings(ws: string, schedule: FeedSchedule, metri
 /** The timing of each Feed, by Feed id. `only` limits the Metrics looked at to those the person may be told about. */
 export async function feedTimings(actor: Actor, feedIds: string[], only?: Set<number>): Promise<Record<string, FeedTiming>> {
   const ws = actor.workspaceId;
-  const out: Record<string, FeedTiming> = Object.fromEntries(feedIds.map((id) => [id, { warnings: [], unchecked: false }]));
+  const out: Record<string, FeedTiming> = Object.fromEntries(feedIds.map((id) => [id, { warnings: [], unchecked: false, addressWaiting: false }]));
   if (!feedIds.length) return out;
-  const [{ data: feeds }, { data: tokens }, { data: expected }, { timeZone }, today] = await Promise.all([
+  const [{ data: waiting }, { data: feeds }, { data: tokens }, { data: expected }, { timeZone }, today] = await Promise.all([
+    db().from("feed_runs").select("feed_id").eq("workspace_id", ws).in("feed_id", feedIds).not("suggested_url", "is", null),
     db().from("feeds").select("person_id, schedule, schedule_time_zone, keyless").eq("workspace_id", ws).in("person_id", feedIds).is("deleted_at", null),
     db().from("tokens").select("submitter_id, metric_id").eq("workspace_id", ws).in("submitter_id", feedIds).is("stands_in_for", null),
     db().from("feed_expected_metrics").select("feed_id, template_id").eq("workspace_id", ws).in("feed_id", feedIds),
@@ -87,6 +91,7 @@ export async function feedTimings(actor: Actor, feedIds: string[], only?: Set<nu
     // A Feed Ziffr fills itself has no timing of its own to set.
     if (feed.keyless) continue;
     const id = String(feed.person_id);
+    out[id].addressWaiting = (waiting ?? []).some((r) => r.feed_id === id);
     const ids = (tokens ?? []).filter((t) => t.submitter_id === feed.person_id).map((t) => Number(t.metric_id)).filter((m) => !only || only.has(m));
     if (!ids.length) continue;
     const template = (expected ?? []).find((e) => e.feed_id === feed.person_id && e.template_id)?.template_id;

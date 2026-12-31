@@ -2349,6 +2349,33 @@ For a Feed Key only: 1 to 500 values, each through its Metric's Submission Rule,
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Suggest where Ziffr runs a Feed
+
+`POST /feed/run-address` · scope `feed:submit`
+
+For a Feed Key only: suggests the address Ziffr calls for Run now. Nothing is called until an Owner or Admin accepts it on the Feed in Ziffr. It never changes or returns an accepted address. The address passes the same checks as one pasted in Ziffr.
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `url` | string, at most 2000 characters | yes | The address of the automation's “Ziffr asks” step. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `suggested` | boolean | yes | The suggestion waits for an Owner or Admin in Ziffr. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys. Or the key is a person's Access Key, not a Feed Key.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## Ask what an Idempotency-Key recorded
 
 `GET /idempotency/{key}` · scope `none`

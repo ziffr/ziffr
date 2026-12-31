@@ -34,6 +34,7 @@ export function MetricFeedRuns({ slug }: { slug: string }) {
         <Button type="button" variant="outline" className="min-h-11 max-w-full whitespace-normal" disabled={busy} onClick={() => run(r.feedId)}>{runs.length > 1 ? `Run ${r.name} now` : "Run now"}</Button>
         {r.state === "asked" && <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => start(async () => { await load().catch(() => {}); })}>Check again</Button>}
       </div>
+      {r.waiting && <p className="text-muted-foreground">{runs.length > 1 ? `${r.name}: an address is waiting.` : "An address is waiting."} Accept or dismiss it on the Feed.</p>}
       <p role="status" className={r.state === "failed" || r.state === "nothing" ? "text-destructive [overflow-wrap:anywhere]" : "text-muted-foreground"}>{runSaid(r)}</p>
     </div>
   ));

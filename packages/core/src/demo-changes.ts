@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "feed-actions:metricFeedRuns",
   "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
   // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
@@ -275,7 +276,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "spreadsheet-link-actions:setSpreadsheetLinks",
     "design-actions:addViewDesign",
     "design-actions:removeViewDesign",
+    "feed-actions:acceptFeedRunSuggestion",
     "feed-actions:addFeedToMetric",
+    "feed-actions:feedRunState",
     "feed-actions:createFeed",
     "feed-actions:createFeedKey",
     "feed-actions:createFeedWithSetup",
@@ -283,9 +286,12 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-proposal-actions:declineFeed",
     "feed-proposal-actions:newFeedCode",
     "feed-actions:deleteFeed",
+    "feed-actions:dismissFeedSuggestion",
     "feed-actions:removeFeedFromMetric",
+    "feed-actions:runFeed",
     "feed-actions:renameFeed",
     "feed-actions:revokeFeedKey",
+    "feed-actions:saveFeedRunAddress",
     "feed-actions:setFeedFigure",
     "feed-actions:setFeedSchedule",
     "feed-actions:setFeedWinsOverPeople",
@@ -704,6 +710,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "workflow-actions:duplicateWorkflow",
     "workflow-actions:saveWorkflow",
     "workflow-actions:setMetricWorkflow",
+    "workflow-actions:setWorkflowStartWebhooks",
   ],
 };
 

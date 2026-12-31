@@ -1,6 +1,6 @@
 "use server";
 // Feeds (spec 0012, GLOSSARY: Feed, Feed Key): thin calls into the core (@ziffr/core/feeds), which checks who may.
-import { feedRuns, feedRunsOfMetric, runFeedNow, setFeedRunAddress } from "@ziffr/core/feed-run";
+import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedRunsOfMetric, runFeedNow, setFeedRunAddress } from "@ziffr/core/feed-run";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -127,4 +127,14 @@ export async function saveFeedRunAddress(feedId: string, address: string) {
 /** The Feeds a Metric's Quick Look can run; empty for anyone but an Owner or Admin. */
 export async function metricFeedRuns(slug: string) {
   return attempt(async () => feedRunsOfMetric(await currentActor(), String(slug ?? "")));
+}
+
+/** Accepts the address a Feed Key suggested, the one the person was shown (Owners and Admins). */
+export async function acceptFeedRunSuggestion(feedId: string, seen: string) {
+  return attempt(async () => acceptFeedRunAddress(await currentActor(), String(feedId), String(seen)));
+}
+
+/** Drops the suggested address (Owners and Admins). */
+export async function dismissFeedSuggestion(feedId: string) {
+  return attempt(async () => dismissFeedRunSuggestion(await currentActor(), String(feedId)));
 }

@@ -1,16 +1,22 @@
 // Run now on a Feed (GLOSSARY: Feed, Run now; spec 0149) against the database: who may, the sealed address and secret,
 // the rest between two runs, what is announced, and that early values stay Provisional.
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createHmac } from "node:crypto";
 import { db } from "./db";
-import { feedRuns, feedSigningSecret, runFeedNow, setFeedRunAddress } from "./feed-run";
+import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedSigningSecret, runFeedNow, setFeedRunAddress, suggestFeedRunAddress } from "./feed-run";
 import { openFeedRequest } from "./feed-run-request";
 import { createFeed } from "./feeds";
+import { outboundRequest } from "./outbound-request";
 import { updateAskAnswered } from "./provisional";
 import { openRows } from "./sealed-columns";
 import { workspace } from "./test/db-fixtures";
 import { createWebhook } from "./webhooks";
 import { isSealed } from "./workspace-keys";
 import { cancelUpdateRequest, sendUpdateRequest, updateProgress } from "./update-requests";
+
+// No test calls out: what would be sent is read from the mock.
+vi.mock("./outbound-request", async (original) => ({ ...(await original<typeof import("./outbound-request")>()), outboundRequest: vi.fn() }));
+const sentTo = (url: string) => vi.mocked(outboundRequest).mock.calls.filter(([u]) => u.href === url);
 
 describe("Run now on a Feed", () => {
   let w: Awaited<ReturnType<typeof workspace>>;
@@ -77,5 +83,48 @@ describe("Run now on a Feed", () => {
     const again = await openFeedRequest(admin(), [{ id: m.id, period: "month" }]);
     expect(again).not.toBeNull();
     expect((await itemsOf(m.id))[0].request_id).toBe(again);
+  });
+
+  const asFeed = (feedId: string) => ({ feedId, workspaceId: admin().workspaceId, feed: true as const, key: { id: "k", scopes: [] } }) as never;
+
+  it("never calls a suggested address until an Owner or Admin accepts it", async () => {
+    const feed = await feedOf("Suggested", [first.id]);
+    await feedSigningSecret(admin(), feed);
+    const url = "https://example.com/suggested";
+    await expect(suggestFeedRunAddress(asFeed(feed), "http://127.0.0.1/x")).rejects.toThrow();
+    expect(await suggestFeedRunAddress(asFeed(feed), url)).toEqual({ suggested: true });
+    expect((await feedRuns(admin(), [feed]))[feed]).toMatchObject({ url: "", suggested: url });
+    const { data } = await db().from("feed_runs").select("suggested_url").eq("feed_id", feed);
+    expect(isSealed(String((data as { suggested_url: string }[])[0].suggested_url))).toBe(true);
+    await runFeedNow(admin(), feed);
+    expect(sentTo(url)).toEqual([]);
+    await expect(acceptFeedRunAddress(w.actor(member, "member"), feed, url)).rejects.toThrow();
+    await expect(acceptFeedRunAddress({ ...admin(), key: { id: "k", scopes: ["metrics:read"] } } as never, feed, url)).rejects.toThrow();
+    await expect(acceptFeedRunAddress(admin(), feed, "https://example.com/other")).rejects.toThrow("changed");
+    await acceptFeedRunAddress(admin(), feed, url);
+    expect((await feedRuns(admin(), [feed]))[feed]).toMatchObject({ url, suggested: "" });
+    expect(sentTo(url)).toEqual([]);
+  });
+
+  it("never replaces an accepted address by itself, and drops a dismissed suggestion", async () => {
+    const feed = await feedOf("Kept", [first.id]);
+    await setFeedRunAddress(admin(), feed, "https://example.com/mine");
+    await suggestFeedRunAddress(asFeed(feed), "https://example.com/theirs");
+    expect((await feedRuns(admin(), [feed]))[feed]).toMatchObject({ url: "https://example.com/mine", suggested: "https://example.com/theirs" });
+    await dismissFeedRunSuggestion(admin(), feed);
+    expect((await feedRuns(admin(), [feed]))[feed]).toMatchObject({ url: "https://example.com/mine", suggested: "" });
+  });
+
+  it.each([[200, "asked"], [500, "failed"]])("signs the call, and a %i answer leaves the run %s", async (status, state) => {
+    const feed = await feedOf(`Called ${status}`, [first.id]);
+    const secret = await feedSigningSecret(admin(), feed);
+    const url = `https://example.com/ask-${status}`;
+    await setFeedRunAddress(admin(), feed, url);
+    vi.mocked(outboundRequest).mockResolvedValue({ status } as never);
+    await runFeedNow(admin(), feed);
+    const [[, sent]] = sentTo(url);
+    const headers = sent.headers as Record<string, string>;
+    expect(headers["x-ziffr-signature"]).toContain(createHmac("sha256", secret).update(`${headers["x-ziffr-timestamp"]}.${sent.body}`).digest("hex"));
+    expect((await feedRuns(admin(), [feed]))[feed].state).toBe(state);
   });
 });

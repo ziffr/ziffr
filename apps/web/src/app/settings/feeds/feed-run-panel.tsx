@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { unwrap } from "@/lib/action-error";
-import { feedRunState, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
+import { acceptFeedRunSuggestion, dismissFeedSuggestion, feedRunState, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
 import type { FeedRunInfo } from "@ziffr/core/feed-run";
 import { callTime } from "@/components/recent-calls";
 
@@ -49,6 +49,17 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
   return (
     <div className="space-y-2 border-t border-border pt-3">
       <p className="font-medium">Run now</p>
+      {info.suggested && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <p>This Feed suggests where Ziffr should call its automation. Nothing is called until you accept it.</p>
+          <p className="font-mono [overflow-wrap:anywhere]">{info.suggested}</p>
+          {info.url && <p className="text-muted-foreground">Accepting replaces the address below.</p>}
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await acceptFeedRunSuggestion(feedId, info.suggested)))}>Accept address</Button>
+            <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await dismissFeedSuggestion(feedId)))}>Dismiss</Button>
+          </div>
+        </div>
+      )}
       <Field>
         <FieldLabel htmlFor={`run-${feedId}`}>Where Ziffr calls the automation</FieldLabel>
         <Input id={`run-${feedId}`} className="h-11 text-base" type="url" inputMode="url" placeholder="Paste the address of the “Ziffr asks” step" value={address} onChange={(e) => setAddress(e.target.value)} />

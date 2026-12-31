@@ -15,7 +15,7 @@ import { assertManagesFeeds, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
 import { normalizeMetric } from "./metric-row";
 import { hash } from "./internal/key-store";
-import { feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
+import { ADDRESS_WAITING, feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
@@ -197,6 +197,7 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   // Only the Metrics this person may change are named.
   const timing = (await feedTimings(actor, [feed.person_id], new Set(metrics.map((m) => m.id))))[feed.person_id];
   for (const w of timing.warnings) notes.push({ level: "todo", text: w.words });
+  if (timing.addressWaiting) notes.push({ level: "todo", text: ADDRESS_WAITING });
   if (timing.unchecked) notes.push({ level: "ok", text: UNCHECKED_TIMING });
   // Where the template reads from (the sheet and its tab, ...): what the Feed does not hold yet is named, with what to do.
   const missing = templateId ? missingSheet(templateId, await templateSheetOf(actor, feed.person_id, templateId)) : [];

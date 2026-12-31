@@ -3,12 +3,13 @@
 // only Owners and Admins set or see the address; the call leaves only through `outboundRequest` (https, no private host);
 // a Feed is run at most once in 10 minutes, the mark taken in the database before the call.
 import { randomBytes } from "node:crypto";
-import { Forbidden, Refused, type Actor } from "./actor";
+import { Refused, type Actor, type FeedActor } from "./actor";
 import { audit } from "./audit-log";
 import { db } from "./db";
 import { linkTo } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { DEMO_WORKSPACE_ID } from "./team";
+import { recordAudit } from "./audit-log";
 import { visibleMetricIds } from "./access";
 import { getOrdinaryMetrics } from "./workspace-data";
 import { openFeedRequest } from "./feed-run-request";
@@ -32,12 +33,12 @@ const ARRIVAL_MS = 5 * 60_000;
 /** How the last Run now of a Feed stands. */
 export type FeedRunState = "never" | "failed" | "asked" | "arrived" | "nothing";
 /** What an Owner or Admin sees of a Feed's Run now. SECURITY: never the secret. */
-export type FeedRunInfo = { url: string; state: FeedRunState; asked_at: string | null; failure: string | null; listened: boolean };
+export type FeedRunInfo = { url: string; state: FeedRunState; asked_at: string | null; failure: string | null; listened: boolean; /** An address the Feed Key suggested, waiting for an Owner or Admin; empty if none. */ suggested: string };
 
-type Row = { feed_id: string; workspace_id: string; url: string | null; secret: string | null; ask_path: string | null; asked_at: string | null; failure: string | null };
+type Row = { feed_id: string; workspace_id: string; url: string | null; secret: string | null; ask_path: string | null; suggested_url: string | null; asked_at: string | null; failure: string | null };
 
 async function rowOf(ws: string, feedId: string): Promise<Row | null> {
-  const { data, error } = await db().from("feed_runs").select("feed_id, workspace_id, url, secret, ask_path, asked_at, failure").eq("workspace_id", ws).eq("feed_id", feedId);
+  const { data, error } = await db().from("feed_runs").select("feed_id, workspace_id, url, secret, ask_path, suggested_url, asked_at, failure").eq("workspace_id", ws).eq("feed_id", feedId);
   if (error) throw new Error("The Feed could not be read.", { cause: error });
   const [row] = await openRows("feed_runs", ws, (data ?? []) as Row[]);
   return row ?? null;
@@ -94,15 +95,63 @@ export async function setFeedRunAddress(actor: Actor, feedId: string, address: s
   assertManagesFeeds(actor);
   const ws = actor.workspaceId;
   const feed = await liveFeed(ws, feedId);
+  const url = await checkedAddress(ws, address);
+  await ensureRow(ws, feed.person_id);
+  const same = url && (await rowOf(ws, feed.person_id))?.suggested_url === url;
+  await write(ws, feed.person_id, { url: url || null, failure: null, ...(same ? { suggested_url: null } : {}) });
+  await audit(actor, { kind: "feed.run_address", object: { type: "feed", id: feed.person_id, name: feed.name } });
+}
+
+/**
+ * The Stack Helper's part (spec 0149): the Feed's own Feed Key suggests where its automation is called. SECURITY: a
+ * suggestion is never called; only a signed-in Owner or Admin makes it the address (acceptFeedRunAddress). The answer
+ * is the same whether an address is set or not, so a leaked key learns nothing.
+ */
+export async function suggestFeedRunAddress(feed: FeedActor, address: string): Promise<{ suggested: true }> {
+  const ws = feed.workspaceId;
+  const url = await checkedAddress(ws, address);
+  if (!url) throw new Refused("Send an address.");
+  const target = await liveFeed(ws, feed.feedId);
+  await ensureRow(ws, target.person_id);
+  const row = await rowOf(ws, target.person_id);
+  // Sending the same again changes nothing and fills no Audit Log.
+  if (row?.url === url || row?.suggested_url === url) return { suggested: true };
+  await write(ws, target.person_id, { suggested_url: url });
+  await recordAudit(ws, target.person_id, { kind: "feed.run_address_suggested", object: { type: "feed", id: target.person_id, name: target.name } });
+  return { suggested: true };
+}
+
+/** Makes the suggestion the Feed's address. `seen` is the address the person read: a newer suggestion is not accepted unseen. */
+export async function acceptFeedRunAddress(actor: Actor, feedId: string, seen: string): Promise<void> {
+  // Owners and Admins in person: refuses keys (and so assistants) and the demo.
+  assertManagesFeeds(actor);
+  const ws = actor.workspaceId;
+  const feed = await liveFeed(ws, feedId);
+  const suggested = (await rowOf(ws, feed.person_id))?.suggested_url;
+  if (!suggested || suggested !== String(seen)) throw new Refused("The suggestion has changed. Look at it again.");
+  const url = await checkedAddress(ws, suggested);
+  await write(ws, feed.person_id, { url, suggested_url: null, failure: null });
+  await audit(actor, { kind: "feed.run_address", object: { type: "feed", id: feed.person_id, name: feed.name }, details: { accepted: true } });
+}
+
+/** Drops the suggestion; the address stays as it was. */
+export async function dismissFeedRunSuggestion(actor: Actor, feedId: string): Promise<void> {
+  // Owners and Admins in person: refuses keys (and so assistants) and the demo.
+  assertManagesFeeds(actor);
+  const ws = actor.workspaceId;
+  const feed = await liveFeed(ws, feedId);
+  if (!(await rowOf(ws, feed.person_id))?.suggested_url) return;
+  await write(ws, feed.person_id, { suggested_url: null });
+  await audit(actor, { kind: "feed.run_address_dismissed", object: { type: "feed", id: feed.person_id, name: feed.name } });
+}
+
+/** An address trimmed and passed through the outbound checks; empty stays empty. */
+async function checkedAddress(ws: string, address: string): Promise<string> {
   const url = String(address ?? "").trim();
   if (url.length > 2000) throw new Refused("That address is too long.");
-  if (url) {
-    const problem = outboundUrlProblem(url, { privateHosts: (await webhookRules(ws)).privateHosts });
-    if (problem) throw new Refused(problem);
-  }
-  await ensureRow(ws, feed.person_id);
-  await write(ws, feed.person_id, { url: url || null, failure: null });
-  await audit(actor, { kind: "feed.run_address", object: { type: "feed", id: feed.person_id, name: feed.name } });
+  const problem = url ? outboundUrlProblem(url, { privateHosts: (await webhookRules(ws)).privateHosts }) : null;
+  if (problem) throw new Refused(problem);
+  return url;
 }
 
 /** Whether a Workspace Webhook listens for `value.update_requested`, so a run can be heard without an address. */
@@ -194,23 +243,23 @@ export async function feedRuns(actor: Actor, feedIds: string[]): Promise<Record<
   const ws = actor.workspaceId;
   if (!feedIds.length) return {};
   const [{ data, error }, { data: keys }, listened] = await Promise.all([
-    db().from("feed_runs").select("feed_id, url, asked_at, failure").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
+    db().from("feed_runs").select("feed_id, url, suggested_url, asked_at, failure").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
     db().from("access_keys").select("feed_id, last_used_at").eq("workspace_id", ws).in("feed_id", feedIds.slice(0, 500)),
     runIsListened(ws),
   ]);
   if (error) throw new Error("The Feeds could not be read.", { cause: error });
-  const rows = await openRows("feed_runs", ws, (data ?? []) as { feed_id: string; url: string | null; asked_at: string | null; failure: string | null }[]);
+  const rows = await openRows("feed_runs", ws, (data ?? []) as { feed_id: string; url: string | null; suggested_url: string | null; asked_at: string | null; failure: string | null }[]);
   return Object.fromEntries(feedIds.map((id) => {
     const row = rows.find((r) => r.feed_id === id);
     const asked = row?.asked_at ?? null;
     const arrived = !!asked && (keys ?? []).some((k) => k.feed_id === id && k.last_used_at && Date.parse(String(k.last_used_at)) >= Date.parse(asked));
     const state: FeedRunState = !asked ? "never" : row?.failure ? "failed" : arrived ? "arrived" : Date.now() - Date.parse(asked) > ARRIVAL_MS ? "nothing" : "asked";
-    return [id, { url: row?.url ?? "", state, asked_at: asked, failure: row?.failure ?? null, listened }];
+    return [id, { url: row?.url ?? "", state, asked_at: asked, failure: row?.failure ?? null, listened, suggested: row?.suggested_url ?? "" }];
   }));
 }
 
 /** A Feed of one Metric that can be run from its Quick Look. SECURITY: no address and no secret. */
-export type MetricFeedRun = { feedId: string; name: string; state: FeedRunState; asked_at: string | null; failure: string | null };
+export type MetricFeedRun = { feedId: string; name: string; state: FeedRunState; asked_at: string | null; failure: string | null; /** A suggested address waits on the Feed. */ waiting: boolean };
 
 /** The Feeds that send this Metric and can be run, for its Quick Look: empty for anyone but an Owner or Admin who sees it. */
 export async function feedRunsOfMetric(actor: Actor, slug: string): Promise<MetricFeedRun[]> {
@@ -226,6 +275,6 @@ export async function feedRunsOfMetric(actor: Actor, slug: string): Promise<Metr
   const runs = await feedRuns(actor, (feeds ?? []).map((f) => String(f.person_id)));
   return (feeds ?? []).flatMap((f) => {
     const r = runs[String(f.person_id)];
-    return r && (r.url || r.listened) ? [{ feedId: String(f.person_id), name: String(f.name), state: r.state, asked_at: r.asked_at, failure: r.failure }] : [];
+    return r && (r.url || r.listened || r.suggested) ? [{ feedId: String(f.person_id), name: String(f.name), state: r.state, asked_at: r.asked_at, failure: r.failure, waiting: !!r.suggested }] : [];
   });
 }

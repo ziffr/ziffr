@@ -83,6 +83,8 @@ export type FeedInfo = {
   too_rare: string[];
   /** Said when its template runs on its own timing, so how often it runs is not checked. */
   timing_note: string | null;
+  /** A suggested run address waits to be accepted or dismissed. */
+  address_waiting: boolean;
 };
 
 /** Refuses anyone but a signed-in Owner or Admin, and the demo (whose made-up people are anyone's). */
@@ -215,6 +217,7 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
       change_address: webhookAddress(webhookBase, f.change_path),
       too_rare: timings[f.person_id as string]?.warnings.map((w) => w.words) ?? [],
       timing_note: timings[f.person_id as string]?.unchecked ? UNCHECKED_TIMING : null,
+      address_waiting: timings[f.person_id as string]?.addressWaiting ?? false,
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };

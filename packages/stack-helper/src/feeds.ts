@@ -187,6 +187,19 @@ export function feedClaims(open: (url: string) => void = openInBrowser, ttlMs = 
   };
 }
 
+/** Suggests to Ziffr where the automation is called, for Run now; an Owner or Admin accepts it there. The answer is what to tell the person; it never fails the set-up. */
+async function runAddress(ctx: Context, name: string, ziffr: string, claim: Claim, path: string): Promise<string> {
+  const to = target(ctx.settings, name);
+  const address = `${(to.webhookUrl ?? to.n8nUrl ?? "").replace(/\/+$/, "")}/webhook/${path.replace(/^\/+/, "")}`;
+  const byHand = "For Run now, paste the address of the \"Ziffr asks\" step on the Feed in Ziffr (webhook_addresses shows it).";
+  try {
+    const answer = await send(`${ziffr}/api/v1/feed/run-address`, { method: "POST", headers: { "content-type": "application/json", authorization: claim.credential.value }, body: JSON.stringify({ url: address }) });
+    return answer.status === 200 ? "For Run now: once the automation is on, an Owner or Admin accepts the suggested address on the Feed in Ziffr." : byHand;
+  } catch {
+    return byHand;
+  }
+}
+
 /** The credential and the automation of a claimed Feed; a failure takes the credential away again. */
 async function install(ctx: Context, api: N8n, name: string, ziffr: string, claim: Claim): Promise<Answer> {
   if (claim.template.workflow.includes(claim.key.secret)) throw new Error("The template holds the key, which it must not.");
@@ -240,6 +253,8 @@ async function install(ctx: Context, api: N8n, name: string, ziffr: string, clai
     } catch {
       left.push("The link file could not be written.");
     }
+    const asks = written.nodes.find((n) => n.name === "Ziffr asks" && n.type === "n8n-nodes-base.webhook" && typeof n.parameters?.path === "string" && !n.parameters.path.includes("REPLACE-WITH"));
+    if (asks) left.push(await runAddress(ctx, name, ziffr, claim, String(asks.parameters?.path)));
     return { ...done, done: true, imported: true, message: `The Feed "${feed.name}" of the Workspace "${workspace.name}" is set up: the key is in the credential "${credential.name}"${limited ? `, which n8n sends only to ${host}` : ""}, and "${written.name}" was imported, switched off.`, id: written.id, on: written.active, leftToDo: left, ...(claim.template.startSheet ? { startSheet: claim.template.startSheet } : {}) };
   } catch (e) {
     await api.deleteCredential(credential.id).catch(() => undefined);

@@ -2,7 +2,7 @@
 // its numbers stand right now. Visibility first: Metrics are filtered before anything else is read about them, so a
 // hidden one is neither named nor counted. It reads in a fixed number of queries, however many Metrics there are.
 // It gives no value, only states, dates and counts.
-import { feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
+import { ADDRESS_WAITING, feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { allSeriesFor, readableActions, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { db } from "./db";
@@ -146,6 +146,7 @@ async function timingOf(actor: Actor, ids: number[]): Promise<Map<number, { feed
   const of = (id: number) => out.get(id) ?? out.set(id, { feedWarnings: [], feedNotes: [] }).get(id)!;
   for (const [feedId, t] of Object.entries(timings)) {
     for (const w of t.warnings) of(w.metricId).feedWarnings.push(w.words);
+    if (t.addressWaiting) for (const x of tokens ?? []) if (String(x.submitter_id) === feedId) of(Number(x.metric_id)).feedNotes.push(ADDRESS_WAITING);
     if (t.unchecked) for (const x of tokens ?? []) if (String(x.submitter_id) === feedId) of(Number(x.metric_id)).feedNotes.push(UNCHECKED_TIMING);
   }
   return out;
