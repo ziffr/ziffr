@@ -6794,7 +6794,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 
 `POST /dashboards/{id}/snapshots` · scope `dashboards:write`
 
-Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (every value locked, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
+Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (all values in, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
 
 **Parameters**
 
