@@ -10,7 +10,7 @@ import { createFirstStepsWorkspace } from "./first-steps";
 import { NO_ANSWERS } from "./first-steps-screens";
 import { acceptInvitation, createInviteLink, inviteByEmail } from "./invitations";
 import { organisationToRename } from "./organisations";
-import { companyNameOpen, finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, startingName } from "./onboarding";
+import { companyNameOpen, finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, saveStartingName, startingName } from "./onboarding";
 import { workspace } from "./test/db-fixtures";
 import { workspaceProfile } from "./workspace-settings";
 import { setupGuide } from "./setup-guide";
@@ -43,6 +43,16 @@ async function joined(role: "member" | "guest", byLink = false) {
 }
 
 describe("the name First Steps starts with", () => {
+  it("can be given before there is a Workspace, within the profile's own limits", async () => {
+    const address = `sam${randomUUID().slice(0, 8)}@example.test`;
+    const id = await newcomer(address.split("@")[0], address);
+    await expect(saveStartingName({ personId: id }, "  ")).rejects.toBeInstanceOf(Refused);
+    await expect(saveStartingName({ personId: id }, "x".repeat(81))).rejects.toBeInstanceOf(Refused);
+    await expect(saveStartingName({ personId: id }, { name: "Sam" })).rejects.toBeInstanceOf(Refused);
+    expect(await saveStartingName({ personId: id }, " Sam Roy ")).toBe("Sam Roy");
+    expect(await startingName({ personId: id })).toBe("Sam Roy");
+  });
+
   it("is the profile's name, or blank where it is only the address", async () => {
     const at = () => `n${randomUUID().slice(0, 8)}@example.test`;
     expect(await startingName({ personId: await newcomer("Anna Berg", at()) })).toBe("Anna Berg");

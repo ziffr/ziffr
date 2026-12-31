@@ -47,7 +47,7 @@ export function AboutScreen({ context, answers, update, about, updateAbout, go, 
     <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <ScreenHeading title={hello ? `Nice to meet you, ${hello}.` : "Tell us about you."}>Ziffr uses this to suggest numbers that fit you. You can change it later.</ScreenHeading>
       <AboutFields
-        name={about.name} onName={(name) => updateAbout({ name })}
+        name={about.name} onName={about.named ? undefined : (name) => updateAbout({ name })}
         area={{ value: about.area, onChange: (area) => updateAbout({ area }) }}
         company={askCompany ? { value: about.company, onChange: (company) => updateAbout({ company }) } : undefined}
         industry={{ value: about.industry, onChange: (industry) => updateAbout({ industry }) }}

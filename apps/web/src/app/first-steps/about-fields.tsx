@@ -30,14 +30,15 @@ function Pick({ id, label, value, options, labels, onChange }: { id: string; lab
 /** The name field, and the others where the screen may ask them: a question left out is one the core would refuse. */
 export function AboutFields({ name, onName, area, company, industry }: {
   name: string;
-  onName: (v: string) => void;
+  /** Left out where the name screen has asked it already. */
+  onName?: (v: string) => void;
   area?: { value: string; onChange: (v: string) => void };
   company?: { value: string; onChange: (v: string) => void };
   industry?: { value: string; onChange: (v: string) => void };
 }) {
   return (
     <div className="space-y-4">
-      <Text id="fs-person" label="Your name" value={name} maxLength={80} autoComplete="name" onChange={onName} />
+      {onName && <Text id="fs-person" label="Your name" value={name} maxLength={80} autoComplete="name" onChange={onName} />}
       {area && <Pick id="fs-about-area" label="What do you do?" value={area.value} options={BUSINESS_FUNCTIONS} labels={BUSINESS_FUNCTION_LABELS} onChange={area.onChange} />}
       {company && <Text id="fs-company" label="Company" value={company.value} maxLength={80} autoComplete="organization" onChange={company.onChange} />}
       {industry && <Pick id="fs-about-industry" label="Industry" value={industry.value} options={INDUSTRIES} labels={INDUSTRY_LABEL} onChange={industry.onChange} />}

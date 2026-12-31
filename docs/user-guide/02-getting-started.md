@@ -50,9 +50,11 @@ On hosted Ziffr, a partner may give you a sign-up link with their code in it. Th
 
 First Steps is the guided start of a new Workspace, in four chapters, about two minutes, also on a phone. A bar above each screen shows where you are. A finished **About you** or **Your Workspace** can be opened again from the bar.
 
+If you signed up without a name (with an email address only), one screen asks first what to call you. It is saved to your profile, and **About you** does not ask again. If your sign-in brought a name, **About you** shows it so you can correct it. People who are invited see the same screen.
+
 | Chapter | What you do |
 | --- | --- |
-| 1 **About you** | Your name and, if you like, what you do, your company and its industry |
+| 1 **About you** | Your name (unless just asked) and, if you like, what you do, your company and its industry |
 | 2 **Your Workspace** | Name it and create it |
 | 3 **Your first Metric** | Create it, choose where its numbers come from, and send the first one if that is you |
 | 4 **Your first Dashboard** | Choose how to see your number and get your Dashboard |

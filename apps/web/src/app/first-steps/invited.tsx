@@ -12,6 +12,7 @@ import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { AboutFields } from "./about-fields";
+import { NameScreen } from "./name-screen";
 import { sendFirstNumber } from "./dashboard-actions";
 import { finishInvited, saveInvited } from "./actions";
 import { ScreenHeading } from "./parts";
@@ -26,6 +27,8 @@ function leaveFor(workspaceId: string, url: string) {
 /** The two screens of an invited person. */
 export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { workspaceId: string; invited: InvitedStart; wizard?: React.ReactNode; dashboard?: React.ReactNode }) {
   const [name, setName] = useState(invited.name);
+  // Asked alone first, so the greeting can use it.
+  const [asksName] = useState(!invited.name);
   const [area, setArea] = useState<string>(invited.area?.value ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +87,8 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
 
   const later = <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => leaveFor(workspaceId, "/")}>{invited.mayCreate ? "Finish later" : "Go to Ziffr"}</Button>;
 
+  if (!ready && asksName && !name) return <Column><NameScreen onNamed={setName} />{later}</Column>;
+
   return (
     <Column>
       <Progress current={atDashboard ? chapters.length - 1 : ready ? 1 : 0} chapters={chapters} />
@@ -124,7 +129,7 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
         ) : (
           <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <ScreenHeading key="hello" title={`${hello ? `Hi ${hello}` : "Hi"}, you've been invited to ${invited.workspaceName}.`}>Tell us a little about you, so others know who you are{invited.area ? " and Ziffr suggests what fits" : ""}.</ScreenHeading>
-            <AboutFields name={name} onName={setName} area={invited.area ? { value: area, onChange: setArea } : undefined} />
+            <AboutFields name={name} onName={asksName ? undefined : setName} area={invited.area ? { value: area, onChange: setArea } : undefined} />
             <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
             <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !name.trim()}>{busy ? "Saving…" : "Next"}</Button>
             <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => leaveFor(workspaceId, "/")}>Later</Button>

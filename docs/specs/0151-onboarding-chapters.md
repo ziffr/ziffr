@@ -8,7 +8,9 @@ First Steps (specs 0067 and 0093) starts with a form to name a Workspace, so a n
 
 ## What
 
-One guided start in a warm, personal voice that greets people by first name, with a visible plan. It opens with a plan screen ("Welcome, <first name>.", the four chapters, **Let's start** or **Later**) and then runs four chapters under a progress bar:
+One guided start in a warm, personal voice that greets people by first name, with a visible plan. It opens with a plan screen ("Welcome, <first name>.", the four chapters, **Let's start** or **Later**) and then runs four chapters under a progress bar.
+
+**Name first.** Where sign-in gave no real name (`usableName` returns ""; an email sign-up, usually), one short screen comes before the plan: "Hi, I'm glad you're here. What should I call you?" The name is saved to the profile at once (`saveStartingName`, which needs no Workspace), the plan greets by first name, and About you does not ask it again. With a name from Google or Microsoft the screen is skipped and About you shows the name, prefilled, to correct it. A name is taken for the mailbox only when written exactly like it, so "Sara" for sara@ is a name. The chapters:
 
 1. **About you.** Name (prefilled from the account), what you do (Business Function), company (the Organisation's name), industry (Workspace Profile). Company and industry may be skipped, and the screen says why they are asked.
 2. **Your Workspace.** What a Workspace keeps together, in plain words; name it, create it.
@@ -19,7 +21,7 @@ The rules of specs 0067 and 0093 stay: Finish later and resume, one more Workspa
 
 ### Invited people
 
-Someone who joins a Workspace, by Invitation, company domain or any other way, gets a shorter start: "Hi <name>, you've been invited to <Workspace>", their name and what they do (not for a Guest), then only what they may do there: type the numbers they are asked for, or create a Metric with the wizard; then their first Dashboard; else look at the Dashboards. **Later** ends it.
+Someone who joins a Workspace, by Invitation, company domain or any other way, gets a shorter start, after the same name screen where needed: "Hi <name>, you've been invited to <Workspace>", their name and what they do (not for a Guest), then only what they may do there: type the numbers they are asked for, or create a Metric with the wizard; then their first Dashboard; else look at the Dashboards. **Later** ends it.
 
 ## Decisions
 

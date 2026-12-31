@@ -7,12 +7,26 @@ import { visibleDashboards } from "./access";
 import { can, Forbidden, type Actor, Refused } from "./actor";
 import { myBusinessFunction, setMyBusinessFunction, type BusinessFunction } from "./business-function";
 import { db } from "./db";
+import { assertNotMadeUp } from "./made-up-person";
 import { saveFirstStepsPicks, ownersFirstSteps } from "./first-steps";
 import { usableName } from "./first-steps-screens";
 import { organisationToRename, renameOrganisation } from "./organisations";
-import { updateMyProfile } from "./profile";
+import { cleanName, updateMyProfile } from "./profile";
+import { settingsChanged } from "./workspace-row";
 import { guidePerson, setGuidePerson, skipSetupStep } from "./setup-guide";
 import { DEMO_WORKSPACE_ID } from "./team";
+
+/** Saves the name a person types when sign-in gave none (First Steps' name screen). Their own profile only, and it
+ * needs no Workspace, so it works before the first one is made. Returns the name as kept. */
+export async function saveStartingName(person: { personId: string }, input: unknown): Promise<string> {
+  await assertNotMadeUp(person, "change a profile");
+  const cleaned = cleanName(input);
+  if (!cleaned.ok) throw new Refused(cleaned.reason);
+  const { error } = await db().from("profiles").update({ name: cleaned.name }).eq("id", person.personId);
+  if (error) throw new Error("Your name could not be saved. Try again in a moment.");
+  settingsChanged();
+  return cleaned.name;
+}
 
 /** The name to put in the About you chapter before there is a Workspace: the person's own profile name, or "" where
  * sign-in only had their email address to go by. Reads the person's own row, nothing else. */

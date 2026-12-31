@@ -101,7 +101,8 @@ export function chapterOf(screen: FirstStepsScreen): number | null {
 export function usableName(name: string | null | undefined, email?: string | null): string {
   const clean = String(name ?? "").trim();
   if (!clean || clean.toLowerCase() === "new person") return "";
-  return email && clean.toLowerCase() === email.split("@")[0]!.trim().toLowerCase() ? "" : clean;
+  // Sign-in fills an unnamed person with the mailbox as written, so a name in other letters ("Sara" for sara@) is theirs.
+  return email && clean === email.split("@")[0]!.trim() ? "" : clean;
 }
 
 /** The first name to greet someone by, or "" when there is none to use. */

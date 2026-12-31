@@ -7,12 +7,13 @@ import { FIRST_STEPS_PATH, NO_ANSWERS, screenBefore, screenFor, type FirstStepsA
 import { setNewWorkspaceName } from "@/lib/new-workspace-name";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
+import { NameScreen } from "./name-screen";
 import { draftKey, dropDraft, keepAbout, keepDraft, loadAbout, loadDraft, type AboutAnswers } from "./draft";
 import { PracticeLine } from "./practice-line";
 import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
-import { Shell } from "./shell";
+import { Column, Shell } from "./shell";
 import { TrialFacts } from "./trial-facts";
 
 const never = () => () => {};
@@ -121,6 +122,10 @@ function Flow({ context }: { context: FirstStepsContext }) {
   // The screens a step opens with have no Back of their own unless the person stepped to them.
   const inner = screen === "sets" || screen === "set" || screen === "own" || depth() > 0;
   const Screen = SCREENS[screen];
+  // Sign-in gave no name: it is asked alone, before the plan and everything after it.
+  if (!made && !context.hasWorkspace && !context.personName && !about.named) {
+    return <Column><NameScreen onNamed={(name) => updateAbout({ name, named: true })} /></Column>;
+  }
   return (
     <>
     <Shell

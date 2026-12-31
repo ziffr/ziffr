@@ -1,8 +1,10 @@
 // The chapters of First Steps (specs 0093 and 0151): the bar over the open screen, what can be gone back to, and the way
 // out under it. Sign out and Download my data are the frame's, in the person's menu.
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import { screenBefore, screenFor, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("./actions", () => ({ saveName: async () => ({}) }));
+import { screenBefore, screenFor, usableName, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { NameScreen } from "./name-screen";
 import { readAbout } from "./draft";
 import { Shell } from "./shell";
 
@@ -79,5 +81,15 @@ describe("the kept About you answers", () => {
   it("drop what is not on the list and survive nonsense", () => {
     expect(readAbout("nonsense")).toBeNull();
     expect(readAbout(JSON.stringify({ name: "Ann", area: "nope", industry: 3 }))).toEqual({ name: "Ann", company: "", area: "", industry: "" });
+  });
+});
+
+describe("the name before the plan", () => {
+  it("is asked alone, and an address as written is no name while the same letters in capitals are", () => {
+    const html = renderToStaticMarkup(<NameScreen onNamed={() => {}} />);
+    expect(html).toContain("What should I call you?");
+    expect(html.match(/<input/g)).toHaveLength(1);
+    expect(usableName("sara", "sara@example.test")).toBe("");
+    expect(usableName("Sara", "sara@example.test")).toBe("Sara");
   });
 });

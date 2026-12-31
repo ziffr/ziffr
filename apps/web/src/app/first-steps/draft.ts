@@ -47,7 +47,8 @@ export function dropDraft(key: string): void {
 }
 
 /** The About you answers kept until the Workspace exists: blank is not answered. */
-export type AboutAnswers = { name: string; company: string; area: string; industry: string };
+/** `named` says the name was given on the name screen, so About you does not ask it again. */
+export type AboutAnswers = { name: string; company: string; area: string; industry: string; named?: boolean };
 
 const aboutKey = (key: string) => `${key}:about`;
 
@@ -64,7 +65,7 @@ export function readAbout(text: string | null): AboutAnswers | null {
   }
   const words = (v: unknown) => (typeof v === "string" ? v.slice(0, 160) : "");
   const one = (list: readonly string[], v: unknown) => list.find((x) => x === v) ?? "";
-  return { name: words(raw.name), company: words(raw.company), area: one(BUSINESS_FUNCTIONS, raw.area), industry: one(INDUSTRIES, raw.industry) };
+  return { name: words(raw.name), company: words(raw.company), area: one(BUSINESS_FUNCTIONS, raw.area), industry: one(INDUSTRIES, raw.industry), ...(raw.named === true ? { named: true } : {}) };
 }
 /** The kept About you answers, if any. */
 export function loadAbout(key: string): AboutAnswers | null {

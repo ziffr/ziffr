@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createFirstStepsWorkspace, hideFirstStepsLine, noteFirstStepsLeft, saveFirstStepsAnswers } from "@ziffr/core/first-steps";
-import { saveFirstStepsAbout, saveInvitedAbout, finishInvitedStart } from "@ziffr/core/onboarding";
+import { saveFirstStepsAbout, saveInvitedAbout, saveStartingName, finishInvitedStart } from "@ziffr/core/onboarding";
 import { firstStepsSet, firstStepsSets } from "@ziffr/core/first-steps-sets";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
 import type { ActionError } from "@/lib/action-error";
@@ -33,6 +33,13 @@ async function drawnFor(workspaceId: string) {
   const actor = await currentActor();
   if (actor.workspaceId !== workspaceId) throw new Error("You switched Workspaces in another tab. Reload this page.");
   return actor;
+}
+
+/** Saves the name of a signed-in person whom sign-in gave none, with or without a Workspace; their own only. */
+export async function saveName(name: unknown): Promise<{ name: string } | ActionError> {
+  const user = await sessionUser();
+  if (!user) redirect("/login");
+  return attempt(async () => ({ name: await saveStartingName({ personId: await personFor(user) }, name) }));
 }
 
 /** Saves what was answered in About you, in the Workspace the screen was drawn for. */
