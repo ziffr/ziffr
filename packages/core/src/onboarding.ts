@@ -11,7 +11,7 @@ import { saveFirstStepsPicks, ownersFirstSteps } from "./first-steps";
 import { usableName } from "./first-steps-screens";
 import { organisationToRename, renameOrganisation } from "./organisations";
 import { updateMyProfile } from "./profile";
-import { guidePerson, setGuidePerson } from "./setup-guide";
+import { guidePerson, setGuidePerson, skipSetupStep } from "./setup-guide";
 import { DEMO_WORKSPACE_ID } from "./team";
 
 /** The name to put in the About you chapter before there is a Workspace: the person's own profile name, or "" where
@@ -23,6 +23,10 @@ export async function startingName(person: { personId: string }): Promise<string
 }
 
 const FIELDS = ["name", "company", "area", "industry"] as const;
+
+// What you do may be left out, but it was asked: the Setup Guide's "About you" then counts as skipped, so that neither
+// its line nor Home asks again. It stays open to answer there.
+const askedAboutYou = (actor: Actor) => skipSetupStep(actor, "about");
 
 // Only the fields named here, each a string or absent; lists and lengths are checked by the operation that saves each.
 function answers(input: unknown, fields: readonly string[]): Partial<Record<(typeof FIELDS)[number], string>> {
@@ -39,7 +43,8 @@ function answers(input: unknown, fields: readonly string[]): Partial<Record<(typ
 
 /** Saves what the Owner answered in About you, once their Workspace exists: their name, their Business Function and the
  * Workspace's Industry, and the name of the company as the Organisation's name where they may rename it (someone who may
- * not keeps the name it has). Only a blank answer is left alone. Refuses everyone but the Owner of a Workspace First
+ * not keeps the name it has). Only a blank answer is left alone; a blank "what you do" skips the Setup Guide's "About
+ * you" step. Refuses everyone but the Owner of a Workspace First
  * Steps made. */
 export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise<void> {
   const a = answers(input, FIELDS);
@@ -52,6 +57,7 @@ export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise
     const org = await organisationToRename(actor);
     if (org) await renameOrganisation(actor, org.id, a.company);
   }
+  if (!a.area) await askedAboutYou(actor);
 }
 
 /** What the invited person's first screens may show, each only where the core would let them do it. */
@@ -118,6 +124,8 @@ export async function saveInvitedAbout(actor: Actor, input: unknown): Promise<vo
   const a = answers(input, ["name", "area"]);
   if (a.area) await setMyBusinessFunction(actor, a.area);
   if (a.name) await updateMyProfile(actor, { name: a.name });
+  // A Guest has no Setup Guide and is not asked what they do.
+  if (!a.area && actor.role !== "guest") await askedAboutYou(actor);
 }
 
 /** Notes that the invited person has been through their first screens or chose Later, so they are not shown again. */

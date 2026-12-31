@@ -12,6 +12,7 @@ import { acceptInvitation, createInviteLink, inviteByEmail } from "./invitations
 import { finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, startingName } from "./onboarding";
 import { workspace } from "./test/db-fixtures";
 import { workspaceProfile } from "./workspace-settings";
+import { setupGuide } from "./setup-guide";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0).reverse()) await c(); });
@@ -67,6 +68,29 @@ describe("saving About you", () => {
     const other = await newcomer("Other");
     await expect(saveFirstStepsAbout({ personId: other, workspaceId, role: "member" }, { name: "Mallory" })).rejects.toBeInstanceOf(Forbidden);
     expect(await nameOf(other)).toBe("Other");
+  });
+});
+
+describe("What was asked in About you", () => {
+  it("is not asked again by the Setup Guide, answered or left out", async () => {
+    for (const area of ["", "sales"]) {
+      const person = await newcomer();
+      const { workspaceId } = await createFirstStepsWorkspace(person, { ...NO_ANSWERS, name: "Acme" });
+      cleanups.push(async () => { await db().from("workspaces").delete().eq("id", workspaceId); });
+      const owner: Actor = { personId: person, workspaceId, role: "owner" };
+      await saveFirstStepsAbout(owner, { name: "Anna", area });
+      const guide = (await setupGuide(owner))!;
+      expect(guide.steps.find((s) => s.id === "about")).toMatchObject({ done: true, ticked: Boolean(area), skipped: !area });
+      expect(guide.next).not.toBe("about");
+    }
+  });
+
+  it("is the same for an invited person", async () => {
+    const { actor } = await joined("member");
+    await saveInvitedAbout(actor, { name: "Nia", area: "" });
+    const guide = (await setupGuide(actor))!;
+    expect(guide.steps.find((s) => s.id === "about")).toMatchObject({ done: true, skipped: true });
+    expect(guide.next).toBe("ways");
   });
 });
 

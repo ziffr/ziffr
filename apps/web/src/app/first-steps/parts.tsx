@@ -44,5 +44,5 @@ export function Choice({ title, hint, action, selected, waiting, onPick }: { tit
 
 /** Said on the first screen after the Workspace is made, when not every answer was kept. */
 export function Unsaved() {
-  return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Use Change on Your Workspace to save them again.</p>;
+  return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Go back to About you or Your Workspace with the bar at the top, then press Save.</p>;
 }

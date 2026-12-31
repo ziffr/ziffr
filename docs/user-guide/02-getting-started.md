@@ -213,7 +213,7 @@ While steps are left, a thin line above every page says how far you are, for exa
 - **Hide the Setup Guide** puts the line away, for you and in this Workspace only.
 - To bring it back, choose **Setup Guide** in **Help** (on a phone, **Help** is in **More**).
 
-The line goes by itself once every step is done or skipped. A skipped step counts as done for the line, but is not ticked.
+The line goes by itself once every step is done or skipped. A skipped step counts as done for the line, but is not ticked. What **About you** in First Steps or in your start after joining already asked is not asked again: if you left **What do you do?** empty there, the step counts as skipped.
 
 ### Reminders to finish
 
