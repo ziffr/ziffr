@@ -38,8 +38,8 @@ export function uncounted(pathname: string): boolean {
 /** Every counted page whose address has no changing part (the test holds this to the folders under app/). */
 export const FIXED_PAGES = new Set([
   "/", "/actions", "/analyze", "/audit", "/changes", "/closed", "/connect-excel", "/connect-github", "/connect-google-sheet", "/connectors", "/connectors/coming-in",
-  "/connectors/coming-in/arrived", "/connectors/coming-in/feeds", "/connectors/coming-in/form-links",
-  "/connectors/coming-in/replies", "/connectors/coming-in/send", "/connectors/going-out",
+  "/connectors/coming-in/feeds", "/connectors/coming-in/form-links",
+  "/connectors/coming-in/replies", "/connectors/going-out",
   "/connectors/going-out/exports", "/connectors/going-out/exports/new", "/connectors/going-out/keys",
   "/connectors/going-out/links", "/connectors/going-out/messages", "/connectors/going-out/release-lists",
   "/connectors/going-out/webhooks", "/connectors/outbox", "/connectors/who-gets-what", "/content", "/dashboards",

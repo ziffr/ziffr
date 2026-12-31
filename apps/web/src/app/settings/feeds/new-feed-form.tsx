@@ -6,11 +6,10 @@
 import { joinedWords } from "@ziffr/core/pack-join-words";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import Link from "next/link";
 import { SheetSetUpRows } from "@/components/sheet-set-up-rows";
 import { Download } from "lucide-react";
 import { shown, unwrap } from "@/lib/action-error";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -26,12 +25,12 @@ import type { FeedSetupResult } from "@ziffr/core/feed-setup";
 import type { TemplateSteps } from "@ziffr/core/template-steps";
 import { TemplateNextSteps, type StepsFor } from "@/components/template-next-steps";
 import { matching, TickAll } from "@/components/tick-all";
+import { SendValues, type SendSetup } from "./send-values";
 import { AutomationHere } from "@/components/fill-from-n8n";
 import { TemplateSheetFields, SheetStillOpen, NO_SHEET } from "@/components/template-sheet-fields";
 
 /** What sends the numbers: an automation tool has a schedule and files to download; a program of one's own or another Feed kit has neither. */
 export type FeedKind = "tool" | "program";
-type TemplateInfo = { id: string; label: string; reads: string; sheet?: boolean };
 
 /** The most Metrics a Feed takes at once: FEED_SETUP_METRICS_MAX in the core, which a browser file cannot import (a template download takes as many). */
 const MOST = 200;
@@ -115,8 +114,10 @@ export function scheduleOf(v: { kind: FeedSchedule["kind"]; time: string; every:
   return v.days.length ? { kind: "weekdays", days: v.days, hour, minute } : null;
 }
 
-/** The one form that makes a Feed. `onClose` is called when the person is done with the result (or cancels). */
-export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; templates: TemplateInfo[]; makeTemplates: TemplateInfo[]; onClose: () => void; canCancel: boolean }) {
+/** The one form that makes a Feed. `onMade` says whether the Feed just made has a key; `onClose` is called when the person is done with the result (or cancels). */
+export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean }) {
+  const { templates, makeTemplates } = send;
+  const [templatesOpen, setTemplatesOpen] = useState(false);
   const [pending, start] = useTransition();
   const [name, setName] = useState("");
   const [kind, setKind] = useState<FeedKind>("tool");
@@ -149,6 +150,7 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
         key: makeKey ? { name: keyName, expiresOn: expires } : null,
       })) as FeedSetupResult;
       setResult({ made, kind });
+      onMade(Boolean(made.secret));
       // No toast: the page changes to "Feed is ready", and a toast sat on top of the Download buttons.
       window.scrollTo?.({ top: 0 });
     } catch (err) {
@@ -213,11 +215,13 @@ export function NewFeedForm({ metrics, workspaceZone, templates, makeTemplates, 
             {downloaded && <p role="status" className="text-muted-foreground">Downloaded <code>{downloaded}</code>. Import it in your tool, then follow the steps in its Start here note, or these.</p>}
             <SheetStillOpen missing={missing} />
             {steps && <><AutomationHere url={steps.automationUrl} change={steps.changeAddress} /><TemplateNextSteps next={steps.next} mail={steps.mail} /></>}
-            <p className="text-muted-foreground">Zapier takes text to copy instead of a file: <Link className="underline underline-offset-4" href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`}>open Templates for this Feed</Link>.</p>
+            <p className="text-muted-foreground">Zapier takes text to copy instead of a file: choose <strong>Templates</strong> below.</p>
           </div>
-        ) : (
-          <p className="text-sm"><Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(made.feedId)}`} className={buttonVariants({ size: "sm" }) + " max-md:h-11"}>Next: send values</Link></p>
-        )}
+        ) : null}
+        <div className="min-w-0 space-y-2 border-t border-border pt-3">
+          <h3 className="text-sm font-medium">Step 3: send values</h3>
+          <SendValues setup={send} feeds={feeds.some((f) => f.id === made.feedId) ? feeds : [...feeds, { id: made.feedId, name: made.name, metricCount: made.metricIds.length }]} feedId={made.feedId} metricIds={made.metricIds} keyName={made.secret ? keyName : undefined} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
+        </div>
       </SettingsSection>
     );
   }

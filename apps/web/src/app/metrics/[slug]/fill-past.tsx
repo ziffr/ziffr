@@ -14,7 +14,7 @@ import { SCROLLING_DIALOG, SCROLLING_DIALOG_BODY, SCROLLING_DIALOG_TITLE } from 
 import { shown, unwrap } from "@/lib/action-error";
 import { pasteTemplateFile } from "@/app/paste-actions";
 
-/** What the person may use here: the first two need the Metric to take values by the web form, which they submit; the last two need them to submit it at all. */
+/** What the person may use here: the first two need the Metric to take values by the web form, which they submit; the assistant needs them to submit it at all; another system also needs an Owner or Admin outside the demo, who set up Feeds. */
 export type FillPastWays = { paste: boolean; assistant: boolean; system: boolean };
 
 /** One way: what it is, in a sentence, and its one button. */
@@ -40,7 +40,7 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
   const [pending, start] = useTransition();
   const [downloaded, setDownloaded] = useState(false);
   const pasteHref = `/paste-values?metric=${encodeURIComponent(metric.slug)}${from ? `&from=${from}` : ""}`;
-  const offer = { ...ways, paste: ways.paste && !hides(pasteHref), system: ways.system && !hides("/connectors/coming-in/send") };
+  const offer = { ...ways, paste: ways.paste && !hides(pasteHref), system: ways.system && !hides("/connectors/coming-in/feeds") };
   const download = () => start(async () => {
     try {
       const r = unwrap(await pasteTemplateFile({ kind: "history", metricId: metric.id })) as { fileName: string; text: string; periods: number };
@@ -83,7 +83,7 @@ export function FillPast({ metric, ways, from, open, onOpenChange, onAssistant }
             )}
             {offer.system && (
               <Way icon={<Plug className="size-5" />} title="Send from another system"
-                action={<Button size="sm" variant="outline" onClick={() => router.push("/connectors/coming-in/send")}>See how</Button>}>
+                action={<Button size="sm" variant="outline" onClick={() => router.push("/connectors/coming-in/feeds")}>See how</Button>}>
                 Keep it filled from Google Sheets, Excel, Stripe or HubSpot, or send values from a program.
               </Way>
             )}

@@ -5,9 +5,8 @@
 // checks the shape and who may again.
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
-import Link from "next/link";
 import { shown, unwrap } from "@/lib/action-error";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
@@ -19,7 +18,7 @@ const DAYS = [["Sun", 0], ["Mon", 1], ["Tue", 2], ["Wed", 3], ["Thu", 4], ["Fri"
 const pad = (n: number) => String(n).padStart(2, "0");
 
 /** The Feed's schedule as a form: kind, then only what that kind needs. */
-export function FeedScheduleField({ feedId, setting }: { feedId: string; setting: FeedScheduleSetting }) {
+export function FeedScheduleField({ feedId, setting, onDownloadAgain }: { feedId: string; setting: FeedScheduleSetting; /** Leads to the Feed’s Templates, where the file is downloaded. */ onDownloadAgain: () => void }) {
   const s = setting.schedule;
   const [pending, start] = useTransition();
   const [kind, setKind] = useState<FeedSchedule["kind"]>(s.kind);
@@ -85,7 +84,7 @@ export function FeedScheduleField({ feedId, setting }: { feedId: string; setting
       <p className="text-muted-foreground">The schedule is written into the file you download, so after a change, download the file again and import it in your tool. It applies only to templates marked as using it; a template without that mark runs on its own timing, and its file says so.</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" className="max-md:h-11" disabled={pending || !valid} onClick={save}>Save schedule</Button>
-        <Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(feedId)}`} className={buttonVariants({ variant: "outline" }) + " max-md:h-11"}>Download the file again</Link>
+        <Button type="button" variant="outline" className="max-md:h-11" onClick={onDownloadAgain}>Download the file again</Button>
       </div>
     </fieldset>
   );

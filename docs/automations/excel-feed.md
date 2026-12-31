@@ -89,7 +89,7 @@ On the first run, watch for:
 Ziffr never reads your workbook itself. n8n is only one way to send the numbers. Other ways, which we have not built or tried:
 
 - Copy the cells and use **Paste values** in the Metrics list, or **Paste history** on a Metric.
-- Write a Power Automate flow or an Office Script that calls `POST /api/v1/feed/observations`. Examples are in Ziffr under **Connections**, **Coming in**, **Send values**. Your script must send the period's first day, send an `Idempotency-Key` and read the filled periods (`GET /api/v1/feed`) so it does not send them again.
+- Write a Power Automate flow or an Office Script that calls `POST /api/v1/feed/observations`. Examples are in Ziffr under **Connections**, **Coming in**, **Feeds**, in the Feed's **Send values**. Your script must send the period's first day, send an `Idempotency-Key` and read the filled periods (`GET /api/v1/feed`) so it does not send them again.
 
 ## Limits
 

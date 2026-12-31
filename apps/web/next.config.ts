@@ -23,7 +23,10 @@ const nextConfig: NextConfig = {
     return [
       { source: "/connectors/sources", destination: "/connectors/coming-in", permanent: true },
       // Spec 0095: what connects the Workspace to other systems moved under Connectors.
-      { source: "/connectors/send", destination: "/connectors/coming-in/send", permanent: true },
+      { source: "/connectors/send", destination: "/connectors/coming-in/feeds", permanent: true },
+      // Sending values moved into Feeds (?feed= is kept and opens that Feed); "What arrived" is gone.
+      { source: "/connectors/coming-in/send", destination: "/connectors/coming-in/feeds", permanent: true },
+      { source: "/connectors/coming-in/arrived", destination: "/connectors/coming-in", permanent: true },
       { source: "/settings/feeds", destination: "/connectors/coming-in/feeds", permanent: true },
       { source: "/settings/webhooks", destination: "/connectors/going-out/webhooks", permanent: true },
       { source: "/settings/release-lists", destination: "/connectors/going-out/release-lists", permanent: true },

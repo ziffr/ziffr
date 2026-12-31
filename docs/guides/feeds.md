@@ -21,7 +21,7 @@ You need to be an Owner or Admin. Example: a CRM sends Northwind's Pipeline valu
 
 A call may also say what started it (`"trigger": "schedule"` or `"change"` beside `items`); the workflows you download from Ziffr do, and the Feed shows it. The Feed's row shows when it last called, what was recorded in the last 24 hours, its keys, **Download the file again** and **New Feed Key**.
 
-**Templates** (Owners and Admins, not in the demo) are offered where a Metric gets its Feed: on **New metric** under **Who sends it**, under **Who submits** on a Metric with no Feed yet, and on **Send values with a Feed**. The download fills in your Ziffr's address and the Metric, asks which figure fills it where a template has several, and takes a sheet's link and tab. With **Make a new Feed Key** ticked the key is written into the file, so whoever has the file can send values for the Feed's Metrics until you revoke the key. The other system's own login is still added in n8n.
+**Templates** (Owners and Admins, not in the demo) are offered where a Metric gets its Feed: on **New metric** under **Who sends it**, under **Who submits** on a Metric with no Feed yet, and in a Feed's **Send values**. The download fills in your Ziffr's address and the Metric, asks which figure fills it where a template has several, and takes a sheet's link and tab. With **Make a new Feed Key** ticked the key is written into the file, so whoever has the file can send values for the Feed's Metrics until you revoke the key. The other system's own login is still added in n8n.
 
 ## Add a Metric to a Feed later
 

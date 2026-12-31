@@ -36,7 +36,7 @@ afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); se
 
 const toolbar = (canEdit: boolean): MetricToolbarProps => ({
   id: 7, people: [], share: null, metric: { id: 7, name: "Orders", slug: "orders", description: "", unit: "", period: "month" }, mcp: null, record: null, askable: false, role: "owner",
-  canEdit, alert: null, canDuplicate: false, canPaste: false, canCreateDashboard: false, dashboards: [], archive: { allowed: false, archived: false }, canDelete: false,
+  canEdit, alert: null, canDuplicate: false, canPaste: false, demo: false, canCreateDashboard: false, dashboards: [], archive: { allowed: false, archived: false }, canDelete: false,
 });
 const link = () => [...host.querySelectorAll<HTMLAnchorElement>("a")].find((a) => a.textContent?.trim() === "Edit") ?? null;
 const entry = () => (seen.menu as MenuEntry[]).find((m) => m.label === "Edit");

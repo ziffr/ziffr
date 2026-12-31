@@ -26,7 +26,7 @@ const PAGES: Entry[] = [
   page("/connectors/outbox", "Outbox", "Connections", "sent deliveries messages emails"),
   page("/connectors/who-gets-what", "Who gets what", "Connections", "delivery preferences reminders questions tasks team default"),
   page("/workflows", "Workflows", "Workspace settings", "approval approvals schedule asking reminders steps close lock process"),
-  page("/connectors/coming-in", "Coming in", "Connections", "sources intake prompts messages incoming replies form links send values program api what arrived"),
+  page("/connectors/coming-in", "Coming in", "Connections", "sources intake prompts messages incoming replies form links send values program api"),
   page("/connectors/going-out", "Going out", "Connections", "messages outbox release lists webhooks keys links"),
   page("/settings/starter-kits", "Starter Kits", "Ready-made sets", "packs templates marketplace export import setup ready-made"),
   page("/settings/library", "Library", "Workspace settings", "view designs recipes analysis playground write method custom"),

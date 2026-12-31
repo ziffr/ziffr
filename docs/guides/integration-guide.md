@@ -129,7 +129,7 @@ For example, a Google Sheet holds Units produced by week, and the [Google Sheets
 
 ### Business apps
 
-**For:** numbers that live in another product. **You need:** n8n (or another no-code tool), access to that product, and a Feed Key. **First step:** [Coming in → Send values](https://app.ziffr.net/connectors/coming-in/send).
+**For:** numbers that live in another product. **You need:** n8n (or another no-code tool), access to that product, and a Feed Key. **First step:** [Coming in → Feeds](https://app.ziffr.net/connectors/coming-in/feeds), then the Feed's **Send values**.
 
 For example, the HubSpot template adds up open deals and sends Pipeline value. Templates exist for [Stripe](../automations/stripe-feed.md), [Shopify](../automations/shopify-feed.md), [Zuora](../automations/zuora-feed.md) for subscription numbers, [HubSpot](../automations/hubspot-feed.md) and [CRM forecasts](../automations/crm-forecast-feeds.md) (HubSpot, Salesforce, Pipedrive, Attio, Zoho), [ServiceNow](../automations/servicenow-feed.md) and [Zendesk](../automations/zendesk-feed.md) for service desk counts and [NetSuite](../automations/netsuite-feed.md) for finance figures. Most have not yet run against a real account, so check the first run against your own figures. Task apps such as Asana and Todoist have their own [guides](../automations/README.md).
 

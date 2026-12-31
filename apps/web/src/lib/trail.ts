@@ -17,7 +17,6 @@ const WORDS: Record<string, string> = {
   "your-webhooks": "Your webhooks",
   "own-powerpoint": "Own PowerPoint",
   "coming-in": "Coming in",
-  send: "Send values with a Feed",
   feeds: "Feeds",
   "going-out": "Going out",
   "who-gets-what": "Who gets what",

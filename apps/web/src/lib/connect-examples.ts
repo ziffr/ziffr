@@ -1,4 +1,4 @@
-// The examples on Connections → Send values (GLOSSARY: Feed, Feed Key, Access Key, Metric): what a program or an automation
+// The examples on a Feed's Send values (GLOSSARY: Feed, Feed Key, Access Key, Metric): what a program or an automation
 // sends to put a value on a Metric, written from this Installation's address and a Metric's slug. Pure text: no key is ever
 // in it (a placeholder stands where the key goes), nothing is sent from here, and the slug is checked as one before it is
 // written, so a name from the Workspace cannot become part of a command.
