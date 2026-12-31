@@ -339,3 +339,11 @@ describe("code that reads like something private", () => {
     expect(said(checkKit({ ...good, "guide.md": "12/05/2026" }))).toContain("phone number");
   });
 });
+
+describe("a web address path as a download makes one", () => {
+  it("is refused: a published kit holds no live path", () => {
+    const hook = (path: string) => checkKit({ ...good, "flows/sales.json": flow({ type: "n8n-nodes-base.webhook", parameters: { path } }) });
+    expect(JSON.stringify(hook(`ziffr-ask-${"0f".repeat(18)}`))).toContain("web address path with an id");
+    expect(hook("ziffr-ask-REPLACE-WITH-A-LONG-RANDOM-STRING").ok).toBe(true);
+  });
+});
