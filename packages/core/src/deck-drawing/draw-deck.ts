@@ -7,6 +7,7 @@ import { worded } from "./slides/board";
 import { listedData } from "./slides/listed";
 import { ACCENTS, type CoverArt, type DeckAccent } from "./slides/art";
 import { cleanLogo } from "../theme-look";
+import { provisionalText } from "../provisional-words";
 import type { CanvasData, ThemeSlides, ThemeTokens } from "../types";
 import { DECK_DESIGNS, type DeckDesignId } from "./designs";
 import { deckFonts, type DeckFonts, type DrawingFonts } from "./fonts";
@@ -18,6 +19,9 @@ import { SLIDE_TYPES } from "./slides";
 import { partName } from "./slides/section";
 import { SECTION_SUMMARY_SLIDE } from "../deck-sections";
 import { deckSlots, roleColours, type Emphasis, type Role, type Slots } from "./theme";
+
+/** The size of the line that names a slide's Provisional values. */
+const CAPTION_SIZE = 11;
 
 /** What a deck is drawn from. */
 export type DeckDrawingInput = {
@@ -244,20 +248,35 @@ export function drawDeck(input: DeckDrawingInput, types: Record<string, SlideTyp
         big,
         deck: facts.name,
       });
+    // The early numbers of the running period (spec 0149), in words under what the slide shows: a slide holds no mark, and
+    // none is left out for room. A Snapshot slide is kept numbers, and the definitions show no values.
+    const early = kept || source.type === "definitions" || source.type === "about" ? [] : source.metrics.flatMap((id) => {
+      const metric = input.data.metrics.find((m) => m.id === id);
+      const held = input.data.provisional?.[id];
+      return metric && held ? [`${metric.name} ${provisionalText(metric, held, input.data.numberStyle)}`] : [];
+    });
+    const caption = early.join(" · ");
+    const framed = (on: Pen, page: number, part?: number, of?: number) => {
+      const whole = framing(on, page, part, of);
+      if (!caption) return { ...whole, mark: [] as Obj[] };
+      const h = Math.ceil(measure.wrap(caption, whole.body.w, { size: CAPTION_SIZE }).length * CAPTION_SIZE * 1.4) + 4;
+      const body = { ...whole.body, h: whole.body.h - h };
+      return { ...whole, body, mark: [on.text({ x: body.x, y: body.y + body.h, w: body.w, h }, [caption], { size: CAPTION_SIZE, color: "muted", line: 1.4, role: "provisional" })] };
+    };
     // The room is the same on every slide it goes on over, so it is asked once, with a pen whose objects are not kept.
     const spare = createPen();
-    const pieces = "cannot" in filled ? [null] : (type.pages?.(filled.content, { ...framing(spare, number + 1).body, design, pen: spare, measure }) ?? [filled.content]);
+    const pieces = "cannot" in filled ? [null] : (type.pages?.(filled.content, { ...framed(spare, number + 1).body, design, pen: spare, measure }) ?? [filled.content]);
     return pieces.map((piece, part): SlideDrawing => {
       const on = part ? createPen() : pen;
-      const framed = framing(on, ++number, part + 1, pieces.length);
-      const own = "cannot" in filled ? cannotObjects(on, measure, framed.body, filled.cannot) : type.draw(piece, { ...framed.body, design, pen: on, measure });
+      const at = framed(on, ++number, part + 1, pieces.length);
+      const own = "cannot" in filled ? cannotObjects(on, measure, at.body, filled.cannot) : type.draw(piece, { ...at.body, design, pen: on, measure });
       return {
         ...base,
         ...(part ? { part } : {}),
         form,
         layout: contentLayout(design, form, logo, input.emphasis),
-        objects: [...framed.objects, ...own],
-        regions: framed.regions,
+        objects: [...at.objects, ...own, ...at.mark],
+        regions: at.regions,
         headline,
       };
     });
