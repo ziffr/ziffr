@@ -506,6 +506,17 @@ The app gets no root and no Docker access. It reaches the management console ove
 
 What remains: the app is trusted to say who is asking. Someone who controls the app's server process can act in the console as the server's administrator, limited to that fixed set (which includes reading redacted logs and restarting the automation engine). It can ask for a ticket and add a login that is missing in the automation engine. Replacing a system's existing login needs a fresh code from the person's own account on the console, which the app cannot make; without that rule a compromised app could point an automation at an account of the attacker's. Script running in Ziffr's pages could also change where a login form posts, so what is typed into it is only as safe as the page it is typed on.
 
+### Starting a shipped flow by a call (spec 0149)
+
+Every n8n flow Ziffr ships has a webhook that is switched on, so its address is reachable by anyone who can reach that n8n.
+
+| Threat | How it is met |
+|---|---|
+| Someone starts a flow who should not | The call needs the flow's start key (`Authorization: Bearer`, compared in constant time) or a Webhook signature over the raw body with a timestamp at most 5 minutes old. The repository files hold placeholders, which are refused; a download makes a new random path, start key and signing secret, never stored by Ziffr. |
+| A captured signed call sent again | A signed delivery counts once (kept in the workflow's static data for 11 minutes). The `from-ziffr` flows also keep their message ids. A call with the start key can be repeated by whoever holds the key. |
+| Flooding | Calls within a minute end in one run; a signed body over 100 KB is refused. n8n itself still receives every request. |
+| The downloaded file | It holds the start key and signing secret in clear, in a node and in its note. Whoever has the file can start the flow, not read or write values beyond what the flow's own key already allows. |
+
 ## Gates in CI
 
 - **Secrets.** `gitleaks` scans the whole history on every pull request.

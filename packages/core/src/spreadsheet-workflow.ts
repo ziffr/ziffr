@@ -11,6 +11,7 @@ import googleFrom from "../../../docs/automations/spreadsheet-google-drive-folde
 import oneDriveFrom from "../../../docs/automations/spreadsheet-onedrive-folder.json";
 import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-folder.json";
 import { Refused, type Actor } from "./actor";
+import { fillFlowStart, flowStartText } from "./flow-start";
 import { pastedLink } from "./pasted-link";
 import { createSpreadsheetKey } from "./spreadsheet-sources";
 import { workspaceName } from "./workspace-settings";
@@ -83,8 +84,10 @@ export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { location: 
     node.parameters.options = { ...(node.parameters.options as object), redirect: { redirect: { followRedirects: false } } };
     node.parameters.headerParameters = { parameters: [{ name: "Authorization", value: `Bearer ${filled.secret}` }] };
   }
+  // Its own start key and address, so that a call can start it (spec 0149); only this download holds them.
+  fillFlowStart(flow.nodes);
   const note = flow.nodes.find((n) => n.name === "Note")!;
-  note.parameters = { content: startHere(place), height: 320, width: 520, color: 4 };
+  note.parameters = { content: [startHere(place), flowStartText(flow.nodes)].filter(Boolean).join("\n\n"), height: 480, width: 520, color: 4 };
   flow.name = flowName(flow.name, { workspace: filled.workspace });
   flow.tags = flowTags("Feed", filled.workspace);
   return JSON.stringify(flow, null, 2) + "\n";

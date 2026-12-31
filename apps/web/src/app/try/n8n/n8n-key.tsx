@@ -5,6 +5,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Copy, Download, KeyRound } from "lucide-react";
+import { fillFlowStart, flowStartText } from "@ziffr/core/flow-start";
 import { N8N_WORKFLOW_FILE, n8nFeedWorkflow } from "@ziffr/core/n8n-workflow";
 import type { GuideFeedKey, GuideFeedKeyResult } from "@ziffr/core/trial-feed-key";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,16 @@ function CopyLine({ text, label }: { text: string; label: string }) {
 /** The ready n8n workflow with this Ziffr's address, the Metric and the key just made, built here in the browser from
  * what the card already shows: nothing new is fetched or stored. */
 function N8nWorkflow({ siteUrl, metricSlug, feedKey, names }: { siteUrl: string; metricSlug: string; feedKey: string; names: { metric: string; workspace: string } }) {
-  const json = JSON.stringify(n8nFeedWorkflow({ siteUrl, metricSlug, feedKey, names }), null, 2);
+  // Made once, so that the download and the copy hold the same new address and keys.
+  const [json] = useState(() => {
+    const file = n8nFeedWorkflow({ siteUrl, metricSlug, feedKey, names });
+    fillFlowStart(file.nodes);
+    // The note says how to start it, with these values.
+    const note = file.nodes.find((n) => n.name === "What this does")!.parameters as { content: string; height: number };
+    note.content = [note.content, flowStartText(file.nodes)].join("\n\n");
+    note.height = 520;
+    return JSON.stringify(file, null, 2);
+  });
   const download = () => {
     const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
     const a = Object.assign(document.createElement("a"), { href: url, download: N8N_WORKFLOW_FILE });

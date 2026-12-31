@@ -34,7 +34,7 @@ const ADDRESS_FIELD = /^(?:listing\.|(?:workspaces\[\d+\]\.)?setUp\.next\[\d+\]\
 type Add = (file: string, message: string, path?: string, line?: number | null) => void;
 
 // Settings of a node whose value is a credential when written out: n8n keeps those in its own store, never in a flow.
-const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
+const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|start[_-]?key|authorization|private[_-]?key|cookie)$/i;
 // A reference to a value held elsewhere ($env.TOKEN, $('Sign in').item.json.token), with no literal of its own.
 const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;
 // A value filled in when the flow runs, with nothing of its own written beside it, or an empty or plainly unfilled one
@@ -48,7 +48,8 @@ const FILLED_IN = new RegExp(
 const PAIR_VALUE = /^(?:value|stringValue|numberValue|booleanValue|arrayValue|objectValue)$/;
 // The nodes with a web address of their own; an id in that address is one stack's, and calling it starts the flow.
 const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/;
-const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// Or a run of 32 hex digits, as in the address a download makes: a live one must not be published.
+const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/i;
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
 const URL_RUN = /https?:[\\/]*[^\s"'`?#{}]*/gi;
@@ -148,6 +149,7 @@ function holdsOwnAddress(node: unknown): boolean {
  * the places to fill in, and the NetSuite header that hands on the token the flow has just asked for. */
 const SHIPPED_TEXTS = new Set([
   "REPLACE-WITH-THE-SIGNING-SECRET",
+  "REPLACE-WITH-A-LONG-RANDOM-START-KEY",
   "REPLACE-WITH-THE-WEBHOOK-MAC-SECRET",
   "REPLACE-WITH-THE-WEBHOOK-SECRET",
   "REPLACE-WITH-THE-ATTIO-WEBHOOK-SECRET-OR-LEAVE-TO-SKIP-NEAR-TIME-UPDATES",

@@ -55,6 +55,30 @@ To run a Feed's workflow again when its number did not arrive, see [Run a Feed a
 
 Each guide says whether the template ran against a real account. A trial counts only for the version of the file that was tried.
 
+## Start a flow by a call
+
+Every flow here can be started by calling its webhook, from Ziffr or from any other system. The workflow must be switched on; use the webhook's **Production URL**.
+
+| Flows | Webhook | A call does |
+|---|---|---|
+| `*-feed.json`, `*-to-ziffr.json` | **Ziffr asks** | The flow's normal run, once. The body is not read, apart from the signature. |
+| `*-from-ziffr.json` (tasks, Scheduled Exports) | **Ziffr event** | Handles the message in the body, as when Ziffr sends it. |
+
+A call is accepted with either of these, and with nothing else:
+
+- **The flow's start key**: the header `Authorization: Bearer <startKey>`.
+- **Ziffr's Webhook signature** ([how it is made](../guides/webhooks.md)): `x-ziffr-timestamp` (Unix seconds, at most 5 minutes old) and `x-ziffr-signature` (`sha256=` and the hex HMAC-SHA-256 of `<timestamp>.<raw body>`). The secret is `signingSecret` in the node **Start keys**, or for the `from-ziffr` flows the Webhook's signing secret (`secret` in **Settings**). The same signed delivery counts once.
+
+A file downloaded in Ziffr already holds a new random address, start key and (for **Ziffr asks**) signing secret, and its **Start here** note shows them. A file taken from this repository holds placeholders and refuses every call until you set them: long random values of your own, 24 characters or more, and a random path.
+
+**Ziffr asks** answers 200 whether the call was accepted or not; a refused call ends at **Check the call** and nothing else runs. Many calls within a minute end in one run, which starts when the minute has passed. A body over 100 KB is refused when signed.
+
+```sh
+curl -X POST "https://your-n8n.example/webhook/ziffr-ask-…" -H "Authorization: Bearer $START_KEY"
+```
+
+The `from-ziffr` flows answer 401 to a call they refuse. To send them a message from another system, POST the JSON that Ziffr would send, with the start key: `{"id":"<unique id>","type":"action.created","occurred_at":"<ISO time>","data":{…}}` for tasks (the fields of each event are in the [Webhooks guide](../guides/webhooks.md); examples in `fixtures/`), and `type` `export.ready` or `export.failed` for Scheduled Exports.
+
 ## For contributors
 
 - The files `*-from-ziffr.json`, `*-to-ziffr.json` and `*-feed.json` are written by `node scripts/automation-templates/generate.mjs`. Do not edit them by hand: a test fails when a file differs.
@@ -68,7 +92,7 @@ Every Feed template that reads a system runs on a schedule. Each also carries a 
 - **On a schedule**: only the schedule node is on. **When something changes**: switch on "Something changed", switch off the schedule node. **Both**: both on.
 - The source proves itself with a password you make (the n8n credential "Ziffr change call") or with its signature (Stripe, Shopify). A call without it does nothing.
 - Many calls within a minute end in one read.
-- On a self-hosted n8n of your own, the signature checks need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. Ziffr's own Automation has it set.
+- On a self-hosted n8n of your own, the Stripe and Shopify signature checks and the Airtable ping check need `NODE_FUNCTION_ALLOW_BUILTIN=crypto`. Ziffr's own Automation has it set.
 - How the address becomes reachable: [docker/README.md](../../docker/README.md#reaching-the-webhooks).
 - Moving a workflow to another n8n: keep that one's path and secret, and change the address in the source.
 

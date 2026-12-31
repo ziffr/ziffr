@@ -5,6 +5,7 @@
 // and nothing is stored; docs/guides/n8n-feed-workflow.json is the same workflow with placeholders.
 
 import { flowName, flowTags } from "@ziffr/pack/flow-name";
+import anyFeed from "../../../docs/automations/any-feed.json";
 
 /** What the workflow needs: this Ziffr's address, the Metric's slug and the Feed Key to send with. */
 export type N8nFeedWorkflowInput = { siteUrl: string; metricSlug: string; feedKey: string; names?: { metric: string; workspace: string } };
@@ -19,6 +20,17 @@ export const N8N_WORKFLOW_FILE = "ziffr-feed-workflow.json";
 
 /** What the workflow's note says about the key it holds. */
 export const N8N_NOTE_KEY = "The Feed Key in the Authorization header comes from Ziffr (Try it in a trial, or Connections, then Coming in, then Feeds). For real use, put it in an n8n credential (Header Auth, name `Authorization`, value `Bearer <key>`) instead of the header field.";
+
+// "Ziffr asks", the start by a call, taken from a generated template so there is one version of its check. It joins at
+// the value, and holds placeholders until `fillFlowStart` fills a copy for a download.
+const START_NODES = ["Ziffr asks", "Start keys", "Check the call", "One ask a minute", "Wait for other asks", "Start the run", "Note Ziffr asks"];
+const startNodes = () => structuredClone(anyFeed.nodes.filter((n) => START_NODES.includes(n.name)));
+const startConnections = () => {
+  const out: Record<string, { main: { node: string; type: string; index: number }[][] }> = {};
+  for (let i = 0; i < 5; i++) out[START_NODES[i]] = { main: [[{ node: START_NODES[i + 1], type: "main", index: 0 }]] };
+  out["Start the run"] = { main: [[{ node: "Value", type: "main", index: 0 }]] };
+  return out;
+};
 
 /** The workflow, as n8n exports it. The key sits in the header so the import works at once; the note says that for
  * real use it belongs in an n8n credential (Header Auth). */
@@ -71,11 +83,13 @@ export function n8nFeedWorkflow({ siteUrl, metricSlug, feedKey, names }: N8nFeed
         id: "3f0c5a4e-0b1d-4c55-9a1e-6c2f6f0a1005", name: "What this does", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [-40, -300],
         parameters: { content: note, height: 260, width: 560 },
       },
+      ...startNodes(),
     ],
     connections: {
       "Execute workflow": { main: [[{ node: "Value", type: "main", index: 0 }]] },
       "Every day at 9": { main: [[{ node: "Value", type: "main", index: 0 }]] },
       Value: { main: [[{ node: "Send to Ziffr", type: "main", index: 0 }]] },
+      ...startConnections(),
     },
     settings: { executionOrder: "v1" },
     ...(names ? { tags: flowTags("Feed", names.workspace) } : {}),

@@ -33,6 +33,8 @@ const NODE_KEYS = ["id", "name", "type", "typeVersion", "position", "parameters"
 
 /** The node whose values belong to the stack it runs on: the Set node named "Settings". */
 export const isSettings = (n: Node) => n.type === "n8n-nodes-base.set" && /^settings$/i.test(n.name.trim());
+/** The node of a shipped flow that holds its start key and signing secret. */
+const isStartKeys = (n: Node) => n.type === "n8n-nodes-base.set" && /^start keys$/i.test(n.name.trim());
 /** A node that says when an automation runs. */
 const isSchedule = (n: Node) => n.type === "n8n-nodes-base.scheduleTrigger" || n.type === "n8n-nodes-base.cron";
 
@@ -235,7 +237,8 @@ export function kitFlow(exported: Workflow, ziffrUrls: (string | undefined)[] = 
     // The id in a web address is this stack's: whoever has it can call it.
     delete node.webhookId;
     const kit: Kit = { nodes: names, toFill: [], web: WEB_NODE.test(node.type) };
-    node.parameters = isSettings(node)
+    // "Start keys" holds what a call is checked against: emptied like Settings.
+    node.parameters = isSettings(node) || isStartKeys(node)
       ? emptySettings(node, kit)
       : (forOthers(node.parameters ?? {}, "", "", kit) as Record<string, unknown>);
     for (const field of kit.toFill) toFill.push({ node: node.name, field });

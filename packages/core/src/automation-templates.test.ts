@@ -13,7 +13,13 @@ type N8nNode = { id: string; name: string; type: string; parameters: Param; onEr
 type Workflow = { nodes: N8nNode[]; connections: Record<string, { main: { node: string }[][] }> };
 
 const dir = new URL("../../../docs/automations/", import.meta.url);
-const load = (file: string) => JSON.parse(readFileSync(new URL(file, dir), "utf8")) as Workflow;
+/** The "Ziffr asks" start beside a timer (spec 0149): checked over every file in flow-start-files.test.ts, so left out here. */
+const ASKS = new Set(["Ziffr asks", "Start keys", "Check the call", "One ask a minute", "Wait for other asks", "Start the run", "Note Ziffr asks"]);
+const load = (file: string) => {
+  const wf = JSON.parse(readFileSync(new URL(file, dir), "utf8")) as Workflow;
+  if (!wf.nodes) return wf;
+  return { ...wf, nodes: wf.nodes.filter((n) => !ASKS.has(n.name)), connections: Object.fromEntries(Object.entries(wf.connections).filter(([from]) => !ASKS.has(from))) };
+};
 const fixture = (name: string) => JSON.parse(readFileSync(new URL(`fixtures/${name}.json`, dir), "utf8"));
 /** A fixture whose linked external tasks belong to `system` (the fixtures link microsoft-todo). */
 const linkedTo = (name: string, system: string, id?: string) => { const f = fixture(name); f.data.external_ids = f.data.external_ids.map((e: Param) => ({ ...e, system, ...(id !== undefined ? { external_id: id } : {}) })); return f; };

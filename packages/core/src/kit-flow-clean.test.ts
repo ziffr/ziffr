@@ -282,3 +282,10 @@ describe("the name and tags Ziffr gave a download", () => {
     expect(text).not.toMatch(/Acme|Secret margin|"tags"/);
   });
 });
+
+it("takes a run of 32 or more hex digits out of a webhook path, as a download makes one", () => {
+  const path = `ziffr-ask-${"0f".repeat(18)}`;
+  const out = cleanFlow(JSON.stringify({ name: "A", nodes: [{ name: "Ziffr asks", type: "n8n-nodes-base.webhook", parameters: { path } }], connections: {} }));
+  expect(out.text).not.toContain(path);
+  expect(out.removed.join()).toContain("random webhook path");
+});
