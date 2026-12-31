@@ -988,6 +988,7 @@ export const ApiDashboard = ApiDashboardSummary.extend({
   snapshot_every: z.string().nullable().describe("How often a Snapshot is taken by itself."),
   snapshot_wait_days: z.number().int(),
   widgets: z.array(ApiWidget),
+  provisional: z.array(z.object({ metric: z.string(), asOf: z.string() })).optional().describe("The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does."),
 });
 
 /** GET /dashboards answers this. */

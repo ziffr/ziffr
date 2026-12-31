@@ -797,7 +797,7 @@ export type Widget = { id: number; view: string; title: string | null; metrics: 
 export type ThemePictures = { id: number; logo: string | null; background: string | null };
 
 /** A dashboard with its introduction and its widgets in reading order. */
-export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[] };
+export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[]; provisional?: { metric: string; asOf: string }[] };
 /** A dashboard's Theme (by name) and Font Set, null for the team default, and how often a Snapshot is taken by itself. */
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: "week" | "month" | "quarter" | "half" | "year" | null; snapshot_wait_days: number };
 /** A Theme with its Theme file. */

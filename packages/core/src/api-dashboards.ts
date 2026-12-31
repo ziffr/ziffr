@@ -3,6 +3,7 @@
 // creator, through the very functions the web app uses, so it may change only what the creator may change, and only
 // while the creator's role may create. A key never shares, deletes, publishes a View Link, edits a Free Layout or saves a template: who sees what stays a decision people make. Every change
 // it makes is a Version that names the key, so the owner can see it and restore what came before.
+import { shownProvisional } from "./provisional";
 import { lateForSections } from "./section-late";
 import { isSection, sectionLine, sectionLineOf, sectionPicks, sectionText, widgetForReader, type SectionLineKind, withoutCutSectionWords } from "./section-rules";
 import { resolveTagWidgets } from "./tag-widgets";
@@ -74,7 +75,7 @@ export const noteOf = (w: Pick<Widget, "template" | "settings">): { note?: ApiNo
   (w.template === "note" ? { note: { text: String(w.settings?.note ?? ""), highlighted: w.settings?.noteHighlight === true } } : {});
 
 /** A dashboard with its introduction and its widgets, in reading order. */
-export type ApiDashboard = ApiDashboardSummary & DashboardLook & { intro: string; widgets: ApiWidget[] };
+export type ApiDashboard = ApiDashboardSummary & DashboardLook & { intro: string; widgets: ApiWidget[]; provisional?: { metric: string; asOf: string }[] };
 
 /** A template as a program sees it: a built-in view, a team Widget Template or a Dashboard Template, with its Slots
  * and the Metrics suggested for each (only those the creator sees). */
@@ -276,7 +277,10 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
     seenMetrics(actor),
   ]);
   const rows = (await openRows("widgets", actor.workspaceId, data)) as Widget[];
-  const section = await sectionsAsSeen(actor, rows, byId);
+  // The Metrics here that show a Provisional value (spec 0149): only of those the creator sees, the mark and no number.
+  const drawn = [...new Set(rows.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))].filter((m) => byId.has(m));
+  const [section, early] = await Promise.all([sectionsAsSeen(actor, rows, byId), shownProvisional(actor.workspaceId, drawn)]);
+  const provisional = drawn.flatMap((m) => early[m] ? [{ metric: byId.get(m)!.slug, asOf: early[m].asOf }] : []);
   const widgets = rows.map((w): ApiWidget => {
     // A widget over a Metric the program may not read keeps its place; the words typed about that Metric stay behind.
     const closed = !widgetForReader(w, (m) => byId.has(m));
@@ -291,7 +295,7 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
       ...(w.settings?.numberLook === "calm" ? { numberLook: "calm" as const } : {}),
     };
   });
-  return { ...summary(d), intro: d.intro ?? "", ...(await lookOf(actor.workspaceId, d.id)), widgets };
+  return { ...summary(d), intro: d.intro ?? "", ...(await lookOf(actor.workspaceId, d.id)), widgets, ...(provisional.length ? { provisional } : {}) };
 }
 
 /** The look of a dashboard the caller has already checked the actor sees. */

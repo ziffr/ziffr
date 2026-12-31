@@ -49,10 +49,12 @@ export function shapeMetric(data: any) {
 export function shapeDashboard(data: any) {
   const d = data && data.dashboard;
   if (!d || typeof d.name !== "string" || !Array.isArray(d.widgets)) return null;
+  // A Metric with a Provisional value is marked in the words themselves (spec 0149).
+  const early = new Map<string, string>((Array.isArray(d.provisional) ? d.provisional : []).map((p: any) => [String(p?.metric), ` (provisional, ${String(p?.asOf).slice(0, 10)})`]));
   const tiles = d.widgets.slice(0, 24).map((w: any) => ({
     title: String((w && (w.title || (w.words && w.words.headline) || (w.note && w.note.text) || (w.metrics && w.metrics[0]) || w.view)) || "Widget").slice(0, 120),
     view: String((w && w.view) || "").slice(0, 40),
-    metrics: Array.isArray(w && w.metrics) ? w.metrics.slice(0, 3).map((s: any) => String(s).slice(0, 60)) : [],
+    metrics: Array.isArray(w && w.metrics) ? w.metrics.slice(0, 3).map((s: any) => String(s).slice(0, 60) + (early.get(String(s)) ?? "")) : [],
   }));
   return { name: d.name.slice(0, 200), intro: typeof d.intro === "string" ? d.intro.slice(0, 400) : "", tiles, more: Math.max(0, d.widgets.length - tiles.length), link: typeof d.url === "string" ? d.url : null };
 }
