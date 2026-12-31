@@ -2089,6 +2089,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -2262,6 +2265,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -2439,6 +2445,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -2612,6 +2621,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -2789,6 +2801,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -2962,6 +2977,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -3139,6 +3157,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -3312,6 +3333,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -3489,6 +3513,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -3662,6 +3689,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -3839,6 +3869,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -4012,6 +4045,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -4189,6 +4225,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -4362,6 +4401,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {
@@ -4539,6 +4581,9 @@
             "waiting": {
               "type": "boolean"
             },
+            "provisional": {
+              "type": "boolean"
+            },
             "step": {
               "type": "object",
               "required": [
@@ -4712,6 +4757,9 @@
               "additionalProperties": false
             },
             "waiting": {
+              "type": "boolean"
+            },
+            "provisional": {
               "type": "boolean"
             },
             "step": {

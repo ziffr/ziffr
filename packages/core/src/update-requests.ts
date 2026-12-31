@@ -1,0 +1,183 @@
+// Update Requests (GLOSSARY: Update Request; spec 0149): one person's request for the running period's numbers of a
+// dashboard or of one Metric. Preview and send share one plan, so what is shown is what is asked. Only Metrics the
+// requester may see are planned, and no name is shown that they may not see.
+import { visibleMetricIds } from "./access";
+import type { Actor } from "./actor";
+import { Forbidden, Refused } from "./actor";
+import { startAsking, stepOf } from "./asking-run";
+import { assertCanEditDashboard } from "./dashboards";
+import { db } from "./db";
+import { DEMO_WORKSPACE_ID } from "./team";
+import { deliverPrompt } from "./deliveries";
+import { yearStartFor } from "./fiscal-year";
+import { formulaInputs } from "./formula";
+import { dashboardWidgets } from "./page-data";
+import { periodLabel, periodStart } from "./periods";
+import { openNames } from "./sealed-columns";
+import type { Metric, Period } from "./types";
+import { widgetMetricIds } from "./widget-metrics";
+import { workspaceToday } from "./workspace-clock";
+import { addWorkingDays } from "./workflow-rules";
+import { whoToAsk } from "./workflow-engine";
+import { getOrdinaryMetrics } from "./workspace-data";
+
+/** What is asked for: every Metric of a dashboard, or one Metric. */
+export type UpdateTarget = { dashboardId: number } | { metricId: number };
+/** One Metric in the preview, with the reason or the names that belong to its group. */
+export type UpdateRow = { metricId: number; name: string; detail: string };
+/** The preview: what happens to each Metric when the request is sent. */
+export type UpdatePlan = { fresh: UpdateRow[]; ask: UpdateRow[]; derived: UpdateRow[]; cannot: UpdateRow[] };
+
+const NOTE_LIMIT = 200;
+
+/** Who may send one: a dashboard's owner and Editors, or the Metric's owner and the Workspace's Owners and Admins.
+ * Guests and the demo never. */
+async function targetMetrics(actor: Actor, target: UpdateTarget): Promise<{ metrics: Metric[]; visible: Metric[] }> {
+  if (actor.workspaceId === DEMO_WORKSPACE_ID || actor.role === "guest") throw new Forbidden();
+  const all = await getOrdinaryMetrics(actor.workspaceId);
+  const sees = await visibleMetricIds(actor.workspaceId, actor.personId, all);
+  const visible = all.filter((m) => sees.has(m.id));
+  if ("metricId" in target) {
+    const metric = visible.find((m) => m.id === target.metricId);
+    if (!metric || (metric.owner_id !== actor.personId && actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
+    return { metrics: [metric], visible };
+  }
+  await assertCanEditDashboard(actor, target.dashboardId);
+  const widgets = await dashboardWidgets(actor, target.dashboardId);
+  const placed = new Set(widgets.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)));
+  return { metrics: visible.filter((m) => placed.has(m.id)), visible };
+}
+
+async function namesOf(ws: string, ids: string[]): Promise<string> {
+  const { data } = await db().from("profiles").select("id, name").in("id", ids);
+  return (await openNames(ws, data ?? [])).map((p) => String(p.name)).join(", ");
+}
+
+type Planned = UpdatePlan & { asks: { metric: Metric; period: string; people: { ask: string; submitter: string }[] }[] };
+
+async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Promise<Planned> {
+  const ws = actor.workspaceId;
+  const { metrics, visible } = await targetMetrics(actor, target);
+  const today = await workspaceToday(ws);
+  const days = Number.isInteger(freshDays) ? Math.min(Math.max(freshDays, 1), 31) : 1;
+  const since = new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const out: Planned = { fresh: [], ask: [], derived: [], cannot: [], asks: [] };
+  const queue = [...metrics];
+  const seen = new Set<number>();
+  for (let i = 0; i < queue.length; i++) {
+    const m = queue[i];
+    if (seen.has(m.id)) continue;
+    seen.add(m.id);
+    const row = (detail: string): UpdateRow => ({ metricId: m.id, name: m.name, detail });
+    if (m.archived_at) { out.cannot.push(row("Archived.")); continue; }
+    if (m.formula) {
+      // Its inputs join the request, those the requester may see.
+      const slugs = new Set(formulaInputs(m.formula));
+      queue.push(...visible.filter((x) => slugs.has(x.slug)));
+      out.derived.push(row("Worked out from other numbers."));
+      continue;
+    }
+    const period = periodStart(today, m.period as Period, await yearStartFor(ws, m.period as Period));
+    const [{ data: values }, { data: early }, { data: asked }] = await Promise.all([
+      db().from("observations").select("created_at").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1),
+      db().from("provisional_values").select("as_of").eq("workspace_id", ws).eq("metric_id", m.id).eq("period_start", period).order("created_at", { ascending: false }).limit(1),
+      db().from("update_request_metrics").select("request_id").eq("workspace_id", ws).eq("metric_id", m.id).eq("asked_on", today).limit(1),
+    ]);
+    const valueDay = values?.[0] ? await workspaceToday(ws, new Date(String(values[0].created_at))) : "";
+    if (valueDay >= since || String(early?.[0]?.as_of ?? "") >= since) { out.fresh.push(row("Already in.")); continue; }
+    if (asked?.length) { out.cannot.push(row("Already asked for today.")); continue; }
+    const people = await whoToAsk(m.id, today);
+    if (!people.length) {
+      const { count } = await db().from("tokens").select("id", { count: "exact", head: true }).eq("metric_id", m.id);
+      out.cannot.push(row(count ? "A Feed sends it, so there is nobody to ask." : "Nobody is set to send it."));
+      continue;
+    }
+    out.ask.push(row(await namesOf(ws, people.map((p) => p.ask))));
+    out.asks.push({ metric: m, period, people: people.map((p) => ({ ask: p.ask, submitter: p.submitter })) });
+  }
+  return out;
+}
+
+/** What sending would do, without doing it. */
+export async function previewUpdateRequest(actor: Actor, target: UpdateTarget, freshDays = 1): Promise<UpdatePlan> {
+  const { fresh, ask, derived, cannot } = await plan(actor, target, freshDays);
+  return { fresh, ask, derived, cannot };
+}
+
+/** Sends the request: one message per person with all their Metrics (GLOSSARY: Combined Prompt). No reminder and no
+ * Escalation follows, and the ordinary asking of the period is not touched. A Metric is asked for once a day. */
+export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, options: { freshDays?: number; skip?: number[]; note?: string } = {}): Promise<{ id: number; asked: number }> {
+  const ws = actor.workspaceId;
+  const note = String(options.note ?? "").replace(/\s+/g, " ").trim();
+  if (note.length > NOTE_LIMIT) throw new Refused(`Keep the note under ${NOTE_LIMIT} characters.`);
+  const skip = new Set(Array.isArray(options.skip) ? options.skip : []);
+  const asks = (await plan(actor, target, options.freshDays ?? 1)).asks.filter((a) => !skip.has(a.metric.id));
+  if (!asks.length) throw new Refused("There is nothing to ask for.");
+  const today = await workspaceToday(ws);
+  const { data: request, error } = await db().from("update_requests").insert({ workspace_id: ws, requested_by: actor.personId, dashboard_id: "dashboardId" in target ? target.dashboardId : null, expires_on: addWorkingDays(today, 1) }).select("id").single();
+  if (error || !request) throw new Error("The request could not be sent.", { cause: error });
+  const id = Number(request.id);
+  const requester = await namesOf(ws, [actor.personId]);
+  const run = startAsking(ws, today);
+  const step = stepOf(run);
+  let asked = 0;
+  for (const a of asks) {
+    // The database refuses a second ask for a Metric on one day, however many people press at once.
+    const { error: taken } = await db().from("update_request_metrics").insert({ request_id: id, workspace_id: ws, metric_id: a.metric.id, period_start: a.period, asked_on: today });
+    if (taken) continue;
+    asked++;
+    const label = periodLabel(a.period, a.metric.period as Period, await yearStartFor(ws, a.metric.period as Period));
+    const words = `Where does ${label} stand today? ${requester} asks.${note ? ` ${note}` : ""}`;
+    for (const p of a.people) {
+      await deliverPrompt({ into: step.into, metricId: a.metric.id, submitterId: p.ask, standingInFor: p.ask !== p.submitter ? p.submitter : undefined, senderId: actor.personId, period: a.period, queue: true, note: words, updateRequestId: id });
+    }
+  }
+  if (!asked) {
+    await db().from("update_requests").delete().eq("id", id).eq("workspace_id", ws);
+    throw new Refused("These were already asked for today.");
+  }
+  await run?.flush();
+  return { id, asked };
+}
+
+/** Cancels the requester's own open request: its asks stop counting and nobody is told anything more. */
+export async function cancelUpdateRequest(actor: Actor, id: number): Promise<void> {
+  const { data } = await db().from("update_requests").update({ cancelled_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("requested_by", actor.personId).is("cancelled_at", null).select("id");
+  if (!data?.length) throw new Forbidden();
+  await db().from("prompts").delete().eq("workspace_id", actor.workspaceId).eq("update_request_id", id).is("answered_at", null);
+}
+
+/** How an open request stands, for the status panel: "3 of 8 in" and who has not answered. */
+export type UpdateProgress = { id: number; total: number; in: number; waiting: { name: string; asked: string }[]; mine: boolean };
+
+/** The open requests of a target that this person may follow: whoever may send one. Metrics they may not see are
+ * neither counted nor named. */
+export async function updateProgress(actor: Actor, target: UpdateTarget): Promise<UpdateProgress[]> {
+  const ws = actor.workspaceId;
+  let visible: Metric[];
+  try {
+    ({ visible } = await targetMetrics(actor, target));
+  } catch (e) {
+    if (e instanceof Forbidden) return [];
+    throw e;
+  }
+  const query = db().from("update_requests").select("id, requested_by").eq("workspace_id", ws).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws));
+  const scoped = "dashboardId" in target ? query.eq("dashboard_id", target.dashboardId) : query;
+  const { data: requests } = await scoped.order("id", { ascending: false }).limit(20);
+  const out: UpdateProgress[] = [];
+  for (const r of requests ?? []) {
+    const { data: items } = await db().from("update_request_metrics").select("metric_id, answered_at").eq("request_id", r.id);
+    const mineOf = (items ?? []).flatMap((i) => {
+      const m = visible.find((x) => x.id === i.metric_id);
+      return m && (!("metricId" in target) || m.id === target.metricId) ? [{ m, done: !!i.answered_at }] : [];
+    });
+    if (!mineOf.length || mineOf.every((i) => i.done)) continue;
+    const waiting = [];
+    for (const i of mineOf.filter((x) => !x.done)) {
+      const { data: prompts } = await db().from("prompts").select("submitter_id").eq("workspace_id", ws).eq("update_request_id", r.id).eq("metric_id", i.m.id).is("answered_at", null);
+      waiting.push({ name: i.m.name, asked: await namesOf(ws, (prompts ?? []).map((p) => String(p.submitter_id))) });
+    }
+    out.push({ id: Number(r.id), total: mineOf.length, in: mineOf.filter((i) => i.done).length, waiting, mine: r.requested_by === actor.personId });
+  }
+  return out;
+}

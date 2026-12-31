@@ -3,6 +3,7 @@
 // values, a person or a Feed only for what every Member sees; for anything else the message holds ids, the period and a
 // link. A Personal Webhook gets a message only for what its person may see now, and nothing otherwise.
 import type { WorkflowConfig, WorkflowStep } from "./types";
+import { provisionalValues } from "./provisional";
 import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { alertContext, viewAt } from "./alert-firing";
 import { db } from "./db";
@@ -17,7 +18,7 @@ import { seenByEveryone } from "./webhook-task-facts";
 import { openWorkflowRow } from "./workflow-rows";
 
 type Env = Omit<MessageEnvelope, "replyText">;
-type Send = { webhook_id?: string; tell_step_id?: string | null; workspace_id: string; type: string; thread_message_id: number | null; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null };
+type Send = { webhook_id?: string; tell_step_id?: string | null; workspace_id: string; type: string; thread_message_id: number | null; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null; provisional?: boolean | null };
 type Personal = { personId: string; metricIds: readonly number[] };
 type Built = { full: WebhookMessage; redacted: null } | null;
 
@@ -79,16 +80,21 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   const link = linkTo(`/metrics/${m.id}`);
   const workflowId = send.workflow_id;
   if (!full) {
-    return { full: buildJourneyMessage(send.type, { workflow: workflowId === null ? null : { id: workflowId }, metric: { id: m.id }, period, waiting: send.waiting, link }, env), redacted: null };
+    return { full: buildJourneyMessage(send.type, { workflow: workflowId === null ? null : { id: workflowId }, metric: { id: m.id }, period, waiting: send.waiting, provisional: send.provisional, link }, env), redacted: null };
   }
-  const facts: JourneyFacts = { workflow: workflowId === null ? null : { id: workflowId, name: await workflowName(ws, workflowId) }, metric: { id: m.id, name: m.name }, period, waiting: send.waiting, link };
+  const facts: JourneyFacts = { workflow: workflowId === null ? null : { id: workflowId, name: await workflowName(ws, workflowId) }, metric: { id: m.id, name: m.name }, period, waiting: send.waiting, provisional: send.provisional, link };
   if (step) {
     const view = await viewAt(ctx, m, period);
     Object.assign(facts, { step: { name: step.name }, valueIn: !!view && view.value !== null && !view.soFar });
   }
   const approval = send.type === "value.approval_requested";
   // A value only once it counts; one waiting for Approval only to a person who may see it (never a Workspace Webhook).
-  if (VALUE_AFTER.includes(send.type) || (approval && personal && !m.formula)) {
+  // A Provisional value (spec 0149) is not among the Observations: it is read where it is kept, and may be gone by now.
+  if (send.provisional) {
+    const early = (await provisionalValues(ws, [m.id])).find((p) => p.period === period);
+    if (early) facts.value = formatValue(m, early.value, ctx.style);
+    else if (send.type === "value.recorded") return null;
+  } else if (VALUE_AFTER.includes(send.type) || (approval && personal && !m.formula)) {
     const read = await unlessNewerValue(m.id, period, async () => {
       const view = await viewAt(ctx, m, period, personal?.personId);
       const counts = !!view && !view.pending && !view.soFar && !view.held;

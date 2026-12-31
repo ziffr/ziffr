@@ -74,7 +74,7 @@ export async function missingAskedPeriod(ws: string, metric: Metric, today: stri
   const [{ data: values }, { data: states }, { data: prompts }] = await Promise.all([
     mustRead(db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
     mustRead(db().from("period_states").select("state").eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
-    mustRead(db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).limit(1), UNREAD),
+    mustRead(db().from("prompts").select("id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).is("update_request_id", null).limit(1), UNREAD),
   ]);
   if (values?.length || states?.[0]?.state === "locked") return null;
   if (states?.length || prompts?.length) return period;

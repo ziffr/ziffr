@@ -8,7 +8,7 @@ const BY_SOURCE = ["web_form", "slack", "teams", "telegram", "email", "api", "mc
 
 /** Queues one event about a Metric's period. `once` tells it a single time per period, or per recorded value; `source`
  * left out is taken from the latest recording; `by: "latest"` names its sender as the person. Never throws. */
-export async function announceJourney(type: WebhookEventName, metricId: number, period: string, o: { source?: ChangeSource; personId?: string | null; by?: "latest"; once?: "period" | "recording"; threadMessageId?: number | null } = {}): Promise<void> {
+export async function announceJourney(type: WebhookEventName, metricId: number, period: string, o: { source?: ChangeSource; personId?: string | null; by?: "latest"; once?: "period" | "recording"; threadMessageId?: number | null; provisional?: boolean } = {}): Promise<void> {
   try {
     const [{ data: metric }, { data: latest }, { data: state }] = await Promise.all([
       db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle(),
@@ -21,7 +21,7 @@ export async function announceJourney(type: WebhookEventName, metricId: number, 
     const source = o.source ?? { type: BY_SOURCE.find((t) => t === from) ?? "system" };
     const once = o.once ? `${type}:${metricId}:${period}${o.once === "recording" ? `:${value?.id ?? ""}` : type === "value.asked" ? `:${o.personId ?? ""}` : ""}` : undefined;
     await queueWebhookEvent(String(metric.workspace_id), type, source, {
-      metricId, period, once, threadMessageId: o.threadMessageId ?? undefined,
+      metricId, period, once, threadMessageId: o.threadMessageId ?? undefined, provisional: o.provisional,
       personId: (o.by === "latest" ? (value?.submitter_id as string | null) : o.personId) ?? undefined,
       waiting: type === "value.submitted" ? state?.state === "approval" || state?.rejected === true : undefined,
     });

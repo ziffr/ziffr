@@ -270,7 +270,7 @@ export async function askForMissingValues(actor: Actor): Promise<{ asked: number
     // `sent_at` is an instant, not a day of a period: "asked today" stays counted from the server's midnight.
     const [have, { count: asked }] = await Promise.all([
       hasValue(m.id, period),
-      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).gte("sent_at", isoDay(new Date())),
+      db().from("prompts").select("id", { count: "exact", head: true }).eq("metric_id", m.id).eq("submitter_id", t.submitter_id).eq("period_start", period).is("answered_at", null).is("update_request_id", null).gte("sent_at", isoDay(new Date())),
     ]);
     if (have || asked) continue; // already there, or already asked today
     // Queued: the deliveries job sends them, so asking many people never waits on the mail server.

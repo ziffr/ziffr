@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { markAnswered, recordProvisional, updateAskAnswered } from "./provisional";
 import { batchRead } from "./batch-reads";
 import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
@@ -396,6 +397,15 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     earlierStaysUnsaid(workspaceId, metric, period, filled, senderId),
   ]);
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A number for the running period given for an Update Request is a Provisional value (spec 0149): it is kept apart and
+  // never stands in for the final one, so none of what follows a recorded value runs. A sum is complete as recorded.
+  const early = !preview && !forecast && !filled && period === current && metric.in_period_aggregation !== "sum"
+    ? await updateAskAnswered(workspaceId, metric.id, period, submitterId, input.promptId ?? null) : null;
+  if (early) {
+    const said = `Noted as today's number: ${fv(value)} for ${when}. You are still asked for the final one.`;
+    await recordProvisional({ ws: workspaceId, metricId: metric.id, period, value, submitterId, source: input.source, requestId: early.requestId, said: "a number for today is in." });
+    return log({ ...base, ok: true, outcome: "recorded", detail: said });
+  }
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const ahead = aheadNote(forecast, input, [filled, submitterId]);
   const write = writerFor(forecast, preview, record, ahead.words);
@@ -420,6 +430,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   if (breakdown && result.ok) result.detail += breakdownWords(breakdown, rowsSum, fv);
   if (result.ok) result.detail += heldNote;
   // The first accepted value closes the Prompt, by whichever way it arrived (prompt-ways.ts); one that comes second says so.
+  if (!forecast && !preview) await markAnswered(workspaceId, metric.id, period);
   if (result.ok && !preview && !forecast) result.detail += await settlePrompts({ ws: workspaceId, prompt, metricId: metric.id, senderId, source: input.source, captured: !!captured, period, said: `${fv(value)} for ${metric.name}, ${when}.`, second: secondWords(result.outcome, { value, before, after: Number(data.after), fv, hideEarlier, figure: FIGURE_WORDS[choiceOf(metric)] }) });
   const closeFilled = async () => {
   // A Filled-in Value closes every open Prompt of its Metric and period, the submitter's and the Stand-in's (spec 0046),
