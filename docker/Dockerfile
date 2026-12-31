@@ -29,7 +29,8 @@ ARG ZIFFR_RELEASE_DATE=
 RUN node scripts/stamp-release-date.mjs "$ZIFFR_RELEASE_DATE"
 # Placeholders only so the build can load modules that make clients on import; the build inlines none of them (only
 # NEXT_PUBLIC_* would be, and nothing reads those any more). The check after the build makes sure.
-RUN NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 \
+# The type check of `next build` needs more than Node's default heap (about 4 GB).
+RUN NODE_OPTIONS=--max-old-space-size=8192 NEXT_OUTPUT=standalone NEXT_TELEMETRY_DISABLED=1 \
     SUPABASE_URL=http://build.invalid SUPABASE_ANON_KEY=build-placeholder SUPABASE_SERVICE_ROLE_KEY=build-placeholder \
     pnpm --filter @ziffr/web build \
  && ! grep -rlq "build-placeholder\|build\.invalid" apps/web/.next/static apps/web/.next/standalone/apps/web/.next/server \

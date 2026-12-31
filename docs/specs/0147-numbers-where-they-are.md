@@ -1,6 +1,6 @@
 # 0147: Numbers where they are
 
-**Status:** draft
+**Status:** accepted
 
 A person keeps their numbers in their own spreadsheets. They show Ziffr once where each number is, and Ziffr finds it there in every later version of the file. Nothing in the file is changed or added.
 
@@ -12,14 +12,14 @@ Builds on [0146](0146-add-your-numbers-from-excel.md) (the `Ziffr` tab, which st
 
 ## Words
 
-- **Place:** where one Metric's values are in one kind of file, and where their dates are. Add it to `GLOSSARY.md` with the build.
+- **Place:** where one Metric's values are in one kind of file, and where their dates are. In `GLOSSARY.md` it is **Place in a file**, since **Place** already means a rank among Peers.
 - **Spreadsheet Source:** one kind of file that comes again and again (the monthly OPEX file, the revenue model), with its Places. One file may hold many Metrics' Places or only one; one Workspace has many Sources.
 
 ## Shapes
 
 | Shape | The number | Its date | What identifies it |
 | --- | --- | --- | --- |
-| Across | a row, one column per period | a header row | tab, section headings above, row label |
+| Across | a row, one column per period | a header row | tab, section headings above, row label; where those are there twice, also the block title left of the labels, or else the first line of its group |
 | Down | a column, one row per period | a date column | tab, table heading, column header |
 | Single | one cell, overwritten | a date cell in the file, or a rule: last completed period, or current period | tab, section, the label left of or above it |
 
@@ -71,6 +71,7 @@ A downloaded n8n workflow takes the newest file from a OneDrive, SharePoint or G
 ## Safety
 
 - The workbook is untrusted: limits on file size, unpacked size, tabs, rows and columns; formulas are never evaluated; labels are only ever shown as text; no label becomes a key or a query.
+- The parse runs apart from the page and the server, in a worker with a time limit (and, on the server, a memory limit that also watches how far the process grows, a smaller limit on what a file unpacks to, one delivery at a time per person and per Workspace, an hourly limit per key and per person, and the key checked again before anything is recorded): what slips past the size check ends the worker, and the file is refused.
 - A dropped file: only confirmed values, their periods and the anchor labels of confirmed Places leave the browser.
 - Places are written and used through the core with an `Actor`; a Source never lets a person send or learn a Metric they may not submit.
 
@@ -186,6 +187,8 @@ Test files are in `apps/web/src/spreadsheet-source/` unless a path says otherwis
 ### G. Real applications
 
 The generator's files imitate Excel and Google Sheets. So a selection covering every trait of A is also opened and saved by the real applications: Excel (Microsoft 365) and Google Sheets, with its `.xlsx` export. The saved copies are committed in `packages/core/src/test/workbooks/real/`, beside the generated originals, and read against the same truth. Pivot tables, conditional formats and number styles that only the real application writes are added there by hand, once. This runs when the files are made, not on every build, because it needs a sign-in.
+
+The committed copies are from Google Sheets only; no Excel was at hand. The same run is to be repeated with real Excel, and the hand-made additions (pivot table, conditional format, Accounting style) are still to be made.
 
 ## Not covered
 

@@ -56,7 +56,7 @@ export const FIXED_PAGES = new Set([
   "/settings/keys", "/settings/library", "/developer-tools", "/developer-tools/design", "/developer-tools/packs", "/developer-tools/test", "/settings/organisation-requests",
   "/settings/plan", "/settings/profile", "/settings/promotions", "/settings/schedule", "/settings/size/make-room",
   "/settings/starter-kits", "/settings/starter-kits/new", "/settings/tags", "/settings/usage", "/settings/workspace",
-  "/settings/your-webhooks", "/setup", "/sources", "/stories", "/team", "/themes", "/try", "/try/n8n", "/try/start",
+  "/settings/your-webhooks", "/setup", "/sources", "/sources/spreadsheet", "/stories", "/team", "/themes", "/try", "/try/n8n", "/try/start",
   "/welcome", "/welcome/import", "/workflows",
 ]);
 
@@ -74,7 +74,7 @@ export const MASKED_PAGES = [
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
   "/settings/starter-kits/drafts/:draft/questions", "/settings/starter-kits/installed/:id",
-  "/settings/starter-kits/kit/:publisher/:slug", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
+  "/settings/starter-kits/kit/:publisher/:slug", "/sources/spreadsheet/:source", "/stories/:story", "/use-pack/:pack", "/use-pack/:pack/:task",
   "/welcome/import/:import", "/workflows/:workflow",
 ];
 

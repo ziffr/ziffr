@@ -6883,7 +6883,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 
 `POST /dashboards/{id}/snapshots` · scope `dashboards:write`
 
-Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (every value locked, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
+Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (all values in, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
 
 **Parameters**
 
@@ -7246,6 +7246,36 @@ The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Cont
 - 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
 - 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
 - 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
+## Hand over spreadsheet files
+
+`POST /spreadsheet-files` · scope `spreadsheet`
+
+For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key and 60 per person an hour. One delivery at a time per person and per Workspace. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.
+
+**Body** (multipart/form-data)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `file` | array of string (at most 2) | yes | One or two spreadsheet files, at most 20 MB each. |
+| `modified` | array of string, at most 40 characters (at most 2) | no | When each file was last changed (ISO 8601), in the same order. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `recorded` | integer | yes | Values recorded. |
+| `held` | integer | yes | Figures held because two files disagree. |
+| `recognised` | boolean | yes | A file held confirmed places. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 413: `invalid_request`, message `too_large`: a file or the whole body is too large.
+- 422: `unprocessable`: a file cannot be read; the message is a code such as `password_protected`, or `too_involved` for a file that takes too long or too much memory to read.
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 

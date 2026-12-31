@@ -1,11 +1,11 @@
 /**
- * The test corpus of a Spreadsheet Source (spec 0147): loading the generated workbooks and their truth, the switch that
- * runs the tests of the reader, and the comparison of a reading with the truth.
+ * The test corpus of a Spreadsheet Source (spec 0147): loading the generated workbooks and their truth, and the comparison of a reading with the truth.
  */
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { gunzipSync } from "node:zlib";
 
 import type {
   CellAddress,
@@ -24,11 +24,8 @@ import { expect } from "vitest";
 const WORKBOOKS = join(__dirname, "../../../../packages/core/src/test/workbooks");
 /** The committed corpus. */
 export const CORPUS = join(WORKBOOKS, "corpus");
-
-/** The one switch. Off until the feature exists: the tests of the reader are then skipped, not failed. */
-export const BUILT = process.env.ZIFFR_SPREADSHEET_BUILT === "1";
-/** Said in the name of every skipped suite. */
-export const WAITING = BUILT ? "" : " [waiting for the build of spec 0147; set ZIFFR_SPREADSHEET_BUILT=1]";
+/** The committed large workbooks, whose truth table is kept packed. */
+export const BIG = join(WORKBOOKS, "big");
 
 /** A cell the truth points at, with what the file holds there. */
 export type Evidence = CellAddress & { raw: number | string | null; formula: boolean; saved: boolean };
@@ -66,7 +63,9 @@ export type TruthCase = {
 
 /** The truth table of a generated folder. */
 export function truth(folder = CORPUS): TruthCase[] {
-  return JSON.parse(readFileSync(join(folder, "truth.json"), "utf8")) as TruthCase[];
+  const plain = join(folder, "truth.json");
+  const text = existsSync(plain) ? readFileSync(plain, "utf8") : gunzipSync(readFileSync(`${plain}.gz`)).toString("utf8");
+  return JSON.parse(text) as TruthCase[];
 }
 
 /** One case of the committed corpus. */

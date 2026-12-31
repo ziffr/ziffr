@@ -351,6 +351,8 @@ The same page lists who has a **Calendar Link**, a secret address that shows the
 
 Below are **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of chosen Metrics (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each shows the person, when made and last read, never the address or Metrics. The bin icon revokes it. An Owner switches **Allow Spreadsheet Links in this Workspace** (on at first). Switching off ends every address for good and removes the button from the Metrics list.
 
+The same page lists, to Owners and Admins, the **Keys for spreadsheet files**: the keys a person's workflow hands over their [spreadsheet files](11-adding-values.md#let-a-spreadsheet-come-by-itself) with, with the person, the days it was made and last used, the day it ends, and a button to revoke it.
+
 ## Feeds
 
 A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** on **Send values with a Feed**. See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.

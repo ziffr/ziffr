@@ -42,9 +42,13 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 /** Files that read observations only to store, keep, count, move, delete, ask, remind or show a value as it was recorded: no average,
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
+  "packages/core/src/webhook-announce.ts", // reads who sent the latest value and how, no number; calculates nothing
+  "packages/core/src/webhook-journey.ts", // reads only the id of the latest value; calculates nothing
+  "packages/core/src/closing.ts", // only asks whether a period has a value, Not applicable too; calculates nothing
   "packages/core/src/github-connect.ts", // githubNotice only asks whether any value exists, Not applicable too; calculates nothing
   "packages/core/src/first-steps.ts", // only asks whether a system has sent anything, Not applicable too; calculates nothing
   "packages/core/src/metric-bulk-numbers.ts",
+  "packages/core/src/spreadsheet-sources.ts", // only asks whether a file's figure equals the stored one, -1 like any other; a value goes in through submitValue, which takes a Step only (spreadsheet-sources.db.test.ts)
   "packages/core/src/snapshot-status.ts", // only asks whether this period already has a value, Not applicable too; calculates nothing
   "packages/core/src/missing.ts", // keeps a period answered Not applicable out of what is missing, and reads when a value came; calculates nothing
   "ee/hierarchies/src/missing.ts", // only asks whether this period already has a value; calculates nothing
@@ -70,7 +74,7 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/quick-add-home.ts", "packages/core/src/range-hold.ts", "packages/core/src/record-own-value.ts", "packages/core/src/reply-offers.ts", "packages/core/src/retention-job.ts",
   "packages/core/src/retention-setting.ts", "packages/core/src/schedule.ts", "packages/core/src/setup-first-metric.ts", "packages/core/src/showcase-history.ts", "packages/core/src/showcase-verify.ts", "packages/core/src/tips.ts",
   "packages/core/src/total-page.ts", "packages/core/src/trial-end.ts", "packages/core/src/undo-offer.ts", "packages/core/src/undo-recheck.ts", "packages/core/src/undo-value.ts", "packages/core/src/usage-report.ts",
-  "packages/core/src/usage-set-up.ts", "packages/core/src/value-notes.ts", "packages/core/src/webhook-send.ts", "packages/core/src/what-works-here.ts", "packages/core/src/workspace-import-after.ts",
+  "packages/core/src/usage-set-up.ts", "packages/core/src/value-notes.ts", "packages/core/src/what-works-here.ts", "packages/core/src/workspace-import-after.ts",
   "packages/core/src/workspace-import-held.ts", // reads only which entry is the latest, to hold it again; no number
   "packages/core/src/internal/approval-note.ts", // reads only which period a filled-in value stands on and who entered it; no number
   "packages/core/src/webhook-task-facts.ts", // reads only the day a value was recorded; its numbers come from getSeriesOf

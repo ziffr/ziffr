@@ -149,6 +149,7 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  await db().from("spreadsheet_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
   // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
   if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) {

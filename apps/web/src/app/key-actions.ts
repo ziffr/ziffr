@@ -5,6 +5,7 @@ import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
 import * as keys from "@ziffr/core/access-keys";
 import type { Scope } from "@ziffr/core/actor";
+import { revokeWorkspaceSpreadsheetKey } from "@ziffr/core/spreadsheet-sources";
 
 /** Creates a key; the secret is returned this once and never shown again. */
 export async function createKey(input: { name: string; scopes: Scope[]; expiresOn: string; exportId?: string }) {
@@ -13,6 +14,15 @@ export async function createKey(input: { name: string; scopes: Scope[]; expiresO
     revalidatePath("/settings/keys");
     revalidatePath("/connectors/going-out", "layout");
     return r.secret;
+  });
+}
+
+/** Revokes a Spreadsheet Source's key of anyone in the Workspace (Owners and Admins). */
+export async function revokeSpreadsheetKeyOfWorkspace(id: string) {
+  return attempt(async () => {
+    await revokeWorkspaceSpreadsheetKey(await currentActor(), String(id));
+    revalidatePath("/connectors/going-out", "layout");
+    revalidatePath("/sources/spreadsheet", "layout");
   });
 }
 

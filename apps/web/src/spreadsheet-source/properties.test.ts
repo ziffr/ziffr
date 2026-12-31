@@ -6,14 +6,14 @@
 import type { Reading } from "@ziffr/core/spreadsheet-source";
 import { describe, expect, it } from "vitest";
 
-import { BUILT, WAITING, expectReading, generated, mapCase, reader, readVersion, truth } from "./corpus";
+import { expectReading, generated, mapCase, reader, readVersion, truth } from "./corpus";
 
 const SEEDS = Number(process.env.ZIFFR_WORKBOOK_SEEDS ?? 25);
 const START = Number(process.env.ZIFFR_WORKBOOK_START ?? 0);
 
 const figures = (reading: Reading) => reading.values.map((v) => `${v.metricId}|${v.period}|${v.value}`).sort();
 
-describe.skipIf(!BUILT)(`random workbooks${WAITING}`, () => {
+describe("random workbooks", () => {
   it(`holds its properties on ${SEEDS} seeds from ${START}`, { timeout: 60_000 + SEEDS * 500 }, async () => {
     const api = await reader();
     const failed: string[] = [];

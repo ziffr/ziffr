@@ -119,7 +119,7 @@ export function firstValueEnd(data: CanvasData): string | null {
 
 /** One finished period offered for a Snapshot: whether a Snapshot of it would hold any value, the id of its Closing
  * Snapshot (a period holds only one) and of its interim one, null when there is none the asker may open, and whether one
- * taken now would be the Closing one (everything is Locked, or the closing day has passed). */
+ * taken now would be the Closing one (all values are in, or the closing day has passed). */
 export type SnapshotChoice = SnapshotPeriod & { hasValues: boolean; takenId: number | null; interimId: number | null; closes: boolean };
 
 /** For each period length: the finished periods offered, newest first, and, when none of them holds a value but a
