@@ -26,6 +26,7 @@ export type DemoClass =
 
 /** Server actions that only read or preview, and change nothing, so they are never refused. */
 const READS: readonly string[] = [
+  "feed-actions:metricFeedRuns",
   "sources/spreadsheet/actions:readingContextAction",
   "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
@@ -79,6 +80,8 @@ const READS: readonly string[] = [
   "quick-look-actions:dashboardStatusList",
   "quick-look-actions:metricQuickLook",
   "quick-look-actions:quickLookTimeline",
+  "update-request-actions:updateRequestState",
+  "update-request-actions:previewUpdate",
   "search-actions:searchEverything",
   "search-actions:searchStart",
   "series-actions:sameNamedMetrics",
@@ -280,7 +283,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "spreadsheet-link-actions:setSpreadsheetLinks",
     "design-actions:addViewDesign",
     "design-actions:removeViewDesign",
+    "feed-actions:acceptFeedRunSuggestion",
     "feed-actions:addFeedToMetric",
+    "feed-actions:feedRunState",
     "feed-actions:createFeed",
     "feed-actions:createFeedKey",
     "feed-actions:createFeedWithSetup",
@@ -288,9 +293,13 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "feed-proposal-actions:declineFeed",
     "feed-proposal-actions:newFeedCode",
     "feed-actions:deleteFeed",
+    "feed-actions:dismissFeedSuggestion",
     "feed-actions:removeFeedFromMetric",
+    "feed-actions:runFeed",
     "feed-actions:renameFeed",
     "feed-actions:revokeFeedKey",
+    "feed-actions:replaceFeedSecret",
+    "feed-actions:saveFeedRunAddress",
     "feed-actions:setFeedFigure",
     "feed-actions:setFeedSchedule",
     "feed-actions:setFeedWinsOverPeople",
@@ -383,6 +392,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // Messages: email, Slack, Telegram, an invitation, a Webhook.
   sends: [
+    "update-request-actions:sendUpdate",
     "settings/release-lists/actions:publish",
     "settings/release-lists/actions:invite",
     "settings/release-lists/actions:sendNoticesAgain",
@@ -663,6 +673,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // leaves two of its own here on purpose: deleting a Metric and handing one over (the hand-over rewrites Shares and open Questions of
   // the seed's people and sends Notices; a deletion removes what dashboards of other visitors may show) wait for a decision of the owner.
   "not-yet": [
+    "update-request-actions:cancelUpdate",
     // Made decks (spec 0069) are opened to a visit by a ticket of their own; until then the demo's are as read-only as the seed's.
     "made-deck-actions:clearMadeAnswers",
     "made-deck-actions:footerOfMadeDeck",
@@ -708,6 +719,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "workflow-actions:duplicateWorkflow",
     "workflow-actions:saveWorkflow",
     "workflow-actions:setMetricWorkflow",
+    "workflow-actions:setWorkflowStartWebhooks",
   ],
 };
 

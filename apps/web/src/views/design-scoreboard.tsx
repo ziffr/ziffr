@@ -107,7 +107,7 @@ export function ScoreboardMark({ v }: { v: DesignValues }) {
                 <td className={`w-[28%] min-w-12 py-[0.43em] pl-2 ${TREND_FROM}`}>
                   {trend.length > 1 ? (
                     <span role="img" aria-label={`${m.name}: ${formatValue(m, trend[0].value, ns)} to ${formatValue(m, last.value, ns)} over ${trend.length} periods`} className="block">
-                      <Sparkline points={trend} height="1.6em" />
+                      <Sparkline provisional={by === m.period ? data.provisional?.[m.id]?.value : undefined} points={trend} height="1.6em" />
                     </span>
                   ) : null}
                 </td>

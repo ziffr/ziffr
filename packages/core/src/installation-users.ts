@@ -5,7 +5,7 @@
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { actingAdmin, assertInstallationAdmin, recordInstallationEvent, serverAdminAddresses, type InstallationActor } from "./installation-admins";
-import { endWhatBlockedPersonMade } from "./user-block-ends";
+import { endWhatBlockedPersonMade, forgetRunSecretsSeenBy } from "./user-block-ends";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { personBlocked } from "./user-block";
 
@@ -154,8 +154,19 @@ async function sweepOf(actor: InstallationActor, userId: string): Promise<void> 
   const { data: person, error } = await db().from("profiles").select("id").eq("auth_user_id", userId).is("contact_workspace", null).maybeSingle();
   if (error) throw new Error("Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.");
   if (!person) return;
+  await resetRunSecrets(actor, userId, person.id as string);
   const ended = await endWhatBlockedPersonMade(person.id as string);
   if (ended) await recordInstallationEvent(actor.personId, "user.items_ended", userId);
+}
+
+/** Once per block, so that ending access again does not clear a secret made since: the Installation's audit says whether
+ * it ran. One that failed wrote no line, and runs again. */
+async function resetRunSecrets(actor: InstallationActor, userId: string, personId: string): Promise<void> {
+  const { data, error } = await db().from("installation_audit_events").select("kind").eq("subject", userId).in("kind", ["user.blocked", "user.run_secrets_reset"]).order("id", { ascending: false }).limit(1);
+  if (error) throw new Error("Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.");
+  if (data?.[0]?.kind === "user.run_secrets_reset") return;
+  await forgetRunSecretsSeenBy(personId);
+  await recordInstallationEvent(actor.personId, "user.run_secrets_reset", userId);
 }
 
 /** For a User blocked already: ends what they made once more, to finish a sweep that failed halfway. Nothing is ended twice,

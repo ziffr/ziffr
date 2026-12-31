@@ -413,6 +413,8 @@ export async function deleteMetric(actor: Actor, metricId: number, confirmName: 
  * Checks nobody: for the deletion and the operations figures (operations-figures.ts), which have. */
 export async function removeValuesAndHistory(ws: string, metricId: number): Promise<void> {
   await deleteForecasts(ws, metricId);
+  const early = await db().from("provisional_values").delete().eq("workspace_id", ws).eq("metric_id", metricId);
+  if (early.error) throw new Error("The Metric could not be deleted.");
   const live = await allRows<{ id: number }>((from, to) => db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).order("id").range(from, to));
   const replaced = await allRows<{ observation_id: number }>((from, to) => db().from("observation_history").select("observation_id").eq("workspace_id", ws).eq("metric_id", metricId).order("observation_id").range(from, to));
   const ids = [...new Set([...live.map((o) => o.id), ...replaced.map((o) => o.observation_id)])];

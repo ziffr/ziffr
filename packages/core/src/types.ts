@@ -464,6 +464,9 @@ export type CanvasData = {
   /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
+  /** Provisional values by Metric id (GLOSSARY: Provisional value): shown, marked, and never part of `series`, so
+   * nothing that counts reads them. Cut to the same Metrics as the series wherever the data goes out; never stored in a copy. */
+  provisional?: Record<number, import("./provisional-words").ShownProvisional>;
   /** The Metrics here with a value past its Due Date (GLOSSARY: Due Date), by id: what the line of a Section counts as late. Set only where a Section says so; a Snapshot and a frozen
    * View Link keep what was late when they were made. Only Metrics that are in `metrics`, never one left out. */
   late?: number[];

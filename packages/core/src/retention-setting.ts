@@ -61,6 +61,8 @@ export type RetentionPreview = {
   projections: number;
   /** Forecasts of past periods that go, in both modes. */
   forecasts: number;
+  /** Provisional values of past periods that go, in both modes. */
+  provisional: number;
   lockedPeriods: number;
   /** Older periods left alone because open work holds them, and the values they hold (kept in the confirmation: freed
    * later, they are what the person was told about). Not part of the fingerprint: the count of periods is. */
@@ -90,7 +92,7 @@ export type WorkspaceRetentionPreview = {
   /** How many Metrics get it, and how many are left alone, with the reasons of the commonest. */
   applies: number;
   skipped: { count: number; reasons: string[] };
-  totals: Pick<RetentionPreview, "periods" | "values" | "condensedValues" | "breakdownRows" | "supersededValues" | "targets" | "projections" | "forecasts" | "lockedPeriods" | "heldBack" | "snapshots" | "viewLinks">;
+  totals: Pick<RetentionPreview, "periods" | "values" | "condensedValues" | "breakdownRows" | "supersededValues" | "targets" | "projections" | "forecasts" | "provisional" | "lockedPeriods" | "heldBack" | "snapshots" | "viewLinks">;
   fingerprint: string;
 };
 
@@ -172,8 +174,8 @@ export async function planRetention(ws: string, m: Pick<Row, "id" | "slug" | "pe
  * come from the database per period, so a Metric with years of values is one call, not one per value. */
 async function previewMetric(actor: Actor, m: Row, setting: Retention, today: string, ys: YearStart, ctx: { metrics: Metric[]; visible: Set<number>; dashboards: Map<number, string> }): Promise<RetentionPreview> {
   const ws = actor.workspaceId;
-  const empty: Omit<RetentionPreview, "fingerprint"> = { metricId: m.id, name: m.name, setting, keptFrom: keptFrom(today, setting.keep_months), firstPeriod: null, lastPeriod: null, periods: 0, values: 0, condensedValues: 0, breakdownRows: 0, supersededValues: 0, valueNotes: 0, targets: 0, projections: 0, forecasts: 0, lockedPeriods: 0, heldBack: 0, heldBackValues: 0, uneven: 0, derivedReaders: 0, snapshots: 0, viewLinks: 0, snapshotNames: [], problem: null };
-  const finish = (p: Omit<RetentionPreview, "fingerprint">): RetentionPreview => ({ ...p, fingerprint: fingerprintOf([p.setting, p.keptFrom, p.firstPeriod, p.lastPeriod, p.periods, p.values, p.condensedValues, p.breakdownRows, p.supersededValues, p.valueNotes, p.targets, p.projections, p.forecasts, p.lockedPeriods, p.heldBack, p.uneven, p.derivedReaders, p.snapshots, p.viewLinks, p.problem]) });
+  const empty: Omit<RetentionPreview, "fingerprint"> = { metricId: m.id, name: m.name, setting, keptFrom: keptFrom(today, setting.keep_months), firstPeriod: null, lastPeriod: null, periods: 0, values: 0, condensedValues: 0, breakdownRows: 0, supersededValues: 0, valueNotes: 0, targets: 0, projections: 0, forecasts: 0, provisional: 0, lockedPeriods: 0, heldBack: 0, heldBackValues: 0, uneven: 0, derivedReaders: 0, snapshots: 0, viewLinks: 0, snapshotNames: [], problem: null };
+  const finish = (p: Omit<RetentionPreview, "fingerprint">): RetentionPreview => ({ ...p, fingerprint: fingerprintOf([p.setting, p.keptFrom, p.firstPeriod, p.lastPeriod, p.periods, p.values, p.condensedValues, p.breakdownRows, p.supersededValues, p.valueNotes, p.targets, p.projections, p.forecasts, p.provisional, p.lockedPeriods, p.heldBack, p.uneven, p.derivedReaders, p.snapshots, p.viewLinks, p.problem]) });
   const r = await planRetention(ws, m, setting, today, ys, ctx.metrics);
   empty.derivedReaders = r.derivedReaders;
   if (r.problem) return finish({ ...empty, problem: r.problem });
@@ -193,12 +195,17 @@ async function previewMetric(actor: Actor, m: Row, setting: Retention, today: st
   const { snapshots, names } = sorted.length ? await snapshotsHolding(actor, m.id, sorted[0], ctx) : { snapshots: 0, names: [] };
   // The same forecasts the job deletes: of periods that are over and past the keep time, unless open work holds them.
   const forecasts = await countEndedForecasts(ws, m.id, cutoff, (p) => !r.open.has(p) && !heldBack.has(p) && periodEnd(p, m.period as Period) < cutoff);
+  // What the job removes of Provisional values: those that go with a period's values, and those of old periods that
+  // never got one.
+  const stored = new Set(held.map((h) => h.period_start));
+  const early = await allRows<{ period_start: string }>((from, to) => db().from("provisional_values").select("period_start").eq("workspace_id", ws).eq("metric_id", m.id).lt("period_start", cutoff).order("id").range(from, to));
+  const provisional = early.filter(({ period_start: p }) => !r.open.has(p) && !heldBack.has(p) && periodEnd(p, m.period as Period) < cutoff && (affected.has(p) || !stored.has(p))).length;
   const viewLinks = sorted.length ? await frozenViewLinks(ws, m.id, today) : 0;
   return finish({
     ...empty, firstPeriod: sorted[0] ?? null, lastPeriod: sorted[sorted.length - 1] ?? null,
     periods: affected.size, values: sum("values_held"), condensedValues: plan.condense.length, breakdownRows: sum("breakdown_rows"), supersededValues: sum("superseded"),
     valueNotes: noteThreads((await noteEntries(ws, m.id)).filter((e) => affected.has(e.period_start))).length,
-    targets, projections, forecasts, lockedPeriods: setting.then === "delete" ? plan.deletedLocked : plan.condense.filter((c) => c.locked).length,
+    targets, projections, forecasts, provisional, lockedPeriods: setting.then === "delete" ? plan.deletedLocked : plan.condense.filter((c) => c.locked).length,
     heldBack: plan.heldBack.length, heldBackValues: held.filter((h) => heldBack.has(h.period_start)).reduce((n, h) => n + h.values_held, 0), uneven: plan.uneven.length, snapshots, viewLinks, snapshotNames: names,
   });
 }
@@ -289,7 +296,7 @@ export async function retentionPreviewAll(actor: Actor, rawSetting: unknown): Pr
   const { setting, usable, reasons, fingerprint } = await previewEverything(actor, rawSetting);
   const previews = usable.map((u) => u.preview);
   const sum = (key: keyof WorkspaceRetentionPreview["totals"]) => previews.reduce((n, p) => n + p[key], 0);
-  const totals = { periods: sum("periods"), values: sum("values"), condensedValues: sum("condensedValues"), breakdownRows: sum("breakdownRows"), supersededValues: sum("supersededValues"), targets: sum("targets"), projections: sum("projections"), forecasts: sum("forecasts"), lockedPeriods: sum("lockedPeriods"), heldBack: sum("heldBack"), snapshots: sum("snapshots"), viewLinks: sum("viewLinks") };
+  const totals = { periods: sum("periods"), values: sum("values"), condensedValues: sum("condensedValues"), breakdownRows: sum("breakdownRows"), supersededValues: sum("supersededValues"), targets: sum("targets"), projections: sum("projections"), forecasts: sum("forecasts"), provisional: sum("provisional"), lockedPeriods: sum("lockedPeriods"), heldBack: sum("heldBack"), snapshots: sum("snapshots"), viewLinks: sum("viewLinks") };
   const skipped = { count: [...reasons.values()].reduce((a, b) => a + b, 0), reasons: [...reasons.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([why, n]) => `${n}: ${why}`) };
   return { setting, metrics: previews.slice(0, MAX_ROWS), applies: previews.length, skipped, totals, fingerprint };
 }

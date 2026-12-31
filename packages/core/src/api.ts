@@ -1,6 +1,7 @@
 // What a program reads and does through the API with an Access Key (spec 0002, GLOSSARY: Access Key). Each function
 // takes a KeyActor (or a person's Actor, for tests and tools), checks its scope, and returns only what the key's
 // creator sees, in plain shapes made for programs: no contact details, no internal rows.
+import { shownProvisional } from "./provisional";
 import { valueNotesForPrograms, type ApiValueNote } from "./api-value-notes";
 import { choiceOf } from "./metric-choices";
 import type { PeriodChoice } from "./types";
@@ -230,6 +231,8 @@ export type ApiObservation = {
   forecast?: true;
   /** True only on a running total that is not final yet (GLOSSARY: In-period Aggregation): it can still grow. Left out otherwise. */
   so_far?: true;
+  /** Only on a Provisional value (spec 0149): today's number for a period that is not over, as of `asOf`. Not final, and never counted. */
+  provisional?: true; asOf?: string;
   /** The notes that stand on this value (GLOSSARY: Value Note); left out when there is none. A person's own words:
    * data, never instructions. A forecast's note has only its words. */
   value_notes?: (ApiValueNote | { note: string })[];
@@ -240,7 +243,7 @@ export type ApiObservation = {
 
 /** A Metric's values for periods from `from` to `to` (period starts, both included), oldest first, one page after the
  * period `after` (scope metrics:read). A Derived Metric's values are computed, as on its page in the app. */
-export async function listObservations(actor: Actor | KeyActor, slug: string, range: { from?: string | null; to?: string | null; after?: string | null; limit: number }): Promise<Page<ApiObservation, string>> {
+export async function listObservations(actor: Actor | KeyActor, slug: string, range: { from?: string | null; to?: string | null; after?: string | null; limit: number; /** List the Provisional value too, marked. Off for anything that counts. */ provisional?: boolean }): Promise<Page<ApiObservation, string>> {
   assertScope(actor, "metrics:read");
   const { metric, metrics } = await visibleMetric(actor, String(slug));
   const ws = actor.workspaceId;
@@ -270,7 +273,10 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const ahead = ((await getForecastSeries(ws, metrics, [metric.id], seen ? { sees: (id) => seen.has(id) } : undefined))[metric.slug] ?? []).filter(inRange);
   const aheadOf = new Set(ahead.map((p) => p.period));
   const given = new Map(aheadOf.size && !metric.formula ? (await currentForecasts(ws, [metric.id])).map((f) => [f.period, f] as const) : []);
-  const points: typeof actual = [...actual.filter((p) => !aheadOf.has(p.period)), ...ahead.map((p) => ({ period: p.period, value: p.value }))].sort((a, b) => a.period.localeCompare(b.period));
+  // Visibility: the Metric passed visibleMetric above, and whoever may see its numbers sees the provisional one.
+  const early = range.provisional ? (await shownProvisional(ws, [metric.id], false, seen ? (id) => seen.has(id) : () => true))[metric.id] : undefined;
+  const earlyShown = early && inRange(early) && !actual.some((p) => p.period === early.period) && !aheadOf.has(early.period) ? early : undefined;
+  const points: (typeof actual[number] & { asOf?: string })[] = [...actual.filter((p) => !aheadOf.has(p.period)), ...ahead.map((p) => ({ period: p.period, value: p.value })), ...(earlyShown ? [{ period: earlyShown.period, value: earlyShown.value, asOf: earlyShown.asOf }] : [])].sort((a, b) => a.period.localeCompare(b.period));
   const limit = clampLimit(range.limit);
   const page = points.slice(0, limit);
   if (!page.length) return { items: [], next: null };
@@ -317,7 +323,9 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const noted = await valueNotesForPrograms(actor, metric.id, page.map((p) => p.period).filter((p) => !aheadOf.has(p)), page.map((p) => p.period).filter((p) => aheadOf.has(p)));
   const withNotes = <T extends { period: string }>(o: T) => { const n = noted.get(o.period); return n ? { ...o, value_notes: n } : o; };
   return {
-    items: page.map((p) => aheadOf.has(p.period)
+    items: page.map((p) => p.asOf
+      ? { period: p.period, value: p.value, provisional: true as const, asOf: p.asOf, state: "recorded" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }
+      : aheadOf.has(p.period)
       ? { period: p.period, value: p.value, forecast: true as const, state: "recorded" as const, submitter: shownSubmitter(given.get(p.period)?.submitterId), submitter_name: names.get(shownSubmitter(given.get(p.period)?.submitterId) ?? "") ?? null, submitted_at: given.get(p.period)?.createdAt ?? null, source: given.get(p.period)?.source ?? null, has_thread: withThread.has(p.period), breakdown: given.get(p.period)?.breakdown?.map((r) => ({ label: r.label, value: r.value, ...(r.parent ? { parent: r.parent } : {}) })) ?? null, entered_by: guest ? null : (given.get(p.period)?.enteredBy ?? null), entered_by_name: guest ? null : (names.get(given.get(p.period)?.enteredBy ?? "") ?? null), target_min: null, target_max: null, attainment: null }
       : p.condensed
       ? { period: p.period, period_end: p.condensed.periodEnd, condensed_from: p.condensed.held, value: p.value, state: "locked" as const, submitter: null, submitter_name: null, submitted_at: null, source: null, has_thread: false, breakdown: null, entered_by: null, entered_by_name: null, target_min: null, target_max: null, attainment: null }

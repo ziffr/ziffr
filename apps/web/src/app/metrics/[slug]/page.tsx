@@ -1,5 +1,7 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { ProvisionalValue } from "@/views/provisional-note";
+import { ProposedUpdate } from "@/components/update-request";
 import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
@@ -174,7 +176,7 @@ const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.c
 /** The points the page draws: a daily Metric's latest ones only. */
 const drawnPoints = <T,>(period: string, all: T[]) => (period === "day" ? all.slice(-DAILY_WINDOW) : all);
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string; ask?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -258,7 +260,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     unreachableSources(actor),
   ]));
   const askableIds = new Set(askableList);
-  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [] } = extras; 
+  const { tokens, workflows, workflowId, state: wfState, period: wfPeriod, pending, soFar = [], provisional } = extras; 
   const { targets, projections } = await seriesValuesP;
   // Which rows were pasted shows in History (spec 0026), which reads its own rows (HistoryTab); only Description asks here whether any exist.
   const rowsShown = tab === "settings";
@@ -347,6 +349,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
+        <ProposedUpdate ask={sp.ask} slug={metric.slug} />
         <MetricTabs tabs={tabs.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
     ),
@@ -360,6 +363,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
+          <ProvisionalValue metric={{ unit: metric.unit, unit_position: metric.unit_position, decimals: metric.decimals }} value={provisional} numberStyle={numberStyle} />
           {ratingParts ? ratingParts.latest : <LatestFigures addNote={addNoteLink(notes, shown, yearStart)} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
@@ -369,7 +373,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace provisional={provisional} numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}

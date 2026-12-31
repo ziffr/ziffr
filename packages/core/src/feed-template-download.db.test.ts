@@ -8,6 +8,7 @@ import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds, submitFeedObservations } from "./feeds";
 import { setFeedSchedule } from "./feed-schedule";
+import { openRows } from "./sealed-columns";
 import stripeShipped from "../../../docs/automations/stripe-feed.json";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
@@ -119,6 +120,21 @@ describe("the n8n template for some Metrics and a Feed", () => {
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false }, "https://ziffr.internal:8443");
     expect(settingsOf(r.workflow).find((x) => x.name === "ziffrUrl")!.value).toBe("https://ziffr.internal:8443");
     expect(JSON.stringify(r.next)).not.toContain("ziffr.internal");
+  });
+
+  it("gives the run address and signing secret to an Owner's download, and nothing to anyone else", async () => {
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 92).toString("base64");
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const { id } = await createFeed(w.actor(sara), "HR sheet");
+    const input = { template: sheets(), metrics: [a.id], feed: { id }, makeKey: false };
+    const runs = async () => (await db().from("feed_runs").select("feed_id, workspace_id, url, secret").eq("feed_id", id)).data as { feed_id: string; workspace_id: string; url: string; secret: string }[];
+    await expect(automationTemplateFor(w.actor(ben, "member"), SITE, input, SITE, "https://hooks.example.org")).rejects.toThrow(Forbidden);
+    expect(await runs()).toEqual([]);
+    const r = await automationTemplateFor(w.actor(sara), SITE, input, SITE, "https://hooks.example.org");
+    const [row] = await openRows("feed_runs", w.actor(sara).workspaceId, await runs());
+    expect(row.url).toMatch(/^https:\/\/hooks\.example\.org\/webhook\/ziffr-ask-/);
+    expect(r.workflow).toContain(row.secret);
   });
 
   it("is for Owners and Admins only, never Members, Guests, keys or the demo", async () => {

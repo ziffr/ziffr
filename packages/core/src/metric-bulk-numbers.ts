@@ -197,7 +197,7 @@ const retention: ChangeKind<RetentionInput, Map<number, Held>, RetentionRecord> 
       if (p.problem) return { outcome: "cannot", reason: p.problem };
       if (!needsConfirmation(now.retention, setting)) return { outcome: "change", note: `${retentionWords(setting)}.${waiting}` };
       const what = setting.then === "delete" ? `${p.values} values in ${p.periods} periods are deleted` : `${p.values} values in ${p.periods} periods become ${p.condensedValues} condensed values`;
-      const gone = [p.periods, p.forecasts, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].some((x) => x > 0);
+      const gone = [p.periods, p.forecasts, p.provisional, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].some((x) => x > 0);
       const says = p.periods ? `${what}, after 7 days.` : gone ? "Older records are removed, after 7 days." : "Nothing is old enough yet. Starts after 7 days.";
       // The counts go to the browser as the Metric page's preview does: the core gave them to someone who may set it.
       return { outcome: "change", ask: true, shown: p.fingerprint, preview: p, note: `${says}${waiting}` };

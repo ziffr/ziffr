@@ -74,7 +74,10 @@ export function runClaimedDay(runId: number, workspaceId: string, day: string, a
   return recorded("workflow_runs", runId, workspaceId, async (owner) => {
     // Its emails are queued for the deliveries job, which sends them within minutes.
     // Workflows with an Asking Schedule run by their own run (runAskingWorkflowsIfDue), not here.
-    const log = await runWorkflows(workspaceId, day, owner, { queue: true, scope: "unscheduled", asking });
+    // One that was started by a Webhook today (spec 0149) is left alone, so nothing of it goes twice.
+    const { data: claimed, error } = await db().rpc("workflows_claimed_on", { p_workspace: workspaceId, p_day: day });
+    if (error) throw new Error("The run could not be checked.");
+    const log = await runWorkflows(workspaceId, day, owner, { queue: true, scope: "unscheduled", skip: new Set((claimed as number[] | null) ?? []), asking });
     const counts: RunCounts = { ...countsOf(log), reminders: countsOf(log).reminders + (await remindDueTasks(workspaceId, day)) };
     // Automatic Snapshots (spec 0013) of the day: a failing one never fails the Workflows' run.
     try { await takeDueSnapshots(workspaceId, day); } catch { console.error("Automatic Snapshots failed for a workspace"); }
@@ -143,6 +146,12 @@ export async function runWorkspaceIfDue(workspace: { id: string; time_zone: stri
   } catch {
     return "failed";
   }
+}
+
+/** Whether a Workspace takes no run at all from outside: closed by an Installation Admin, a Showcase, or one an import
+ * has not opened yet (the same ones runDueWorkspaces leaves out). */
+export function refusesOutsideStart(w: { closed_by_admin_at?: unknown; showcase_id?: unknown; importing_at?: unknown }): boolean {
+  return Boolean(w.closed_by_admin_at || w.showcase_id || w.importing_at);
 }
 
 /** What the job does on each call: every workspace but the demo whose run hour has come runs today, once, and every

@@ -166,14 +166,14 @@ type Sent = "sent" | "not" | "error";
 
 /** Who was asked for a period already, as "asked person:for whom". */
 async function askedAlready(metricId: number, period: string): Promise<Set<string>> {
-  const { data, error } = await db().from("prompts").select("submitter_id, stands_in_for").eq("metric_id", metricId).eq("period_start", period);
+  const { data, error } = await db().from("prompts").select("submitter_id, stands_in_for").eq("metric_id", metricId).eq("period_start", period).is("update_request_id", null);
   // Unreadable must not pass for "nobody", which would ask everyone a second time.
   if (error) throw new Error("The requests could not be read.", { cause: error });
   return new Set((data ?? []).map((p) => `${p.submitter_id}:${p.stands_in_for ?? ""}`));
 }
 
 /** Who is asked: the submitter, or their Stand-in while they are Away. A Feed is a program and is never asked. */
-async function whoToAsk(metricId: number, day: string) {
+export async function whoToAsk(metricId: number, day: string) {
   const { data: all } = await db().from("tokens").select("id, submitter_id, stand_in_id").eq("metric_id", metricId).is("stands_in_for", null);
   const feeds = await feedsAmong((all ?? []).map((t) => t.submitter_id as string));
   const tokens = (all ?? []).filter((t) => !feeds.has(t.submitter_id));
@@ -203,7 +203,7 @@ export async function dueBeforeFollowing(metric: { id: number; created_at: strin
     const { data } = await db().from("audit_events").select("at").eq("object_type", "metric").eq("object_id", String(metric.id)).eq("kind", "metric.workflow_set").order("at", { ascending: false }).limit(1);
     if (!data?.[0] || due >= dayOf(String(data[0].at))) return false;
   }
-  const { data: asked } = await db().from("prompts").select("id").eq("metric_id", metric.id).eq("period_start", period).limit(1);
+  const { data: asked } = await db().from("prompts").select("id").eq("metric_id", metric.id).eq("period_start", period).is("update_request_id", null).limit(1);
   return !asked?.length;
 }
 

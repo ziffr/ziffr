@@ -8,11 +8,13 @@ import { axisLabels, compactValue, formatValue, longUnit, targetAxis, tickUnit }
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { MetricDescription, Point } from "@ziffr/core/types";
 import type { ForecastPoint } from "@ziffr/core/forecast";
+import { provisionalMark, type ShownProvisional } from "@ziffr/core/provisional-words";
+import { addProvisionalRow, provisionalDot } from "./provisional-point";
 import { periodLabel, shiftPeriod, type Span, type YearStart } from "@ziffr/core/periods";
 import { NoValuesNote } from "./no-values-note";
 import { WithAxisUnit } from "./axis-unit";
 
-type Row = { period: string; value?: number; fc?: number; band?: [number, number]; partial?: number; target?: number; plan?: number; given?: number };
+type Row = { period: string; value?: number; fc?: number; band?: [number, number]; partial?: number; target?: number; plan?: number; given?: number; prov?: number };
 
 export function MetricChart({
   metric,
@@ -33,6 +35,7 @@ export function MetricChart({
   planned,
   given,
   gaps = false,
+  provisional,
   notes,
   noteSlug = "",
 }: {
@@ -65,6 +68,8 @@ export function MetricChart({
   given?: Point[];
   /** Draw a period that has no value as a gap in the line. */
   gaps?: boolean;
+  /** The running period's Provisional value (spec 0149): a hollow point on a dashed line, never part of `points`. */
+  provisional?: ShownProvisional;
   /** Value Notes of the drawn periods (GLOSSARY: Value Note): each marks its point. Only for points that are the Metric's own periods. */
   notes?: ChartNotes;
   /** The Metric's slug, for the link from a note to its period. */
@@ -89,6 +94,8 @@ export function MetricChart({
     cur.partial = cur.value;
     cur.value = undefined;
   }
+  // Only where each point is one of the Metric's own periods: a coarser span is not what the number is for.
+  const early = (by ?? metric.period) === metric.period && addProvisionalRow(rows, provisional);
   for (const t of targetLine ?? []) {
     const r = rows.find((x) => x.period === t.period);
     if (r) r.target = t.value;
@@ -135,7 +142,7 @@ export function MetricChart({
   }
   // The axis follows what was recorded, the forecast line and the Target Range, never the forecast's range: that fans out wide from few points and
   // would squash the real values into a line. The range is clipped to the axis below.
-  const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc, r.plan, r.given]).filter((v): v is number => v !== undefined);
+  const values = rows.flatMap((r) => [r.value, r.partial, r.target, r.fc, r.plan, r.given, r.prov]).filter((v): v is number => v !== undefined);
   const lo = Math.min(...values);
   const hi = Math.max(...values);
   // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
@@ -151,7 +158,7 @@ export function MetricChart({
   if (!points.length) return <div style={{ height }}><NoValuesNote metrics={[metric]} template="line" /></div>;
 
   return (
-    <div style={{ height }} role={notes ? "group" : "img"} aria-label={`${metric.name}, ${points.length} ${metric.period}s${points.length ? `, latest ${formatValue(metric, points[points.length - 1].value, numberStyle)}` : ""}`}>
+    <div style={{ height }} role={notes ? "group" : "img"} aria-label={`${metric.name}, ${points.length} ${metric.period}s${points.length ? `, latest ${formatValue(metric, points[points.length - 1].value, numberStyle)}` : ""}${early ? `, ${formatValue(metric, provisional!.value, numberStyle)}, ${provisionalMark(provisional!.asOf)}` : ""}`}>
       <WithAxisUnit left={longUnit(metric)}>
       <ResponsiveContainer width="100%" height="100%" onResize={setWidth}>
         <ComposedChart
@@ -180,7 +187,9 @@ export function MetricChart({
               return (
                 <div className="stock rounded-[var(--radius-control)] px-2.5 py-1.5 text-xs">
                   <div className="font-medium">{label(r.period)}</div>
-                  {r.value !== undefined || r.partial !== undefined ? (
+                  {early && r.value === undefined && r.partial === undefined && r.prov !== undefined ? (
+                    <div>{metric.name}: <span className="fig">{formatValue(metric, r.prov, numberStyle)}</span> <span className="text-muted-foreground">{provisionalMark(provisional!.asOf)}</span></div>
+                  ) : r.value !== undefined || r.partial !== undefined ? (
                     <>
                       <div>{metric.name}: <span className="fig">{formatValue(metric, r.value ?? r.partial!, numberStyle)}</span></div>
                       {r.target !== undefined && <div className="text-muted-foreground">Target: <span className="fig">{formatValue(metric, r.target, numberStyle)}</span></div>}
@@ -205,6 +214,7 @@ export function MetricChart({
           {given?.length ? <Line dataKey="given" stroke="var(--chart-2)" strokeWidth={1.75} strokeDasharray="2 3" dot={{ r: 3, fill: "var(--card)", stroke: "var(--chart-2)" }} isAnimationActive={false} connectNulls /> : null}
           {targetLine?.length ? <Line dataKey="target" stroke="var(--muted-foreground)" strokeWidth={1} strokeOpacity={0.8} dot={false} isAnimationActive={false} connectNulls /> : null}
           {toDate && <Line dataKey="partial" stroke="var(--chart-1)" strokeWidth={1.75} strokeDasharray="2 3" isAnimationActive={false} activeDot={false} dot={(p: { cx?: number; cy?: number; index?: number; payload?: Row }) => (p.cx === undefined || p.cy === undefined || p.payload?.value !== undefined || p.payload?.partial === undefined ? <g key={p.index} /> : <circle key={p.index} data-to-date cx={p.cx} cy={p.cy} r={3} fill="var(--card)" stroke="var(--chart-1)" strokeWidth={1.5} strokeDasharray="2 1.5" />)} />}
+          {early && <Line dataKey="prov" stroke="var(--chart-1)" strokeWidth={1.75} strokeDasharray="5 4" isAnimationActive={false} activeDot={false} dot={provisionalDot("var(--chart-1)")} />}
           <Line
             dataKey="value"
             stroke="var(--chart-1)"

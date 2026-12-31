@@ -31,10 +31,11 @@ import { createWebhook } from "./webhooks";
 import { WorkspaceExportBusy } from "./workspace-export-file";
 import { exportWorkspace, previewWorkspaceExport, WORKSPACE_EXPORTS_PER_HOUR, WorkspaceExportLimit } from "./workspace-export";
 import { readWorkspaceExportAll } from "./workspace-export-file";
-import { importStatus, startWorkspaceImport } from "./workspace-import";
+import { claimUpload, importStatus, previewWorkspaceImport, startWorkspaceImport } from "./workspace-import";
 import { getMetrics } from "./workspace-data";
 import { saveSeriesRows, updateMetricDetails } from "./metrics";
 import { importForecast } from "./forecast-values";
+import { importProvisional, provisionalValues } from "./provisional";
 import { JANUARY, periodStart, shiftPeriod } from "./periods";
 import { STARTER_THEME } from "./standard-themes";
 import { forgetWorkspaceKey, workspaceCipher } from "./workspace-keys";
@@ -276,6 +277,39 @@ describe("a Section on a dashboard", () => {
     const bar = widgets.find((w) => w.template === "section")!;
     expect(bar).toMatchObject({ title: "Sales", metric_ids: [], w: 12, h: 1, settings: { sectionLine: "metrics", sectionMetrics: [copy.id], sectionWords: "Kept for later", sectionFolded: true } });
     expect(widgets).toHaveLength(2);
+  });
+});
+
+describe("a Provisional value", () => {
+  it("is in the file marked, is imported beside the values and never among them", async () => {
+    const s = await base();
+    const metric = await s.metric(s.owner, { name: "Orders", period: "month" });
+    const today = new Date().toISOString().slice(0, 10);
+    const period = `${today.slice(0, 8)}01`;
+    await importProvisional(s.id, metric.id, period, 4321, { asOf: today });
+    const { bytes, records } = await download(s.as);
+    expect(of(records, "header")[0].format).toBe("ziffr.workspace-export/11");
+    expect(of(records, "value")).toMatchObject([{ value: 4321, period, provisional: true, asOf: today }]);
+
+    const home = await workspace("Home");
+    cleanups.push(home.cleanup);
+    const person = await home.person("owner", { email: `importer-${randomUUID().slice(0, 8)}@example.test` });
+    const path = join(tmpdir(), `ziffr-import-${randomUUID()}`);
+    await writeFile(path, bytes);
+    const report = await previewWorkspaceImport(person, await claimUpload(person), path);
+    await writeFile(path, bytes);
+    const { id, done } = await startWorkspaceImport(person, path, { confirmation: report.confirmation });
+    await done;
+    const status = (await importStatus(person, id))!;
+    expect(status).toMatchObject({ status: "done", problem: null });
+    const made = status.workspaceId!;
+    cleanups.push(async () => {
+      forgetWorkspaceKey(made);
+      await db().from("workspaces").delete().eq("id", made);
+    });
+    const copy = (await db().from("metrics").select("id").eq("workspace_id", made).single()).data!;
+    expect(await provisionalValues(made, [copy.id])).toMatchObject([{ value: 4321, period, asOf: today }]);
+    expect((await db().from("observations").select("id").eq("workspace_id", made)).data).toEqual([]);
   });
 });
 

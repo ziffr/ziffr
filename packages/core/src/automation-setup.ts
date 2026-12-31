@@ -6,7 +6,7 @@ import type { Actor } from "./actor";
 import { Refused } from "./actor";
 import { actorForSecret } from "./access-keys";
 import { db } from "./db";
-import { createFeed, createFeedKey, listFeeds, revokeFeedKey, type FeedInfo } from "./feeds";
+import { createFeed, createFeedKey, listFeeds, retireFeedKey, type FeedInfo } from "./feeds";
 import { createMetric, deleteMetric } from "./metrics";
 import { createWorkspace } from "./page-data";
 import { personByAddress } from "./person-by-address";
@@ -111,7 +111,7 @@ async function setUpFeed(actor: Actor, req: AutomationRequest, feed: FeedInfo | 
   out.feedKey = (await createFeedKey(actor, id, { name: req.name, expiresOn })).secret;
   out.expiresOn = expiresOn;
   // The old keys stop only once the new one exists.
-  for (const k of live) await revokeFeedKey(actor, k.id);
+  for (const k of live) await retireFeedKey(actor, k.id);
 }
 
 async function setUpWebhook(actor: Actor, req: AutomationRequest, hook: WebhookInfo | undefined, out: AutomationResult): Promise<void> {

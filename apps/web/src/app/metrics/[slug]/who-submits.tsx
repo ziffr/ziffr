@@ -13,6 +13,7 @@ import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
 import { Person } from "@/components/avatar";
 import { FeedControls, FeedFigure, RemoveFeed } from "./feed-picker";
+import { FeedRunPanel } from "@/app/settings/feeds/feed-run-panel";
 import { NextPrompt } from "./next-prompt";
 import type { StoppedSubmitter } from "@ziffr/core/prompt-preview";
 import { StandInSelect } from "./stand-in-select";
@@ -130,6 +131,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
                 <Person p={people[t.submitter_id]} />
                 {canEdit && <RemoveFeed metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} />}
                 {changes && <FeedFigure metricId={metric.id} feedId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this Feed"} figure={figures[t.submitter_id] ?? null} canNarrow={actor.role === "owner" || actor.role === "admin"} />}
+                {makeFeed === "may" && <div className="w-full"><FeedRunPanel feedId={t.submitter_id} /></div>}
               </li>
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}

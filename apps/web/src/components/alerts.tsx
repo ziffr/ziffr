@@ -51,11 +51,9 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
   const [hooks, setHooks] = useState<string[]>(initial?.webhookIds ?? []);
   const isShare = kind === "share_of_target" || kind === "changed_more";
   const condition = (): AlertCondition => (kind === "missing_after_due" ? { kind } : kind === "at_or_above" || kind === "below" ? { kind, value: num.trim() } : { kind, share: num.trim() });
-  // A Webhook cannot hear an Alert on a missing value, which has no value to send.
-  const sent = hooks;
   const save = () => start(async () => {
     try {
-      unwrap(initial ? await updateAlert(initial.id, { condition: condition(), delivery, ...(offered ? {} : { includeUnapproved: include }), webhookIds: sent }) : await createAlert({ metricId, condition: condition(), delivery, includeUnapproved: include, webhookIds: sent }));
+      unwrap(initial ? await updateAlert(initial.id, { condition: condition(), delivery, ...(offered ? {} : { includeUnapproved: include }), webhookIds: hooks }) : await createAlert({ metricId, condition: condition(), delivery, includeUnapproved: include, webhookIds: hooks }));
       toast.success(initial ? "Alert changed" : "Alert set", { description: "You will be told once each time it becomes true." });
       router.refresh();
       onDone();

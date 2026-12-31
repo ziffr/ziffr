@@ -57,7 +57,7 @@ export type TextBody = {
 export type Placeholder = "title" | "source" | "number";
 
 /** What the quality check reads an object as. */
-export type ObjectRole = "title" | "tracker" | "source" | "page" | "footer" | "panel" | "badge" | "chart-title" | "section" | "logo" | "bleed";
+export type ObjectRole = "title" | "tracker" | "source" | "page" | "footer" | "panel" | "badge" | "chart-title" | "section" | "logo" | "bleed" | "provisional";
 
 type Common = {
   /** A name that is unique on its slide, also the PowerPoint shape name: ties a screen object to its file object. */

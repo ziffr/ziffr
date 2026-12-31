@@ -11,6 +11,7 @@ import { QuickLookPanel } from "@/components/metric-quick-look";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { isActionError } from "@/lib/action-error";
+import { UpdateRequest } from "@/components/update-request";
 import { usePanel } from "@/lib/panel-param";
 import { cn } from "@/lib/utils";
 
@@ -39,6 +40,8 @@ function Row({ row, onOpen }: { row: StatusRow; onOpen: (slug: string) => void }
       <span className={cn("flex items-center gap-1.5 text-sm", tone)}><Icon aria-hidden className="size-4 shrink-0" />{row.words}</span>
       <span className="text-xs text-muted-foreground">{[row.period ? `Latest: ${row.period}` : null, written ? `updated ${written}` : null, row.nextDue ? `next Due Date ${row.nextDue}` : null].filter(Boolean).join(" · ")}</span>
       {open.length > 0 && <span className="flex items-center gap-1.5 text-xs"><ListChecks aria-hidden className="size-3.5 shrink-0" />{open.join(" · ")}</span>}
+      {row.feedWarnings?.map((w) => <span key={w} className="text-xs text-destructive">{w}</span>)}
+      {row.feedNotes?.map((w) => <span key={w} className="text-xs text-muted-foreground">{w}</span>)}
     </>
   );
   const box = "flex min-h-11 w-full flex-col gap-1 py-3 text-left";
@@ -65,6 +68,7 @@ function List({ dashboardId, onOpen }: { dashboardId: number; onOpen: (slug: str
         <SheetDescription>The Metrics on this Dashboard, those needing attention first.</SheetDescription>
       </SheetHeader>
       <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <UpdateRequest of={{ dashboardId }} label="Get today's numbers" />
         {list.state === "loading" && <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}
         {list.state === "refused" && <p className="text-sm">{list.words}</p>}
         {list.state === "failed" && <LoadFailure error={list.error} words="The status did not load." onRetry={() => { setList({ state: "loading" }); setTries((n) => n + 1); }} />}

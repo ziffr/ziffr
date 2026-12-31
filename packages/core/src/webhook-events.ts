@@ -28,6 +28,8 @@ export type SendSubject = {
   personId?: string | null;
   /** Whether a value that was sent in then waited. */
   waiting?: boolean;
+  /** The value is a Provisional value (spec 0149). */
+  provisional?: boolean;
   /** A "Call a Webhook" step: its id in the Workflow. */
   stepId?: string;
   /** A "Call a Webhook" step: the Workspace Webhooks it names; no other Workspace Webhook hears it. */
@@ -79,7 +81,7 @@ export async function queueWebhookEvents(workspaceId: string, type: WebhookEvent
     const rows = due.filter((d) => !d.subject.once || told.has(d.subject.once)).flatMap(({ subject: s, hookIds }) => hookIds.map((id) => ({
       workspace_id: workspaceId, webhook_id: id, type,
       action_id: s.actionId ?? null, thread_message_id: s.threadMessageId ?? null, metric_id: s.metricId ?? null, period_start: s.period ?? null,
-      workflow_id: s.workflowId ?? null, tell_step_id: s.stepId ?? null, person_id: s.personId ?? null, waiting: s.waiting ?? null,
+      workflow_id: s.workflowId ?? null, tell_step_id: s.stepId ?? null, person_id: s.personId ?? null, waiting: s.waiting ?? null, provisional: s.provisional ?? null,
       source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: s.reason ?? null,
     })));
     if (!rows.length) return 0;

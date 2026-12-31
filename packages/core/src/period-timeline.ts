@@ -285,7 +285,7 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
 
   const [{ data: flowRows }, prompts, valueRows, actions, states, tasks, stepRuns] = await Promise.all([
     wfIds.length ? db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).in("id", wfIds) : Promise.resolve({ data: [] }),
-    byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("sent_at").order("id").range(from, to)),
+    byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).is("update_request_id", null).order("sent_at").order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("created_at").order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("period_states").select("metric_id, state, updated_at, approval_action_id, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("metric_id").order("period_start").range(from, to)),

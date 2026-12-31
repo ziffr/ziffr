@@ -10,6 +10,8 @@ import {
   getDashboardWithKey, listDashboardsWithKey, listTemplatesWithKey, removeWidgetWithKey, Unusable, updateDashboardWithKey, updateFindingWithKey, updateWidgetWithKey,
 } from "./api-dashboards";
 import { db } from "./db";
+import { provisionalFor } from "./access";
+import { importProvisional } from "./provisional";
 import { createDashboard, placeWidget } from "./dashboards";
 import { share } from "./sharing";
 import { saveWorkflow } from "./workflows";
@@ -242,5 +244,18 @@ describe("templates and limits", () => {
         await db().from("access_log").delete().eq("key_id", id).eq("status", 207);
       }
     }
+  });
+});
+
+describe("Provisional values (spec 0149)", () => {
+  it("marks the Metric on a dashboard sent to a program, and says nothing of a Metric the person does not see", async () => {
+    const w = await ws(); const ben = await w.person("member"); const eve = await w.person("member"); const m = await w.metric(ben);
+    const today = new Date().toISOString().slice(0, 10);
+    await importProvisional(w.id, m.id, `${today.slice(0, 7)}-01`, 4321, { asOf: today });
+    const { key } = await keyFor(w, ben);
+    const d = await createDashboardFromTemplateWithKey(key, { template: "side-by-side", name: "Early", fills: [[m.slug], [m.slug]] });
+    expect((await getDashboardWithKey(key, d.id)).provisional).toEqual([{ metric: m.slug, asOf: today }]);
+    expect(Object.keys(await provisionalFor(w.actor(ben), [m.id]))).toEqual([String(m.id)]);
+    expect(await provisionalFor(w.actor(eve), [m.id])).toEqual({});
   });
 });

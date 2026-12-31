@@ -40,11 +40,13 @@ export function memoised<A extends string[], R>(name: string, read: (...args: A)
   };
 }
 
-const WORKSPACE_COLUMNS = "name, time_zone, run_hour, week_start, year_start_month, number_style, country, answer_languages, attainment_method, quick_add, app_look, font_set, spreadsheet_links_off, stage";
+const WORKSPACE_COLUMNS = "name, time_zone, run_hour, week_start, year_start_month, number_style, country, answer_languages, attainment_method, quick_add, app_look, font_set, spreadsheet_links_off, stage, provisional_values(id)";
 
-/** The setting columns of a Workspace (null when it does not exist), for code that has already checked who may see it. */
+/** The setting columns of a Workspace (null when it does not exist), for code that has already checked who may see it.
+ * `provisional_values` holds one id when the Workspace has any Provisional value (spec 0149), else nothing: asked here
+ * so that no page asks on its own. */
 export const workspaceSettingsOf = memoised("workspace", async (workspaceId: string): Promise<Row | null> => {
-  const { data } = await db().from("workspaces").select(WORKSPACE_COLUMNS).eq("id", workspaceId).maybeSingle();
+  const { data } = await db().from("workspaces").select(WORKSPACE_COLUMNS).eq("id", workspaceId).limit(1, { referencedTable: "provisional_values" }).maybeSingle();
   return (data as Row | null) ?? null;
 });
 

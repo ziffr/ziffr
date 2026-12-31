@@ -11,6 +11,8 @@ import { askAdminsToLookAgain, blockPerson, unblockPerson } from "./organisation
 import { listOrganisationPeople } from "./organisation-people";
 import { personBlockedIn } from "./user-block";
 import { adminSetup } from "./test/organisation-admin-fixtures";
+import { feedRuns, feedSigningSecret } from "./feed-run";
+import { createFeed } from "./feeds";
 import { workspace } from "./test/db-fixtures";
 import { setRole } from "./invitations";
 import type { Actor } from "./actor";
@@ -144,6 +146,27 @@ describe("blockPerson and unblockPerson", () => {
     await blockPerson(me, ben);
     const { data: audit } = await db().from("audit_events").select("kind").eq("workspace_id", s.w.id).eq("kind", "person.organisation_blocked");
     expect(audit).toHaveLength(1);
+  });
+
+  it("ends the Feed run secrets where the blocked person is Owner or Admin, in the Organisation only", async () => {
+    process.env.ZIFFR_SECRETS_KEY ??= Buffer.alloc(32, 91).toString("base64");
+    const s = await setup();
+    const ben = await s.w.person("admin");
+    const asMember = await workspace("Member only", { organisation: s.organisation });
+    const outside = await workspace("Elsewhere");
+    cleanups.push(asMember.cleanup, outside.cleanup);
+    const has: (() => Promise<boolean>)[] = [];
+    for (const [w, role] of [[s.w, null], [asMember, "member"], [outside, "admin"]] as const) {
+      if (role) await db().from("memberships").insert({ workspace_id: w.id, user_id: ben, role }).throwOnError();
+      const actor = w.actor(await w.person("owner"), "owner");
+      const { id } = await createFeed(actor, "Run");
+      await feedSigningSecret(actor, id);
+      has.push(async () => (await feedRuns(actor, [id]))[id].hasSecret);
+    }
+    await blockPerson({ personId: s.owner, organisationId: s.organisation }, ben);
+    expect(await Promise.all(has.map((h) => h()))).toEqual([false, true, true]);
+    const { data } = await db().from("audit_events").select("workspace_id").eq("kind", "member.run_secrets_forgotten").in("workspace_id", [s.w.id, asMember.id, outside.id]);
+    expect(data).toEqual([{ workspace_id: s.w.id }]);
   });
 
   it("lifts atomically: a refused lift leaves the block in place and a lift with room removes it", async () => {

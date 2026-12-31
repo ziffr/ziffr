@@ -1,6 +1,7 @@
 // Retention, the setting and its preview against the real database (spec 0033, ticket #381; GLOSSARY: Retention): who
 // sets it, that the preview counts what it would do and a confirmation holds only while the counts hold, the 7 days
 // that can be used to cancel, the reminder, the Workspace default and what is recorded. Nothing is condensed here.
+import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
@@ -193,6 +194,19 @@ describe("turning it on, the confirmation and the days to cancel", () => {
     expect(await pendingOf(m.id)).toEqual({ retention: null, retention_pending: null });
     expect(await setRetention(actor, m.id, null)).toEqual({ starts_on: null });
     expect(await refusal(setRetention(actor, m.id, { keep_months: 25, then: "condense", into: "decade" }))).toBeInstanceOf(Error);
+  });
+
+  it("counts the Provisional values the job would remove, of periods with a value and without one", async () => {
+    const { w, ben, m } = await setup();
+    const actor = w.actor(ben, "member");
+    const before = await retentionPreview(actor, m.id, DELETE);
+    expect(before.provisional).toBe(0);
+    // Two old periods, one with a value and one that never got one, and one that is kept.
+    const rows = ["2018-01-01", "2017-06-01", inDays(-20).slice(0, 8) + "01"].map((period_start) => ({ id: randomUUID(), workspace_id: w.id, metric_id: m.id, period_start, as_of: period_start, value: 5, source: "web_form" }));
+    expect((await db().from("provisional_values").insert(rows)).error).toBeNull();
+    const after = await retentionPreview(actor, m.id, DELETE);
+    expect(after.provisional).toBe(2);
+    expect(after.fingerprint).not.toBe(before.fingerprint);
   });
 
   it("refuses a Retention the Metric cannot do, and a change to the Metric that would break its Retention", async () => {

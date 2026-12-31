@@ -118,6 +118,8 @@ export type Asking = {
   periodWords: string;
   question: string;
   standsInFor: string | null;
+  /** The Update Request this ask belongs to (spec 0149): its Prompt never counts as the period having been asked for. */
+  updateRequestId?: number;
   senderId: string | null;
   reminder: boolean;
   queue: boolean;
@@ -268,7 +270,7 @@ async function absentName(ws: string, recipient: string, absent: string): Promis
 /** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
  * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
-export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean; /** With `into`: a figure that cannot be combined is not sent by itself; this hears of it instead. */ onlyCombined?: () => void; /** Takes the owner's "was not asked" notice instead of sending it. */ tellNotSent?: (notice: Parameters<typeof deliverNotice>[1]) => unknown }): Promise<false | PromptOutcome> {
+export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean; /** With `into`: a figure that cannot be combined is not sent by itself; this hears of it instead. */ onlyCombined?: () => void; /** Takes the owner's "was not asked" notice instead of sending it. */ tellNotSent?: (notice: Parameters<typeof deliverNotice>[1]) => unknown; /** The Update Request this ask belongs to (spec 0149). */ updateRequestId?: number }): Promise<false | PromptOutcome> {
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
@@ -336,7 +338,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   const asking: Asking = {
     workspaceId: metric.workspace_id, metric: { id: metric.id, name: metric.name, sources: accepts, added_from_paste: Boolean(metric.added_from_paste) }, person: person as Profile, tokenId: token.id,
     period, periodWords: periodLabel(period, metric.period as Period, ys), question, standsInFor: promptStandsInFor,
-    senderId: input.senderId ?? null, reminder: Boolean(input.reminder), queue: Boolean(input.queue), routes,
+    senderId: input.senderId ?? null, reminder: Boolean(input.reminder), queue: Boolean(input.queue), routes, ...(input.updateRequestId ? { updateRequestId: input.updateRequestId } : {}),
   };
   // A way they stopped still gets its message, which the sender holds back with the reason; the answer here says so,
   // so nobody is told a request is on its way.
@@ -374,7 +376,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
 /** The Prompt of one figure: one however many ways it goes by, so the first answer on any of them closes it for all
  * (prompt-ways.ts). The question names the Metric, so it is sealed with the Workspace Key (spec 0028). */
 export async function insertPromptRow(a: Asking): Promise<number | undefined> {
-  const [prompt] = await insertSealed("prompts", a.workspaceId, [{ metric_id: a.metric.id, submitter_id: a.person.id, source: answerSourceFor(a.routes[0]), text: a.question, period_start: a.period, stands_in_for: a.standsInFor }]) as { id: number }[];
+  const [prompt] = await insertSealed("prompts", a.workspaceId, [{ metric_id: a.metric.id, submitter_id: a.person.id, source: answerSourceFor(a.routes[0]), text: a.question, period_start: a.period, stands_in_for: a.standsInFor, ...(a.updateRequestId ? { update_request_id: a.updateRequestId } : {}) }]) as { id: number }[];
   if (prompt) await announceJourney(a.reminder ? "value.reminded" : "value.asked", a.metric.id, a.period, { source: { type: "workflow" }, personId: a.person.id, once: a.reminder ? undefined : "period" });
   return prompt?.id;
 }

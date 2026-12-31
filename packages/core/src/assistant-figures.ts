@@ -3,6 +3,7 @@
 // Security: inside the Workspace the recipient must see every Metric; outside, the person must own every one, it waits 5
 // minutes, carries the stop link of Deck Mails and counts in their limits. Never a value waiting for Approval. The values
 // stand in the read-back and the message only: never in what is stored, fingerprinted, noticed or audited.
+import { asOfDay } from "./provisional-words";
 import { visibleMetricIds } from "./access";
 import { assertMayActAfterYes } from "./after-a-yes";
 import { creatorOf, Forbidden, Refused, type KeyActor } from "./actor";
@@ -121,11 +122,11 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
   for (const m of metrics) {
     const at = args.period ? periodStart(args.period, m.period, yearStart) : null;
     // The last actual value: never a forecast, never one waiting for Approval.
-    let last: { period: string; value: number; so_far?: true } | null = null;
+    let last: { period: string; value: number; so_far?: true; provisional?: true; asOf?: string } | null = null;
     let after: string | null = null;
     do {
-      const page: Awaited<ReturnType<typeof listObservations>> = await listObservations(actor, m.slug, { from: at, to: at, after, limit: 1000 });
-      for (const o of page.items) if (!o.forecast && o.state !== "awaiting_approval" && typeof o.value === "number") last = { period: o.period, value: o.value, ...(o.so_far ? { so_far: true as const } : {}) };
+      const page: Awaited<ReturnType<typeof listObservations>> = await listObservations(actor, m.slug, { from: at, to: at, after, limit: 1000, provisional: true });
+      for (const o of page.items) if (!o.forecast && o.state !== "awaiting_approval" && typeof o.value === "number") last = { period: o.period, value: o.value, ...(o.so_far ? { so_far: true as const } : {}), ...(o.provisional ? { provisional: true as const, asOf: o.asOf } : {}) };
       after = page.next;
     } while (after);
     if (!last) throw refuse("failed", `${quoted(m.name)} has no value that can be sent${at ? ` for ${periodLabel(at, m.period, yearStart)}` : ""}. A value waiting for Approval is never sent.`);
@@ -134,7 +135,7 @@ async function prepare(actor: KeyActor, input: unknown): Promise<{ args: Figures
     Object.assign(rests, kept);
     const scale = m.kind === "rating" ? scaleOf(m.scale) : null;
     const shown = scale ? clean(stepLabel(scale, last.value)) : formatValue({ ...m, unit: clean(m.unit ?? "") }, last.value, style);
-    lines.push({ id: m.id, name: m.name, slug: m.slug, words: `${quoted(m.name)}: ${shown} (${periodLabel(last.period, m.period, yearStart)}${last.so_far ? ", so far" : ""})` });
+    lines.push({ id: m.id, name: m.name, slug: m.slug, words: `${quoted(m.name)}: ${shown} (${periodLabel(last.period, m.period, yearStart)}${last.provisional ? `, provisional, as of ${asOfDay(last.asOf!)}` : last.so_far ? ", so far" : ""})` });
   }
   return { args, to, lines, rests };
 }

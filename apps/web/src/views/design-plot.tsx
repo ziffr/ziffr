@@ -13,16 +13,18 @@ import { commonPeriod } from "@ziffr/core/correlation";
 import { isPartial, spanCount } from "@ziffr/core/display-periods";
 import { periodLabel } from "@ziffr/core/periods";
 import type { Part, PlotMark, Tone } from "@ziffr/core/view-design";
+import type { CanvasData } from "@ziffr/core/types";
 import type { DesignValues } from "./design-view";
 import { useWidgetScale } from "./widget-scale";
 import { sparklineContext, type SparklineContext } from "./sparkline-context";
 import { ObservationTip } from "./observation-tip";
 import { WithAxisUnit } from "./axis-unit";
 import { axisName, PairAxes } from "./pair-axes";
+import { addProvisionalPoint, provisionalDot } from "./provisional-point";
 
 type Plot = Extract<Part, { mark: "plot" }>;
 // A recipe output is kept on its row under "recipe:" and the step, never under a name a value could have.
-type Row = { period: string; value?: number; fc?: number; band?: [number, number]; rband?: [number, number]; rfc?: number; partial?: number; target?: number; [recipe: `recipe:${string}`]: number | undefined };
+type Row = { period: string; value?: number; fc?: number; band?: [number, number]; rband?: [number, number]; rfc?: number; partial?: number; prov?: number; target?: number; [recipe: `recipe:${string}`]: number | undefined };
 
 // Theme tokens only: a design names a role, the Theme gives it a colour.
 export const TONE: Record<Exclude<Tone, "status">, string> = { data: "var(--chart-1)", muted: "var(--muted-foreground)", ink: "var(--foreground)", good: "var(--good)", bad: "var(--bad)", accent: "var(--ring)" };
@@ -76,6 +78,10 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
       if (r) r[`recipe:${k.show.slice("recipe.".length)}`] = p.value;
     }
   }
+  // The Provisional value (spec 0149), where each point is one of the Metric's own periods: drawn, never worked with.
+  const provisional = ownPeriodProvisional(data.provisional, m, v, marks);
+  const { value: earlyValue, words: earlyWords } = addProvisionalPoint(rows, provisional, !bars, (x) => formatValue(m, x, data.numberStyle));
+  const { early, stack } = provisionalShape(earlyValue);
   for (const t of targetLine ?? []) {
     const r = rows.find((x) => x.period === t.period);
     if (r) r.target = t.value;
@@ -100,7 +106,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   if (part.scale === "padded") {
     const recipeKeys = marks.filter((k) => k.show.startsWith("recipe.")).map((k) => `recipe:${k.show.slice("recipe.".length)}` as const);
     const ruled = marks.flatMap((k) => (k.mark === "rule" && k.show.startsWith("recipe.") ? [recipeValue(v, k.show)] : [])).filter((x): x is number => x !== null);
-    const values = [...rows.flatMap((r) => [r.value, r.partial, r.target, ...(r.band ?? []), ...recipeKeys.map((key) => r[key])]), ...ruled].filter((x): x is number => x !== undefined && Number.isFinite(x));
+    const values = [...rows.flatMap((r) => [r.value, r.partial, r.prov, r.target, ...(r.band ?? []), ...recipeKeys.map((key) => r[key])]), ...ruled].filter((x): x is number => x !== undefined && Number.isFinite(x));
     // Nice steps in one notation (ticket #184): never 92.35, 3,592.35, 10.6k on one axis.
     axis = targetAxis(values.length ? Math.min(...values) : (tMin ?? tMax ?? 0), values.length ? Math.max(...values) : (tMax ?? tMin ?? 1), tMin, tMax);
     domain = axis.domain;
@@ -119,7 +125,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   const none = part.axes === "none";
   // A sparkline with room shows its context (ends, latest, highest and lowest, target; #782), on a fitted range.
   const ctx = none ? sparklineContext({ scale: s, points: pts, target: v.flags.showTarget ? v.goal(last) : null, bars: !!bars }) : null;
-  if (ctx) domain = ctx.domain;
+  if (ctx) domain = domainWith(ctx.domain, earlyValue);
   const note = { fontSize: 11 * s, fill: "var(--muted-foreground)" };
   const strong = lineTone(marks.find((k) => k.mark === "line" || k.mark === "bar")?.tone);
   const margin = ctx ? { top: 18 * s, right: 6 * s, bottom: 18 * s, left: 6 * s } : none ? undefined : compact ? { top: 4 * s, right: 4 * s, bottom: 0, left: 0 } : { top: 12 * s, right: 12 * s, bottom: 0, left: 8 * s };
@@ -128,7 +134,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
   const rangeEnd = marks.some((k) => k.mark === "range") ? fc?.[fc.length - 1] : undefined;
   // A range is also said in words, written as the table marks write theirs (decimals widened until the ends differ), so its numbers are not read off the drawing alone.
   const said = rangeEnd ? rangeFigures([{ label: `${m.name}, forecast`, value: rangeEnd.value, low: rangeEnd.lo, high: rangeEnd.hi }], m, { style: data.numberStyle, yearStart: data.yearStart }) : null;
-  const aria = !tips ? undefined : none ? `${m.name}, ${spanCount(pts.length, v.by)}` : `${m.name}, ${spanCount(pts.length, v.by)}${pts.length ? `, latest ${formatValue(m, pts[pts.length - 1].value, data.numberStyle)}` : ""}${said ? `, ${said.ok ? said.alt : said.refusal}` : ""}`;
+  const aria = !tips ? undefined : none ? `${m.name}, ${spanCount(pts.length, v.by)}` : `${m.name}, ${spanCount(pts.length, v.by)}${pts.length ? `, latest ${formatValue(m, pts[pts.length - 1].value, data.numberStyle)}` : ""}${said ? `, ${said.ok ? said.alt : said.refusal}` : ""}${earlyWords && `, ${earlyWords}`}`;
 
   const chart = (
       <ResponsiveContainer width="100%" height="100%" onResize={setWidth}>
@@ -149,7 +155,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
           {ctx && <TargetMark ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} />}
           {none ? <YAxis hide domain={domain} /> : <YAxis domain={domain} ticks={axis?.ticks.length ? axis.ticks : undefined} interval={axis?.ticks.length ? "preserveStartEnd" : undefined} tickFormatter={(x) => axisText(x)} tick={tick((compact ? 11 : 12) * s, true)} width={(compact ? 56 : 68) * s} stroke="var(--border)" />}
           {/* Beside the point, never over it; a bare sparkline has none, one with room does. */}
-          {tips && <Tooltip active={closed || popup.open ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
+          {tips && <Tooltip active={closed || popup.open ? false : undefined} offset={16 * s} content={({ active, payload }) => <PeriodTip active={active} row={payload?.[0]?.payload as Row | undefined} v={v} label={label} early={earlyWords} />} cursor={bars ? { fill: "var(--accent)" } : ctx ? { stroke: "var(--border)" } : undefined} isAnimationActive={false} />}
           {marks.map((k, i) => {
             switch (k.mark) {
               case "band":
@@ -166,7 +172,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
               case "bar":
                 if (k.show !== "values") return <Bar key={i} dataKey={`recipe:${k.show.slice("recipe.".length)}`} radius={[3, 3, 0, 0]} isAnimationActive={false} fill={lineTone(k.tone === "status" ? "data" : k.tone)} fillOpacity={0.85} />;
                 return (
-                  <Bar key={i} dataKey="value" radius={[3, 3, 0, 0]} isAnimationActive={false} onMouseEnter={(d) => (hovered.current = (d as unknown as { period: string }).period)}>
+                  <Bar key={i} dataKey="value" stackId={stack} radius={[3, 3, 0, 0]} isAnimationActive={false} onMouseEnter={(d) => (hovered.current = (d as unknown as { period: string }).period)}>
                     {pts.map((p) => (
                       <Cell key={p.period} data-to-date={p.toDate || undefined} data-partial={isPartial(p) || undefined} fill={p.toDate || isPartial(p) ? `url(#${hatch})` : ctx && p.period !== ctx.last.period ? "var(--border)" : barTone(k.tone, status(p), lineTone(k.tone === "status" ? "data" : k.tone))} fillOpacity={0.85} stroke={p.toDate || isPartial(p) ? "var(--chart-1)" : undefined} strokeDasharray={p.toDate ? "3 2" : undefined} />
                     ))}
@@ -217,6 +223,7 @@ function PeriodPlot({ part, marks, v, onPointContext }: { part: Plot; marks: Plo
                 return null;
             }
           })}
+          {provisionalSeries(early, !!bars, s)}
           {ctx && <RangeMarks ctx={ctx} text={(x) => compactValue(m, x, data.numberStyle)} note={note} s={s} strong={strong} bars={!!bars} />}
           {noteDots({ notes, points: pts, mode: noteMode, width, popup, name: label })}
         </ComposedChart>
@@ -286,7 +293,7 @@ function recipeValue(v: DesignValues, show: string): number | null {
   return res.kind === "value" ? res.value : res.points[res.points.length - 1]?.value ?? null;
 }
 
-function PeriodTip({ active, row: r, v, label }: { active?: boolean; row?: Row; v: DesignValues; label: (p: string) => string }) {
+function PeriodTip({ active, row: r, v, label, early }: { active?: boolean; row?: Row; v: DesignValues; label: (p: string) => string; early: string }) {
   if (!active || !r) return null;
   const { m, data } = v;
   const ns = data.numberStyle;
@@ -299,6 +306,14 @@ function PeriodTip({ active, row: r, v, label }: { active?: boolean; row?: Row; 
         {r.target !== undefined && <div className="text-muted-foreground">Target: <span className="fig">{formatValue(m, r.target, ns)}</span></div>}
         {drawnOutputs(v.analysis).map((o) => (r[`recipe:${o.step}`] === undefined ? null : <div key={o.step} className="text-muted-foreground">{o.label}: <span className="fig">{formatOutput(o.unit, m, r[`recipe:${o.step}`], ns)}</span></div>))}
       </ObservationTip>
+    );
+  }
+  if (r.prov !== undefined && early) {
+    return (
+      <div role="tooltip" className="stock widget-text-xs rounded-[var(--radius-control)] px-[0.83em] py-[0.5em]">
+        <div className="font-medium">{label(r.period)}</div>
+        <div className="fig">{early}</div>
+      </div>
     );
   }
   if (r.fc === undefined) return null;
@@ -354,4 +369,28 @@ function PairsPlot({ marks, v }: { part: Plot; marks: PlotMark[]; v: DesignValue
       </PairAxes>
     </div>
   );
+}
+
+/** The Provisional value a plot may draw: only one of the Metric's own periods, and only where its values are drawn. */
+function ownPeriodProvisional(all: CanvasData["provisional"], m: { id: number; period: string }, v: DesignValues, marks: readonly { show: string }[]) {
+  return !v.combined && v.by === m.period && marks.some((k) => k.show === "values") ? all?.[m.id] : undefined;
+}
+
+/** Whether the provisional point is drawn, and the stack its bar shares with the values' so they stand in one place. */
+function provisionalShape(value?: number) {
+  return value === undefined ? { early: false, stack: undefined } : { early: true, stack: "values" };
+}
+
+/** The plot's domain, widened to hold the provisional point. */
+function domainWith([low, high]: readonly number[], value?: number): [number, number] {
+  return value === undefined ? [low, high] : [Math.min(low, value), Math.max(high, value)];
+}
+
+/** The provisional value: an open, dashed bar, or a hollow point on a dashed line. A function and not a component, as
+ * the chart takes its series as direct children. */
+function provisionalSeries(early: boolean, bars: boolean, s: number) {
+  if (!early) return null;
+  return bars
+    ? <Bar dataKey="prov" stackId="values" radius={[3, 3, 0, 0]} isAnimationActive={false} fill="var(--card)" stroke="var(--chart-1)" strokeDasharray="5 4" data-provisional />
+    : <Line dataKey="prov" stroke={TONE.data} strokeWidth={1.75 * s} strokeDasharray="5 4" isAnimationActive={false} activeDot={false} dot={provisionalDot(TONE.data, s)} />;
 }

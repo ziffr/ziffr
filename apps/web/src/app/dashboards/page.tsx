@@ -18,6 +18,7 @@ import { dashboardTemplateChoices } from "@ziffr/core/dashboard-templates";
 import { NewDashboardButton } from "@/components/new-dashboard-dialog";
 import { DashboardThumbnail } from "@/components/dashboard-thumbnail";
 import { KindIcon } from "@/app/content/kind";
+import { asOfDay } from "@ziffr/core/provisional-words";
 import { dashboardLayouts } from "@ziffr/core/dashboard-layouts";
 
 export default async function DashboardsPage({ searchParams }: { searchParams: Promise<{ all?: string }> }) {
@@ -51,6 +52,7 @@ export default async function DashboardsPage({ searchParams }: { searchParams: P
             </div>
             {d.intro.trim() && <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{d.intro.trim()}</p>}
             <div className="mt-1 text-xs text-muted-foreground">{who} · {count === 1 ? "1 widget" : `${count} widgets`}</div>
+            {layout?.provisionalAsOf && <div className="mt-1 text-xs" data-provisional>Includes provisional numbers, as of {asOfDay(layout.provisionalAsOf)}</div>}
           </div>
         </Link>
         <PinButton compact dashboardId={d.id} name={d.name} pinned={pinned.has(d.id)} demo={demo} className="absolute right-4 bottom-3" />

@@ -7,6 +7,7 @@ import { MessageSquarePlus, MousePointerClick, X } from "lucide-react";
 import { LazyMetricChart } from "@/components/lazy-metric-chart";
 import { JudgementLine } from "@/components/judgement-line";
 import { createAction } from "@/app/actions";
+import type { ShownProvisional } from "@ziffr/core/provisional-words";
 import { judgedAgainst } from "@ziffr/core/compare";
 import { formatValue, health } from "@ziffr/core/format";
 import type { ForecastPoint } from "@ziffr/core/forecast";
@@ -35,7 +36,10 @@ export function MetricWorkspace({
   numberStyle,
   title,
   range,
+  provisional,
 }: {
+  /** The running period's Provisional value, for the chart (spec 0149). */
+  provisional?: ShownProvisional;
   /** The chart card's heading: the stretch of history it draws. */
   title: string;
   /** The switch between the recent stretch and all of it, where there is older history. */
@@ -105,7 +109,7 @@ export function MetricWorkspace({
           {notes && Object.keys(notes).length > 0 && <Legend className="rounded-[2px] bg-foreground" label="Note" />}
         </span>
       </div>
-      <LazyMetricChart numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} planned={planned} given={given} markers={markers} notes={notes} noteSlug={metric.slug} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
+      <LazyMetricChart provisional={provisional} numberStyle={numberStyle} metric={metric} points={points} forecast={forecast} planned={planned} given={given} markers={markers} notes={notes} noteSlug={metric.slug} selected={selected} onSelect={pick} yearStart={yearStart} height={280} />
       {forecast && <JudgementLine className="mt-2" />}
       {/* On a phone only, under the chart, where the thumb is: the wide-screen hint sits above it. Space is kept so nothing moves. */}
       {points.length > 0 && <p className="mt-2 min-h-5 text-sm text-muted-foreground sm:hidden">Tap a point on the chart to ask someone about it</p>}

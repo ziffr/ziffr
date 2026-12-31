@@ -355,6 +355,12 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/feed/run-address", scope: "feed:submit", body: S.FeedRunAddress, ok: { status: 200, name: "FeedRunAddressAnswer", schema: S.FeedRunAddressAnswer },
+    summary: "Suggest where Ziffr runs a Feed",
+    description: "For a Feed Key only: suggests the address Ziffr calls for Run now. Nothing is called until an Owner or Admin accepts it on the Feed in Ziffr. It never changes or returns an accepted address. The address passes the same checks as one pasted in Ziffr.",
+    errors: [{ status: 403, description: "Or the key is a person's Access Key, not a Feed Key." }],
+  },
+  {
     method: "get", path: "/idempotency/{key}", scope: "none", ok: { status: 200, name: "IdempotencyStatus", schema: S.IdempotencyStatusAnswer },
     summary: "Ask what an Idempotency-Key recorded",
     description: "For a program that lost its connection after sending values: asks whether the call it sent with this `Idempotency-Key` is `running` or `done`, how many of its items have a result (`items_done` of `items_total`), and the stored `results` so far (a batch's items in order; for a single value, its answer; empty when the answer was an error). Needs no scope: any Access Key or Feed Key may ask about its own keys. A key answers only for calls that key sent: an unknown key, one that is older than 24 hours and another key's answer the same 404. Reading this changes nothing, and counts as a read against the key's call limit. Write a key with characters such as `/` or `#` percent-encoded in the path. If `done`, there is nothing to send again; if `running`, wait, or send the same call with the same key (a call quiet for 60 seconds is carried on). Never make a new key for the same numbers.",
@@ -558,6 +564,11 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Preview a Promotion for the person to confirm",
     description: "Compares the key's Workspace with another one the same Assistant Connection reaches: each part as New, Changed, Same or Changed in both, what it needs and what could break numbers. It changes and stores nothing; the answer's `url` is where the person confirms. A program's own Access Key reaches one Workspace and is refused. Needs promotions:propose, metrics:read, dashboards:read and decks:read in both Workspaces.",
     errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
+  },
+  {
+    method: "post", path: "/update-request-proposals", scope: "actions:ask", body: S.CreateUpdateRequestProposal, ok: { status: 200, name: "UpdateRequestProposal", schema: S.ApiUpdateRequestProposal },
+    summary: "Propose getting today's numbers",
+    description: "What an Update Request for one Metric or a dashboard would do: what is already in, who would be asked, and what cannot be asked, with the page where the person looks and sends it. Nothing is stored or sent, and there is no route that sends. Needs actions:ask and metrics:read (dashboards:read for a dashboard).",
   },
   {
     method: "get", path: "/feed-proposals/templates", scope: "feeds:propose", ok: { status: 200, name: "FeedProposalTemplates", schema: S.FeedProposalTemplates },

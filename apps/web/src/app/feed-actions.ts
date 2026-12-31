@@ -1,5 +1,6 @@
 "use server";
 // Feeds (spec 0012, GLOSSARY: Feed, Feed Key): thin calls into the core (@ziffr/core/feeds), which checks who may.
+import { acceptFeedRunAddress, dismissFeedRunSuggestion, feedRuns, feedRunsOfMetric, replaceFeedRunSecret, runFeedNow, setFeedRunAddress } from "@ziffr/core/feed-run";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attempt } from "@/lib/action-result";
@@ -102,4 +103,43 @@ export async function createFeedWithSetup(input: { name: string; metrics: { metr
     revalidatePath("/metrics/[slug]", "page");
     return r;
   });
+}
+
+/** How Run now stands for one Feed (spec 0149); the core lets only Owners and Admins see the address. */
+export async function feedRunState(feedId: string) {
+  return attempt(async () => (await feedRuns(await currentActor(), [String(feedId)]))[String(feedId)]);
+}
+
+/** Runs the Feed's automation now. */
+export async function runFeed(feedId: string) {
+  return attempt(async () => runFeedNow(await currentActor(), String(feedId)));
+}
+
+/** Saves where the Feed's automation is called and runs it once as the test. */
+export async function saveFeedRunAddress(feedId: string, address: string) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    await setFeedRunAddress(actor, String(feedId), String(address ?? ""));
+    if (String(address ?? "").trim()) await runFeedNow(actor, String(feedId));
+  });
+}
+
+/** The Feeds a Metric's Quick Look can run; empty for anyone but an Owner or Admin. */
+export async function metricFeedRuns(slug: string) {
+  return attempt(async () => feedRunsOfMetric(await currentActor(), String(slug ?? "")));
+}
+
+/** Accepts the address a Feed Key suggested, the one the person was shown (Owners and Admins). */
+export async function acceptFeedRunSuggestion(feedId: string, seen: string) {
+  return attempt(async () => acceptFeedRunAddress(await currentActor(), String(feedId), String(seen)));
+}
+
+/** Drops the suggested address (Owners and Admins). */
+export async function dismissFeedSuggestion(feedId: string) {
+  return attempt(async () => dismissFeedRunSuggestion(await currentActor(), String(feedId)));
+}
+
+/** "Replace the secret" of a Feed's run (Owners and Admins). */
+export async function replaceFeedSecret(feedId: string) {
+  return attempt(async () => replaceFeedRunSecret(await currentActor(), String(feedId)));
 }

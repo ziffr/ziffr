@@ -8,6 +8,7 @@ import { runPracticeAnswers } from "@ziffr/core/practice-responsive";
 import { sendAllWaiting } from "@ziffr/core/outbound";
 import { healStaleSolutions } from "@ziffr/core/solutions";
 import { trialSummaryJob } from "@ziffr/core/trial-summary";
+import { finishExpiredUpdateRequests } from "@ziffr/core/update-request-notice";
 import { welcomeMailJob } from "@ziffr/core/welcome-mail";
 import { jobAuthorized, jobNotFound } from "@/lib/jobs";
 
@@ -28,5 +29,7 @@ export async function POST(req: Request) {
   await trialSummaryJob().catch((e) => console.error(`Trial summary: ${(e as Error).message}`));
   // And Kit Solution installs that stopped half way are removed.
   await healStaleSolutions().catch((e) => console.error(`Unfinished Starter Kits: ${(e as Error).message}`));
+  // Tells the requester when an Update Request (spec 0149) ran out without every number.
+  await finishExpiredUpdateRequests().catch((e) => console.error(`Update Requests: ${(e as Error).message}`));
   return Response.json(await sendAllWaiting(), { headers: { "cache-control": "no-store" } });
 }

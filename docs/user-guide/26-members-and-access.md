@@ -63,6 +63,8 @@ To change a role, choose another one under **Role, groups and away dates**. It c
 
 Only an Owner can make someone an Owner or change an Owner's role. The last Owner cannot step down: make someone else Owner first. A person who owns Metrics cannot be changed to Guest: hand the Metrics over first, or remove them and choose who takes over.
 
+When an Owner or Admin is changed to Member or Guest, or is removed, Ziffr ends the secrets it uses to run the Workspace's Feeds, because that person may have a copy of an automation file. The **Audit Log** then says how many Feeds are affected. Download each Feed's automation again and use it in place of the old one; until then Ziffr cannot run that Feed.
+
 When someone said "This wasn't me" about a link in an email, the Owner also sees **Links by email** in that person's panel, saying the links are off for them, with **Allow again**. The person can allow them again too; see [Actions](14-actions.md).
 
 #### What each role sees
@@ -115,6 +117,7 @@ Then:
 - Everything they own (Metrics, dashboards, decks, Workflows, Themes, saved templates) goes to the person who takes over. Nothing others built on is deleted, and the handover shows in each item's Version history.
 - Their Tokens, Stand-in roles, Shares, Group memberships, Access Keys and Calendar Link end at once.
 - A dashboard that took Snapshots by itself stops doing so, so the new owner can choose again.
+- After an Owner or Admin is removed, the Feeds Ziffr runs need their automation downloaded again; see [Members and their roles](#members-and-their-roles).
 
 You cannot remove yourself: ask another Owner or Admin. Only an Owner can remove an Owner. Nobody can be removed in the demo.
 

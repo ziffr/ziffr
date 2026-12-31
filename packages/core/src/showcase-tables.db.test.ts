@@ -19,6 +19,12 @@ const SHOWCASE_MAY_HOLD: string[] = [
   // The trial and the things of a priced Starter Kit (spec 0006): words, days and ids; they only lock, send nothing and let nobody in.
   "kit_objects",
   "kit_terms",
+  // Asking for today's numbers (spec 0149): the Workspace's own requests and the values answered; they are asked the way prompts are, and let nobody in.
+  "provisional_values", "update_requests", "update_request_metrics",
+  // Where a Feed's automation takes "Ziffr asks" (spec 0149): an outbound address and its secret, never carried.
+  "feed_runs",
+  // Which Webhook events were already told once: keys and days; the sending itself is the Webhooks' own.
+  "webhook_events_once",
   // The automation flows kept from a Starter Kit (spec 0142): files to read and download; Ziffr never runs them, and they send nothing and let nobody in.
   "pack_flows",
   // Which Webhook events were already told once: keys and days; the sending itself is the Webhooks' own.
@@ -58,7 +64,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "tell_claims", "tell_message_rows", "tell_stops", "themes", "thread_messages",
   "tokens", "total_parts", "trial_sends", "usage_counts",
   "usage_digests", "value_admissions", "value_notes", "value_recordings",
-  "versions", "view_counts", "view_designs", "webhook_external_ids",
+  "versions", "view_counts", "view_designs", "webhook_external_ids", "workflow_webhook_starts",
   "webhook_person_send_days", "webhook_send_days",
   "whatsapp_messages", "whatsapp_month_counts",
   "offers", "organisation_log", "organisation_request_workspaces", "profiles", "widgets", "workflow_asking_runs", "workflow_runs", "workflow_step_runs",

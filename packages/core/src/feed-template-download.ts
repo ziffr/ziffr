@@ -12,6 +12,7 @@
 // whoever holds the file can send values for that Feed's Metrics until the key is revoked. An existing key cannot be
 // read back. The key is never in the audit log, the steps, the email or an address. The audit event names the template
 // and counts, never the file.
+import { feedAskPath, feedSigningSecret, keepFeedAskAddress } from "./feed-run";
 import { flowName, flowTags } from "@ziffr/pack/flow-name";
 import { workspaceName } from "./workspace-settings";
 import { randomBytes } from "node:crypto";
@@ -501,8 +502,12 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     for (const n of file.nodes) if (typeof n.parameters.content === "string") n.parameters.content = n.parameters.content.replace("(see Read me)", "(see Start here)");
   }
   const changeAddress = webhookAddress(webhookBase, await ownAddresses(actor, feed.id, file));
-  // The file's own start key and signing secret: every download gets new ones.
-  fillFlowStart(file.nodes);
+  // The file's own start key, new with every download; the signing secret is the Feed's, kept, so Ziffr can sign (spec 0149).
+  const asks = file.nodes.find((n) => n.name === "Ziffr asks" && n.type === "n8n-nodes-base.webhook");
+  fillFlowStart(file.nodes, asks ? { signingSecret: await feedSigningSecret(actor, feed.id) } : {});
+  const askPath = (asks?.parameters as { path?: unknown } | undefined)?.path;
+  // With the bundled automation server the address is known and filled in by itself.
+  if (typeof askPath === "string") await keepFeedAskAddress(actor, feed.id, askPath, webhookAddress(webhookBase, askPath) ?? "");
   const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
   if (changeAddress && note?.content) note.content += `\n\nThe address the source calls: ${changeAddress}`;
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
@@ -539,6 +544,12 @@ async function ownAddresses(actor: Actor, feedId: string, file: Workflow): Promi
     if (n.type !== "n8n-nodes-base.webhook" || typeof params.path !== "string") continue;
     const shipped = params.path;
     params.path = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", randomBytes(18).toString("hex"));
+    if (n.name === "Ziffr asks") {
+      // Kept from the last download, so that an address pasted into Ziffr stays right (spec 0149).
+      const prefix = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", "");
+      const kept = await feedAskPath(actor, feedId);
+      if (kept?.startsWith(prefix) && /^[0-9a-f]{36}$/.test(kept.slice(prefix.length))) params.path = kept;
+    }
     if (n.name !== "Something changed") continue;
     const prefix = shipped.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", "");
     const { data, error } = await db().from("feeds").select("change_path").eq("workspace_id", actor.workspaceId).eq("person_id", feedId).single();
