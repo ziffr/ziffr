@@ -117,6 +117,8 @@ The status panel shows "3 of 8 in", who has not answered (to those who may see i
 
 Phone screens, user guide, API reference, `docs/api-coverage.md`, Audit Log entries, release note, Workspace Export, a security review.
 
+**Workspace Export (decided):** `feed_runs` is not carried. It holds a signing secret and an address that only this Installation's automation answers; the new Installation makes both again (`docs/reference/workspace-export.md`).
+
 ## Done when
 
 - Every place that shows a provisional number shows the word and the day, checked per Widget kind and export.
