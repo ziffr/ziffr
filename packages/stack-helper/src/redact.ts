@@ -49,7 +49,8 @@ function maskText(name: string, value: string): { text: string; notes: string[];
   if (/PRIVATE KEY-----/.test(value)) return { text: HIDDEN_PART, notes: ["hidden: a private key"], hosts };
   // Without the g flag: a test must not move where the matching below starts.
   const hasAddress = new RegExp(ADDRESS.source, "i").test(value);
-  let text = value;
+  // The "Start here" note of a downloaded flow writes out its signing secret, which has no shape of a key of its own.
+  let text = name === "content" ? value.replace(/\b[0-9a-f]{64}\b/gi, HIDDEN_PART) : value;
   if (SECRET_NAME.test(name) && !hasAddress && !value.startsWith("REPLACE")) {
     text = isExpression(value) ? value.replace(/(["'\x60])(?!Settings\1)[^"'\x60]{4,}\1/g, `$1${HIDDEN_PART}$1`) : HIDDEN_PART;
   } else {

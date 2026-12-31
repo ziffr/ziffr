@@ -2,23 +2,29 @@
 @@HMAC@@
 const input = $input.first().json;
 const headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
-const raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');
 const out = (httpStatus, rest = {}) => [{ json: { httpStatus, action: 'none', ...rest } }];
 
-// 1. The signature, over the raw body, within five minutes; a secret replaced in the last 24 hours may sign too (oldSecret).
-const secrets = [input.secret, input.oldSecret].filter((s) => s && !String(s).startsWith('REPLACE'));
+// 1. Who may send, decided as far as the headers can before the body is hashed: the flow's own start key
+// ("Authorization: Bearer <startKey>", for another system), or Ziffr's signature over the raw body with a timestamp of the last
+// five minutes. A secret replaced in the last 24 hours may sign too (oldSecret). A value still to fill in opens nothing.
+const startKey = ownSecret(input.startKey);
+const byKey = startKey !== '' && sameText(String(headers.authorization || ''), 'Bearer ' + startKey);
+const secrets = [input.secret, input.oldSecret].map(ownSecret).filter(Boolean);
 const timestamp = headers['x-ziffr-timestamp'] || '';
-const given = (headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim()).filter((h) => /^sha256=[0-9a-f]{64}$/.test(h));
-let match = false;
-for (const secret of secrets) {
-  const expected = 'sha256=' + hmacHex(secret, timestamp + '.' + raw);
-  for (const g of given) match = sameText(g, expected) || match;
+const given = (headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim());
+const mayBeSigned = secrets.length > 0 && /^\d{1,12}$/.test(timestamp) && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300 && given.length <= 2 && given.every((h) => /^sha256=[0-9a-f]{64}$/.test(h));
+if (!byKey && !mayBeSigned) return out(401);
+const bytes = await this.helpers.getBinaryDataBuffer(0, 'data');
+if (bytes.length > 1000000) return out(413);
+const raw = bytes.toString('utf8');
+if (!byKey) {
+  let match = false;
+  for (const secret of secrets) {
+    const expected = 'sha256=' + hmacHex(secret, timestamp + '.' + raw);
+    for (const g of given) match = sameText(g, expected) || match;
+  }
+  if (!match) return out(401);
 }
-const signed = match && /^\d{1,12}$/.test(timestamp) && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300;
-// Or another system sends the same message with this flow's own start key, "Authorization: Bearer <startKey>".
-const startKey = String(input.startKey ?? '').trim();
-const byKey = startKey.length >= 24 && !startKey.startsWith('REPLACE') && sameText(String(headers.authorization || ''), 'Bearer ' + startKey);
-if (!byKey && !signed) return out(401);
 
 let event;
 try { event = JSON.parse(raw); } catch (e) { return out(400); }

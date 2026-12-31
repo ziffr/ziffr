@@ -107,6 +107,36 @@ const SIGNS = /x-ziffr-signature/i;
 /** The check "Ziffr asks" runs, as Ziffr ships it: it reads the flow's own signing secret, made for the download, not a Webhook's. */
 const START_CHECK = (todoistTo as unknown as KitFlowFile).nodes.find((n) => n.name === "Check the call")!.parameters!.jsCode;
 
+/** The three steps a call passes through before the run, as Ziffr ships them. */
+const START_CHAIN = ["Ziffr asks", "Start keys", "Check the call"] as const;
+
+/** Whether a flow's start by a call is Ziffr's own: those steps set and wired as shipped, apart from the address and the keys. */
+function shippedStart(flow: KitFlowFile): boolean {
+  // The address and the key values are replaced in every copy, so they are not compared.
+  const part = (of: KitFlowFile) => {
+    const nodes = START_CHAIN.map((name) => {
+      const node = of.nodes.find((n) => n.name === name && n.type !== NOTE);
+      if (!node) return null;
+      const copy = JSON.parse(JSON.stringify(node)) as Node;
+      if (name === "Ziffr asks") delete copy.parameters?.path;
+      // An assignment's id differs from file to file and does nothing.
+      if (name === "Start keys") {
+        for (const a of assignments(copy) as { id?: string; name?: string; value?: unknown }[]) {
+          delete a.id;
+          if (a.name === "startKey" || a.name === "signingSecret") a.value = "";
+        }
+      }
+      return copy;
+    });
+    if (nodes.some((n) => !n)) return null;
+    const links = Object.entries((of.connections ?? {}) as Record<string, unknown>).filter(
+      ([from, to]) => from === START_CHAIN[0] || from === START_CHAIN[1] || START_CHAIN.some((name) => JSON.stringify(to).includes(JSON.stringify(name))),
+    );
+    return shape({ nodes: nodes as Node[], connections: Object.fromEntries(links.sort(([a], [b]) => (a < b ? -1 : 1))) });
+  };
+  return part(flow) === part(todoistTo as unknown as KitFlowFile);
+}
+
 /**
  * Whether a flow signs with a Webhook's secret instead of using a Feed Key: "sends" when Ziffr sends to it, "reports" when it
  * only calls back, null for any other flow. The secret goes into a step, where every step of the flow can read it, so only a
@@ -332,7 +362,8 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   if (fill.webhook && exporting) todo.push({ node: "", text: "In Ziffr, choose this Webhook on the export under \u201cWebhook\u201d." });
   if (!fill.webhook) todo.unshift({ node: "", text: slotted ? loginTodo(credential, rebuilt) : `Ziffr found no step that it knows sends to a Feed.` });
   const xs = nodes.map((n) => (n.position as number[] | undefined)?.[0] ?? 0), ys = nodes.map((n) => (n.position as number[] | undefined)?.[1] ?? 0);
-  const startText = flowStartText(nodes);
+  // Ziffr vouches for the keys only where its own check reads them: the shipped "Ziffr asks" chain, or a flow that is one of its templates.
+  const startText = shippedStart(flow) || (fill.webhook && webhookUse(flow) === "sends") ? flowStartText(nodes) : null;
   const list = todo.map((t) => `- ${t.node ? `**${t.node}**: ` : ""}${t.text}`).join("\n");
   nodes.push({
     name: "Start here", type: NOTE, typeVersion: 1, position: [Math.min(0, ...xs) - 620, Math.min(0, ...ys)],

@@ -48,7 +48,8 @@ const FILLED_IN = new RegExp(
 const PAIR_VALUE = /^(?:value|stringValue|numberValue|booleanValue|arrayValue|objectValue)$/;
 // The nodes with a web address of their own; an id in that address is one stack's, and calling it starts the flow.
 const WEB_NODE = /(?:^|\.)(?:webhook|wait|form|formTrigger|chatTrigger|mcpTrigger)$/;
-const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// Or a run of 32 hex digits, as in the address a download makes: a live one must not be published.
+const HAS_UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/i;
 
 // A call of Ziffr's API on a written host: only ziffr.net may be written, any other Ziffr is the installer's to fill in.
 const URL_RUN = /https?:[\\/]*[^\s"'`?#{}]*/gi;

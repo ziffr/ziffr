@@ -17,7 +17,8 @@ const ADDRESS = "https://replace-with-your-ziffr-address";
 const SECRET_FIELD = /(?:password|passwd|passphrase|secret|start[_-]?key|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
 const ZIFFR_KEY = /\b(?:zk|zfr|ziffr)_(?!your_)[A-Za-z0-9_-]{8,}/g;
 const OUR_API = /https?:\/\/(?![^/?#\s"']*ziffr\.net(?![\w.-]))(?!replace-with-your-ziffr-address)[^/?#\s"'{}]+(?=\/api\/v1\/(?:feed|feeds|observations|metrics|values)(?![\w.-]))/g;
-const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+// Or a run of 32 hex digits, as in the address a download makes: it is someone's live address.
+const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[0-9a-f]{32}/i;
 const CODE_FIELD = /^(?:jsCode|pythonCode|functionCode|query)$/;
 // A value read from elsewhere when the flow runs, as the kit check knows references.
 const REF = String.raw`\$(?:env|vars|secrets|json|binary|input|node|credentials|workflow|execution|\(\s*(?:'[^'{}]{1,80}'|"[^"{}]{1,80}")\s*\))(?:\.[A-Za-z_]\w{0,60}(?:\(\))?|\[\s*(?:\d{1,4}|'[\w -]{1,64}'|"[\w -]{1,64}")\s*\]){1,12}`;

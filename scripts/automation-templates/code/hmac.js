@@ -40,3 +40,8 @@ function sameText(a, b) {
   for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i);
   return diff === 0;
 }
+/** A value of the flow's own that may guard it: long enough, and not one still to fill in; '' for any other. */
+function ownSecret(v) {
+  const s = String(v ?? '').trim();
+  return s.length >= 24 && !s.startsWith('REPLACE') && !s.startsWith('<') ? s : '';
+}

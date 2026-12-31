@@ -4,9 +4,8 @@
 @@HMAC@@
 const input = $input.first().json;
 const headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
-const own = (v) => { const s = String(v ?? '').trim(); return s.length >= 24 && !s.startsWith('REPLACE') ? s : ''; };
-const startKey = own(input.startKey);
-const secret = own(input.signingSecret);
+const startKey = ownSecret(input.startKey);
+const secret = ownSecret(input.signingSecret);
 const go = [{ json: {} }];
 const bearer = /^Bearer ([!-~]{1,200})$/.exec(String(headers.authorization || '').trim());
 if (startKey && bearer && sameText(bearer[1], startKey)) return go;
