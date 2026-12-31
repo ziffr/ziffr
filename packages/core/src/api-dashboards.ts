@@ -279,7 +279,7 @@ async function asSeen(actor: Pick<Actor, "workspaceId" | "personId">, id: number
   const rows = (await openRows("widgets", actor.workspaceId, data)) as Widget[];
   // The Metrics here that show a Provisional value (spec 0149): only of those the creator sees, the mark and no number.
   const drawn = [...new Set(rows.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))].filter((m) => byId.has(m));
-  const [section, early] = await Promise.all([sectionsAsSeen(actor, rows, byId), shownProvisional(actor.workspaceId, drawn)]);
+  const [section, early] = await Promise.all([sectionsAsSeen(actor, rows, byId), shownProvisional(actor.workspaceId, drawn, false, (id) => byId.has(id))]);
   const provisional = drawn.flatMap((m) => early[m] ? [{ metric: byId.get(m)!.slug, asOf: early[m].asOf }] : []);
   const widgets = rows.map((w): ApiWidget => {
     // A widget over a Metric the program may not read keeps its place; the words typed about that Metric stay behind.

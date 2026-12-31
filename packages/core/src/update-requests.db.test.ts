@@ -9,7 +9,7 @@ import { db } from "./db";
 import { shiftPeriod } from "./periods";
 import { dueDate } from "./workflow-rules";
 import { proposeUpdateRequestWithKey } from "./api-update-requests";
-import { provisionalValues, updateAskAnswered } from "./provisional";
+import { provisionalValues, shownProvisional, updateAskAnswered } from "./provisional";
 import { takeSnapshot } from "./snapshots";
 import { submitValue } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
@@ -169,6 +169,9 @@ describe("a Provisional value beside everything that counts", () => {
       const dash = await createDashboard(actor, "Board");
       await placeWidget(actor, dash, { type: "metric", id: m.id });
       await placeWidget(actor, dash, { type: "metric", id: total.id });
+      const { slug } = (await db().from("metrics").select("slug").eq("id", m.id).single()).data!;
+      const doubled = await createDerivedMetric(actor, { name: "Doubled", formula: `{${slug}} * 2` });
+      await placeWidget(actor, dash, { type: "metric", id: doubled.id });
       const { id: hook } = await createWebhook(actor, { name: "Ops", url: "https://example.com/hook", events: ["value.submitted", "value.recorded"] });
 
       await sendUpdateRequest(actor, { metricId: m.id });
@@ -177,6 +180,12 @@ describe("a Provisional value beside everything that counts", () => {
       expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 4321, period }]);
       expect(await valuesOf(m.id)).toEqual([]);
       expect(await valuesOf(total.id)).toEqual([]);
+
+      // Worked out for display only; a Total counts only the parts the reader sees.
+      expect(await shownProvisional(w.id, [doubled.id, total.id], false, () => true)).toMatchObject({ [doubled.id]: { value: 8642, period }, [total.id]: { value: 4321, period } });
+      expect(await shownProvisional(w.id, [total.id])).toEqual({});
+      expect(await shownProvisional(w.id, [total.id], false, (id) => id === total.id)).toEqual({});
+      expect(await valuesOf(doubled.id)).toEqual([]);
 
       const sends = (await db().from("webhook_sends").select("*").eq("webhook_id", hook)).data ?? [];
       expect(sends.map((r) => r.type).sort()).toEqual(["value.recorded", "value.submitted"]);
@@ -191,6 +200,7 @@ describe("a Provisional value beside everything that counts", () => {
       const snapshot = await takeSnapshot(actor, dash, { kind: "month", start: period }, { today: after });
       const { data: kept } = await db().from("dashboard_snapshots").select("*").eq("id", snapshot).single();
       expect(JSON.stringify(kept)).not.toContain("4321");
+      expect(JSON.stringify(kept)).not.toContain("8642");
 
       // The period is over and holds only the early number: it is asked for as always.
       await runWorkflows(w.id, after, owner);

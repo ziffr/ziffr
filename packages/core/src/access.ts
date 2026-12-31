@@ -546,7 +546,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A Total's period is not approved yet while one of its parts' is not (spec 0058).
     unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
     // Everyone who can see the numbers sees provisional ones too (spec 0149): only of the Metrics this viewer sees.
-    shownProvisional(ws, [...ids]),
+    shownProvisional(ws, [...ids], false, (id) => ids.has(id)),
   ]);
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
   const soFar = byMetric((states ?? []).filter((r) => r.so_far), "submitted", ids);
@@ -645,7 +645,7 @@ export async function provisionalFor(actor: Actor, ids: readonly number[]) {
   if (!wanted.size) return {};
   const metrics = await getMetrics(actor.workspaceId);
   const seen = await visibleMetricIds(actor.workspaceId, actor.personId, metrics);
-  return shownProvisional(actor.workspaceId, [...wanted].filter((id) => seen.has(id)));
+  return shownProvisional(actor.workspaceId, [...wanted].filter((id) => seen.has(id)), false, (id) => seen.has(id));
 }
 
 /** What sharing these metrics would show each person or Group that they cannot see on their own: they don't

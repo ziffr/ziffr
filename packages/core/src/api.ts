@@ -274,7 +274,7 @@ export async function listObservations(actor: Actor | KeyActor, slug: string, ra
   const aheadOf = new Set(ahead.map((p) => p.period));
   const given = new Map(aheadOf.size && !metric.formula ? (await currentForecasts(ws, [metric.id])).map((f) => [f.period, f] as const) : []);
   // Visibility: the Metric passed visibleMetric above, and whoever may see its numbers sees the provisional one.
-  const early = range.provisional ? (await shownProvisional(ws, [metric.id]))[metric.id] : undefined;
+  const early = range.provisional ? (await shownProvisional(ws, [metric.id], false, seen ? (id) => seen.has(id) : () => true))[metric.id] : undefined;
   const earlyShown = early && inRange(early) && !actual.some((p) => p.period === early.period) && !aheadOf.has(early.period) ? early : undefined;
   const points: (typeof actual[number] & { asOf?: string })[] = [...actual.filter((p) => !aheadOf.has(p.period)), ...ahead.map((p) => ({ period: p.period, value: p.value })), ...(earlyShown ? [{ period: earlyShown.period, value: earlyShown.value, asOf: earlyShown.asOf }] : [])].sort((a, b) => a.period.localeCompare(b.period));
   const limit = clampLimit(range.limit);

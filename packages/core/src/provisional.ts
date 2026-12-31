@@ -5,6 +5,13 @@ import { withoutLocked } from "./kit-lock";
 import { randomUUID } from "node:crypto";
 import { condensedSpans } from "./condensed-values";
 import { db } from "./db";
+import { formulaInputs } from "./formula";
+import { buildSeries } from "./series";
+import { totalParts } from "./total-parts";
+import { restsOnTotal } from "./totals";
+import { formulaTargets, getLatestObservations, getMetrics, withInputs } from "./workspace-data";
+import { yearStartOf } from "./fiscal-year";
+import type { Metric, Observation } from "./types";
 import { openRows, sealRow } from "./sealed-columns";
 import { announceJourney } from "./webhook-announce";
 import { closePrompt } from "./prompt-ways";
@@ -53,15 +60,47 @@ export async function provisionalValues(ws: string, metricIds: number[]): Promis
   return opened.flatMap((r) => typeof r.value === "number" ? [{ metricId: Number(r.metric_id), period: String(r.period_start), asOf: String(r.as_of), value: r.value, submitterId: (r.submitter_id as string | null) ?? null }] : []);
 }
 
-/** For each Metric, the Provisional value of its latest such period: what a page shows beside the final numbers.
- * Visibility is the caller's: pass only Metrics the person sees. */
-export async function shownProvisional(ws: string, metricIds: number[], forExport = false): Promise<Record<number, ShownProvisional>> {
+/** For each Metric, the Provisional value of its latest such period: what a page shows beside the final numbers. A
+ * Derived Metric or Total with a Provisional input has one too, worked out for display only.
+ * Visibility is the caller's: pass only Metrics the person sees; `sees` says which parts a Total may count, and without
+ * it no Total has a value. */
+export async function shownProvisional(ws: string, metricIds: number[], forExport = false, sees?: (metricId: number) => boolean): Promise<Record<number, ShownProvisional>> {
   const out: Record<number, ShownProvisional> = {};
   // A locked Starter Kit's numbers are shown nowhere (kit-lock.ts); a data export keeps them, as it keeps ordinary values.
-  for (const p of await provisionalValues(ws, forExport ? metricIds : await withoutLocked(ws, metricIds, (id) => id))) {
-    if (!out[p.metricId] || out[p.metricId].period < p.period) out[p.metricId] = { period: p.period, asOf: p.asOf, value: p.value };
-  }
+  const ids = forExport ? metricIds : await withoutLocked(ws, metricIds, (id) => id);
+  if (!ids.length) return out;
+  const take = (id: number, p: ShownProvisional) => { if (!out[id] || out[id].period < p.period) out[id] = { period: p.period, asOf: p.asOf, value: p.value }; };
+  // Most Workspaces hold none: then nothing further is read.
+  const { data: held, error } = await db().from("provisional_values").select("id").eq("workspace_id", ws).limit(1);
+  if (error) throw new Error("The provisional values could not be read.", { cause: error });
+  if (!held?.length) return out;
+  const metrics = await getMetrics(ws);
+  const wanted = new Set(ids);
+  const worked = metrics.filter((m) => wanted.has(m.id) && m.formula && !m.uses_offered_inputs && (sees || !restsOnTotal(m)));
+  const needed = withInputs(metrics, worked.map((m) => m.id));
+  const early = await provisionalValues(ws, [...new Set([...ids, ...needed])]);
+  for (const p of early) if (wanted.has(p.metricId)) take(p.metricId, p);
+  const inputs = early.filter((p) => needed.includes(p.metricId));
+  if (inputs.length) for (const [id, p] of await workedOut(ws, metrics, worked, needed, inputs, sees)) take(id, p);
   return out;
+}
+
+/** The Derived Metrics and Totals among `worked` in the periods where an input is Provisional. The values are built in
+ * memory and returned for display: nothing is stored, so nothing that counts reads them. */
+async function workedOut(ws: string, metrics: Metric[], worked: Metric[], needed: number[], inputs: Provisional[], sees?: (metricId: number) => boolean): Promise<[number, ShownProvisional][]> {
+  const [observations, targets, yearStart, today] = await Promise.all([getLatestObservations(ws, { metricIds: needed }), formulaTargets(ws, metrics, needed), yearStartOf(ws), workspaceToday(ws)]);
+  const totals = sees && (await totalParts(ws, metrics.filter((m) => needed.includes(m.id)), { sees }));
+  const added = inputs.map((p) => ({ metric_id: p.metricId, period_start: p.period, value: p.value }) as Observation);
+  const series = buildSeries(metrics.filter((m) => needed.includes(m.id)), [...observations, ...added], targets, totals || undefined, yearStart, today);
+  return worked.flatMap((m) => {
+    const slugs = new Set(formulaInputs(m.formula!));
+    const own = inputs.filter((p) => slugs.has(metrics.find((x) => x.id === p.metricId)?.slug ?? ""));
+    return (series[m.slug] ?? []).flatMap((point): [number, ShownProvisional][] => {
+      const behind = own.filter((p) => p.period === point.period).map((p) => p.asOf).sort();
+      // The oldest day of its inputs: the number is no newer than that.
+      return behind.length ? [[m.id, { period: point.period, asOf: behind[0], value: point.value }]] : [];
+    });
+  });
 }
 
 /** Whether any of these Metrics holds a Provisional value: a Workspace Export with one says a newer format. */

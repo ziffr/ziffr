@@ -60,6 +60,6 @@ export async function metricQuickLook(actor: Actor, slug: string): Promise<Quick
   const notSetUp = await unreachableSources(actor);
   const target = targetInEffect(metric, { latest, today, yearStart }, targets[metric.id], numberStyle);
   // `metric` is one this person sees, checked above.
-  const provisional = (await shownProvisional(ws, [metric.id]))[metric.id];
+  const provisional = (await shownProvisional(ws, [metric.id], false, (id) => visible.has(id)))[metric.id];
   return { ...(provisional ? { provisional } : {}), record, target, metric: { name, slug: metric.slug, period, sources: sources.filter((s) => !notSetUp.has(s)), decimals, unit, unit_position, polarity, target_min, target_max, calculation_note, kind: metric.kind, scale: metric.kind === "rating" ? scaleOf(metric.scale) ?? undefined : undefined, derived: Boolean(metric.formula) && !metric.total, formula, total: metric.total, empty: noValuesWords(metric) }, points, ownerName: people.find((p) => p.id === metric.owner_id)?.name ?? null, yearStart, numberStyle };
 }
