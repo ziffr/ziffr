@@ -94,6 +94,7 @@ The steps form a timeline from top to bottom. Each step is one row with its titl
 | **Tell** | a condition; **Add a person…**, **Add a Group…** | See [Tell](#tell). Up to 3 per Workflow, 20 people each. |
 | **Checklist item** | **Kind**, **Its words**, who | See [Checklist items](#checklist-items). |
 | **Send Snapshot** | **Dashboard**, **Send to**, **When**, **If something is still missing**, **The link opens** | See [Send a Snapshot](#send-a-snapshot). One per Workflow. |
+| **Call a Webhook** | A short name, the moment and the **Webhooks** | See [Call a Webhook](#call-a-webhook). Only an Owner or Admin who owns the Workflow adds it. Up to three per Workflow. |
 | **Publish** | **lock the period once published** | Always last. With it, the value is published and the period **Lock**ed once it has ended. Without it, the period stays open for later values. |
 
 A Metric that adds up all values is not published by its first value: see [A running total](#a-running-total).
@@ -154,6 +155,12 @@ The **Runs** tab lists the periods of the step under **Snapshots sent**:
 | **Sent, complete** | When it went. The owner also sees to how many people. |
 | **Sent with gaps** | It went with something missing. **Open Snapshot** shows what. |
 | **Not sent** | The reason, such as a Metric on the dashboard you no longer see. The owner is told too. |
+
+### Call a Webhook
+
+A **Call a Webhook** step sends the event `workflow.step` to the Webhooks you pick, so that another program can act in time, for example fetch a number. You choose the moment: a number of working days after the period ends, or before or after the Due Date.
+
+The step sends one message for each Metric, once per period, with the step's short name and whether the value is already in. A Personal Webhook hears it only for the Metrics its person picked. No Access Key and no assistant can add this step. The period's timeline shows that it ran.
 
 ### Tell the owner when a period locks
 
