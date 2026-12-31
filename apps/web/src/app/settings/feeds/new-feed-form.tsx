@@ -115,7 +115,7 @@ export function scheduleOf(v: { kind: FeedSchedule["kind"]; time: string; every:
 }
 
 /** The one form that makes a Feed. `onMade` says whether the Feed just made has a key; `onClose` is called when the person is done with the result (or cancels). */
-export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean }) {
+export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClose, canCancel }: { metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; onMade: (key: boolean) => void; onClose: () => void; canCancel: boolean }) {
   const { templates, makeTemplates } = send;
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [pending, start] = useTransition();

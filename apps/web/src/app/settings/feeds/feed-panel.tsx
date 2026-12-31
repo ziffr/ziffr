@@ -44,7 +44,7 @@ function Part({ title, detail, open, shown, onShownChange, children }: { title: 
 }
 
 /** Everything about one Feed. `secret` is a key just made here; `onDeleted` closes the panel. */
-export function FeedDetails({ feed: f, send, feeds, logs, pending, run, secret, onKeyMade, onDeleted }: { feed: FeedInfo; send: SendSetup; feeds: { id: string; name: string; metricCount?: number }[]; logs: Record<number, AccessLogEntry[]>; pending: boolean; run: Run; secret: string | undefined; onKeyMade: (secret: string) => void; onDeleted: () => void }) {
+export function FeedDetails({ feed: f, send, feeds, logs, pending, run, secret, onKeyMade, onDeleted }: { feed: FeedInfo; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; logs: Record<number, AccessLogEntry[]>; pending: boolean; run: Run; secret: string | undefined; onKeyMade: (secret: string) => void; onDeleted: () => void }) {
   const [keyName, setKeyName] = useState("");
   const [addingKey, setAddingKey] = useState(false);
   const [expires, setExpires] = useState(inDays(90));
