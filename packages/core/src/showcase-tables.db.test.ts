@@ -21,6 +21,8 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "kit_terms",
   // The automation flows kept from a Starter Kit (spec 0142): files to read and download; Ziffr never runs them, and they send nothing and let nobody in.
   "pack_flows",
+  // Which Webhook events were already told once: keys and days; the sending itself is the Webhooks' own.
+  "webhook_events_once",
   "access_requests", "actions", "alert_day_counts",
   "alerts", "analysis_canvas", "ask_again_claims", "audit_events",
   "breakdown_history", "breakdown_rows", "business_functions",
