@@ -1,0 +1,101 @@
+# 0149: Today's numbers on demand
+
+**Status:** draft
+
+A CEO opens a dashboard and wants to know where things stand **today**, although most of its Metrics are asked for weekly or monthly. One button asks for the current state of the running period, without disturbing the normal cycle.
+
+Builds on [0148](0148-webhooks-along-a-metrics-journey.md) (Webhooks along a Metric's journey) and on the dashboard status panel.
+
+## The rule everything serves
+
+**An early number never stands in for the final one.** It is marked **provisional, as of** a day, and the period is still asked for, checked and closed as if nothing had been sent.
+
+Today this would not hold: a period that holds any value counts as in, so nobody is asked again.
+
+## Words
+
+- **Update Request:** one person's request for the running period's numbers of a dashboard or one Metric.
+- **Provisional value:** a value for a period that has not ended, given in answer to an Update Request, with the day it stands for. Add both to `GLOSSARY.md` with the build.
+
+"So far" (a Sum Metric's running total) stays what it is and is reused where it applies.
+
+## Where it is
+
+- **Get today's numbers** on a dashboard, in its status panel.
+- **Get today's number** in a Metric's Quick Look.
+- For a program: one API operation and an MCP tool that only proposes; a person confirms on screen.
+
+## Preview before anything is sent
+
+Each Metric falls in one group, shown with counts and names:
+
+| Group | What happens |
+| --- | --- |
+| Fresh | A value for the running period from today, or from the last N days (default 1). Nothing is asked |
+| Person | Its Submitters are asked |
+| Feed | `value.update_requested` goes to the Webhooks that chose it |
+| Derived | Worked out from its inputs; its inputs join the request, if the requester may see them |
+| Cannot | No Submitter, Archived, no running period, or a Feed with no Webhook listening. The reason is shown |
+
+The person can untick Metrics, add a short note, and send.
+
+## Asking people
+
+- One message per person with all their Metrics (the Combined Prompt that exists), by their usual ways: "Where does October stand today?" It names who asks.
+- Ask me now's single-Metric path and the Outbox's ask for missing values are reused, not copied.
+- Quiet Hours, Away and Stand-ins, unsubscribing and Sending Limits apply as to any Prompt.
+- No reminder and no Escalation. An unanswered request expires at the end of the next working day.
+- Ratings get a Check-in. Checklist Items are not asked.
+
+## Feeds
+
+Ziffr never pulls. `value.update_requested` (Metric, period, as-of day, Feed) lets the automation run and send. A value the Feed sends for that running period while the request is open is provisional. The n8n templates that can read a running period gain this trigger.
+
+## What a provisional value does
+
+- Shown on dashboards, cards and Quick Look as "so far, as of 14 October", in words.
+- Does not make the period "in": the normal Prompt, reminders, Due Date and `value.missing` are unchanged.
+- No Unusual Value check, Approval, publish or Lock.
+- No Alert, Tell step or Target Status is fired from it.
+- Not used in period comparisons, totals over periods, Projections, Heads-ups or Trends.
+- A Snapshot taken while the period runs never holds it (a Snapshot holds completed periods only).
+- The first ordinary value replaces it. It stays in the Metric's history.
+- A newer provisional value replaces an older one.
+- With **Sum**, parts are already added up into "so far"; a request only reminds people to send what they have. With **First**, the provisional value does not count as the first value.
+- A Derived Metric with any provisional input is provisional.
+- `value.submitted` and `value.recorded` carry `provisional: true`.
+
+## Who may
+
+- Dashboard: its owner and Editors. Metric: whoever may ask a Question about it and owns it, or an Owner or Admin.
+- The request covers only Metrics the requester may see. Nobody is shown a Metric's name, or who was asked, that they may not see.
+- Never a Guest, a Contact, a View Link or the demo.
+- At most once a day per Metric, however many people press.
+
+## Progress
+
+The status panel shows "3 of 8 in", who has not answered (to those who may see it), and lets the requester cancel. The requester is told once, when all are in or the request expires.
+
+## Also part of the work
+
+Phone screens, user guide, API reference, `docs/api-coverage.md`, Audit Log entries, release note, Workspace Export, a security review.
+
+## Done when
+
+- A monthly Metric given a provisional value is still prompted, reminded and escalated on its normal days.
+- A closed month's Snapshot and totals are the same with and without earlier provisional values.
+- A dashboard with daily, weekly and monthly Metrics asks only the ones that are not fresh.
+- A person with three Metrics gets one message.
+
+## Open for the owner
+
+1. Should the whole team see provisional values, or only the requester? This spec says everyone who sees the Metric.
+2. Does "Fresh" default to today only, or the last few days? This spec says 1 day, adjustable per request.
+
+## Tickets
+
+1. Provisional values: storage, "in" rule, what ignores them, display.
+2. Update Request: preview, permissions, limits, one message per person.
+3. Feeds: the Webhook event and templates.
+4. Status panel progress and the requester's notice.
+5. API, MCP, guide.
