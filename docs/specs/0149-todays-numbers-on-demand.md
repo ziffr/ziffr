@@ -73,6 +73,17 @@ Today every Feed template has a webhook trigger, but it is off (except Attio's),
 - Flows of Starter Kits and of the Marketplace, and bundled Automations, follow the same rule.
 - A check over all shipped flow files fails when one lacks the trigger.
 
+## Starting a Workflow by a Webhook call
+
+**Decided (owner, 2026-12-31):** any Workflow can be started by a signed incoming Webhook call. This extends the incoming side of [0034](0034-webhooks.md).
+
+- An Owner or Admin switches it on per Workflow and picks which of the Workspace's Webhooks may start it. Off until then. Personal Webhooks cannot start a Workflow.
+- The call is judged like every incoming call: signature, fresh timestamp, no replay, rate limit, and one refusal for everything that does not fit.
+- It does what **Run now** does (today's Prompts, reminders and escalations) and shares its once-a-day claim, so no message is sent twice. The Workflow needs no Asking Schedule of its own, and the caller needs to own nothing.
+- The answer says only whether it ran. It names no person, Metric or count.
+- It never approves, records a value or changes the Workflow. Each start is in the Audit Log with the Webhook as its origin. Never in the demo; Practice Workspace and trial limits apply.
+- A threat model entry and a security review.
+
 ## A Feed that runs too rarely
 
 A Feed whose schedule is less frequent than one of its Metrics' periods, or whose next run falls after the Due Date, gets a warning that names the Metric, both frequencies and the fix. Shown when the schedule or the Feed's Metrics change (also on a Feed Proposal and at set-up), in "Check my setup", on the Feed's row and in the status panel. It warns and never blocks. A template on its own timing is said to be unchecked.
@@ -145,3 +156,4 @@ Always in words, never by colour or line style alone, and with the as-of day.
 3a. The warning for a Feed that runs too rarely.
 4. Status panel progress and the requester's notice.
 5. API, MCP, guide.
+6. Starting a Workflow by a Webhook call.
