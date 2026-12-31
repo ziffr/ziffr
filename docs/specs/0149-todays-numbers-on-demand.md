@@ -63,6 +63,16 @@ Today every Feed template has a webhook trigger, but it is off (except Attio's),
 - **The result** is shown: asked, values arrived, or nothing arrived after a few minutes, with what to check.
 - A test fails when a Feed template is added without the trigger.
 
+### Every flow we provide can be started by a call
+
+**Decided (owner, 2026-12-31):** any flow Ziffr provides can be started by calling its webhook, from Ziffr or from another system. This covers Feed templates and all the others.
+
+- The start trigger accepts **either** Ziffr's signature **or** a start key of the flow's own (`Authorization: Bearer …`), so another system needs no signing. A call with neither does nothing. The download carries a new random address and key, shows both in its "Start here" note, and has the trigger switched on.
+- The `*-to-ziffr` flows (Asana, Google Tasks, Microsoft To Do, Planner, Todoist) have no webhook today and gain the same trigger.
+- The `*-from-ziffr` flows already start by webhook, with the message they act on. They gain the start key, so another system can send that same message; the message shape is documented.
+- Flows of Starter Kits and of the Marketplace, and bundled Automations, follow the same rule.
+- A check over all shipped flow files fails when one lacks the trigger.
+
 ## A Feed that runs too rarely
 
 A Feed whose schedule is less frequent than one of its Metrics' periods, or whose next run falls after the Due Date, gets a warning that names the Metric, both frequencies and the fix. Shown when the schedule or the Feed's Metrics change (also on a Feed Proposal and at set-up), in "Check my setup", on the Feed's row and in the status panel. It warns and never blocks. A template on its own timing is said to be unchecked.
