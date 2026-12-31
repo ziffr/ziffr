@@ -363,6 +363,8 @@ export const AUDIT_KINDS = {
   "scheduled_export.host_key_confirmed": "confirmed the host key of the SFTP server of the Scheduled Export",
   "scheduled_export.run_now": "ran the Scheduled Export",
   "scheduled_export.file_read": "read a file of the Scheduled Export",
+  "update_request.sent": "asked for today's numbers of",
+  "update_request.cancelled": "cancelled a request for today's numbers",
 } as const;
 
 /** A kind of Audit Log event, such as "share.granted". */
@@ -372,7 +374,7 @@ export type AuditKind = keyof typeof AUDIT_KINDS;
 export const AUDIT_CATEGORIES = {
   member: "Members", invitation: "Invitations", join_request: "Join requests", domain_joining: "Domain Joining", org_add: "Organisation adding", contact: "Contacts",
   share: "Shares", group: "Groups", view_link: "View Links", share_proposal: "Share Proposals", feed_proposal: "Feed Proposals", deck_mail: "Deck Mails", access_key: "Access Keys", calendar_link: "Calendar Links", spreadsheet_link: "Spreadsheet Links", release_import_link: "Import Links", action_link: "Action links", schedule: "Schedules", assistant: "Assistants", feed: "Feeds", webhook: "Webhooks", view_design: "View Designs", theme: "Themes", template: "Templates", pack: "Starter Kits", kit_offer: "Kit Offers", own_powerpoint: "Own PowerPoints", dashboard: "Dashboards", content: "Content", metric: "Metrics", metrics: "Metrics from a file", hierarchy: "Hierarchies", organisation: "Organisation", offer: "Offers", tag: "Tags", promotion: "Promotions", period: "Locks", value: "Filled-in Values", away: "Away",
-  assistant_proposal: "Assistant Proposals", ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", scheduled_export: "Scheduled Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Nordwind Workspace",
+  assistant_proposal: "Assistant Proposals", ask_ziffr: "Ask Ziffr", peer_standing: "Peer standing", showcase: "Showcase visits", workflow: "Workflow runs", retention: "Retention runs", approval: "Approvals", update_request: "Update Requests", self_check: "Self-checks", correction: "Corrections", value_note: "Value Notes", workspace: "Settings", setup: "Setup Guide", connector: "Connections", slack: "Slack", telegram: "Telegram", teams: "Microsoft Teams", whatsapp: "WhatsApp", snapshot: "Snapshots", export: "Exports", scheduled_export: "Scheduled Exports", email_reply: "Email replies", quick_add_address: "Quick add", person: "Sign-ins", announcement: "Announcements", billing: "Billing", practice: "Nordwind Workspace",
 } as const;
 
 /** What an Audit Log event can be about. */

@@ -705,6 +705,10 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 ## app-only: what a page reads
 
+- `previewUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked (spec 0149)
+- `sendUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked (spec 0149)
+- `cancelUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked (spec 0149)
+- `updateProgress` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked (spec 0149)
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API

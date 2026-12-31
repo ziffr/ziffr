@@ -2,19 +2,20 @@
 // answer to an Update Request is kept in `provisional_values`, never among the Observations, so nothing that reads
 // Observations counts it. The first ordinary value of the period replaces it; a newer provisional one replaces an older.
 import { randomUUID } from "node:crypto";
+import { condensedSpans } from "./condensed-values";
 import { db } from "./db";
 import { openRows, sealRow } from "./sealed-columns";
 import { announceJourney } from "./webhook-announce";
 import { closePrompt } from "./prompt-ways";
 import { workspaceToday } from "./workspace-clock";
-import { finishUpdateRequests } from "./update-request-notice";
+import { markAnswered } from "./update-request-notice";
 import type { SourceId } from "./types";
 
 /** The Provisional value a period currently shows. Visibility is the caller's: ask only for Metrics the person sees. */
 export type Provisional = { metricId: number; period: string; asOf: string; value: number; submitterId: string | null };
 
 /** The one helper that says whether a shown value is provisional: for each Metric and period with a Provisional value
- * newer than every Observation of that period, the value. Anything not listed is an ordinary value. */
+ * and no Observation of that period, the value. Anything not listed is an ordinary value. */
 export async function provisionalValues(ws: string, metricIds: number[]): Promise<Provisional[]> {
   if (!metricIds.length) return [];
   const { data, error } = await db().from("provisional_values").select("id, metric_id, period_start, as_of, value, value_sealed, submitter_id, created_at").eq("workspace_id", ws).in("metric_id", metricIds).order("created_at", { ascending: false }).limit(1000);
@@ -23,24 +24,52 @@ export async function provisionalValues(ws: string, metricIds: number[]): Promis
   for (const r of data ?? []) if (!latest.has(`${r.metric_id}:${r.period_start}`)) latest.set(`${r.metric_id}:${r.period_start}`, r);
   const rows = [...latest.values()];
   if (!rows.length) return [];
-  const { data: firm } = await db().from("observations").select("metric_id, period_start, created_at").eq("workspace_id", ws).in("metric_id", metricIds).in("period_start", [...new Set(rows.map((r) => r.period_start as string))]);
-  const shown = rows.filter((r) => !(firm ?? []).some((o) => o.metric_id === r.metric_id && o.period_start === r.period_start && new Date(String(o.created_at)) >= new Date(String(r.created_at))));
+  const [{ data: firm }, spans, { data: kept }, today] = await Promise.all([
+    db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", metricIds).in("period_start", [...new Set(rows.map((r) => r.period_start as string))]),
+    condensedSpans(ws, metricIds),
+    db().from("metrics").select("id, retention").eq("workspace_id", ws).in("id", metricIds),
+    workspaceToday(ws),
+  ]);
+  // The first month Retention still keeps (spec 0033): an older period is gone, or about to be.
+  const horizon = new Map((kept ?? []).flatMap((m) => {
+    const months = Number((m.retention as { keep_months?: unknown } | null)?.keep_months);
+    if (!Number.isInteger(months) || months <= 0) return [];
+    const from = new Date(`${today}T00:00:00Z`);
+    from.setUTCMonth(from.getUTCMonth() - months, 1);
+    return [[Number(m.id), from.toISOString().slice(0, 10)] as const];
+  }));
+  const shown = rows.filter((r) => {
+    const period = String(r.period_start), metric = Number(r.metric_id);
+    return !(firm ?? []).some((o) => o.metric_id === metric && o.period_start === period)
+      && !spans.some((c) => c.metric_id === metric && c.period_start <= period && c.period_end >= period)
+      && period >= (horizon.get(metric) ?? "");
+  });
   const opened = (await openRows("provisional_values", ws, shown)) as Record<string, unknown>[];
   return opened.flatMap((r) => typeof r.value === "number" ? [{ metricId: Number(r.metric_id), period: String(r.period_start), asOf: String(r.as_of), value: r.value, submitterId: (r.submitter_id as string | null) ?? null }] : []);
 }
 
 /** The Update Request a value from this sender answers, or null when the value is an ordinary one: it came by a Prompt
- * of one, or the sender has one open for this Metric and period and was not also asked the ordinary way. */
-export async function updateAskAnswered(ws: string, metricId: number, period: string, senderId: string | null, promptId: number | null): Promise<{ requestId: number } | null> {
-  const { data, error } = await db().from("prompts").select("id, submitter_id, answered_at, update_request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period);
+ * of one that is still open, or the sender has such a Prompt open for this Metric and period (in the same person's
+ * place, `standsFor`) and was not also asked the ordinary way. A period that has a value takes only ordinary ones. */
+export async function updateAskAnswered(ws: string, metricId: number, period: string, senderId: string | null, promptId: number | null, standsFor: string | null = null): Promise<{ requestId: number } | null> {
+  const [{ data, error }, { data: firm, error: unread }] = await Promise.all([
+    db().from("prompts").select("id, submitter_id, stands_in_for, answered_at, update_request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period),
+    db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).limit(1),
+  ]);
   // Unreadable must not pass for "not asked": an early number would then stand as the final one.
-  if (error) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error });
+  if (error || unread) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error ?? unread });
+  // With a value already there, this one follows the Metric's In-period Aggregation and Approval, as any value does.
+  if (firm?.length) return null;
   const all = data ?? [];
   const replied = promptId === null ? undefined : all.find((p) => Number(p.id) === promptId);
-  if (replied) return replied.update_request_id === null ? null : { requestId: Number(replied.update_request_id) };
-  const mine = all.filter((p) => p.submitter_id === senderId && p.answered_at === null);
-  if (mine.some((p) => p.update_request_id === null)) return null;
-  const ids = mine.map((p) => Number(p.update_request_id));
+  if (replied && replied.update_request_id === null) return null;
+  let ids: number[];
+  if (replied) ids = [Number(replied.update_request_id)];
+  else {
+    const mine = all.filter((p) => p.submitter_id === senderId && (p.stands_in_for ?? null) === standsFor && p.answered_at === null);
+    if (mine.some((p) => p.update_request_id === null)) return null;
+    ids = mine.map((p) => Number(p.update_request_id));
+  }
   if (!ids.length) return null;
   const { data: open } = await db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws)).limit(1);
   return open?.[0] ? { requestId: Number(open[0].id) } : null;
@@ -57,11 +86,4 @@ export async function recordProvisional(i: { ws: string; metricId: number; perio
   for (const p of open ?? []) await closePrompt(i.ws, Number(p.id), i.source, i.said);
   await markAnswered(i.ws, i.metricId, i.period);
   for (const type of ["value.submitted", "value.recorded"] as const) await announceJourney(type, i.metricId, i.period, { personId: i.submitterId, provisional: true });
-}
-
-/** A number for this Metric and period came in: the Update Requests waiting for it have it, and a requester whose
- * request is now complete is told. */
-export async function markAnswered(ws: string, metricId: number, period: string): Promise<void> {
-  const { data } = await db().from("update_request_metrics").update({ answered_at: new Date().toISOString() }).eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).is("answered_at", null).select("request_id");
-  if (data?.length) await finishUpdateRequests(ws);
 }

@@ -11,6 +11,7 @@ import { QuickLookPanel } from "@/components/metric-quick-look";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { isActionError } from "@/lib/action-error";
+import { UpdateRequest } from "@/components/update-request";
 import { usePanel } from "@/lib/panel-param";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,7 @@ function List({ dashboardId, onOpen }: { dashboardId: number; onOpen: (slug: str
         <SheetDescription>The Metrics on this Dashboard, those needing attention first.</SheetDescription>
       </SheetHeader>
       <div className="min-w-0 flex-1 overflow-x-hidden overflow-y-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <UpdateRequest of={{ dashboardId }} label="Get today's numbers" />
         {list.state === "loading" && <p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>}
         {list.state === "refused" && <p className="text-sm">{list.words}</p>}
         {list.state === "failed" && <LoadFailure error={list.error} words="The status did not load." onRetry={() => { setList({ state: "loading" }); setTries((n) => n + 1); }} />}

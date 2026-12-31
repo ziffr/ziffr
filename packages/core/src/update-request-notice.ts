@@ -28,3 +28,16 @@ export async function finishUpdateRequests(ws: string): Promise<number> {
   }
   return told;
 }
+
+/** The scheduler's sweep: the same for every Workspace with a request that has expired untold. */
+export async function finishExpiredUpdateRequests(): Promise<void> {
+  const { data } = await db().from("update_requests").select("workspace_id").is("told_at", null).is("cancelled_at", null).limit(500);
+  for (const ws of new Set((data ?? []).map((r) => String(r.workspace_id)))) await finishUpdateRequests(ws);
+}
+
+/** A number for this Metric and period came in: the Update Requests waiting for it have it, and a requester whose
+ * request is now complete is told. */
+export async function markAnswered(ws: string, metricId: number, period: string): Promise<void> {
+  const { data } = await db().from("update_request_metrics").update({ answered_at: new Date().toISOString() }).eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).is("answered_at", null).select("request_id");
+  if (data?.length) await finishUpdateRequests(ws);
+}

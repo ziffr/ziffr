@@ -186,6 +186,16 @@ describe("condensing", () => {
     expect(await job(w, new Date(Date.now() + 86_400_000))).toMatchObject({ condensed: 1, needConfirmation: 0 });
     expect(await count("observations", m.id)).toBe(0);
   });
+  it("removes the Provisional values of the periods it condenses, and keeps later ones", async () => {
+    const { w, ben, m, actor } = await setup();
+    await bulk(w, m.id, ben, valuesFor(daysFrom("2022-01-01", 90)));
+    const early = (period_start: string) => ({ id: randomUUID(), workspace_id: w.id, metric_id: m.id, period_start, as_of: period_start, value: 5, source: "web_form" });
+    const { error } = await db().from("provisional_values").insert([early("2022-01-05"), early(TODAY)]);
+    expect(error).toBeNull();
+    await turnOn(w, actor, m.id, CONDENSE);
+    await job(w);
+    expect((await db().from("provisional_values").select("period_start").eq("metric_id", m.id)).data).toEqual([{ period_start: TODAY }]);
+  });
   it("never takes back a Condensed Value whose originals are gone, and leaves one condensed into another period alone", async () => {
     const { w, ben, m, actor } = await setup();
     await bulk(w, m.id, ben, valuesFor(daysFrom("2022-01-01", 90)));

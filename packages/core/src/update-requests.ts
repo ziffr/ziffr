@@ -2,6 +2,7 @@
 // dashboard or of one Metric. Preview and send share one plan, so what is shown is what is asked. Only Metrics the
 // requester may see are planned, and no name is shown that they may not see.
 import { visibleMetricIds } from "./access";
+import { audit } from "./audit-log";
 import type { Actor } from "./actor";
 import { Forbidden, Refused } from "./actor";
 import { startAsking, stepOf } from "./asking-run";
@@ -22,7 +23,7 @@ import { whoToAsk } from "./workflow-engine";
 import { getOrdinaryMetrics } from "./workspace-data";
 
 /** What is asked for: every Metric of a dashboard, or one Metric. */
-export type UpdateTarget = { dashboardId: number } | { metricId: number };
+export type UpdateTarget = { dashboardId: number } | { metricId: number } | { slug: string };
 /** One Metric in the preview, with the reason or the names that belong to its group. */
 export type UpdateRow = { metricId: number; name: string; detail: string };
 /** The preview: what happens to each Metric when the request is sent. */
@@ -37,8 +38,8 @@ async function targetMetrics(actor: Actor, target: UpdateTarget): Promise<{ metr
   const all = await getOrdinaryMetrics(actor.workspaceId);
   const sees = await visibleMetricIds(actor.workspaceId, actor.personId, all);
   const visible = all.filter((m) => sees.has(m.id));
-  if ("metricId" in target) {
-    const metric = visible.find((m) => m.id === target.metricId);
+  if (!("dashboardId" in target)) {
+    const metric = visible.find((m) => ("slug" in target ? m.slug === target.slug : m.id === target.metricId));
     if (!metric || (metric.owner_id !== actor.personId && actor.role !== "owner" && actor.role !== "admin")) throw new Forbidden();
     return { metrics: [metric], visible };
   }
@@ -98,6 +99,17 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
   return out;
 }
 
+/** Whether to offer the person the button: they may send a request for this target. */
+export async function maySendUpdateRequest(actor: Actor, target: UpdateTarget): Promise<boolean> {
+  try {
+    const { metrics } = await targetMetrics(actor, target);
+    return metrics.length > 0;
+  } catch (e) {
+    if (e instanceof Forbidden) return false;
+    throw e;
+  }
+}
+
 /** What sending would do, without doing it. */
 export async function previewUpdateRequest(actor: Actor, target: UpdateTarget, freshDays = 1): Promise<UpdatePlan> {
   const { fresh, ask, derived, cannot } = await plan(actor, target, freshDays);
@@ -137,6 +149,8 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
     throw new Refused("These were already asked for today.");
   }
   await run?.flush();
+  const object = "dashboardId" in target ? { type: "dashboard" as const, id: target.dashboardId } : { type: "metric" as const, id: asks[0].metric.id, name: asks[0].metric.name };
+  await audit(actor, { kind: "update_request.sent", object, details: { metrics: asked } });
   return { id, asked };
 }
 
@@ -145,6 +159,7 @@ export async function cancelUpdateRequest(actor: Actor, id: number): Promise<voi
   const { data } = await db().from("update_requests").update({ cancelled_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("requested_by", actor.personId).is("cancelled_at", null).select("id");
   if (!data?.length) throw new Forbidden();
   await db().from("prompts").delete().eq("workspace_id", actor.workspaceId).eq("update_request_id", id).is("answered_at", null);
+  await audit(actor, { kind: "update_request.cancelled" });
 }
 
 /** How an open request stands, for the status panel: "3 of 8 in" and who has not answered. */
@@ -154,9 +169,9 @@ export type UpdateProgress = { id: number; total: number; in: number; waiting: {
  * neither counted nor named. */
 export async function updateProgress(actor: Actor, target: UpdateTarget): Promise<UpdateProgress[]> {
   const ws = actor.workspaceId;
-  let visible: Metric[];
+  let metrics: Metric[], visible: Metric[];
   try {
-    ({ visible } = await targetMetrics(actor, target));
+    ({ metrics, visible } = await targetMetrics(actor, target));
   } catch (e) {
     if (e instanceof Forbidden) return [];
     throw e;
@@ -169,7 +184,7 @@ export async function updateProgress(actor: Actor, target: UpdateTarget): Promis
     const { data: items } = await db().from("update_request_metrics").select("metric_id, answered_at").eq("request_id", r.id);
     const mineOf = (items ?? []).flatMap((i) => {
       const m = visible.find((x) => x.id === i.metric_id);
-      return m && (!("metricId" in target) || m.id === target.metricId) ? [{ m, done: !!i.answered_at }] : [];
+      return m && ("dashboardId" in target || m.id === metrics[0].id) ? [{ m, done: !!i.answered_at }] : [];
     });
     if (!mineOf.length || mineOf.every((i) => i.done)) continue;
     const waiting = [];

@@ -1,13 +1,17 @@
 // Update Requests and Provisional values (GLOSSARY; spec 0149) against the database: an early number is kept apart from
 // the Observations, the ordinary asking stays, and only the people who may send a request can.
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { provisionalValues } from "./provisional";
+import { provisionalValues, updateAskAnswered } from "./provisional";
 import { submitValue } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
+import { setAway, setStandIn } from "./workflows";
 import { cancelUpdateRequest, previewUpdateRequest, sendUpdateRequest, updateProgress } from "./update-requests";
 
 const prompts = async (metricId: number) => (await db().from("prompts").select("update_request_id, answered_at, submitter_id").eq("metric_id", metricId)).data ?? [];
+
+const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
 describe("an Update Request", () => {
   let w: Awaited<ReturnType<typeof workspace>>;
@@ -72,5 +76,39 @@ describe("an Update Request", () => {
     await submitValue({ source: "web_form", sender: sumCode, text: "3" });
     expect(await valuesOf(sum.id)).toMatchObject([{ value: 3 }]);
     expect(await provisionalValues(w.id, [sum.id])).toEqual([]);
+  });
+
+  it("keeps a Stand-in's answer as the absent person's Provisional value", async () => {
+    const tom = await w.person("member");
+    const m = await w.metric(owner, { name: "Stood in", period: "month" });
+    await w.token(m.id, sara);
+    await w.token(m.id, tom);
+    await setStandIn(w.actor(owner, "owner"), m.id, sara, tom);
+    await setAway(w.actor(sara, "member"), sara, day(-1), day(10));
+    await sendUpdateRequest(w.actor(owner, "owner"), { metricId: m.id });
+    const asked = (await db().from("tokens").select("code").eq("metric_id", m.id).eq("submitter_id", tom).eq("stands_in_for", sara).single()).data!;
+    const r = await submitValue({ source: "web_form", sender: asked.code, text: "7" });
+    expect(r).toMatchObject({ ok: true, detail: expect.stringContaining("today's number") });
+    expect(await valuesOf(m.id)).toEqual([]);
+    expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 7, submitterId: sara }]);
+  });
+
+  it("takes a late reply to its Prompt as ordinary, and gives way to any value of the period", async () => {
+    const m = await w.metric(owner, { name: "Late reply", period: "month" });
+    await w.token(m.id, other);
+    const sent = await sendUpdateRequest(w.actor(owner, "owner"), { metricId: m.id });
+    const prompt = (await db().from("prompts").select("id, period_start").eq("metric_id", m.id).single()).data!;
+    const ask = () => updateAskAnswered(w.id, m.id, String(prompt.period_start), other, Number(prompt.id));
+    expect(await ask()).toEqual({ requestId: sent.id });
+    await db().from("update_requests").update({ expires_on: day(-2) }).eq("id", sent.id);
+    expect(await ask()).toBeNull();
+    await db().from("update_requests").update({ expires_on: day(3), cancelled_at: new Date().toISOString() }).eq("id", sent.id);
+    expect(await ask()).toBeNull();
+    await db().from("update_requests").update({ cancelled_at: null }).eq("id", sent.id);
+    const early = await db().from("provisional_values").insert({ id: randomUUID(), workspace_id: w.id, metric_id: m.id, period_start: prompt.period_start, as_of: day(0), value: 9, source: "web_form" });
+    expect(early.error).toBeNull();
+    await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: prompt.period_start, value: 3, submitter_id: other, source: "api", created_at: "2020-01-01T00:00:00Z" });
+    expect(await ask()).toBeNull();
+    expect(await provisionalValues(w.id, [m.id])).toEqual([]);
   });
 });

@@ -431,6 +431,11 @@ const CASES: Record<string, Case> = {
   "quick-look-actions:dashboardStatusList": { reads: (i) => [i.dashboard] },
   "quick-look-actions:metricQuickLook": { reads: () => ["revenue"] },
   "quick-look-actions:quickLookTimeline": { reads: () => ["revenue"] },
+  // Update Requests (spec 0149): the demo never sends one, so these are refused for the demo and only answer that.
+  "update-request-actions:updateRequestState": { reads: (i) => [{ dashboardId: i.dashboard }] },
+  "update-request-actions:previewUpdate": { reads: (i) => [{ dashboardId: i.dashboard }] },
+  "update-request-actions:sendUpdate": { nothing: "the demo never sends an Update Request", blocked: (i) => [{ dashboardId: i.dashboard }] },
+  "update-request-actions:cancelUpdate": { nothing: "the demo has no Update Request to cancel", blocked: () => [1] },
   "home-waiting-actions:giveAllValues": { nothing: "no number of the demo's is asked of Sara on Home, so the core refuses before any write", open: () => [[{ slug: "revenue", period: "2026-01-01", value: "1" }]] },
   "home-waiting-actions:answerOnHome": { open: (i) => [i.action, "reply", "A reply"] },
   "home-waiting-actions:approvalAbout": { reads: () => [1] },

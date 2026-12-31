@@ -78,6 +78,8 @@ const READS: readonly string[] = [
   "quick-look-actions:dashboardStatusList",
   "quick-look-actions:metricQuickLook",
   "quick-look-actions:quickLookTimeline",
+  "update-request-actions:updateRequestState",
+  "update-request-actions:previewUpdate",
   "search-actions:searchEverything",
   "search-actions:searchStart",
   "series-actions:sameNamedMetrics",
@@ -375,6 +377,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   ],
   // Messages: email, Slack, Telegram, an invitation, a Webhook.
   sends: [
+    "update-request-actions:sendUpdate",
     "settings/release-lists/actions:publish",
     "settings/release-lists/actions:invite",
     "settings/release-lists/actions:sendNoticesAgain",
@@ -655,6 +658,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
   // leaves two of its own here on purpose: deleting a Metric and handing one over (the hand-over rewrites Shares and open Questions of
   // the seed's people and sends Notices; a deletion removes what dashboards of other visitors may show) wait for a decision of the owner.
   "not-yet": [
+    "update-request-actions:cancelUpdate",
     // Made decks (spec 0069) are opened to a visit by a ticket of their own; until then the demo's are as read-only as the seed's.
     "made-deck-actions:clearMadeAnswers",
     "made-deck-actions:footerOfMadeDeck",

@@ -228,6 +228,16 @@ The Metrics that need attention come first: late, missing, then waiting for Appr
 
 Choose a Metric to open its quick look, and **Back to the status list** to return. You see only the Metrics you may see. The panel is part of the dashboard for people who are signed in: View Links and Snapshots have none. Metrics that only a **Changed**, streak, gap-to-target or overdue Widget set to **all** draws are not listed, and Metrics another Workspace offers to you are listed by name and period only.
 
+### Get today's numbers
+
+A number for a week or month usually arrives after it has ended. When you need to know where it stands now, choose **Get today's numbers** in the Status panel, or **Get today's number** in a Metric's quick look. The dashboard's owner and Editors can ask for a dashboard; for a single Metric, its owner and the Workspace's Owners and Admins. Guests, Contacts and View Links cannot.
+
+Nothing is sent until you have seen who is asked. The preview lists the Metrics that **will be asked**, those **already in** (you choose how many days a value counts as fresh), those **worked out from others** and those that **cannot be asked**, with the reason. Untick what you do not need, add a short note and choose **Ask for**. Each person gets one message with all their Metrics. No reminders follow, the request ends at the end of the next working day, and a Metric is asked this way at most once a day.
+
+An answer for a period that is not over yet is kept as **today's number**. It does not count as the period's value: the person is still asked for the final one, and Alerts, Approval, comparisons and Snapshots leave it out. A Metric that adds up its values records the answer as usual.
+
+The panel shows how many answers are in and who has not answered, and you can cancel your own request. You are told once, when all numbers are in or the request has ended.
+
 ## Print a dashboard
 
 Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashboard or on a Snapshot. The paper shows the name, the Workspace, the date and the Widgets in reading order, in light colours, without the menus and buttons. A card is not split across pages. It works for A4 and Letter, upright or sideways, and **Save as PDF** gives you a file.
