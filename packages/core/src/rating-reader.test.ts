@@ -47,7 +47,6 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/webhook-journey.ts", // reads only the id of the latest value; calculates nothing
   "packages/core/src/closing.ts", // only asks whether a period has a value, Not applicable too; calculates nothing
   "packages/core/src/github-connect.ts", // githubNotice only asks whether any value exists, Not applicable too; calculates nothing
-  "packages/core/src/first-steps.ts", // only asks whether a system has sent anything, Not applicable too; calculates nothing
   "packages/core/src/metric-bulk-numbers.ts",
   "packages/core/src/spreadsheet-sources.ts", // only asks whether a file's figure equals the stored one, -1 like any other; a value goes in through submitValue, which takes a Step only (spreadsheet-sources.db.test.ts)
   "packages/core/src/snapshot-status.ts", // only asks whether this period already has a value, Not applicable too; calculates nothing
