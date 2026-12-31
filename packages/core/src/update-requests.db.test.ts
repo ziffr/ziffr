@@ -251,3 +251,30 @@ describe("a key and a calculation over offered numbers without Beyond members", 
     expect(named(await proposeUpdateRequestWithKey(key, { dashboardId: board }))).not.toContain(made.id);
   }, 120_000);
 });
+
+describe("an Update Request in a Showcase Workspace", () => {
+  it("lets nothing out: the ask stays in Ziffr", async () => {
+    const mark = `s-${randomUUID().slice(0, 8)}`;
+    const org = (await db().from("organisations").insert({ name: mark, showcase_id: mark }).select("id").single().throwOnError()).data!.id as string;
+    const w = await workspace("Shown", { showcase: mark, organisation: org });
+    const ownerId = `t-${randomUUID()}`;
+    try {
+      // A Showcase Workspace's Owner is an Installation Admin; everybody else is made up.
+      const owner = ownerId;
+      await db().from("profiles").insert({ id: owner, name: "Admin", role: "", color: "#000" }).throwOnError();
+      await db().from("installation_admins").insert({ person_id: owner }).throwOnError();
+      await db().from("memberships").insert({ workspace_id: w.id, user_id: owner, role: "owner" }).throwOnError();
+      const sara = await w.madeUp("member");
+      const m = await w.metric(owner, { name: "Shown number", period: "month" });
+      await w.token(m.id, sara);
+      expect((await sendUpdateRequest(w.actor(owner, "owner"), { metricId: m.id })).asked).toBe(1);
+      const sent = (await db().from("deliveries").select("*").eq("workspace_id", w.id).throwOnError()).data ?? [];
+      expect(sent.length).toBeGreaterThan(0);
+      for (const d of sent) expect(d).toMatchObject({ mail_state: "outbox", sent_at: null, last_error: "Showcase Workspace: nothing is sent." });
+    } finally {
+      await w.cleanup();
+      await db().from("installation_admins").delete().eq("person_id", ownerId);
+      await db().from("organisations").delete().eq("id", org);
+    }
+  });
+});
