@@ -18,6 +18,7 @@ import { openRows, sealRow } from "./sealed-columns";
 import { announceJourney } from "./webhook-announce";
 import { closePrompt } from "./prompt-ways";
 import { workspaceToday } from "./workspace-clock";
+import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { markAnswered } from "./update-request-notice";
 import type { ShownProvisional } from "./provisional-words";
 import type { SourceId } from "./types";
@@ -72,10 +73,10 @@ export async function shownProvisional(ws: string, metricIds: number[], forExpor
   const ids = forExport ? metricIds : await withoutLocked(ws, metricIds, (id) => id);
   if (!ids.length) return out;
   const take = (id: number, p: ShownProvisional) => { if (!out[id] || out[id].period < p.period) out[id] = { period: p.period, asOf: p.asOf, value: p.value }; };
-  // Most Workspaces hold none: then nothing further is read.
-  const { data: held, error } = await db().from("provisional_values").select("id").eq("workspace_id", ws).limit(1);
-  if (error) throw new Error("The provisional values could not be read.", { cause: error });
-  if (!held?.length) return out;
+  // Most Workspaces hold none: then nothing further is read. Whether one holds any comes with the Workspace's own row.
+  const row = await workspaceSettingsOf(ws);
+  if (!row) throw new Error("The provisional values could not be read.");
+  if (!(row.provisional_values as unknown[]).length) return out;
   const metrics = await getMetrics(ws);
   const wanted = new Set(ids);
   // Nor is a number worked out from a locked one: its value would tell of the input.
@@ -126,6 +127,7 @@ export async function importProvisional(ws: string, metricId: number, period: st
   const row = await sealRow("provisional_values", ws, { id: more.id ?? randomUUID(), workspace_id: ws, metric_id: metricId, period_start: period, as_of: more.asOf, value, source: "web_form", ...(more.createdAt ? { created_at: more.createdAt } : {}) });
   const { error } = await db().from("provisional_values").upsert(row, { onConflict: "id", ignoreDuplicates: true });
   if (error) throw new Error("Values could not be written.");
+  settingsChanged();
 }
 
 /** The Update Request a value from this sender answers, or null when the value is an ordinary one: it came by a Prompt
@@ -186,6 +188,8 @@ export async function recordProvisional(i: { ws: string; metricId: number; perio
   const { error } = await db().from("provisional_values").insert(row);
   if (kitLockRefusal(error)) throw kitLockRefusal(error)!;
   if (error) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error });
+  // The Workspace's row says whether it holds any: read again if asked later in this request.
+  settingsChanged();
   const { data: open } = await db().from("prompts").select("id").eq("workspace_id", i.ws).eq("metric_id", i.metricId).eq("period_start", i.period).not("update_request_id", "is", null).is("answered_at", null);
   for (const p of open ?? []) await closePrompt(i.ws, Number(p.id), i.source, i.said);
   await markAnswered(i.ws, i.metricId, i.period);
