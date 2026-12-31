@@ -169,6 +169,7 @@ export const MCP_READ_TOOLS_NOT_IN_CHAT: Readonly<Record<string, string>> = {
   check_setup: "MCP only: checks a Set-up File, a JSON document of up to 1 MiB, which a chat message cannot carry.",
   list_feed_templates: "Only for setting up a Feed with the stack helper, which the chat does not do.",
   feed_proposal_status: "Only for following a Feed Proposal of the stack helper.",
+  propose_update_request: "An Update Request is sent on screen; the chat points to the Status panel instead.",
   list_promotions: "Promotion needs an Assistant Connection over two Workspaces; the chat speaks for one.",
   preview_promotion: "Promotion needs an Assistant Connection over two Workspaces; the chat speaks for one.",
   delete_metric: "MCP only: a preview of what deleting would remove; the chat never changes anything or prepares a change.",

@@ -93,7 +93,9 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
       out.cannot.push(row(count ? "A Feed sends it, so there is nobody to ask." : "Nobody is set to send it."));
       continue;
     }
-    out.ask.push(row(await namesOf(ws, people.map((p) => p.ask))));
+    const names = await namesOf(ws, people.map((p) => p.ask));
+    // A period that has a value takes only ordinary ones (updateAskAnswered), so say so before anything is sent.
+    out.ask.push(row(values?.[0] ? `${names}. This period has a value already, so a reply is handled the ordinary way.` : names));
     out.asks.push({ metric: m, period, people: people.map((p) => ({ ask: p.ask, submitter: p.submitter })) });
   }
   return out;

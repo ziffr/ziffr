@@ -3917,6 +3917,51 @@ Compares the key's Workspace with another one the same Assistant Connection reac
 - 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
 - 500: `internal`: something went wrong on the server.
 
+## Propose getting today's numbers
+
+`POST /update-request-proposals` · scope `actions:ask`
+
+What an Update Request for one Metric or a dashboard would do: what is already in, who would be asked, and what cannot be asked, with the page where the person looks and sends it. Nothing is stored or sent, and there is no route that sends. Needs actions:ask and metrics:read (dashboards:read for a dashboard).
+
+**Body** (JSON)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `metric` | string, at most 200 characters | no | The slug of a Metric the key's creator owns (Owners and Admins: any they see). Or `dashboard`. |
+| `dashboard` | integer | no | The id of a dashboard the key's creator owns or edits, from GET /dashboards (needs dashboards:read). |
+| `freshDays` | integer, 1 to 31 | no | A value from today, or from the last N days, counts as already in. Default 1. |
+
+**Answer** (200)
+
+| Field | Type | Required | What it is |
+| --- | --- | --- | --- |
+| `fresh` | array of object | yes | Already in; nothing is asked. |
+| `fresh[].metricId` | integer | yes |  |
+| `fresh[].name` | string | yes |  |
+| `fresh[].detail` | string | yes | Who would be asked, or why nobody is. |
+| `ask` | array of object | yes | These people are asked. |
+| `ask[].metricId` | integer | yes |  |
+| `ask[].name` | string | yes |  |
+| `ask[].detail` | string | yes | Who would be asked, or why nobody is. |
+| `derived` | array of object | yes | Worked out from their inputs. |
+| `derived[].metricId` | integer | yes |  |
+| `derived[].name` | string | yes |  |
+| `derived[].detail` | string | yes | Who would be asked, or why nobody is. |
+| `cannot` | array of object | yes | Cannot be asked, with the reason. |
+| `cannot[].metricId` | integer | yes |  |
+| `cannot[].name` | string | yes |  |
+| `cannot[].detail` | string | yes | Who would be asked, or why nobody is. |
+| `url` | string | yes | The page where the person looks and presses send. |
+
+**Errors**
+
+- 400: `invalid_request`: the query, path or body does not match.
+- 401: `unauthorized`: no key, or one that ended, was revoked, or whose creator left.
+- 403: `forbidden`: the key lacks the scope, or a Feed Key called an endpoint for people's keys.
+- 404: `not_found`: nothing here the key's creator may see.
+- 429: `rate_limited`: too many calls, or too many values sent in 24 hours; wait for `Retry-After` seconds.
+- 500: `internal`: something went wrong on the server.
+
 ## List the templates a Feed Proposal can name
 
 `GET /feed-proposals/templates` · scope `feeds:propose`

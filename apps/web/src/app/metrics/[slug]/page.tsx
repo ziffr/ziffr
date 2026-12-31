@@ -1,5 +1,6 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { ProposedUpdate } from "@/components/update-request";
 import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
 import { tagsLeftOffEntry } from "@ziffr/core/pack-tags";
@@ -174,7 +175,7 @@ const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.c
 /** The points the page draws: a daily Metric's latest ones only. */
 const drawnPoints = <T,>(period: string, all: T[]) => (period === "day" ? all.slice(-DAILY_WINDOW) : all);
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string; ask?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -347,6 +348,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
         {calculationStopWordsShown && <StoppedCalculation metricId={metric.id} canResume={canEdit && !demo} words={calculationStopWordsShown} />}
         <StopNotes stops={stops} viewer={viewer} /><UndoNotes offers={undo.offers} more={undo.more} moreAtLeast={undo.moreAtLeast} />
+        <ProposedUpdate ask={sp.ask} slug={metric.slug} />
         <MetricTabs tabs={tabs.map((t) => ({ ...t, href: t.id === "overview" ? "?" : `?tab=${t.id}` }))} active={tab} />
       </>
     ),

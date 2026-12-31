@@ -1112,17 +1112,12 @@ export async function writeInto(personId: string, workspaceId: string, header: H
           await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval, approved: r.approvedBy !== undefined, id: source.lineId?.(line) });
           return bump("values");
         }
-        // A Provisional value goes beside the values, never among them (spec 0149).
-        if (r.provisional === true) {
-          aside();
-          if (r.period > today) return bump("futureValuesSkipped");
-          await importProvisional(workspaceId, m.id, r.period, r.value, { asOf: r.asOf!, createdAt: r.recordedAt, id: source.lineId?.(line) });
-          return bump("values");
-        }
         if (r.period > today) {
           aside();
           return bump("futureValuesSkipped");
         }
+        // A Provisional value goes beside the values, never among them (spec 0149).
+        if (r.provisional === true) return importProvisional(workspaceId, m.id, r.period, r.value, { asOf: r.asOf!, createdAt: r.recordedAt, id: source.lineId?.(line) }).then(() => (aside(), bump("values")));
         // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
         const held = ranges.get(m.id);
         if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;

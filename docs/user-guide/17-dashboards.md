@@ -234,6 +234,10 @@ A number for a week or month usually arrives after it has ended. When you need t
 
 Nothing is sent until you have seen who is asked. The preview lists the Metrics that **will be asked**, those **already in** (you choose how many days a value counts as fresh), those **worked out from others** and those that **cannot be asked**, with the reason. Untick what you do not need, add a short note and choose **Ask for**. Each person gets one message with all their Metrics. No reminders follow, the request ends at the end of the next working day, and a Metric is asked this way at most once a day.
 
+If the period already has a value, the preview says so: a reply is then handled the ordinary way, like any new value.
+
+A program or an assistant can only prepare this: it gets the preview and a link, and you look and send it on screen.
+
 An answer for a period that is not over yet is kept as **today's number**. It does not count as the period's value: the person is still asked for the final one, and Alerts, Approval, comparisons and Snapshots leave it out. A Metric that adds up its values records the answer as usual.
 
 The panel shows how many answers are in and who has not answered, and you can cancel your own request. You are told once, when all numbers are in or the request has ended.

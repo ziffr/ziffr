@@ -32,7 +32,7 @@ const PINNED: string[] = [
   "list_analysis_recipes",
   "list_decks",
   "list_saved_analyses",
-  "feed_proposal_status", "list_feed_templates", "list_feeds",
+  "feed_proposal_status", "list_feed_templates", "list_feeds", "propose_update_request",
   "list_heads_ups",
   "list_invitations",
   "list_metrics",

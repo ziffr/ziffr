@@ -685,6 +685,18 @@ export class WorkspaceExportChecker {
     if (m.format === METRIC_FILE_FORMAT_6) at("metric", `A Workspace Export says "hidden" on its metric record, not in a ${METRIC_FILE_FORMAT_6} file.`);
   }
 
+  /** What a value marked `provisional` needs and may not have. */
+  private provisional(r: ValueRecord, at: (path: string, message: string) => void) {
+    if (r.provisional !== true) {
+      if (r.asOf !== undefined) at("asOf", "is not a field here: only a value marked `provisional` has one.");
+      return;
+    }
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_PROVISIONAL_FORMAT)) at("provisional", `A file with this is ${WORKSPACE_EXPORT_PROVISIONAL_FORMAT}, and its header says so.`);
+    if (r.asOf === undefined || !realInstant(`${r.asOf}T00:00:00Z`)) at("asOf", "is needed on a Provisional value, as a real day.");
+    if (r.forecast === true) at("forecast", "cannot be set on a Provisional value.");
+    if (r.breakdown) at("breakdown", "is not a field of a Provisional value.");
+  }
+
   /** The checks a schema cannot make: counts, labels, references, documents by their own formats, and ranges. */
   private meaning(k: WorkspaceExportKind, r: WorkspaceExportRecord, at: (path: string, message: string) => void) {
     // A label is new, and each reference names a record already read.
@@ -848,12 +860,7 @@ export class WorkspaceExportChecker {
         if (!decimalsOk(r.value, L.decimals)) at("value", `has more than ${L.decimals} decimals.`);
         // The schema cannot tie a field to another: what belongs to a forecast is nothing on any other value.
         if (r.forecast !== true) for (const field of ["note", "waitsForApproval", "approvedBy"] as const) if (r[field] !== undefined) at(field, "is not a field here: only a value marked `forecast` has one.");
-        if (r.provisional === true) {
-          if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_PROVISIONAL_FORMAT)) at("provisional", `A file with this is ${WORKSPACE_EXPORT_PROVISIONAL_FORMAT}, and its header says so.`);
-          if (r.asOf === undefined || !realInstant(`${r.asOf}T00:00:00Z`)) at("asOf", "is needed on a Provisional value, as a real day.");
-          if (r.forecast === true) at("forecast", "cannot be set on a Provisional value.");
-          if (r.breakdown) at("breakdown", "is not a field of a Provisional value.");
-        } else if (r.asOf !== undefined) at("asOf", "is not a field here: only a value marked `provisional` has one.");
+        this.provisional(r, at);
         if (r.recordedAt !== undefined && !realInstant(r.recordedAt)) at("recordedAt", "is not a real moment between the years 1900 and 2200.");
         r.breakdown?.forEach((b, i) => {
           if (!decimalsOk(b.value, L.decimals)) at(`breakdown[${i}].value`, `has more than ${L.decimals} decimals.`);

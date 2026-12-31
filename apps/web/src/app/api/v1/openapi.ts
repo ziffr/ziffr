@@ -557,6 +557,11 @@ const ENDPOINTS: Endpoint[] = [
     errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
   },
   {
+    method: "post", path: "/update-request-proposals", scope: "actions:ask", body: S.CreateUpdateRequestProposal, ok: { status: 200, name: "UpdateRequestProposal", schema: S.ApiUpdateRequestProposal },
+    summary: "Propose getting today's numbers",
+    description: "What an Update Request for one Metric or a dashboard would do: what is already in, who would be asked, and what cannot be asked, with the page where the person looks and sends it. Nothing is stored or sent, and there is no route that sends. Needs actions:ask and metrics:read (dashboards:read for a dashboard).",
+  },
+  {
     method: "get", path: "/feed-proposals/templates", scope: "feeds:propose", ok: { status: 200, name: "FeedProposalTemplates", schema: S.FeedProposalTemplates },
     summary: "List the templates a Feed Proposal can name",
     description: "The n8n templates a proposal can name, with the figures each gives. Owners and Admins only; needs feeds:propose.",

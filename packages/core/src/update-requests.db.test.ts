@@ -6,6 +6,7 @@ import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
 import { shiftPeriod } from "./periods";
 import { dueDate } from "./workflow-rules";
+import { proposeUpdateRequestWithKey } from "./api-update-requests";
 import { provisionalValues, updateAskAnswered } from "./provisional";
 import { takeSnapshot } from "./snapshots";
 import { submitValue } from "./submissions";
@@ -44,6 +45,16 @@ describe("an Update Request", () => {
   it("is refused to a person who does not own the Metric and to a Guest", async () => {
     await expect(sendUpdateRequest(w.actor(other, "member"), { metricId: first.id })).rejects.toThrow();
     await expect(previewUpdateRequest(w.actor(owner, "guest"), { metricId: first.id })).rejects.toThrow();
+  });
+
+  it("is proposed to a key that may ask people, with the page to send it from, and nothing is sent", async () => {
+    const key = (scopes: string[]) => ({ ...w.actor(owner, "owner"), key: { id: "0", scopes } });
+    await expect(proposeUpdateRequestWithKey(key(["metrics:read"]), { metricId: first.id })).rejects.toThrow("actions:ask");
+    const of = (await db().from("metrics").select("slug").eq("id", first.id).single()).data!;
+    const proposal = await proposeUpdateRequestWithKey(key(["actions:ask", "metrics:read"]), { slug: String(of.slug) });
+    expect(proposal.ask).toHaveLength(1);
+    expect(proposal.path).toBe(`/metrics/${of.slug}?ask=today`);
+    expect(await prompts(first.id)).toHaveLength(0);
   });
 
   it("asks the person once a day, and keeps the answer apart from the final numbers", async () => {
@@ -125,6 +136,22 @@ describe("a Provisional value beside everything that counts", () => {
   const saved = process.env.ZIFFR_SECRETS_KEY;
   beforeAll(() => { process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 91).toString("base64"); });
   afterAll(() => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; });
+
+  it("warns in the preview when the period already has an older value", async () => {
+    const w = await workspace("Warns");
+    try {
+      const owner = await w.person("owner");
+      const m = await w.metric(owner, { name: "Old", period: "year" });
+      await w.token(m.id, await w.person("member"));
+      const actor = w.actor(owner, "owner");
+      expect((await previewUpdateRequest(actor, { metricId: m.id })).ask[0].detail).not.toContain("already");
+      const today = new Date().toISOString().slice(0, 10);
+      await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: `${today.slice(0, 4)}-01-01`, value: 1, submitter_id: owner, source: "web_form", created_at: new Date(Date.now() - 5 * 86400000).toISOString() }).throwOnError();
+      expect((await previewUpdateRequest(actor, { metricId: m.id })).ask[0].detail).toContain("already");
+    } finally {
+      await w.cleanup();
+    }
+  });
 
   it("leaves Snapshots, Totals and the usual asking as they were, and tells Webhooks it is provisional", async () => {
     const w = await workspace("Beside");

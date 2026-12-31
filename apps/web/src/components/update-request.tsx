@@ -44,7 +44,14 @@ export function UpdateRequest({ of, label }: { of: Of; label: string }) {
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    updateRequestState({ dashboardId, slug }).then((r) => live && !isActionError(r) && setState(r)).catch(() => {});
+    updateRequestState({ dashboardId, slug }).then(async (r) => {
+      if (!live || isActionError(r)) return;
+      setState(r);
+      // A proposal by a program links here with ?ask=today: open the preview, never send.
+      if (!r.may || new URLSearchParams(window.location.search).get("ask") !== "today") return;
+      const p = await previewUpdate({ dashboardId, slug }, 1);
+      if (live && !isActionError(p)) setPlan(p);
+    }).catch(() => {});
     return () => { live = false; };
   }, [dashboardId, slug, tries]);
   if (!state?.may) return null;
@@ -96,4 +103,9 @@ export function UpdateRequest({ of, label }: { of: Of; label: string }) {
       {words && <p role="alert" className="text-sm">{words}</p>}
     </section>
   );
+}
+
+/** The same on the Metric page, only where a program's proposal links (`?ask=today`). */
+export function ProposedUpdate({ ask, slug }: { ask?: string; slug: string }) {
+  return ask === "today" ? <UpdateRequest of={{ slug }} label="Get today's number" /> : null;
 }

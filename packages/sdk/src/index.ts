@@ -1019,6 +1019,9 @@ export type NewHierarchy = { name: string; from: string; file: string; previewKe
 /** The answer to `createHierarchy`: the new id, or what would be made. */
 export type WrittenHierarchy = { id: string | null; preview: { name: string; from: string; items: { name: string; parent: string | null; ownerName: string; level: number }[]; notes: string[]; previewKey: string } | null };
 
+/** What an Update Request would do (GLOSSARY: Update Request), and the page where the person sends it. */
+export type UpdateRequestProposal = Record<"fresh" | "ask" | "derived" | "cannot", { metricId: number; name: string; detail: string }[]> & { url: string };
+
 /** One change to a Hierarchy. A month is "2026-04"; ids are those of the definition. */
 export type HierarchyChange =
   | { change: "add_item"; version: number; from: string; name: string; parentId: string | null; ownerEmail?: string }
@@ -1385,6 +1388,10 @@ export class Ziffr {
   /** What a Promotion into `target` would change, and the page where the person confirms it. Changes nothing. */
   previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
     (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
+
+  /** What getting today's numbers would do, and the page where the person sends it (scope actions:ask). Sends nothing. */
+  proposeUpdateRequest = async (of: { metric?: string; dashboard?: number; freshDays?: number }): Promise<UpdateRequestProposal> =>
+    (await this.request<UpdateRequestProposal>("POST", "/update-request-proposals", undefined, of)).body;
 
   /** The templates a Feed Proposal can name (scope feeds:propose). */
   feedProposalTemplates = async (): Promise<{ items: FeedProposalTemplate[] }> => this.get<{ items: FeedProposalTemplate[] }>("/feed-proposals/templates");
