@@ -11,9 +11,9 @@ test("tapping a Metric Catalog card opens its form", async ({ page, context, bas
   await context.addCookies(Object.entries({ "ziffr-demo": "1", "ziffr-viewer": "sara" }).map(([name, value]) => ({ name, value, url: baseURL! })));
   await page.goto("/metrics/new");
   for (let nth = 0; nth < CARDS; nth++) {
-    // The catalog is the Examples panel of the form (spec 0080); its cards are links in the open panel.
+    // The catalog is the Examples panel (spec 0080), opened from "Start from:" (spec 0150); its cards are links in it.
     await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => undefined);
-    await page.getByRole("button", { name: "Examples" }).tap();
+    await page.getByRole("button", { name: "an example" }).tap();
     const card = page.getByRole("dialog").locator('a[href*="/metrics/new?catalog="]').nth(nth);
     const name = (await card.locator("div").first().innerText()).trim();
     await card.tap();
