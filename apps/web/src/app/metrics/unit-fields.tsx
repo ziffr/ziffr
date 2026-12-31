@@ -4,7 +4,6 @@
 // currency proposes, which the owner may change; an example shows how a value will read. The core checks every field.
 import { NativeSelect } from "@/components/ui/native-select";
 import { createContext, useContext, useState } from "react";
-import { useRouter } from "next/navigation";
 import { formatValue } from "@ziffr/core/format";
 import { suggestedSide } from "@ziffr/core/units";
 import type { NumberStyle } from "@ziffr/core/number-style";
@@ -60,29 +59,24 @@ export function UnitProvider({ format: format0, unit: unit0, unitPosition: side0
   return <Ctx.Provider value={{ format, unit, side, decimals, money, numberStyle, maxDecimals, idPrefix, choose, typeUnit, pickSide, setDecimals }}>{children}</Ctx.Provider>;
 }
 
-/** Where "Rating" in the Format list leads: the same page with the Rating fields (spec 0122), carrying the name typed so far. */
+/** The Format list's "Rating" choice: a Rating has Steps instead of a number, so the form shows other fields. */
 const RATING_FORMAT = "rating";
 
-/** The Format select. `withRating` adds the Rating choice (new Metric only): a Rating has Steps instead of a number, so the page shows its fields. */
-export function UnitFormat({ withRating = false }: { withRating?: boolean }) {
+/** The Format select. `rating` adds the Rating choice (new Metric only) and says whether it is chosen. */
+export function UnitFormat({ rating }: { rating?: { on: boolean; set: (on: boolean) => void } }) {
   const u = useUnit();
-  const router = useRouter();
   return (
     <div>
       <Label htmlFor={`${u.idPrefix}-format`} className="mb-1.5 block">Format</Label>
-      <NativeSelect id={`${u.idPrefix}-format`} name="format" value={u.format} onChange={(e) => {
-        if (e.target.value === RATING_FORMAT) {
-          const typed = e.target.form?.elements.namedItem("name");
-          const name = typed instanceof HTMLInputElement ? typed.value.trim().slice(0, 120) : "";
-          router.push(`/metrics/new?rating=1${name ? `&name=${encodeURIComponent(name)}` : ""}`);
-          return;
-        }
-        u.choose(e.target.value as Format);
+      <NativeSelect id={`${u.idPrefix}-format`} name="format" value={rating?.on ? RATING_FORMAT : u.format} onChange={(e) => {
+        const next = e.target.value;
+        rating?.set(next === RATING_FORMAT);
+        if (next !== RATING_FORMAT) u.choose(next as Format);
       }} className="w-full">
         <option value="number">Number</option>
         <option value="currency">Money</option>
         <option value="percent">Percent</option>
-        {withRating && <option value={RATING_FORMAT}>Rating</option>}
+        {rating && <option value={RATING_FORMAT}>Rating</option>}
       </NativeSelect>
     </div>
   );

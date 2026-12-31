@@ -15,7 +15,7 @@
     "reason": "A table drawn on a slide, a fixed canvas that the PowerPoint and PDF files must match."
   },
   {
-    "path": "apps/web/src/app/metrics/new/derived-form.tsx",
+    "path": "apps/web/src/app/metrics/new/derived-fields.tsx",
     "allow": ["<button>"],
     "reason": "The formula editor: the chips that put a Metric or a function in at the cursor."
   },

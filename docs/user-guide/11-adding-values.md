@@ -303,7 +303,7 @@ A paste holds at most 256 KB of text and 2,000 values. You may paste 10,000 valu
 
 Owners and Admins can create many Metrics at once. The page is made for a computer.
 
-1. On the Metrics list, choose **Import** in the **Create metric** group (or **Many at once? Create them from a file** on **New metric**).
+1. On [Metrics](app:/metrics), choose **New metric**, then **a file with many Metrics** under **Start from:**.
 2. Choose **Download a template** and fill one row per Metric in your spreadsheet.
 3. Save it as CSV and choose the file.
 4. Check each row: will be made, needs an owner, already exists or has a problem, each with the reason.

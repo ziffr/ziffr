@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { CURRENT_PERIOD, PERIODS, PERIOD_LABEL } from "@ziffr/core/periods";
 import { PeriodOptions } from "./period-options";
 
-const FORMS = ["src/app/metrics/[slug]/edit-details.tsx", "src/app/metrics/new/period.tsx", "src/app/metrics/new/derived-form.tsx"];
+const FORMS = ["src/app/metrics/[slug]/edit-details.tsx", "src/app/metrics/new/period.tsx"];
 
 describe("PeriodOptions", () => {
   it("offers each Period the core has a name for, with its plain label", () => {

@@ -13,8 +13,8 @@ import { Textarea } from "@/components/ui/textarea";
 
 /** A button that opens a labelled text area for one Other Name per line; the browser holds the form back, in words, while
  * a name is not allowed. */
-export function OtherNamesField({ id, defaultValue = [], className }: { id: string; defaultValue?: readonly string[]; className?: string }) {
-  const [open, setOpen] = useState(defaultValue.length > 0);
+export function OtherNamesField({ id, defaultValue = [], className, shown = false }: { id: string; defaultValue?: readonly string[]; className?: string; /** The field at once, without the button. */ shown?: boolean }) {
+  const [open, setOpen] = useState(shown || defaultValue.length > 0);
   const [asked, setAsked] = useState(false);
   const [problem, setProblem] = useState("");
   if (!open) {

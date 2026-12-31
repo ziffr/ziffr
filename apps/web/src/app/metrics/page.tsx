@@ -3,9 +3,8 @@ import Link from "next/link";
 import { LinkPressed } from "@/components/link-pressed";
 import { Suspense } from "react";
 import { FromAPack } from "@/components/from-a-pack";
-import { Check, CircleDot, FileUp, Network, Search, Sigma, X } from "lucide-react";
+import { Check, Network, Plus, Search, Sigma, X } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { ButtonGroup, buttonGroupItem } from "@/components/ui/button-group";
 import { CardBody, CardCell, CardHeader, CardRow, CardTable } from "@/components/ui/card-table";
 import { TableCaption, TableHead, TableRow } from "@/components/ui/table";
 import { Card } from "@/components/ui/card";
@@ -22,7 +21,6 @@ import { visibleMetricIds } from "@/lib/access";
 import { currentActor, viewerId } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { can } from "@ziffr/core/actor";
-import { mayUseMetricFile } from "@ziffr/core/metrics-from-file-may";
 import { hasItemsToOpen, mayUseHierarchies } from "@ziffr/ee-hierarchies";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { targetInEffect } from "@ziffr/core/target-in-effect";
@@ -120,7 +118,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // One source for who may start things: the core's `can`. A Guest sees no button that would be refused.
   const creates = can(actor, "create");
   // Creating many Metrics from a file is for an Owner or Admin; the page and its core decide again (spec 0115). Not offered in the shared demo.
-  const fromFile = mayUseMetricFile(actor) && !demo;
   const hierarchies = (mayUseHierarchies(actor) || ownItems) && !demo;
   const seen = all.filter((m) => visible.has(m.id));
   // Archived Metrics (GLOSSARY: Archived Metric) are listed only under their own filter.
@@ -240,28 +237,17 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
     ...(hiddenMetrics.length ? [{ key: "hidden-block", label: "Hidden", n: hiddenMetrics.length, on: showHidden, href: `${href()}${href().includes("?") ? "&" : "?"}hidden=1#hidden-metrics` }] : []),
   ];
   const hasFilters = offered.length > 0 || hiddenMetrics.length > 0 || originChoices.length > 0 || kindChoices.length > 0 || updatedChoices.length > 0;
-  // Three ways to make a Metric, each its own page; where there is little room only the icons show.
+  // One way to a new Metric: the steps of "New metric" hold every way of getting its number (spec 0150).
   const createMetric = creates ? (
         <div className="flex items-center gap-2">
-          <span className="text-sm text-muted-foreground md:@max-[52rem]:sr-only">Create metric</span>
-          <ButtonGroup aria-label="Create metric">
-            <PhoneAwareLink href="/metrics/new" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
-              <CircleDot aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Singular</span>
+          <PhoneAwareLink href="/metrics/new" className={buttonVariants({ className: "max-sm:min-h-11" })}>
+            <Plus aria-hidden /> New metric
+          </PhoneAwareLink>
+          {hierarchies && (
+            <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "outline", className: "max-sm:size-11 max-sm:px-0" })}>
+              <Network aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Hierarchies</span>
             </PhoneAwareLink>
-            <PhoneAwareLink href="/metrics/new?derived=1" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
-              <Sigma aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Calculated</span>
-            </PhoneAwareLink>
-            {hierarchies && (
-              <PhoneAwareLink href="/hierarchies" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
-                <Network aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Hierarchies</span>
-              </PhoneAwareLink>
-            )}
-            {fromFile && (
-              <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: "ghost", className: cn(buttonGroupItem, "max-sm:size-11 max-sm:px-0 md:@max-[44rem]:px-2.5") })}>
-                <FileUp aria-hidden /> <span className="max-sm:sr-only md:@max-[44rem]:sr-only">Import</span>
-              </PhoneAwareLink>
-            )}
-          </ButtonGroup>
+          )}
         </div>
   ) : null;
   // The demo does not offer the download (spec 0056), so it has no bar. A Guest's bar stays at the foot of the screen.
@@ -341,7 +327,6 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
             </EmptyHeader>
             <EmptyContent className="empty:hidden">
               {creates && <PhoneAwareLink href="/metrics/new" className={buttonVariants()}>New metric</PhoneAwareLink>}
-              {fromFile && <PhoneAwareLink href="/metrics/new/from-file" className={buttonVariants({ variant: creates ? "secondary" : "default" })}>Create from a file</PhoneAwareLink>}
               <AddFromExcel creates={creates} demo={demo} />
               <FromAPack start />
             </EmptyContent>

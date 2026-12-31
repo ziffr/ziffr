@@ -135,8 +135,6 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
       <input ref={ref} type="hidden" name="settings" value={json} readOnly />
       {kind === "rating" && (
         <>
-          <div className="sm:col-span-2"><Label htmlFor={`${id}-note`} className="mb-1.5 block">Calculation Note</Label><Textarea id={`${id}-note`} rows={2} value={v.calculationNote} onChange={(e) => set({ calculationNote: e.target.value })} placeholder="How is it calculated?" /></div>
-          <div className="sm:col-span-2"><Label htmlFor={`${id}-names`} className="mb-1.5 block">Other names</Label><Textarea id={`${id}-names`} rows={2} value={v.otherNames} onChange={(e) => set({ otherNames: e.target.value })} placeholder="One per line" /></div>
           <fieldset className="sm:col-span-2">
             <legend className="mb-1.5 text-sm font-medium">Values arrive by</legend>
             <div className="flex flex-wrap gap-x-4">
@@ -149,14 +147,12 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
       )}
       {kind === "calculated" && (
         <>
-          {pick("Format", "format", "As its Metrics", [["number", "Number"], ["currency", "Money"], ["percent", "Percent"]])}
           {pick("Unit goes", "unitPosition", "As its Metrics", [["after", "after"], ["before", "before"]])}
           {pick(PERIODS_ADD_UP_LABEL, "aggregation", "As it is calculated", [["sum", "Sum"], ["average", "Average"], ["last", "Last value"], ["none", "Does not combine"]])}
         </>
       )}
       {kind === "total" && (
         <>
-          {pick("Which way is good", "polarity", "As the first Metric added up", [["higher", "Higher is better"], ["lower", "Lower is better"], ["target", "On target is best"]])}
           <div><Label htmlFor={`${id}-decimals`} className="mb-1.5 block">Decimals</Label><Input id={`${id}-decimals`} type="number" min={0} max={6} step={1} value={v.decimals} onChange={(e) => set({ decimals: e.target.value })} placeholder="automatic" /></div>
         </>
       )}

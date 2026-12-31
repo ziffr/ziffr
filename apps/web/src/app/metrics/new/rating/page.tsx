@@ -1,25 +1,7 @@
-// New rating (spec 0122; GLOSSARY: Rating, Scale, Step): the form for a Metric whose values are Steps on a Scale. Anyone who may create a
-// Metric sees it; whether the plan includes Ratings is read from Feature Access and only decides the message, the core refuses again.
-import { ExtraDetails } from "../extra-details";
-import { extraChoices } from "../extra-choices";
-import { notFound } from "next/navigation";
-import { FormPage } from "@/components/page-templates";
-import { getProfiles } from "@/lib/data";
-import { currentActor, viewerId } from "@/lib/viewer";
-import { can } from "@ziffr/core/actor";
-import { featureAccess } from "@ziffr/core/feature-access";
-import { RatingForm } from "./rating-form";
+// New rating (spec 0122; GLOSSARY: Rating): a Rating is made in the "New metric" steps with its Format chosen; this address
+// stays for links that already point here.
+import { redirect } from "next/navigation";
 
-export default async function NewRatingPage() {
-  const actor = await currentActor();
-  if (!can(actor, "create")) notFound();
-  const [access, profiles, viewer] = await Promise.all([featureAccess(actor, "goals_ratings"), getProfiles(), viewerId()]);
-  return (
-    <FormPage
-      title="New rating"
-      sub="A Metric whose values are Steps on a Scale, such as 1 to 5 or Off track to Done."
-    >
-      <RatingForm available={access.value !== false && access.value !== 0} people={profiles.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color }))} viewer={viewer} extra={<ExtraDetails kind="rating" choices={await extraChoices(await currentActor())} />} />
-    </FormPage>
-  );
+export default function NewRatingPage() {
+  redirect("/metrics/new?rating=1");
 }

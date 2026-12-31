@@ -9,7 +9,7 @@ You always get your own copy. Changing or deleting the starting point later does
 | You want to | Use | Where |
 | --- | --- | --- |
 | Add a set of things for your kind of work | A **Starter Kit** | **From a Starter Kit…** |
-| Describe a common number | The **Metric Catalog** | New Metric, **Examples** |
+| Describe a common number | The **Metric Catalog** | New metric, **an example** |
 | Draw one number | A **Widget Template** | A dashboard you are editing |
 | Build a whole dashboard | A **Dashboard Template** | New dashboard, **A template** |
 | Start a deck | A **Deck Template** | Decks page, **From a Deck Template** |
@@ -19,7 +19,7 @@ You always get your own copy. Changing or deleting the starting point later does
 
 A **Starter Kit** is a file of ready-made things for a Workspace. It can hold Metric Catalog entries, Dashboard, Widget and Deck Templates, View Designs, Analysis Recipes, Workflow Templates and looks. It holds no code.
 
-1. Open [Workspace, Settings, Starter Kits](app:/settings/starter-kits). Owners and Admins also find it where they make a Metric (**A Starter Kit…**), a dashboard, a deck or a Workflow (**From a Starter Kit**, or **Start from a Starter Kit** on an empty page).
+1. Open [Workspace, Settings, Starter Kits](app:/settings/starter-kits). Owners and Admins also find it where they make a Metric (**a Starter Kit**), a dashboard, a deck or a Workflow (**From a Starter Kit**, or **Start from a Starter Kit** on an empty page).
 2. Find a Starter Kit for your work, for example **Sales forecast**. You can preview it with made-up numbers first.
 3. Choose **Use this Starter Kit** and follow the steps. Nothing is sent to anyone until you confirm.
 
@@ -29,10 +29,10 @@ Adding a Starter Kit copies its things into the Workspace. It makes no Metric un
 
 The **Metric Catalog** is a list of ready-made Metric descriptions, grouped by area: Finance, Sales, Customers, Marketing, Product, Operations, Support, People and E-commerce, with a second tab for personal numbers. Each entry says what the number means, its unit, how often it is counted and whether higher or lower is better. Many also come with a target range.
 
-1. Open [Metrics](app:/metrics) and, under "Create metric", choose **Singular**.
-2. Type a name, or choose **Examples** under "Start from:".
+1. Open [Metrics](app:/metrics) and choose **New metric**.
+2. Type a name, or choose **an example** under "Start from:".
 3. Pick an entry, for example "Monthly recurring revenue".
-4. Change anything you like, then choose **Create metric**.
+4. Change anything you like, press **Next** twice and choose **Create metric**.
 
 The new Metric is yours and has no link back to the catalog. Ziffr uses your **Workspace Profile** (industry, who you sell to) to offer the entries written for your kind of business.
 
