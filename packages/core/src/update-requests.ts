@@ -12,6 +12,7 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import { deliverPrompt } from "./deliveries";
 import { yearStartFor } from "./fiscal-year";
 import { formulaInputs } from "./formula";
+import { lockedKitThings } from "./kit-lock";
 import { dashboardWidgets } from "./page-data";
 import { periodLabel, periodStart } from "./periods";
 import { openNames } from "./sealed-columns";
@@ -74,6 +75,7 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
   const days = Number.isInteger(freshDays) ? Math.min(Math.max(freshDays, 1), 31) : 1;
   const since = new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0, 10);
   const out: Planned = { fresh: [], ask: [], feed: [], derived: [], cannot: [], asks: [] };
+  const locked = (await lockedKitThings(ws)).metric;
   const queue = [...metrics];
   const seen = new Set<number>();
   for (let i = 0; i < queue.length; i++) {
@@ -82,6 +84,8 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
     seen.add(m.id);
     const row = (detail: string): UpdateRow => ({ metricId: m.id, name: m.name, detail });
     if (m.archived_at) { out.cannot.push(row("Archived.")); continue; }
+    // A locked Starter Kit takes no value and shows none.
+    if (locked.has(m.id)) { out.cannot.push(row("Locked by its Starter Kit.")); continue; }
     if (m.formula) {
       // Its inputs join the request, those the requester may see.
       const slugs = new Set(formulaInputs(m.formula));

@@ -1,7 +1,7 @@
 // Provisional values (GLOSSARY: Provisional value, Update Request; spec 0149). A value given for the running period in
 // answer to an Update Request is kept in `provisional_values`, never among the Observations, so nothing that reads
 // Observations counts it. The first ordinary value of the period replaces it; a newer provisional one replaces an older.
-import { withoutLocked } from "./kit-lock";
+import { kitLockRefusal, withoutLocked } from "./kit-lock";
 import { randomUUID } from "node:crypto";
 import { condensedSpans } from "./condensed-values";
 import { db } from "./db";
@@ -170,6 +170,7 @@ export async function recordProvisional(i: { ws: string; metricId: number; perio
   const asOf = await workspaceToday(i.ws);
   const row = await sealRow("provisional_values", i.ws, { id: randomUUID(), workspace_id: i.ws, metric_id: i.metricId, period_start: i.period, as_of: asOf, value: i.value, submitter_id: i.submitterId, source: i.source, request_id: i.requestId });
   const { error } = await db().from("provisional_values").insert(row);
+  if (kitLockRefusal(error)) throw kitLockRefusal(error)!;
   if (error) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error });
   const { data: open } = await db().from("prompts").select("id").eq("workspace_id", i.ws).eq("metric_id", i.metricId).eq("period_start", i.period).not("update_request_id", "is", null).is("answered_at", null);
   for (const p of open ?? []) await closePrompt(i.ws, Number(p.id), i.source, i.said);

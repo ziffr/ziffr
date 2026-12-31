@@ -4,6 +4,7 @@
 // link. A Personal Webhook gets a message only for what its person may see now, and nothing otherwise.
 import type { WorkflowConfig, WorkflowStep } from "./types";
 import { provisionalValues } from "./provisional";
+import { withoutLocked } from "./kit-lock";
 import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { alertContext, viewAt } from "./alert-firing";
 import { db } from "./db";
@@ -91,7 +92,8 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   // A value only once it counts; one waiting for Approval only to a person who may see it (never a Workspace Webhook).
   // A Provisional value (spec 0149) is not among the Observations: it is read where it is kept, and may be gone by now.
   if (send.provisional) {
-    const early = (await provisionalValues(ws, [m.id])).find((p) => p.period === period);
+    // A locked Starter Kit's numbers are told to nobody.
+    const early = (await provisionalValues(ws, await withoutLocked(ws, [m.id], (id) => id))).find((p) => p.period === period);
     if (early) facts.value = formatValue(m, early.value, ctx.style);
     else if (send.type === "value.recorded") return null;
   } else if (VALUE_AFTER.includes(send.type) || (approval && personal && !m.formula)) {
