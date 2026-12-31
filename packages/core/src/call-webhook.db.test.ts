@@ -10,6 +10,7 @@ import type { KeyActor } from "./actor";
 import type { Profile, WorkflowStep } from "./types";
 import { stepLabel } from "./workflow-rules";
 import { createWorkflowFromTemplateWithKey } from "./api-workflows";
+import { createWorkflowFromTemplate } from "./workflow-templates";
 import { workflowsView } from "./page-data";
 import { saveWorkflowTemplate } from "./templates";
 import { journeyMessage } from "./webhook-journey";
@@ -88,6 +89,15 @@ describe("who may add a Call a Webhook step", () => {
 });
 
 describe("what others are told of the step", () => {
+  it("comes along in a Workflow Template without Webhook ids and saves in a Workspace that names none", async () => {
+    const x = await setup();
+    const template = await saveWorkflowTemplate(x.a, { workflowId: x.flow, name: "Set-up", description: "" });
+    const { body } = (await db().from("team_templates").select("body").eq("id", template).single().throwOnError()).data!;
+    expect(JSON.stringify(body)).not.toContain(x.ops);
+    const made = await createWorkflowFromTemplate(x.a, { template, name: "From it", approvers: [] });
+    expect(await x.steps(made)).toMatchObject([{ name: "Fetch CRM", from: "period_end", day: 0, webhooks: [] }]);
+  });
+
   it("is not added by a key through a Workflow Template", async () => {
     const x = await setup();
     const template = await saveWorkflowTemplate(x.a, { workflowId: x.flow, name: "Close template", description: "" });
