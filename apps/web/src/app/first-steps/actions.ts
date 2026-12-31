@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createFirstStepsWorkspace, hideFirstStepsLine, noteFirstStepsLeft, saveFirstStepsAnswers, saveFirstStepsPicks } from "@ziffr/core/first-steps";
+import { saveFirstStepsAbout, saveInvitedAbout, finishInvitedStart } from "@ziffr/core/onboarding";
 import { makeFirstMetric } from "@ziffr/core/first-steps-metric";
 import { firstStepsSet, firstStepsSets } from "@ziffr/core/first-steps-sets";
 import { numberStyleOf } from "@ziffr/core/workspace-settings";
@@ -15,7 +16,7 @@ import { currentActor, WORKSPACE_COOKIE } from "@/lib/viewer";
 
 /** Makes the Workspace from the answers (in the Organisation chosen, which the core checks the person administers), for whoever is signed in, and makes it the one they look at. `saved` is false
  * when the Workspace stands but not every answer was kept. */
-export async function makeWorkspace(input: unknown, organisationId?: string, partnerCode?: string): Promise<{ saved: boolean } | ActionError> {
+export async function makeWorkspace(input: unknown, organisationId?: string, partnerCode?: string): Promise<{ workspaceId: string; saved: boolean } | ActionError> {
   const user = await sessionUser();
   if (!user) redirect("/login");
   return attempt(async () => {
@@ -23,7 +24,7 @@ export async function makeWorkspace(input: unknown, organisationId?: string, par
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, workspaceId, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
-    return { saved };
+    return { workspaceId, saved };
   });
 }
 
@@ -33,6 +34,30 @@ async function drawnFor(workspaceId: string) {
   const actor = await currentActor();
   if (actor.workspaceId !== workspaceId) throw new Error("You switched Workspaces in another tab. Reload this page.");
   return actor;
+}
+
+/** Saves what was answered in About you, in the Workspace the screen was drawn for. */
+export async function saveAbout(workspaceId: string, input: unknown): Promise<{ saved: true } | ActionError> {
+  return attempt(async () => {
+    await saveFirstStepsAbout(await drawnFor(workspaceId), input);
+    return { saved: true as const };
+  });
+}
+
+/** Saves the invited person's name and Business Function; the core checks that they were invited. */
+export async function saveInvited(workspaceId: string, input: unknown): Promise<{ saved: true } | ActionError> {
+  return attempt(async () => {
+    await saveInvitedAbout(await drawnFor(workspaceId), input);
+    return { saved: true as const };
+  });
+}
+
+/** Notes that the invited person is through their first screens, or chose Later. */
+export async function finishInvited(workspaceId: string): Promise<{ noted: true } | ActionError> {
+  return attempt(async () => {
+    await finishInvitedStart(await drawnFor(workspaceId));
+    return { noted: true as const };
+  });
 }
 
 /** Saves the answers again, after Change, in the Workspace the screen was drawn for. */

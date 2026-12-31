@@ -17,12 +17,17 @@ The sections below are for when you have a Ziffr to sign in to.
 
 1. On the sign-in page, enter your work email.
 2. Ziffr emails you a sign-in link. The page shows the address and says **Type the code from your email** (or **Check your email** where the email carries no code). **Use another address** takes you back.
-3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps).
-4. Type a **Workspace name**, such as your name, your team or your company. For example: Northwind.
-5. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
-6. Choose **Create Workspace**. You are its Owner and can invite others later.
+3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps), which greets you by name and shows its four chapters. Choose **Let's start**, or **Later** (it signs you out; come back whenever you like).
+4. **About you:** check your name. You may say what you do, your company and its industry. Ziffr uses this to suggest numbers that fit you, and you can change it later.
+5. **Your Workspace** keeps everything together: Metrics, Dashboards, Workflows, Decks and who may see what. You can have more than one, for example one per company or team. Type a **Workspace name**. For example: Northwind.
+6. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
+7. Choose **Create Workspace**. You are its Owner and can invite others later.
 
 If a colleague already uses Ziffr, ask them to invite you, so you join their Workspace.
+
+### If you were invited
+
+After you accept an invitation, Ziffr says hello, names the Workspace and asks your name and what you do (a Guest is asked only the name). Then it offers what you may do there: **Add your first number** if someone asks you for one, **Create a Metric** if your role may, and **Look at the Dashboards** if one is shared with you. **Later** skips it.
 
 Good to know:
 
@@ -34,20 +39,20 @@ Good to know:
 
 ### A partner's sign-up link
 
-On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Set up your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The partner sees the day you signed up and whether you have a paid plan, not your name. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Set up your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
+On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The partner sees the day you signed up and whether you have a paid plan, not your name. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
 
 ## First Steps
 
-First Steps is the guided start of a new Workspace: four steps on one screen, about two minutes, also on a phone. A finished step stays in the list, and one step is open at a time.
+First Steps is the guided start of a new Workspace, in four chapters, about two minutes, also on a phone. A bar above each screen shows where you are. A finished **About you** or **Your Workspace** can be opened again from the bar.
 
-| Step | Once finished, its line shows |
+| Chapter | What you do |
 | --- | --- |
-| 1 **Your Workspace** | Its name, with **Change** |
-| 2 **Your first number** | The ready-made set or the Metric |
-| 3 **Send its first value** | The value and its period |
-| 4 **Who sends it from now on** | Who is asked, with **Change** |
+| 1 **About you** | Your name and, if you like, what you do, your company and its industry |
+| 2 **Your Workspace** | Name it and create it |
+| 3 **Your first Metric** | Pick a ready-made set or your own number, and send its first value |
+| 4 **Your first Dashboard** | See your number and choose who sends it from now on |
 
-On the first two steps, **Welcome to Ziffr** stands above the list. In a trial, the lines under the list say how many days it lasts, how many Metrics, people and messages a day it holds, what happens at its end, and, if the trial has [Release Lists](21-release-lists.md), how many people outside your Workspace they can send to.
+In a trial, the lines under the first two chapters say how many days it lasts, how many Metrics, people and messages a day it holds, what happens at its end, and, if the trial has [Release Lists](21-release-lists.md), how many people outside your Workspace they can send to. Someone who starts one more Workspace begins at chapter 2.
 
 Before the Workspace exists, your answers are kept in this browser only. Reloading brings them back; another device starts again. What you answer stays in your Workspace and is sent to nobody else.
 
@@ -124,12 +129,11 @@ Nothing is sent at once: the screen names the day Ziffr first asks. Without emai
 
 | Who you are | What you see |
 | --- | --- |
-| Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. **Back to Home** under the steps takes you back. |
+| Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. **Back to Home** under the screen takes you back. |
 | Someone who becomes an Owner of that Workspace while a step is still open | The same, and Home leads them to it once. |
 | An Admin | Home, with the [Setup Guide](#the-setup-guide) one tap away in the **Next step** card. |
 | Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. |
-| An invited Member | Home, with the short [Setup Guide](#the-setup-guide) one tap away. |
-| A Guest | Nothing. |
+| Someone who accepted an invitation, Member or Guest | The short start under [If you were invited](#if-you-were-invited), once. |
 | The demo and a Nordwind Workspace | Never. |
 
 In a trial, **New workspace** first says whether you can make another. One trial holds [three Workspaces](25-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (with no Workspace yet, use **Sign out** in your own menu) and any Workspace you may ask to join.

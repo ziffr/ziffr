@@ -3,6 +3,8 @@
 // is whatever the browser holds, so it is checked field by field; the server checks everything again.
 import { FIRST_STEPS_NAME_FIELD, NO_ANSWERS, type FirstStepsAnswers } from "@ziffr/core/first-steps-screens";
 import { COUNTRIES, CURRENCIES } from "@ziffr/core/workspace-profile";
+import { INDUSTRIES } from "@ziffr/pack/audience";
+import { BUSINESS_FUNCTIONS } from "@ziffr/pack/business-functions";
 
 /** Where a person's draft is kept. */
 export function draftKey(personId: string, workspaceId: string | null): string {
@@ -39,7 +41,36 @@ export function loadDraft(key: string): FirstStepsAnswers | null {
 export function keepDraft(key: string, answers: FirstStepsAnswers): void {
   try { window.localStorage.setItem(key, JSON.stringify(answers)); } catch { /* not kept */ }
 }
-/** Drops the kept answers. */
+/** Drops the kept answers, the About you ones with them. */
 export function dropDraft(key: string): void {
-  try { window.localStorage.removeItem(key); } catch { /* nothing kept */ }
+  try { window.localStorage.removeItem(key); window.localStorage.removeItem(aboutKey(key)); } catch { /* nothing kept */ }
+}
+
+/** The About you answers kept until the Workspace exists: blank is not answered. */
+export type AboutAnswers = { name: string; company: string; area: string; industry: string };
+
+const aboutKey = (key: string) => `${key}:about`;
+
+/** The About you answers in a kept text, each cut to a sane length and each choice checked against its list. */
+export function readAbout(text: string | null): AboutAnswers | null {
+  if (!text) return null;
+  let raw: Record<string, unknown>;
+  try {
+    const parsed: unknown = JSON.parse(text);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+    raw = parsed as Record<string, unknown>;
+  } catch {
+    return null;
+  }
+  const words = (v: unknown) => (typeof v === "string" ? v.slice(0, 160) : "");
+  const one = (list: readonly string[], v: unknown) => list.find((x) => x === v) ?? "";
+  return { name: words(raw.name), company: words(raw.company), area: one(BUSINESS_FUNCTIONS, raw.area), industry: one(INDUSTRIES, raw.industry) };
+}
+/** The kept About you answers, if any. */
+export function loadAbout(key: string): AboutAnswers | null {
+  try { return readAbout(window.localStorage.getItem(aboutKey(key))); } catch { return null; }
+}
+/** Keeps the About you answers. */
+export function keepAbout(key: string, about: AboutAnswers): void {
+  try { window.localStorage.setItem(aboutKey(key), JSON.stringify(about)); } catch { /* not kept */ }
 }

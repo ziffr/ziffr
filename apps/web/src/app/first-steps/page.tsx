@@ -2,6 +2,7 @@
 // back to. It is for someone signed in who has no Workspace or asked for another (`?another=1`), and for the Owner of
 // a Workspace it made and has not finished. Anyone else goes Home. The browser gets that person's own id, their Workspace's answers, the name of its first Metric, a few entries
 // of the Metric Catalog to suggest, their own Business Function, the Workspace's industry and trial limits, what they may ask to join and whether one more Workspace may be made, nothing more.
+import { invitedStart, startingName } from "@ziffr/core/onboarding";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -20,6 +21,7 @@ import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { currentActor, myPracticeStatus, myRealWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
+import { InvitedFlow } from "./invited";
 import { FirstStepsFlow } from "./flow";
 import { WaitingAssistants } from "./waiting-assistants";
 import type { FirstStepsContext } from "./screens/types";
@@ -48,8 +50,12 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   let clean: FirstStepsContext["clean"] = null;
   if (query.another !== "1" && (await myRealWorkspaces(personId)).length) {
     const actor = await currentActor();
-    // First Steps is the Owner's; an ended trial has only the screen that says so.
-    if (actor.role !== "owner" || (await trialEnded(actor.workspaceId))) redirect("/");
+    // An ended trial has only the screen that says so.
+    if (await trialEnded(actor.workspaceId)) redirect("/");
+    // Someone invited has a shorter start of their own; after that, First Steps is the Owner's.
+    const invited = await invitedStart(actor);
+    if (invited) return <InvitedFlow workspaceId={actor.workspaceId} invited={invited} />;
+    if (actor.role !== "owner") redirect("/");
     const state = await firstStepsState(actor);
     // Finished, only the last three screens still open: the person may be reading that their number arrived, or go Back.
     if (!state || (state.resume === "finished" && !AFTER_NUMBERS.includes(query.step ?? ""))) redirect("/");
@@ -65,6 +71,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   const placement = workspace ? null : await newWorkspacePlacement(personId);
   const context: FirstStepsContext = {
     personId,
+    personName: await startingName({ personId }),
     // The sign-up link's Partner Code, shown only where a new Organisation will carry it.
     partnerCode: await shownPartnerCode(personId, placement, query.partner),
     workspace,

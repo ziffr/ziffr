@@ -4,14 +4,14 @@ import { AskToJoin } from "@/app/welcome/ask";
 import { PhoneAwareLink } from "@/components/phone-menu";
 import { useState } from "react";
 import { unstable_rethrow } from "next/navigation";
-import { FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
+import { firstName, FIRST_STEPS_NAME_FIELD, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { COUNTRIES, CURRENCIES, currencyFor } from "@ziffr/core/workspace-profile";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { partnerWords } from "@/lib/partner-words";
-import { makeWorkspace, saveAnswers } from "../actions";
+import { makeWorkspace, saveAbout, saveAnswers } from "../actions";
 import { countryName, currencyName, timeZones } from "../browser";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
@@ -28,8 +28,9 @@ function Select({ id, label, value, options, onChange }: { id: string; label: st
 }
 
 /** The Workspace's name, and the button that makes the Workspace or, after Change, saves the answers. */
-export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps) {
+export function WorkspaceScreen({ context, answers, update, about, leave }: ScreenProps) {
   const made = context.workspace;
+  const first = firstName(about.name || context.personName);
   const [change, setChange] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,7 +57,9 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
       } else {
         const r = await makeWorkspace(answers, organisation, context.partnerCode ?? undefined);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
-        saved = r.saved;
+        // About you is saved now that there is a Workspace to hold the Business Function and Industry; a failure is said, not fatal.
+        const a = await saveAbout(r.workspaceId, about);
+        saved = r.saved && !isActionError(a);
       }
       // A full load: the server now has the answers, and the app around this page belongs to the new Workspace.
       const then = !made || made.resume === "start" ? "first" : made.resume === "finished" ? "done" : made.resume;
@@ -73,7 +76,10 @@ export function WorkspaceScreen({ context, answers, update, leave }: ScreenProps
     {/* Outside the form: its buttons must not create a Workspace. */}
     {!made && context.joinable.length > 0 && <AskToJoin workspaces={context.joinable} />}
     <form onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-      <ScreenHeading title="Set up your Workspace">A Workspace is the home for everything you track together: your Metrics and their values, the dashboards and widgets that show them, your decks, and the people involved. Only people you invite get in.</ScreenHeading>
+      <ScreenHeading title={made ? "Your Workspace" : first ? `Now your Workspace, ${first}.` : "Now your Workspace."}>Your Workspace keeps everything together: Metrics, Dashboards, Workflows, Decks and who may see what. You can have more than one, for example one per company or team.</ScreenHeading>
+      <ul aria-label="What a Workspace holds" className="mb-4 flex flex-wrap gap-2">
+        {["Metrics", "Dashboards", "Workflows", "Decks", "Access"].map((x) => <li key={x} className="rounded-full border border-border px-3 py-1 text-sm">{x}</li>)}
+      </ul>
       <div className="space-y-1.5">
         <label htmlFor="fs-name" className="block text-sm font-medium">Workspace name</label>
         <Input id="fs-name" name="name" value={answers.name} maxLength={FIRST_STEPS_NAME_FIELD} autoComplete="organization" className="h-11 md:h-9" placeholder="Company or team name" onChange={(e) => update({ name: e.target.value })} />

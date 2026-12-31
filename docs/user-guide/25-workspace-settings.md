@@ -296,7 +296,7 @@ A public demo takes no new Workspaces and has no invitations.
 
 After your first sign-in, if you belong to no Workspace, [First Steps](02-getting-started.md#first-steps) opens.
 
-1. Under **Set up your Workspace**, type the **Workspace name**, such as "Northwind". Time zone, currency, week start and country are suggested; **Change** lets you pick.
+1. Under **Your Workspace**, type the **Workspace name**, such as "Northwind". Time zone, currency, week start and country are suggested; **Change** lets you pick.
 2. Click **Create Workspace**. You are its Owner.
 3. First Steps goes on to your first numbers. **Finish later** leaves it; see [Leaving and coming back](02-getting-started.md#leaving-and-coming-back).
 

@@ -6,20 +6,9 @@ import type { Polarity } from "./types";
 export const FIRST_STEPS_PATH = "/first-steps";
 
 /** The screens, by the name `?step=` takes. */
-export const FIRST_STEPS_SCREENS = ["workspace", "sets", "set", "first", "own", "value", "sender", "done"] as const;
+export const FIRST_STEPS_SCREENS = ["plan", "about", "workspace", "sets", "set", "first", "own", "value", "sender", "done"] as const;
 /** One screen. */
 export type FirstStepsScreen = (typeof FIRST_STEPS_SCREENS)[number];
-
-/** The four steps the page lists, in order, one of them open (spec 0093). */
-export const FIRST_STEPS_STEPS = ["Your Workspace", "Your first number", "Send its first value", "Who sends it from now on"] as const;
-
-/** Which step a screen is shown in (an index into the steps); null for the finished state, which lists none. */
-export function stepOf(screen: FirstStepsScreen): 0 | 1 | 2 | 3 | null {
-  if (screen === "workspace") return 0;
-  if (screen === "value") return 2;
-  if (screen === "sender") return 3;
-  return screen === "done" ? null : 1;
-}
 
 /** What someone who uses Ziffr alone might track. No longer asked in First Steps; the Marketplace still sorts Packs by it. */
 export const TOPICS = ["health", "money", "habits", "club", "other"] as const;
@@ -77,10 +66,12 @@ export const NO_ANSWERS: FirstStepsAnswers = { name: "", country: null, currency
 /** Where the Owner of a made Workspace resumes, worked out from what the Workspace has: "start" is the first number. */
 export type FirstStepsResume = "start" | "value" | "sender" | "finished";
 
-/** The screen to show for what `?step=` asks. Before the Workspace exists only its own screen opens; once it exists every
- * screen does. `?step=who`, the question First Steps no longer asks, opens the Workspace screen. */
+/** The screen to show for what `?step=` asks. Before the Workspace exists only the plan, About you and the Workspace
+ * screen open, the plan first; once it exists every screen does. `?step=who`, the question First Steps no longer asks,
+ * opens the Workspace screen. */
 export function screenFor(asked: string | null, resume: FirstStepsResume | null): FirstStepsScreen {
-  if (resume === null || asked === "who") return "workspace";
+  if (asked === "who") return "workspace";
+  if (resume === null) return asked === "about" || asked === "workspace" ? asked : "plan";
   if ((FIRST_STEPS_SCREENS as readonly string[]).includes(asked ?? "")) return asked as FirstStepsScreen;
   return resume === "start" ? "first" : resume === "finished" ? "done" : resume;
 }
@@ -91,5 +82,29 @@ export function screenBefore(screen: FirstStepsScreen): FirstStepsScreen {
   if (screen === "sets" || screen === "own" || screen === "value") return "first";
   if (screen === "sender") return "value";
   if (screen === "done") return "sender";
-  return "workspace";
+  return screen === "workspace" ? "about" : screen === "about" || screen === "plan" ? "plan" : "workspace";
+}
+
+/** The four chapters of First Steps, in order (spec 0151). */
+export const FIRST_STEPS_CHAPTERS = ["About you", "Your Workspace", "Your first Metric", "Your first Dashboard"] as const;
+
+/** The chapter a screen belongs to (0 to 3), or null for the plan screen before the first. Part 2 of spec 0151 replaces
+ * the screens of the last two chapters; this is where they are placed. */
+export function chapterOf(screen: FirstStepsScreen): number | null {
+  if (screen === "plan") return null;
+  if (screen === "about") return 0;
+  if (screen === "workspace") return 1;
+  return screen === "done" ? 3 : 2;
+}
+
+/** A person's name as sign-in stored it, or "" where it is only their email address's first part or a placeholder. */
+export function usableName(name: string | null | undefined, email?: string | null): string {
+  const clean = String(name ?? "").trim();
+  if (!clean || clean.toLowerCase() === "new person") return "";
+  return email && clean.toLowerCase() === email.split("@")[0]!.trim().toLowerCase() ? "" : clean;
+}
+
+/** The first name to greet someone by, or "" when there is none to use. */
+export function firstName(name: string | null | undefined): string {
+  return String(name ?? "").trim().split(/\s+/)[0] ?? "";
 }

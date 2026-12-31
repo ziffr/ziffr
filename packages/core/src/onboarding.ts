@@ -1,0 +1,113 @@
+// The About you chapter of First Steps and the invited person's start (spec 0151; GLOSSARY: First Steps, Business Function,
+// Organisation, Workspace Profile, Invitation). Everything here is the actor's own: their name, their Business Function, and
+// for an Owner their new Workspace's Industry and new Organisation's name, each written through the operation that owns it, so
+// its own checks hold. Answers come from a browser and are untrusted. What is read is the actor's own row, their own
+// Workspace's name, and two yes-or-no facts about what they may do there.
+import { visibleDashboards } from "./access";
+import { can, Forbidden, type Actor, Refused } from "./actor";
+import { myBusinessFunction, setMyBusinessFunction, type BusinessFunction } from "./business-function";
+import { db } from "./db";
+import { saveFirstStepsPicks } from "./first-steps";
+import { usableName } from "./first-steps-screens";
+import { organisationToRename, renameOrganisation } from "./organisations";
+import { updateMyProfile } from "./profile";
+import { guidePerson, setGuidePerson } from "./setup-guide";
+import { DEMO_WORKSPACE_ID } from "./team";
+
+/** The name to put in the About you chapter before there is a Workspace: the person's own profile name, or "" where
+ * sign-in only had their email address to go by. Reads the person's own row, nothing else. */
+export async function startingName(person: { personId: string }): Promise<string> {
+  const { data, error } = await db().from("profiles").select("name, email").eq("id", person.personId).maybeSingle();
+  if (error) throw new Error("Your profile could not be read.");
+  return usableName(data?.name as string | undefined, data?.email as string | null | undefined);
+}
+
+const FIELDS = ["name", "company", "area", "industry"] as const;
+
+// Only the fields named here, each a string or absent; lists and lengths are checked by the operation that saves each.
+function answers(input: unknown, fields: readonly string[]): Partial<Record<(typeof FIELDS)[number], string>> {
+  if (!input || typeof input !== "object" || Array.isArray(input)) throw new Refused("Answer the questions again.");
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(input)) {
+    if (!fields.includes(k)) throw new Refused("Answer the questions again.");
+    if (v === null || v === undefined || v === "") continue;
+    if (typeof v !== "string" || v.length > 400) throw new Refused("Answer the questions again.");
+    out[k] = v;
+  }
+  return out;
+}
+
+/** Saves what the Owner answered in About you, once their Workspace exists: their name, their Business Function and the
+ * Workspace's Industry, and the name of the company as the Organisation's name where they may rename it (someone who may
+ * not keeps the name it has). Only a blank answer is left alone. Refuses everyone but the Owner of a Workspace First
+ * Steps made. */
+export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise<void> {
+  const a = answers(input, FIELDS);
+  // First, as it refuses everyone who is not the Owner before anything else changes.
+  await saveFirstStepsPicks(actor, { ...(a.area ? { area: a.area } : {}), ...(a.industry ? { industry: a.industry } : {}) });
+  if (a.name) await updateMyProfile(actor, { name: a.name });
+  if (a.company) {
+    const org = await organisationToRename(actor);
+    if (org) await renameOrganisation(actor, org.id, a.company);
+  }
+}
+
+/** What the invited person's first screens may show, each only where the core would let them do it. */
+export type InvitedStart = {
+  workspaceName: string;
+  name: string;
+  /** Null for a Guest, who holds no Business Function, so none is asked. */
+  area: { value: BusinessFunction | null } | null;
+  /** How many Metrics they are asked for. */
+  asked: number;
+  mayCreate: boolean;
+  /** Whether any Dashboard is theirs to see. */
+  hasDashboards: boolean;
+};
+
+// Having accepted an Invitation is what makes someone invited: a Workspace's creator has none. Read from the Audit Log,
+// which records an accept by email and by link alike (an Invitation row names who accepted only for one by email).
+async function wasInvited(actor: Actor): Promise<boolean> {
+  if (actor.key || actor.workspaceId === DEMO_WORKSPACE_ID) return false;
+  const { count, error } = await db().from("audit_events").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId).eq("actor_id", actor.personId).eq("kind", "invitation.accepted");
+  if (error) throw new Error("First Steps could not be read.");
+  return (count ?? 0) > 0;
+}
+
+/** The invited person's start in this Workspace, or null when there is none for them: they were not invited, or they
+ * have been through it (or opened the Setup Guide, which asks the same). */
+export async function invitedStart(actor: Actor): Promise<InvitedStart | null> {
+  if (!(await wasInvited(actor)) || (await guidePerson(actor)).seen) return null;
+  const guest = actor.role === "guest";
+  const [ws, name, area, tokens, dashboards] = await Promise.all([
+    db().from("workspaces").select("name").eq("id", actor.workspaceId).single(),
+    startingName(actor),
+    guest ? Promise.resolve(null) : myBusinessFunction(actor),
+    db().from("tokens").select("metric_id, metrics!inner(archived_at)").eq("workspace_id", actor.workspaceId).eq("submitter_id", actor.personId).is("stands_in_for", null).is("metrics.archived_at", null),
+    visibleDashboards(actor.workspaceId, actor.personId),
+  ]);
+  if (ws.error || tokens.error) throw new Error("First Steps could not be read.");
+  return {
+    workspaceName: String(ws.data.name),
+    name,
+    area: guest ? null : { value: area },
+    asked: new Set((tokens.data ?? []).map((t) => t.metric_id)).size,
+    mayCreate: can(actor, "create"),
+    hasDashboards: dashboards.length > 0,
+  };
+}
+
+/** Saves the invited person's own name and, unless they are a Guest, their Business Function. Refuses anyone who was not
+ * invited to this Workspace. */
+export async function saveInvitedAbout(actor: Actor, input: unknown): Promise<void> {
+  if (!(await wasInvited(actor))) throw new Forbidden();
+  const a = answers(input, ["name", "area"]);
+  if (a.area) await setMyBusinessFunction(actor, a.area);
+  if (a.name) await updateMyProfile(actor, { name: a.name });
+}
+
+/** Notes that the invited person has been through their first screens or chose Later, so they are not shown again. */
+export async function finishInvitedStart(actor: Actor): Promise<void> {
+  if (!(await wasInvited(actor))) throw new Forbidden();
+  if (!(await guidePerson(actor)).seen) await setGuidePerson(actor, { first_seen_at: new Date().toISOString() });
+}

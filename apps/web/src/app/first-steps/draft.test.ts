@@ -38,8 +38,9 @@ describe("the browser's own settings", () => {
 });
 
 describe("the screen a step opens", () => {
-  it("is the Workspace screen while there is none, also for an old address", () => {
-    for (const asked of [null, "who", "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("workspace");
+  it("is the plan while there is no Workspace, unless a chapter that needs none is asked for", () => {
+    for (const asked of [null, "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("plan");
+    expect(screenFor("who", null)).toBe("workspace");
     expect(screenFor("who", "value")).toBe("workspace");
   });
 

@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { PenLine } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { SUGGESTED_PERIODS, type SuggestedPeriod } from "@ziffr/core/first-steps-screens";
+import { firstName, SUGGESTED_PERIODS, type SuggestedPeriod } from "@ziffr/core/first-steps-screens";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
 import { INDUSTRIES } from "@ziffr/pack/audience";
@@ -44,6 +44,7 @@ export function FirstScreen({ context, go, leave }: ScreenProps) {
   // The sets are extra: where they cannot be read, the numbers and "Define your own" still stand.
   const { data: sets, reload } = useShown(() => readSets(ws));
   const clean = context.clean;
+  const hello = firstName(context.personName);
   if (!clean) return null;
   if (clean.metricName) return <Added name={clean.metricName} {...press} />;
   const offers = clean.offers;
@@ -65,7 +66,7 @@ export function FirstScreen({ context, go, leave }: ScreenProps) {
 
   return (
     <>
-      <ScreenHeading title={`${context.workspace?.answers.name} is ready. Add your first number?`}>A number you follow over time is a metric. Pick a suggestion, a ready-made set, or define your own.</ScreenHeading>
+      <ScreenHeading title={`${context.workspace?.answers.name} is ready${hello ? `, ${hello}` : ""}. Add your first number?`}>A number you follow over time is a metric. Pick a suggestion, a ready-made set, or define your own.</ScreenHeading>
       {context.unsaved && <Unsaved />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Pick id="fs-area" label="Your area" value={clean.area} options={BUSINESS_FUNCTIONS} labels={BUSINESS_FUNCTION_LABELS} onPick={(area) => void pick({ area })} />
