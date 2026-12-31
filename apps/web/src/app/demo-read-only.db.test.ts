@@ -779,6 +779,7 @@ const CASES: Record<string, Case> = {
   "workflow-actions:duplicateWorkflow": { blocked: (i) => [i.workflow] },
   "workflow-actions:setMetricWorkflow": { blocked: (i) => [i.ownMetric, null] },
   "workflow-actions:runWorkflowsNow": { open: () => [day()] },
+  "workflow-actions:setWorkflowStartWebhooks": { blocked: (i) => [i.workflow, []] },
   "workflow-actions:runTodayNow": { blocked: () => [] },
   "workflow-actions:approveValue": { nothing: "no Approval in the demo waits for Sara", open: (i) => [i.approval] },
   "workflow-actions:sendValueBack": { nothing: "no Approval in the demo waits for Sara", open: (i) => [i.approval, "Please check"] },
