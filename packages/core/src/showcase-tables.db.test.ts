@@ -18,6 +18,10 @@ const SHOWCASE_MAY_HOLD: string[] = [
   // The trial and the things of a priced Starter Kit (spec 0006): words, days and ids; they only lock, send nothing and let nobody in.
   "kit_objects",
   "kit_terms",
+  // Asking for today's numbers (spec 0149): the Workspace's own requests and the values answered; they are asked the way prompts are, and let nobody in.
+  "provisional_values", "update_requests", "update_request_metrics",
+  // Which Webhook events were already told once: keys and days; the sending itself is the Webhooks' own.
+  "webhook_events_once",
   // The automation flows kept from a Starter Kit (spec 0142): files to read and download; Ziffr never runs them, and they send nothing and let nobody in.
   "pack_flows",
   "access_requests", "actions", "alert_day_counts",

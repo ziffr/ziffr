@@ -111,6 +111,9 @@ export type Observation = {
   state: "recorded" | "awaiting_approval" | "locked";
   /** True only on a running total that is not final yet: the number can still grow. */
   so_far?: true;
+  /** Only on a Provisional value: today's number for a period that is not over, as of `asOf`. Not final. */
+  provisional?: true;
+  asOf?: string;
   /** The notes that stand on this value, only when there are any. */
   value_notes?: ValueNote[];
   /** Given before its period began, which is not over: not an actual. */

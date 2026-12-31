@@ -240,6 +240,8 @@ A program or an assistant can only prepare this: it gets the preview and a link,
 
 An answer for a period that is not over yet is kept as **today's number**. It does not count as the period's value: the person is still asked for the final one, and Alerts, Approval, comparisons and Snapshots leave it out. A Metric that adds up its values records the answer as usual.
 
+Wherever a today's number is shown, it says **Provisional** and the day it held: on a Widget, on the Metric's page and in its quick look, and through a live View Link. Under the dashboard's title a line says how many of its Metrics include one; **Show final numbers only** leaves them out until you choose **Show provisional numbers**. Downloads list it on a line of its own, marked in the state column, and programs and assistants receive it marked. Snapshots and frozen View Links hold final numbers only.
+
 The panel shows how many answers are in and who has not answered, and you can cancel your own request. You are told once, when all numbers are in or the request has ended.
 
 ## Print a dashboard

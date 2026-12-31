@@ -1,7 +1,6 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
-import { formatValue } from "@ziffr/core/format";
-import { provisionalMark } from "@ziffr/core/provisional-words";
+import { ProvisionalValue } from "@/views/provisional-note";
 import { ProposedUpdate } from "@/components/update-request";
 import { promoteHref } from "@/lib/promote";
 import { AllowedRangeGroup, rangeFacts } from "./allowed-range-block";
@@ -364,7 +363,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
-          {provisional && <p className="text-sm" data-provisional><span className="fig font-semibold">{formatValue(metric, provisional.value, numberStyle)}</span> <span className="text-muted-foreground">{provisionalMark(provisional.asOf)}</span></p>}
+          <ProvisionalValue metric={metric} value={provisional} numberStyle={numberStyle} />
           {ratingParts ? ratingParts.latest : <LatestFigures addNote={addNoteLink(notes, shown, yearStart)} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}

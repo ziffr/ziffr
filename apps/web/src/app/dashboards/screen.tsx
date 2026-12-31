@@ -1,5 +1,5 @@
 "use client";
-import { asOfDay } from "@ziffr/core/provisional-words";
+import { ProvisionalLine } from "@/views/provisional-note";
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -319,12 +319,7 @@ function DashboardCanvas({ provisionalLine, data, today, dashboards, current, wi
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <RoleLine role={current.role} owner={people[current.owner_id]?.name} />
                 </p>
-                {provisionalLine && (
-                  <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm" data-provisional>
-                    <span>{provisionalLine.final ? "Showing final numbers only." : `Includes provisional numbers: ${provisionalLine.count} of ${provisionalLine.of}, as of ${asOfDay(provisionalLine.asOf)}`}</span>
-                    <Link href={`/dashboards/${current.id}${provisionalLine.final ? "" : "?numbers=final"}`} className="underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center print:hidden">{provisionalLine.final ? "Show provisional numbers" : "Show final numbers only"}</Link>
-                  </p>
-                )}
+                <ProvisionalLine line={provisionalLine} dashboardId={current.id} />
                 {editing && mayChange ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-1 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
               </div>
               <ObjectToolbar

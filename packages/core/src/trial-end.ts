@@ -5,6 +5,8 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { provisionalMark } from "./provisional-words";
+import { shownProvisional } from "./provisional";
 import { rememberBlocks } from "./organisation-block-memory";
 import { mailName } from "./mail-links";
 import { forgetSlackAccountLinks } from "./slack-account-links";
@@ -488,7 +490,11 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state", "note"].map(cell).join(sep)];
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), "complete", UNREAD);
   const hide = opts.hideNamesFor ? nameHider((await peopleToHide(workspaceId)).filter((p) => p.id !== opts.hideNamesFor)) : (text: string) => text;
+  // Provisional values (spec 0149) are listed too, marked in the state column; `metrics` are only the ones asked for.
+  const early = await shownProvisional(workspaceId, metrics.map((m) => m.id as number), true);
   for (const m of metrics) {
+    const p = early[m.id as number];
+    if (p) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(p.period), number(p.value), cell(m.unit), cell(""), cell(p.asOf), cell(""), cell(""), cell(provisionalMark(p.asOf)), cell("")].join(sep));
     // The words that stand now, by the value they are about, oldest note first.
     const notes = new Map<number, string[]>();
     const withNotes = !opts.notesFor || opts.notesFor.has(m.id as number);

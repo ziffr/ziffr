@@ -4,6 +4,8 @@
 // what it held, and the deletion asks for that fingerprint again, so it is allowed only while nothing changed.
 // Visibility: only the Metric Owner gets it, and of it only what they may see (an input of a formula or a part of a
 // Total that is not theirs to see stays unnamed; calculated numbers are what the app shows them).
+import { provisionalMark } from "./provisional-words";
+import { shownProvisional } from "./provisional";
 import { choiceOf } from "./metric-choices";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, isAskNote } from "./ask-note";
 import { noteEntries, noteThreads, wordsShown } from "./value-note-store";
@@ -191,6 +193,9 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
     const v = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
     current.push(["", c.period, c.periodEnd, v === undefined ? "" : num(v), word(m.unit), "", "condensed", "", "", c.condensedOn, "", valueStateWords(null), c.locked ? "yes" : "", num(c.held)]);
   }
+  // A Provisional value goes with the record too, marked in the state column so the figure stays a number (spec 0149).
+  const early = (await shownProvisional(ws, [m.id], true))[m.id];
+  if (early) current.push(["", early.period, "", num(early.value), word(m.unit), "", "provisional", "", "", early.asOf, "", provisionalMark(early.asOf), "", ""]);
   const labels = new Map(breakdown.map((b) => [b.id, b.label]));
   const rowOrder = (a: Row, b: Row) => (a.observation_id as number) - (b.observation_id as number) || Number(a.position ?? 0) - Number(b.position ?? 0) || (a.id as number) - (b.id as number);
   // One row a forecast, then one a part of its Breakdown. "import" stands for an approval a Workspace export carried.
