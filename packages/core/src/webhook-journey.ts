@@ -105,7 +105,9 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
     // `value.recorded` tells a value that counts: without one there is nothing to tell its person.
     if (send.type === "value.recorded" && !read && (personal || !m.formula)) return null;
   }
-  if (send.person_id) Object.assign(facts, await concerned(ws, send.person_id, personal?.personId));
+  // A Workspace Webhook gets an email address only for the person asked (or reminded); a Personal one only its owner's own.
+  const emailOf = personal ? personal.personId : send.type === "value.asked" || send.type === "value.reminded" ? undefined : null;
+  if (send.person_id) Object.assign(facts, await concerned(ws, send.person_id, emailOf));
   return { full: buildJourneyMessage(send.type, facts, env), redacted: null };
 }
 
@@ -160,7 +162,7 @@ async function workflowName(ws: string, id: number): Promise<string | undefined>
 }
 
 // The Feed or the person an event is about. A Personal Webhook gets no address but its person's own (spec 0037).
-async function concerned(ws: string, id: string, ownPerson?: string): Promise<{ feed: { name: string } } | { person: PersonFacts } | Record<string, never>> {
+async function concerned(ws: string, id: string, ownPerson?: string | null): Promise<{ feed: { name: string } } | { person: PersonFacts } | Record<string, never>> {
   const { data: feed } = await db().from("feeds").select("name").eq("person_id", id).maybeSingle();
   if (feed) return { feed: { name: String(feed.name) } };
   const [{ data: profiles }, { data: contacts }] = await Promise.all([

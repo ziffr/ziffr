@@ -52,7 +52,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
   const isShare = kind === "share_of_target" || kind === "changed_more";
   const condition = (): AlertCondition => (kind === "missing_after_due" ? { kind } : kind === "at_or_above" || kind === "below" ? { kind, value: num.trim() } : { kind, share: num.trim() });
   // A Webhook cannot hear an Alert on a missing value, which has no value to send.
-  const sent = kind === "missing_after_due" ? [] : hooks;
+  const sent = hooks;
   const save = () => start(async () => {
     try {
       unwrap(initial ? await updateAlert(initial.id, { condition: condition(), delivery, ...(offered ? {} : { includeUnapproved: include }), webhookIds: sent }) : await createAlert({ metricId, condition: condition(), delivery, includeUnapproved: include, webhookIds: sent }));
@@ -91,7 +91,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
             <span>Include values not approved yet<span className="block text-xs text-muted-foreground">Off: you hear only about values that are published or approved.</span></span>
           </label>
         )}
-        {kind !== "missing_after_due" && webhooks.length > 0 && (
+        {webhooks.length > 0 && (
           <FieldSet className="gap-1">
             <FieldLegend variant="label" className="mb-1">Also send to</FieldLegend>
             {webhooks.map((w) => (
@@ -100,7 +100,7 @@ function AlertForm({ metricId, initial, choices, offerTeams = choices?.offerTeam
                 <span>{w.name}{!w.hearsAlerts && <span className="block text-xs text-muted-foreground">This Webhook does not listen for Alerts yet.</span>}</span>
               </label>
             ))}
-            <FieldDescription className="text-xs">One of your own Personal Webhooks. It still tells you the usual way, and the Webhook gets the same moment as a message with the Metric, period, value and target.</FieldDescription>
+            <FieldDescription className="text-xs">One of your own Personal Webhooks. It still tells you the usual way, and the Webhook gets the same moment as a message with the Metric, period, value and target. The value is empty when the Alert is about a missing one.</FieldDescription>
           </FieldSet>
         )}
         <FieldDescription className="text-xs">The Metric Owner and Workspace Owners who see the Metric can see that you have an Alert on it, not its condition.</FieldDescription>

@@ -42,7 +42,7 @@ export async function offeredAlertHearing(send: { workspace_id: string; webhook_
   if (!seat || !["owner", "admin", "member"].includes(String(seat.role))) return null;
   const [alert] = await openRows("alerts", ws, [data as Record<string, unknown>]);
   const c = alertConditionOf({ kind: alert.kind as never, level: (alert.level as string | null) ?? null });
-  if (!c || c.kind === "missing_after_due") return null;
+  if (!c) return null;
   const metricId = Number(data.metric_id);
   // Served to the person as a member first: an Offer that ended, a maker who lost the right or a Workspace that stopped
   // accepting sends nothing and says nothing. Only a Metric served to the members but not beyond them is the switch.
@@ -51,6 +51,12 @@ export async function offeredAlertHearing(send: { workspace_id: string; webhook_
   const offered = (await readOfferedMetrics(actor, [metricId], "beyond"))[metricId];
   if (!offered) return { held: OFFER_OUTSIDE };
   const view = offeredViewAt(offered, period);
+  // A missing-value Alert (spec 0148) says there is none: once a value arrived, nothing is sent.
+  if (c.kind === "missing_after_due") {
+    if (offered.series.some((p) => p.period === period)) return null;
+    const tile = forOutsiders({ state: "available" as const, metric: { ...offered } });
+    return { full: buildAlertFiredMessage({ metric: { id: offered.id, name: tile.metric.name }, period, value: "", target: null, condition: { kind: c.kind, level: null }, link: linkTo("/settings/alerts") }, env), redacted: null };
+  }
   if (!view || view.value === null) return null;
   const words = wordsOf(offered) as Metric;
   const ctx = await alertContext(ws);

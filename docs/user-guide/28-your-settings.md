@@ -185,7 +185,7 @@ An Alert tells you once when a Metric meets a condition, for example when Revenu
 
 The Alert shows as "waiting". It tells only you, only while you can see the Metric, and again only after the condition was false in between.
 
-[Your Alerts](app:/settings/alerts) lists them with their state. **Pause the Alert**, **Resume the Alert**, **Edit the Alert** (then **Save the Alert**) and **Delete the Alert** work from there; delete happens at once. A tick **Include values not approved yet** makes it watch those too. **Also send to** adds up to 3 of your Webhooks that hear your Alerts; you are still told the usual way. A "no value after the Due Date" Alert cannot use one. Nobody else sets or changes your Alerts. The Metric Owner and the Workspace Owners who see the Metric can see that you have an Alert on it, not its condition. A held Alert on "no target" or "no Workflow" resumes after you edit it, others by themselves.
+[Your Alerts](app:/settings/alerts) lists them with their state. **Pause the Alert**, **Resume the Alert**, **Edit the Alert** (then **Save the Alert**) and **Delete the Alert** work from there; delete happens at once. A tick **Include values not approved yet** makes it watch those too. **Also send to** adds up to 3 of your Webhooks that hear your Alerts; you are still told the usual way. For a "no value after the Due Date" Alert the message has an empty value. Nobody else sets or changes your Alerts. The Metric Owner and the Workspace Owners who see the Metric can see that you have an Alert on it, not its condition. A held Alert on "no target" or "no Workflow" resumes after you edit it, others by themselves.
 
 | Limit | Value |
 | --- | --- |

@@ -151,7 +151,7 @@ export function webhookUse(flow: KitFlowFile): "sends" | "reports" | null {
 }
 
 /** The events a Webhook for this flow needs. */
-export const webhookEvents = (flow: KitFlowFile): string[] => (JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
+export const webhookEvents = (flow: KitFlowFile): string[] => (shape(flow) === shape(runFeedAgain as unknown as KitFlowFile) ? ["value.missing"] : JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
 
 /** The names under which a flow waits for a Metric; a flow that names none has the one slot "metric". */
 export function metricSlots(flow: KitFlowFile): string[] {
