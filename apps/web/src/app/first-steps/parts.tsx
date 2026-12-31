@@ -42,23 +42,6 @@ export function Choice({ title, hint, action, selected, waiting, onPick }: { tit
   );
 }
 
-/** A few short answers side by side, of which one may be chosen; the chosen one is filled and ticked. */
-export function Options<T extends string>({ legend, options, labels, value, onPick, className }: { legend: string; options: readonly T[]; labels: Record<T, string>; value: T | null; onPick: (v: T) => void; className?: string }) {
-  return (
-    <fieldset className="mt-4 min-w-0">
-      <legend className="mb-1.5 text-sm font-medium">{legend}</legend>
-      <div className={cn("grid gap-2", className)}>
-        {options.map((v) => (
-          <Button key={v} type="button" variant={value === v ? "default" : "outline"} aria-pressed={value === v} className="h-11 min-w-0 px-2 md:h-9" onClick={() => onPick(v)}>
-            {value === v && <Check aria-hidden />}
-            {labels[v]}
-          </Button>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
 /** Said on the first screen after the Workspace is made, when not every answer was kept. */
 export function Unsaved() {
   return <p role="status" className="mb-4 rounded-[var(--radius-control)] border border-border bg-muted p-3 text-sm">Your Workspace is made, but not every answer was saved. Use Change on Your Workspace to save them again.</p>;
