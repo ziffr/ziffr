@@ -21,6 +21,7 @@ import { scheduleSentence } from "@ziffr/core/feed-schedule-rules";
 import { callTime } from "@/components/recent-calls";
 import { FeedDetails, inDays } from "./feed-panel";
 import { NewFeedForm } from "./new-feed-form";
+import type { SendSetup } from "./send-values";
 
 const STEPS = ["Name it", "Make a key", "Send values"];
 
@@ -78,11 +79,13 @@ function Problems({ feed }: { feed: FeedInfo }) {
 }
 
 /** The workspace's Feeds, the one form that makes a Feed (name, Metrics, schedule, key), and the panel of the Feed opened. */
-export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemplates }: { feeds: FeedInfo[]; logs: Record<number, AccessLogEntry[]>; metrics: { id: number; name: string }[]; workspaceZone: string; templates: { id: string; label: string; reads: string }[]; makeTemplates: { id: string; label: string; reads: string }[] }) {
+export function Feeds({ feeds, logs, metrics, workspaceZone, send }: { feeds: FeedInfo[]; logs: Record<number, AccessLogEntry[]>; metrics: { id: number; name: string }[]; workspaceZone: string; send: SendSetup }) {
   const [pending, start] = useTransition();
   const [adding, setAdding] = useState(feeds.length === 0);
   // New keys by Feed, held here so that closing a Feed's panel does not lose the one showing.
   const [secrets, setSecrets] = useState<Record<string, string>>({});
+  // The Feed just made in the form, while its result shows: whether it has a key to send with.
+  const [made, setMade] = useState<{ key: boolean } | null>(null);
   const [find, setFind] = useState("");
   const [sort, setSort] = useState<FeedSort>({ by: "name", up: true });
   const params = useSearchParams();
@@ -93,7 +96,7 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
   if (opened && opened !== kept) setKept(opened);
 
   const needsKey = feeds.find((f) => !f.keys.some((k) => !k.revoked));
-  const current: 1 | 2 | 3 = adding ? 1 : Object.keys(secrets).length ? 3 : needsKey ? 2 : feeds.length === 0 ? 1 : 3;
+  const current: 1 | 2 | 3 = adding ? (made ? (made.key ? 3 : 2) : 1) : Object.keys(secrets).length ? 3 : needsKey ? 2 : feeds.length === 0 ? 1 : 3;
   const run = (f: () => Promise<unknown>, ok?: string) => start(async () => { try { unwrap(await f()); if (ok) toast.success(ok); } catch (err) { toast.error("Not done", { description: shown(err) }); } });
 
   const address = (id: string | null) => {
@@ -108,6 +111,7 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
   // A panel opened from here closes by going back; one reached by a link has nothing of this page behind it.
   const close = () => { if (window.history.state?.feedPanel) window.history.back(); else window.history.replaceState(null, "", address(null)); };
 
+  const choices = feeds.map((f) => ({ id: f.id, name: f.name, metricCount: f.metrics.length, hasKey: f.keys.some((k) => !k.revoked) }));
   const rows = shownFeeds(feeds, find, sort);
   const sortHead = (by: FeedSort["by"], label: string) => {
     const on = sort.by === by;
@@ -122,7 +126,7 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
   return (
     <>
       <Steps current={current} />
-      {adding && <NewFeedForm metrics={metrics} workspaceZone={workspaceZone} templates={templates} makeTemplates={makeTemplates} canCancel={feeds.length > 0} onClose={() => setAdding(false)} />}
+      {adding && <NewFeedForm metrics={metrics} workspaceZone={workspaceZone} send={send} feeds={choices} onMade={(key) => setMade({ key })} canCancel={feeds.length > 0} onClose={() => { setAdding(false); setMade(null); }} />}
       <SettingsSection
         title="Feeds"
         description="A Feed brings in values from another system, with a Feed Key that can only record, never read. Choose a Feed under a Metric’s Settings."
@@ -205,7 +209,7 @@ export function Feeds({ feeds, logs, metrics, workspaceZone, templates, makeTemp
                 <SheetTitle className="[overflow-wrap:anywhere]">{kept.name}</SheetTitle>
                 <SheetDescription>This Feed, its Metrics and its keys.</SheetDescription>
               </SheetHeader>
-              <FeedDetails key={kept.id} feed={opened ?? kept} logs={logs} pending={pending} run={run} secret={secrets[kept.id]} onKeyMade={(secret) => setSecrets((s) => ({ ...s, [kept.id]: secret }))} onDeleted={close} />
+              <FeedDetails key={kept.id} feed={opened ?? kept} send={send} feeds={choices} logs={logs} pending={pending} run={run} secret={secrets[kept.id]} onKeyMade={(secret) => setSecrets((s) => ({ ...s, [kept.id]: secret }))} onDeleted={close} />
             </>
           )}
         </SheetContent>

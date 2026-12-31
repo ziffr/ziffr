@@ -58,6 +58,11 @@ describe("TemplatesPanel", () => {
     expect(downloadFeedTemplate).toHaveBeenLastCalledWith(expect.objectContaining({ feedId: "f2", makeKey: false }));
   });
 
+  it("does not tick a new key for a Feed that already has one, so a repeat download adds no second key", () => {
+    act(() => root.render(<TemplatesPanel {...props} feeds={[{ id: "f1", name: "HR", metricCount: 1, hasKey: true }]} defaultFeedId="f1" metrics={[{ id: 1, name: "Headcount", period: "month" }]} />));
+    expect(document.body.textContent).toContain("An existing key cannot be read back");
+  });
+
   it("shows only the chosen template, picked in the side panel", () => {
     const two = [...props.templates, { ...props.templates[0]!, id: "y", label: "Excel" }];
     act(() => root.render(<TemplatesPanel {...props} templates={two} initialTemplate={undefined} metrics={[{ id: 1, name: "Headcount", period: "month" }]} />));

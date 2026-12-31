@@ -69,7 +69,7 @@ const FIELD = "h-11 text-base md:h-9 md:text-sm";
 /** The slide-in. `currentMetricId` is the Metric picked on the page: it is ticked until the person ticks others.
  * `initialTemplate` is chosen from the start, as after a Metric was made with one. `knownFeed` is a Feed just created,
  * with all the Metrics it has: with only ticked ones there, a new key reaches nothing more. */
-export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate, knownFeed }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string; knownFeed?: { id: string; metricIds: number[] } }) {
+export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, makeTemplates, currentMetricId, defaultFeedId, initialTemplate, knownFeed }: { open: boolean; onOpenChange: (open: boolean) => void; metrics: PanelMetric[]; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; templates: TemplateInfo[]; makeTemplates: MakeTemplateInfo[]; currentMetricId: number | null; defaultFeedId: string | null; initialTemplate?: string; knownFeed?: { id: string; metricIds: number[] } }) {
   const [ticked, setTicked] = useState<number[] | null>(null);
   const [find, setFind] = useState("");
   // Never an existing Feed unasked: a key made for it would work for all its Metrics.
@@ -77,7 +77,8 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   const [typedName, setNewName] = useState<string | null>(null);
   // The Feed the last download used, kept in the list until the page brings it.
   const [madeFeed, setMadeFeed] = useState<{ id: string; name: string } | null>(null);
-  const [makeKey, setMakeKey] = useState(true);
+  // Null until the person ticks or unticks: then a key is made only for a Feed that has none, so a repeat download adds no second one.
+  const [keyChoice, setMakeKey] = useState<boolean | null>(null);
   const [done, setDone] = useState<(Made & { template: string; tool: Tool; metricIds: number[]; login: string | null; rows: boolean }) | null>(null);
   const [pending, start] = useTransition();
   const [tool, setTool] = useState<Tool>("n8n");
@@ -92,7 +93,8 @@ export function TemplatesPanel({ open, onOpenChange, metrics, feeds, templates, 
   // A fast start: until the person ticks, the page's Metric (else the first one) is ticked.
   const first = metrics.find((m) => m.id === currentMetricId)?.id ?? metrics[0]?.id;
   const ids = ticked ?? (first === undefined ? [] : [first]);
-  const choices: { id: string; name: string; metricCount?: number }[] = madeFeed && !feeds.some((f) => f.id === madeFeed.id) ? [...feeds, madeFeed] : feeds;
+  const choices: { id: string; name: string; metricCount?: number; hasKey?: boolean }[] = madeFeed && !feeds.some((f) => f.id === madeFeed.id) ? [...feeds, madeFeed] : feeds;
+  const makeKey = keyChoice ?? !choices.find((f) => f.id === feed)?.hasKey;
   const newName = typedName ?? suggestedFeedName(metrics.find((m) => ids.includes(m.id))?.name, choices.map((f) => f.name));
   const blocker = downloadBlocker({ ticked: ids.length, feed, newName });
   const count = choices.find((f) => f.id === feed)?.metricCount;

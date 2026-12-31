@@ -4,7 +4,7 @@ import { currentActor } from "@/lib/viewer";
 import { ConnectorsTabs } from "./tabs";
 
 export default async function ConnectorsLayout({ children }: { children: React.ReactNode }) {
-  // A Guest has their own linking panels and their own Deliveries; the Workspace's Sources, Send values and Who gets what are not theirs.
+  // A Guest has their own linking panels and their own Deliveries; the Workspace's Sources, Feeds and Who gets what are not theirs.
   const guest = (await currentActor()).role === "guest";
   return (
     <>

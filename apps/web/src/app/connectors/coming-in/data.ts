@@ -23,6 +23,5 @@ export async function comingIn() {
     replies: metrics.filter((m) => m.sources.some((s) => REPLY.includes(s))),
     // Token codes open submission forms: the core passes only the viewer's own, also in the demo.
     forms: tokens.filter((t) => metrics.find((m) => m.id === t.metric_id)?.sources.includes("web_form")),
-    log: (log ?? []) as IntakeEntry[],
   };
 }

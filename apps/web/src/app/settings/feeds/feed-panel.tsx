@@ -3,12 +3,11 @@
 // Metrics, "Feed wins over other channels", how often it runs, its keys, renaming and deleting. Owners and Admins only: the
 // page hands it nothing to anyone else and the core checks every action again. A new key's secret is held by the list above,
 // so closing this panel does not lose it; it is shown once and never sent to the browser again.
-import { useState } from "react";
-import Link from "next/link";
+import { useRef, useState } from "react";
 import { ChevronDown, Trash2 } from "lucide-react";
 import { unwrap } from "@/lib/action-error";
 import { CopyButton } from "@/components/copy-button";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -21,6 +20,7 @@ import { callTime, RecentCalls } from "@/components/recent-calls";
 import { formatDate } from "@ziffr/core/format";
 import { FeedScheduleField } from "./feed-schedule-field";
 import { FeedCheckPanel } from "./feed-check-panel";
+import { SendValues, type SendSetup } from "./send-values";
 import { FeedRunPanel } from "./feed-run-panel";
 
 /** The day `n` days from now, as a date field writes it. */
@@ -30,9 +30,9 @@ export const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOSt
 export type Run = (f: () => Promise<unknown>, ok?: string) => void;
 
 /** One foldable part of the panel; what is typed in it stays while it is folded. */
-function Part({ title, detail, open, children }: { title: string; detail?: string; open?: boolean; children: React.ReactNode }) {
+function Part({ title, detail, open, shown, onShownChange, children }: { title: string; detail?: string; open?: boolean; shown?: boolean; onShownChange?: (open: boolean) => void; children: React.ReactNode }) {
   return (
-    <Collapsible defaultOpen={open} className="border-t border-border pt-1">
+    <Collapsible defaultOpen={open} {...(shown === undefined ? {} : { open: shown, onOpenChange: onShownChange })} className="border-t border-border pt-1">
       <CollapsibleTrigger className="group flex min-h-11 w-full items-center gap-2 text-left font-medium focus-visible:outline-2 focus-visible:outline-ring">
         <ChevronDown aria-hidden className="size-4 shrink-0 -rotate-90 transition-transform group-data-panel-open:rotate-0" />
         <span className="flex-1">{title}</span>
@@ -44,7 +44,7 @@ function Part({ title, detail, open, children }: { title: string; detail?: strin
 }
 
 /** Everything about one Feed. `secret` is a key just made here; `onDeleted` closes the panel. */
-export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, onDeleted }: { feed: FeedInfo; logs: Record<number, AccessLogEntry[]>; pending: boolean; run: Run; secret: string | undefined; onKeyMade: (secret: string) => void; onDeleted: () => void }) {
+export function FeedDetails({ feed: f, send, feeds, logs, pending, run, secret, onKeyMade, onDeleted }: { feed: FeedInfo; send: SendSetup; feeds: { id: string; name: string; metricCount?: number; hasKey?: boolean }[]; logs: Record<number, AccessLogEntry[]>; pending: boolean; run: Run; secret: string | undefined; onKeyMade: (secret: string) => void; onDeleted: () => void }) {
   const [keyName, setKeyName] = useState("");
   const [addingKey, setAddingKey] = useState(false);
   const [expires, setExpires] = useState(inDays(90));
@@ -52,6 +52,17 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
   const { confirm, dialog } = useConfirm();
   const active = f.keys.filter((k) => !k.revoked).length;
   const iconBtn = "ml-auto text-muted-foreground max-md:size-11";
+  // "Send values" is folded until asked for; the buttons that lead to it open it and bring it into view.
+  const [sending, setSending] = useState(false);
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const sendPart = useRef<HTMLDivElement>(null);
+  const toSend = (withTemplates: boolean) => {
+    setSending(true);
+    if (withTemplates) setTemplatesOpen(true);
+    requestAnimationFrame(() => sendPart.current?.scrollIntoView?.({ block: "start", behavior: "smooth" }));
+  };
+  // The newest key that still works, by name only: its value is never known here.
+  const sendKeyName = [...f.keys].filter((k) => !k.revoked).sort((a, b) => b.id - a.id)[0]?.name;
   return (
     <div className="space-y-3 px-4 pb-6 text-sm">
       <p className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
@@ -111,10 +122,16 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
               </div>
             </Field>
             <p className="text-xs text-muted-foreground">Where the Feed runs, set it as <code className="font-mono">ZIFFR_FEED_KEY</code>.</p>
-            <Link href={`/connectors/coming-in/send?feed=${encodeURIComponent(f.id)}`} className={buttonVariants({ size: "sm" }) + " max-md:h-11"}>Next: send values</Link>
+            <Button type="button" size="sm" className="max-md:h-11" onClick={() => toSend(false)}>Next: send values</Button>
           </div>
         )}
       </Part>}
+
+      {!f.keyless && <div ref={sendPart}>
+        <Part title="Send values" shown={sending} onShownChange={setSending}>
+          <SendValues setup={send} feeds={feeds} feedId={f.id} metricIds={f.metrics.map((m) => m.id)} keyName={sendKeyName} templatesOpen={templatesOpen} onTemplatesOpenChange={setTemplatesOpen} />
+        </Part>
+      </div>}
 
       {f.change_address && <Part title="When something changes" open>
         <p className="text-muted-foreground">The source system calls this address to run the Feed’s automation at once. It does so only when Something changed is switched on in n8n. If you changed its path there, use the Production URL n8n shows.</p>
@@ -125,7 +142,7 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
       </Part>}
 
       {!f.keyless && <Part title="Schedule and file">
-        <FeedScheduleField feedId={f.id} setting={f.schedule} />
+        <FeedScheduleField feedId={f.id} setting={f.schedule} onDownloadAgain={() => toSend(true)} />
       </Part>}
 
       <Part title="Rename or delete">

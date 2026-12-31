@@ -228,8 +228,6 @@ Only you see your Inbox.
 | **Replies from people** | The Metrics that take replies |
 | **Your form links** | Your own form links |
 | **Feeds** | [Feeds](#feeds); Owners and Admins, not in the demo |
-| **Send values with a Feed** | Code examples to copy |
-| **What arrived** | The latest values you sent |
 
 ### Replies from people
 
@@ -238,20 +236,6 @@ This lists the Metrics you see that take answers by email or chat; each opens it
 ### Your form links
 
 Everyone who sends in a Metric has a form link for it. The link is the permission, so keep it to yourself. Opening one shows the form. See [The personal form link](../guides/form-links.md).
-
-### What arrived
-
-The latest 20 values you sent, newest first: when, how, the Metric, what was sent and what happened. A [pasted](11-adding-values.md#paste-values-from-a-spreadsheet) value is marked "pasted" or "pasted as history". You see only your own, except in the demo. A Metric's History says who sent each value.
-
-### Send values with a Feed
-
-[This page](app:/connectors/coming-in/send) gives code for your system. Pick a **Metric** and a **Key**; the code follows in **curl**, **JavaScript**, **Python** and **n8n / Zapier**, with **Copy the code**. It is step three of making a Feed; **Send values** there opens it with that Feed's key chosen. After `Bearer` is a placeholder with the key's name: replace it with your key. The page holds no key and sends nothing. **More** explains the answers 200, 400, 401, 409, 422 and 429 and the retry rule. The list also offers your own Access Keys with **Submit values**. If no Metric takes values from a Feed, the page offers **Make a Metric take a Feed**.
-
-On your own installation with Automation switched on and no domain, the **n8n / Zapier** tab shows two addresses: one for the Automation that came with Ziffr, one for tools that run elsewhere.
-
-Owners and Admins find **Templates** above every code tab: ready workflows (not in the demo). Tick Metrics, choose the Feed, pick a **Ready-made template** with **Choose…** (grouped and searchable; those that do not fit the ticked Metrics are greyed, with the reason), answer its questions and press **Download**. In n8n the workflow is called by the template, the first Metric (with **+N more** for the others) and the Workspace, and has the tags **Ziffr**, the Workspace and **Feed**, **Tasks** or **Export**; every workflow you download from Ziffr is named and tagged this way (one without a Metric leaves it out). People who can open that n8n see the Metric and Workspace names. **Make a new Feed Key** is ticked: the key is written into the file, so whoever has the file can send values for the Feed's Metrics until you revoke the key. An existing key cannot be read back, so that file holds none. Where a template has several figures you say which fills each Metric, a sheet's link and tab can be typed, and the other system's login is still added in n8n. A ready workflow can also run when something changes in that system, through a webhook that is switched off until you set it up ([how](06-connecting.md#feeds-numbers-from-other-systems)). It can switch between n8n, Make and Zapier; see [Feeds](06-connecting.md#feeds-numbers-from-other-systems). Steps for other systems: [Connect any system to Ziffr](../guides/connect-any-system.md). All answer codes: [Feeds guide](../guides/feeds.md). If connecting the Feed puts Metrics on a Starter Kit's Workflow, the steps after the download name it; its Approvers can see those values.
-
-The Google Sheets and Excel templates need no table: under **Read single cells instead of a table** give each Metric a cell, such as `Summary!F17`, or ranges of dates and values for its history. See [Connecting](06-connecting.md).
 
 ## Library
 
@@ -355,7 +339,7 @@ The same page lists, to Owners and Admins, the **Keys for spreadsheet files**: t
 
 ## Feeds
 
-A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** on **Send values with a Feed**. See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.
+A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** in the Feed's [Send values](#send-values). See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.
 
 ### Making a Feed
 
@@ -367,13 +351,13 @@ The page shows three steps: **Name it**, **Make a key**, **Send values**. Under 
 4. For an automation tool, set **How often it runs**: **Runs**, **At**, **Time zone**.
 5. Keep **Create a key now and show it once** ticked, and set **Key name** and **Until**.
 6. Press **Create Feed**. Copy the key with **Copy the Feed Key**: it is shown only once. Where the Feed runs, set it as `ZIFFR_FEED_KEY`, or in an automation tool paste it as `Bearer`, a space and the key.
-7. Press **Next: send values**, or **Done**.
+7. Copy the code under **Step 3: send values** (see [Send values](#send-values)), then press **Done**.
 
 You can also choose a Feed as a Submitter on a Metric's **Settings** tab.
 
 ### Each Feed
 
-The page lists the Feeds in a table (cards on a narrow screen): name, **Last call**, recorded and refused in the last 24 hours, number of Metrics, schedule and active keys, with a label where something is wrong (refused values, **No active key**, **No Metric**, **No call yet**). Sort by **Name** or **Last call**, or use **Find a Feed**. Click a row to open the Feed in a panel on the right, with its own address (`?feed=`); Back closes it. The panel's groups are **Metrics**, **Keys**, **Schedule and file** and **Rename or delete**.
+The page lists the Feeds in a table (cards on a narrow screen): name, **Last call**, recorded and refused in the last 24 hours, number of Metrics, schedule and active keys, with a label where something is wrong (refused values, **No active key**, **No Metric**, **No call yet**). Sort by **Name** or **Last call**, or use **Find a Feed**. Click a row to open the Feed in a panel on the right, with its own address (`?feed=`); Back closes it. The panel's groups are **Metrics**, **Keys**, **Send values**, **Schedule and file** and **Rename or delete**.
 
 | What you see | What it means |
 | --- | --- |
@@ -382,7 +366,7 @@ The page lists the Feeds in a table (cards on a narrow screen): name, **Last cal
 | **last 24 hours** | Values recorded and, in red, refused |
 | **Submits to** | Its Metrics |
 | **Feed wins over other channels** | Ticked at first: on a Metric set to **Last**, a changed set from the Feed replaces values people entered by hand; values from other programs stay. Off: a hand-entered value stays and the Feed's set is refused. |
-| **How often it runs** | Change it, **Save schedule**, then **Download the file again** and import it. Templates not using it keep their own timing. |
+| **How often it runs** | Change it, **Save schedule**, then **Download the file again** (it opens **Templates**) and import it. Templates not using it keep their own timing. |
 | **Check my setup** | Shows whether a key was used, whether the Metrics are ready, the last result and the schedule. You can paste a key to check it. Nothing is sent or read. |
 | **Delete** | After asking. Keys stop at once; values stay with its name. |
 
@@ -391,6 +375,16 @@ The page lists the Feeds in a table (cards on a narrow screen): name, **Last cal
 Each key shows its name, start, end date or "revoked", **Recent calls** and **Revoke**. To add one, under **New Feed Key** set a **Key name** (empty means the Feed's name) and **Until** (at most a year ahead) and press **Create Feed Key**. It is shown once. Only Owners and Admins see Feed Keys. Keep them secret, and revoke if in doubt.
 
 To fill Metrics from a sheet or another system without writing a Feed, use **Fill from n8n** after [Choose parts yourself](23-starter-kits.md#set-up-with-positions): it makes the Feed and key and downloads the n8n workflow, with Ziffr's address, your new Feed Key (or, without one, an empty credential **Ziffr Feed Key:** and the Feed's name, to paste the key into) and a **Start here** note. Do not share a file that holds a key. Then connect the other system and press **Execute workflow**. The file never holds a list of Metrics. On a self-installed Ziffr with its own [Automation](../../docker/README.md#automation-optional) switched on, the page also links to it, and the downloaded file carries the address Automation reaches Ziffr at.
+
+### Send values
+
+A Feed's code to copy appears as step 3 right after you [make the Feed](#making-a-feed), and later in the Feed's panel under **Send values**. Pick a **Metric** (of those the Feed submits to) and a language: **curl**, **JavaScript**, **Python** or **n8n / Zapier**, then **Copy the code**. After `Bearer` is a placeholder with the name of the Feed's newest key: replace it with your key. The code holds no key and sends nothing. **More** explains the answers 200, 400, 401, 409, 422 and 429 and the retry rule. A Feed with no Metric that takes values from a program says so instead: choose the Feed under a Metric's **Settings**.
+
+On your own installation with Automation switched on and no domain, the **n8n / Zapier** tab shows two addresses: one for the Automation that came with Ziffr, one for tools that run elsewhere.
+
+**Templates** above every code tab holds ready workflows. Tick Metrics, choose the Feed (this one is chosen), pick a **Ready-made template** with **Choose…** (grouped and searchable; those that do not fit the ticked Metrics are greyed, with the reason), answer its questions and press **Download**. In n8n the workflow is called by the template, the first Metric (with **+N more** for the others) and the Workspace, and has the tags **Ziffr**, the Workspace and **Feed**, **Tasks** or **Export**; every workflow you download from Ziffr is named and tagged this way (one without a Metric leaves it out). People who can open that n8n see the Metric and Workspace names. **Make a new Feed Key** is ticked: the key is written into the file, so whoever has the file can send values for the Feed's Metrics until you revoke the key. An existing key cannot be read back, so that file holds none. Where a template has several figures you say which fills each Metric, a sheet's link and tab can be typed, and the other system's login is still added in n8n. A ready workflow can also run when something changes in that system, through a webhook that is switched off until you set it up ([how](06-connecting.md#feeds-numbers-from-other-systems)). It can switch between n8n, Make and Zapier; see [Feeds](06-connecting.md#feeds-numbers-from-other-systems). Steps for other systems: [Connect any system to Ziffr](../guides/connect-any-system.md). All answer codes: [Feeds guide](../guides/feeds.md). If connecting the Feed puts Metrics on a Starter Kit's Workflow, the steps after the download name it; its Approvers can see those values.
+
+The Google Sheets and Excel templates need no table: under **Read single cells instead of a table** give each Metric a cell, such as `Summary!F17`, or ranges of dates and values for its history. See [Connecting](06-connecting.md).
 
 ## Webhooks
 

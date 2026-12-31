@@ -15,7 +15,7 @@ Northwind example: a scenario reads the number of open support tickets from the 
 ## Set up
 
 1. In Ziffr, [create the Feed](README.md#set-up-a-feed-in-ziffr) and add it under **Who submits** of each Metric.
-2. Download the blueprint. Open [Send values with a Feed](https://app.ziffr.net/connectors/coming-in/send) (**Connections → Coming in**), choose the **n8n / Zapier** tab, press **Templates** and switch to **Make**. Tick the Metrics, choose the Feed and press **Download** next to **Send values to a Feed**. The file comes with your Ziffr's address and your Metrics' slugs in it.
+2. Download the blueprint. Open your Feed under [**Connections → Coming in → Feeds**](https://app.ziffr.net/connectors/coming-in/feeds) and its **Send values**, choose the **n8n / Zapier** tab, press **Templates** and switch to **Make**. Tick the Metrics, choose the Feed and press **Download** next to **Send values to a Feed**. The file comes with your Ziffr's address and your Metrics' slugs in it.
 3. Follow the steps below. The app shows the same steps after the download, and emails them when you press **Email me these steps**.
 
 <!-- steps:start make/send-values (written from template-steps.json by scripts/automation-templates/steps-docs.mjs: change the steps there) -->

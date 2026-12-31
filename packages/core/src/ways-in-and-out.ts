@@ -198,8 +198,7 @@ export async function waysInAndOut(actor: Actor): Promise<WaysInAndOut> {
     more.push(
       { label: "A program", href: "/settings/keys", what: "Access Keys: a script or a system sends values with its own key." },
       { label: "Connect Claude or another assistant", href: "/settings/assistants", what: "The connector address and the steps, so an assistant records and reads numbers." },
-      { label: "A Feed", href: "/connectors/coming-in/feeds", what: "Feeds and Feed Keys, including warehouse Feeds and the n8n templates." },
-      { label: "Send values", href: "/connectors/coming-in/send", what: "A command to copy for one of your Metrics, and n8n." },
+      { label: "A Feed", href: "/connectors/coming-in/feeds", what: "Feeds and Feed Keys, the code to send values with, warehouse Feeds and the n8n templates." },
       { label: "Send numbers on to other systems (Webhooks)", href: "/connectors/going-out/webhooks", what: "Ziffr tells your own tool when something happens; the page says what a trial may add." },
     );
     // In a trial the Feed Key for n8n stays one of the more ways (the trial's Owner has it; spec 0052).

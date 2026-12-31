@@ -17,7 +17,7 @@ describe("desktopScreen", () => {
   });
 
   it.each([
-    "/", "/dashboards", "/dashboards/12/present", "/decks/3", "/decks/3/present", "/metrics/revenue", "/connectors", "/connectors/outbox", "/connectors/coming-in/send", "/settings",
+    "/", "/dashboards", "/dashboards/12/present", "/decks/3", "/decks/3/present", "/metrics/revenue", "/connectors", "/connectors/outbox", "/connectors/coming-in/feeds", "/settings",
     "https://evil.example/decks/3", "//evil.example/decks/3", "/\\evil.example", "decks/3", "/decks/3/", "/decks/03", "/decks/0", "/decks/3?next=//evil.example",
     "/decks/3#x", "/decks/3\n", "/decks/3\nhttps://evil.example", " /decks/3", "/decks/../login", "/workflows?id=4&x=1", "/metrics/new", "/metrics/new?copy=1", "/dashboards/1234567890",
   ])("refuses %j", (path) => {

@@ -9,7 +9,7 @@ Here you connect Ziffr to the places where numbers are and where people are: ema
 | Tab | What is there | Who |
 | --- | --- | --- |
 | [Channels](app:/connectors) | Email and the chat apps | Everyone, for their own accounts. Owners and Admins set channels up |
-| [Coming in](app:/connectors/coming-in) | Replies from people, form links, Feeds, sending from a program, what arrived | You see only what you may use |
+| [Coming in](app:/connectors/coming-in) | Replies from people, form links, Feeds | You see only what you may use |
 | [Going out](app:/connectors/going-out) | Messages to people, Release Lists, Webhooks, Scheduled Exports, Access Keys, links that show data | Release Lists for Owners. Webhooks, Access Keys and links for Owners and Admins |
 
 A Guest has **Channels** and **Going out** only, for their own chat accounts and what Ziffr sent them. [Ways in and out](../guides/ways-in-and-out.md) lists every way on one page, each with its own guide.
@@ -70,8 +70,8 @@ Ziffr comes with two ready-made kinds of program for a Feed: one for people who 
 
 ### Send from your own program
 
-1. Open [Send values with a Feed](app:/connectors/coming-in/send).
-2. Pick the **Metric** and the **Key**, and the language: curl, JavaScript, Python or n8n / Zapier.
+1. Open the Feed in [Coming in → Feeds](app:/connectors/coming-in/feeds) (Owners and Admins) and its **Send values**. A new Feed shows the same as step 3.
+2. Pick the **Metric** and the language: curl, JavaScript, Python or n8n / Zapier.
 3. Press **Copy the code**, put your key after `Bearer`, and run it from your system. In the example below, the key is in the variable `ZIFFR_FEED_KEY`.
 
 Northwind sends December's new customers:
@@ -88,7 +88,7 @@ The answer says `recorded`. If you send the same set again with a new `Idempoten
 
 ### Templates for n8n, Make and Zapier
 
-On [Send values with a Feed](app:/connectors/coming-in/send), click the **n8n** tab of the call, then **Templates**. It opens a panel with a switch for the tool (**n8n**, **Make**, **Zapier**). Tick the Metrics (the one the call shows is already ticked; **Select all** ticks up to 200), pick the Feed or name a new one, and tick **Make a new Feed Key and show it once** if you want a key. A button that cannot be used yet says why.
+In a Feed's **Send values** ([Coming in → Feeds](app:/connectors/coming-in/feeds)), click the **n8n** tab of the call, then **Templates**. It opens a panel with a switch for the tool (**n8n**, **Make**, **Zapier**). Tick the Metrics (the one the call shows is already ticked; **Select all** ticks up to 200), keep that Feed, pick another or name a new one, and tick **Make a new Feed Key and show it once** if you want a key. A button that cannot be used yet says why.
 
 **Where the numbers are.** A template that reads a sheet asks for it: **Sheet link or id** (paste the link from your browser) and **Tab name** (the name on the tab at the bottom of the sheet; a sheet made by File, Import is often called Untitled), or for Excel **Workbook id**, **Tab name** and **Table name**. The same fields appear after **Create Feed** and under **Fill from n8n**. Ziffr checks what you type, writes it into the file's **Settings** node and keeps it with the Feed for the next download. A field left empty takes what the Feed holds; where it holds nothing the file says `REPLACE-WITH`, and the download names what is still open.
 
@@ -168,7 +168,7 @@ Each Metric says which **Sources** it accepts. You can turn on several for the s
 | **WhatsApp** (preview) | People who use WhatsApp, where it is switched on | Replies to Ziffr's message with the number, after linking their WhatsApp |
 | **Quick add** | Anyone who submits to the Metric, without being asked | Writes the Metric's name and a value in a private chat, an email to their own Quick add address or the **Send a value** page. Ziffr records it, or asks where it is unsure. An Owner or Admin can turn it off in [Workspace settings](25-workspace-settings.md#quick-add) |
 | **A Feed** | Numbers that already sit in another system, such as a CRM, a shop or a data warehouse | Nothing: the Feed sends the numbers on a schedule |
-| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. [Connections → Coming in → Send values with a Feed](app:/connectors/coming-in/send) has the call to copy for each of your Metrics |
+| **The API** | Your own programs and automations, such as an n8n or Zapier flow | Nothing: the program sends the numbers. Owners and Admins find the call to copy under **Send values** in [a Feed](app:/connectors/coming-in/feeds) |
 | **An AI assistant** | People who already work with an assistant such as Claude | Asks the assistant to look up or send in a number |
 
 Every value goes through the same checks, whichever way it came: how the Metric makes a period's value (its **In-period Aggregation**), Approval of Unusual Values and Locks.

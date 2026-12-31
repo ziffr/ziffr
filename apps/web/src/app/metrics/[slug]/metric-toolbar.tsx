@@ -46,6 +46,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   canDuplicate: boolean;
   /** Whether they may paste or upload values for it: it takes the web form and they submit it. */
   canPaste: boolean;
+  /** The demo has no Feeds. */
+  demo: boolean;
   dashboards: { id: number; name: string }[];
   /** Whether they may make a dashboard (not a Guest): then "Add to dashboard" also offers a new one. */
   canCreateDashboard: boolean;
@@ -58,6 +60,11 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
 
 /** The Analysis Canvas with this Metric on it as the one to explain (the canvas checks that the person sees it). */
 const ANALYZE_HREF = (slug: string) => `/analyze?metric=${encodeURIComponent(slug)}`;
+
+/** Owners and Admins set up Feeds, never in the demo: only they are offered the way to another system. */
+function setsUpFeeds(p: { role: string | undefined; demo: boolean }): boolean {
+  return !p.demo && (p.role === "owner" || p.role === "admin");
+}
 
 /** The Metric page's toolbar: Record a value, Share and a ⋯ menu with the rest. */
 export function MetricToolbar(p: MetricToolbarProps) {
@@ -132,7 +139,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
-      {(ownRecord || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: ownRecord, system: ownRecord }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
+      {(ownRecord || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: ownRecord, system: ownRecord && setsUpFeeds(p) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
       {ownRecord && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
       {p.alert && <AlertMe metric={p.metric} mine={p.alert.mine} choices={p.alert.choices} webhooks={p.alert.webhooks} controlled />}
       {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} slug={p.metric.slug} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}

@@ -14,7 +14,7 @@ const { matching, tickShown } = await import("@/components/tick-all");
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const props = { metrics: [{ id: 1, name: "Deals won" }, { id: 2, name: "Pipeline" }], workspaceZone: "Europe/Berlin", templates: [], makeTemplates: [], onClose: () => {}, canCancel: true };
+const props = { metrics: [{ id: 1, name: "Deals won" }, { id: 2, name: "Pipeline" }], workspaceZone: "Europe/Berlin", send: { address: "https://z.example", automationAddress: "https://z.example", metrics: [], templates: [], makeTemplates: [] }, feeds: [], onMade: () => {}, onClose: () => {}, canCancel: true };
 
 describe("NewFeedForm", () => {
   const html = renderToStaticMarkup(<NewFeedForm {...props} />);

@@ -24,7 +24,7 @@ const CRM = feed("feed-a", "CRM", { last_call: "2026-12-20T06:00:00Z" });
 const BILLING = feed("feed-b", "Billing", { keys: [], metrics: [], last_call: null, last_call_outcome: null, refused_today: 3 });
 
 let host: HTMLElement; let root: Root;
-const push = () => act(() => root.render(<Feeds feeds={[CRM, BILLING]} logs={{}} metrics={[]} workspaceZone="UTC" templates={[]} makeTemplates={[]} />));
+const push = () => act(() => root.render(<Feeds feeds={[CRM, BILLING]} logs={{}} metrics={[]} workspaceZone="UTC" send={{ address: "https://z.example", automationAddress: "https://z.example", metrics: [], templates: [], makeTemplates: [] }} />));
 beforeEach(() => { search = ""; window.history.replaceState(null, "", "/connectors/coming-in/feeds"); host = document.createElement("div"); document.body.append(host); root = createRoot(host); });
 afterEach(() => { act(() => root.unmount()); document.body.innerHTML = ""; });
 const flush = () => act(async () => { await new Promise((r) => setTimeout(r, 0)); });

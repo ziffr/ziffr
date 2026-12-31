@@ -38,7 +38,7 @@ For a number your system keeps current, check that the Metric's **How a period's
 
 Ziffr can write the URL, headers and body for you, with your address and slugs in them.
 
-1. Open [Connections → Coming in → Send values with a Feed](https://app.ziffr.net/connectors/coming-in/send).
+1. Open [Connections → Coming in → Feeds](https://app.ziffr.net/connectors/coming-in/feeds) (Owners and Admins), click your Feed (or make one) and open **Send values**.
 2. Choose the tab **n8n / Zapier**, press **Templates**, then **Zapier**.
 3. Under **Metrics**, tick the Metrics. Choose the **Feed**.
 4. Press **Fill from Zapier**. Choose the Feed in **Sent by**, or **A new Feed…**.

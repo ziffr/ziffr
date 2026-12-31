@@ -43,9 +43,7 @@ Each person picks their channels under **Your settings → Channels**.
 | --- | --- |
 | **Replies from people** | Lists the Metrics that take a reply by email or chat |
 | **Your form links** | [Your personal form links](form-links.md) |
-| **Feeds** | [Numbers from another system](feeds.md), made by Owners and Admins |
-| **Send values with a Feed** | A call to copy for each of your Metrics |
-| **What arrived** | The latest values you sent, whichever way |
+| **Feeds** | [Numbers from another system](feeds.md), made by Owners and Admins, with the code to send values |
 
 [Quick add](quick-add.md) is not a row here. It is the **Send a value** page, your private chat with Ziffr and your personal email address.
 
