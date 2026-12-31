@@ -126,8 +126,9 @@ export async function connectKitFlow(actor: Actor, siteUrl: string, input: { off
     for (const n of filled.flow.nodes) if (use === "sends" && n.type === "n8n-nodes-base.webhook") n.parameters!.path = path;
     const workspace = await workspaceName(actor);
     filled.flow.name = flowName(flow.name ?? kit.name, { workspace });
-    Object.assign(filled.flow, { tags: flowTags(webhookEvents(flow).includes("export.ready") ? "Export" : "Tasks", workspace) });
-    return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, reportsBack: !webhookEvents(flow).includes("export.ready"), todo: filled.todo };
+    const events = webhookEvents(flow);
+  Object.assign(filled.flow, { tags: flowTags(events.includes("export.ready") ? "Export" : events.includes("value.missing") ? "Feed" : "Tasks", workspace) });
+    return { kind: "webhook", file: input.file, text: JSON.stringify(filled.flow, null, 2) + "\n", webhook, reportsBack: events.includes("action.created"), todo: filled.todo };
   }
   // A flow with no step that sends to a Feed would get a key for nothing.
   if (!fillKitFlow(flow, { address: n8nReaches, path: () => "x" }).slotted) throw new Error("Ziffr found no step in this flow that sends to a Feed, so it makes no key. Download the flow and set it up by hand.");

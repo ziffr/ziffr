@@ -38,6 +38,10 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+## When a number is missing
+
+Ziffr can call Make when the number has not arrived by its Due Date: add a Webhook with the event **A number is missing after its Due Date** (`value.missing`) and see [Run a Feed again](run-feed-again.md#make-and-zapier).
+
 ## Related
 
 - [Zapier guide](../guides/zapier.md)

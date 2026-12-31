@@ -665,6 +665,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `alertDeliveriesFor` (alert-channels.ts): the Alert form's list of the ways this person can be reached; the web app only, read from their own Chat Connections
 - `removePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookMayHear` (personal-webhook-hearing.ts): what a Personal Webhook is sent at send time (spec 0037); never the API or MCP on purpose, it decides what leaves for a Webhook
+- `personalMayHearWorkflow` (personal-webhook-hearing.ts): whether a Personal Webhook may hear of a Workflow's step at send time (spec 0148); never the API or MCP on purpose, it decides what leaves for a Webhook
 - `checkedPickedMetrics` (personal-webhook-hearing.ts): checks the Metrics picked on the Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits

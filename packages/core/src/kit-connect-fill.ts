@@ -14,6 +14,7 @@ import microsoftTodoFrom from "../../../docs/automations/microsoft-todo-from-zif
 import microsoftTodoTo from "../../../docs/automations/microsoft-todo-to-ziffr.json";
 import plannerFrom from "../../../docs/automations/planner-from-ziffr.json";
 import plannerTo from "../../../docs/automations/planner-to-ziffr.json";
+import runFeedAgain from "../../../docs/automations/run-feed-again-from-ziffr.json";
 import todoistFrom from "../../../docs/automations/todoist-from-ziffr.json";
 import todoistTo from "../../../docs/automations/todoist-to-ziffr.json";
 
@@ -98,7 +99,7 @@ function shape(flow: KitFlowFile): string {
   return JSON.stringify(sorted([nodes.sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)), flow.connections ?? {}]));
 }
 
-const TASK_TEMPLATES = [asanaFrom, asanaTo, exportsFrom, googleTasksFrom, googleTasksTo, microsoftTodoFrom, microsoftTodoTo, plannerFrom, plannerTo, todoistFrom, todoistTo] as unknown as KitFlowFile[];
+const TASK_TEMPLATES = [runFeedAgain, asanaFrom, asanaTo, exportsFrom, googleTasksFrom, googleTasksTo, microsoftTodoFrom, microsoftTodoTo, plannerFrom, plannerTo, todoistFrom, todoistTo] as unknown as KitFlowFile[];
 /** A whole value that holds nothing: empty, a fill-in mark or a template's "REPLACE-WITH-…". Nothing may stand beside it. */
 const UNFILLED = /^((https:\/\/|[a-z]{0,10}-)?(<fill in [^<>]{0,60}>|REPLACE-WITH[A-Z-]*))?$/;
 /** Only a flow that checks or makes Ziffr's Webhook signature has a use for the signing secret. */
@@ -117,7 +118,7 @@ export function webhookUse(flow: KitFlowFile): "sends" | "reports" | null {
 }
 
 /** The events a Webhook for this flow needs. */
-export const webhookEvents = (flow: KitFlowFile): string[] => (JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
+export const webhookEvents = (flow: KitFlowFile): string[] => (shape(flow) === shape(runFeedAgain as unknown as KitFlowFile) ? ["value.missing"] : JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
 
 /** The names under which a flow waits for a Metric; a flow that names none has the one slot "metric". */
 export function metricSlots(flow: KitFlowFile): string[] {

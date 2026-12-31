@@ -34,7 +34,7 @@ import { cellsAmong } from "./hierarchy-access";
 import { getMetrics, getOrdinaryMetrics } from "./workspace-data";
 import { guestWorkflowIds } from "./period-timeline";
 import { validCondition, type AlertCondition } from "./alert-rules";
-import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "./alert-limits";
+import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP, CALL_WEBHOOK_DAYS_AFTER_MAX, CALL_WEBHOOK_DAYS_FROM_DUE_MAX, CALL_WEBHOOK_NAME_MAX, CALL_WEBHOOK_STEPS_PER_WORKFLOW } from "./alert-limits";
 import { mayManageWebhooks } from "./webhooks";
 import { mayTakeSnapshot } from "./snapshots";
 import { PLAIN, textPasses } from "./file-text";
@@ -94,6 +94,16 @@ export async function cleanConfig(actor: Actor, c: WorkflowConfig, stored: Workf
       const webhooks = manages ? list(s.webhooks, (x): x is string => typeof x === "string" && hooks.has(x), TELL_WEBHOOKS_PER_STEP) : kept;
       const level = c as Exclude<AlertCondition, { kind: "missing_after_due" }>;
       steps.push({ type: "tell", id, ...(webhooks.length ? { webhooks } : {}), condition: arrival ? { kind: arrival } : level.kind === "at_or_above" || level.kind === "below" ? { kind: level.kind, value: level.value } : { kind: level.kind, share: level.share }, people: list(s.people, (x): x is string => typeof x === "string" && ids.has(x), TELL_PEOPLE_PER_STEP), groups: list(s.groups, (x): x is number => typeof x === "number" && groupIds.has(x), TELL_GROUPS_PER_STEP) });
+    }
+    else if (s.type === "call_webhook" && steps.filter((x) => x.type === "call_webhook").length < CALL_WEBHOOK_STEPS_PER_WORKFLOW) {
+      const id = idOk(s.id) && !steps.some((x) => "id" in x && x.id === s.id) ? (s.id as string) : randomUUID();
+      const was = (stored?.steps ?? []).find((x): x is CallWebhook => x.type === "call_webhook" && x.id === id);
+      // Only an Owner or Admin adds or changes such a step, in the app (spec 0148): for anyone else, a key or an assistant
+      // a stored step stays as it was and a new one is dropped.
+      if (!manages) { if (was) steps.push(was); continue; }
+      const from = s.from === "due" ? "due" : "period_end";
+      const day = from === "due" ? int(s.day, -CALL_WEBHOOK_DAYS_FROM_DUE_MAX, CALL_WEBHOOK_DAYS_FROM_DUE_MAX) : int(s.day, 0, CALL_WEBHOOK_DAYS_AFTER_MAX);
+      steps.push({ type: "call_webhook", id, name: String(s.name ?? "").trim().slice(0, CALL_WEBHOOK_NAME_MAX), from, day, webhooks: list(s.webhooks, (x): x is string => typeof x === "string" && hooks.has(x), TELL_WEBHOOKS_PER_STEP), addedOn: was?.addedOn ?? today });
     }
     else if (s.type === "send_snapshot" && !steps.some((x) => x.type === "send_snapshot")) steps.push(await cleanSendSnapshot(actor, s as SendSnapshot, idOk, { ids, groupIds, list, stored, today }));
     else if (s.type === "publish" && !steps.some((x) => x.type === "publish")) steps.push({ type: "publish", lock: Boolean(s.lock) });
@@ -193,6 +203,7 @@ function cleanItem(s: ChecklistItem, idOk: (id: unknown) => id is string, known:
   return { type: "checklist", id, kind: "info", text, day: int(info.day, 1, CHECKLIST_DAYS_MAX), people: known.list(info.people, (x): x is string => typeof x === "string" && known.ids.has(x), TELL_PEOPLE_PER_STEP), groups: known.list(info.groups, (x): x is number => typeof x === "number" && known.groupIds.has(x), TELL_GROUPS_PER_STEP), ...readGroup, addedOn };
 }
 
+type CallWebhook = Extract<WorkflowStep, { type: "call_webhook" }>;
 type SendSnapshot = Extract<WorkflowStep, { type: "send_snapshot" }>;
 
 /** The Send Snapshot step as it may be stored (spec 0045): people and Groups of this Workspace only, and a dashboard the
@@ -223,7 +234,7 @@ export class WorkflowRefused extends Error {
 }
 
 /** The kinds of step that name people: who approves, who a Tell step or a Checklist Item tells or gives its Task to, who gets a Snapshot. */
-const NAMES_PEOPLE = new Set<string>(["approve", "tell", "checklist", "send_snapshot"]);
+const NAMES_PEOPLE = new Set<string>(["approve", "tell", "checklist", "send_snapshot", "call_webhook"]);
 const peopleSteps = (c: WorkflowConfig) => JSON.stringify(c.steps.filter((s) => NAMES_PEOPLE.has(s.type)));
 /** Whether a Workflow has a step that names people, which a key without "workflows:people" neither drops nor adds. */
 export const hasPeopleStep = (c: WorkflowConfig | null | undefined): boolean => (c?.steps ?? []).some((s) => NAMES_PEOPLE.has(s.type));
@@ -307,7 +318,7 @@ export async function saveWorkflow(actor: Actor, id: number | null, name: string
   if (row.config.asking && JSON.stringify(row.config.asking) !== before) await skipPassedAskingDay(actor.workspaceId, id, row.config.asking);
   await recordVersion("workflow", id, actor.personId, opts);
   // Where a Workflow sends the Workspace's data is Audit Log business, as the Webhooks themselves are.
-  const named = (cfg: WorkflowConfig | null) => new Set((cfg?.steps ?? []).flatMap((x) => (x.type === "tell" ? x.webhooks ?? [] : [])));
+  const named = (cfg: WorkflowConfig | null) => new Set((cfg?.steps ?? []).flatMap((x) => (x.type === "tell" || x.type === "call_webhook" ? x.webhooks ?? [] : [])));
   const [hooksBefore, hooksAfter] = [named(stored), named(row.config)];
   const added = [...hooksAfter].filter((h) => !hooksBefore.has(h)).length;
   const removed = [...hooksBefore].filter((h) => !hooksAfter.has(h)).length;
@@ -342,7 +353,7 @@ export async function duplicateWorkflow(actor: Actor, id: number): Promise<numbe
   const steps: WorkflowStep[] = [];
   for (const s of stored.steps) {
     if (s.type === "send_snapshot") steps.push({ ...s, id: randomUUID(), dashboardId: s.dashboardId && (await mayTakeSnapshot(actor, s.dashboardId)) ? s.dashboardId : 0 });
-    else if (s.type === "tell" || s.type === "checklist") steps.push({ ...s, id: randomUUID() });
+    else if (s.type === "tell" || s.type === "checklist" || s.type === "call_webhook") steps.push({ ...s, id: randomUUID() });
     else steps.push(s);
   }
   const copy = await saveWorkflow(actor, null, copyName(String(data.name)), { ...stored, steps }, { message: `Duplicated from “${data.name}”` });

@@ -69,10 +69,10 @@ export async function deletePersonalWebhook(id: string) {
   });
 }
 
-/** Sends a test event (`ping`) to one's own Personal Webhook. */
-export async function sendTestPersonalWebhook(id: string) {
+/** Sends a test event to one's own Personal Webhook: a `ping`, or a made-up sample of one event. */
+export async function sendTestPersonalWebhook(id: string, event?: string) {
   return attempt(async () => {
-    await mine.sendTestPersonalWebhook(await currentActor(), String(id));
+    await mine.sendTestPersonalWebhook(await currentActor(), String(id), event === undefined ? undefined : String(event));
     refresh();
   });
 }

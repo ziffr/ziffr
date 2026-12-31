@@ -5,6 +5,7 @@
 // place that decides it; it takes the person, never a role the caller claims (the role is read from the database), judges
 // the Workspace's switch and the person's place again, and answers with the facts the message may be built from.
 // Also here: the Metrics a person picks, stored only after they were seen to be the person's to see.
+import { JOURNEY_EVENTS } from "./webhook-event-list";
 import { Forbidden, type Actor } from "./actor";
 import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { db } from "./db";
@@ -20,7 +21,7 @@ export const PERSONAL_WEBHOOK_PICKED_METRICS_MAX = 50;
 /** What happened, as ids: an Action event, or a value event of one Metric and period. */
 export type PersonalEvent =
   | { type: "action.created" | "action.updated" | "action.answered" | "action.done"; actionId: number }
-  | { type: "value.recorded" | "value.unusual" | "alert.fired"; metricId: number; period: string };
+  | { type: "value.unusual" | "alert.fired" | "value.recorded" | (typeof JOURNEY_EVENTS)[number]; metricId: number; period: string };
 
 /** What the person may hear of an event: the Action (opened) given to them or asked by them, or the Metric of a value
  * event (whether they may see a waiting value is asked after the value is read: mayPeekWaitingValue). */
@@ -79,6 +80,18 @@ export async function personalWebhookMayHear(person: Actor, event: PersonalEvent
   if (!metric || metric.archived_at || (metric.formula && event.type !== "alert.fired")) return null;
   if (!(await visibleToPrograms(ws, person.personId, metrics)).has(metric.id)) return null;
   return { kind: "value", metric, period };
+}
+
+/** Whether the person's Personal Webhook may hear a period event of a Workflow (spec 0148): only when it holds a Metric
+ * they picked, see now and that is not archived. Answers the Workflow's name (opened), or null. */
+export async function personalMayHearWorkflow(person: Actor, workflowId: number, pickedIds: readonly number[]): Promise<{ name: string } | null> {
+  const ws = person.workspaceId;
+  if (person.key || !(await personalWebhookMayRun(ws, person.personId))) return null;
+  const metrics = await getMetrics(ws);
+  const seen = await visibleToPrograms(ws, person.personId, metrics);
+  if (!metrics.some((m) => pickedIds.includes(m.id) && !m.archived_at && seen.has(m.id) && (m as Metric & { workflow_id?: number | null }).workflow_id === workflowId)) return null;
+  const wf = await openWorkflowRow(ws, (await db().from("workflows").select("id, name").eq("id", workflowId).eq("workspace_id", ws).maybeSingle()).data);
+  return wf ? { name: String(wf.name) } : null;
 }
 
 /** The Metrics a person picks for the value events, as stored: whole numbers, no more than the limit, no repeats. Each

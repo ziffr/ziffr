@@ -18,20 +18,13 @@ import { Input } from "@/components/ui/input";
 import { useConfirm } from "@/components/confirm-dialog";
 import { CopyButton } from "@/components/copy-button";
 import { shown, unwrap } from "@/lib/action-error";
-import { Events, Log, OFF, type Run } from "@/app/settings/webhooks/webhooks";
+import { JOURNEY_EVENTS, WORKFLOW_EVENTS } from "@ziffr/core/webhook-event-list";
+import { EventPicker, eventsSummary, TestEvent } from "@/components/webhook-events";
+import { Log, OFF, type Run } from "@/app/settings/webhooks/webhooks";
 import { createPersonalWebhook, deletePersonalWebhook, forgetHiddenPersonalMetrics, replacePersonalWebhookSecret, sendTestPersonalWebhook, setPersonalWebhookEnabled, updatePersonalWebhook } from "@/app/personal-webhook-actions";
 
-/** What a Personal Webhook may choose, in words (a subset of the core's events; `ping` is the test button). */
-const EVENTS: { id: string; label: string }[] = [
-  { id: "action.created", label: "A task or question is given to you or asked by you" },
-  { id: "action.updated", label: "One of them changes" },
-  { id: "action.answered", label: "One of your questions is answered" },
-  { id: "action.done", label: "One of them is done or closed" },
-  { id: "value.recorded", label: "A value is recorded (Metrics you pick)" },
-  { id: "value.unusual", label: "A value is unusual (Metrics you pick)" },
-  { id: "alert.fired", label: "One of your Alerts fires (choose this Webhook on the Alert)" },
-];
-const VALUE_EVENTS = ["value.recorded", "value.unusual"];
+/** The events that are about a Metric, so the person picks which. */
+const needsMetrics = (events: string[]) => events.some((e) => e === "value.unusual" || (JOURNEY_EVENTS as readonly string[]).includes(e) || (WORKFLOW_EVENTS as readonly string[]).includes(e));
 /** A Metric as the picker names it. */
 export type Pick = { id: number; name: string };
 
@@ -72,7 +65,7 @@ function Metrics({ metrics, chosen, onChange, max, hidden = 0 }: { metrics: Pick
   if (!metrics.length && !hidden) return <p className="text-xs text-muted-foreground">You see no Metrics to pick yet.</p>;
   return (
     <FieldSet className="gap-1">
-      <FieldLegend variant="label">Metrics whose values it hears (up to {max})</FieldLegend>
+      <FieldLegend variant="label">Metrics it hears about (up to {max})</FieldLegend>
       <div className="max-h-52 overflow-y-auto">
         {metrics.map((m) => (
           <label key={m.id} className="flex min-h-11 items-center gap-3 text-sm">
@@ -93,13 +86,13 @@ export function PersonalAddForm({ whom, metrics, max, pending, run, onSecret }: 
   const [events, setEvents] = useState<string[]>([]);
   const [picked, setPicked] = useState<number[]>([]);
   return (
-    <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createPersonalWebhook({ name, url, events, metricIds: events.some((x) => VALUE_EVENTS.includes(x)) ? picked : [] })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); setEvents([]); setPicked([]); }, "Webhook added"); }}>
+    <form onSubmit={(e) => { e.preventDefault(); run(async () => { const made = unwrap(await createPersonalWebhook({ name, url, events, metricIds: needsMetrics(events) ? picked : [] })); onSecret({ name, value: made.secret }); setName(""); setUrl(""); setEvents([]); setPicked([]); }, "Webhook added"); }}>
       <SettingsSection title={whom ? "New Webhook" : "Add a Webhook"} footer={<Button type="submit" disabled={pending || !name.trim() || !url.trim()}>Add Webhook</Button>}>
         {whom}
         <Field><FieldLabel htmlFor="new-webhook-name">{whom ? "Name" : "New Webhook"}</FieldLabel><Input id="new-webhook-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. My task list" maxLength={80} /></Field>
         <Field><FieldLabel htmlFor="new-webhook-url">Address (https)</FieldLabel><Input id="new-webhook-url" type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://n8n.example.com/webhook/…" maxLength={2000} autoComplete="off" /></Field>
-        <Events chosen={events} onChange={setEvents} list={EVENTS} />
-        {events.some((x) => VALUE_EVENTS.includes(x)) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} />}
+        <EventPicker personal chosen={events} onChange={setEvents} />
+        {needsMetrics(events) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} />}
       </SettingsSection>
     </form>
   );
@@ -127,18 +120,18 @@ function Hook({ hook: w, log, metrics, names, max, pending, run, onSecret }: { h
       </div>
       <p className="flex flex-wrap items-center gap-x-2 text-muted-foreground">Webhook id <code className="font-mono text-xs [overflow-wrap:anywhere]">{w.id}</code><CopyButton text={w.id} what={`the id of ${w.name}`} variant="ghost" className="max-md:h-11" /></p>
       {editing ? (
-        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await updatePersonalWebhook(w.id, { name, ...(url.trim() ? { url } : {}), events, metricIds: events.some((x) => VALUE_EVENTS.includes(x)) ? picked : [] })); reset(); }, "Saved"); }}>
+        <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); run(async () => { unwrap(await updatePersonalWebhook(w.id, { name, ...(url.trim() ? { url } : {}), events, metricIds: needsMetrics(events) ? picked : [] })); reset(); }, "Saved"); }}>
           <Field><FieldLabel htmlFor={`name-${w.id}`}>Name</FieldLabel><Input id={`name-${w.id}`} value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></Field>
           <Field><FieldLabel htmlFor={`url-${w.id}`}>New address (https), only to change it</FieldLabel><Input id={`url-${w.id}`} type="url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder={w.address} maxLength={2000} autoComplete="off" /></Field>
-          <Events chosen={events} onChange={setEvents} list={EVENTS} />
-          {events.some((x) => VALUE_EVENTS.includes(x)) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} hidden={hidden} />}
+          <EventPicker personal chosen={events} onChange={setEvents} />
+          {needsMetrics(events) && <Metrics metrics={metrics} chosen={picked} onChange={setPicked} max={max} hidden={hidden} />}
           <div className="flex gap-2"><Button size="sm" type="submit" disabled={pending || !name.trim()}>Save</Button><Button size="sm" variant="ghost" type="button" onClick={reset}>Cancel</Button></div>
         </form>
       ) : (
         <>
-          <p className="text-muted-foreground">{w.events.length ? <>Gets: {w.events.map((e) => EVENTS.find((x) => x.id === e)?.label ?? e).join("; ")}.</> : "Gets no events yet: choose some."} {w.replacingSecret && "The old secret still signs for 24 hours after a new one."}</p>
-          {w.events.some((e) => VALUE_EVENTS.includes(e)) && (
-            <p className="text-muted-foreground">{w.metricIds.length || hidden ? <>Values of: {named.length ? named.join(", ") : "none you see now"}{hidden > 0 && `${named.length ? "; " : ": "}${hidden} you no longer see (nothing is sent for ${hidden === 1 ? "it" : "them"})`}.</> : "No Metrics picked: it hears no values."}</p>
+          <p className="text-muted-foreground">{w.events.length ? <>Gets: {eventsSummary(w.events, true)}.</> : "Gets no events yet: choose some."} {w.replacingSecret && "The old secret still signs for 24 hours after a new one."}</p>
+          {needsMetrics(w.events) && (
+            <p className="text-muted-foreground">{w.metricIds.length || hidden ? <>Metrics: {named.length ? named.join(", ") : "none you see now"}{hidden > 0 && `${named.length ? "; " : ": "}${hidden} you no longer see (nothing is sent for ${hidden === 1 ? "it" : "them"})`}.</> : "No Metrics picked: it hears nothing about Metrics."}</p>
           )}
           {w.paused && <p className="text-destructive">Your Workspace has paused personal Webhooks: nothing is sent.</p>}
         </>
@@ -146,7 +139,7 @@ function Hook({ hook: w, log, metrics, names, max, pending, run, onSecret }: { h
       <div className="flex flex-wrap gap-2">
         {!editing && <Button size="sm" variant="outline" disabled={pending} onClick={() => setEditing(true)}>Change</Button>}
         {!editing && hidden > 0 && <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => { unwrap(await forgetHiddenPersonalMetrics(w.id)); }, "Removed")}>Remove the {hidden} {hidden === 1 ? "Metric" : "Metrics"} you can no longer see</Button>}
-        <Button size="sm" variant="outline" disabled={pending || !w.enabled} onClick={() => run(async () => unwrap(await sendTestPersonalWebhook(w.id)), "Test event sent")}>Send test event</Button>
+        <TestEvent name={w.name} events={w.events} disabled={pending || !w.enabled} onSend={(event) => run(async () => unwrap(await sendTestPersonalWebhook(w.id, event)), "Test event sent")} />
         <Button size="sm" variant="outline" disabled={pending} onClick={async () => { if (await confirm({ title: `Replace the secret of “${w.name}”?`, description: "The old one keeps signing for 24 hours, so the receiver can switch without a gap.", confirmLabel: "Replace secret", destructive: false })) run(async () => onSecret(unwrap(await replacePersonalWebhookSecret(w.id))), "New secret made"); }}>Replace secret</Button>
         <Button size="sm" variant="outline" disabled={pending} onClick={() => run(async () => unwrap(await setPersonalWebhookEnabled(w.id, !w.enabled)), w.enabled ? "Switched off" : "Switched on; nothing missed is resent")}>{w.enabled ? "Switch off" : "Switch on"}</Button>
       </div>

@@ -137,7 +137,7 @@ describe.skipIf(!openssl)("a signed message, and what the Webhook may hear when 
     await run();
     const d = json(seen[0]);
     expect(d.data.redacted).toBe(true);
-    expect(Object.keys(d.data).sort()).toEqual(["assignee", "due", "external_ids", "kind", "link", "reason", "redacted", "ref", "source", "status", "updated_at"]);
+    expect(Object.keys(d.data).sort()).toEqual(["assignee", "due", "external_ids", "kind", "link", "purpose", "reason", "redacted", "ref", "source", "status", "updated_at"]);
     for (const word of ["report", "secret.example", "Revenue", "sara"]) expect(seen[0].body).not.toContain(word);
   });
 

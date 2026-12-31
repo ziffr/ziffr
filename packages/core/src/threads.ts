@@ -11,6 +11,7 @@ import { REPLIES_PER_KEY_CREATOR_PER_DAY } from "./ask-limits";
 import { deliver } from "./deliveries";
 import { changeActionState, writeStatusLine } from "./action-state";
 import { FROM_APP, queueWebhookEvent, type ChangeSource } from "./webhook-events";
+import { announceJourney } from "./webhook-announce";
 import type { ConnectorId } from "./connectors/index";
 
 /** Who takes part in an Action: asker, assignee and the metric's owner. Only they reply. */
@@ -99,6 +100,7 @@ export async function postReply(ws: string, actionId: number, authorId: string, 
   };
   const [message] = opts.limited ? [{ id: await insertReplyWithinLimit(ws, row) }] : await insertSealed("thread_messages", ws, [row]);
   const messageId = Number(message?.id) || null;
+  if (correction !== null && a.metric_id && a.period_start) await announceJourney("correction.proposed", a.metric_id, a.period_start, { source, personId: authorId, threadMessageId: messageId });
   // A comment is a reply in a Thread; "on" says what the Thread is about, no more (Metric and period, a Metric, or neither).
   track({ personId: authorId, workspaceId: ws }, "comment_posted", { on: a.metric_id && a.period_start ? "value" : a.metric_id ? "metric" : "other" });
   // The Assignee replying moves an open Action to answered; not an Approval or Self-check, which only their own

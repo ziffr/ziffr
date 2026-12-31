@@ -1,5 +1,6 @@
 // The ready-made n8n workflows offered where a Webhook is added (GLOSSARY: Automation Template, Webhook, Personal
-// Webhook): the task pairs and the Scheduled Export one, shipped in docs/automations. Security: the files are a fixed
+// Webhook): the task pairs, the Scheduled Export one and the
+// one that runs a Feed's workflow again, shipped in docs/automations. Security: the files are a fixed
 // list imported into the build; what the browser names is only ever looked up in it, never used as a path. A file holds
 // no secret and no key, and the one value put into it is this Installation's own address.
 import { flowName, flowTags } from "@ziffr/pack/flow-name";
@@ -13,6 +14,7 @@ import microsoftTodoFrom from "../../../docs/automations/microsoft-todo-from-zif
 import microsoftTodoTo from "../../../docs/automations/microsoft-todo-to-ziffr.json";
 import plannerFrom from "../../../docs/automations/planner-from-ziffr.json";
 import plannerTo from "../../../docs/automations/planner-to-ziffr.json";
+import runFeedAgain from "../../../docs/automations/run-feed-again-from-ziffr.json";
 import todoistFrom from "../../../docs/automations/todoist-from-ziffr.json";
 import todoistTo from "../../../docs/automations/todoist-to-ziffr.json";
 import { Forbidden, type Actor } from "./actor";
@@ -28,6 +30,7 @@ const FILES: Record<string, unknown> = {
   "microsoft-todo-from-ziffr.json": microsoftTodoFrom, "microsoft-todo-to-ziffr.json": microsoftTodoTo,
   "planner-from-ziffr.json": plannerFrom, "planner-to-ziffr.json": plannerTo,
   "exports-from-ziffr.json": exportsFrom,
+  "run-feed-again-from-ziffr.json": runFeedAgain,
 };
 
 const DOCS = "https://docs.ziffr.net/webhooks/automation-";
@@ -46,8 +49,11 @@ const TASKS: WebhookWorkflow[] = [
 // An export's events are the Workspace's: a Personal Webhook cannot get them.
 const EXPORTS: WebhookWorkflow = { system: "Scheduled Exports", tried: false, guide: `${DOCS}exports/`, files: [{ file: "exports-from-ziffr.json", label: "Fetch the files" }] };
 
-/** The workflows to list; the Scheduled Export one only where a Workspace Webhook can be added. */
-export const webhookWorkflows = (forWorkspace: boolean): WebhookWorkflow[] => (forWorkspace ? [...TASKS, EXPORTS] : TASKS);
+// A Feed's late number names the Feed: only the Workspace's Webhooks are for looking after Feeds.
+const AGAIN: WebhookWorkflow = { system: "Missing numbers", tried: false, guide: `${DOCS}run-feed-again/`, files: [{ file: "run-feed-again-from-ziffr.json", label: "Run the Feed\u2019s workflow again" }] };
+
+/** The workflows to list; the Scheduled Export and the Feed ones only where a Workspace Webhook can be added. */
+export const webhookWorkflows = (forWorkspace: boolean): WebhookWorkflow[] => (forWorkspace ? [...TASKS, EXPORTS, AGAIN] : TASKS);
 
 const PLACEHOLDER = "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS";
 
@@ -58,7 +64,7 @@ export async function webhookWorkflowFile(actor: Actor, file: string, siteUrl: s
   if (!Object.hasOwn(FILES, file)) throw new Error("There is no such workflow.");
   const shipped = FILES[file] as { name: string };
   const workspace = await workspaceName(actor);
-  const tags = flowTags(file === "exports-from-ziffr.json" ? "Export" : "Tasks", workspace);
+  const tags = flowTags(file === "exports-from-ziffr.json" ? "Export" : file === "run-feed-again-from-ziffr.json" ? "Feed" : "Tasks", workspace);
   let workflow = JSON.stringify({ ...shipped, name: flowName(shipped.name, { workspace }), tags }, null, 2);
   // Only a whole quoted value: the words of the file's own notes stay as written.
   if (siteUrl) workflow = workflow.replaceAll(JSON.stringify(PLACEHOLDER), () => JSON.stringify(siteUrl.replace(/\/+$/, "")));

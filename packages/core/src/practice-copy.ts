@@ -60,6 +60,7 @@ export function mappedWorkflow(config: WorkflowConfig, maps: Pick<CopyMaps, "per
       return approvers.length ? [{ ...s, approvers, ...(s.standIns ? { standIns: Object.fromEntries(standIns) } : {}) }] : [];
     }
     if (s.type === "tell") return [{ ...s, people: people(s.people), groups: groups(s.groups), webhooks: [] }];
+    if (s.type === "call_webhook") return [{ ...s, webhooks: [] }];
     if (s.type === "send_snapshot") return [{ ...s, dashboardId: maps.dashboard.get(s.dashboardId) ?? 0, people: people(s.people), groups: groups(s.groups) }];
     if (s.type !== "checklist") return [s];
     const readGroup = s.readGroup === undefined ? undefined : maps.group.get(s.readGroup);

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, ChevronDown, CircleUserRound, Copy, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, BellRing, Camera, CheckCheck, ChevronDown, CircleUserRound, Copy, ListChecks, Lock, Megaphone, Plus, Play, ScanSearch, Send, Trash2, TriangleAlert, WebhookIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -15,7 +15,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { closeWorkflowPeriod, deleteWorkflow, duplicateWorkflow, runTodayNow, runWorkflowsNow, saveWorkflow, setMetricWorkflow } from "@/app/workflow-actions";
 import type { RunInfo, StandInChoices } from "@ziffr/core/workflows";
 import { dueDate, stepLabel, STEP_TITLE, workingPeriod } from "@ziffr/core/workflow-rules";
-import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP } from "@ziffr/core/alert-limits";
+import { CHECKLIST_DAYS_MAX, TELL_GROUPS_PER_STEP, CHECKLIST_ITEMS_PER_WORKFLOW, TELL_PEOPLE_PER_STEP, CHECKLIST_TEXT_MAX, TELL_STEPS_PER_WORKFLOW, TELL_WEBHOOKS_PER_STEP, CALL_WEBHOOK_STEPS_PER_WORKFLOW, CALL_WEBHOOK_NAME_MAX, CALL_WEBHOOK_DAYS_AFTER_MAX, CALL_WEBHOOK_DAYS_FROM_DUE_MAX } from "@ziffr/core/alert-limits";
 import type { TellEditorFacts } from "@ziffr/core/tell";
 import { formatDate } from "@ziffr/core/format";
 import type { Metric, PeriodState, Profile, Workflow, WorkflowConfig, WorkflowStep } from "@ziffr/core/types";
@@ -43,13 +43,15 @@ import { NEW_STEP } from "../blank";
 import { SendStatus } from "./send-status";
 import { isTab, TAB_LABEL, TABS, type Tab } from "./tabs";
 
-const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera };
+const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera, call_webhook: WebhookIcon };
 /** A new Tell step; its id names it for its memory and is kept by the server. */
 const newTell = (): WorkflowStep => ({ type: "tell", id: crypto.randomUUID(), condition: { kind: "share_of_target", share: "80" }, people: [], groups: [] });
 /** A new Checklist Item for information; its id names it for its claim and is kept by the server. */
 const newItem = (): WorkflowStep => ({ type: "checklist", id: crypto.randomUUID(), kind: "info", text: "", day: 1, people: [], groups: [] });
 /** A new Send Snapshot step with no dashboard picked yet; its id names it for its claim and is kept by the server. */
 const newSend = (): WorkflowStep => ({ type: "send_snapshot", id: crypto.randomUUID(), dashboardId: 0, people: [], groups: [], sendAnyway: DEFAULT_SEND_ANYWAY });
+/** A new "Call a Webhook" step with no Webhook picked yet; its id names it for its claim and is kept by the server. */
+const newCall = (): WorkflowStep => ({ type: "call_webhook", id: crypto.randomUUID(), name: "", from: "period_end", day: 1, webhooks: [] });
 /** How many steps besides Checklist Items a Workflow keeps when saved (the core drops the rest). */
 const OTHER_STEPS_PER_WORKFLOW = 12;
 const STATE_LABEL: Record<PeriodState["state"], string> = { asked: "Asked, waiting", submitted: "In, not approved yet", approval: "Waiting for approval", published: "Published", locked: "Published and locked" };
@@ -59,7 +61,7 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true };
 
-export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], sendPeriods = [], tellFacts = { groups: [], webhooks: [], steps: [] }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
+export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], sendPeriods = [], tellFacts = { groups: [], webhooks: [], steps: [], mayCall: false }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
   /** How the Send Snapshot step stands, period by period (decided in the core for this viewer). */
   sendPeriods?: SnapshotStepPeriod[];
@@ -131,14 +133,14 @@ export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows,
   const summary = ruleSummary(cfg, onIt.filter((m) => m.asked).map((m) => m.period), [...submitters].map(submitter).map((n) => (n === "Someone" ? "someone" : n)), { people, groups: tellFacts.groups, dashboards });
   // The address follows the tab without asking the server again, so unsaved changes stay.
   const show = (next: Tab) => { setTab(next); const url = new URL(window.location.href); url.searchParams.set("tab", next); window.history.replaceState(null, "", url); };
-  const addable = (["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot"] as const)
+  const addable = (["remind", "escalate", "check", "approve", "tell", "checklist", "send_snapshot", "call_webhook"] as const)
     .filter((t) => t === "checklist" || steps.length - countOf("checklist") < OTHER_STEPS_PER_WORKFLOW)
-    .filter((t) => t === "tell" ? countOf("tell") < TELL_STEPS_PER_WORKFLOW : t === "checklist" ? countOf("checklist") < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t));
+    .filter((t) => t === "tell" ? countOf("tell") < TELL_STEPS_PER_WORKFLOW : t === "call_webhook" ? tellFacts.mayCall && countOf("call_webhook") < CALL_WEBHOOK_STEPS_PER_WORKFLOW : t === "checklist" ? countOf("checklist") < CHECKLIST_ITEMS_PER_WORKFLOW : (t !== "check" && t !== "approve" && t !== "send_snapshot") || !steps.some((x) => x.type === t));
   const add = (t: (typeof addable)[number]) => {
     const at = steps.findIndex((x) => x.type === "publish");
     // Send Snapshot goes when the period is finished, which needs a locking Publish step: adding it ticks the lock.
     const base = t === "send_snapshot" ? steps.map((x) => (x.type === "publish" ? { ...x, lock: true } : x)) : steps;
-    insert(at < 0 ? steps.length : at, t === "tell" ? newTell() : t === "checklist" ? newItem() : t === "send_snapshot" ? newSend() : NEW_STEP[t], base);
+    insert(at < 0 ? steps.length : at, t === "tell" ? newTell() : t === "checklist" ? newItem() : t === "send_snapshot" ? newSend() : t === "call_webhook" ? newCall() : NEW_STEP[t], base);
   };
   const save = canEdit && (
     <div className="flex flex-wrap items-center gap-3">
@@ -398,6 +400,7 @@ function StepFields({ s, standIns, people, submitters, tellFacts, dashboards, lo
       {s.type === "tell" && <TellFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} />}
       {s.type === "checklist" && <ChecklistFields s={s} people={people} tellFacts={tellFacts} onChange={onChange} />}
       {s.type === "send_snapshot" && <SnapshotFields s={s} people={people} dashboards={dashboards} tellFacts={tellFacts} onChange={onChange} />}
+      {s.type === "call_webhook" && <CallFields s={s} tellFacts={tellFacts} onChange={onChange} />}
       {s.type === "publish" && <label className="flex items-center gap-1.5 max-sm:min-h-11 max-sm:flex-wrap"><NativeCheckbox checked={s.lock} disabled={lockHeld} onChange={(e) => onChange({ ...s, lock: e.target.checked })} className="size-4 accent-[var(--foreground)]" /> lock the period once published{lockHeld && <span className="max-sm:basis-full">(kept on: the Send Snapshot step waits for the lock)</span>}</label>}
     </div>
   );
@@ -498,6 +501,41 @@ function ChecklistFields({ s, people, tellFacts, onChange }: { s: Extract<Workfl
       {s.people.length === 0 && s.groups.length === 0 && <span role="note" className="basis-full text-[var(--foreground)]">Nobody is chosen yet, so nothing is sent.</span>}
       <span className="basis-full">Sent once for each period, by each person&apos;s Delivery Preference, after their Quiet Hours, and never more than {TELL_PEOPLE_PER_STEP} people. It holds your words and a link, no value. Only members with a sign-in get it, and each can stop it in Your settings.</span>
       {readers}
+    </>
+  );
+}
+
+/** A "Call a Webhook" step's fields (spec 0148): its short name, when it calls and which Webhooks. The step holds no address; the
+ * server checks every limit and who may change it again. */
+function CallFields({ s, tellFacts, onChange }: { s: Extract<WorkflowStep, { type: "call_webhook" }>; tellFacts: TellEditorFacts; onChange: (s: WorkflowStep) => void }) {
+  if (!tellFacts.mayCall) return <span role="note" className="basis-full">Only an Owner or Admin changes this step.</span>;
+  const hook = (id: string) => tellFacts.webhooks.find((w) => w.id === id);
+  const pickable = tellFacts.webhooks.filter((w) => !s.webhooks.includes(w.id));
+  const deaf = s.webhooks.map(hook).filter((w) => w && (!w.enabled || !w.hearsSteps)).map((w) => w!.name);
+  const min = s.from === "due" ? -CALL_WEBHOOK_DAYS_FROM_DUE_MAX : 0;
+  const max = s.from === "due" ? CALL_WEBHOOK_DAYS_FROM_DUE_MAX : CALL_WEBHOOK_DAYS_AFTER_MAX;
+  return (
+    <>
+      <label className="flex items-center gap-1.5 max-sm:flex-wrap">Short name (optional) <Input aria-label="Short name of the step" value={s.name} maxLength={CALL_WEBHOOK_NAME_MAX} onChange={(e) => onChange({ ...s, name: e.target.value })} className="w-56 max-w-full" /></label>
+      <label className="flex items-center gap-1.5 max-sm:flex-wrap">
+        <Input type="number" aria-label="Working days" min={min} max={max} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className="w-20" />
+        working days from
+        <NativeSelect size="sm" aria-label="Counted from" value={s.from} onChange={(e) => onChange(e.target.value === "due" ? { ...s, from: "due" } : { ...s, from: "period_end", day: Math.max(0, s.day) })}>
+          <option value="period_end">the end of the period</option>
+          <option value="due">the due date (a minus number is before it)</option>
+        </NativeSelect>
+      </label>
+      {s.webhooks.map((id) => <span key={id} className="flex items-center gap-1 rounded-[var(--radius-control)] border border-border px-1.5 py-0.5">Webhook {hook(id)?.name ?? "(removed)"}<IconBtn label={`Do not call Webhook ${hook(id)?.name ?? ""}`} onClick={() => onChange({ ...s, webhooks: s.webhooks.filter((x) => x !== id) })}><Trash2 className="size-3.5" /></IconBtn></span>)}
+      {pickable.length > 0 && s.webhooks.length < TELL_WEBHOOKS_PER_STEP && (
+        <NativeSelect size="sm" aria-label="Add a Webhook to call" value="" onChange={(e) => e.target.value && onChange({ ...s, webhooks: [...s.webhooks, e.target.value] })}>
+          <option value="">Add a Webhook…</option>
+          {pickable.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+        </NativeSelect>
+      )}
+      {tellFacts.webhooks.length === 0 && <span role="note" className="basis-full text-[var(--foreground)]">There is no Webhook yet. Add one under Settings, Webhooks, then pick it here.</span>}
+      {s.webhooks.length === 0 && tellFacts.webhooks.length > 0 && <span role="note" className="basis-full text-[var(--foreground)]">No Webhook is picked, so only people who follow these Metrics with their own Webhook hear it.</span>}
+      {deaf.length > 0 && <span role="note" className="basis-full text-[var(--foreground)]">{deaf.join(", ")} {deaf.length === 1 ? "is" : "are"} switched off or did not choose the event “A Workflow step calls” on the Webhooks page, and will get nothing until then.</span>}
+      <span className="basis-full">Once for each period it sends one message for each Metric of this Workflow: the step&apos;s name and whether the value is in. Your automation then does the rest, such as fetching a number.</span>
     </>
   );
 }
