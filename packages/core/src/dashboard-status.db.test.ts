@@ -5,6 +5,7 @@ import { createDashboard, placeWidget } from "./dashboards";
 import { dashboardStatus } from "./dashboard-status";
 import { db } from "./db";
 import { share } from "./sharing";
+import { must, offeredSetup, SECRET_NAME } from "./test/offered-fixtures";
 import { setMetricTags } from "./tags";
 import { workspace } from "./test/db-fixtures";
 
@@ -78,5 +79,31 @@ describe("the status list of a Dashboard", () => {
   it("is refused to a person the Dashboard is not shared with", async () => {
     const stranger = await w.person("member");
     await expect(dashboardStatus(w.actor(stranger, "member"), dash, NOW)).rejects.toThrow();
+  });
+});
+
+describe("an Offered Metric in the status list", () => {
+  const cleanups: (() => Promise<void>)[] = [];
+  const saved = process.env.ZIFFR_SECRETS_KEY;
+  beforeAll(async () => {
+    process.env.ZIFFR_SECRETS_KEY = saved ?? Buffer.alloc(32, 93).toString("base64");
+    await must(db().from("installation_settings").upsert({ name: "ZIFFR_OFFERS", value: "true" }));
+  });
+  afterAll(async () => {
+    await db().from("installation_settings").delete().eq("name", "ZIFFR_OFFERS");
+    for (const c of cleanups.splice(0).reverse()) await c().catch(() => {});
+    if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved;
+  }, 120_000);
+
+  it("is listed to a member by name and period only, and not to a Guest while offers stay with members", async () => {
+    const s = await offeredSetup(cleanups);
+    await s.offer();
+    await placeWidget(s.mine, s.board, { type: "metric", id: s.metric.id });
+    const rows = await dashboardStatus(s.mine, s.board, new Date());
+    expect(rows).toEqual([expect.objectContaining({ slug: null, name: SECRET_NAME, words: "In, from another Workspace", updatedAt: null, questions: 0, tasks: 0, threads: 0 })]);
+    expect(rows[0]).not.toHaveProperty("value");
+    const guest = await s.person("guest");
+    await must(db().from("shares").insert({ workspace_id: s.target, object_type: "dashboard", object_id: s.board, user_id: guest, role: "viewer" }));
+    expect(await dashboardStatus(s.actor(guest, "guest"), s.board, new Date())).toEqual([]);
   });
 });

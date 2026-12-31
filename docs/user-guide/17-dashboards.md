@@ -226,7 +226,7 @@ The Metrics that need attention come first: late, missing, then waiting for Appr
 - the next Due Date, for a Metric with a Workflow;
 - how many open Questions, open Tasks and Threads with replies it has.
 
-Choose a Metric to open its quick look, and **Back to the status list** to return. You see only the Metrics you may see. The panel is part of the dashboard for people who are signed in: View Links and Snapshots have none. Metrics that only a **Changed**, streak, variance or overdue Widget set to **all** draws are not listed, and Metrics another Workspace offers to you are listed by name and period only.
+Choose a Metric to open its quick look, and **Back to the status list** to return. You see only the Metrics you may see. The panel is part of the dashboard for people who are signed in: View Links and Snapshots have none. Metrics that only a **Changed**, streak, gap-to-target or overdue Widget set to **all** draws are not listed, and Metrics another Workspace offers to you are listed by name and period only.
 
 ## Print a dashboard
 

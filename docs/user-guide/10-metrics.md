@@ -47,6 +47,8 @@ Example: on Sprint goal met the panel shows the latest answer, the target and th
 
 The panel also shows **How it is defined** where it is written down, and **Record a value** if you send in this Metric. The same button sits beside a Widget's title on a dashboard. The page address ends in `?panel=metric-` and the Metric's short name, so a link opens the panel.
 
+A dashboard's [status list](17-dashboards.md#status-of-a-dashboard) opens the same quick look, with **Back to the status list** at the top.
+
 ### Download values
 
 1. Tick the Metrics you want in the list (on a phone, the box at the top right of a card). The box at the head of the table (on a phone, **Select all**) ticks every Metric on this page of the list. Turning the page takes the ticks off, so finish one page first.
