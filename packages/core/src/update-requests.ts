@@ -17,6 +17,7 @@ import { periodLabel, periodStart } from "./periods";
 import { openNames } from "./sealed-columns";
 import type { Metric, Period } from "./types";
 import { widgetMetricIds } from "./widget-metrics";
+import { canStartFeed, startFeed } from "./feed-run";
 import { workspaceToday } from "./workspace-clock";
 import { addWorkingDays } from "./workflow-rules";
 import { whoToAsk } from "./workflow-engine";
@@ -27,7 +28,7 @@ export type UpdateTarget = { dashboardId: number } | { metricId: number } | { sl
 /** One Metric in the preview, with the reason or the names that belong to its group. */
 export type UpdateRow = { metricId: number; name: string; detail: string };
 /** The preview: what happens to each Metric when the request is sent. */
-export type UpdatePlan = { fresh: UpdateRow[]; ask: UpdateRow[]; derived: UpdateRow[]; cannot: UpdateRow[] };
+export type UpdatePlan = { fresh: UpdateRow[]; ask: UpdateRow[]; feed: UpdateRow[]; derived: UpdateRow[]; cannot: UpdateRow[] };
 
 const NOTE_LIMIT = 200;
 
@@ -50,12 +51,21 @@ async function targetMetrics(actor: Actor, target: UpdateTarget): Promise<{ metr
   return { metrics: visible.filter((m) => placed.has(m.id)), visible };
 }
 
+// The live Feeds that send this Metric.
+async function feedsOfMetric(ws: string, metricId: number): Promise<{ id: string; name: string }[]> {
+  const { data: tokens } = await db().from("tokens").select("submitter_id").eq("metric_id", metricId).is("stands_in_for", null);
+  const ids = (tokens ?? []).map((t) => String(t.submitter_id));
+  if (!ids.length) return [];
+  const { data } = await db().from("feeds").select("person_id, name").eq("workspace_id", ws).in("person_id", ids).is("deleted_at", null);
+  return (data ?? []).map((f) => ({ id: String(f.person_id), name: String(f.name) }));
+}
+
 async function namesOf(ws: string, ids: string[]): Promise<string> {
   const { data } = await db().from("profiles").select("id, name").in("id", ids);
   return (await openNames(ws, data ?? [])).map((p) => String(p.name)).join(", ");
 }
 
-type Planned = UpdatePlan & { asks: { metric: Metric; period: string; people: { ask: string; submitter: string }[] }[] };
+type Planned = UpdatePlan & { asks: { metric: Metric; period: string; people: { ask: string; submitter: string }[]; feeds: string[] }[] };
 
 async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Promise<Planned> {
   const ws = actor.workspaceId;
@@ -63,7 +73,7 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
   const today = await workspaceToday(ws);
   const days = Number.isInteger(freshDays) ? Math.min(Math.max(freshDays, 1), 31) : 1;
   const since = new Date(Date.parse(today) - (days - 1) * 86400000).toISOString().slice(0, 10);
-  const out: Planned = { fresh: [], ask: [], derived: [], cannot: [], asks: [] };
+  const out: Planned = { fresh: [], ask: [], feed: [], derived: [], cannot: [], asks: [] };
   const queue = [...metrics];
   const seen = new Set<number>();
   for (let i = 0; i < queue.length; i++) {
@@ -89,15 +99,23 @@ async function plan(actor: Actor, target: UpdateTarget, freshDays: number): Prom
     if (valueDay >= since || String(early?.[0]?.as_of ?? "") >= since) { out.fresh.push(row("Already in.")); continue; }
     if (asked?.length) { out.cannot.push(row("Already asked for today.")); continue; }
     const people = await whoToAsk(m.id, today);
+    // Its Feeds that can be run from here (spec 0149); whoever may ask for the Metric may run them this way.
+    const feeds = await feedsOfMetric(ws, m.id);
+    const runnable: typeof feeds = [];
+    for (const f of feeds) if (await canStartFeed(ws, f.id)) runnable.push(f);
     if (!people.length) {
-      const { count } = await db().from("tokens").select("id", { count: "exact", head: true }).eq("metric_id", m.id);
-      out.cannot.push(row(count ? "A Feed sends it, so there is nobody to ask." : "Nobody is set to send it."));
+      if (!runnable.length) {
+        out.cannot.push(row(feeds.length ? "A Feed sends it, and Ziffr has no address to run it." : "Nobody is set to send it."));
+        continue;
+      }
+      out.feed.push(row(`${runnable.map((f) => f.name).join(", ")} is run.`));
+      out.asks.push({ metric: m, period, people: [], feeds: runnable.map((f) => f.id) });
       continue;
     }
     const names = await namesOf(ws, people.map((p) => p.ask));
     // A period that has a value takes only ordinary ones (updateAskAnswered), so say so before anything is sent.
     out.ask.push(row(values?.[0] ? `${names}. This period has a value already, so a reply is handled the ordinary way.` : names));
-    out.asks.push({ metric: m, period, people: people.map((p) => ({ ask: p.ask, submitter: p.submitter })) });
+    out.asks.push({ metric: m, period, people: people.map((p) => ({ ask: p.ask, submitter: p.submitter })), feeds: runnable.map((f) => f.id) });
   }
   return out;
 }
@@ -115,8 +133,8 @@ export async function maySendUpdateRequest(actor: Actor, target: UpdateTarget): 
 
 /** What sending would do, without doing it. */
 export async function previewUpdateRequest(actor: Actor, target: UpdateTarget, freshDays = 1): Promise<UpdatePlan> {
-  const { fresh, ask, derived, cannot } = await plan(actor, target, freshDays);
-  return { fresh, ask, derived, cannot };
+  const { fresh, ask, feed, derived, cannot } = await plan(actor, target, freshDays);
+  return { fresh, ask, feed, derived, cannot };
 }
 
 /** Sends the request: one message per person with all their Metrics (GLOSSARY: Combined Prompt). No reminder and no
@@ -136,11 +154,13 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
   const run = startAsking(ws, today);
   const step = stepOf(run);
   let asked = 0;
+  const toRun = new Set<string>();
   for (const a of asks) {
     // The database refuses a second ask for a Metric on one day, however many people press at once.
     const { error: taken } = await db().from("update_request_metrics").insert({ request_id: id, workspace_id: ws, metric_id: a.metric.id, period_start: a.period, asked_on: today });
     if (taken) continue;
     asked++;
+    for (const f of a.feeds) toRun.add(f);
     const label = periodLabel(a.period, a.metric.period as Period, await yearStartFor(ws, a.metric.period as Period));
     const words = `Where does ${label} stand today? ${requester} asks.${note ? ` ${note}` : ""}`;
     for (const p of a.people) {
@@ -152,6 +172,8 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
     throw new Refused("These were already asked for today.");
   }
   await run?.flush();
+  // A Feed run less than 10 minutes ago rests; its values still answer this request. One that cannot be called is said on its row.
+  for (const f of toRun) await startFeed(actor, f).catch((e) => console.error("A Feed could not be run for an Update Request", e));
   const object = "dashboardId" in target ? { type: "dashboard" as const, id: target.dashboardId } : { type: "metric" as const, id: asks[0].metric.id, name: asks[0].metric.name };
   await audit(actor, { kind: "update_request.sent", object, details: { metrics: asked } });
   return { id, asked };
@@ -193,7 +215,7 @@ export async function updateProgress(actor: Actor, target: UpdateTarget): Promis
     const waiting = [];
     for (const i of mineOf.filter((x) => !x.done)) {
       const { data: prompts } = await db().from("prompts").select("submitter_id").eq("workspace_id", ws).eq("update_request_id", r.id).eq("metric_id", i.m.id).is("answered_at", null);
-      waiting.push({ name: i.m.name, asked: await namesOf(ws, (prompts ?? []).map((p) => String(p.submitter_id))) });
+      waiting.push({ name: i.m.name, asked: (await namesOf(ws, (prompts ?? []).map((p) => String(p.submitter_id)))) || "its Feed" });
     }
     out.push({ id: Number(r.id), total: mineOf.length, in: mineOf.filter((i) => i.done).length, waiting, mine: r.requested_by === actor.personId });
   }
