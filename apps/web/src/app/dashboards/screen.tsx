@@ -35,6 +35,7 @@ import { TEMPLATES, DEFAULT_TEMPLATE, templateOf } from "@/views/templates";
 import type { CanvasData, Share, Widget } from "@ziffr/core/types";
 import type { DashboardAccess } from "@/lib/access";
 import { cn } from "@/lib/utils";
+import { DashboardStatusButton } from "@/components/dashboard-status";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
@@ -321,7 +322,7 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 type="dashboard"
                 id={current.id}
                 people={data.people}
-                phone={<></>}
+                phone={<DashboardStatusButton key={current.id} dashboardId={current.id} />}
                 share={current.role === "owner" ? { name: current.name, ownerId: current.owner_id, shares, groups: data.groups, reveals, canInvite } : null}
                 viewLinks={current.role === "owner"}
                 theme={editable ? { themes: data.themes, value: current.theme_id, onChange: (id) => setDashboardTheme(current.id, id), canAdd: data.canEditThemes } : null}
