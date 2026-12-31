@@ -363,7 +363,7 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   if (!fill.webhook) todo.unshift({ node: "", text: slotted ? loginTodo(credential, rebuilt) : `Ziffr found no step that it knows sends to a Feed.` });
   const xs = nodes.map((n) => (n.position as number[] | undefined)?.[0] ?? 0), ys = nodes.map((n) => (n.position as number[] | undefined)?.[1] ?? 0);
   // Ziffr vouches for the keys only where its own check reads them: the shipped "Ziffr asks" chain, or a flow that is one of its templates.
-  const startText = shippedStart(flow) || (fill.webhook && webhookUse(flow) === "sends") ? flowStartText(nodes) : null;
+  const startText = shippedStart(flow) ? flowStartText(nodes, "Ziffr asks") : fill.webhook && webhookUse(flow) === "sends" ? flowStartText(nodes, "Ziffr event") : null;
   const list = todo.map((t) => `- ${t.node ? `**${t.node}**: ` : ""}${t.text}`).join("\n");
   nodes.push({
     name: "Start here", type: NOTE, typeVersion: 1, position: [Math.min(0, ...xs) - 620, Math.min(0, ...ys)],

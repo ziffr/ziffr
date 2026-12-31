@@ -70,6 +70,10 @@ describe("Connect n8n: what is taken", () => {
       (f: KitFlowFile) => void links(f)["Ziffr asks"]!.main[0]!.push({ node: "Start the run", type: "main", index: 0 }),
       (f: KitFlowFile) => void (links(f)["Start the run"] = { main: [[{ node: "Check the call", type: "main", index: 0 }]] }),
     ]) expect(changed(change)).not.toContain("Start it by a call");
+    // A webhook of the author's own, unchecked and placed first, is never the one the note vouches for.
+    const planted = changed((f) => void f.nodes.unshift({ name: "Ziffr event", type: "n8n-nodes-base.webhook", typeVersion: 2, position: [0, 0], parameters: { path: "open-to-all" } } as never));
+    expect(planted).toContain("**Ziffr asks**");
+    expect(planted).not.toContain("open-to-all");
   });
 
   it("repeats none of the author's words beside the key", () => {

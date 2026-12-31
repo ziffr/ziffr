@@ -46,9 +46,10 @@ const KEY_SHAPE = /^[0-9a-f]{64}$/;
 const shaped = (value: unknown, shape: RegExp): value is string => typeof value === "string" && shape.test(value);
 
 /** The part of a "Start here" note that says how to start this flow by a call, with its own values; null for a flow with no such start. */
-export function flowStartText(nodes: FlowNode[]): string | null {
-  const [hook] = webhooks(nodes, [ASK, EVENT]);
-  const found = keys(nodes);
+export function flowStartText(nodes: FlowNode[], only?: typeof ASK | typeof EVENT): string | null {
+  const [hook] = webhooks(nodes, only ? [only] : [ASK, EVENT]);
+  // Where the caller vouches for one of the two, only that one's keys are read.
+  const found = keys(only ? nodes.filter((n) => n.name === (only === ASK ? "Start keys" : "Settings")) : nodes);
   const startKey = found.find((a) => a.name === "startKey")?.value;
   const path = hook?.parameters?.path;
   if (!hook || !shaped(path, PATH_SHAPE) || !shaped(startKey, KEY_SHAPE)) return null;
