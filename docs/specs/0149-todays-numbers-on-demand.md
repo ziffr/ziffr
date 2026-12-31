@@ -1,6 +1,6 @@
 # 0149: Today's numbers on demand
 
-**Status:** draft
+**Status:** in progress
 
 A CEO opens a dashboard and wants to know where things stand **today**, although most of its Metrics are asked for weekly or monthly. One button asks for the current state of the running period, without disturbing the normal cycle.
 
