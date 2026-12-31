@@ -73,14 +73,22 @@ function measurePanel({ tag, phoneMax, tap, tol }: { tag: string; phoneMax: numb
   const sw = document.scrollingElement?.scrollWidth ?? 0;
   if (sw > vw) problems.push(`the page scrolls sideways: ${sw} px wide on a ${vw} px window`);
   // Items: each shown, inside the window across, and on a phone at least 44 px tall.
-  const scrolls = panel.scrollHeight > panel.clientHeight + 1;
+  // The frame an item scrolls in: the panel itself or a list inside it. An item scrolled out of sight there can be reached.
+  const scrollerOf = (e: Element): Element | null => {
+    for (let a: Element | null = e; a && panel.contains(a); a = a.parentElement) {
+      if (a.scrollHeight > a.clientHeight + 1 && (a === panel || /auto|scroll/.test(getComputedStyle(a).overflowY))) return a;
+    }
+    return null;
+  };
   const items = [...panel.querySelectorAll('[role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"], [data-slot="dropdown-menu-item"], [data-slot="context-menu-item"]')];
   for (const it of items) {
     const ir = it.getBoundingClientRect();
     const name = ((it as HTMLElement).innerText || it.getAttribute("aria-label") || "item").replace(/\s+/g, " ").trim().slice(0, 40);
     if (ir.width < 1 || ir.height < 1 || !it.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })) { problems.push(`item "${name}" is not visible`); continue; }
     if (ir.left < -tol || ir.right > vw + tol) problems.push(`item "${name}" runs ${px(Math.max(-ir.left, ir.right - vw))} outside the window`);
-    if (!scrolls && (ir.top < -tol || ir.bottom > vh + tol)) problems.push(`item "${name}" runs ${px(Math.max(-ir.top, ir.bottom - vh))} outside the window`);
+    // In a list that scrolls, it is the list that must be on the screen.
+    const box = scrollerOf(it)?.getBoundingClientRect() ?? ir;
+    if (box.top < -tol || box.bottom > vh + tol) problems.push(`item "${name}" runs ${px(Math.max(-box.top, box.bottom - vh))} outside the window`);
     if (vw <= phoneMax && ir.height < tap - 0.5) problems.push(`item "${name}" is ${px(ir.height)} tall, under ${tap} px`);
   }
   return problems;
