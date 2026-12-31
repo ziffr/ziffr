@@ -252,7 +252,7 @@ Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashbo
 
 ## Use a Widget
 
-Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
+Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it. An entry that asks for or shows more, such as **History**, **Title…** or **Takeaway…**, opens in a panel on the right (on a phone, over the screen or from the bottom), and so do **Edit section…**, **App Content…** and the Snapshot windows.
 
 | Entry | Who sees it | What it does |
 | --- | --- | --- |
@@ -299,7 +299,7 @@ Point at a point or bar (tap on a phone), or at the trend line under a number, t
 
 ### Asking a question or assigning a task
 
-1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) A Metric with no value yet is asked about for the current period.
+1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) The form opens in a panel on the right (on a phone, from the bottom). A Metric with no value yet is asked about for the current period.
 2. Fill in the form.
 3. Press **Send question** or **Assign task**.
 

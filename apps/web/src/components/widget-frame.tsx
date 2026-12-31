@@ -13,7 +13,6 @@ import { format } from "date-fns";
 import { Archive, Tags, CalendarRange, Check, GitBranch, Lightbulb, LayoutTemplate, PencilLine, Scale, ExternalLink, GripVertical, History, ListChecks, ListTodo, MessageCircleQuestion, Maximize2, MoreHorizontal, Palette, PanelRightOpen, Trash2 } from "lucide-react";
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger, ContextMenuCheckboxItem, ContextMenuRadioGroup, ContextMenuRadioItem } from "@/components/ui/context-menu";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger, DropdownMenuCheckboxItem, DropdownMenuRadioGroup, DropdownMenuRadioItem } from "@/components/ui/dropdown-menu";
-import { Popover, PopoverContent } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
@@ -53,7 +52,6 @@ import { CHOOSABLE_CONNECTOR_IDS, CONNECTORS, CONNECTOR_IDS, type ConnectorId } 
 import { useSlotFill } from "@/components/slot-dialog";
 import { WidgetTitleEditor } from "./widget-title-editor";
 import { FullScreenDialog } from "./full-screen";
-import { panelSide, type PanelSide } from "./panel-side";
 import { ReadOnlyFrame, SectionAlone, frameTitle, NOTE_HEADING, type FrameWidget } from "./read-only-frame";
 import { NoteEditor, NoteStart } from "./note-editor";
 import { noteCardClass, noteTextOf } from "@/views/note-view";
@@ -95,7 +93,7 @@ type Props = {
   noMaximise?: boolean;
 };
 
-type Panel = "history" | "ask" | "story" | "title" | "versions" | null;
+type Panel = "history" | "ask" | "story" | "title" | "versions" | "save" | null;
 
 /** What a slope chart can compare, as the Compare menu words it. */
 const SLOPE_WAYS: [SlopeChoice, string][] = [["auto", "What I placed"], ["previous", "Rows against the period before"], ["year", "Rows against a year earlier"], ["metrics", "Several Metrics"]];
@@ -187,7 +185,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   // a Snapshot's deck (asOf) shows only what its data carries, like a View Link (read-only cards provide no loader).
   const details = useMemo(() => (widget.settings.asOf ? null : cachedLoader(observationDetailsAction)), [widget.settings.asOf]);
   const [panel, setPanel] = useState<Panel>(null);
-  const [panelPlace, setPanelPlace] = useState<PanelSide>("right");
   // The target chip the body would draw, shown beside the title instead (views/header-status.tsx).
   const [status, setStatus] = useState<HeaderStatus | null>(null);
   // The Takeaway words of an analysis open from the menu, not under the chart; the entry is there when the View has any.
@@ -222,17 +219,11 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
   const notes = ms.reduce((n, x) => n + (data.openNotes?.[x.id] ?? 0), 0);
   const source: DropSource = widget.id ? { type: "widget", id: widget.id } : { type: "spec", template: widget.template, metricIds: widget.metric_ids, settings: widget.settings, title: widget.title ?? undefined };
 
-  // When the frame fills the screen the panel hangs from a point inside it (top centre, below the header) so it stays on screen.
-  const insideAnchor = { getBoundingClientRect: () => { const r = frame.current?.getBoundingClientRect(); const x = r ? Math.min(Math.max(r.left + r.width / 2, 0), window.innerWidth) : 0; return new DOMRect(x, Math.max(r?.top ?? 0, 0) + 56, 0, 0); } };
   const openPanel = (p: Panel, k?: ActionKind) => {
     if (k) setKind(k);
-    // Let the menu close first, so its outside-press doesn't dismiss the popover.
-    // Choose the side now: a Widget that fills the screen (presenter view) has no room beside it.
-    const r = frame.current?.getBoundingClientRect();
-    if (r) setPanelPlace(panelSide(r, window.innerWidth, p === "story" || p === "versions" ? 416 : 320));
+    // Let the menu close first. The Slide-over returns focus to what has it on opening, so focus the menu's button, not the entry that is gone.
     setTimeout(() => {
-      // The Slide-over returns focus to what has it on opening, so focus the menu's button, not the entry that is gone.
-      if (p === "history") menuButton.current?.focus({ preventScroll: true });
+      menuButton.current?.focus({ preventScroll: true });
       setPanel(p);
     }, 0);
   };
@@ -416,10 +407,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
         hasDesign={!!ownDesign}
         onAddToDashboard={(d) => start(async () => { if (told(await placeWidgetAsking(d.id, source), "Not added")) return; toast.success(`Added to ${d.name}`); })}
         onAddToDeck={() => setTimeout(() => setDeckOpen(true), 0)}
-        onSaveWidget={() => {
-          const name = window.prompt("Save to your widgets as:", isNote ? called : title ?? "My widget");
-          if (name) start(async () => { if (told(await saveToPool(source, name), "Not saved")) return; toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." }); });
-        }}
+        onSaveWidget={() => openPanel("save")}
         onSaveTemplate={() => setTimeout(() => setSaveTemplateOpen(true), 0)}
         onSaveDesign={() => ownDesign && downloadDesign(duplicateAsDesign(widget, ownDesign))}
         onDownloadDesign={() => ownDesign && downloadDesign(ownDesign)}
@@ -497,40 +485,38 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
-      {/* The History is a Slide-over, so it never covers other Widgets or leaves the screen; the small forms stay beside the Widget. */}
+      {/* Every window of a Widget is a Slide-over, so none covers other cards or leaves the screen (docs/guides/side-panel.md). */}
       {panel === "history" && m && <HistoryWindow metric={m} data={data} onClose={() => setPanel(null)} />}
-      <Popover open={panel !== null && panel !== "history"} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
-        <PopoverContent anchor={panelPlace === "bottom" ? insideAnchor : frame} side={panelPlace === "bottom" ? "bottom" : panelPlace} align={panelPlace === "bottom" ? "center" : "start"} sideOffset={8} collisionPadding={8} className={cn("max-h-[calc(100dvh-1rem)] overflow-y-auto p-0", panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
-          {panel === "versions" && widget.id && <div className="p-3"><VersionsPanel type="widget" id={widget.id} people={data.people} onRestored={() => router.refresh()} /></div>}
-          {panel === "story" && m && widget.id && (
-            <StoryEditor
-              widget={widget}
-              data={data}
-              m={m}
-              onSave={(settings) => start(async () => { if (told(await updateWidget(widget.id!, { settings }), "Not saved")) return; setPanel(null); })}
-            />
-          )}
-          {panel === "title" && widget.id && (
-            <WidgetTitleEditor widget={widget} data={data} onSave={(title) => start(async () => { if (told(await updateWidget(widget.id!, { title }), "Not saved")) return; setPanel(null); })} />
-          )}
-          {panel === "ask" && m && (
-            <AskPanel
-              key={`${kind}-${period}-${row}`}
-              row={row}
-              kind={kind}
-              setKind={setKind}
-              metric={m}
-              data={data}
-              initialPeriod={period}
-              onDone={(id, who) => {
-                setPanel(null);
-                setPeriod(null);
-                toast.success(`${kind === "task" ? "Task" : "Question"} put to ${who}`, { action: { label: "Open thread", onClick: () => router.push(`/actions/${id}`) } });
-              }}
-            />
-          )}
-        </PopoverContent>
-      </Popover>
+      {panel === "ask" && m && (
+        <SlideOverWindow title="Ask or assign" description={m.name} short onClose={() => { setPanel(null); setPeriod(null); setRow(null); }}>
+          <AskPanel
+            row={row}
+            initialKind={kind}
+            metric={m}
+            data={data}
+            initialPeriod={period}
+            onDone={(id, who, asked) => {
+              setPanel(null);
+              setPeriod(null);
+              setRow(null);
+              toast.success(`${asked === "task" ? "Task" : "Question"} put to ${who}`, { action: { label: "Open thread", onClick: () => router.push(`/actions/${id}`) } });
+            }}
+          />
+        </SlideOverWindow>
+      )}
+      {panel === "history" && m && <HistoryWindow metric={m} data={data} onClose={() => setPanel(null)} />}
+      <WidgetWindows
+        panel={panel}
+        widget={widget}
+        data={data}
+        metric={m}
+        called={called}
+        suggested={isNote ? called : title ?? "My widget"}
+        onClose={() => setPanel(null)}
+        onChange={(patch) => start(async () => { if (told(await updateWidget(widget.id!, patch), "Not saved")) return; setPanel(null); })}
+        onSaveWidget={(name) => start(async () => { if (told(await saveToPool(source, name), "Not saved")) return; setPanel(null); toast.success("Saved to My Widgets", { description: "Add it to any dashboard with Add widget." }); })}
+        onRestored={() => router.refresh()}
+      />
     </>
   );
 }
@@ -542,6 +528,42 @@ const DM = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator, Sub: Drop
 /** How many periods of a Metric have a value, in words: "1 day on record", "12 months on record". */
 export function periodsOnRecord(count: number, period: string) {
   return `${count} ${period}${count === 1 ? "" : "s"} on record`;
+}
+
+/** A Widget's smaller side panels: its title, its Finding, its Versions and the name it is kept under. */
+function WidgetWindows({ panel, widget, data, metric, called, suggested, onClose, onChange, onSaveWidget, onRestored }: {
+  panel: Panel;
+  widget: React.ComponentProps<typeof StoryEditor>["widget"] & React.ComponentProps<typeof WidgetTitleEditor>["widget"] & { id?: number };
+  data: CanvasData;
+  metric: CanvasData["metrics"][number] | undefined;
+  called: string;
+  suggested: string;
+  onClose: () => void;
+  onChange: (patch: Parameters<typeof updateWidget>[1]) => void;
+  onSaveWidget: (name: string) => void;
+  onRestored: () => void;
+}) {
+  if (panel === "save") return <SlideOverWindow title="Save to My Widgets" description={called} short onClose={onClose}><SaveWidgetForm suggested={suggested} onSave={onSaveWidget} /></SlideOverWindow>;
+  if (!widget.id) return null;
+  if (panel === "title") return <SlideOverWindow title="Title" description={called} short onClose={onClose}><WidgetTitleEditor widget={widget} data={data} onSave={(title) => onChange({ title })} /></SlideOverWindow>;
+  if (panel === "story" && metric) return <SlideOverWindow title="Edit Finding" description={called} onClose={onClose}><StoryEditor widget={widget} data={data} m={metric} onSave={(settings) => onChange({ settings })} /></SlideOverWindow>;
+  if (panel === "versions") return <SlideOverWindow title="Versions" description={called} onClose={onClose}><VersionsPanel type="widget" id={widget.id} people={data.people} onRestored={onRestored} hideTitle /></SlideOverWindow>;
+  return null;
+}
+
+/** "Save as… Widget": the name it is kept under. */
+function SaveWidgetForm({ suggested, onSave }: { suggested: string; onSave: (name: string) => void }) {
+  const [name, setName] = useState(suggested);
+  const id = useId();
+  return (
+    <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); onSave(name.trim()); }}>
+      <Field className="gap-1">
+        <FieldLabel htmlFor={id}>Name</FieldLabel>
+        <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus />
+      </Field>
+      <Button type="submit" className="w-full" disabled={!name.trim()}>Save</Button>
+    </form>
+  );
 }
 
 function HistoryWindow({ metric, data, onClose }: { metric: CanvasData["metrics"][number]; data: CanvasData; onClose: () => void }) {
@@ -618,7 +640,9 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
   );
 }
 
-function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: { kind: ActionKind; setKind: (k: ActionKind) => void; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string) => void }) {
+function AskPanel({ initialKind, metric, data, initialPeriod, row, onDone }: { initialKind: ActionKind; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string, kind: ActionKind) => void }) {
+  // Its own state: the side panel reads its content once.
+  const [kind, setKind] = useState(initialKind);
   const pts = [...(data.series[metric.slug] ?? [])].reverse();
   // Oneself is offered too, last. Contacts are not asked in threads.
   const candidates = [...data.people.filter((p) => p.id !== data.viewer && !p.contact), ...data.people.filter((p) => p.id === data.viewer)];
@@ -633,7 +657,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const [chosen, setAssignee] = useState(preferred ?? others[0]?.id);
   const toMe = (id: string | undefined) => id !== undefined && id === data.viewer;
   const assignee = others.some((p) => p.id === chosen) ? chosen : others[0]?.id;
-  const draft = (p: string) => {
+  const draft = (p: string, kind: ActionKind) => {
     const label = p ? periodLabel(p, metric.period, data.yearStart) : "the current period";
     // About one row of a breakdown: "What happened with France in October 2026?"
     if (row) return kind === "task" ? `Look into ${row} for ${metric.name.toLowerCase()} in ${label}` : `What happened with ${row} in ${metric.name.toLowerCase()}, ${label}?`;
@@ -643,7 +667,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
     if (kind === "task") return off ? `Find out why ${metric.name.toLowerCase()} is so ${word} in ${label} and fix it` : `Look into ${metric.name.toLowerCase()} for ${label}`;
     return off ? `Why is ${metric.name.toLowerCase()} so ${word} in ${label}?` : `What happened with ${metric.name.toLowerCase()} in ${label}?`;
   };
-  const [text, setText] = useState(draft(period));
+  const [text, setText] = useState(draft(period, kind));
   const [due, setDue] = useState("");
   const [via, setVia] = useState<ConnectorId | "">("");
   const [readers, setReaders] = useState<string>("");
@@ -651,25 +675,25 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const fieldId = useId();
   return (
     <form
-      className="space-y-3 p-3"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
           const id = await assignInPlace({ metricId: metric.id, period, assigneeId: assignee!, kind, text, due: kind === "task" ? due : null, breakdownLabel: row, via: via || null, readGroupId: readers ? Number(readers) : null });
           if (told(id, kind === "task" ? "No Task assigned" : "No Question asked")) return;
-          onDone(id, toMe(assignee) ? "you" : others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "");
+          onDone(id, toMe(assignee) ? "you" : others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "", kind);
         });
       }}
     >
       {/* One of the two stays chosen: pressing the chosen one again changes nothing. */}
-      <ToggleGroup aria-label="Question or task" value={[kind]} onValueChange={(v) => { if (v[0]) setKind(v[0] as ActionKind); }} variant="outline" spacing={0} className="w-full">
+      <ToggleGroup aria-label="Question or task" value={[kind]} onValueChange={(v) => { if (v[0]) { setKind(v[0] as ActionKind); setText(draft(period, v[0] as ActionKind)); } }} variant="outline" spacing={0} className="w-full">
         {(["question", "task"] as const).map((k) => <ToggleGroupItem key={k} value={k} className="flex-1 capitalize">{k}</ToggleGroupItem>)}
       </ToggleGroup>
       {row && <p className="text-xs text-muted-foreground">About <span className="font-medium text-foreground">{row}</span> in the breakdown</p>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-period`}>About</FieldLabel>
-          <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="w-full">
+          <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value, kind)); }} className="w-full">
             {pts.length === 0 && <NativeSelectOption value="">The current period, no value yet</NativeSelectOption>}
             {pts.slice(0, 36).map((p) => <NativeSelectOption key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</NativeSelectOption>)}
           </NativeSelect>
@@ -688,7 +712,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           <Input id={`${fieldId}-due`} type="date" value={due} min={format(new Date(), "yyyy-MM-dd")} onChange={(e) => setDue(e.target.value)} />
         </Field>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-readers`}>Who can read</FieldLabel>
           <NativeSelect id={`${fieldId}-readers`} value={readers} onChange={(e) => setReaders(e.target.value)} className="w-full">
@@ -705,7 +729,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           </NativeSelect>
         </Field>
       </div>
-      <Button type="submit" className="w-full" disabled={pending || !text.trim() || !assignee}>{kind === "task" ? "Assign task" : "Send question"}</Button>
+      <Button type="submit" className="w-full" disabled={pending || !seeing || !text.trim() || !assignee}>{kind === "task" ? "Assign task" : "Send question"}</Button>
     </form>
   );
 }

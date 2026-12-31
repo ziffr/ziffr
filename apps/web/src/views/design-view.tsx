@@ -6,7 +6,7 @@
 // the widget's own.
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { SlideOverWindow } from "@/components/slide-over-window";
 import { useTakeawayHost } from "./takeaway-host";
 import { compactValue, formatNumber, formatValue, health, longUnit, MINUS, tickUnit } from "@ziffr/core/format";
 import { basisLabel, commonPeriod, comparedBy, correlate, periodCountLabel, periodWord, rankCorrelations, strength, type BasisChoice, type Correlation } from "@ziffr/core/correlation";
@@ -268,17 +268,15 @@ function TakeawayPanel({ v, host, title }: { v: DesignValues; host: Extract<NonN
   }, [has, setHas]);
   if (!has) return null;
   return (
-    <Dialog open={host.open} onOpenChange={host.setOpen}>
-      <DialogContent size="lg">
-        <DialogTitle>Takeaway: {title}</DialogTitle>
-        <DialogDescription className="sr-only">What this Widget shows, in words, with how it was worked out.</DialogDescription>
+    host.open ? (
+      <SlideOverWindow title={`Takeaway: ${title}`} onClose={() => host.setOpen(false)}>
         <div className="text-sm">
           <TakeawayWords v={v} drivers={false} />
           <TakeawayWords v={v} drivers />
         </div>
         <JudgementLine />
-      </DialogContent>
-    </Dialog>
+      </SlideOverWindow>
+    ) : null
   );
 }
 

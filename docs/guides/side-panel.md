@@ -49,7 +49,9 @@ This is the state when the rule was written. Later tickets of spec 0050 move the
 | Versions of a team template | `template-menu.tsx` |
 | Save as template (widget, slide layout, Deck Template, dashboard) | `save-template-dialog.tsx`, `save-dashboard-template-dialog.tsx` |
 | Add to deck | `add-to-deck-dialog.tsx` |
-| A Widget's History | `widget-frame.tsx` |
+| A Widget's History, Ask a Question / assign a Task, Title, Edit Finding, Versions, Takeaway and Save to My Widgets | `widget-frame.tsx`, `views/design-view.tsx` |
+| Edit section, App Content, Take a Snapshot and Snapshots by themselves | `section-menu.tsx`, `object-toolbar.tsx`, `snapshot-menu.tsx` |
+| Renaming a team template | `template-menu.tsx` |
 | Add widget on a dashboard, below 1024 px (wider screens: a column of the page, so cards can be dragged onto the dashboard) | `add-widget.tsx` |
 | Turning a Retention on (a Metric's, and Apply to existing Metrics): the counts, the download and the typed confirmation | `retention-form.tsx` |
 | New dashboard, new deck from a Deck Template | `new-dashboard-dialog.tsx`, `new-deck-dialog.tsx` |
@@ -72,7 +74,6 @@ Share, Who can see this and View Links open on top of one another with a **Back*
 | Screen | File |
 | --- | --- |
 | Fill in past periods | `apps/web/src/app/metrics/[slug]/fill-past.tsx` |
-| Snapshot menu dialogs | `snapshot-menu.tsx` |
 | Starter Kits: marketplace, manage, export | `apps/web/src/app/settings/starter-kits/` |
 | Gallery, Workflow templates, Themes, deck editor, design view dialogs | `app/gallery/screen.tsx`, `app/workflows/templates.tsx`, `app/themes/screen.tsx`, `decks/slides/slide-editor.tsx`, `views/design-view.tsx` |
 | Assistant prompt | `apps/web/src/app/metrics/[slug]/assistant-prompt.tsx` |

@@ -28,13 +28,12 @@ export function StoryEditor({ widget, data, m, onSave, saveLabel = "Apply" }: { 
 
   return (
     <form
-      className="space-y-3 p-3 text-sm"
+      className="space-y-3 text-sm"
       onSubmit={(e) => {
         e.preventDefault();
         onSave(s);
       }}
     >
-      <div className="font-semibold">Finding</div>
       {composed && (
         <Labelled label="Kicker" hint="A short line above the headline, such as the topic and the period.">
           {(field) => <Input {...field} value={s.kicker ?? ""} onChange={(e) => set("kicker", e.target.value)} />}
