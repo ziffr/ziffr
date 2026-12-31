@@ -264,6 +264,12 @@ Each day runs only once. The button then reads "Today's steps ran". If the tab s
 
 **In the demo**, nothing runs by the clock. On the **Runs** tab, under **Demo controls**, **Pretend today is** shows the Workflows as of another day.
 
+### Start a Workflow from another program
+
+Owners and Admins can let a [Webhook](../guides/webhooks.md#starting-a-workflow) start a Workflow. Open the Workflow, go to **Settings** and, under **Start by a Webhook call**, tick the Webhooks that may. It is off until you tick one.
+
+The call does what **Run now** does, at most once a day, so nobody gets a message twice. The Workflow needs no Asking Schedule for this.
+
 ## Close the period
 
 Close all Metrics of a Workflow at once.

@@ -898,6 +898,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
+- `startWorkflowByWebhook` (workflow-webhook-start.ts): the same signed route with `op: "start"`, not an Access Key's (spec 0149)
+- `setWorkflowStartWebhooks` (workflow-webhook-start.ts): only a signed-in Owner or Admin may let a Webhook start a Workflow, never an Access Key (spec 0149)
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
 - `organisationPlanStatus` (plan-status.ts): the Activating your plan page's read of the Plan Ziffr Cloud pushed; a signed-in person's page, so a key never reads it
