@@ -13,6 +13,7 @@ import { handOverOffer } from "@ziffr/core/approval-hand-over";
 import { listWorkflowTemplates } from "@ziffr/core/workflow-templates";
 import { can } from "@ziffr/core/actor";
 import { tellEditorFacts } from "@ziffr/core/tell";
+import { workflowStartChoices } from "@ziffr/core/workflow-webhook-start";
 import { checklistPausedWhy } from "@ziffr/core/checklist";
 import { snapshotDashboardChoices } from "@ziffr/core/send-snapshot";
 import { isDemo } from "@/lib/auth";
@@ -33,7 +34,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
   // The waiting Approvals of this Workflow's Metrics that this viewer may move; only Metrics they see are asked about.
   const onCurrent = new Set(assigned.filter((a) => a.workflow_id === current.id).map((a) => a.id));
   // A real workspace runs on the clock; the demo pretends a day instead.
-  const [schedule, history, askingRun, timelines, handOvers, promote, templates, tellFacts, checklistPaused, dashboards, numberStyle, standIns, fillIns, sendPeriods] = await Promise.all([
+  const [schedule, history, askingRun, timelines, handOvers, promote, templates, tellFacts, checklistPaused, dashboards, numberStyle, standIns, fillIns, sendPeriods, startChoices] = await Promise.all([
     demo ? null : workflowSchedule(actor),
     demo ? [] : workflowRunHistory(actor, current.id),
     current.config.asking && !demo ? workflowAskingRun(actor, current.id) : null,
@@ -53,6 +54,8 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
     workflowFillIns(actor, current.id),
     // How its Send Snapshot step stands, period by period: only what this viewer may see of it.
     snapshotStepStatus(actor, current.id),
+    // Who may start it by a Webhook call: null unless this person may set that.
+    workflowStartChoices(actor, current.id),
   ]);
   // "mine" is what setMetricWorkflow checks in the core (the owner, not a Derived Metric); the screen only offers those.
   const metrics = seen.map((m) => ({ id: m.id, name: m.name, slug: m.slug, period: m.period, unit: m.unit, mine: m.owner_id === viewer && !m.formula, asked: !m.formula && !m.archived_at, workflow_id: assigned.find((a) => a.id === m.id)?.workflow_id ?? null }));
@@ -85,6 +88,7 @@ export default async function WorkflowPage({ params, searchParams }: { params: P
         canCreate={can(actor, "create")}
         timelines={timelines}
         tellFacts={tellFacts}
+        startChoices={startChoices}
         checklistPaused={checklistPaused}
         dashboards={dashboards}
         numberStyle={numberStyle}

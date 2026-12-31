@@ -2,9 +2,10 @@
 // with the Webhook's own secret (the scheme the messages it gets are signed with: `X-Ziffr-Timestamp`,
 // `X-Ziffr-Signature: sha256=<hex>`; a request is taken once, by its timestamp and body, so a retry is signed again with a new timestamp). Anything unknown,
 // unsigned, old, replayed or off answers 404 alike, with no hint whether the id exists; the body is read to 16 KB
-// and no further, and the core decides the rest. A cheap in-memory gate on failed requests, per address and per id, comes first (ticket #487). Answers only `{ changed, status }`.
+// and no further, and the core decides the rest. A cheap in-memory gate on failed requests, per address and per id, comes first (ticket #487). Answers only `{ changed, status }`, or `{ ran }` for `op: "start"` (a Workflow, spec 0149).
 import { applyWebhookAction, authenticateWebhookRequest, WebhookRequestError } from "@ziffr/core/webhook-inbound";
 import { WEBHOOK_INBOUND_MAX_BYTES } from "@ziffr/core/webhook-limits";
+import { startWorkflowByWebhook } from "@ziffr/core/workflow-webhook-start";
 import { networkAddress } from "@ziffr/core/sign-in-limits";
 import { admitWebhookInbound, recordWebhookInboundFailure, recordWebhookInboundSender } from "@ziffr/core/webhook-inbound-gate";
 import { readLimited } from "@/lib/limited-body";
@@ -35,6 +36,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return answer(400, { error: "invalid", message: "The body must be JSON." });
   }
   try {
+    // Starting a Workflow (spec 0149): every refusal is the plain 404 an unknown Webhook gets.
+    const i = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+    if (i.op === "start") {
+      const started = await startWorkflowByWebhook(who.actor, i.workflow);
+      return started ? answer(200, started) : answer(404);
+    }
     return answer(200, await applyWebhookAction(who.actor, input));
   } catch (e) {
     if (e instanceof WebhookRequestError) return answer(e.code === "invalid" ? 400 : e.code === "not_found" ? 404 : 409, { error: e.code, message: e.message });

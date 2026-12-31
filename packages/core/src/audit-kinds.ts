@@ -179,6 +179,8 @@ export const AUDIT_KINDS = {
   "period.closed": "closed a period of the Workflow",
   "workflow.run_now": "ran today's Workflow steps now",
   "workflow.webhooks_set": "changed the Webhooks the Tell steps tell, of the Workflow",
+  "workflow.webhook_start_set": "changed which Webhooks may start the Workflow",
+  "workflow.started_by_webhook": "started the Workflow",
   "workflow.checklist_set": "changed the checklist of the Workflow",
   "workflow.send_snapshot_set": "changed who gets the Snapshot of the Workflow",
   "workflow.snapshot_sent": "sent the Snapshot of a period of the Workflow",

@@ -275,6 +275,28 @@ Every call that is understood answers `200` with the result, so any call may be 
 | `413` | Over 16 KB. |
 | `429` | More than 60 signed requests in a minute, or too many failed requests from your address (see Limits). Wait for `Retry-After`. |
 
+## Starting a Workflow
+
+A Workspace Webhook can also start a Workflow: your scheduler or script calls Ziffr, and Ziffr does what **Run now** does (today's requests, reminders and escalations).
+
+It is off for every Workflow. An Owner or Admin opens the Workflow, goes to **Settings**, and under **Start by a Webhook call** ticks the Webhooks that may start it. Personal Webhooks cannot. No Access Key, assistant, template, Pack or import can switch it on.
+
+Send the call to the same address as [status back](#status-back-into-ziffr), signed the same way, with the Webhook's secret:
+
+```json
+{ "op": "start", "workflow": 12 }
+```
+
+The number is the Workflow's, shown on the settings screen. The answer says only whether it ran:
+
+| Answer | Meaning |
+|---|---|
+| `200 {"ran": true}` | The Workflow ran. |
+| `200 {"ran": false}` | Today's run was done already, by the clock, by **Run now** or by an earlier call. Nothing was sent twice. |
+| `404` | The call does not fit: an unknown or switched-off Webhook, a wrong signature, an old timestamp, a replay, too many calls, or a Workflow this Webhook may not start. Ziffr does not say which. |
+
+A call never approves anything, records a value or changes the Workflow. Each start is in the Audit Log with the Webhook as its origin.
+
 ## Personal Webhooks
 
 A **Personal Webhook** is a Webhook that one person adds for themselves, under **Your settings → Webhooks**, once an Owner or Admin has ticked **People may add their own Webhooks** on **Connections → Going out → Webhooks**. Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/28-your-settings.md#your-webhooks); this section is for the program that receives.

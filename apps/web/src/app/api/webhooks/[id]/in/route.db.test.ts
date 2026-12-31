@@ -6,6 +6,8 @@ import { ask } from "@ziffr/core/questions";
 import { markSentToWebhook, workspace } from "@ziffr/core/test/db-fixtures";
 import { signWebhookBody } from "@ziffr/core/webhook-send";
 import { createWebhook } from "@ziffr/core/webhooks";
+import { setWorkflowStartWebhooks } from "@ziffr/core/workflow-webhook-start";
+import { saveWorkflow } from "@ziffr/core/workflows";
 import { WEBHOOK_INBOUND_MAX_BYTES } from "@ziffr/core/webhook-limits";
 import { POST } from "./route";
 
@@ -35,7 +37,7 @@ async function setup() {
   const hook = await createWebhook(w.actor(sara), { name: "To Do", url: "https://localhost:9/hook", events: ["action.done"] });
   const id = await ask(w.actor(sara), { metricId: m.id, period: "2026-10-01", assigneeId: ann, text: "Do it", kind: "task" });
   await markSentToWebhook(w.id, hook.id, id, m.id);
-  return { hook, id };
+  return { hook, id, actor: w.actor(sara) };
 }
 
 describe("POST /api/webhooks/{id}/in", () => {
@@ -51,6 +53,18 @@ describe("POST /api/webhooks/{id}/in", () => {
     expect(await ok.json()).toEqual({ changed: true, status: "answered" });
     const again = await post(hook.id, body, hook.secret);
     expect(await again.json()).toEqual({ changed: false, status: "answered" });
+  });
+
+  it("starts a picked Workflow, answering only whether it ran, and refuses one not picked like an unknown Webhook (spec 0149)", async () => {
+    const { hook, actor } = await setup();
+    const workflow = await saveWorkflow(actor, null, "Numbers of today", { dueWorkingDays: 3, steps: [{ type: "publish", lock: true }] });
+    const body = JSON.stringify({ op: "start", workflow });
+    const off = await post(hook.id, body, hook.secret);
+    expect(off.status).toBe(404);
+    expect(await off.json()).toEqual({ error: "not_found" });
+    await setWorkflowStartWebhooks(actor, workflow, [hook.id]);
+    expect(await (await post(hook.id, body, hook.secret)).json()).toEqual({ ran: true });
+    expect(await (await post(hook.id, body, hook.secret)).json()).toEqual({ ran: false });
   });
 
   it("answers 404 to a replay of the very same request", async () => {

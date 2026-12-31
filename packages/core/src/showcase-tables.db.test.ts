@@ -59,7 +59,7 @@ const SHOWCASE_MAY_HOLD: string[] = [
   "tell_claims", "tell_message_rows", "tell_stops", "themes", "thread_messages",
   "tokens", "total_parts", "trial_sends", "usage_counts",
   "usage_digests", "value_admissions", "value_notes", "value_recordings",
-  "versions", "view_counts", "view_designs", "webhook_external_ids",
+  "versions", "view_counts", "view_designs", "webhook_external_ids", "workflow_webhook_starts",
   "webhook_person_send_days", "webhook_send_days",
   "whatsapp_messages", "whatsapp_month_counts",
   "offers", "organisation_log", "organisation_request_workspaces", "profiles", "widgets", "workflow_asking_runs", "workflow_runs", "workflow_step_runs",
