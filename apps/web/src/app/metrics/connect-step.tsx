@@ -56,7 +56,7 @@ function Spreadsheet({ data, reload }: { data: ConnectData; reload: () => Promis
   return (
     <div className="min-w-0 space-y-4">
       {sheet && (
-        <RadioGroup aria-label="Which spreadsheet" value={kind} onValueChange={(v) => setKind(v as "file" | "google")} className="gap-0">
+        <RadioGroup aria-label="Which spreadsheet" value={kind} onValueChange={(v) => setKind(v as "file" | "google")} className="gap-3">
           {([["file", "A file", "Excel, CSV or OpenDocument. Choose the new file each time."], ["google", "A live Google Sheet", "The numbers arrive every day by themselves. It runs in n8n."]] as const).map(([value, label, hint]) => (
             <label key={value} className="flex min-h-11 items-center gap-3">
               <RadioGroupItem value={value} />
