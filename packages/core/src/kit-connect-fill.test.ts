@@ -1,10 +1,12 @@
 // What "Connect n8n" takes and writes (spec 0142; GLOSSARY: Feed Key, Webhook), without a database.
 import { readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { checkKitFlow, fillKitFlow, webhookUse, type KitFlowFile } from "./kit-connect-fill";
+import { checkKitFlow, fillKitFlow, webhookEvents, webhookUse, type KitFlowFile } from "./kit-connect-fill";
 
 const DIR = new URL("../../../docs/automations/", import.meta.url);
-const templates = readdirSync(DIR).filter((f) => /-ziffr\.json$|^[a-z-]+\.json$/.test(f) && !["feed-templates.json", "template-steps.json"].includes(f)).map((f) => [f, JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as KitFlowFile] as const);
+const templates = readdirSync(DIR).filter((f) => /-ziffr\.json$|^[a-z-]+\.json$/.test(f) && !["feed-templates.json", "template-steps.json"].includes(f) && !f.endsWith("-folder.json")).map((f) => [f, JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as KitFlowFile] as const);
+// The "-folder.json" workflows of a Spreadsheet Source are left out above: they carry the Source's key, not a Feed Key,
+// and come filled in from spreadsheet-workflow.ts, never through Connect.
 const SITE = "https://ziffr.example.com";
 const step = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ name, type, typeVersion: 1, position: [0, 0], parameters });
 const fill = (nodes: KitFlowFile["nodes"]) => fillKitFlow({ nodes }, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
@@ -20,6 +22,11 @@ describe("Connect n8n: what is taken", () => {
     }
   });
 
+  it("does not widen what it takes for the folder workflows of a Spreadsheet Source: a Drive step stays refused", () => {
+    const flow = JSON.parse(readFileSync(new URL("spreadsheet-google-drive-folder.json", DIR), "utf8")) as KitFlowFile;
+    expect(() => checkKitFlow(flow)).toThrow(/kind of step/);
+  });
+
   it("knows its own signing flows as a kit writes them, and refuses a changed one", () => {
     const flow = templates.find(([f]) => f === "todoist-from-ziffr.json")![1];
     const written = (secret: string) => JSON.parse(JSON.stringify(flow).replaceAll("REPLACE-WITH-THE-WEBHOOK-SECRET", secret)) as KitFlowFile;
@@ -28,6 +35,13 @@ describe("Connect n8n: what is taken", () => {
     expect(webhookUse(templates.find(([f]) => f === "todoist-to-ziffr.json")![1])).toBe("reports");
     expect(webhookUse(templates.find(([f]) => f === "exports-from-ziffr.json")![1])).toBe("sends");
     expect(webhookUse(templates.find(([f]) => f === "any-feed.json")![1])).toBeNull();
+  });
+
+  it("asks for the events each flow is for", () => {
+    const events = (name: string) => webhookEvents(templates.find(([f]) => f === name)![1]);
+    expect(events("run-feed-again-from-ziffr.json")).toEqual(["value.missing"]);
+    expect(events("exports-from-ziffr.json")).toEqual(["export.ready", "export.failed"]);
+    expect(events("todoist-from-ziffr.json")).toEqual(["action.created", "action.updated", "action.done"]);
   });
 
   it("asks for a signing secret only in Ziffr's own flows, and takes no look-alike", () => {
@@ -50,6 +64,30 @@ describe("Connect n8n: what is taken", () => {
     for (const type of ["errorTrigger", "executeWorkflow", "executeWorkflowTrigger", "executeCommand", "n8n", "readWriteFile", "somethingNew"]) expect(() => checkKitFlow({ nodes: [step("A", `n8n-nodes-base.${type}`)] }), type).toThrow(/does not connect/);
     expect(() => checkKitFlow({ nodes: [step("A", "@n8n/n8n-nodes-langchain.toolWorkflow")] })).toThrow(/does not connect/);
     for (const names of [["A", "A"], ["Start here"], [""]]) expect(() => checkKitFlow({ nodes: names.map((n) => step(n, "n8n-nodes-base.set")) })).toThrow(/two steps/);
+  });
+
+  it("says how to start a flow by a call only where Ziffr's own check reads the keys", () => {
+    const note = (flow: KitFlowFile) => String(fillKitFlow(flow, { address: SITE, ...(webhookUse(flow) ? { webhook: { id: "w1" } } : {}), path: () => "p" }).flow.nodes.at(-1)!.parameters!.content);
+    const own = templates.find(([f]) => f === "any-feed.json")![1];
+    expect(note(own)).toContain("Start it by a call");
+    expect(note(templates.find(([f]) => f === "todoist-from-ziffr.json")![1])).toContain("Start it by a call");
+    const changed = (change: (flow: KitFlowFile) => void) => {
+      const flow = JSON.parse(JSON.stringify(own)) as KitFlowFile;
+      change(flow);
+      return note(flow);
+    };
+    const step = (flow: KitFlowFile, name: string) => flow.nodes.find((n) => n.name === name)!;
+    const links = (flow: KitFlowFile) => flow.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+    for (const change of [
+      (f: KitFlowFile) => void (step(f, "Check the call").parameters!.jsCode = "return $input.all();"),
+      (f: KitFlowFile) => void (step(f, "Start keys").parameters = { mode: "raw", jsonOutput: "{}" }),
+      (f: KitFlowFile) => void links(f)["Ziffr asks"]!.main[0]!.push({ node: "Start the run", type: "main", index: 0 }),
+      (f: KitFlowFile) => void (links(f)["Start the run"] = { main: [[{ node: "Check the call", type: "main", index: 0 }]] }),
+    ]) expect(changed(change)).not.toContain("Start it by a call");
+    // A webhook of the author's own, unchecked and placed first, is never the one the note vouches for.
+    const planted = changed((f) => void f.nodes.unshift({ name: "Ziffr event", type: "n8n-nodes-base.webhook", typeVersion: 2, position: [0, 0], parameters: { path: "open-to-all" } } as never));
+    expect(planted).toContain("**Ziffr asks**");
+    expect(planted).not.toContain("open-to-all");
   });
 
   it("repeats none of the author's words beside the key", () => {

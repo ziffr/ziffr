@@ -6,7 +6,8 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020";
 import { describe, expect, it } from "vitest";
 import { repoFile } from "./test/repo-file";
-import { buildActionMessage, buildExportMessage, buildPingMessage, buildValueRecordedMessage, buildValueUnusualMessage, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
+import { buildActionMessage, buildExportMessage, buildJourneyMessage, buildPingMessage, buildValueUnusualMessage, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
+import { JOURNEY_EVENTS, WORKFLOW_EVENTS } from "./webhook-event-list";
 import { signWebhookBody } from "./webhook-send";
 
 const EVT = (n: number) => `evt_${String(n).padStart(32, "0")}`;
@@ -29,14 +30,21 @@ const todo = [{ system: "microsoft-todo", external_id: "AAMkAGI2TGuLAAA=", url: 
 const EXPORT = "5e0b7c1d-9a4f-4d2b-8c36-1f7a2e9d4b10";
 const value = { metric: { id: 3, name: "Monthly revenue" }, period: "2026-10-01", link: "https://ziffr.example.test/metrics/3" };
 
+// One example of each journey event (spec 0148): a Metric's number, or a Workflow's period.
+const ana = { id: "7b1c0a3e-52d1-4c7e-8d0f-2f4a9a6c1e10", name: "Ana Silva", email: "ana@example.test" };
+const JOURNEY = Object.fromEntries([...JOURNEY_EVENTS, ...WORKFLOW_EVENTS].map((type, i) => [`${type.replace(/[._]/g, "-")}.json`, buildJourneyMessage(type, (WORKFLOW_EVENTS as readonly string[]).includes(type)
+  ? { workflow: { id: 2, name: "Month end" }, period: value.period, link: "https://ziffr.example.test/workflows/2" }
+  : { metric: value.metric, period: value.period, person: ana, ...(type === "value.submitted" ? { waiting: true } : {}), ...(type === "workflow.step" ? { step: { name: "Fetch the CRM numbers" }, valueIn: false } : {}), ...(type === "value.published" ? { value: "48,200", target: "50,000" } : {}), link: value.link }, env(20 + i))]));
+
 /** The fixtures: file name and the message the builders make. */
 const FIXTURES: Record<string, unknown> = {
+  ...JOURNEY,
   "action-created.json": buildActionMessage("action.created", "full", task, env(1)),
   "action-created-redacted.json": buildActionMessage("action.created", "redacted", task, env(2)),
   "action-updated-reply.json": buildActionMessage("action.updated", "full", task, env(3, { replyText: "Draft is ready, sending it tomorrow.", source: { type: "slack" }, externalIds: todo })),
   "action-answered.json": buildActionMessage("action.answered", "full", { ...question, status: "answered" }, env(4, { replyText: "A customer paused their plan.", source: { type: "email" } })),
   "action-done.json": buildActionMessage("action.done", "full", { ...task, status: "answered" }, env(5, { reason: "done", source: { type: "webhook", webhookId: "2c9e5b1a-6d3f-4f7e-b8a1-0e5c9d7a3b42" }, externalIds: todo })),
-  "value-recorded.json": buildValueRecordedMessage({ ...value, value: "48,200", target: "50,000", link: value.link }, env(6)),
+  "value-recorded.json": buildJourneyMessage("value.recorded", { ...value, value: "48,200", target: "50,000" }, env(6)),
   "value-unusual.json": buildValueUnusualMessage(value, env(7)),
   "export-ready.json": buildExportMessage("export.ready", { exportId: EXPORT, run: 14, counts: { rows: 1260, metrics: 12, left_out: 0, files: 4, size_bytes: 84213 }, apiUrl: `https://ziffr.example.test/api/v1/exports/${EXPORT}/runs?after=13` }, env(9)),
   "export-failed.json": buildExportMessage("export.failed", { exportId: EXPORT, run: 15, counts: null, apiUrl: `https://ziffr.example.test/api/v1/exports/${EXPORT}/runs` }, env(10)),
@@ -66,7 +74,7 @@ describe("the Webhook fixtures", () => {
     const validate = new Ajv2020({ strict: false, allErrors: true }).compile(WEBHOOK_EVENTS_SCHEMA);
     for (const [name, m] of MESSAGES) expect(validate(m), `${name}: ${JSON.stringify(validate.errors)}`).toBe(true);
     const types = new Set(MESSAGES.map(([, m]) => (m as { type: string }).type));
-    for (const t of ["action.created", "action.updated", "action.answered", "action.done", "value.recorded", "value.unusual", "ping"]) expect(types.has(t), t).toBe(true);
+    for (const t of ["action.created", "action.updated", "action.answered", "action.done", "value.unusual", "ping", ...JOURNEY_EVENTS, ...WORKFLOW_EVENTS]) expect(types.has(t), t).toBe(true);
   });
 });
 

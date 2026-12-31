@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { recordProvisional, updateAskAnswered } from "./provisional";
 import { batchRead } from "./batch-reads";
 import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
@@ -57,6 +58,8 @@ import { visitHeaders } from "./demo-visit-scope";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { demoValuePeriodRefusal } from "./demo-values";
 import { parseISO } from "date-fns";
+import { FROM_APP } from "./webhook-events";
+import { announceJourney } from "./webhook-announce";
 import { workspaceToday } from "./workspace-clock";
 
 /** A value as it arrived: who sent it on which Source, the text, and the Prompt it answers if any. */
@@ -66,6 +69,9 @@ export type SubmissionInput = {
   sender: string;
   text: string;
   promptId?: number;
+  /** The Prompt of the form row a value was typed into, set by the server, never taken from a browser. It only says
+   * whether the value answers an Update Request; the Token and the words of the answer do not depend on it. */
+  formPromptId?: number;
   /** A note sent with the value (GLOSSARY: Value Note; spec 0064), untrusted: checked where it is saved, after the
    * value, which it never blocks. A program's longer note is not saved; any other is cut. */
   valueNote?: unknown;
@@ -92,10 +98,14 @@ export type SubmissionInput = {
    * Metric Owner or an Owner or Admin chose to record it as history: for a past period with no value yet it is an
    * Import. Honoured on the web form only, the Source a signed-in person's own values arrive on. */
   paste?: { import?: boolean };
-  /** Set only by recordOwnValue (record-own-value.ts), never from what a browser sends: the value and period were typed
-   * on the Metric's own page by a signed-in Submitter and are already read into `value` and `period`. Honoured on the
+  /** Set only by recordOwnValue (record-own-value.ts) and spreadsheet-sources.ts, never from what a browser sends: the
+   * value and period are the signed-in Submitter's own (typed on the Metric's page, or confirmed from their Spreadsheet
+   * Source) and are already read into `value` and `period`. Honoured on the
    * web form only. Unlike `paste`, it marks nothing and gives no right to record history. */
   typed?: boolean;
+  /** Set only by spreadsheet-sources.ts, never from what a browser sends: record only if the period has no value yet,
+   * whatever the Metric's Submission Rule. The database decides it in the one step that writes. */
+  onlyIfNone?: boolean;
   /** Set only by fillInValue (fill-in.ts), never from what a browser sends: the Metric's owner or the Workflow's owner
    * `by` enters this value for the person whose Token `sender` is (spec 0046, GLOSSARY: Filled-in Value). Honoured on the
    * web form only, with a value read already; the core checks again, for this person and this period, that `by` may. */
@@ -194,6 +204,16 @@ function writerFor(forecast: boolean, preview: boolean, record: Recording, note:
 
 /** How the answer names the period. */
 const whenWords = (label: string, forecast: boolean): string => (forecast ? `${label} (a forecast)` : label);
+
+/** Keeps a value that answers an Update Request as a Provisional value and says so, or null when it is an ordinary one.
+ * A Metric that adds up its values records it as usual. */
+async function asTodaysNumber(v: { ws: string; metric: Metric; period: string; value: number; submitterId: string | null | undefined; senderId: string; filled: Filled | null; ownerFill: unknown; input: SubmissionInput; unasked: boolean }, words: string): Promise<string | null> {
+  if (v.unasked || v.ownerFill || v.metric.in_period_aggregation === "sum") return null;
+  const asked = await updateAskAnswered(v.ws, v.metric.id, v.period, v.senderId, v.input.promptId ?? v.input.formPromptId ?? null, v.filled?.forId ?? null, v.input.source === "web_form");
+  if (!asked) return null;
+  await recordProvisional({ ws: v.ws, metricId: v.metric.id, period: v.period, value: v.value, submitterId: v.submitterId ?? null, source: v.input.source, requestId: asked.requestId, said: "a number for today is in." });
+  return `Noted as today's number: ${words}. You are still asked for the final one.`;
+}
 
 /** The Value Note to write onto a forecast; an actual value's note is written after it. */
 function aheadNote(forecast: boolean, input: SubmissionInput, [filled, submitterId]: [{ by: string } | null | undefined, string | null | undefined]) {
@@ -394,19 +414,20 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     earlierStaysUnsaid(workspaceId, metric, period, filled, senderId),
   ]);
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A number for the running period given for an Update Request is a Provisional value (spec 0149): it is kept apart and
+  // never stands in for the final one, so none of what follows a recorded value runs. A sum is complete as recorded.
+  const early = await asTodaysNumber({ ws: workspaceId, metric, period, value, submitterId, senderId, filled, ownerFill, input, unasked: preview || forecast || period !== current }, `${fv(value)} for ${when}`);
+  if (early) return log({ ...base, ok: true, outcome: "recorded", detail: early });
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const ahead = aheadNote(forecast, input, [filled, submitterId]);
   const write = writerFor(forecast, preview, record, ahead.words);
-  const { data, error } = await write(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
+  const rules = input.onlyIfNone && !forecast ? { ...may.rules, submission_rule: "reject" as const } : may.rules;
+  const { data, error } = await write(workspaceId, rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
   // Condensed in between (spec 0033): the database refuses it the same way.
   const raced = await refusedByDatabase(error, workspaceId, metric.id, period);
   if (raced) return log({ ...base, ok: false, ...raced });
-  // The database's own words stay in the server log: they name tables and constraints, not anything a person can act on.
-  if (error || !data) {
-    console.error("recording a value failed:", error?.message ?? "no row");
-    throw new Error("The value could not be recorded. Try again in a moment.");
-  }
+  if (error || !data) throw writeFailed(error);
   const imported = mayImport && data.outcome === "recorded";
   // A value outside the Allowed range waits for Approval, with no Workflow needed (range-hold.ts); a fitting one ends such a hold.
   // A forecast asks for its own Approval as it is written (forecast-values.ts).
@@ -446,6 +467,12 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   await passOn();
   // The value it became, so the intake log and the Metric's history can say how it arrived.
   return log({ ...base, ...result, valueNote, numberOnly, observationId: result.ok && !forecast ? data.observation_id : null });
+}
+
+/** The error for a value the database did not record. Its own words stay in the server log: they name tables and constraints, not anything a person can act on. */
+function writeFailed(error: { message?: string } | null): Error {
+  console.error("recording a value failed:", error?.message ?? "no row");
+  return new Error("The value could not be recorded. Try again in a moment.");
 }
 
 /** Who sent a submission and which Tokens of theirs it may use: the Token a form link or a key names, or the Tokens of the
@@ -696,6 +723,7 @@ async function proposeLate(i: { /** A Feed's State set: it is answered, never pr
   if (a) {
     await announceNewAction(a.id, { type: "system" });
     const [message] = await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: senderId, body: "Late value for a locked period.", correction_value: value, correction_status: "proposed", correction_apply: apply, correction_rows: apply ? keptRows(i.rows) : null }]);
+    await announceJourney("correction.proposed", metric.id, period, { source: { type: "system" }, personId: senderId, threadMessageId: Number(message!.id) });
     // Its note waits with the proposal and becomes the period's only if the Correction is accepted.
     if (i.note) valueNote = await noteWithProposal(ws, { messageId: Number(message!.id), metricId: metric.id, period, value }, i.note);
     else if (i.mayAsk && senderId) numberOnly = { metricId: metric.id, period, authorId: senderId, value, proposal: Number(message!.id) };
@@ -1054,6 +1082,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
     }
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     await audit(actor, { kind: "correction.accepted", object: { type: "metric", id: act.metric_id, name: metric.name }, details: { period: act.period_start, proposed_by: msg.author_id } });
     await effects.notifyDecision({ actionId: msg.action_id, ownerId: actor.personId, authorId: msg.author_id, accepted: true });
     return;
@@ -1093,6 +1122,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...((apply === "add" || apply === "one_more") && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }

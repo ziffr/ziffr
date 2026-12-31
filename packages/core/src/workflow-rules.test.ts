@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addWorkingDays, arrivalKind, defaultDueWorkingDays, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod } from "./workflow-rules";
+import { addWorkingDays, arrivalKind, defaultDueWorkingDays, dueDate, STEP_TITLE, stepLabel, unusualReasons, workingPeriod, callMoment, callWords } from "./workflow-rules";
 import { metric } from "./test/fixtures";
 import { JANUARY, periodEnd } from "./periods";
 import { addDaysTo } from "./asking-schedule";
@@ -106,7 +106,7 @@ describe("a Workflow step in words", () => {
     const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     days.forEach((day, i) => expect(stepLabel({ ...send, when: { weekday: i + 1, time: "08:00" } }, people)).toContain(`On ${day} at 08:00,`));
     expect(stepLabel(send, people, [], [{ id: 1, name: "Other" }, { id: 7, name: "Board KPIs" }])).toContain("Snapshot of Board KPIs to");
-    expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot"]);
+    expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot", "call_webhook"]);
   });
   it("adds no working days for none", () => {
     expect(addWorkingDays("2026-10-30", 0)).toBe("2026-10-30");
@@ -156,5 +156,29 @@ describe("the default Due Date of a new Workflow", () => {
       const end = "2026-12-27";
       expect(addWorkingDays(end, n) > addDaysTo(end, day)).toBe(true);
     }
+  });
+});
+
+describe("a Call a Webhook step", () => {
+  it("calls working days after the period's end, or around the due date", () => {
+    // Friday 30 Oct 2026; due 3 working days later, Wednesday 4 Nov.
+    expect(callMoment({ from: "period_end", day: 2 }, "2026-10-30", 3)).toBe("2026-11-03");
+    expect(callMoment({ from: "due", day: 0 }, "2026-10-30", 3)).toBe("2026-11-04");
+    expect(callMoment({ from: "due", day: -4 }, "2026-10-30", 3)).toBe("2026-10-29"); // over a weekend, backwards
+    expect(callMoment({ from: "due", day: 1 }, "2026-10-30", -2)).toBe("2026-11-02"); // never due before the end
+  });
+  it("says when in words", () => {
+    expect(callWords({ from: "period_end", day: 0 })).toBe("When the period ends");
+    expect(callWords({ from: "period_end", day: 2 })).toBe("2 working days after the period ends");
+    expect(callWords({ from: "due", day: 0 })).toBe("On the due date");
+    expect(callWords({ from: "due", day: -1 })).toBe("1 working day before the due date");
+    expect(callWords({ from: "due", day: 1 })).toBe("1 working day after the due date");
+  });
+  it("labels the step with how many Webhooks it calls and its name", () => {
+    const label = (more: object) => stepLabel({ type: "call_webhook", from: "due", day: 0, ...more } as never, [], []);
+    expect(label({})).toBe("On the due date: call a Webhook");
+    expect(label({ webhooks: [] })).toBe("On the due date: call no Webhook yet");
+    expect(label({ webhooks: [1], name: "Sync" })).toBe("On the due date: call 1 Webhook (Sync)");
+    expect(label({ webhooks: [1, 2] })).toBe("On the due date: call 2 Webhooks");
   });
 });

@@ -12,7 +12,7 @@ vi.mock("./db", () => ({
   db: () => ({
     from: (table: string) => ({
       select: () => ({
-        eq: () => (table === "themes" ? Promise.resolve({ data: stored.themes }) : { maybeSingle: () => Promise.resolve({ data: stored.workspace }) }),
+        eq: () => (table === "themes" ? Promise.resolve({ data: stored.themes }) : { limit: () => ({ maybeSingle: () => Promise.resolve({ data: stored.workspace }) }) }),
       }),
     }),
   }),

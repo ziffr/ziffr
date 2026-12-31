@@ -29,7 +29,7 @@ import { combinedListing } from "./internal/combined-delivery";
 import { noteKey, periodsWithNotes } from "./value-notes";
 
 /** What kind of thing happened. */
-export type TimelineKind = "asked" | "reminded" | "in" | "action" | "approval_asked" | "approved" | "sent_back" | "checked" | "note" | "published" | "locked" | "snapshot" | "checklist_sent" | "checklist_given" | "checklist_done" | "snapshot_sent" | "finished";
+export type TimelineKind = "asked" | "reminded" | "in" | "action" | "approval_asked" | "approved" | "sent_back" | "checked" | "note" | "published" | "locked" | "snapshot" | "checklist_sent" | "checklist_given" | "checklist_done" | "snapshot_sent" | "webhook_called" | "finished";
 
 /** One line of the timeline: one event, or several of the same kind close together. */
 export type TimelineEvent = {
@@ -285,13 +285,13 @@ async function periodRows(actor: Actor | KeyActor, pairs: PeriodOf[], c: Timelin
 
   const [{ data: flowRows }, prompts, valueRows, actions, states, tasks, stepRuns] = await Promise.all([
     wfIds.length ? db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).in("id", wfIds) : Promise.resolve({ data: [] }),
-    byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("sent_at").order("id").range(from, to)),
+    byIds(ids, (some, from, to) => db().from("prompts").select("id, metric_id, submitter_id, sent_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).is("update_request_id", null).order("sent_at").order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("observations").select("id, metric_id, value, value_sealed, submitter_id, entered_by, created_at, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("created_at").order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("actions").select("id, metric_id, asker_id, assignee_id, read_group_id, purpose, kind, question, created_at, workspace_id, moved_from, moved_by, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("id").range(from, to)),
     byIds(ids, (some, from, to) => db().from("period_states").select("metric_id, state, updated_at, approval_action_id, period_start").eq("workspace_id", ws).in("metric_id", some).in("period_start", periods).order("metric_id").order("period_start").range(from, to)),
     // The Workflows' Checklist Tasks of these periods: no Metric, so they are found by their Workflow.
     byIds(wfIds, (some, from, to) => db().from("actions").select("id, asker_id, assignee_id, previous_assignee_id, read_group_id, status, question, created_at, updated_at, workspace_id, metric_id, workflow_id, period_start, checklist_item_id").eq("workspace_id", ws).in("workflow_id", some).eq("purpose", "checklist").in("period_start", periods).order("id").range(from, to)),
-    byIds(wfIds, (some, from, to) => db().from("workflow_step_runs").select("workflow_id, period_start, step_id, kind, ran_at, sent, skipped, snapshot_id").eq("workspace_id", ws).in("workflow_id", some).in("period_start", periods).in("kind", ["checklist", "send_snapshot"]).order("ran_at").order("workflow_id").order("period_start").order("step_id").range(from, to)),
+    byIds(wfIds, (some, from, to) => db().from("workflow_step_runs").select("workflow_id, period_start, step_id, kind, ran_at, sent, skipped, snapshot_id").eq("workspace_id", ws).in("workflow_id", some).in("period_start", periods).in("kind", ["checklist", "send_snapshot", "call_webhook"]).order("ran_at").order("workflow_id").order("period_start").order("step_id").range(from, to)),
   ]);
   // The order matters: which values are held is read only AFTER the values themselves, never beside them. A value that
   // arrives held between the two reads would otherwise be shown to a Guest or an Access Key.
@@ -534,6 +534,13 @@ async function workflowLines(a: { ws: string; workflowId: number; period: string
       // The dashboard's name and the link only to someone who may open it; a Guest who may not is shown no line at all.
       const dash = a.dashboards.find((d) => d.id === dashOf.get(r.snapshot_id as number));
       if (dash || a.role !== "guest") lines.push({ at, kind: "snapshot_sent", metric: null, text: dash ? `Sent the Snapshot ${label} of ${dash.name} to ${to}${owner && left ? `, ${left} not sent` : ""}` : `The Snapshot was sent to ${to}`, path: dash ? `/dashboards/${dash.id}/snapshots/${r.snapshot_id}` : undefined });
+      continue;
+    }
+    if (r.kind === "call_webhook") {
+      // Where the numbers go is the Workspace's business: a Guest is shown no line of it.
+      if (a.role === "guest") continue;
+      const step = steps.find((x) => x.type === "call_webhook" && x.id === r.step_id) as { name?: string } | undefined;
+      lines.push({ at, kind: "webhook_called", metric: null, text: step?.name ? `The Webhook step “${step.name}” ran` : "A Webhook step ran" });
       continue;
     }
     const item = items.get(String(r.step_id));

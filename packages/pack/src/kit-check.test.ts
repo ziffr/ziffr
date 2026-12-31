@@ -219,6 +219,14 @@ describe("a name Ziffr may have added to", () => {
     const res = checkKit({ ...good, "flows/a.json": flow({}, { name: "Mine · Secret margin", tags: [] }) });
     expect(res.ok && res.warnings?.map((w) => w.file)).toEqual(["flows/a.json"]);
   });
+
+  it("prints the separator it speaks of", () => {
+    const named = { ...good, "flows/a.json": flow({}, { name: "Mine · Secret margin", tags: [] }) };
+    const warned = checkKit(named);
+    expect(warned.ok && warned.warnings?.[0].message).toContain("“ · ”");
+    const refused = checkKit({ ...good, "flows/a.json": flow({ parameters: { content: "## Start here\nZiffr filled in its address" } }, { name: "Mine · Sales · Acme", tags: [] }) });
+    expect(said(refused)).toContain("remove the first “ · ”");
+  });
 });
 
 describe("the Ziffr address still to be filled in", () => {
@@ -337,5 +345,13 @@ describe("code that reads like something private", () => {
 
   it("keeps a date with slashes refused outside a flow as before", () => {
     expect(said(checkKit({ ...good, "guide.md": "12/05/2026" }))).toContain("phone number");
+  });
+});
+
+describe("a web address path as a download makes one", () => {
+  it("is refused: a published kit holds no live path", () => {
+    const hook = (path: string) => checkKit({ ...good, "flows/sales.json": flow({ type: "n8n-nodes-base.webhook", parameters: { path } }) });
+    expect(JSON.stringify(hook(`ziffr-ask-${"0f".repeat(18)}`))).toContain("web address path with an id");
+    expect(hook("ziffr-ask-REPLACE-WITH-A-LONG-RANDOM-STRING").ok).toBe(true);
   });
 });

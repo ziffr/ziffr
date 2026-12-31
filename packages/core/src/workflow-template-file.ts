@@ -17,6 +17,8 @@ export function workflowTemplateFromFile(t: WorkflowTemplateFile): WorkflowTempl
         case "approve": return [{ type: "approve", approvers: s.approvers, values: s.values ?? "unusual", ...(s.nobodyElse ? { nobodyElse: s.nobodyElse } : {}) }];
         case "checklist": return [s.kind === "tick" ? { type: "checklist", kind: "tick", text: s.text, dueWorkingDays: s.dueWorkingDays } : { type: "checklist", kind: "info", text: s.text, day: s.day }];
         case "send_snapshot": return [{ type: "send_snapshot" }];
+        // The Webhooks are the Workspace's own and never travel.
+        case "call_webhook": return [{ type: "call_webhook", name: s.name, from: s.from, day: s.day }];
         default: return [s];
       }
     }),

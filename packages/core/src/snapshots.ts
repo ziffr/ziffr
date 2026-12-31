@@ -201,7 +201,7 @@ export async function snapshotChoices(actor: Actor, dashboardId: number, opts: {
   const taken = (await listable(actor, (data ?? []) as Row[])).map(summary);
   const today = opts.today ?? (await workspaceToday(ws));
   const choices = snapshotChoicesFor(first, today, await yearStartOf(ws), taken);
-  const closes = await closesOn(ws, dashboardId, metricIds, Object.values(choices).flatMap((c) => c.periods), today);
+  const closes = await closesOn(actor, dashboardId, metricIds, Object.values(choices).flatMap((c) => c.periods), today);
   for (const c of Object.values(choices)) for (const p of c.periods) p.closes = closes.has(`${p.kind}:${p.start}`);
   return choices;
 }
@@ -254,7 +254,7 @@ export async function takeSnapshot(actor: Actor, dashboardId: number, period: { 
   // Whoever takes it vouches for what it shows: every Metric on it must be one they see, or a live Offered Metric they read as a
   // non-Guest member (spec 0088 D5); never through an Access Key. The offered numbers are kept sealed in the data, marked.
   await assertSeesForCopy(actor, metricIds, { viaKey: opts.accessKeyId !== undefined });
-  const interim = !opts.automatic && !opts.close && !(await closesOn(ws, dashboardId, metricIds, [p], today)).has(`${p.kind}:${p.start}`);
+  const interim = !opts.automatic && !opts.close && !(await closesOn(actor, dashboardId, metricIds, [p], today)).has(`${p.kind}:${p.start}`);
   // The interim ones it takes the place of, by the rules of deleting one; one that stays counts as any other Snapshot does.
   const replaced = await replaceable(actor, dash.role, ofPeriod.filter((r) => r.interim && (interim || !r.shown_at)), opts.accessKeyId, opts.automatic);
   // One interim Snapshot per period: where the actor may not replace the one there is, they take none beside it.

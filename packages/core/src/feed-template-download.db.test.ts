@@ -8,6 +8,7 @@ import { db } from "./db";
 import { automationTemplateFor, feedTemplates, makeTemplates, zapierBlocksFor } from "./feed-template-download";
 import { createFeed, listFeeds, submitFeedObservations } from "./feeds";
 import { setFeedSchedule } from "./feed-schedule";
+import { openRows } from "./sealed-columns";
 import stripeShipped from "../../../docs/automations/stripe-feed.json";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { opened, workspace } from "./test/db-fixtures";
@@ -20,6 +21,9 @@ const sheets = () => feedTemplates().find((t) => t.id === "google-sheets")!.id;
 const tokens = async (metricId: number) => (await db().from("tokens").select("id", { count: "exact", head: true }).eq("metric_id", metricId)).count ?? 0;
 const settingsOf = (text: string) => (JSON.parse(text) as { nodes: { name: string; parameters: { assignments?: { assignments: { name: string; value: string }[] } } }[] }).nodes.find((n) => n.name === "Settings")!.parameters.assignments!.assignments;
 
+/** The text without the start key each download makes for itself (flow-start.ts), so that any other bearer value shows. */
+const noStartKey = (text: string) => text.replace(/Bearer [0-9a-f]{64}\b/g, "Bearer <start key>");
+
 describe("the n8n template for some Metrics and a Feed", () => {
   it("puts this Ziffr's address in the file, makes the Feed a Submitter of each Metric and names them in a starter sheet, with no key", async () => {
     const w = await ws(); const sara = await w.person("owner");
@@ -29,7 +33,7 @@ describe("the n8n template for some Metrics and a Feed", () => {
     expect(settingsOf(r.workflow).find((x) => x.name === "ziffrUrl")!.value).toBe(SITE);
     // Everything else is as shipped: still placeholders, and no key of any kind.
     expect(settingsOf(r.workflow).filter((x) => x.name !== "ziffrUrl").every((x) => x.value.startsWith("REPLACE-WITH-"))).toBe(true);
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.key).toBeNull();
     // The next steps carry this person's own values, and never a key.
     const steps = r.next.steps.map((x) => x.text).join("\n");
@@ -116,6 +120,21 @@ describe("the n8n template for some Metrics and a Feed", () => {
     const r = await automationTemplateFor(w.actor(sara), SITE, { template: sheets(), metrics: [a.id], feed: { name: "HR sheet" }, makeKey: false }, "https://ziffr.internal:8443");
     expect(settingsOf(r.workflow).find((x) => x.name === "ziffrUrl")!.value).toBe("https://ziffr.internal:8443");
     expect(JSON.stringify(r.next)).not.toContain("ziffr.internal");
+  });
+
+  it("gives the run address and signing secret to an Owner's download, and nothing to anyone else", async () => {
+    process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 92).toString("base64");
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const a = await w.metric(sara, { name: "Headcount" });
+    const { id } = await createFeed(w.actor(sara), "HR sheet");
+    const input = { template: sheets(), metrics: [a.id], feed: { id }, makeKey: false };
+    const runs = async () => (await db().from("feed_runs").select("feed_id, workspace_id, url, secret").eq("feed_id", id)).data as { feed_id: string; workspace_id: string; url: string; secret: string }[];
+    await expect(automationTemplateFor(w.actor(ben, "member"), SITE, input, SITE, "https://hooks.example.org")).rejects.toThrow(Forbidden);
+    expect(await runs()).toEqual([]);
+    const r = await automationTemplateFor(w.actor(sara), SITE, input, SITE, "https://hooks.example.org");
+    const [row] = await openRows("feed_runs", w.actor(sara).workspaceId, await runs());
+    expect(row.url).toMatch(/^https:\/\/hooks\.example\.org\/webhook\/ziffr-ask-/);
+    expect(r.workflow).toContain(row.secret);
   });
 
   it("is for Owners and Admins only, never Members, Guests, keys or the demo", async () => {
@@ -307,7 +326,7 @@ describe("the Feed's schedule in the file", () => {
     expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
@@ -325,7 +344,7 @@ describe("the Feed's schedule in the file", () => {
     expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
@@ -343,7 +362,7 @@ describe("the Feed's schedule in the file", () => {
     expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
@@ -361,7 +380,7 @@ describe("the Feed's schedule in the file", () => {
     expect(Object.keys(file.connections)).toContain("Mondays at 08:00");
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     // The Metrics are told by the Feed at run time (the figure of each), never written into the file.
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
@@ -393,7 +412,7 @@ describe("the Feed's schedule in the file", () => {
     expect(file.settings!.timezone).toBe("Europe/Berlin");
     expect(r.scheduleNote).toBe("Mondays at 08:00, Europe/Berlin");
     expect(r.workflow).toContain("Not set up yet: Ziffr Feed Key: Attio");
-    expect(r.workflow).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
+    expect(noStartKey(r.workflow)).not.toMatch(/zk_|Bearer [A-Za-z0-9]/);
     expect(r.workflow).not.toContain(r.metrics[0].slug);
   });
 

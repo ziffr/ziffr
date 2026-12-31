@@ -12,6 +12,7 @@ import { deckShareGaps, readKeptNumbers } from "./deck-snapshots";
 import { createDeck, saveDeck } from "./decks";
 import { archiveChosenMetrics, deleteChosenMetrics, planMetricDelete, type DeleteChoices } from "./metric-delete";
 import { exportMetricRecord } from "./metric-record";
+import { importProvisional } from "./provisional";
 import { deleteMetric } from "./metrics";
 import { ask, reply } from "./questions";
 import { share } from "./sharing";
@@ -126,6 +127,20 @@ describe("the record", () => {
 });
 
 describe("deleting", () => {
+  it("holds every stored Provisional value in the record, so one that came since stops the deletion (spec 0149)", async () => {
+    const { w, sara, owner } = await setup();
+    const lone = await w.metric(sara, { name: "Lone" });
+    const early = (value: number, period = "2026-11-01") => importProvisional(w.id, lone.id, period, value, { asOf: period });
+    await early(1111);
+    await early(2222);
+    await early(3333, "2026-12-01");
+    const { zip } = await exportMetricRecord(owner, [lone.id]);
+    const values = Object.entries(unzip(zip)).find(([name]) => name.endsWith("values.csv") && !name.includes("history"))![1];
+    for (const v of ["1111", "2222", "3333"]) expect(values).toContain(v);
+    await early(4444);
+    await expect(remove(owner, [lone.id], all, "Lone")).rejects.toThrow("changed since you downloaded");
+  });
+
   it("needs the record of exactly this set, as it is now, and the typed words; until then nothing changes", async () => {
     const { w, sara, owner, rev, cost, margin, dash } = await setup();
     const ids = [rev.id, cost.id, margin.id];

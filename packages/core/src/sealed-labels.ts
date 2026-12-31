@@ -28,4 +28,7 @@ export const SEALED_LABELS: Record<string, string> = {
   "export_destinations.sftp_key": "Storage logins of Scheduled Exports", "export_destinations.sftp_passphrase": "Storage logins of Scheduled Exports",
   "whatsapp_links.wa_id": "WhatsApp accounts of people", "whatsapp_links.phone": "WhatsApp numbers of people",
   "whatsapp_link_codes.wa_id": "WhatsApp accounts waiting to be confirmed", "whatsapp_link_codes.phone": "WhatsApp numbers waiting to be confirmed", "whatsapp_link_codes.digits": "Digits waiting to be sent to WhatsApp",
+  "spreadsheet_sources.name": "Spreadsheet names", "spreadsheet_places.detail": "Places in spreadsheets", "spreadsheet_names.name": "Names used in spreadsheets",
+  "provisional_values.value": "Provisional values",
+  "feed_runs.url": "Addresses that run a Feed", "feed_runs.secret": "Secrets for running a Feed", "feed_runs.suggested_url": "Suggested addresses that run a Feed",
 };

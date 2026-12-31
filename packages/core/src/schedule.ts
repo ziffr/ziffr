@@ -337,12 +337,22 @@ async function othersAsked(actor: Actor, daysAhead: number, now: Date, scope: "l
 /** When each of these Metrics' value for one period is due: by its Workflow, else the first working day after the period
  * ends, as a Schedule dates it. A date only; it reads no value and checks no Actor, so the caller fixes which Metrics. */
 export async function dueDays(ws: string, metrics: readonly Metric[], start: string, now = new Date()): Promise<Map<number, string>> {
+  const { due } = await dueDateLookup(ws, now);
+  return new Map(metrics.map((m) => [m.id, due(m, start)]));
+}
+
+/** The same rule for many periods after one read: the Workspace's day and year, and the due day of a Metric's period. It reads no value and checks no Actor. */
+export async function dueDateLookup(ws: string, now = new Date()): Promise<{ today: string; yearStart: YearStart; due: (m: Metric, start: string) => string }> {
   const ctx = await loadContext(ws, now);
-  return new Map(metrics.map((m) => {
-    const workflowId = (m as Metric & { workflow_id?: number | null }).workflow_id;
-    const cfg = workflowId ? ctx.workflows.get(workflowId) : undefined;
-    return [m.id, cfg ? dueDate(start, m.period, cfg) : addWorkingDays(periodEnd(start, m.period), 1)];
-  }));
+  return {
+    today: ctx.today,
+    yearStart: ctx.yearStart,
+    due: (m, start) => {
+      const workflowId = (m as Metric & { workflow_id?: number | null }).workflow_id;
+      const cfg = workflowId ? ctx.workflows.get(workflowId) : undefined;
+      return cfg ? dueDate(start, m.period, cfg) : addWorkingDays(periodEnd(start, m.period), 1);
+    },
+  };
 }
 
 /** The values asked for and not yet in on these Metrics, within the 90 days back and `daysAhead` ahead (1 to 60), by who owes them and the Due Date. It checks no Actor: the
@@ -375,7 +385,7 @@ function noDueDatePeriod(m: Metric, since: string, ctx: Ctx): { start: string; d
 /** The periods Ziffr asked for and has no answer to, by Metric and by the Submitter whose value it is (the one stood in
  * for, where a Stand-in was asked). Only the first days of the periods are read. */
 async function openRequests(ws: string, metricIds: number[], from: string, today: string): Promise<Map<string, string[]>> {
-  const rows = await allRows<{ metric_id: number; submitter_id: string; stands_in_for: string | null; period_start: string }>((a, b) => db().from("prompts").select("metric_id, submitter_id, stands_in_for, period_start").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).gte("period_start", from).lt("period_start", today).order("id").range(a, b));
+  const rows = await allRows<{ metric_id: number; submitter_id: string; stands_in_for: string | null; period_start: string }>((a, b) => db().from("prompts").select("metric_id, submitter_id, stands_in_for, period_start").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).gte("period_start", from).lt("period_start", today).is("update_request_id", null).order("id").range(a, b));
   const out = new Map<string, string[]>();
   for (const r of rows) {
     const key = `${r.metric_id}:${r.stands_in_for ?? r.submitter_id}`;

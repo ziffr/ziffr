@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { checkKit } from "../../pack/src/kit-check.js";
-import { exportAutomation, kitFlow, type Workflow } from "./automation.js";
+import { differences, exportAutomation, kitFlow, plan, type Workflow } from "./automation.js";
 import { applyAutomation, exportToKit } from "./automations.js";
 import type { Context } from "./context.js";
 
@@ -137,5 +137,36 @@ describe("a kit's flow", () => {
     writeFileSync(join(folder, "secret-margin-acme.json"), JSON.stringify(exportAutomation({ ...built, name: "Weekly sales · Secret margin · Acme" }, "w1")));
     const named = exportToKit(ctx, "secret-margin-acme.json", "kits/figures");
     expect(named).toMatchObject({ file: join(folder, "kits/figures/flows/weekly-sales-w1.json") });
+  });
+});
+
+describe("a flow's start key and signing secret", () => {
+  const start = (startKey: string, signingSecret: string, path = "ziffr-ask-1"): Workflow => ({
+    name: "Figures",
+    connections: {},
+    nodes: [
+      { id: "h", name: "Ziffr asks", type: "n8n-nodes-base.webhook", parameters: { path } },
+      { id: "k", name: "Start keys", type: "n8n-nodes-base.set", parameters: { assignments: { assignments: [{ name: "startKey", value: startKey }, { name: "signingSecret", value: signingSecret }] } } },
+    ],
+  });
+  const live = start("1f".repeat(32), "2e".repeat(32));
+  const secrets = [/1f1f/, /2e2e/];
+
+  it("is in no export, no kit flow and no list of differences", () => {
+    const exported = exportAutomation(live, "w1");
+    const { flow } = kitFlow(exported);
+    // Also a kit flow made straight from the live flow, and values no key shape would catch.
+    const short = kitFlow(start("hunter2hunter2", "swordfish-swordfish")).flow;
+    const shown = [JSON.stringify(exported), JSON.stringify(flow), JSON.stringify(short), differences(live, start("3d".repeat(32), "4c".repeat(32))).join("\n")];
+    for (const text of shown) for (const secret of [...secrets, /3d3d/, /4c4c/, /hunter2|swordfish/]) expect(text).not.toMatch(secret);
+    expect(JSON.stringify(flow)).toContain("<fill in startKey>");
+    expect(checkKit({ "pack.json": pack, "flows/figures.json": JSON.stringify(flow) })).toMatchObject({ ok: true });
+    // A kit that carries a start key of its own is refused.
+    expect(checkKit({ "pack.json": pack, "flows/figures.json": JSON.stringify(start("5b".repeat(32), "")) }).ok).toBe(false);
+  });
+
+  it("stays the target's own when an export is applied", () => {
+    const { body } = plan(exportAutomation(start("3d".repeat(32), "4c".repeat(32), "other"), "w1") as unknown as Workflow, live);
+    expect(body.nodes.find((n) => n.name === "Start keys")!.parameters).toEqual(live.nodes[1]!.parameters);
   });
 });

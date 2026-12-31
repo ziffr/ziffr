@@ -82,6 +82,8 @@ describe("claiming a Feed", () => {
     const template = JSON.parse(readFileSync(new URL("../../../docs/automations/any-feed.json", import.meta.url), "utf8")) as { name: string; nodes: { credentials?: Record<string, { id?: string | null; name: string }> }[] };
     const name = `Ziffr Feed Key (${feed.name})`;
     for (const node of template.nodes) if (node.credentials?.httpHeaderAuth?.name === "Ziffr Feed Key") node.credentials.httpHeaderAuth = { id: null, name };
+    // As Ziffr's own download does, the webhook's path is filled in.
+    for (const node of template.nodes as { parameters?: { path?: string } }[]) if (node.parameters?.path) node.parameters.path = node.parameters.path.replace("REPLACE-WITH-A-LONG-RANDOM-STRING", "0123456789abcdef");
     return {
       template: { tool: "n8n", fileName: "any-feed.json", workflow: JSON.stringify(template), startSheet: "period,figure\n" },
       credential: { name, type: "httpHeaderAuth", header: "Authorization", value: `Bearer ${SECRET}`, allowedDomain: allowedDomain ?? new URL(ziffr.url).host },
@@ -135,13 +137,16 @@ describe("claiming a Feed", () => {
     const done = await claims.claim(ctx, "live", 7, { waitMs: 10 });
     expect(done).toMatchObject({ done: true, imported: true, on: false, workspace, keyExpiresOn: "2027-12-28", startSheet: "period,figure\n" });
     expect(opened).toHaveLength(1);
-    expect(seen.at(-1)!.authorization).toBeUndefined();
+    const [claimed, suggested] = seen.slice(-2) as [typeof seen[number], typeof seen[number]];
+    expect(claimed.authorization).toBeUndefined();
+    // Then the Feed's own key suggests where the automation is called (spec 0149), and nothing else goes with it.
+    expect(suggested).toEqual({ authorization: `Bearer ${SECRET}`, body: { url: expect.stringMatching(/\/webhook\/ziffr-ask-[0-9a-f]+$/) } });
     const written = await api().workflow(done.id as string);
     expect(written.active).toBe(false);
     const [credential] = await ourCredentials();
     expect(written.nodes.filter((n) => n.credentials?.httpHeaderAuth).map((n) => n.credentials!.httpHeaderAuth)).toContainEqual({ id: credential!.id, name: credential!.name });
     const everything = [JSON.stringify(done), ...files(folder)].join("\n");
-    for (const hidden of [SECRET, CODE, String(seen.at(-1)!.body.codeVerifier)]) expect(everything).not.toContain(hidden);
+    for (const hidden of [SECRET, CODE, String(claimed.body.codeVerifier)]) expect(everything).not.toContain(hidden);
     // The listener is gone and the verifier with it.
     await expect(browserReturns(port, 7)).rejects.toThrow();
     expect(await claims.claim(ctx, "live", 7, { waitMs: 10 })).toMatchObject({ done: false });

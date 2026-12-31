@@ -24,8 +24,8 @@ describe("ready-made workflows for a Webhook", () => {
       expect(out.fileName).toBe(`ziffr-${file}`);
       const flow = JSON.parse(out.workflow) as { name: string; tags: { name: string }[] };
       expect(flow.name).toBe(`${(JSON.parse(docs(file)) as { name: string }).name} · Acme Trading and Holdings Group`);
-      expect(flow.tags.map((t) => t.name)).toEqual(["Ziffr", "Acme Trading and Holdin…", file === "exports-from-ziffr.json" ? "Export" : "Tasks"]);
-      expect(out.workflow).toContain('"https://ziffr.example"');
+      expect(flow.tags.map((t) => t.name)).toEqual(["Ziffr", "Acme Trading and Holdin…", file === "exports-from-ziffr.json" ? "Export" : file === "run-feed-again-from-ziffr.json" ? "Feed" : "Tasks"]);
+      if (docs(file).includes("REPLACE-WITH-YOUR-ZIFFR-ADDRESS")) expect(out.workflow).toContain('"https://ziffr.example"');
       expect(out.workflow).not.toContain('"https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"');
     }
   });

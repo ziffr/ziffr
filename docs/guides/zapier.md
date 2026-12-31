@@ -190,6 +190,10 @@ A timeout or an answer 502, 503 or 504 means "not now". The step errors and Zapi
 
 More: [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
 
+## Start the Zap by a call
+
+A Zap with a schedule can also be started by a call ("Ziffr asks"): use the trigger **Webhooks by Zapier, Catch Raw Hook**, which hands you the headers, and add a **Filter** step right after it: continue only if the `Authorization` header exactly matches `Bearer ` and a long random key of your own. Without the filter anyone who learns the address can start the Zap. A Zapier filter cannot check Ziffr's Webhook signature, so use the key. Keep the address and the key to yourself.
+
 ## Keep the Feed Key safe
 
 - Anyone who can open or copy the Zap, or read its run history, can read the key in the header.
@@ -227,6 +231,10 @@ On the first run, watch for:
 3. Open the Metric's **History** tab. The value is listed with your Feed under **Submitted by**.
 
 Nobody asks a Feed for a value. Give the Metric's Workflow an **Escalation** step, so the owner hears when the Zap stops sending.
+
+## When a number is missing
+
+Ziffr can call Zapier when the number has not arrived by its Due Date: add a Webhook with the event **A number is missing after its Due Date** (`value.missing`) and see [Run a Feed again](../automations/run-feed-again.md#make-and-zapier).
 
 ## Related
 

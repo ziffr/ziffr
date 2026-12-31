@@ -103,7 +103,7 @@ const Line = ({ n, children }: { n: number; children: React.ReactNode }) => (n >
 export function RetentionCounts({ p }: { p: RetentionPreview }) {
   if (p.problem) return <p role="status" className="text-sm">{p.problem}</p>;
   const condense = p.setting.then === "condense";
-  const removesNothing = [p.periods, p.forecasts, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].every((n) => n === 0);
+  const removesNothing = [p.periods, p.forecasts, p.provisional, p.projections, p.targets, p.breakdownRows, p.supersededValues, p.valueNotes, p.lockedPeriods].every((n) => n === 0);
   return (
     <div role="status" className="space-y-2 text-sm">
       {p.periods === 0 ? (
@@ -121,6 +121,7 @@ export function RetentionCounts({ p }: { p: RetentionPreview }) {
         <Line n={p.targets}>{plural(p.targets, "Target")} {condense ? "are folded into the Condensed Values, so Attainment stays" : "go with their periods"}.</Line>
         <Line n={p.projections}>{plural(p.projections, "Projection")} of past periods go: they were never values.</Line>
         <Line n={p.forecasts}>{plural(p.forecasts, "forecast")} of past periods go, in both modes.</Line>
+        <Line n={p.provisional}>{plural(p.provisional, "Provisional value")} of past periods go, in both modes.</Line>
         <Line n={p.lockedPeriods}>{plural(p.lockedPeriods, "locked period")} {condense ? "are condensed, and the Condensed Value stays locked" : "would be deleted, although they are locked"}.</Line>
         <Line n={p.heldBack}>{plural(p.heldBack, "older period")} stay: open questions, tasks, corrections or approvals still hold them.</Line>
         <Line n={p.uneven}>{plural(p.uneven, "older period")} stay as they are: a longer period would show them differently if condensed.</Line>
@@ -143,13 +144,14 @@ function AllCounts({ p }: { p: WorkspaceRetentionPreview }) {
       <p className="font-medium">
         {plural(p.applies, "Metric")} would get this Retention{p.totals.periods > 0
           ? `; ${plural(p.totals.periods, "period")} (${plural(p.totals.values, "value")}) would be ${condense ? `condensed into ${plural(p.totals.condensedValues, "Condensed Value")}` : "deleted"}`
-          : p.totals.forecasts > 0 ? "" : ", and nothing would change today"}.
+          : p.totals.forecasts + p.totals.provisional > 0 ? "" : ", and nothing would change today"}.
       </p>
       {p.skipped.count > 0 && <p className="text-muted-foreground">{plural(p.skipped.count, "Metric")} are left out. {p.skipped.reasons.join(" ")}</p>}
       <ul className="max-h-48 list-disc space-y-1 overflow-auto pl-5 text-muted-foreground">
         {p.metrics.filter((m) => m.periods > 0).map((m) => <li key={m.metricId}>{m.name}: {plural(m.periods, "period")} from {dayWords(m.firstPeriod!)} to {dayWords(m.lastPeriod!)}.</li>)}
       </ul>
       {p.totals.forecasts > 0 && <p>{plural(p.totals.forecasts, "forecast")} of past periods would go.</p>}
+      {p.totals.provisional > 0 && <p>{plural(p.totals.provisional, "Provisional value")} of past periods would go.</p>}
       {p.totals.lockedPeriods > 0 && !condense && <p>{plural(p.totals.lockedPeriods, "locked period")} would be deleted.</p>}
       {!condense && p.totals.periods > 0 && <p>Snapshots and decks that already show these values keep them. Delete those first if they must go too.</p>}
     </div>

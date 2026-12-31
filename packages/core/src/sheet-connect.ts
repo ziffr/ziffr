@@ -12,7 +12,7 @@ import { db } from "./db";
 import { refuseInDemo } from "./demo";
 import { automationTemplateFor } from "./feed-template-download";
 import { metricHistory } from "./dashboards";
-import { assertManagesFeeds, createFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
+import { assertManagesFeeds, createFeed, removeFeedFromMetric, retireFeedKey } from "./feeds";
 // A Metric the actor may not change is neither listed, named nor put into a script: another person's stays theirs.
 import { canEditMetric } from "./metrics";
 import { assertNotMadeUp } from "./made-up-person";
@@ -234,6 +234,6 @@ export async function connectSheet(actor: Actor, tool: SheetTool, numbers: unkno
   // Only after the new key and file are made: a failure before leaves the running workflow as it was, what it sends
   // and its key.
   for (const m of dropped) await removeFeedFromMetric(actor, m.id, feedId);
-  for (const key of earlier) await revokeFeedKey(actor, key.id);
+  for (const key of earlier) await retireFeedKey(actor, key.id);
   return { fileName: SHEET_FILE_NAME[tool], workflow: beginnerFile(made.workflow, tool, where), feedId, keyExpiresOn: made.key?.expiresOn ?? null, signIn: where.signIn };
 }

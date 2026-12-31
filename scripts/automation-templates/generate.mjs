@@ -4,8 +4,11 @@
 //   node scripts/automation-templates/generate.mjs          writes docs/automations/*.json
 //   node scripts/automation-templates/generate.mjs --check  fails when a file differs (CI runs this as a test)
 import { addChangePath } from "./change.mjs";
+import { addStartTrigger, HMAC, START_KEY_PLACEHOLDER } from "./start.mjs";
+import { folderFlows } from "./folder.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { runFeedAgain } from "./run-feed-again.mjs";
 import { fileURLToPath } from "node:url";
 import { makeFeedBlueprint } from "../../packages/core/src/make-blueprint.ts";
 
@@ -14,6 +17,7 @@ const read = (p) => readFileSync(new URL(p, here), "utf8");
 const code = (name) => read(`code/${name}.js`);
 const helpers = (name) => read(`helpers/${name}.js`).trim();
 const BASE = JSON.parse(read("base-nodes.json"));
+for (const node of [BASE.signFrom, BASE.signTo]) node.parameters.jsCode = node.parameters.jsCode.replace("@@HMAC@@", () => HMAC);
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const fill = (tpl, vars) => Object.entries(vars).reduce((s, [k, v]) => s.split(`@@${k}@@`).join(v), tpl);
 
@@ -74,17 +78,19 @@ class WF {
     const manual = { parameters: {}, id: nid(this.key, name), name, type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [schedule.position[0], schedule.position[1] + 140] };
     return { nodes: [...this.nodes, manual], conn: { ...this.conn, [name]: clone(this.conn[schedule.name]) } };
   }
-  // A node that sends the Feed Key follows no redirect, so the key is never carried on to another address.
-  file() { const { nodes, conn } = this.withManualStart(); for (const n of nodes) if (n.credentials?.httpHeaderAuth?.name === "Ziffr Feed Key") n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
+  // A node that sends the Feed Key or a Spreadsheet Source's key follows no redirect, so it is never carried on elsewhere.
+  file() { const { nodes, conn } = this.withManualStart(); for (const n of nodes) if (["Ziffr Feed Key", "Ziffr Spreadsheet Key"].includes(n.credentials?.httpHeaderAuth?.name)) n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
 }
 
 /** The task-list workflows also name whose list this is: they take only that person's Tasks (a Webhook is sent every Action of the Workspace). */
 const ASSIGNEE_FIELD = ["assigneeEmail", "REPLACE-WITH-THE-EMAIL-OF-THE-LIST-OWNER"];
 const BASE_FIELDS = [["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["webhookId", "REPLACE-WITH-THE-WEBHOOK-ID"], ["secret", "REPLACE-WITH-THE-WEBHOOK-SECRET"]];
-const SELF_HOSTED = "Self-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto.";
+/** Flows that start by Ziffr's message take it with this key too, so another system can send the same message. */
+const START_FIELD = ["startKey", START_KEY_PLACEHOLDER];
+const BY_KEY = "Another system can send the same message as Ziffr with the header Authorization: Bearer <startKey> (Settings node; a long random value, 24 characters or more).";
 
 function verifyCode(s, { extra = "() => ({})", close = "patch", helperFile }) {
-  return fill(code("verify"), { LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), EXTRA: extra, HEADING: code("heading").trimEnd(), CLOSE: close });
+  return fill(code("verify"), { HMAC, LABEL: s.label, SYSTEM: s.system, HELPERS: helpers(helperFile), EXTRA: extra, HEADING: code("heading").trimEnd(), CLOSE: close });
 }
 const findCode = (s, helperFile, match) => fill(code("find"), { SYSTEM: s.system, HELPERS: helpers(helperFile), MATCH: match ?? "isOwn(t.notes, v)" });
 const prepareCode = (s, helperFile) => fill(code("prepare"), { SYSTEM: s.system, HELPERS: helpers(helperFile) });
@@ -109,13 +115,13 @@ function sharedTo(w, s, fields, steps, noteText, { gettasks, refcheck, whole, he
 }
 
 const FROM_EVENTS = "(events: action.created, action.updated, action.done)";
-const sticky = (s, listIds, nodes) => `Ziffr to ${s.label}\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and ${listIds}.\n2. ${s.credNote(nodes)}\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr ${FROM_EVENTS}.\n\n${SELF_HOSTED} Details: docs/automations/${s.file}.md`;
+const sticky = (s, listIds, nodes) => `Ziffr to ${s.label}\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and ${listIds}.\n2. ${s.credNote(nodes)}\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr ${FROM_EVENTS}.\n\n${BY_KEY} Details: docs/automations/${s.file}.md`;
 
 /** A task list with a create, an update and a list call (To Do, Google Tasks, Asana): the same graph. */
 function listFrom(s) {
   const w = new WF(`${s.key}-from`, `Ziffr to ${s.label}`);
   w.note(sticky(s, s.listIds, "the three HTTP Request nodes"), s.noteHeight ?? 300);
-  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ASSIGNEE_FIELD, ...s.fields], 220, 300);
+  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, START_FIELD, ASSIGNEE_FIELD, ...s.fields], 220, 300);
   w.code("Verify and filter", verifyCode(s, { helperFile: s.helper }), 440, 300);
   w.copy(BASE.answer, 660, 300); w.copy(BASE.switch, 880, 300);
   w.http("List tasks", "GET", s.listUrl, s.cred, 1100, 200, { query: s.listQuery });
@@ -143,7 +149,7 @@ const SYSTEMS_LIST = [
     credNote: (n) => `Add the Microsoft To Do credential to ${n}.`,
     listUrl: "=https://graph.microsoft.com/v1.0/me/todo/lists/{{ $('Settings').first().json.listId }}/tasks", listQuery: [["$top", "100"]],
     updateMethod: "PATCH", updateUrl: "=https://graph.microsoft.com/v1.0/me/todo/lists/{{ $('Settings').first().json.listId }}/tasks/{{ encodeURIComponent($json.taskId) }}",
-    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the To Do list (from Microsoft Graph: `GET /me/todo/lists`).\n2. Add the Microsoft To Do credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were ticked or un-ticked, and passes on a line starting \"Reply:\" in a task's notes.\n\nSelf-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto. Details: docs/automations/microsoft-todo.md",
+    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the To Do list (from Microsoft Graph: `GET /me/todo/lists`).\n2. Add the Microsoft To Do credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were ticked or un-ticked, and passes on a line starting \"Reply:\" in a task's notes.\n\nDetails: docs/automations/microsoft-todo.md",
   },
   {
     key: "google-tasks", system: "google-tasks", label: "Google Tasks", file: "google-tasks", helper: "google-tasks",
@@ -153,7 +159,7 @@ const SYSTEMS_LIST = [
     listUrl: "=https://tasks.googleapis.com/tasks/v1/lists/{{ $('Settings').first().json.listId }}/tasks", listQuery: [["maxResults", "100"], ["showCompleted", "true"], ["showHidden", "true"]],
     listQueryTo: [["maxResults", "100"], ["showCompleted", "true"], ["showHidden", "true"], ["updatedMin", "={{ new Date(Date.now() - 7 * 864e5).toISOString() }}"]],
     updateMethod: "PATCH", updateUrl: "=https://tasks.googleapis.com/tasks/v1/lists/{{ $('Settings').first().json.listId }}/tasks/{{ encodeURIComponent($json.taskId) }}",
-    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the task list (`@default` is your main list).\n2. Add the Google Tasks credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were ticked or un-ticked, and passes on a line starting \"Reply:\" in a task's notes.\n\nSelf-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto. Details: docs/automations/google-tasks.md",
+    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the task list (`@default` is your main list).\n2. Add the Google Tasks credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were ticked or un-ticked, and passes on a line starting \"Reply:\" in a task's notes.\n\nDetails: docs/automations/google-tasks.md",
   },
   {
     key: "asana", system: "asana", label: "Asana", file: "asana", helper: "asana",
@@ -163,7 +169,7 @@ const SYSTEMS_LIST = [
     listUrl: `=${ASANA_API}/projects/{{ $('Settings').first().json.projectId }}/tasks`, listQuery: [["opt_fields", "name,notes,completed,permalink_url"], ["limit", "100"]],
     createUrl: `${ASANA_API}/tasks`,
     updateMethod: "PUT", updateUrl: `=${ASANA_API}/tasks/{{ encodeURIComponent($json.taskId) }}`,
-    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the Asana project.\n2. Add the Asana credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed or reopened, and passes on a line starting \"Reply:\" in a task's description.\n\nSelf-hosted n8n: set NODE_FUNCTION_ALLOW_BUILTIN=crypto. Details: docs/automations/asana.md",
+    toNote: "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the Asana project.\n2. Add the Asana credential to the List tasks node.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed or reopened, and passes on a line starting \"Reply:\" in a task's description.\n\nDetails: docs/automations/asana.md",
   },
 ];
 
@@ -179,8 +185,8 @@ const TODOIST = { key: "todoist", system: "todoist", label: "Todoist", file: "to
 function todoistFrom() {
   const s = TODOIST;
   const w = new WF("todoist-from", "Ziffr to Todoist");
-  w.note("Ziffr to Todoist\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and the id of the Todoist project.\n2. Add the Todoist credential to the HTTP Request nodes.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr " + FROM_EVENTS + ".\n\n" + SELF_HOSTED + " Details: docs/automations/todoist.md");
-  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ASSIGNEE_FIELD, ...s.fields], 220, 300);
+  w.note("Ziffr to Todoist\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and the id of the Todoist project.\n2. Add the Todoist credential to the HTTP Request nodes.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr " + FROM_EVENTS + ".\n\n" + BY_KEY + " Details: docs/automations/todoist.md");
+  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, START_FIELD, ASSIGNEE_FIELD, ...s.fields], 220, 300);
   w.code("Verify and filter", verifyCode(s, { helperFile: "todoist", close: "close" }), 440, 300);
   w.copy(BASE.answer, 660, 300);
   const sw = clone(BASE.switch);
@@ -206,7 +212,7 @@ function todoistTo() {
   const proj = ["project_id", "={{ $('Settings').first().json.projectId }}"];
   const active = (x, y) => w.http("List active tasks", "GET", `${TODO_API}/tasks`, s.cred, x, y, { query: [proj, ["limit", "100"]] });
   const completed = (x, y) => w.http("List completed tasks", "GET", `${TODO_API}/tasks/completed/by_completion_date`, s.cred, x, y, { query: [proj, ["since", "={{ new Date(Date.now() - 7 * 86400000).toISOString() }}"], ["until", "={{ new Date().toISOString() }}"], ["limit", "100"]] });
-  sharedTo(w, s, s.fields, [active, completed], "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the Todoist project.\n2. Add the Todoist credential to the two List nodes.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed in the last 7 days or reopened, and passes on a line starting \"Reply:\" in a task's description.\n\n" + SELF_HOSTED + " Details: docs/automations/todoist.md", { helperFile: "todoist", gettasks: "TASKS($('List active tasks').first().json, $input.first().json)" });
+  sharedTo(w, s, s.fields, [active, completed], "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the Todoist project.\n2. Add the Todoist credential to the two List nodes.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed in the last 7 days or reopened, and passes on a line starting \"Reply:\" in a task's description.\n\nDetails: docs/automations/todoist.md", { helperFile: "todoist", gettasks: "TASKS($('List active tasks').first().json, $input.first().json)" });
   return w;
 }
 
@@ -216,8 +222,8 @@ const PLANNER = { key: "planner", system: "planner", label: "Planner", file: "pl
 function plannerFrom() {
   const s = PLANNER;
   const w = new WF("planner-from", "Ziffr to Planner");
-  w.note("Ziffr to Planner\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and the id of the plan and of the bucket new tasks go into (Microsoft Graph: GET /me/planner/plans, GET /planner/plans/{id}/buckets).\n2. Add a credential \"OAuth2 API\" for Microsoft Graph (scope Tasks.ReadWrite) to the HTTP Request nodes.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr " + FROM_EVENTS + ".\n\n" + SELF_HOSTED + " Details: docs/automations/planner.md", 340);
-  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, ASSIGNEE_FIELD, ["planId", "REPLACE-WITH-THE-PLAN-ID"], ["bucketId", "REPLACE-WITH-THE-BUCKET-ID"]], 220, 300);
+  w.note("Ziffr to Planner\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, the email address you have in Ziffr (assigneeEmail) and the id of the plan and of the bucket new tasks go into (Microsoft Graph: GET /me/planner/plans, GET /planner/plans/{id}/buckets).\n2. Add a credential \"OAuth2 API\" for Microsoft Graph (scope Tasks.ReadWrite) to the HTTP Request nodes.\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr " + FROM_EVENTS + ".\n\n" + BY_KEY + " Details: docs/automations/planner.md", 340);
+  w.copy(BASE.hook, 0, 300); w.settings([...BASE_FIELDS, START_FIELD, ASSIGNEE_FIELD, ["planId", "REPLACE-WITH-THE-PLAN-ID"], ["bucketId", "REPLACE-WITH-THE-BUCKET-ID"]], 220, 300);
   w.code("Verify and filter", verifyCode(s, { helperFile: "planner", extra: "(notes) => ({ detailsBody: { description: notes } })" }), 440, 300);
   w.copy(BASE.answer, 660, 300); w.copy(BASE.switch, 880, 300);
   w.http("List tasks", "GET", `=${PLAN_API}/plans/{{ $('Settings').first().json.planId }}/tasks`, s.cred, 1100, 200);
@@ -239,7 +245,7 @@ function plannerTo() {
   const list = (x, y) => w.http("List tasks", "GET", `=${PLAN_API}/plans/{{ $('Settings').first().json.planId }}/tasks`, s.cred, x, y);
   const refs = (x, y) => w.code("Tasks with a Ziffr ref", code("planner-refs"), x, y);
   const details = (x, y) => w.http("Read notes", "GET", `=${PLAN_API}/tasks/{{ encodeURIComponent($json.id) }}/details`, s.cred, x, y);
-  sharedTo(w, s, [["planId", "REPLACE-WITH-THE-PLAN-ID"]], [list, refs, details], "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the plan.\n2. Add the Microsoft Graph \"OAuth2 API\" credential to the List tasks and Read notes nodes.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed or reopened, and passes on a line starting \"Reply:\" in a task's notes (its description).\n\n" + SELF_HOSTED + " Details: docs/automations/planner.md", {
+  sharedTo(w, s, [["planId", "REPLACE-WITH-THE-PLAN-ID"]], [list, refs, details], "1. Fill in the Settings node: your Ziffr address, the Webhook's id and secret, and the id of the plan.\n2. Add the Microsoft Graph \"OAuth2 API\" credential to the List tasks and Read notes nodes.\n3. Activate the workflow. Every 5 minutes it tells Ziffr which tasks were completed or reopened, and passes on a line starting \"Reply:\" in a task's notes (its description).\n\nDetails: docs/automations/planner.md", {
     helperFile: "planner",
     gettasks: "roots.map((x, i) => ({ id: x.json.id, done: x.json.done, notes: (details[i] && details[i].json && details[i].json.description) || '', titleRef: x.json.ref }))",
     refcheck: "  if (m[1] !== t.titleRef) continue;\n", whole: "(roots.length ? roots[0].json.whole : true)",
@@ -1326,10 +1332,10 @@ const GROUPS = {
 /** Fetching a Scheduled Export when it is ready (spec 0132): verify, list the runs with an `exports:read` key, fetch and check each file. */
 function exportsFrom() {
   const w = new WF("exports-from", "Fetch a Ziffr Scheduled Export");
-  w.note("Fetch a Ziffr Scheduled Export\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's signing secret and the id of the Scheduled Export (in Ziffr, open the export; the id is under Fetching with a program).\n2. Make an Access Key that may only fetch this Scheduled Export and add it to the two HTTP Request nodes as a Header Auth credential (name Authorization; the value is the word Bearer, a space and the key).\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: export.ready, export.failed). Choose that Webhook on the Scheduled Export.\n4. Put your own step after Your step.\n\n" + SELF_HOSTED + " Details: docs/automations/exports.md", 340);
+  w.note("Fetch a Ziffr Scheduled Export\n\n1. Fill in the Settings node: your Ziffr address, the Webhook's signing secret and the id of the Scheduled Export (in Ziffr, open the export; the id is under Fetching with a program).\n2. Make an Access Key that may only fetch this Scheduled Export and add it to the two HTTP Request nodes as a Header Auth credential (name Authorization; the value is the word Bearer, a space and the key).\n3. Replace the Webhook path with a long random string, activate the workflow and put its production URL into the Webhook in Ziffr (events: export.ready, export.failed). Choose that Webhook on the Scheduled Export.\n4. Put your own step after Your step.\n\n" + BY_KEY + " Details: docs/automations/exports.md", 380);
   w.copy(BASE.hook, 0, 360);
-  w.settings([["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["secret", "REPLACE-WITH-THE-WEBHOOK-SECRET"], ["exportId", "REPLACE-WITH-THE-SCHEDULED-EXPORT-ID"]], 220, 360);
-  w.code("Verify and filter", code("export-verify"), 440, 360);
+  w.settings([["ziffrUrl", "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS"], ["secret", "REPLACE-WITH-THE-WEBHOOK-SECRET"], ["exportId", "REPLACE-WITH-THE-SCHEDULED-EXPORT-ID"], START_FIELD], 220, 360);
+  w.code("Verify and filter", fill(code("export-verify"), { HMAC }), 440, 360);
   w.copy(BASE.answer, 660, 360);
   const is = (name, value, x, y) => w.add(name, "n8n-nodes-base.if", { conditions: { options: { caseSensitive: true, leftValue: "", typeValidation: "strict", version: 2 }, conditions: [{ id: nid(w.key, "is" + value), leftValue: "={{ $('Verify and filter').first().json.action }}", rightValue: value, operator: { type: "string", operation: "equals" } }], combinator: "and" }, options: {} }, x, y, 2.2);
   is("A run is ready?", "fetch", 880, 360);
@@ -1337,7 +1343,7 @@ function exportsFrom() {
   w.http("List runs", "GET", "={{ String($('Settings').first().json.ziffrUrl).replace(/\\/+$/, '') }}/api/v1/exports/{{ encodeURIComponent($json.exportId) }}/runs", key, 1100, 260, { query: [["after", "={{ $json.after }}"]] });
   w.code("Files to fetch", code("export-files"), 1320, 260);
   w.http("Fetch file", "GET", "={{ $json.url }}", key, 1540, 260).parameters.options = { response: { response: { responseFormat: "file" } }, batching: { batch: { batchSize: 1, batchInterval: 500 } } };
-  w.code("Check files", code("export-check"), 1760, 260);
+  w.code("Check files", fill(code("export-check"), { HMAC }), 1760, 260);
   w.add("Your step: load the files", "n8n-nodes-base.noOp", {}, 1980, 260);
   is("A run failed?", "failed", 1100, 480);
   w.add("Your step: a run failed", "n8n-nodes-base.noOp", {}, 1320, 480);
@@ -1351,6 +1357,7 @@ export function generate() {
     "microsoft-todo-from-ziffr.json": listFrom(todo), "microsoft-todo-to-ziffr.json": listTo(todo),
     "google-tasks-from-ziffr.json": listFrom(google), "google-tasks-to-ziffr.json": listTo(google),
     "asana-from-ziffr.json": asanaFrom(asana), "asana-to-ziffr.json": listTo(asana),
+    "run-feed-again-from-ziffr.json": { file: runFeedAgain },
     "todoist-from-ziffr.json": todoistFrom(), "todoist-to-ziffr.json": todoistTo(),
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "exports-from-ziffr.json": exportsFrom(),
@@ -1358,7 +1365,10 @@ export function generate() {
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "zendesk-feed.json": zendeskFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   // "When something changes", for the Feed templates whose source can push (change.mjs).
   for (const t of FEED_TEMPLATES) addChangePath(feeds[t.file], t.id, nid);
-  const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
+  const folders = folderFlows((key, name) => new WF(key, name), nid);
+  // Every flow can be started by a call (start.mjs); the "from Ziffr" ones already are, by their own webhook.
+  for (const [file, w] of Object.entries({ ...all, ...feeds, ...folders })) if (!file.endsWith("-from-ziffr.json")) addStartTrigger(w, nid);
+  const texts = Object.fromEntries(Object.entries({ ...all, ...feeds, ...folders }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).
   const { trials } = JSON.parse(readFileSync(new URL("trials.json", here), "utf8"));

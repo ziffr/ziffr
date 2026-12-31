@@ -9,6 +9,8 @@ export type RouteTier = "phone-first" | "phone-ok" | "desktop-first";
 
 /** Every page by its route (the folder under apps/web/src/app, "/" for the home page) and its tier. */
 export const ROUTE_TIERS = {
+  "/sources/spreadsheet": "phone-ok",
+  "/sources/spreadsheet/[id]": "phone-ok",
   // Dashboards, and the pages others get a link to.
   "/": "phone-first",
   "/dashboards": "phone-first",
@@ -191,6 +193,8 @@ export type RouteLayout = "reading" | "wide" | "full" | "public" | "redirect";
 
 /** Every page by its route and its layout; the type fails the build for a page in ROUTE_TIERS without one, and route-tiers.test.ts holds both to the folders. */
 export const ROUTE_LAYOUTS = {
+  "/sources/spreadsheet": "reading",
+  "/sources/spreadsheet/[id]": "reading",
   "/": "wide",
   "/dashboards": "wide",
   "/dashboards/[id]": "wide",

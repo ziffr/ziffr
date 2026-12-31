@@ -63,6 +63,17 @@ const positionOf = async (s: Setup, metricId: number) => Number((await rowsOf("d
 const rowFor = async (s: Setup, metricId: number) => { const position = await positionOf(s, metricId); return (await combinedForm(s.code))!.rows.find((r) => r.position === position); };
 const values = async (metricId: number) => (await rowsOf("observations", { metric_id: metricId })).length;
 
+it("keeps a number typed by the combined link early when its row's Prompt was of a cancelled Update Request", async () => {
+  const s = await asked();
+  const position = await positionOf(s, s.costs.id);
+  const { data: request, error } = await db().from("update_requests").insert({ workspace_id: s.w.id, requested_by: s.sara, expires_on: NOW, cancelled_at: new Date().toISOString() }).select("id").single();
+  expect(error).toBeNull();
+  await db().from("prompts").update({ update_request_id: request!.id, answered_at: new Date().toISOString() }).eq("workspace_id", s.w.id).eq("metric_id", s.costs.id);
+  await submitCombinedForm(s.code, [{ position, value: "12" }]);
+  expect(await values(s.costs.id)).toBe(0);
+  expect(await rowsOf("provisional_values", { metric_id: s.costs.id })).toHaveLength(1);
+});
+
 describe("the combined form's link", () => {
   it("is made as the message leaves, kept only as a hash, and never stored with the message", async () => {
     const s = await asked();

@@ -17,6 +17,7 @@ import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
 import { importForecast } from "./forecast-values";
+import { importProvisional } from "./provisional";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
@@ -1115,6 +1116,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
           aside();
           return bump("futureValuesSkipped");
         }
+        // A Provisional value goes beside the values, never among them (spec 0149).
+        if (r.provisional === true) return importProvisional(workspaceId, m.id, r.period, r.value, { asOf: r.asOf!, createdAt: r.recordedAt, id: source.lineId?.(line) }).then(() => (aside(), bump("values")));
         // Counted, not checked: a restore holds nothing (spec 0107, decision on a Workspace restore).
         const held = ranges.get(m.id);
         if (held && judgeAgainstRange(held.range, r.value).verdict !== "inside") held.outside += 1;

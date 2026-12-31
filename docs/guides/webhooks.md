@@ -52,14 +52,38 @@ Each Webhook chooses its events; none by default.
 | `action.updated` | The text, assignee or Due Date changed, a reply came into the Thread, or a Task was reopened. `status` says which state it is in now. | [action-updated-reply.json](../automations/fixtures/action-updated-reply.json) |
 | `action.answered` | A Question was answered, before it is closed. | [action-answered.json](../automations/fixtures/action-answered.json) |
 | `action.done` | A Task is done or a Question is closed, for whatever reason (`data.reason`). | [action-done.json](../automations/fixtures/action-done.json) |
-| `value.recorded` | A value counted for a Metric, after Approval where one is needed. Never for an Import or a Derived Metric. Only a [Personal Webhook](#personal-webhooks) gets it: a Workspace Webhook is never sent this event. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
+| `value.recorded` | A value counted or was replaced for a Metric, after Approval where one is needed. Never for an Import. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
+| `value.asked` | Someone is asked for a number. | [value-asked.json](../automations/fixtures/value-asked.json) |
+| `value.reminded` | They are reminded. | [value-reminded.json](../automations/fixtures/value-reminded.json) |
+| `value.update_requested` | Somebody pressed Run now, or asked for today's numbers: the Feed that sends the Metric is to run once. The Feed is named. | [value-update-requested.json](../automations/fixtures/value-update-requested.json) |
+| `value.missing` | No value by the Due Date, told once; the Feed that sends the Metric is named. | [value-missing.json](../automations/fixtures/value-missing.json) |
+| `value.submitted` | A number is sent in. It carries no figure; `waiting` says whether it waits for a check or an Approval. | [value-submitted.json](../automations/fixtures/value-submitted.json) |
+| `value.approval_requested` | A number waits for a Self-check or an Approval. | [value-approval-requested.json](../automations/fixtures/value-approval-requested.json) |
+| `value.approved` | It is approved or confirmed. | [value-approved.json](../automations/fixtures/value-approved.json) |
+| `value.sent_back` | It is sent back. | [value-sent-back.json](../automations/fixtures/value-sent-back.json) |
+| `value.corrected` | A recorded number is changed. | [value-corrected.json](../automations/fixtures/value-corrected.json) |
+| `correction.proposed` | A Correction is proposed. For a Thread limited to a Group, a Workspace Webhook gets ids only. | [correction-proposed.json](../automations/fixtures/correction-proposed.json) |
+| `value.published` | A number is published. | [value-published.json](../automations/fixtures/value-published.json) |
+| `value.locked` | A period is locked. | [value-locked.json](../automations/fixtures/value-locked.json) |
+| `value.unlocked` | A period is unlocked. | [value-unlocked.json](../automations/fixtures/value-unlocked.json) |
+| `period.finished` | A Workflow's period is finished. | [period-finished.json](../automations/fixtures/period-finished.json) |
+| `snapshot.sent` | A Snapshot is sent. | [snapshot-sent.json](../automations/fixtures/snapshot-sent.json) |
 | `value.unusual` | A value waits for Approval because it is an Unusual Value. It carries no value. | [value-unusual.json](../automations/fixtures/value-unusual.json) |
+| `workflow.step` | A **Call a Webhook** step of a Workflow calls (below). | [schema](../reference/webhook-events.schema.json) |
 | `export.ready` | A run of a [Scheduled Export](scheduled-exports.md) is written, and sent to the storage where one is set. Only the Webhook chosen on that export. | [export-ready.json](../automations/fixtures/export-ready.json) |
 | `export.failed` | A run could not be written or could not be sent to the storage. Only the Webhook chosen on that export. | [export-failed.json](../automations/fixtures/export-failed.json) |
 | `alert.fired` | A **Tell** step of a Workflow fires. Only a Webhook that is chosen on that step and has **A Tell step fires** ticked. | [schema](../reference/webhook-events.schema.json) |
 | `ping` | The **Send test event** button. No `workspace`; `data.webhook.name` only. | [ping.json](../automations/fixtures/ping.json) |
 
+Where an event names a `person`, a Workspace Webhook gets their email address only in `value.asked` and `value.reminded` (the person asked); otherwise it is `null`.
+
 An Action is a Task or a Question, so there are no separate question events: read `data.kind`.
+
+### The "Call a Webhook" step
+
+An Owner or Admin adds it to a Workflow of their own: a short name (such as "Fetch the CRM numbers"), when it calls (working days after the period ends, or before or after the Due Date) and which Webhooks. A Workflow has at most 3. It sends `workflow.step` once for each Metric and period, also when the Workflow runs again: `workflow`, `metric`, `period` and `link`, plus `step.name` and `value_in` for a Metric that Everyone sees. For any other Metric a Workspace Webhook gets the ids, the period and the link only. A Personal Webhook hears it for its picked Metrics that its person may see. The step holds no address, and an Access Key or an assistant cannot add or change it.
+
+A named Webhook also needs the event ticked. Nothing is sent once the Metric is archived or has moved to another Workflow, or, for a Workspace Webhook, once the step no longer names it or the Workflow's owner is no longer an Owner or Admin.
 
 ### Export events
 
@@ -252,6 +276,28 @@ Every call that is understood answers `200` with the result, so any call may be 
 | `413` | Over 16 KB. |
 | `429` | More than 60 signed requests in a minute, or too many failed requests from your address (see Limits). Wait for `Retry-After`. |
 
+## Starting a Workflow
+
+A Workspace Webhook can also start a Workflow: your scheduler or script calls Ziffr, and Ziffr does what **Run now** does (today's requests, reminders and escalations).
+
+It is off for every Workflow. An Owner or Admin opens the Workflow, goes to **Settings**, and under **Start by a Webhook call** ticks the Webhooks that may start it. Personal Webhooks cannot. No Access Key, assistant, template, Pack or import can switch it on.
+
+Send the call to the same address as [status back](#status-back-into-ziffr), signed the same way, with the Webhook's secret:
+
+```json
+{ "op": "start", "workflow": 12 }
+```
+
+The number is the Workflow's, shown on the settings screen. The answer says only whether it ran:
+
+| Answer | Meaning |
+|---|---|
+| `200 {"ran": true}` | The Workflow ran. |
+| `200 {"ran": false}` | Today's run was done already, by the clock, by **Run now** or by an earlier call. Nothing was sent twice. |
+| `404` | The call does not fit: an unknown or switched-off Webhook, a wrong signature, an old timestamp, a replay, too many calls, or a Workflow this Webhook may not start. Ziffr does not say which. |
+
+A call never approves anything, records a value or changes the Workflow. Each start is in the Audit Log with the Webhook as its origin.
+
 ## Personal Webhooks
 
 A **Personal Webhook** is a Webhook that one person adds for themselves, under **Your settings → Webhooks**, once an Owner or Admin has ticked **People may add their own Webhooks** on **Connections → Going out → Webhooks**. Everything above applies to it, the signing, the secret, the retries, the log and the status back, except what it hears and who it acts as. The person who adds it is covered in the [user guide](../user-guide/28-your-settings.md#your-webhooks); this section is for the program that receives.
@@ -262,6 +308,8 @@ A **Personal Webhook** is a Webhook that one person adds for themselves, under *
 |---|---|
 | `action.created`, `action.updated`, `action.answered`, `action.done` | Actions given to the person or asked by them, not every Action they could see; and only if they may read its Thread. |
 | `value.recorded`, `value.unusual` | The Metrics the person picked, up to 50, each one they see (not archived, not Derived). On `value.unusual` the number is there only where the person may see a value waiting for Approval: the Metric's Owner, an Approver, the one who submitted it. Others get the message without it. |
+| The events of a number's journey (`value.asked` to `value.unlocked`, `correction.proposed`) | The picked Metrics the person sees; a step from a Thread limited to a Group only if they may read that Thread. |
+| `period.finished`, `snapshot.sent` | A Workflow with a picked Metric, where the person may see it. |
 | `alert.fired` | The person's own Alerts that name this Webhook (below). |
 | `ping` | The test button. |
 
@@ -269,7 +317,7 @@ None is chosen by default. A picked Metric the person has lost sight of is skipp
 
 **The full message** has every field described under [What you get](#what-you-get) and nothing else: no Breakdowns, Contacts, dashboards, Share lists or Thread messages before the latest one. The numbers are the ones that person sees (a Total's sum is of the parts they may see). Of people, a message names the assignee, the asker and the latest comment's author, and carries an email address only when it is the person's own: a Personal Webhook is not a way to collect teammates' addresses, so `assignee.email` can be `null` on a Task the person asked of someone else.
 
-**Alerts.** An Alert's form has **Also send to** with the person's Personal Webhooks (up to 3 per Alert; none ticked at first). The Alert still tells the person as usual; a ticked Webhook also gets `alert.fired` with `metric`, `period`, `value`, `target`, the condition and a link, once each time the Alert fires. It is judged again when it is sent: if the person lost sight of the Metric, the Alert is paused or no longer names the Webhook, the Webhook is off or gone, or the value no longer meets the condition, nothing is sent. Only the person can tick a Webhook on their Alert: an Access Key, an API call or an assistant cannot. A Workspace Webhook never gets an Alert.
+**Alerts.** An Alert's form has **Also send to** with the person's Personal Webhooks (up to 3 per Alert; none ticked at first). The Alert still tells the person as usual; a ticked Webhook also gets `alert.fired` with `metric`, `period`, `value`, `target`, the condition and a link, once each time the Alert fires. It is judged again when it is sent: if the person lost sight of the Metric, the Alert is paused or no longer names the Webhook, the Webhook is off or gone, or the value no longer meets the condition (for a missing value: it has arrived), nothing is sent. An Alert on a missing value sends `value` as an empty text. Only the person can tick a Webhook on their Alert: an Access Key, an API call or an assistant cannot. A Workspace Webhook never gets an Alert.
 
 **Status back as the person.** `POST /api/webhooks/<id>/in` takes a Personal Webhook's signed requests, with the same body, signature, replay claim and answers. It acts **as the person**, for Actions sent to this Webhook that the person can still see: `link`, `done`, `reply`, `answer` and `reopen`. `done`, `reopen` and `answer` only for Actions given to the person; `reply` also for one they asked. The Thread says "Marked done in <Webhook name>" and the change is the person's. It can never approve or send back a value, share, invite or change a setting. The switch, the person's role and their sight are checked at every request; a request that fails any of them answers the same `404` as an unknown id.
 
@@ -287,7 +335,7 @@ None is chosen by default. A picked Metric the person has lost sight of is skipp
 |---|---|
 | Webhooks per Workspace | 5 |
 | Message size | 16 KB |
-| Sends per Workspace per day | 10,000; past that they wait for tomorrow and the page says so |
+| Sends per Workspace per day | 10,000; past that they wait for tomorrow (UTC). The page shows how many of the day are used, and the Owners are told once that day |
 | Log | 14 days |
 | Answer within | 10 seconds |
 | Requests back | 60 a minute per Webhook, 16 KB each |
@@ -302,6 +350,8 @@ Webhooks are available at every Plan. The demo has none. A trial may have 2 and 
 ## Templates
 
 Ready-made n8n workflows, both directions, are in [`docs/automations/`](../automations/): [Microsoft To Do](../automations/microsoft-todo.md), [Google Tasks](../automations/google-tasks.md), [Planner](../automations/planner.md), [Asana](../automations/asana.md) and [Todoist](../automations/todoist.md). Slack needs none: Ziffr's own Slack app sends Tasks with a Done button. A Webhook is sent every Action of the Workspace, so the task-list workflows take only the Tasks of the person whose address you put in their `assigneeEmail` setting. Import them, fill in the Settings node and they do what this guide describes: verify, dedupe, link and report back. Ziffr does not support the other system.
+
+To start a Feed's workflow again on `value.missing`: [Run a Feed again](../automations/run-feed-again.md).
 
 ## Test a receiver without Ziffr
 

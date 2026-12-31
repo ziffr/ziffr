@@ -105,6 +105,7 @@ const KEPT_BY: Record<string, How> = {
   "packages/core/src/whatsapp-connection.ts": via("only through callGraph, which refuses"),
   "packages/core/src/whatsapp-send.ts": via("sendWhatsAppDelivery asks heldBack, true here; callGraph refuses"),
   "packages/core/src/whatsapp-templates.ts": via("only through callGraph, which refuses"),
+  "packages/core/src/feed-run.ts": via("startFeed asks webhookRules (heldBack), so nothing is called; outboundRequest rejects too"),
   "packages/core/src/webhook-send.ts": via("sendOne asks heldBack, true here; outboundRequest rejects"),
   "packages/core/src/kit-signals.ts": via("an anonymous Starter Kit count, not sent here (heldBack is true); the request would be outboundRequest, which rejects"),
   "packages/core/src/marketplace-pictures.ts": via("every request is outboundRequest, which rejects: no picture is fetched on this Installation"),

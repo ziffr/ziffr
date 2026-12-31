@@ -5,6 +5,8 @@
 import { Refused } from "./actor";
 import { sheetId } from "./feed-template-slots";
 import { TAB_READER_CODE } from "./sheet-connect-figures";
+import { flowStartText } from "./flow-start";
+import { pastedLink } from "./pasted-link";
 
 /** The spreadsheet a page is for. */
 export type SheetTool = "google" | "excel";
@@ -26,8 +28,6 @@ export const SIGN_IN: Record<SheetSignIn, { credential: string; account: string;
 };
 
 const EXCEL_HOSTS = /^(1drv\.ms|onedrive\.live\.com|([a-z0-9-]+\.)+sharepoint\.com|excel\.cloud\.microsoft)$/;
-const TEAMS_HOSTS = /^teams\.(microsoft\.com|cloud\.microsoft)$/;
-const LINK_MAX = 900;
 
 /** What the file's Settings say about where the workbook or sheet is (the Google sheet's id, or Microsoft's share token
  * of the Excel link) and which sign-in reads it. Refuses anything that is not such a link. */
@@ -42,20 +42,7 @@ export function sheetLocation(tool: SheetTool, typed: unknown): { location: stri
     }
   }
   const refused = () => new Refused("Paste your workbook’s link from Teams, SharePoint, OneDrive or Excel. It starts with https://.");
-  const read = (link: string | null): URL => {
-    if (!link || link.length > LINK_MAX || /[\s\p{Cc}]/u.test(link)) throw refused();
-    let url: URL;
-    try {
-      url = new URL(link);
-    } catch {
-      throw refused();
-    }
-    if (url.protocol !== "https:" || url.username || url.password || url.port) throw refused();
-    return url;
-  };
-  let url = read(text);
-  // A "Copy link" of the Teams app names the SharePoint file in objectUrl.
-  if (TEAMS_HOSTS.test(url.hostname)) url = read(url.searchParams.get("objectUrl"));
+  const url = pastedLink(text, refused);
   if (!EXCEL_HOSTS.test(url.hostname)) throw refused();
   return { location: `u!${Buffer.from(url.href, "utf8").toString("base64url")}`, signIn: url.hostname.endsWith(".sharepoint.com") ? "sharepoint" : "excel" };
 }
@@ -116,6 +103,6 @@ export function beginnerFile(workflow: string, tool: SheetTool, where: { locatio
     credentials: { [credential]: { id: null, name: account } },
   } as Node);
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
-  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: sheetStartHere(tool, where.signIn), height: 280, width: 520, color: 4 } });
+  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: [sheetStartHere(tool, where.signIn), flowStartText(file.nodes)].filter(Boolean).join("\n\n"), height: 480, width: 520, color: 4 } });
   return JSON.stringify(file, null, 2) + "\n";
 }

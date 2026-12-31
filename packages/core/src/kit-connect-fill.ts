@@ -6,6 +6,7 @@
 // The publisher's words must not steer the person: Ziffr names the steps that take the key and words every blank itself.
 // A flow that needs a Webhook's signing secret is taken only when it is one of Ziffr's own task or export templates.
 import asanaFrom from "../../../docs/automations/asana-from-ziffr.json";
+import { fillFlowStart, flowStartText } from "./flow-start";
 import asanaTo from "../../../docs/automations/asana-to-ziffr.json";
 import exportsFrom from "../../../docs/automations/exports-from-ziffr.json";
 import googleTasksFrom from "../../../docs/automations/google-tasks-from-ziffr.json";
@@ -14,6 +15,7 @@ import microsoftTodoFrom from "../../../docs/automations/microsoft-todo-from-zif
 import microsoftTodoTo from "../../../docs/automations/microsoft-todo-to-ziffr.json";
 import plannerFrom from "../../../docs/automations/planner-from-ziffr.json";
 import plannerTo from "../../../docs/automations/planner-to-ziffr.json";
+import runFeedAgain from "../../../docs/automations/run-feed-again-from-ziffr.json";
 import todoistFrom from "../../../docs/automations/todoist-from-ziffr.json";
 import todoistTo from "../../../docs/automations/todoist-to-ziffr.json";
 
@@ -98,11 +100,43 @@ function shape(flow: KitFlowFile): string {
   return JSON.stringify(sorted([nodes.sort((a, b) => (String(a.name) < String(b.name) ? -1 : 1)), flow.connections ?? {}]));
 }
 
-const TASK_TEMPLATES = [asanaFrom, asanaTo, exportsFrom, googleTasksFrom, googleTasksTo, microsoftTodoFrom, microsoftTodoTo, plannerFrom, plannerTo, todoistFrom, todoistTo] as unknown as KitFlowFile[];
+const TASK_TEMPLATES = [runFeedAgain, asanaFrom, asanaTo, exportsFrom, googleTasksFrom, googleTasksTo, microsoftTodoFrom, microsoftTodoTo, plannerFrom, plannerTo, todoistFrom, todoistTo] as unknown as KitFlowFile[];
 /** A whole value that holds nothing: empty, a fill-in mark or a template's "REPLACE-WITH-…". Nothing may stand beside it. */
 const UNFILLED = /^((https:\/\/|[a-z]{0,10}-)?(<fill in [^<>]{0,60}>|REPLACE-WITH[A-Z-]*))?$/;
 /** Only a flow that checks or makes Ziffr's Webhook signature has a use for the signing secret. */
 const SIGNS = /x-ziffr-signature/i;
+/** The check "Ziffr asks" runs, as Ziffr ships it: it reads the flow's own signing secret, made for the download, not a Webhook's. */
+const START_CHECK = (todoistTo as unknown as KitFlowFile).nodes.find((n) => n.name === "Check the call")!.parameters!.jsCode;
+
+/** The three steps a call passes through before the run, as Ziffr ships them. */
+const START_CHAIN = ["Ziffr asks", "Start keys", "Check the call"] as const;
+
+/** Whether a flow's start by a call is Ziffr's own: those steps set and wired as shipped, apart from the address and the keys. */
+function shippedStart(flow: KitFlowFile): boolean {
+  // The address and the key values are replaced in every copy, so they are not compared.
+  const part = (of: KitFlowFile) => {
+    const nodes = START_CHAIN.map((name) => {
+      const node = of.nodes.find((n) => n.name === name && n.type !== NOTE);
+      if (!node) return null;
+      const copy = JSON.parse(JSON.stringify(node)) as Node;
+      if (name === "Ziffr asks") delete copy.parameters?.path;
+      // An assignment's id differs from file to file and does nothing.
+      if (name === "Start keys") {
+        for (const a of assignments(copy) as { id?: string; name?: string; value?: unknown }[]) {
+          delete a.id;
+          if (a.name === "startKey" || a.name === "signingSecret") a.value = "";
+        }
+      }
+      return copy;
+    });
+    if (nodes.some((n) => !n)) return null;
+    const links = Object.entries((of.connections ?? {}) as Record<string, unknown>).filter(
+      ([from, to]) => from === START_CHAIN[0] || from === START_CHAIN[1] || START_CHAIN.some((name) => JSON.stringify(to).includes(JSON.stringify(name))),
+    );
+    return shape({ nodes: nodes as Node[], connections: Object.fromEntries(links.sort(([a], [b]) => (a < b ? -1 : 1))) });
+  };
+  return part(flow) === part(todoistTo as unknown as KitFlowFile);
+}
 
 /**
  * Whether a flow signs with a Webhook's secret instead of using a Feed Key: "sends" when Ziffr sends to it, "reports" when it
@@ -110,14 +144,14 @@ const SIGNS = /x-ziffr-signature/i;
  * flow that does exactly what one of Ziffr's own templates does is taken.
  */
 export function webhookUse(flow: KitFlowFile): "sends" | "reports" | null {
-  if (!SIGNS.test(JSON.stringify(flow.nodes.filter((n) => n.type !== NOTE)))) return null;
+  if (!SIGNS.test(JSON.stringify(flow.nodes.filter((n) => n.type !== NOTE && n.parameters?.jsCode !== START_CHECK)))) return null;
   const mine = shape(flow);
   if (!TASK_TEMPLATES.some((t) => shape(t) === mine)) throw new Error("This flow needs a Webhook\u2019s signing secret inside a step. Ziffr connects that only for its own task and export flows, unchanged.");
-  return flow.nodes.some((n) => n.type === "n8n-nodes-base.webhook") ? "sends" : "reports";
+  return flow.nodes.some((n) => n.type === "n8n-nodes-base.webhook" && n.name !== "Ziffr asks") ? "sends" : "reports";
 }
 
 /** The events a Webhook for this flow needs. */
-export const webhookEvents = (flow: KitFlowFile): string[] => (JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
+export const webhookEvents = (flow: KitFlowFile): string[] => (shape(flow) === shape(runFeedAgain as unknown as KitFlowFile) ? ["value.missing"] : JSON.stringify(flow.nodes).includes("/api/v1/exports/") ? ["export.ready", "export.failed"] : ["action.created", "action.updated", "action.done"]);
 
 /** The names under which a flow waits for a Metric; a flow that names none has the one slot "metric". */
 export function metricSlots(flow: KitFlowFile): string[] {
@@ -255,6 +289,8 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   const copy = JSON.parse(JSON.stringify(flow)) as KitFlowFile;
   // The author's notes go: beside a login they would read as Ziffr's own instructions.
   const nodes = copy.nodes.filter((n) => n.type !== NOTE);
+  // A flow that can be started by a call gets a start key and address of its own first, whatever the author wrote,, so they are not listed as still to do.
+  fillFlowStart(nodes, { fromKit: true });
   const credential = fill.credential ?? "Ziffr key";
   const todo: Todo[] = [];
   const slot = (name: string) => fill.slugs?.[name] ?? fill.slugs?.metric ?? Object.values(fill.slugs ?? {})[0] ?? "";
@@ -327,10 +363,12 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   if (fill.webhook && exporting) todo.push({ node: "", text: "In Ziffr, choose this Webhook on the export under \u201cWebhook\u201d." });
   if (!fill.webhook) todo.unshift({ node: "", text: slotted ? loginTodo(credential, rebuilt) : `Ziffr found no step that it knows sends to a Feed.` });
   const xs = nodes.map((n) => (n.position as number[] | undefined)?.[0] ?? 0), ys = nodes.map((n) => (n.position as number[] | undefined)?.[1] ?? 0);
+  // Ziffr vouches for the keys only where its own check reads them: the shipped "Ziffr asks" chain, or a flow that is one of its templates.
+  const startText = shippedStart(flow) ? flowStartText(nodes, "Ziffr asks") : fill.webhook && webhookUse(flow) === "sends" ? flowStartText(nodes, "Ziffr event") : null;
   const list = todo.map((t) => `- ${t.node ? `**${t.node}**: ` : ""}${t.text}`).join("\n");
   nodes.push({
     name: "Start here", type: NOTE, typeVersion: 1, position: [Math.min(0, ...xs) - 620, Math.min(0, ...ys)],
-    parameters: { width: 560, height: 200 + todo.length * 60, content: `## Start here\nZiffr filled in its address${fill.webhook ? "" : " and your Metric"}. The ${fill.webhook ? "signing secret" : "Feed Key"} is not in this file. Still to do:\n${list}\n\nThen run it once and switch it on.` },
+    parameters: { width: 560, height: 200 + todo.length * 60, content: `## Start here\nZiffr filled in its address${fill.webhook ? "" : " and your Metric"}. The ${fill.webhook ? "signing secret" : "Feed Key"} is not in this file. Still to do:\n${list}\n\nThen run it once and switch it on.${startText ? `\n\n${startText}` : ""}` },
   });
   // Only what a workflow needs: no pinned data, and no error workflow, which would be handed a failed request.
   const settings = Object.fromEntries(Object.entries((copy.settings as object | undefined) ?? {}).filter(([k]) => k !== "errorWorkflow"));

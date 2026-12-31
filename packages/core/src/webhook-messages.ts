@@ -6,6 +6,7 @@
 // target, the periods before and the latest Thread comment); never a Breakdown, Contact, Share list or a name other than the
 // assignee's and (in full) the asker's and the comment's author. The
 // published schema (docs/reference/webhook-events.schema.json) is generated from the definitions below.
+import { JOURNEY_EVENTS, WORKFLOW_EVENTS } from "./webhook-event-list";
 import type { TaskFacts } from "./webhook-task-facts";
 import type { ChangeSource, DoneReason } from "./webhook-events";
 
@@ -33,7 +34,7 @@ export type ExternalId = { system: string; external_id: string; url: string | nu
 
 /** What an Action message is built from; the words are already opened. */
 export type ActionFacts = {
-  ref: string; kind: "task" | "question"; status: "open" | "answered" | "closed"; title: string; due: string | null;
+  ref: string; kind: "task" | "question"; /** The Action's own purpose, when it has one. */ purpose?: string | null; status: "open" | "answered" | "closed"; title: string; due: string | null;
   metric: { id: number; name: string }; period: string; assignee: PersonFacts; askerName: string; link: string; updatedAt: string;
   /** The numbers and words around it; only a full message sends them. */
   facts?: TaskFacts;
@@ -58,6 +59,10 @@ const cutText = (text: string) => {
   while (Buffer.byteLength(JSON.stringify(out)) > TEXT_BYTES_MAX) out = cut(out, Math.floor(Array.from(out).length * 0.9));
   return out;
 };
+/** What an Action is for, as `purpose` says it: an Approval, a Self-check or an Escalation, else its kind. */
+export const ACTION_PURPOSES = ["question", "task", "approval", "self_check", "escalation"] as const;
+const purposeOf = (a: Pick<ActionFacts, "kind" | "purpose">) => (ACTION_PURPOSES as readonly (string | null | undefined)[]).includes(a.purpose) ? (a.purpose as string) : a.kind;
+
 const person = (p: PersonFacts) => ({ id: p.id, name: p.name, email: p.email });
 
 // The wire form of the facts: what is absent is left out.
@@ -72,16 +77,11 @@ const factsData = (f: TaskFacts) => ({
  * `redacted: true`, and also `source`, `reason` and `external_ids`, which hold no words of the Workspace's and which a
  * receiver needs to act (to ignore its own echo, to close the right external task); a full one adds the words. */
 export function buildActionMessage(type: "action.created" | "action.updated" | "action.answered" | "action.done", hearing: "full" | "redacted", a: ActionFacts, env: MessageEnvelope): WebhookMessage {
-  const structure = { ref: a.ref, kind: a.kind, status: a.status, due: a.due, assignee: person(a.assignee), link: a.link, updated_at: a.updatedAt, source: sourceOf(env.source), external_ids: env.externalIds, ...(type === "action.done" && env.reason ? { reason: env.reason } : {}) };
+  const structure = { ref: a.ref, kind: a.kind, purpose: purposeOf(a), status: a.status, due: a.due, assignee: person(a.assignee), link: a.link, updated_at: a.updatedAt, source: sourceOf(env.source), external_ids: env.externalIds, ...(type === "action.done" && env.reason ? { reason: env.reason } : {}) };
   const data = hearing === "redacted"
     ? { ...structure, redacted: true }
     : { ...structure, title: cut(plain(a.title), TITLE_MAX), text: cutText(a.title), metric: a.metric, period: a.period, asker: { name: a.askerName }, ...(a.facts ? factsData(a.facts) : {}), ...(env.replyText ? { reply: { text: cut(plain(env.replyText), REPLY_MAX) } } : {}) };
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
-}
-
-/** `value.recorded`: the Metric, the period, the value and the target as text, and a link; only for a Metric Everyone sees. */
-export function buildValueRecordedMessage(f: { metric: { id: number; name: string }; period: string; value: string; target: string | null; link: string }, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId">): WebhookMessage {
-  return { id: env.eventId, type: "value.recorded", created_at: env.createdAt, workspace: { id: env.workspaceId }, data: { metric: f.metric, period: f.period, value: f.value, target: f.target, link: f.link } };
 }
 
 /** `value.unusual`: it carries no value (a number its Approver may send back is a rumour): the Metric, the period and a
@@ -92,7 +92,7 @@ export function buildValueUnusualMessage(f: { metric: { id: number; name: string
 
 /** The condition of a Tell step as a message says it: the kind and its level (a number as plain decimal text; for the
  * shares, a percentage). */
-export type AlertFiredCondition = { kind: "share_of_target" | "at_or_above" | "below" | "changed_more"; level: string } | { kind: "value_arrives" | "all_values_in"; level: null };
+export type AlertFiredCondition = { kind: "share_of_target" | "at_or_above" | "below" | "changed_more"; level: string | null } | { kind: "value_arrives" | "all_values_in" | "missing_after_due"; level: null };
 
 /** `alert.fired`: what an Alert's message says and nothing more: the Metric, the period, the value and the target as
  * text, the condition that became true and a link. Only for a Metric Everyone sees, and only through a Tell step. */
@@ -104,6 +104,41 @@ export function buildAlertFiredMessage(f: { metric: { id: number; name: string }
  * export, its Metrics or its files, and nothing about a destination. A failed run has no counts. */
 export function buildExportMessage(type: "export.ready" | "export.failed", f: { exportId: string; run: number; counts: { rows: number; metrics: number; left_out: number; files: number; size_bytes: number } | null; apiUrl: string }, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId">): WebhookMessage {
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data: { export: { id: f.exportId }, run: f.run, ...f.counts, api_url: f.apiUrl } };
+}
+
+/** What a journey event is built from (spec 0148). A part the receiver may not have is left out by the caller: a Metric the
+ * Webhook may not hear in words is its id alone. */
+export type JourneyFacts = {
+  workflow?: { id: number; name?: string } | null;
+  metric?: { id: number; name?: string } | null;
+  period: string;
+  value?: string | null;
+  target?: string | null;
+  /** The Feed concerned, named where it did not deliver or where it sent. */
+  feed?: { name: string } | null;
+  /** The person concerned: asked, sending, approving, correcting or locking. */
+  person?: PersonFacts | null;
+  /** `workflow.step`: the step's short name. */
+  step?: { name: string } | null;
+  /** `workflow.step`: whether the value is in. */
+  valueIn?: boolean | null;
+  /** `value.submitted`: whether it then waits for a check or an Approval. */
+  waiting?: boolean | null;
+  /** A number for a running period, given for an Update Request (spec 0149): not the final one. */
+  provisional?: boolean | null;
+  link: string;
+};
+
+/** A journey event of a Metric or a Workflow (spec 0148): the value events of one Metric and period join on `metric.id`
+ * and `period`. */
+export function buildJourneyMessage(type: string, f: JourneyFacts, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId" | "source">): WebhookMessage {
+  const data = {
+    ...(f.workflow ? { workflow: f.workflow } : {}), ...(f.metric ? { metric: f.metric } : {}), period: f.period,
+    ...(f.value != null ? { value: f.value } : {}), ...(f.target != null ? { target: f.target } : {}),
+    ...(f.feed ? { feed: f.feed } : {}), ...(f.person ? { person: person(f.person) } : {}),
+    ...(f.waiting != null ? { waiting: f.waiting } : {}), ...(f.provisional ? { provisional: true } : {}), ...(f.step ? { step: f.step } : {}), ...(f.valueIn != null ? { value_in: f.valueIn } : {}), source: sourceOf(env.source), link: f.link,
+  };
+  return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
 }
 
 /** `ping`, for the test button: the Webhook's name and nothing of the Workspace. */
@@ -128,11 +163,20 @@ const factsSchema = {
 
 const actionData = (full: boolean) => ({
   type: "object",
-  required: ["ref", "kind", "status", "due", "assignee", "link", "updated_at", "source", "external_ids", ...(full ? ["title", "metric", "period", "asker"] : ["redacted"])],
+  required: ["ref", "kind", "purpose", "status", "due", "assignee", "link", "updated_at", "source", "external_ids", ...(full ? ["title", "metric", "period", "asker"] : ["redacted"])],
   properties: {
-    ref: { type: "string", pattern: "^ZIF-[0-9]+$" }, kind: { enum: ["task", "question"] }, status: { enum: ["open", "answered", "closed"] }, due: nullable(str),
+    ref: { type: "string", pattern: "^ZIF-[0-9]+$" }, kind: { enum: ["task", "question"] }, purpose: { enum: [...ACTION_PURPOSES] }, status: { enum: ["open", "answered", "closed"] }, due: nullable(str),
     assignee: person_, link: str, updated_at: str, source: source_, external_ids: { type: "array", maxItems: 10, items: external_ }, reason: { enum: [...DONE_REASONS] },
     ...(full ? { title: { type: "string", maxLength: TITLE_MAX }, text: { type: "string", maxLength: TEXT_MAX }, metric: metric_, period: str, asker: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false }, ...factsSchema, reply: { type: "object", required: ["text"], properties: { text: { type: "string", maxLength: REPLY_MAX } }, additionalProperties: false } } : { redacted: { const: true } }),
+  },
+  additionalProperties: false,
+});
+const ref_ = { type: "object", required: ["id"], properties: { id: { type: "integer" }, name: str }, additionalProperties: false } as const;
+const journey_ = (required: string[]) => ({
+  type: "object", required: [...required, "period", "source", "link"],
+  properties: {
+    workflow: ref_, metric: ref_, period: str, value: str, target: str, feed: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false },
+    person: person_, waiting: { type: "boolean" }, provisional: { type: "boolean" }, step: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false }, value_in: { type: "boolean" }, source: source_, link: str,
   },
   additionalProperties: false,
 });
@@ -150,9 +194,11 @@ export const WEBHOOK_EVENTS_SCHEMA = {
   description: "The JSON body of every message a Ziffr Webhook is sent, by `type`. Action events are `redacted` when the Metric is not shared with Everyone or the Thread is limited to a Group. Signed as described in the Webhooks guide; the same `id` on every retry.",
   oneOf: [
     ...(["action.created", "action.updated", "action.answered", "action.done"] as const).map((t) => ({ ...envelope(t, { oneOf: [actionData(true), actionData(false)] }) })),
-    envelope("value.recorded", { type: "object", required: ["metric", "period", "value", "target", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), link: str }, additionalProperties: false }),
+    // Without `value` on a Workspace Webhook for a Metric not every Member sees (spec 0148).
+    ...JOURNEY_EVENTS.map((t) => envelope(t, journey_(["metric"]))),
+    ...WORKFLOW_EVENTS.map((t) => envelope(t, journey_(["workflow"]))),
     envelope("value.unusual", { type: "object", required: ["metric", "period", "link"], properties: { metric: metric_, period: str, value: str, link: str }, additionalProperties: false }),
-    envelope("alert.fired", { type: "object", required: ["metric", "period", "value", "target", "condition", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), condition: { type: "object", required: ["kind", "level"], properties: { kind: { enum: ["share_of_target", "at_or_above", "below", "changed_more", "value_arrives", "all_values_in"] }, level: nullable(str) }, additionalProperties: false }, link: str }, additionalProperties: false }),
+    envelope("alert.fired", { type: "object", required: ["metric", "period", "value", "target", "condition", "link"], properties: { metric: metric_, period: str, value: str, target: nullable(str), condition: { type: "object", required: ["kind", "level"], properties: { kind: { enum: ["share_of_target", "at_or_above", "below", "changed_more", "value_arrives", "all_values_in", "missing_after_due"] }, level: nullable(str) }, additionalProperties: false }, link: str }, additionalProperties: false }),
     envelope("export.ready", { type: "object", required: ["export", "run", "rows", "metrics", "left_out", "files", "size_bytes", "api_url"], properties: { export: export_, run: int_, rows: int_, metrics: int_, left_out: int_, files: int_, size_bytes: int_, api_url: str }, additionalProperties: false }),
     envelope("export.failed", { type: "object", required: ["export", "run", "api_url"], properties: { export: export_, run: int_, api_url: str }, additionalProperties: false }),
     envelope("ping", { type: "object", required: ["webhook"], properties: { webhook: { type: "object", required: ["name"], properties: { name: str }, additionalProperties: false } }, additionalProperties: false }, false),

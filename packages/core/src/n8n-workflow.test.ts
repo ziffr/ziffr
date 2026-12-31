@@ -2,6 +2,7 @@
 // copy in docs/guides kept the same as what the Setup Guide of a trial builds.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { fillFlowStart, flowStartText } from "./flow-start";
 import { N8N_PLACEHOLDERS, n8nFeedWorkflow } from "./n8n-workflow";
 
 // A stand-in for a key, built here so no key-like text is in the source.
@@ -12,7 +13,7 @@ const node = (name: string) => wf.nodes.find((n) => n.name === name)!;
 
 describe("the n8n workflow for a Feed", () => {
   it("has a manual trigger, an optional daily one that is off, a value, a request and a note", () => {
-    expect(wf.nodes.map((n) => n.type)).toEqual([
+    expect(wf.nodes.slice(0, 5).map((n) => n.type)).toEqual([
       "n8n-nodes-base.manualTrigger", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.set", "n8n-nodes-base.httpRequest", "n8n-nodes-base.stickyNote",
     ]);
     expect(node("Every day at 9").disabled).toBe(true);
@@ -62,5 +63,17 @@ describe("its name and tags", () => {
     expect(named.name).toBe("Send a number to Ziffr · Cups of coffee · Acme");
     expect(named.tags?.map((t) => t.name)).toEqual(["Ziffr", "Acme", "Feed"]);
     expect(wf).not.toHaveProperty("tags");
+  });
+});
+
+describe("its start by a call", () => {
+  it("leads to the value, from a copy of its own that the download fills", () => {
+    const a = n8nFeedWorkflow(input);
+    fillFlowStart(a.nodes);
+    expect(JSON.stringify(a)).not.toContain("REPLACE-WITH-A-LONG");
+    expect(flowStartText(a.nodes)).toContain("Ziffr asks");
+    expect((a.connections as Record<string, { main: { node: string }[][] }>)["Start the run"].main[0][0].node).toBe("Value");
+    // Filling one download leaves the next one blank.
+    expect(JSON.stringify(n8nFeedWorkflow(input))).toContain("REPLACE-WITH-A-LONG-RANDOM-START-KEY");
   });
 });

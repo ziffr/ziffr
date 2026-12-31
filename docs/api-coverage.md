@@ -21,6 +21,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `askingStops` (prompt-preview.ts): what the Metric page in the app says about stopped requests (who unsubscribed, to its owner, Editors and the person); a program reads Submitters through the API
 - `nextPromptWays` (prompt-preview.ts): the line under each submitter on the Metric page in the app, where their next Prompt goes and why; a program sets Sources and reads Metrics through the API
 - `metricIdsWithBreakdown` (breakdown-pickers.ts): the list a breakdown widget's chooser in the app offers from; a program names a Metric by slug and reads its breakdown through the API
+- `dashboardStatus` (dashboard-status.ts): the Status panel of a Dashboard in the app; a program reads Dashboards, Metrics, values, Questions and Tasks through the API
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
 - `quickLookTimeline` (quick-look-timeline.ts): the Timeline in that slide-over; a program reads the values, Questions and Tasks through the API
 - `metricSetupFor` (metric-setup.ts): the same summary by Metric id, for the Metric page in the app; a program reads it by slug with `metricSetupWithKey`
@@ -281,6 +282,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `snapshotStepStatus` (snapshot-status.ts): how each period of a Send Snapshot step stands, shown on the Workflow's page
 - `readMissing` (missing.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
 - `missingOfSnapshot` (snapshots.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
+- `closesOn` (closing.ts): answers only which periods are closed, for the app's Snapshot screens and the taking itself; no operation of its own for programs
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
@@ -371,6 +373,20 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setConnectionWorkspaceScopes` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
 - `setNewWorkspaceScopes` (assistant-connections.ts): what an assistant gets in Workspaces it creates, a signed-in person's act that no key may do
 - `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
+- `listSpreadsheetMetrics` (spreadsheet-sources.ts): what the screen suggests places for
+- `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
+- `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only
+- `spreadsheetReadingContext` (spreadsheet-sources.ts): what the reader compares a dropped file with, at the screen
+- `createSpreadsheetSource` (spreadsheet-sources.ts): starts a Spreadsheet Source from a file the person drops at the screen
+- `renameSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
+- `deleteSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
+- `saveSpreadsheetPlace` (spreadsheet-sources.ts): where figures are in one's file, confirmed on screen
+- `removeSpreadsheetPlace` (spreadsheet-sources.ts): where figures are in one's file, changed on screen
+- `saveSpreadsheetName` (spreadsheet-sources.ts): a pairing the person makes on screen
+- `recordSpreadsheetValues` (spreadsheet-sources.ts): values the person checked on screen; a program sends values through the values endpoint, and a fetched file goes to the Source's own endpoint with its key
+- `createSpreadsheetKey` (spreadsheet-sources.ts): a key shown once to a signed-in person
+- `revokeSpreadsheetKey` (spreadsheet-sources.ts): a signed-in person ends their own key
+- `spreadsheetWorkflow` (spreadsheet-workflow.ts): the download that holds a new key; a signed-in person only
 - `makeSpreadsheetLink` (spreadsheet-links.ts): an address that outlives a key; a signed-in person only
 - `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
 - `listSpreadsheetLinks` (spreadsheet-links.ts): who has a Spreadsheet Link; a signed-in Owner or Admin only
@@ -489,6 +505,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
+- `revokeWorkspaceSpreadsheetKey` (spreadsheet-sources.ts): keys for spreadsheet files, ended by an Owner or Admin: a key must not make or end keys
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
 - `deleteWorkspaceNow` (workspace-deletion-request.ts): deleting the Workspace at once is an Owner's own act at the screen, with the name typed and a warning confirmed; a key must not delete a Workspace (spec 0084)
@@ -511,6 +528,20 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createFeedWithSetup` (feed-setup.ts): the one form that makes a Feed with its Metrics, schedule and key in the app; a program makes a Feed with the API's feed calls (spec 0130)
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
+- `feedTimings` (feed-frequency.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `openFeedRequest` (feed-run-request.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedSigningSecret` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedAskPath` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `keepFeedAskAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `revokeFeedKey` (feeds.ts): a person revokes a Feed's key on screen; it also replaces the run's secret. No key or assistant may; set-up runs that replace a key go through `retireFeedKey`
+- `replaceFeedRunSecret` (feed-run.ts): replaced on screen by an Owner or Admin who handles the downloaded file; no key or assistant may (spec 0149)
+- `setFeedRunAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `startFeed` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `runFeedNow` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedRuns` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedRunsOfMetric` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `acceptFeedRunAddress` (feed-run.ts): a suggested address is accepted by an Owner or Admin who reads it on screen; no key or assistant may (spec 0149)
+- `dismissFeedRunSuggestion` (feed-run.ts): dismissed on screen by an Owner or Admin, like accepting (spec 0149)
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
@@ -648,6 +679,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `alertDeliveriesFor` (alert-channels.ts): the Alert form's list of the ways this person can be reached; the web app only, read from their own Chat Connections
 - `removePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookMayHear` (personal-webhook-hearing.ts): what a Personal Webhook is sent at send time (spec 0037); never the API or MCP on purpose, it decides what leaves for a Webhook
+- `personalMayHearWorkflow` (personal-webhook-hearing.ts): whether a Personal Webhook may hear of a Workflow's step at send time (spec 0148); never the API or MCP on purpose, it decides what leaves for a Webhook
 - `checkedPickedMetrics` (personal-webhook-hearing.ts): checks the Metrics picked on the Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits
@@ -703,6 +735,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 ## app-only: what a page reads
 
+- `sendUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
+- `cancelUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
+- `updateProgress` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API
@@ -711,6 +746,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
+- `provisionalFor` (access.ts): the Metrics list and a Metric's page mark the Provisional values of the Metrics the person sees; a program gets the same mark with the values and dashboards it reads through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
 - `headsUpOnCanvas` (heads-up-canvas.ts): what the Analyze page shows for Look on a Heads-up, found among the person's `myHeadsUps` only; a program has the Heads-ups list and runs the question itself
@@ -893,6 +929,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
+- `startWorkflowByWebhook` (workflow-webhook-start.ts): the same signed route with `op: "start"`, not an Access Key's (spec 0149)
+- `setWorkflowStartWebhooks` (workflow-webhook-start.ts): only a signed-in Owner or Admin may let a Webhook start a Workflow, never an Access Key (spec 0149)
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
 - `organisationPlanStatus` (plan-status.ts): the Activating your plan page's read of the Plan Ziffr Cloud pushed; a signed-in person's page, so a key never reads it

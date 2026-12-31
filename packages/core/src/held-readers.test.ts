@@ -19,11 +19,13 @@ const hits = (re: RegExp) => files.filter(([, s]) => re.test(s)).map(([f]) => f)
 
 /** Files that ask the loaders for held values, and why they may. */
 const WITH_HELD: Record<string, string> = {
+  "packages/core/src/dashboard-status.ts": "the status list of a Dashboard: the latest value, a waiting one included, for people who see it; a Guest gets no held period",
   "packages/core/src/calculated-values.ts": "decides itself, with a stricter check, which periods a calculated value may use",
   "packages/core/src/alert-firing.ts": "an Alert that includes values not approved yet fires on a waiting value (spec 0107, unchanged firing); who is told is decided by include_unapproved and mayPeekWaitingValue",
   "packages/core/src/make-room.ts": "reads freshness dates, never a number",
   "packages/core/src/usage-report.ts": "reads freshness dates, never a number",
   "packages/core/src/paste-values.ts": "previews what a paste would replace, for the person who may record it",
+  "packages/core/src/spreadsheet-sources.ts": "adds nothing on top of a figure awaiting approval, and shows no number from it",
   "packages/core/src/record-own-value.ts": "tells a sender what is recorded already, for the person who may record it",
   "ee/release-lists/src/release-lists.ts": "checks the state itself and refuses a held latest value; filtering would release an older period",
   "ee/release-lists/src/release-reminders.ts": "checks the state itself, as release-lists.ts",

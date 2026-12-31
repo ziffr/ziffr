@@ -111,6 +111,9 @@ export type Observation = {
   state: "recorded" | "awaiting_approval" | "locked";
   /** True only on a running total that is not final yet: the number can still grow. */
   so_far?: true;
+  /** Only on a Provisional value: today's number for a period that is not over, as of `asOf`. Not final. */
+  provisional?: true;
+  asOf?: string;
   /** The notes that stand on this value, only when there are any. */
   value_notes?: ValueNote[];
   /** Given before its period began, which is not over: not an actual. */
@@ -575,7 +578,7 @@ export type TimelineEvent = {
   /** The same moment's day in the workspace's time zone, and its time (HH:mm). */
   day: string;
   time: string;
-  kind: "asked" | "reminded" | "in" | "action" | "approval_asked" | "approved" | "sent_back" | "checked" | "note" | "published" | "locked" | "snapshot" | "checklist_sent" | "checklist_given" | "checklist_done" | "snapshot_sent" | "finished";
+  kind: "asked" | "reminded" | "in" | "action" | "approval_asked" | "approved" | "sent_back" | "checked" | "note" | "published" | "locked" | "snapshot" | "checklist_sent" | "checklist_given" | "checklist_done" | "snapshot_sent" | "webhook_called" | "finished";
   /** One sentence; names in it come from the workspace. */
   text: string;
   count: number;
@@ -794,7 +797,7 @@ export type Widget = { id: number; view: string; title: string | null; metrics: 
 export type ThemePictures = { id: number; logo: string | null; background: string | null };
 
 /** A dashboard with its introduction and its widgets in reading order. */
-export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[] };
+export type Dashboard = DashboardSummary & DashboardLook & { intro: string; widgets: Widget[]; provisional?: { metric: string; asOf: string }[] };
 /** A dashboard's Theme (by name) and Font Set, null for the team default, and how often a Snapshot is taken by itself. */
 export type DashboardLook = { theme: string | null; font_set: string | null; snapshot_every: "week" | "month" | "quarter" | "half" | "year" | null; snapshot_wait_days: number };
 /** A Theme with its Theme file. */
@@ -1018,6 +1021,9 @@ export type NewHierarchy = { name: string; from: string; file: string; previewKe
 
 /** The answer to `createHierarchy`: the new id, or what would be made. */
 export type WrittenHierarchy = { id: string | null; preview: { name: string; from: string; items: { name: string; parent: string | null; ownerName: string; level: number }[]; notes: string[]; previewKey: string } | null };
+
+/** What an Update Request would do (GLOSSARY: Update Request), and the page where the person sends it. */
+export type UpdateRequestProposal = Record<"fresh" | "ask" | "derived" | "cannot", { metricId: number; name: string; detail: string }[]> & { url: string };
 
 /** One change to a Hierarchy. A month is "2026-04"; ids are those of the definition. */
 export type HierarchyChange =
@@ -1385,6 +1391,10 @@ export class Ziffr {
   /** What a Promotion into `target` would change, and the page where the person confirms it. Changes nothing. */
   previewPromotion = async (target: string, parts?: PromotionPartRef[]): Promise<PromotionPreview> =>
     (await this.request<PromotionPreview>("POST", "/promotions/preview", undefined, { target, parts })).body;
+
+  /** What getting today's numbers would do, and the page where the person sends it (scope actions:ask). Sends nothing. */
+  proposeUpdateRequest = async (of: { metric?: string; dashboard?: number; freshDays?: number }): Promise<UpdateRequestProposal> =>
+    (await this.request<UpdateRequestProposal>("POST", "/update-request-proposals", undefined, of)).body;
 
   /** The templates a Feed Proposal can name (scope feeds:propose). */
   feedProposalTemplates = async (): Promise<{ items: FeedProposalTemplate[] }> => this.get<{ items: FeedProposalTemplate[] }>("/feed-proposals/templates");

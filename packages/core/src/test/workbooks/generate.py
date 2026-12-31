@@ -1,15 +1,18 @@
 # Writes the workbooks of spec 0147 and, from the same model, the truth they must be read as.
 #   python3 generate.py                                  rewrites corpus/ (committed; .xls needs `pip install xlwt`)
 #   python3 generate.py --out DIR                        the same into DIR (the self-check compares the two)
+#   python3 generate.py --big                            rewrites big/ (committed): the large workbooks of big.py
 #   python3 generate.py --random N [--start S] --out DIR N seeded random workbooks with their variants (property tests, C)
 # A failing seed becomes a fixed case: add it to regressions.json and rewrite the corpus.
 # Standard library only for everything but .xls.
 import argparse
+import gzip
 import json
 import pathlib
 import shutil
 
 import writers
+from big import BIG
 from cases import CASES
 from randomly import random_case
 
@@ -109,9 +112,13 @@ def write_case(out, case_id, versions, traits, metrics=None, keep=None):
     return doc
 
 
-def build(out, random=0, start=0):
+def build(out, random=0, start=0, big=False):
     docs = []
-    if random:
+    if big:
+        for fn in BIG:
+            made = fn()
+            docs.append(write_case(out, made[0], made[1], made[2]))
+    elif random:
         for seed in range(start, start + random):
             docs.append(write_case(out, "seed-%d" % seed, random_case(seed), ["C"]))
     else:
@@ -121,7 +128,11 @@ def build(out, random=0, start=0):
         for seed in json.loads((HERE / "regressions.json").read_text()):
             docs.append(write_case(out, "seed-%d" % seed, random_case(seed), ["C"]))
     text = "[\n" + ",\n".join(json.dumps(d, ensure_ascii=False, separators=(",", ":"), sort_keys=True) for d in docs) + "\n]\n"
-    (out / "truth.json").write_text(text, encoding="utf-8")
+    if big:
+        # Megabytes of truth: kept packed, with fixed bytes.
+        (out / "truth.json.gz").write_bytes(gzip.compress(text.encode("utf-8"), mtime=0))
+    else:
+        (out / "truth.json").write_text(text, encoding="utf-8")
 
 
 if __name__ == "__main__":
@@ -129,13 +140,14 @@ if __name__ == "__main__":
     ap.add_argument("--random", type=int, default=0)
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--out", type=pathlib.Path)
+    ap.add_argument("--big", action="store_true")
     a = ap.parse_args()
-    target = a.out or HERE / "corpus"
+    target = a.out or HERE / ("big" if a.big else "corpus")
     if not a.out:
-        fresh = HERE / "corpus.new"
-        build(fresh)
+        fresh = HERE / (target.name + ".new")
+        build(fresh, big=a.big)
         shutil.rmtree(target, ignore_errors=True)
         fresh.rename(target)
     else:
         target.mkdir(parents=True, exist_ok=True)
-        build(target, a.random, a.start)
+        build(target, a.random, a.start, a.big)

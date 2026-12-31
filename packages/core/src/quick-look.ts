@@ -8,6 +8,8 @@ import type { Actor } from "./actor";
 import { allSeriesFor, visibleMetricIds } from "./access";
 import { yearStartOf } from "./fiscal-year";
 import { formulaInWords } from "./calculation-note";
+import { shownProvisional } from "./provisional";
+import type { ShownProvisional } from "./provisional-words";
 import { recordingOffer, type RecordingOffer } from "./record-own-value";
 import { peopleIn } from "./submissions";
 import { noValuesWords } from "./total-rules";
@@ -31,7 +33,7 @@ export type QuickLookMetric = Pick<Metric, "name" | "slug" | "period" | "sources
 };
 
 /** What the quick look draws: the Metric, its last 30 values, the target in effect, the owner's name, how this Workspace writes periods and numbers, and the form behind Record a value when the person submits the Metric. */
-export type QuickLook = { record: RecordingOffer | null; metric: QuickLookMetric; points: Point[]; target: TargetInEffect; ownerName: string | null; yearStart: YearStart; numberStyle: NumberStyle };
+export type QuickLook = { /** Marked beside the number (spec 0149); never one of `points`. */ provisional?: ShownProvisional; record: RecordingOffer | null; metric: QuickLookMetric; points: Point[]; target: TargetInEffect; ownerName: string | null; yearStart: YearStart; numberStyle: NumberStyle };
 
 /** The same words for a Metric that is not there and one the person may not see. */
 export const QUICK_LOOK_REFUSAL = "This Metric is not shared with you.";
@@ -57,5 +59,7 @@ export async function metricQuickLook(actor: Actor, slug: string): Promise<Quick
   // Only the channels that are set up here are named.
   const notSetUp = await unreachableSources(actor);
   const target = targetInEffect(metric, { latest, today, yearStart }, targets[metric.id], numberStyle);
-  return { record, target, metric: { name, slug: metric.slug, period, sources: sources.filter((s) => !notSetUp.has(s)), decimals, unit, unit_position, polarity, target_min, target_max, calculation_note, kind: metric.kind, scale: metric.kind === "rating" ? scaleOf(metric.scale) ?? undefined : undefined, derived: Boolean(metric.formula) && !metric.total, formula, total: metric.total, empty: noValuesWords(metric) }, points, ownerName: people.find((p) => p.id === metric.owner_id)?.name ?? null, yearStart, numberStyle };
+  // `metric` is one this person sees, checked above.
+  const provisional = (await shownProvisional(ws, [metric.id], false, (id) => visible.has(id)))[metric.id];
+  return { ...(provisional ? { provisional } : {}), record, target, metric: { name, slug: metric.slug, period, sources: sources.filter((s) => !notSetUp.has(s)), decimals, unit, unit_position, polarity, target_min, target_max, calculation_note, kind: metric.kind, scale: metric.kind === "rating" ? scaleOf(metric.scale) ?? undefined : undefined, derived: Boolean(metric.formula) && !metric.total, formula, total: metric.total, empty: noValuesWords(metric) }, points, ownerName: people.find((p) => p.id === metric.owner_id)?.name ?? null, yearStart, numberStyle };
 }

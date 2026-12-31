@@ -9,10 +9,13 @@ type Endpoint = {
   path: string;
   summary: string;
   description: string;
-  /** The scope an Access Key needs, or `usage` for the Usage Key, which is not an Access Key. */
-  scope: Scope | typeof FEED_SCOPE | "usage" | "none";
+  /** The scope an Access Key needs; `usage` for the Usage Key and `spreadsheet` for a Spreadsheet Source's key, which
+   * are not Access Keys. */
+  scope: Scope | typeof FEED_SCOPE | "usage" | "spreadsheet" | "none";
   query?: z.ZodObject;
   body?: z.ZodType;
+  /** A body of `multipart/form-data`, for files. */
+  form?: z.ZodType;
   /** The body may be left out altogether. */
   bodyOptional?: boolean;
   idempotent?: boolean;
@@ -352,6 +355,12 @@ const ENDPOINTS: Endpoint[] = [
     ],
   },
   {
+    method: "post", path: "/feed/run-address", scope: "feed:submit", body: S.FeedRunAddress, ok: { status: 200, name: "FeedRunAddressAnswer", schema: S.FeedRunAddressAnswer },
+    summary: "Suggest where Ziffr runs a Feed",
+    description: "For a Feed Key only: suggests the address Ziffr calls for Run now. Nothing is called until an Owner or Admin accepts it on the Feed in Ziffr. It never changes or returns an accepted address. The address passes the same checks as one pasted in Ziffr.",
+    errors: [{ status: 403, description: "Or the key is a person's Access Key, not a Feed Key." }],
+  },
+  {
     method: "get", path: "/idempotency/{key}", scope: "none", ok: { status: 200, name: "IdempotencyStatus", schema: S.IdempotencyStatusAnswer },
     summary: "Ask what an Idempotency-Key recorded",
     description: "For a program that lost its connection after sending values: asks whether the call it sent with this `Idempotency-Key` is `running` or `done`, how many of its items have a result (`items_done` of `items_total`), and the stored `results` so far (a batch's items in order; for a single value, its answer; empty when the answer was an error). Needs no scope: any Access Key or Feed Key may ask about its own keys. A key answers only for calls that key sent: an unknown key, one that is older than 24 hours and another key's answer the same 404. Reading this changes nothing, and counts as a read against the key's call limit. Write a key with characters such as `/` or `#` percent-encoded in the path. If `done`, there is nothing to send again; if `running`, wait, or send the same call with the same key (a call quiet for 60 seconds is carried on). Never make a new key for the same numbers.",
@@ -555,6 +564,11 @@ const ENDPOINTS: Endpoint[] = [
     summary: "Preview a Promotion for the person to confirm",
     description: "Compares the key's Workspace with another one the same Assistant Connection reaches: each part as New, Changed, Same or Changed in both, what it needs and what could break numbers. It changes and stores nothing; the answer's `url` is where the person confirms. A program's own Access Key reaches one Workspace and is refused. Needs promotions:propose, metrics:read, dashboards:read and decks:read in both Workspaces.",
     errors: [{ status: 422, description: "The two Workspaces cannot be compared, a ticked part is gone, or too many asks; the message says which." }],
+  },
+  {
+    method: "post", path: "/update-request-proposals", scope: "actions:ask", body: S.CreateUpdateRequestProposal, ok: { status: 200, name: "UpdateRequestProposal", schema: S.ApiUpdateRequestProposal },
+    summary: "Propose getting today's numbers",
+    description: "What an Update Request for one Metric or a dashboard would do: what is already in, who would be asked, and what cannot be asked, with the page where the person looks and sends it. Nothing is stored or sent, and there is no route that sends. Needs actions:ask and metrics:read (dashboards:read for a dashboard).",
   },
   {
     method: "get", path: "/feed-proposals/templates", scope: "feeds:propose", ok: { status: 200, name: "FeedProposalTemplates", schema: S.FeedProposalTemplates },
@@ -1047,7 +1061,7 @@ const ENDPOINTS: Endpoint[] = [
   {
     method: "post", path: "/dashboards/{id}/snapshots", scope: "dashboards:write", body: S.TakeSnapshot, ok: { status: 201, name: "SnapshotSummary", schema: S.ApiSnapshotSummary },
     summary: "Take a Snapshot",
-    description: "Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (every value locked, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.",
+    description: "Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (all values in, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.",
     errors: [
       { status: 403, description: "Or the key's creator's role may not create (Guests)." },
       { status: 422, description: "The period is not over yet, is more than ten years back, its Closing Snapshot exists already, there is an interim one you may not replace, or the dashboard holds too much to keep." },
@@ -1093,6 +1107,12 @@ const ENDPOINTS: Endpoint[] = [
     method: "get", path: "/exports/{id}/runs/{run}/files/{name}", scope: "exports:read", file: true, ok: { status: 200, name: "ExportFile", schema: z.string() },
     summary: "Fetch a file of a run",
     description: "The bytes of one file of a run (`values`, `metrics` or `manifest.json`, as the run lists them), the same at every fetch; check them against the run's SHA-256. Every fetch is written in the Audit Log. Files are kept 48 hours unless the Installation says otherwise; after that, or when something in them may no longer be given out, the file is not found.",
+  },
+  {
+    method: "post", path: "/spreadsheet-files", scope: "spreadsheet", ok: { status: 200, name: "SpreadsheetReceived", schema: z.object({ recorded: z.number().int().describe("Values recorded."), held: z.number().int().describe("Figures held because two files disagree."), recognised: z.boolean().describe("A file held confirmed places.") }) },
+    form: z.object({ file: z.array(z.string()).max(2).describe("One or two spreadsheet files, at most 20 MB each."), modified: z.array(z.string().max(40)).max(2).optional().describe("When each file was last changed (ISO 8601), in the same order.") }),
+    summary: "Hand over spreadsheet files", description: "For the workflow of a Spreadsheet Source, with that Source's key. Ziffr reads the files in memory, records the figures at the places its person confirmed and does not keep the files. At most 30 calls per key and 60 per person an hour. One delivery at a time per person and per Workspace. While Ziffr is busy reading other files it answers 429 with the message `busy`: send again a minute later.",
+    errors: [{ status: 413, description: "`invalid_request`, message `too_large`: a file or the whole body is too large." }, { status: 422, description: "`unprocessable`: a file cannot be read; the message is a code such as `password_protected`, or `too_involved` for a file that takes too long or too much memory to read." }],
   },
 ];
 
@@ -1146,8 +1166,9 @@ export function openApiDocument() {
     }
     if (e.idempotent) parameters.push({ name: "Idempotency-Key", in: "header", required: false, description: "A repeat with the same key and body within 24 hours gets the first answer, with `Idempotent-Replayed: true`.", schema: json(S.IdempotencyKey, "input") });
     const responses: Record<string, unknown> = { [e.ok.status]: { description: e.ok.status === 201 ? "Taken." : "OK.", content: e.file ? { "text/csv": { schema: { type: "string" } }, "application/json": { schema: { type: "string" } } } : { "application/json": { schema: { $ref: `#/components/schemas/${e.ok.name}` } } } } };
-    // The Usage Key's endpoint hides itself: it never answers 401 or 403.
-    for (const err of [...COMMON_ERRORS.filter((c) => e.scope !== "usage" || [400, 429, 500].includes(c.status)), ...(e.errors ?? [])].sort((a, b) => a.status - b.status)) {
+    // The Usage Key's endpoint hides itself: it never answers 401 or 403. A Spreadsheet Source's key has no scopes and
+    // names nothing, so there is no 403 or 404.
+    for (const err of [...COMMON_ERRORS.filter((c) => (e.scope === "usage" ? [400, 429, 500].includes(c.status) : e.scope !== "spreadsheet" || ![403, 404].includes(c.status))), ...(e.errors ?? [])].sort((a, b) => a.status - b.status)) {
       const prev = responses[err.status] as { description: string } | undefined;
       responses[err.status] = {
         description: prev ? `${prev.description} ${err.description}` : err.description,
@@ -1158,9 +1179,10 @@ export function openApiDocument() {
     (paths[e.path] ??= {})[e.method] = {
       operationId: `${e.method}${e.path.replace(/\{(\w+)\}/g, "By_$1").split("/").map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("")}`,
       summary: e.summary, description: e.description,
-      security: [{ [e.scope === "usage" ? "usageKey" : "accessKey"]: [] }], "x-scope": e.scope,
+      security: [{ [e.scope === "usage" ? "usageKey" : e.scope === "spreadsheet" ? "spreadsheetKey" : "accessKey"]: [] }], "x-scope": e.scope,
       ...(parameters.length ? { parameters } : {}),
       ...(e.body ? { requestBody: { required: !e.bodyOptional, content: { "application/json": { schema: json(e.body, "input") } } } } : {}),
+      ...(e.form ? { requestBody: { required: true, content: { "multipart/form-data": { schema: json(e.form, "input") } } } } : {}),
       responses,
     };
   }
@@ -1173,7 +1195,7 @@ export function openApiDocument() {
     },
     servers: [{ url: "/api/v1" }],
     paths,
-    components: { schemas, securitySchemes: { accessKey: { type: "http", scheme: "bearer", description: "An Access Key, made in Settings, or a Feed Key, made for a Feed under Connections → Coming in → Feeds." }, usageKey: { type: "http", scheme: "bearer", description: "A Usage Key, made by an Installation Admin on the Installation Settings page. It opens GET /installation/usage and nothing else." } } },
+    components: { schemas, securitySchemes: { accessKey: { type: "http", scheme: "bearer", description: "An Access Key, made in Settings, or a Feed Key, made for a Feed under Connections → Coming in → Feeds." }, usageKey: { type: "http", scheme: "bearer", description: "A Usage Key, made by an Installation Admin on the Installation Settings page. It opens GET /installation/usage and nothing else." }, spreadsheetKey: { type: "http", scheme: "bearer", description: "The key of a Spreadsheet Source, inside the workflow downloaded for it. It opens POST /spreadsheet-files and nothing else." } } },
   };
 }
 

@@ -53,6 +53,7 @@ export const WORKFLOW_TEMPLATE_SCHEMA: Schema = {
           step("approve", "Hold values back for Approval.", { approvers: { type: "integer", minimum: 0, maximum: 3, description: "How many Approvers are picked when the template is used; with 0, no value waits." }, values: { enum: ["unusual", "every"], description: "Which values wait: Unusual Values only, or every value." }, nobodyElse: { enum: ["self-check", "count"], description: "When nobody but the submitter could approve a value: they check it themselves (a Self-check, the default), or it counts without Approval." } }, ["approvers"]),
           step("checklist", "A Checklist Item: its words, and when. \"info\" is sent to people chosen when the template is used, `day` working days after the period ends; \"tick\" is given to a person chosen then, due `dueWorkingDays` after it ends.", { kind: { enum: ["info", "tick"] }, text: { ...plainText(WORKFLOW_TEMPLATE_LIMITS.text), minLength: 1 }, day: { type: "integer", minimum: 1, maximum: 30, description: "For \"info\": working days after the period ends." }, dueWorkingDays: days("For \"tick\": working days after the period ends by which it is due.") }, ["kind", "text"]),
           step("send_snapshot", "Send a dashboard's Snapshot of the period to people chosen when the template is used, once the period is finished. The dashboard and the people are left open.", {}, []),
+          step("call_webhook", "Call a Webhook so many working days after the period ends, or before or after the Due Date. Which Webhooks are left open; the file never names one.", { name: plainText(40), from: { enum: ["period_end", "due"] }, day: { type: "integer", minimum: -20, maximum: 60 } }, ["name", "from", "day"]),
           step("publish", "Publish the period's values, and lock it if asked.", { lock: { type: "boolean" } }, ["lock"]),
         ],
       },
@@ -159,7 +160,7 @@ function placeRules(t: WorkflowTemplateFile, at: (path: string, message: string)
 const FORMAT = {
   family: "ziffr.workflow-template",
   // The rules the Workflow editor keeps: at most one check, approval, Send Snapshot and publish step, 20 Checklist Items
-  // and 12 other steps, and publishing last.
+  // and 12 other steps (at most 3 of them calling a Webhook), and publishing last.
   meaning(t: WorkflowTemplateFile, at: (path: string, message: string) => void) {
     placeRules(t, at);
     const items = t.steps.flatMap((s, i) => (s.type === "checklist" ? [i] : []));
@@ -172,6 +173,8 @@ const FORMAT = {
       if (loose.kind === "tick" && loose.dueWorkingDays === undefined) at(`steps[${i}]`, "is a checklist item to tick off and needs “dueWorkingDays”.");
       if (loose.kind === "tick" && loose.day !== undefined) at(`steps[${i}].day`, "is for an item for information; an item to tick off has “dueWorkingDays”.");
     });
+    for (const i of t.steps.flatMap((s, i) => (s.type === "call_webhook" ? [i] : [])).slice(3)) at(`steps[${i}]`, "is Call a Webhook step 4 or later; a Workflow has at most 3.");
+    t.steps.forEach((s, i) => { if (s.type === "call_webhook" && s.from === "period_end" && s.day < 0) at(`steps[${i}].day`, "is after the period ends, so 0 or more."); });
     const others = t.steps.flatMap((s, i) => (s.type !== "checklist" ? [i] : []));
     for (const i of others.slice(WORKFLOW_TEMPLATE_LIMITS.otherSteps)) at(`steps[${i}]`, `is step ${WORKFLOW_TEMPLATE_LIMITS.otherSteps + 1} or later, not counting checklist items; a Workflow has at most ${WORKFLOW_TEMPLATE_LIMITS.otherSteps}.`);
     for (const type of ["check", "approve", "send_snapshot", "publish"] as const) {

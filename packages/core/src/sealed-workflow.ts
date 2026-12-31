@@ -50,6 +50,12 @@ export function mapConfigNumbers<T>(config: T, change: Change, base: string): T 
       if (out !== undefined) steps.push({ ...step, text: out });
       return;
     }
+    if (step.type === "call_webhook" && typeof step.name === "string" && step.name) {
+      // A name that does not open is left empty: the step still runs.
+      const out = change(`${at}name`, step.name);
+      steps.push(out === undefined ? { ...step, name: "" } : { ...step, name: out });
+      return;
+    }
     steps.push(step);
   });
   return { ...config, steps } as T;

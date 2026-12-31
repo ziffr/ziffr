@@ -5,6 +5,8 @@
 // workspace, so the Installation keeps no address of someone who is gone. The Owner may end it at once. A scheduler
 // calls trialCleanup (POST /api/jobs/trial-cleanup); each step claims its rows first, so two runs never do one twice.
 // Where trials are kept nothing is deleted and the reminders are others (trial-kept-reminders.ts).
+import { provisionalMark } from "./provisional-words";
+import { shownProvisional } from "./provisional";
 import { rememberBlocks } from "./organisation-block-memory";
 import { mailName } from "./mail-links";
 import { forgetSlackAccountLinks } from "./slack-account-links";
@@ -147,6 +149,7 @@ async function disconnect(workspaceId: string, at: string): Promise<void> {
   // The Workspace is closing: its open Actions close with their events, so external tasks do not linger.
   await closeForSystem(workspaceId, { statuses: ["open", "answered"] }, "workspace_closing");
   await db().from("access_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
+  await db().from("spreadsheet_keys").update({ revoked_at: at }).eq("workspace_id", workspaceId).is("revoked_at", null);
   // A hosted Organisation's install is shared: a closing Workspace only stops using it; the install ends with its Organisation's Admin.
   const { data: org } = await db().from("workspaces").select("organisations!inner(implicit)").eq("id", workspaceId).maybeSingle();
   if ((org?.organisations as unknown as { implicit: boolean } | null)?.implicit !== false) {
@@ -488,7 +491,11 @@ export async function valueLines(workspaceId: string, only: ReadonlySet<number> 
   const lines = [["metric", "name", "period", "period_start", "value", "unit", "source", "recorded_at", "period_end", "condensed_from", "state", "note"].map(cell).join(sep)];
   const condensed = await condensedFor(workspaceId, metrics.map((m) => m.id as number), "complete", UNREAD);
   const hide = opts.hideNamesFor ? nameHider((await peopleToHide(workspaceId)).filter((p) => p.id !== opts.hideNamesFor)) : (text: string) => text;
+  // Provisional values (spec 0149) are listed too, marked in the state column; `metrics` are only the ones asked for.
+  const early = await shownProvisional(workspaceId, metrics.map((m) => m.id as number), true);
   for (const m of metrics) {
+    const p = early[m.id as number];
+    if (p) lines.push([cell(m.slug), cell(m.name), cell(m.period), cell(p.period), number(p.value), cell(m.unit), cell(""), cell(p.asOf), cell(""), cell(""), cell(provisionalMark(p.asOf)), cell("")].join(sep));
     // The words that stand now, by the value they are about, oldest note first.
     const notes = new Map<number, string[]>();
     const withNotes = !opts.notesFor || opts.notesFor.has(m.id as number);

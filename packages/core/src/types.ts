@@ -464,6 +464,9 @@ export type CanvasData = {
   /** Of the pending periods, those whose value is a running total that is not final yet (GLOSSARY: In-period Aggregation):
    * they read "so far". Cut to the same Metrics and periods as `pending` wherever the data goes out. */
   soFar?: Record<number, string[]>;
+  /** Provisional values by Metric id (GLOSSARY: Provisional value): shown, marked, and never part of `series`, so
+   * nothing that counts reads them. Cut to the same Metrics as the series wherever the data goes out; never stored in a copy. */
+  provisional?: Record<number, import("./provisional-words").ShownProvisional>;
   /** The Metrics here with a value past its Due Date (GLOSSARY: Due Date), by id: what the line of a Section counts as late. Set only where a Section says so; a Snapshot and a frozen
    * View Link keep what was late when they were made. Only Metrics that are in `metrics`, never one left out. */
   late?: number[];
@@ -532,12 +535,14 @@ export type DeckTemplateBody = {
 export type DeckTemplate = TemplateBase & { kind: "deck"; view: "deck"; body: DeckTemplateBody };
 /** A step of a Workflow Template: a Workflow's step with its Approvers left open, only how many to pick. */
 export type WorkflowTemplateStep =
-  | Exclude<WorkflowStep, { type: "approve" | "tell" | "checklist" | "send_snapshot" }>
+  | Exclude<WorkflowStep, { type: "approve" | "tell" | "checklist" | "send_snapshot" | "call_webhook" }>
   | { type: "approve"; approvers: number; values?: ApprovalScope; nobodyElse?: NobodyElse }
   // Checklist Items and Send Snapshot keep their words and days; who, which Group may read and which dashboard are left open.
   | { type: "checklist"; kind: "info"; text: string; day: number }
   | { type: "checklist"; kind: "tick"; text: string; dueWorkingDays: number }
-  | { type: "send_snapshot" };
+  | { type: "send_snapshot" }
+  // A Webhook step keeps its name and moment; which Webhooks are left open.
+  | { type: "call_webhook"; name: string; from: "period_end" | "due"; day: number };
 /** What a Workflow Template keeps (GLOSSARY: Workflow Template): the Due Date and steps, with no person in them. */
 export type WorkflowTemplateBody = { dueWorkingDays: number; steps: WorkflowTemplateStep[] };
 /** A Workflow saved with its people left open (GLOSSARY: Workflow Template). */
@@ -641,6 +646,11 @@ export type WorkflowStep =
   // for `assignee`, due `dueWorkingDays` after it ends; given by ticket #792). `id` names it for its claim and Tasks;
   // `text` is sealed inside the stored config; `readGroup` keeps the item's words to one Group's people (and its owner).
   | ChecklistItem
+  // Calls Workspace Webhooks at a moment of each period (GLOSSARY: Webhook; spec 0148): `day` working days after the
+  // period ends, or from the Due Date (negative: before it). Once per Workflow and period, for each of its Metrics, as
+  // `workflow.step`. `name` is the step's short name, sealed in the stored config. It holds no address: `webhooks` are
+  // Webhook ids, named by an Owner or Admin in the app only. `addedOn` (yyyy-mm-dd) is the day it was first saved.
+  | { type: "call_webhook"; id: string; name: string; from: "period_end" | "due"; day: number; webhooks: string[]; addedOn?: string }
   // Takes and sends the period's Snapshot of a dashboard once the period is finished (GLOSSARY: Send Snapshot; ticket #793).
   // `dashboardId` 0 is a dashboard not picked yet (a template's); `addedOn` (yyyy-mm-dd) is the day it was first saved: a
   // period that finished before it is not sent.

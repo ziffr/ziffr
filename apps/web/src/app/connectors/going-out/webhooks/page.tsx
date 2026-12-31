@@ -3,7 +3,8 @@
 // Webhooks and everyone's Personal ones are read and shown for Owners and Admins only; a Member gets the way to add and
 // find their own and nothing about the Workspace's; a Guest and the demo have none. The core checks again and returns
 // the address masked and never a secret.
-import { listWebhooks } from "@ziffr/core/webhooks";
+import { listWebhooks, webhookSendsToday, WEBHOOK_FILTER_MAX } from "@ziffr/core/webhooks";
+import { newMetricWorkflows } from "@ziffr/core/new-metric-settings";
 import { listOwnPersonalWebhooks, listPersonalWebhooksForAdmin, personalWebhookLogForAdmin } from "@ziffr/core/personal-webhooks";
 import { personalWebhooksAllowed } from "@ziffr/core/personal-webhook-state";
 import { webhookLog, type WebhookLogEntry } from "@ziffr/core/webhook-log";
@@ -12,7 +13,7 @@ import { daysNow } from "@ziffr/core/keep-days";
 import { PERSONAL_WEBHOOKS_PER_PERSON } from "@ziffr/core/webhook-limits";
 import { PERSONAL_WEBHOOK_PICKED_METRICS_MAX } from "@ziffr/core/personal-webhook-hearing";
 import { webhookWorkflows } from "@ziffr/core/webhook-workflows";
-import { getNumberStyle } from "@/lib/data";
+import { getMetrics, getNumberStyle } from "@/lib/data";
 import { Webhooks } from "@/app/settings/webhooks/webhooks";
 import { PersonalWebhooks } from "@/app/settings/webhooks/personal-webhooks";
 import { NewWebhook } from "@/app/settings/webhooks/new-webhook";
@@ -34,12 +35,14 @@ export default async function WebhooksSubPage() {
   // The same rules the core applies when a Webhook is added or sent: a trial has smaller limits, and none at all where the operator switched them off.
   const rules = await webhookRules(actor.workspaceId);
   if (!rules.allowed) return note(`${rules.why ?? "Webhooks are not available here."} Every other Workspace can have them.`);
-  const [own, { metrics }] = await Promise.all([listOwnPersonalWebhooks(actor), pickableMetrics()]);
+  const [own, { metrics, names }, workflows, all] = await Promise.all([listOwnPersonalWebhooks(actor), pickableMetrics(), admin ? newMetricWorkflows(actor) : [], admin ? getMetrics() : []]);
+  // Security: only Owners and Admins get the filter's choices; Metrics are named only where this person sees them.
+  const options = admin ? { workflows, metrics: [...names].sort((a, b) => a.name.localeCompare(b.name)), max: WEBHOOK_FILTER_MAX } : undefined;
   const onlyMeWhyNot = !own.allowed
     ? (admin ? "Your Workspace does not allow personal Webhooks yet." : "Your Workspace does not allow personal Webhooks; ask an Owner or Admin.")
     : own.webhooks.length >= PERSONAL_WEBHOOKS_PER_PERSON ? `You already have ${PERSONAL_WEBHOOKS_PER_PERSON} of your own, the most you may.` : null;
   const add = (workspaceWhyNot: string | null) => (
-    <NewWebhook workspaceWhyNot={workspaceWhyNot} onlyMeWhyNot={onlyMeWhyNot} canAllow={admin && !own.allowed} metrics={metrics} maxMetrics={PERSONAL_WEBHOOK_PICKED_METRICS_MAX} />
+    <NewWebhook workspaceWhyNot={workspaceWhyNot} onlyMeWhyNot={onlyMeWhyNot} canAllow={admin && !own.allowed} metrics={metrics} maxMetrics={PERSONAL_WEBHOOK_PICKED_METRICS_MAX} options={options} />
   );
   const yours = own.allowed && (
     <Rows>
@@ -55,14 +58,19 @@ export default async function WebhooksSubPage() {
       </SubPage>
     );
   }
-  const hooks = await listWebhooks(actor);
+  // A filtered Metric or Workflow that has been deleted is left out, or the core would refuse the whole choice on saving.
+  const hooks = (await listWebhooks(actor)).map((w) => ({
+    ...w,
+    onlyMetricIds: w.onlyMetricIds.filter((id) => all.some((m) => m.id === id)),
+    onlyWorkflowIds: workflows.length ? w.onlyWorkflowIds.filter((id) => workflows.some((f) => f.id === id)) : w.onlyWorkflowIds,
+  }));
   const logs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(hooks.map(async (w) => [w.id, await webhookLog(actor, w.id)] as const)));
-  const [allowed, personal] = await Promise.all([personalWebhooksAllowed(actor.workspaceId), listPersonalWebhooksForAdmin(actor)]);
+  const [allowed, personal, sentToday] = await Promise.all([personalWebhooksAllowed(actor.workspaceId), listPersonalWebhooksForAdmin(actor), webhookSendsToday(actor)]);
   // Statuses and times only: what a Personal Webhook sent is its person's.
   const personalLogs: Record<string, WebhookLogEntry[]> = Object.fromEntries(await Promise.all(personal.map(async (w) => [w.id, await personalWebhookLogForAdmin(actor, w.id)] as const)));
   return (
     <SubPage tab="going-out">
-      <Webhooks webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), numberStyle: await getNumberStyle(), perDay: rules.sendsPerDay, trial: rules.trial }} />
+      <Webhooks options={options} webhooks={hooks} logs={logs} limits={{ most: rules.maxWebhooks, days: await daysNow("ZIFFR_KEEP_WEBHOOK_LOG_DAYS"), numberStyle: await getNumberStyle(), perDay: rules.sendsPerDay, sentToday, trial: rules.trial }} />
       {add(hooks.length < rules.maxWebhooks ? null : `This Workspace has ${rules.maxWebhooks} Webhooks, the most it may.`)}
       {yours}
       <ReadyWorkflows workflows={webhookWorkflows(true)} />

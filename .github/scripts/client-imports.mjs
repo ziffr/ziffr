@@ -7,7 +7,7 @@ import { join } from "node:path";
 
 const PURE = new Set([
   "appearance", "app-look", "branded-email", "mail-links", "theme-look", "theme-dark",
-  "actor", "attainment-method", "built-in-designs", "compare", "design-export", "correlation", "display-periods", "exact", "export-values", "forecast", "format", "formula", "metric-row", "metric-names", "number-style", "numbers", "parse", "paste-reader", "people", "periods", "placeholders", "sample-data", "pack-sample", "series-lines", "snapshot-periods", "team-templates", "theme-tokens", "standard-themes", "view-design", "json-check", "design-files", "widget-designs", "analysis-recipe", "recipe-run", "recipe-functions", "built-in-recipes", "design-analysis", "mark-figures", "basis", "suitability", "takeaways/takeaway", "takeaways/strength", "takeaways/wording", "takeaways/forecast", "methods/holt-winters", "methods/track-record", "methods/forecast-choice", "methods/reach-chance", "methods/normal-curve", "methods/before-after", "methods/change-point", "methods/look-alike", "methods/t-curve", "takeaways/sizes", "work-bound",
+  "actor", "attainment-method", "built-in-designs", "compare", "design-export", "correlation", "display-periods", "exact", "export-values", "forecast", "format", "formula", "metric-row", "metric-names", "number-style", "provisional-words", "numbers", "parse", "paste-reader", "people", "periods", "placeholders", "sample-data", "pack-sample", "series-lines", "snapshot-periods", "team-templates", "theme-tokens", "standard-themes", "view-design", "json-check", "design-files", "widget-designs", "analysis-recipe", "recipe-run", "recipe-functions", "built-in-recipes", "design-analysis", "mark-figures", "basis", "suitability", "takeaways/takeaway", "takeaways/strength", "takeaways/wording", "takeaways/forecast", "methods/holt-winters", "methods/track-record", "methods/forecast-choice", "methods/reach-chance", "methods/normal-curve", "methods/before-after", "methods/change-point", "methods/look-alike", "methods/t-curve", "takeaways/sizes", "work-bound",
   "themes", "font-sets", "tokens","types", "slide-element", "slide-figures", "slide-text", "typed-words", "snapshot-parts", "pack", "pack-ranking", "pack-voucher", "metric-file", "theme-file", "dashboard-template-file", "deck-template-file", "workflow-template-file", "file-text", "assistant-words", "assistant-backfill-prompt", "visibility", "role-words", "widget-metrics", "widget-list", "widget-templates", "workflow-rules", "workspace-profile", "n8n-workflow", "units",
   "channel-test-words", "approval-question", "undo-groups", "demo-words", "sealed-labels", "retention-rules", "retention-words", "alert-rules", "alert-limits", "asking-schedule", "schedule-calendar", "quiet-rules", "prompt-route",
   "kit-browse",
@@ -57,6 +57,10 @@ const PURE = new Set([
   "missing-rules",
   // The words about a Starter Kit's Metrics joining its Workflow: no imports at all.
   "pack-join-words",
+  // The events a Webhook may take, by subject (spec 0148): data only, no imports.
+  "webhook-event-list",
+  // The start keys of a downloaded flow (spec 0149): Web Crypto only, no database, no Actor.
+  "flow-start",
 ]);
 
 const files = [];

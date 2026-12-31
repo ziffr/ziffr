@@ -585,7 +585,7 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
     // Edge to edge in the panel, whose own box scrolls and pads.
     <div className="-mx-4">
       <div className="border-b px-3 pb-3">
-        <div><LazyMetricChart metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
+        <div><LazyMetricChart provisional={data.provisional?.[m.id]} metric={m} points={data.series[m.slug] ?? []} height={120} markers={h?.actions.map((a) => a.period_start)} yearStart={data.yearStart} numberStyle={data.numberStyle} /></div>
       </div>
       {h && <HistoryNotes notes={h.notes} metric={m} yearStart={data.yearStart} numberStyle={data.numberStyle} />}
       <div className="border-b p-3"><CompareTable metric={m} resolve={resolverFrom(data.metrics, data.series, data)} targets={data.targets[m.id]} compact yearStart={data.yearStart} numberStyle={data.numberStyle} attainmentMethod={data.attainmentMethod} /></div>

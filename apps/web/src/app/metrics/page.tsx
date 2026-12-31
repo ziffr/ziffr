@@ -15,6 +15,8 @@ import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "
 import { ListPage } from "@/components/page-templates";
 import { Person } from "@/components/avatar";
 import { Sparkline } from "@/views/sparkline";
+import { provisionalFor } from "@ziffr/core/access";
+import { ProvisionalValue } from "@/views/provisional-note";
 import { getAllSeries, getNumberStyle, getProfileMap, getSeriesValues, getToday, getYearStart } from "@/lib/data";
 import { visibleMetricIds } from "@/lib/access";
 import { currentActor, viewerId } from "@/lib/viewer";
@@ -150,7 +152,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
   // Only for who may switch it (the Metric Owner, a Workspace Owner), among the Metrics they see, under the same filters; not in the demo.
   const hiddenMetrics = demo ? [] : viewAll.filter((m) => isHidden(m) && mayHideMetric(actor, m.owner_id) && passes(m));
   // The Target Series of the listed Metrics only, all of which this person sees.
-  const { targets: own } = await getSeriesValues(filteredMetrics.map((m) => m.id));
+  const [{ targets: own }, provisional] = await Promise.all([getSeriesValues(filteredMetrics.map((m) => m.id)), provisionalFor(actor, filteredMetrics.map((m) => m.id))]);
   // The order (an unknown word in the address is creation order). Only the Metrics already listed are reordered. The Due order waits
   // for the marks, the others do not.
   const sort = sortFromParam(sp.sort);
@@ -399,6 +401,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                     </CardCell>
                     <CardCell className={cn("px-4 py-3 text-right max-sm:order-2 max-sm:text-left", !last && "max-sm:hidden")}>
                       <div className="fig whitespace-nowrap max-sm:text-2xl max-sm:font-semibold max-sm:leading-tight">{last ? ratingValueWords(m, last.value) ?? formatValue(m, last.value, numberStyle) : "–"}</div>
+                      <ProvisionalValue metric={m} value={provisional[m.id]} numberStyle={numberStyle} />
                       <div className="flex flex-wrap items-center justify-end gap-x-1.5 gap-y-1 text-xs text-muted-foreground max-sm:hidden">
                         <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} />
                         <span className={last ? "whitespace-nowrap" : undefined}>{last ? periodLabel(last.period, m.period, yearStart, true) : noValuesWords(m)}</span>
@@ -412,7 +415,7 @@ export default async function MetricsPage({ searchParams }: { searchParams: Prom
                       <TargetChip numberStyle={numberStyle} metric={against} value={last?.value} onlyOff />
                       <Suspense fallback={null}><RowMarks marks={marks} id={m.id} today={today} inline /></Suspense>
                     </CardCell>
-                    <CardCell className="hidden w-32 px-4 py-3 md:table-cell">{!isRating && pts.length > 1 && <Sparkline points={pts.slice(-30)} height={28} tone={tone} />}</CardCell>
+                    <CardCell className="hidden w-32 px-4 py-3 md:table-cell">{!isRating && pts.length > 1 && <Sparkline provisional={provisional[m.id]?.value} points={pts.slice(-30)} height={28} tone={tone} />}</CardCell>
                     <CardCell className="fig hidden whitespace-nowrap px-4 py-3 text-xs text-[var(--foreground)] sm:table-cell">{target.words}</CardCell>
                     {showOwner && <CardCell className="hidden max-w-40 px-4 py-3 lg:table-cell"><Person p={people[m.owner_id]} /></CardCell>}
                   </CardRow>

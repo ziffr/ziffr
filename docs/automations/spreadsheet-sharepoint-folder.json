@@ -1,0 +1,800 @@
+{
+  "name": "SharePoint spreadsheet to Ziffr",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "SharePoint spreadsheet to Ziffr\n\nWhat it does: takes the newest file from one folder and hands it to Ziffr. It only transports: it does not open the file, calculate or choose a value. Ziffr finds the numbers at the places you confirmed there, reads the file in memory and does not keep it.\n\nSet up\n1. Settings node: your Ziffr address and the folder's share token (the download in Ziffr fills both in).\n2. Add the Microsoft OneDrive (it also reads the SharePoint libraries you can open) credential on the steps that read the folder.\n3. Add a Header Auth credential named \"Ziffr Spreadsheet Key\" (name Authorization, value Bearer <the key of your Spreadsheet Source>) on the two steps that send to Ziffr.\n4. Press Execute workflow once to try it, then activate it: it looks every day at 9 (UTC).\n\nA file is handed over once: again only after it changed. When two files changed since the last look, both are sent; Ziffr holds what they disagree on. If a run fails, the run shows as failed and the files are sent again on the next run.",
+        "height": 560,
+        "width": 520
+      },
+      "id": "c20cca82-c9e1-5dcc-826b-d7e8e82b2901",
+      "name": "Note",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "id": "1aa620fd-5a31-5675-b220-1a64bfaeca2b",
+      "name": "Every day at 9",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "d3aa2220-b873-5841-82fc-e0aa69f86a27",
+              "name": "ziffrUrl",
+              "value": "https://REPLACE-WITH-YOUR-ZIFFR-ADDRESS",
+              "type": "string"
+            },
+            {
+              "id": "48ceee8e-9c76-533b-bf5a-64ca72729e4e",
+              "name": "folderId",
+              "value": "REPLACE-WITH-THE-FOLDER-ID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a4710daa-deb6-567b-b4e5-4b95fe9e5021",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/shares/{{ encodeURIComponent($('Settings').first().json.folderId) }}/driveItem/children?$top=999&$select=id,name,lastModifiedDateTime,file,parentReference",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {}
+      },
+      "id": "ef555643-f86e-5da7-9d6f-56ec22370e4d",
+      "name": "List the folder",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        450,
+        300
+      ],
+      "credentials": {
+        "microsoftOneDriveOAuth2Api": {
+          "name": "Microsoft Drive account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "value",
+        "options": {}
+      },
+      "id": "18a2b928-cd83-56e0-900a-541984373c1b",
+      "name": "One per file",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ee651bed-ab79-52c0-9a87-2412970e0b10",
+              "leftValue": "={{ $json.name }}",
+              "rightValue": "^(?!~[$]).*[.](xlsx|xlsm|xls|ods|csv)$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8a7270a4-496c-53e1-81ff-cab2ff4b33f4",
+      "name": "Spreadsheets only",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.id + ' ' + $json.lastModifiedDateTime }}",
+        "options": {
+          "historySize": 10000,
+          "scope": "workflow"
+        }
+      },
+      "id": "fcd085b0-1b81-5cf3-b4b6-b84b9c48e87c",
+      "name": "Changed since the last look",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "sortFieldsUi": {
+          "sortField": [
+            {
+              "fieldName": "lastModifiedDateTime",
+              "order": "descending"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4c8e07dd-927c-5fec-9177-467305b93c53",
+      "name": "Newest first",
+      "type": "n8n-nodes-base.sort",
+      "typeVersion": 1,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "maxItems": 2
+      },
+      "id": "5d3922fe-043e-5376-812f-c93a009f278e",
+      "name": "At most two",
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://graph.microsoft.com/v1.0/drives/{{ encodeURIComponent($json.parentReference.driveId) }}/items/{{ encodeURIComponent($json.id) }}/content",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "microsoftOneDriveOAuth2Api",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "022e28e5-ca08-5e94-9a4a-8205324d4c79",
+      "name": "Download",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        300
+      ],
+      "credentials": {
+        "microsoftOneDriveOAuth2Api": {
+          "name": "Microsoft Drive account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "aggregate": "aggregateAllItemData",
+        "options": {
+          "includeBinaries": true
+        }
+      },
+      "id": "6e487249-be5e-5d3a-b4bc-47c952caf5d7",
+      "name": "Together",
+      "type": "n8n-nodes-base.aggregate",
+      "typeVersion": 1,
+      "position": [
+        2000,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "37eb87d3-8bd1-50f0-bfe4-d9d5d0d099a4",
+              "leftValue": "={{ Object.keys($binary).length }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "3e30d805-3641-5000-8167-e05da08fa198",
+      "name": "Two files?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/spreadsheet-files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[0].lastModifiedDateTime }}"
+            },
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data_1"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[1].lastModifiedDateTime }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "ce70bc2e-ff46-54a1-9cba-b3bd569e471c",
+      "name": "Send both to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        180
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Spreadsheet Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ziffrUrl }}/api/v1/spreadsheet-files",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            },
+            {
+              "parameterType": "formData",
+              "name": "modified",
+              "value": "={{ $json.data[0].lastModifiedDateTime }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 120000,
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          }
+        }
+      },
+      "id": "cca9e750-7e31-517e-a37c-1a6ffe5c7291",
+      "name": "Send to Ziffr",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2440,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "name": "Ziffr Spreadsheet Key"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "operation": "clearDeduplicationHistory",
+        "mode": "cleanDatabase",
+        "options": {
+          "scope": "workflow"
+        }
+      },
+      "id": "2b9ddc4e-1cd4-5e4e-9c59-92372708f66f",
+      "name": "Try these again next time",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        2440,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "The file did not get to Ziffr. It is sent again on the next run. If this stays, download the workflow again in Ziffr."
+      },
+      "id": "1ee664a6-9ce8-5e47-bc83-59fb2177c240",
+      "name": "Show that it failed",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        2660,
+        660
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "ziffr-ask-REPLACE-WITH-A-LONG-RANDOM-STRING",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "ace0b76f-8c56-51e5-9917-15fc1cb54b45",
+      "name": "Ziffr asks",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -440,
+        1080
+      ],
+      "webhookId": "6a3d79ec-5011-5fdf-a562-04923fc420bf"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c32685ee-61fb-5ab2-b88e-1099c5d98fb9",
+              "name": "startKey",
+              "value": "REPLACE-WITH-A-LONG-RANDOM-START-KEY",
+              "type": "string"
+            },
+            {
+              "id": "f3f0b20c-4dcb-5908-b900-23389ded1e7e",
+              "name": "signingSecret",
+              "value": "REPLACE-WITH-THE-SIGNING-SECRET",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {
+          "stripBinary": false
+        }
+      },
+      "id": "d3c424ce-db03-53dd-98e3-c33c1ddeeab7",
+      "name": "Start keys",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -220,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Why Code: may this call start the run? Either Ziffr's Webhook signature over the raw body, with a fresh timestamp and\n// not seen before, or \"Authorization: Bearer <startKey>\". Anything else returns nothing, so no later node runs. Nothing\n// the caller sent goes further. While startKey and signingSecret are not filled in, every call is refused.\n// SHA-256 and HMAC-SHA-256 written out, with no module: a stock n8n lets a Code node load none.\nconst K256 = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);\nfunction sha256(bytes) {\n  const H = new Uint32Array([0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19]);\n  const len = bytes.length, padded = new Uint8Array(((len + 9 + 63) >> 6) << 6);\n  padded.set(bytes); padded[len] = 0x80;\n  const dv = new DataView(padded.buffer);\n  dv.setUint32(padded.length - 8, Math.floor((len * 8) / 0x100000000)); dv.setUint32(padded.length - 4, (len * 8) >>> 0);\n  const w = new Uint32Array(64), rotr = (x, n) => (x >>> n) | (x << (32 - n));\n  for (let o = 0; o < padded.length; o += 64) {\n    for (let i = 0; i < 16; i++) w[i] = dv.getUint32(o + i * 4);\n    for (let i = 16; i < 64; i++) { const a = rotr(w[i-15],7) ^ rotr(w[i-15],18) ^ (w[i-15] >>> 3), b = rotr(w[i-2],17) ^ rotr(w[i-2],19) ^ (w[i-2] >>> 10); w[i] = (w[i-16] + a + w[i-7] + b) >>> 0; }\n    let [a,b,c,d,e,f,g,h] = H;\n    for (let i = 0; i < 64; i++) {\n      const t1 = (h + (rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) + ((e & f) ^ (~e & g)) + K256[i] + w[i]) >>> 0;\n      const t2 = ((rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) + ((a & b) ^ (a & c) ^ (b & c))) >>> 0;\n      h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;\n    }\n    H[0]+=a; H[1]+=b; H[2]+=c; H[3]+=d; H[4]+=e; H[5]+=f; H[6]+=g; H[7]+=h;\n  }\n  const out = new Uint8Array(32), odv = new DataView(out.buffer);\n  for (let i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);\n  return out;\n}\nconst hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');\n/** HMAC-SHA-256 of `message` (text or bytes) with the text `secret`, in hex. */\nfunction hmacHex(secret, message) {\n  let k = new Uint8Array(Buffer.from(String(secret), 'utf8'));\n  if (k.length > 64) k = sha256(k);\n  const msg = new Uint8Array(Buffer.from(message));\n  const inner = new Uint8Array(64 + msg.length), outer = new Uint8Array(96);\n  for (let i = 0; i < 64; i++) { inner[i] = (k[i] || 0) ^ 0x36; outer[i] = (k[i] || 0) ^ 0x5c; }\n  inner.set(msg, 64);\n  outer.set(sha256(inner), 64);\n  return hex(sha256(outer));\n}\n/** Compares two texts in constant time (every character, no early exit). */\nfunction sameText(a, b) {\n  let diff = a.length ^ b.length;\n  for (let i = 0; i < b.length; i++) diff |= (a.charCodeAt(i) || 0) ^ b.charCodeAt(i);\n  return diff === 0;\n}\n/** A value of the flow's own that may guard it: long enough, and not one still to fill in; '' for any other. */\nfunction ownSecret(v) {\n  const s = String(v ?? '').trim();\n  return s.length >= 24 && !s.startsWith('REPLACE') && !s.startsWith('<') ? s : '';\n}\nconst input = $input.first().json;\nconst headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));\nconst startKey = ownSecret(input.startKey);\nconst secret = ownSecret(input.signingSecret);\nconst go = [{ json: {} }];\nconst bearer = /^Bearer ([!-~]{1,200})$/.exec(String(headers.authorization || '').trim());\nif (startKey && bearer && sameText(bearer[1], startKey)) return go;\n\nconst timestamp = headers['x-ziffr-timestamp'] || '';\nif (!secret || !/^\\d{1,12}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return [];\nconst given = String(headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim());\nif (given.length > 2) return [];\nlet raw;\ntry { raw = await this.helpers.getBinaryDataBuffer(0, 'data'); } catch (e) { return []; }\nif (raw.length > 100000) return [];\nconst expected = 'sha256=' + hmacHex(secret, Buffer.concat([Buffer.from(timestamp + '.'), raw]));\nlet match = false;\nfor (const g of given) match = sameText(g, expected) || match;\nif (!match) return [];\n// A delivery counts once. Kept a little longer than a timestamp stays fresh; static data lasts while the workflow is active.\nconst state = $getWorkflowStaticData('global');\nstate.asked = state.asked || {};\nconst now = Date.now();\nfor (const [k, t] of Object.entries(state.asked)) if (now - t > 660000) delete state.asked[k];\nif (state.asked[expected]) return [];\nstate.asked[expected] = now;\nreturn go;\n"
+      },
+      "id": "1b74cb32-4fda-53af-9f33-969a9ebfcc44",
+      "name": "Check the call",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ Math.floor(Date.now() / 60000) }}",
+        "options": {
+          "historySize": 100
+        }
+      },
+      "id": "0c67fd86-1ca6-540f-8527-31f32ea47bfc",
+      "name": "One ask a minute",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        220,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "amount": "={{ 65 - (Math.floor(Date.now() / 1000) % 60) }}",
+        "unit": "seconds"
+      },
+      "id": "c78fe10c-d241-5c68-b84f-9f362f445456",
+      "name": "Wait for other asks",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        1080
+      ],
+      "webhookId": "5859852c-3710-5ee6-8946-2329327c5a60"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Nothing the caller sent goes further.\nreturn [{ json: {} }];\n"
+      },
+      "id": "3d327274-bdb4-52f5-8cdd-3d5609e535e4",
+      "name": "Start the run",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        1080
+      ]
+    },
+    {
+      "parameters": {
+        "content": "Ziffr asks (start this flow by a call)\n\nPOST the address of the webhook Ziffr asks (its Production URL; the workflow must be active) to run the flow once. Only a call with one of these starts it:\n- the header Authorization: Bearer <startKey>, for any system;\n- Ziffr's Webhook signature (x-ziffr-timestamp and x-ziffr-signature) made with signingSecret.\nAnything else does nothing, and the answer is the same. Many calls within a minute end in one run.\n\nstartKey and signingSecret are in the node Start keys. A file downloaded in Ziffr holds fresh ones and a new address. A file from the repository refuses every call until you put long random values of your own there (24 characters or more) and in the path of Ziffr asks.",
+        "width": 520,
+        "height": 380
+      },
+      "id": "2ce2b634-9bec-55dc-9461-8dc054dc5b3c",
+      "name": "Note Ziffr asks",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1000,
+        1000
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "9cf11355-6b12-52d4-ad7a-87fcf9cf5c2d",
+      "name": "When clicking ‘Execute workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        340
+      ]
+    }
+  ],
+  "connections": {
+    "Every day at 9": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "List the folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List the folder": {
+      "main": [
+        [
+          {
+            "node": "One per file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One per file": {
+      "main": [
+        [
+          {
+            "node": "Spreadsheets only",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Spreadsheets only": {
+      "main": [
+        [
+          {
+            "node": "Changed since the last look",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Changed since the last look": {
+      "main": [
+        [
+          {
+            "node": "Newest first",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest first": {
+      "main": [
+        [
+          {
+            "node": "At most two",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "At most two": {
+      "main": [
+        [
+          {
+            "node": "Download",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download": {
+      "main": [
+        [
+          {
+            "node": "Together",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Together": {
+      "main": [
+        [
+          {
+            "node": "Two files?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Two files?": {
+      "main": [
+        [
+          {
+            "node": "Send both to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send to Ziffr",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send both to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send to Ziffr": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Try these again next time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Try these again next time": {
+      "main": [
+        [
+          {
+            "node": "Show that it failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ziffr asks": {
+      "main": [
+        [
+          {
+            "node": "Start keys",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start keys": {
+      "main": [
+        [
+          {
+            "node": "Check the call",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the call": {
+      "main": [
+        [
+          {
+            "node": "One ask a minute",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One ask a minute": {
+      "main": [
+        [
+          {
+            "node": "Wait for other asks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for other asks": {
+      "main": [
+        [
+          {
+            "node": "Start the run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start the run": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC"
+  },
+  "pinData": {},
+  "active": false,
+  "tags": []
+}

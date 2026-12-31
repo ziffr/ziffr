@@ -11,7 +11,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return found ? { title: found.name } : {};
 }
 
-export default async function DashboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string; period?: string }> }) {
-  const { view, period } = await searchParams;
-  return <DashboardView id={Number((await params).id)} view={view} period={period} />;
+export default async function DashboardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ view?: string; period?: string; numbers?: string }> }) {
+  const { view, period, numbers } = await searchParams;
+  return <DashboardView id={Number((await params).id)} view={view} period={period} numbers={numbers} />;
 }

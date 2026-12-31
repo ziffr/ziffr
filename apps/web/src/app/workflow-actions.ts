@@ -6,6 +6,7 @@ import { attempt } from "@/lib/action-result";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import * as wf from "@ziffr/core/workflows";
+import * as webhookStart from "@ziffr/core/workflow-webhook-start";
 import * as questions from "@ziffr/core/questions";
 import * as sendStatus from "@ziffr/core/snapshot-status";
 import { decideHeldValues } from "@ziffr/core/held-approvals";
@@ -19,6 +20,14 @@ export async function saveWorkflow(id: number | null, name: string, config: Work
     const saved = await wf.saveWorkflow(await currentActor(), id === null ? null : Number(id), String(name ?? ""), config);
     done();
     return saved;
+  });
+}
+
+/** Sets which Workspace Webhooks may start a Workflow (spec 0149). Owners and Admins; the core checks. */
+export async function setWorkflowStartWebhooks(id: number, webhookIds: string[]) {
+  return attempt(async () => {
+    await webhookStart.setWorkflowStartWebhooks(await currentActor(), Number(id), webhookIds);
+    done();
   });
 }
 

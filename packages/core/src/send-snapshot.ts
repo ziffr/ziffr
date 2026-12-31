@@ -30,6 +30,7 @@ import { yearStartOf } from "./fiscal-year";
 import { effectiveLimit } from "./limits";
 import { periodEnd, shiftPeriod, type YearStart } from "./periods";
 import { periodFinishedAt } from "./period-finished";
+import { queueWebhookEvent } from "./webhook-events";
 import { sendLockSummary } from "./lock-summary";
 import { openNames } from "./sealed-columns";
 import { sendingLimit } from "./sending-limit";
@@ -91,6 +92,7 @@ async function zoneOf(ws: string): Promise<string> {
  * throws: a check that fails must not undo the Lock or the tick-off that caused it, only be logged. */
 export async function checkFinishedPeriod(ws: string, workflowId: number, period: string, today?: string): Promise<void> {
   try {
+    if ((await periodFinishedAt(ws, workflowId, period)) !== null) await queueWebhookEvent(ws, "period.finished", { type: "workflow" }, { workflowId, period, once: `period.finished:${workflowId}:${period}` });
     await sendFinishedSnapshotOf(ws, workflowId, period, today);
   } catch (e) {
     console.error("Send Snapshot: a finished period could not be checked:", e instanceof Error ? e.message : e);
@@ -240,6 +242,7 @@ async function sendFinishedSnapshot(ws: string, wf: Workflow, period: string, to
     // The claim is made, so what was sent is written whatever happens while sending.
     await db().from("workflow_step_runs").update(counts).eq("id", claimed);
   }
+  await queueWebhookEvent(ws, "snapshot.sent", { type: by ? "app" : "workflow" }, { workflowId: wf.id, period, once: `snapshot.sent:${wf.id}:${period}` });
   await recordAudit(ws, by, { kind: "workflow.snapshot_sent", object: { type: "workflow", id: wf.id, name: wf.name }, details: { snapshot_id: snapshotId, period: p.label, ...(finished === null ? { before_everything_was_in: true } : {}), sent: counts.sent, skipped: counts.skipped } });
   return "sent";
 }

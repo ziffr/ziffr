@@ -32,6 +32,7 @@ import { trialLimitMessage } from "./trials";
 import { recordVersion } from "./versions";
 import type { Metric, Period, PeriodChoice } from "./types";
 import { periodStart, type YearStart } from "./periods";
+import { feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
 import { assertKeysAllowed } from "./access-keys";
@@ -78,6 +79,12 @@ export type FeedInfo = {
   /** Values recorded and refused in the last 24 hours. */
   recorded_today: number;
   refused_today: number;
+  /** Why its schedule is too slow for one of its Metrics, a sentence each; it warns and never blocks (spec 0149). */
+  too_rare: string[];
+  /** Said when its template runs on its own timing, so how often it runs is not checked. */
+  timing_note: string | null;
+  /** A suggested run address waits to be accepted or dismissed. */
+  address_waiting: boolean;
 };
 
 /** Refuses anyone but a signed-in Owner or Admin, and the demo (whose made-up people are anyone's). */
@@ -194,6 +201,7 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
   // The Metrics' names are sealed: read on their own and opened, never embedded in the Tokens.
   const metricIds = [...new Set((tokens ?? []).map((t) => t.metric_id as number))];
   const named = new Map((await openRows("metrics", ws, metricIds.length ? (await db().from("metrics").select("id, name").eq("workspace_id", ws).in("id", metricIds)).data : [])).map((m) => [m.id as number, m.name as string]));
+  const timings = await feedTimings(actor, ids);
   return feeds.map((f) => {
     const own = (keys ?? []).filter((k) => k.feed_id === f.person_id);
     const outcomes = (intake ?? []).filter((r) => r.sender_id === f.person_id).map((r) => String(r.outcome));
@@ -207,6 +215,9 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
       last_call_trigger: f.last_call_trigger === "schedule" || f.last_call_trigger === "change" ? f.last_call_trigger : null,
       keyless: f.keyless === true,
       change_address: webhookAddress(webhookBase, f.change_path),
+      too_rare: timings[f.person_id as string]?.warnings.map((w) => w.words) ?? [],
+      timing_note: timings[f.person_id as string]?.unchecked ? UNCHECKED_TIMING : null,
+      address_waiting: timings[f.person_id as string]?.addressWaiting ?? false,
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };
@@ -325,12 +336,41 @@ export async function createFeedKey(actor: Actor, feedId: string, input: { name:
 
 /** Revokes a Feed Key (Owners and Admins); it stops at once. */
 export async function revokeFeedKey(actor: Actor, keyId: number): Promise<void> {
+  const feedId = await retireFeedKey(actor, keyId);
+  // SECURITY: whoever revokes a key may fear a leaked automation file, which also carries the run's signing secret.
+  await forgetFeedRunSecret(actor.workspaceId, feedId);
+}
+
+/** Clears the secret a Feed's run is signed with, and its "Ziffr asks" path: the next download makes new ones (spec 0149).
+ * The caller checks who may. */
+export async function forgetFeedRunSecret(workspaceId: string, feedId: string): Promise<void> {
+  const { error } = await db().from("feed_runs").update({ secret: null, ask_path: null, updated_at: new Date().toISOString() }).eq("workspace_id", workspaceId).eq("feed_id", feedId);
+  if (error) throw new Error("The Feed could not be saved.", { cause: error });
+}
+
+/**
+ * An Owner or Admin may download a Feed's automation, which carries the secret Ziffr signs its run with. So before one
+ * loses that role, leaves or is blocked, every such secret of the Workspace is forgotten and the Audit Log says how many Feeds need
+ * their automation downloaded again (spec 0149). The caller checks who may, and calls before the change: a failure here
+ * must stop it.
+ */
+export async function forgetRunSecretsOnRoleLoss(actor: Pick<Actor, "personId" | "workspaceId">, person: { id: string; name: string }): Promise<void> {
+  const { data, error } = await db().from("feed_runs").update({ secret: null, ask_path: null, updated_at: new Date().toISOString() })
+    .eq("workspace_id", actor.workspaceId).or("secret.not.is.null,ask_path.not.is.null").select("feed_id");
+  if (error) throw new Error("The Feeds could not be saved, so nothing was changed. Try again in a moment.", { cause: error });
+  if (data.length) await audit(actor, { kind: "member.run_secrets_forgotten", object: { type: "person", id: person.id, name: person.name }, details: { feeds: data.length } });
+}
+
+/** Ends a Feed Key because a new one took its place; the Feed's run secret stays, as the automation in use checks it.
+ * Returns the Feed. */
+export async function retireFeedKey(actor: Actor, keyId: number): Promise<string> {
   assertManagesFeeds(actor);
   assertOwnSignIn(actor);
   const { data } = await db().from("access_keys").update({ revoked_at: new Date().toISOString() }).eq("id", Number(keyId)).eq("workspace_id", actor.workspaceId).not("feed_id", "is", null).is("revoked_at", null).select("id, name, feed_id");
   if (!data?.length) throw new Forbidden();
   const { data: feed } = await db().from("feeds").select("name").eq("person_id", data[0].feed_id).maybeSingle();
   await audit(actor, { kind: "feed.key_revoked", object: { type: "feed", id: data[0].feed_id, name: feed?.name ?? null }, details: { key: data[0].name } });
+  return data[0].feed_id as string;
 }
 
 /** A Metric as its Feed sees it: enough to know what to fetch and what is still missing, never a value. */

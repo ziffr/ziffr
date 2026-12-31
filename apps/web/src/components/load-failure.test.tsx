@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const looks = vi.hoisted(() => ({ metricQuickLook: vi.fn(), metricActions: vi.fn() }));
 vi.mock("@/app/quick-look-actions", () => ({ metricQuickLook: looks.metricQuickLook, quickLookTimeline: vi.fn() }));
 vi.mock("@/app/metric-actions-actions", () => ({ metricActions: looks.metricActions }));
+vi.mock("@/app/update-request-actions", () => ({ cancelUpdate: vi.fn(), previewUpdate: vi.fn(), sendUpdate: vi.fn(), updateRequestState: vi.fn(async () => null) }));
+vi.mock("@/app/feed-actions", () => ({ metricFeedRuns: vi.fn(async () => []), runFeed: vi.fn() }));
 vi.mock("@/app/metrics/[slug]/record-value", () => ({ RecordValue: () => null }));
 vi.mock("@/components/quick-look-timeline", () => ({ QuickLookTimeline: () => null }));
 vi.mock("next/navigation", async (original) => ({ ...(await original<typeof import("next/navigation")>()), useSearchParams: () => new URLSearchParams(window.location.search), usePathname: () => "/" }));

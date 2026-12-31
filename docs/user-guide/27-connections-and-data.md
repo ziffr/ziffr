@@ -351,6 +351,8 @@ The same page lists who has a **Calendar Link**, a secret address that shows the
 
 Below are **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of chosen Metrics (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each shows the person, when made and last read, never the address or Metrics. The bin icon revokes it. An Owner switches **Allow Spreadsheet Links in this Workspace** (on at first). Switching off ends every address for good and removes the button from the Metrics list.
 
+The same page lists, to Owners and Admins, the **Keys for spreadsheet files**: the keys a person's workflow hands over their [spreadsheet files](11-adding-values.md#let-a-spreadsheet-come-by-itself) with, with the person, the days it was made and last used, the day it ends, and a button to revoke it.
+
 ## Feeds
 
 A **Feed** brings in values from another system, such as a CRM or a warehouse. It runs outside Ziffr with a **Feed Key** that can only record, never read, the Metrics it may fill. It belongs to the Workspace and keeps working when its maker leaves. For a Feed you already made, press **Set up** beside **Google Sheet** or **Excel workbook** under its new key, or under **Templates** on **Send values with a Feed**. See [Feeds](06-connecting.md#feeds-numbers-from-other-systems) and [Connect any system to Ziffr](../guides/connect-any-system.md). [Coming in → Feeds](app:/connectors/coming-in/feeds) is for Owners and Admins; others see a note to ask one. The demo has none.
@@ -398,6 +400,7 @@ A **Webhook** is an address outside Ziffr that gets a signed message when someth
 | --- | --- |
 | Webhooks per Workspace | 5, unless changed in [Installation settings](29-installation-settings.md) (**Sending limits**); the page shows the numbers. Lowering never removes one. |
 | Messages a day | 10,000, the same way |
+| Sends a day | The page shows **Used today** (the day ends at midnight UTC). When the limit is reached, what is still to be sent waits until tomorrow, and the Owners are told once that day. |
 | Trials | By default 2 Webhooks and 200 sends a day, only to public addresses. The **Try it** guide shows the number in force. Private hosts an operator allows never apply to a trial. An operator can switch trial Webhooks off ([Installation settings](29-installation-settings.md), **Trials**). |
 
 Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encryption: the receiver keeps what it gets as it likes. A message holds only what everyone in the Workspace may see; other things arrive with their words left out. A task or question heard in full also names the value and Target, earlier periods, the latest comment and its author, and the Workspace.
@@ -406,9 +409,10 @@ Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encrypti
 
 1. Press **New Webhook**. Under **Who it is for**, choose **The whole Workspace** (Owners and Admins) or **Only me**. **Only me** makes a Personal Webhook, with its events and Metrics, and needs personal Webhooks to be allowed; where they are not, the page says so and an Owner or Admin can press **Allow people to add their own Webhooks** there. **Your Webhooks** below leads to your own.
 2. For the whole Workspace, type a **name**, such as "Microsoft To Do", and the **address**. It starts with `https://`, holds no user name, password or `#`, and is not inside Ziffr's own network.
-3. Tick the **events** it gets.
-4. Press **Add Webhook**.
-5. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
+3. Tick the **Events it gets**. They are folded by subject (**Asking**, **Values**, **Checking**, **Closing**, **Tasks and Questions**, **Alerts**, **Exports**), and each says how many of its events are chosen. Open a subject to pick single events, or tick the box beside it for all of them.
+4. For a Webhook of the whole Workspace, **What it is about** can narrow it: **Only some Workflows** and **Only some Metrics**. Nothing chosen means everything.
+5. Press **Add Webhook**.
+6. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
 
 **Ready-made workflows for your n8n** on the same page holds the files for Todoist, Asana, Google Tasks, Microsoft To Do, Microsoft Planner and Scheduled Exports, each with a link to its [guide](../automations/README.md) and, where it is so, **Not yet tried against a real account**. A downloaded file already holds this Ziffr's address. Scheduled Exports is offered to Owners and Admins only, as its events need a Workspace Webhook.
 
@@ -418,8 +422,8 @@ Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encrypti
 | --- | --- |
 | Name and address | Only the start of the address is shown, since paths often hold secrets |
 | **Webhook id** | For the receiver, as [Automation Templates](../automations/README.md) ask. **Copy** takes it. Not a secret. |
-| **Gets** | Its events; **Name and events** changes them |
-| **Send test event** | A `ping` with no Workspace data, once a minute at most |
+| **Gets** | Its events, and what it is narrowed to; **Change** changes the name, events and narrowing |
+| **Send test event** | A `ping`, or a made-up sample of one of its events, with no Workspace data; once a minute at most |
 | **Replace secret** | A new secret, shown once. The old one signs for 24 more hours. |
 | **Switch off** / **Switch on** | Off gets nothing, and nothing is resent |
 | Delete | After asking |
@@ -450,6 +454,7 @@ If you connected your assistant with **Propose Feeds**, you can ask it to set up
 2. Check the page: the Workspace, which connection proposed it, the Feed, every Metric with who submits it now, the schedule, the template and when the key ends. For a Feed you already have, the page also lists the other Metrics its new key can write. Words marked as your assistant's are its own.
 3. Choose **Confirm** or **Decline**. **Confirm** lets a program write values to these Metrics.
 4. The page shows a code for your stack helper, the small program on your machine that sets up n8n. The helper is the [Stack Helper](../../packages/stack-helper/README.md#set-up-a-feed): your assistant asks it to claim the Feed, or you run `ziffr-stack-helper feed connect` yourself. Use the link to hand the code over, or type it into the helper (never into the chat). It works once, for 10 minutes. **New code** replaces it.
+   The helper also suggests to Ziffr where the new automation is called, for [Run now](17-dashboards.md#get-todays-numbers). An Owner or Admin opens the Feed, reads the full address and chooses **Accept address** or **Dismiss**. Ziffr never calls a suggested address before it is accepted, and an accepted one is never replaced without this. Until then the Feed says **Address waiting**.
 5. When the helper has fetched the key, Ziffr tells you. If that was not you, revoke the key under Connections, Coming in, Feeds. If the helper never received the key, revoke it there, then open the proposal again and choose **New code**.
 
 Removing the assistant's connection, or a block on your account, ends its waiting proposals.

@@ -12,16 +12,38 @@ import { endLinksOf } from "./action-links";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { endFeedProposals } from "./feed-proposal-end";
+import { forgetFeedRunSecret } from "./feeds";
+import { allRows, mustRead } from "./workspace-data";
 
 /** What ended for one Workspace. */
-type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number };
-const NONE = (): Ended => ({ viewLinks: 0, feedKeys: 0, accessKeys: 0, webhooks: 0, personalWebhooks: 0, calendarLinks: 0, spreadsheetLinks: 0 });
+type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number; spreadsheetKeys: number };
+const NONE = (): Ended => ({ viewLinks: 0, feedKeys: 0, accessKeys: 0, webhooks: 0, personalWebhooks: 0, calendarLinks: 0, spreadsheetLinks: 0, spreadsheetKeys: 0 });
 const FAILED = "Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.";
 
 /** Unwraps a result of the database: a failure is an error, never "nothing to end". */
 function got<T>(r: { data: T[] | null; error: unknown }): T[] {
   if (r.error) throw new Error(FAILED);
   return r.data ?? [];
+}
+
+/**
+ * Forgets the secret of every Feed run the person may have seen (spec 0149): all Feeds of the Workspaces where they are
+ * Owner or Admin, who may download the automation without a key, and every Feed they ever made or made a key for, a
+ * retired key included. Call once per block: a secret made afterwards is somebody else's.
+ */
+export async function forgetRunSecretsSeenBy(personId: string): Promise<void> {
+  const id = String(personId ?? "").slice(0, 64);
+  if (!id) return;
+  type Row = { id: string; workspace_id: string };
+  const rows = <T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>) => allRows<T>((from, to) => mustRead(page(from, to), FAILED));
+  const run = got(await db().from("memberships").select("workspace_id").eq("user_id", id).in("role", ["owner", "admin"])).map((m) => m.workspace_id as string);
+  const [theirs, made, keyed] = await Promise.all([
+    run.length ? rows<{ person_id: string; workspace_id: string }>((from, to) => db().from("feeds").select("person_id, workspace_id").in("workspace_id", run).order("person_id").range(from, to)) : [],
+    rows<{ person_id: string; workspace_id: string }>((from, to) => db().from("feeds").select("person_id, workspace_id").eq("created_by", id).order("person_id").range(from, to)),
+    rows<{ feed_id: string; workspace_id: string }>((from, to) => db().from("access_keys").select("feed_id, workspace_id").eq("created_by", id).not("feed_id", "is", null).order("id").range(from, to)),
+  ]);
+  const feeds = new Map([...[...theirs, ...made].map((f): Row => ({ id: f.person_id, workspace_id: f.workspace_id })), ...keyed.map((k): Row => ({ id: k.feed_id, workspace_id: k.workspace_id }))].map((f) => [f.id, f.workspace_id]));
+  for (const [feedId, workspaceId] of feeds) await forgetFeedRunSecret(workspaceId, feedId);
 }
 
 /**
@@ -39,7 +61,7 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
   for (const l of got(await db().from("view_links").update({ revoked_at: now }).eq("created_by", id).is("revoked_at", null).select("workspace_id"))) bump(l.workspace_id, "viewLinks");
 
   // Feeds they made stop accepting: every key of those Feeds, and every Feed Key they made for any Feed.
-  const feeds = got(await db().from("feeds").select("person_id").eq("created_by", id));
+  const feeds = got(await db().from("feeds").select("person_id, workspace_id").eq("created_by", id));
   const feedKeys = [
     ...(feeds.length ? got(await db().from("access_keys").update({ revoked_at: now }).in("feed_id", feeds.map((f) => f.person_id as string)).is("revoked_at", null).select("workspace_id")) : []),
     ...got(await db().from("access_keys").update({ revoked_at: now }).eq("created_by", id).not("feed_id", "is", null).is("revoked_at", null).select("workspace_id")),
@@ -69,6 +91,9 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
 
   for (const c of got(await db().from("calendar_links").delete().eq("person_id", id).select("workspace_id"))) bump(c.workspace_id, "calendarLinks");
   for (const l of got(await db().from("spreadsheet_links").delete().eq("person_id", id).select("workspace_id"))) bump(l.workspace_id, "spreadsheetLinks");
+  // The keys that let a workflow hand their fetched spreadsheets over.
+  const sources = got(await db().from("spreadsheet_sources").select("id").eq("person_id", id)).map((r) => r.id as number);
+  if (sources.length) for (const k of got(await db().from("spreadsheet_keys").update({ revoked_at: now }).in("source_id", sources).is("revoked_at", null).select("workspace_id"))) bump(k.workspace_id, "spreadsheetKeys");
   await endFeedProposals({ personId: id }, "blocked");
   // Open links in messages from Ziffr, in every Workspace, as for an Away.
   await endLinksOf(id, "blocked");

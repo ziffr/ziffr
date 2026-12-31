@@ -261,3 +261,11 @@ describe("an overwrite (ticket #3820)", () => {
     expect(JSON.stringify(plan(withSecret("REPLACE-WITH-THE-SIGNING-SECRET"), undefined).body)).toContain("REPLACE-WITH-THE-SIGNING-SECRET");
   });
 });
+
+it("shows no signing secret of a flow's note in a difference", () => {
+  const secret = "0f".repeat(32);
+  const note = (content: string): Workflow => ({ name: "A", nodes: [{ name: "Start here", type: "n8n-nodes-base.stickyNote", parameters: { content } }], connections: {} }) as unknown as Workflow;
+  const said = JSON.stringify(differences(note(`signing secret \`${secret}\``), note(`Signing secret \`${secret.toUpperCase()}\`, again`)));
+  expect(said).toContain("<hidden>");
+  expect(said.toLowerCase()).not.toContain(secret);
+});

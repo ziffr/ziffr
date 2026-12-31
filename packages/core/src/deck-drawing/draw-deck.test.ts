@@ -62,6 +62,14 @@ describe("drawing a deck", () => {
     expect(words(gone.slides[0]!.objects).join(" ").replaceAll("\n", " ")).toContain("deleted");
   });
 
+  it("says which numbers of a slide are provisional, in words and with the day", () => {
+    const data = { metrics: [{ id: 1, name: "Revenue", unit: null, unit_position: "after", decimals: 0 }], series: {}, provisional: { 1: { period: "2026-10-01", asOf: "2026-10-14", value: 1240 } } } as unknown as CanvasData;
+    const drawn = drawDeck(input({ slides: [slide("chart", { metrics: [1] }), slide("table"), slide("definitions", { metrics: [1] })], data }), types);
+    expect(said(role(drawn.slides[0]!.objects, "provisional"))).toBe("Revenue 1,240 (provisional, 14 Oct)");
+    expect(role(drawn.slides[1]!.objects, "provisional")).toBeUndefined();
+    expect(role(drawn.slides[2]!.objects, "provisional")).toBeUndefined();
+  });
+
   it("draws every slide in order, and leaves out the hidden ones", () => {
     const drawn = drawDeck(input({ slides: [slide("cover"), slide("summary", { hidden: true }), slide("chart")] }), types);
     expect(drawn.slides.map((s) => s.type)).toEqual(["cover", "chart"]);

@@ -196,7 +196,7 @@ async function workflowsOf(ws: string, metricIds: number[]) {
  * Due Date has come, or the first day its Workflow reminds on). Each is asked again as a reminder, by its first way. */
 async function stillMissing(ws: string, asOf: string, like: Asking, have: Set<string>): Promise<Asking[]> {
   const person = like.person.id;
-  const { data: open } = await db().from("prompts").select("metric_id, period_start, stands_in_for").eq("workspace_id", ws).eq("submitter_id", person).is("answered_at", null).order("id", { ascending: false }).limit(500);
+  const { data: open } = await db().from("prompts").select("metric_id, period_start, stands_in_for").eq("workspace_id", ws).eq("submitter_id", person).is("answered_at", null).is("update_request_id", null).order("id", { ascending: false }).limit(500);
   const candidates = new Map<string, { metricId: number; period: string; standsInFor: string | null }>();
   for (const p of open ?? []) {
     const key = figureKey(p.metric_id as number, p.period_start as string, (p.stands_in_for as string | null) ?? person);

@@ -94,6 +94,7 @@ The steps form a timeline from top to bottom. Each step is one row with its titl
 | **Tell** | a condition; **Add a person…**, **Add a Group…** | See [Tell](#tell). Up to 3 per Workflow, 20 people each. |
 | **Checklist item** | **Kind**, **Its words**, who | See [Checklist items](#checklist-items). |
 | **Send Snapshot** | **Dashboard**, **Send to**, **When**, **If something is still missing**, **The link opens** | See [Send a Snapshot](#send-a-snapshot). One per Workflow. |
+| **Call a Webhook** | A short name, the moment and the **Webhooks** | See [Call a Webhook](#call-a-webhook). Only an Owner or Admin who owns the Workflow adds it. Up to three per Workflow. |
 | **Publish** | **lock the period once published** | Always last. With it, the value is published and the period **Lock**ed once it has ended. Without it, the period stays open for later values. |
 
 A Metric that adds up all values is not published by its first value: see [A running total](#a-running-total).
@@ -154,6 +155,12 @@ The **Runs** tab lists the periods of the step under **Snapshots sent**:
 | **Sent, complete** | When it went. The owner also sees to how many people. |
 | **Sent with gaps** | It went with something missing. **Open Snapshot** shows what. |
 | **Not sent** | The reason, such as a Metric on the dashboard you no longer see. The owner is told too. |
+
+### Call a Webhook
+
+A **Call a Webhook** step sends the event `workflow.step` to the Webhooks you pick, so that another program can act in time, for example fetch a number. You choose the moment: a number of working days after the period ends, or before or after the Due Date.
+
+The step sends one message for each Metric, once per period, with the step's short name and whether the value is already in. A Personal Webhook hears it only for the Metrics its person picked. No Access Key and no assistant can add this step. The period's timeline shows that it ran.
 
 ### Tell the owner when a period locks
 
@@ -257,6 +264,12 @@ Each day runs only once. The button then reads "Today's steps ran". If the tab s
 
 **In the demo**, nothing runs by the clock. On the **Runs** tab, under **Demo controls**, **Pretend today is** shows the Workflows as of another day.
 
+### Start a Workflow from another program
+
+Owners and Admins can let a [Webhook](../guides/webhooks.md#starting-a-workflow) start a Workflow. Open the Workflow, go to **Settings** and, under **Start by a Webhook call**, tick the Webhooks that may. It is off until you tick one.
+
+The call does what **Run now** does, at most once a day, so nobody gets a message twice. The Workflow needs no Asking Schedule for this.
+
 ## Close the period
 
 Close all Metrics of a Workflow at once.
@@ -293,7 +306,7 @@ The reason shows in the history. Locking, unlocking and closing are in the Audit
 - A period somebody unlocked is not locked again by a run. Neither is one published while the Publish step did not lock, or whose Metric changed Workflow or was archived.
 - A value for a locked period becomes a proposed **Correction**: the Metric Owner chooses **Accept** or **Decline**. An accepted one keeps the earlier value as a **Superseded Value**. A late value on a Metric that adds up, keeps all values or uses Average, Min or Max is [added, kept or counted](11-adding-values.md#locks-and-corrections-on-a-metric), and the period goes through the Workflow again.
 
-A dashboard can take its [Snapshot](18-findings-and-sharing.md#snapshots) by itself once every Metric on it is locked.
+A dashboard can take its [Snapshot](18-findings-and-sharing.md#snapshots) by itself once all its values are in ([Automatic Snapshots](18-findings-and-sharing.md#automatic-snapshots) says what that means with and without a Workflow).
 
 ### Finished period
 
