@@ -154,13 +154,13 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
   const run = startAsking(ws, today);
   const step = stepOf(run);
   let asked = 0;
-  const toRun = new Set<string>();
+  const toRun = new Map<string, number[]>();
   for (const a of asks) {
     // The database refuses a second ask for a Metric on one day, however many people press at once.
     const { error: taken } = await db().from("update_request_metrics").insert({ request_id: id, workspace_id: ws, metric_id: a.metric.id, period_start: a.period, asked_on: today });
     if (taken) continue;
     asked++;
-    for (const f of a.feeds) toRun.add(f);
+    for (const f of a.feeds) toRun.set(f, [...(toRun.get(f) ?? []), a.metric.id]);
     const label = periodLabel(a.period, a.metric.period as Period, await yearStartFor(ws, a.metric.period as Period));
     const words = `Where does ${label} stand today? ${requester} asks.${note ? ` ${note}` : ""}`;
     for (const p of a.people) {
@@ -173,7 +173,7 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
   }
   await run?.flush();
   // A Feed run less than 10 minutes ago rests; its values still answer this request. One that cannot be called is said on its row.
-  for (const f of toRun) await startFeed(actor, f).catch((e) => console.error("A Feed could not be run for an Update Request", e));
+  for (const [f, authorised] of toRun) await startFeed(actor, f, authorised).catch((e) => console.error("A Feed could not be run for an Update Request", e));
   const object = "dashboardId" in target ? { type: "dashboard" as const, id: target.dashboardId } : { type: "metric" as const, id: asks[0].metric.id, name: asks[0].metric.name };
   await audit(actor, { kind: "update_request.sent", object, details: { metrics: asked } });
   return { id, asked };

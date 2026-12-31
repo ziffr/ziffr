@@ -101,6 +101,8 @@ export const SEALED_COLUMNS = {
   whatsapp_link_codes: ["wa_id", "phone", "digits"],
   // A Scheduled Export's storage login (spec 0132, ticket #3518), sealed for its export by export-destinations.ts; never read back.
   export_destinations: ["access_key_id", "secret_key", "sftp_account", "sftp_password", "sftp_key", "sftp_passphrase"],
+  // Where a Feed is run from Ziffr (spec 0149): the address and the signing secret, sealed for its Feed by feed-run.ts.
+  feed_runs: ["url", "secret"],
 } as const;
 
 /** Columns sealed together with a blind index, beside the table above on purpose: the re-encryption job seals every
@@ -120,8 +122,6 @@ export const SEALED_NUMBERS = {
   forecasts: ["value"],
   observation_history: ["value"],
   provisional_values: ["value"],
-  // Where a Feed is run from Ziffr (spec 0149): the address and the signing secret.
-  feed_runs: ["url", "secret"],
   breakdown_rows: ["value"],
   breakdown_history: ["value"],
   series_values: ["value"],

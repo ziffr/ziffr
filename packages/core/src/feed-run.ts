@@ -8,7 +8,7 @@ import { audit } from "./audit-log";
 import { db } from "./db";
 import { linkTo } from "./deliveries";
 import { refuseInDemo } from "./demo";
-import { dropRequest, openFeedRequest } from "./feed-run-request";
+import { openFeedRequest } from "./feed-run-request";
 import { assertManagesFeeds, liveFeed } from "./feeds";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
 import { periodStart } from "./periods";
@@ -122,8 +122,10 @@ export async function canStartFeed(ws: string, feedId: string): Promise<boolean>
 }
 
 /** Calls the Feed's automation once. SECURITY: no role is checked here; the caller has: an Owner or Admin (`runFeedNow`),
- * or someone who may send an Update Request for a Metric this Feed sends. Returns false when the Feed rests. */
-export async function startFeed(actor: Actor, feedId: string): Promise<boolean> {
+ * or someone who may send an Update Request for a Metric this Feed sends. Returns false when the Feed rests.
+ * `only` are the Metrics that person was authorised for: nothing else is announced or named. The run itself brings
+ * all the Feed's Metrics, so all are covered and their early values stay Provisional. */
+export async function startFeed(actor: Actor, feedId: string, only?: number[]): Promise<boolean> {
   const ws = actor.workspaceId;
   refuseInDemo(actor);
   const feed = await liveFeed(ws, feedId);
@@ -133,13 +135,16 @@ export async function startFeed(actor: Actor, feedId: string): Promise<boolean> 
   await ensureRow(ws, feedId);
   const row = await rowOf(ws, feedId);
   if (!row?.url && !listened) throw new Refused("Set the address of this Feed's automation first.");
-  const metrics = await metricsOfFeed(ws, feedId);
+  const all = await metricsOfFeed(ws, feedId);
+  const metrics = only ? all.filter((m) => only.includes(m.id)) : all;
   if (!metrics.length) throw new Refused("This Feed sends no Metric yet.");
   const now = new Date();
   const { data: claimed, error } = await db().from("feed_runs").update({ asked_at: now.toISOString(), asked_by: actor.personId, failure: null })
     .eq("workspace_id", ws).eq("feed_id", feedId).or(`asked_at.is.null,asked_at.lt.${new Date(now.getTime() - FEED_RUN_REST_MS).toISOString()}`).select("feed_id");
   if (error) throw new Error("The Feed could not be run.", { cause: error });
   if (!claimed?.length) return false;
+  // Before the call, so that the first value to arrive is already early. An Update Request's own asks are already there.
+  await openFeedRequest(actor, all, !!only);
   const today = await workspaceToday(ws);
   const first = { id: metrics[0].id, period: periodStart(today, metrics[0].period, await yearStartFor(ws, metrics[0].period)) };
   for (const m of metrics) {
@@ -177,13 +182,7 @@ async function callFeed(ws: string, url: string, secret: string | null, metric: 
 export async function runFeedNow(actor: Actor, feedId: string): Promise<void> {
   assertManagesFeeds(actor);
   await liveFeed(actor.workspaceId, feedId);
-  const request = await openFeedRequest(actor, await metricsOfFeed(actor.workspaceId, feedId));
-  try {
-    if (!(await startFeed(actor, feedId))) throw new Refused("This Feed was run less than 10 minutes ago. Try again shortly.");
-  } catch (e) {
-    await dropRequest(actor.workspaceId, request);
-    throw e;
-  }
+  if (!(await startFeed(actor, feedId))) throw new Refused("This Feed was run less than 10 minutes ago. Try again shortly.");
 }
 
 /** Run now of each Feed, for its row and its Metrics' Quick Look (Owners and Admins). */

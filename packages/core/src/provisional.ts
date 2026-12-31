@@ -106,14 +106,17 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
   }
   // A Feed has no Prompts: what it sends for a Metric asked of it (Run now) is early too.
   if (!ids.length && senderId && replied === undefined) {
-    const { data: feed } = await db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", senderId).maybeSingle();
+    const { data: feed, error: noFeed } = await db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", senderId).maybeSingle();
+    if (noFeed) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noFeed });
     if (feed) {
-      const { data: items } = await db().from("update_request_metrics").select("request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period);
+      const { data: items, error: noItems } = await db().from("update_request_metrics").select("request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period);
+      if (noItems) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noItems });
       ids = (items ?? []).map((i) => Number(i.request_id));
     }
   }
   if (!ids.length) return null;
-  const { data: open } = await db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws)).limit(1);
+  const { data: open, error: noRequest } = await db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws)).limit(1);
+  if (noRequest) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noRequest });
   return open?.[0] ? { requestId: Number(open[0].id) } : null;
 }
 

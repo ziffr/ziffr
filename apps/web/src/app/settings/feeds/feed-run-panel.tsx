@@ -1,0 +1,60 @@
+"use client";
+// Run now on a Feed (GLOSSARY: Feed, Run now; spec 0149): where Ziffr calls the Feed's automation, the button, and how
+// the last run stands. Owners and Admins only; the core checks every action again.
+import { useCallback, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
+import { unwrap } from "@/lib/action-error";
+import { feedRunState, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
+import type { FeedRunInfo } from "@ziffr/core/feed-run";
+import { callTime } from "@/components/recent-calls";
+
+const SAID: Record<FeedRunInfo["state"], (i: FeedRunInfo) => string> = {
+  never: () => "Not run from here yet.",
+  failed: (i) => `The automation could not be called: ${i.failure ?? "no answer"}`,
+  asked: (i) => `Asked ${i.asked_at ? callTime(i.asked_at) : "just now"}. Waiting for the values.`,
+  arrived: () => "The values arrived.",
+  nothing: () => "Asked, but nothing has arrived. Check that the automation is switched on and that the downloaded file is the current one.",
+};
+
+/** The Run now part of a Feed's panel. */
+export function FeedRunPanel({ feedId }: { feedId: string }) {
+  const [info, setInfo] = useState<FeedRunInfo | null>(null);
+  const [address, setAddress] = useState("");
+  const [busy, start] = useTransition();
+  const load = useCallback(async () => {
+    const next = await unwrap(await feedRunState(feedId));
+    setInfo(next);
+    setAddress(next.url);
+  }, [feedId]);
+  useEffect(() => {
+    start(async () => { await load().catch(() => setInfo(null)); });
+  }, [load]);
+  const run = (f: () => Promise<unknown>) => start(async () => {
+    try {
+      await f();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "That did not work.");
+    }
+    await load().catch(() => {});
+  });
+  if (!info) return null;
+  return (
+    <div className="space-y-2 border-t border-border pt-3">
+      <p className="font-medium">Run now</p>
+      <Field>
+        <FieldLabel htmlFor={`run-${feedId}`}>Where Ziffr calls the automation</FieldLabel>
+        <Input id={`run-${feedId}`} className="h-11 text-base" type="url" inputMode="url" placeholder="Paste the address of the “Ziffr asks” trigger" value={address} onChange={(e) => setAddress(e.target.value)} />
+      </Field>
+      <p className="text-muted-foreground">Download the automation file after making this Feed, so that it knows Ziffr&apos;s signature. Testing an address runs the automation once.</p>
+      <div className="flex flex-wrap gap-2">
+        {address !== info.url && <Button type="button" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await saveFeedRunAddress(feedId, address)))}>{address.trim() ? "Save and test" : "Remove the address"}</Button>}
+        {info.url && address === info.url && <Button type="button" variant="outline" className="min-h-11" disabled={busy} onClick={() => run(async () => unwrap(await runFeed(feedId)))}>Run now</Button>}
+        {info.state === "asked" && <Button type="button" variant="ghost" className="min-h-11" disabled={busy} onClick={() => run(load)}>Check again</Button>}
+      </div>
+      <p role="status" className={info.state === "failed" || info.state === "nothing" ? "text-destructive" : "text-muted-foreground"}>{SAID[info.state](info)}</p>
+    </div>
+  );
+}
