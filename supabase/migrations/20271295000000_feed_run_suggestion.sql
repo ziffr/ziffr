@@ -92,3 +92,12 @@ begin
 end;
 $$;
 
+
+-- What erasing a person does with the columns that name them in Run now (spec 0149), Update Requests and journey events
+-- (spec 0148): who asked or sent is forgotten; an Update Request cannot be without its asker and goes.
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('feed_runs', 'asked_by', 'erased', 'value'),
+  ('provisional_values', 'submitter_id', 'erased', 'value'),
+  ('update_requests', 'requested_by', 'erased', 'row'),
+  ('webhook_sends', 'person_id', 'erased', 'value')
+on conflict (table_name, column_name) do nothing;
