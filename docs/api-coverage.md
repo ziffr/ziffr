@@ -512,6 +512,15 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createFeedWithSetup` (feed-setup.ts): the one form that makes a Feed with its Metrics, schedule and key in the app; a program makes a Feed with the API's feed calls (spec 0130)
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
+- `feedFrequencyWarnings` (feed-frequency.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `openFeedRequest` (feed-run-request.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedSigningSecret` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedAskPath` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `keepFeedAskAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `setFeedRunAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `startFeed` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `runFeedNow` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedRuns` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
