@@ -59,10 +59,12 @@ export function WorkspaceScreen({ context, answers, update, about, leave }: Scre
         const r = await makeWorkspace(answers, organisation, context.partnerCode ?? undefined);
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
         // About you is saved now that there is a Workspace to hold the Business Function and Industry; a failure is said, not fatal.
-        const a = await saveAbout(r.workspaceId, about);
+        // The company was asked only where this starts a new Organisation.
+        const told = { ...about, company: placement?.kind === "new" ? about.company : "" };
+        const a = await saveAbout(r.workspaceId, told);
         saved = r.saved && !isActionError(a);
         // Kept for the new Workspace's About you, so a company name that did not save is not typed again.
-        if (isActionError(a) && about.company) keepAbout(draftKey(context.personId, r.workspaceId), about);
+        if (isActionError(a) && told.company) keepAbout(draftKey(context.personId, r.workspaceId), told);
       }
       // A full load: the server now has the answers, and the app around this page belongs to the new Workspace.
       const then = !made || made.resume === "start" ? "first" : made.resume === "finished" ? "done" : made.resume;

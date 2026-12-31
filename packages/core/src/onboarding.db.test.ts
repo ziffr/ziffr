@@ -9,6 +9,7 @@ import { db } from "./db";
 import { createFirstStepsWorkspace } from "./first-steps";
 import { NO_ANSWERS } from "./first-steps-screens";
 import { acceptInvitation, createInviteLink, inviteByEmail } from "./invitations";
+import { organisationToRename } from "./organisations";
 import { companyNameOpen, finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, startingName } from "./onboarding";
 import { workspace } from "./test/db-fixtures";
 import { workspaceProfile } from "./workspace-settings";
@@ -83,6 +84,9 @@ describe("the company after the Workspace exists", () => {
     expect(await companyNameOpen({ personId: await newcomer(), workspaceId, role: "member" })).toBe(false);
     await saveFirstStepsAbout(owner, { name: "Anna Berg", company: "Acme Ltd" });
     expect(await companyNameOpen(owner)).toBe(false);
+    // An Organisation that has been named keeps its name.
+    await saveFirstStepsAbout(owner, { name: "Anna Berg", company: "Other Ltd" });
+    expect((await organisationToRename(owner))?.name).toBe("Acme Ltd");
   });
 });
 

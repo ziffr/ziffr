@@ -55,7 +55,8 @@ function Flow({ context }: { context: FirstStepsContext }) {
   const [about, setAbout] = useState<AboutAnswers>(() => made
     // A company that could not be saved when the Workspace was made is still here to send again.
     ? { name: context.personName, company: loadAbout(key)?.company ?? "", area: context.clean?.area ?? "", industry: context.clean?.industry ?? "" }
-    : loadAbout(key) ?? { name: context.personName, company: "", area: "", industry: "" });
+    // One more Workspace is never asked About you, so what an earlier try left in this browser is not read or sent.
+    : (context.hasWorkspace ? null : loadAbout(key)) ?? { name: context.personName, company: "", area: "", industry: "" });
   const step = useSearchParams().get("step");
   // Someone who starts one more Workspace has seen the plan and answered About you: they begin at the Workspace.
   // Where they stood when the page was opened: making the Metric draws the page again and must not move the screen.

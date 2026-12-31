@@ -24,10 +24,10 @@ Someone who joins a Workspace, by Invitation, company domain or any other way, g
 ## Decisions
 
 - **Asked once.** About you writes the same Business Function as the Setup Guide's "About you" step, which is therefore ticked and prefilled. Finishing the invited start marks the Setup Guide as seen.
-- **Nothing is saved before there is somewhere to save it.** Before the Workspace exists the answers stay in this browser. Creating it saves them through the core (`saveFirstStepsAbout`), which refuses everyone but the new Workspace's Owner and renames the Organisation only where they may.
+- **Nothing is saved before there is somewhere to save it.** Before the Workspace exists the answers stay in this browser. Creating it saves them through the core (`saveFirstStepsAbout`), which refuses everyone but the new Workspace's Owner and renames the Organisation only where they may and only while it carries the name it was given by itself.
 - **The company names only a new Organisation.** Where the Workspace joins an existing one the field is not shown. Once the Workspace exists, About you still asks whoever may rename the Organisation while it carries the name it was given by itself, so a company that could not be saved is not lost.
 - **Area and industry are asked once.** The first Metric's suggestions and sets are ordered by the saved answers; the chapter asks nothing about them again.
-- **Two facts are stored** (migration `20271301000000_first_dashboard.sql`): `setup_guides.first_dashboard_at` says First Steps is done, `memberships.short_start` says who gets the short start. No reading of the Audit Log. Workspaces and people from before are set so that nothing opens for them.
+- **Two facts are stored** (migrations `20271301000000_first_dashboard.sql` and `20271302000000_short_start_existing_members.sql`): `setup_guides.first_dashboard_at` says First Steps is done, `memberships.short_start` says who gets the short start. No reading of the Audit Log. Workspaces and people from before are set so that nothing opens for them: every membership that exists at the upgrade, however the person joined, has no short start (the second migration clears the ones the first one set for past accepted Invitations).
 - **The first Dashboard** is made by `createFirstDashboard` (core, Actor first): the Metrics the person owns or is asked for and may see, at most six, as one of three looks. Keys, the demo and Guests are refused.
 
 ## Part 1: the start

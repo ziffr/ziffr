@@ -42,8 +42,8 @@ function answers(input: unknown, fields: readonly string[]): Partial<Record<(typ
 }
 
 /** Saves what the Owner answered in About you, once their Workspace exists: their name, their Business Function and the
- * Workspace's Industry, and the name of the company as the Organisation's name where they may rename it (someone who may
- * not keeps the name it has). Only a blank answer is left alone; a blank "what you do" skips the Setup Guide's "About
+ * Workspace's Industry, and the name of the company as the Organisation's name where they may rename it and it still
+ * carries the name it was given by itself (else it keeps the name it has). Only a blank answer is left alone; a blank "what you do" skips the Setup Guide's "About
  * you" step. Refuses everyone but the Owner of a Workspace First
  * Steps made. */
 export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise<void> {
@@ -53,7 +53,8 @@ export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise
   if (Object.keys(picks).length) await saveFirstStepsPicks(actor, picks);
   else if (!(await ownersFirstSteps(actor))) throw new Forbidden("First Steps did not make this Workspace: change it in its settings.");
   if (a.name) await updateMyProfile(actor, { name: a.name });
-  if (a.company) {
+  // Only while the name is still open: one somebody gave the Organisation is never replaced from here.
+  if (a.company && (await companyNameOpen(actor))) {
     const org = await organisationToRename(actor);
     if (org) await renameOrganisation(actor, org.id, a.company);
   }

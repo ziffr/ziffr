@@ -25,13 +25,14 @@ export function AboutScreen({ context, answers, update, about, updateAbout, go, 
     if (busy || !about.name.trim()) return;
     if (!made) {
       // The company is the likeliest name for the Workspace; a name already typed stays.
-      if (!answers.name && about.company.trim()) update({ name: about.company.trim().slice(0, FIRST_STEPS_NAME_FIELD) });
+      if (!answers.name && askCompany && about.company.trim()) update({ name: about.company.trim().slice(0, FIRST_STEPS_NAME_FIELD) });
       return go("workspace");
     }
     setBusy(true);
     setError(null);
     try {
-      const r = await saveAbout(made.id, about);
+      // A company typed earlier is not sent where the field is not shown.
+      const r = await saveAbout(made.id, { ...about, company: askCompany ? about.company : "" });
       if (isActionError(r)) { setError(r.error); setBusy(false); return; }
       // A full load: the server reads the new answers.
       leave(window.location.pathname);
