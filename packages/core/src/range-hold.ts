@@ -17,6 +17,7 @@ import { periodLabel } from "./periods";
 import { yearStartFor } from "./fiscal-year";
 import { numberStyleOf } from "./workspace-settings";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { announceJourney } from "./webhook-announce";
 import type { Metric } from "./types";
 import { holdOutsideRange, reassignOwnForecastTasks, recheckHeldForecasts } from "./forecast-values";
 
@@ -152,6 +153,7 @@ export async function settleRangeTask(ws: string, metricId: number, period: stri
   for (const t of stale ?? []) await changeActionState(ws, Number(t.id), { to: "closed", from: ["open"], reason: "closed" }, FROM_APP);
   await db().from("period_states").update({ approval_action_id: id }).eq("metric_id", metricId).eq("period_start", period).eq("held_for_range", true);
   if (!open || open.assignee_id !== assignee) await deliver({ kind: "task", actionId: id, senderId: asker, recipientId: assignee, source: { type: "workflow" } });
+  if (!open) await announceJourney("value.approval_requested", metricId, period, { source: { type: "workflow" }, personId: sender });
   return id;
 }
 

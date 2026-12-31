@@ -250,20 +250,12 @@ export async function createWebhook(actor: Actor, input: { name: string; url: st
   const secret = newSecret();
   const sealed = await sealRow("webhooks", actor.workspaceId, { id, url, secret });
   const most = rules.maxWebhooks;
-  const { data, error } = await db().rpc("create_webhook", { p_id: id, p_ws: actor.workspaceId, p_name: name, p_url: sealed.url, p_secret: sealed.secret, p_events: events, p_by: actor.personId, p_max: most });
+  const { data, error } = await db().rpc("create_webhook", { p_id: id, p_ws: actor.workspaceId, p_name: name, p_url: sealed.url, p_secret: sealed.secret, p_events: events, p_by: actor.personId, p_max: most, p_workflows: only.only_workflow_ids ?? [], p_metrics: only.only_metric_ids ?? [] });
   if (error || typeof data !== "string") {
     console.error("create_webhook failed:", error?.message ?? "no answer");
     throw new Error("The Webhook could not be saved. Try again in a moment.");
   }
   if (data === "limit") throw new Error(tooMany(rules));
-  if (only.only_workflow_ids?.length || only.only_metric_ids?.length) {
-    const { error: narrowed } = await db().from("webhooks").update(only).eq("id", id).eq("workspace_id", actor.workspaceId);
-    // Never leave a Webhook that hears more than was asked for.
-    if (narrowed) {
-      await db().from("webhooks").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
-      throw new Error("The Webhook could not be saved. Try again in a moment.");
-    }
-  }
   const address = maskedHost(url);
   await audit(actor, { kind: "webhook.created", object: { type: "webhook", id, name }, details: { address, events, ...filterDetails(only) } });
   await tellOwners(actor, "added", name, address);

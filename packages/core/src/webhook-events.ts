@@ -94,6 +94,16 @@ function passesFilter(h: Pick<Hook, "only_workflow_ids" | "only_metric_ids">, me
   return (workflowId !== null && workflows.includes(workflowId)) || metricIds.some((id) => metrics.includes(id));
 }
 
+/** The filter asked again at the moment of sending, with the Metric's Workflow as it is then: false drops the send. */
+export async function stillPasses(ws: string, hook: Pick<Hook, "only_workflow_ids" | "only_metric_ids">, send: { metric_id: number | null; workflow_id: number | null }): Promise<boolean> {
+  if (!hook.only_workflow_ids?.length && !hook.only_metric_ids?.length) return true;
+  const subject = { metricId: send.metric_id, workflowId: send.metric_id === null ? send.workflow_id : undefined };
+  const reach = await workflowReach(ws, [subject], [{ ...hook, id: "", owner_id: null, metric_ids: null }]);
+  const workflowId = send.metric_id !== null ? reach.workflowOf.get(send.metric_id) ?? null : send.workflow_id;
+  const metricIds = send.metric_id !== null ? [send.metric_id] : workflowId !== null ? reach.metricsOf.get(workflowId) ?? [] : [];
+  return passesFilter(hook, metricIds, workflowId);
+}
+
 // Which Workflow each subject's Metric is in, and which Metrics a subject's Workflow holds.
 async function workflowReach(ws: string, subjects: readonly SendSubject[], hooks: readonly Hook[]) {
   const workflowOf = new Map<number, number>();

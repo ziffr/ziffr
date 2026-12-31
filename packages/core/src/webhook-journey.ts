@@ -26,6 +26,15 @@ const VALUE_AFTER = ["value.recorded", "value.approved", "value.corrected", "val
 export const isJourneyMessage = (type: string): boolean =>
   type === "value.recorded" || (JOURNEY_EVENTS as readonly string[]).includes(type) || (WORKFLOW_EVENTS as readonly string[]).includes(type);
 
+/** What `read` found, or null when a newer value came in while it read: that one may be waiting for Approval, and who may
+ * see it may have changed, so no number read around it goes out. */
+export async function unlessNewerValue<T>(metricId: number, period: string, read: () => Promise<T | null>): Promise<T | null> {
+  const latestId = async () => (await db().from("observations").select("id").eq("metric_id", metricId).eq("period_start", period).order("id", { ascending: false }).limit(1)).data?.[0]?.id as number | undefined;
+  const before = await latestId();
+  const found = await read();
+  return found !== null && (await latestId()) !== before ? null : found;
+}
+
 /** One journey event as this Webhook may hear it now, or null when nothing is to be sent. */
 export async function journeyMessage(send: Send, env: Env, personal?: Personal): Promise<Built> {
   const ws = send.workspace_id;
@@ -54,15 +63,15 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   const approval = send.type === "value.approval_requested";
   // A value only once it counts; one waiting for Approval only to a person who may see it (never a Workspace Webhook).
   if (VALUE_AFTER.includes(send.type) || (approval && personal && !m.formula)) {
-    const view = await viewAt(ctx, m, period, personal?.personId);
-    const counts = !!view && !view.pending && !view.soFar && !view.held;
-    const shown = !!view && view.value !== null && (approval ? await mayPeekWaitingValue(ws, personal!.personId, m, period) : counts && (!!personal || !m.formula));
-    if (shown) {
-      facts.value = formatValue(m, Number(view!.value), ctx.style);
-      facts.target = view!.target.value === null ? null : formatValue(m, Number(view!.target.value), ctx.style);
-    }
+    const read = await unlessNewerValue(m.id, period, async () => {
+      const view = await viewAt(ctx, m, period, personal?.personId);
+      const counts = !!view && !view.pending && !view.soFar && !view.held;
+      const may = !!view && view.value !== null && (approval ? await mayPeekWaitingValue(ws, personal!.personId, m, period) : counts && (!!personal || !m.formula));
+      return may ? { value: formatValue(m, Number(view!.value), ctx.style), target: view!.target.value === null ? null : formatValue(m, Number(view!.target.value), ctx.style) } : null;
+    });
+    if (read) Object.assign(facts, read);
     // `value.recorded` tells a value that counts: without one there is nothing to tell its person.
-    if (send.type === "value.recorded" && !shown && (personal || !m.formula)) return null;
+    if (send.type === "value.recorded" && !read && (personal || !m.formula)) return null;
   }
   if (send.person_id) Object.assign(facts, await concerned(ws, send.person_id, personal?.personId));
   return { full: buildJourneyMessage(send.type, facts, env), redacted: null };

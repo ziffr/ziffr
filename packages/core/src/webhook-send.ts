@@ -32,8 +32,8 @@ import { alertHolds, waitsForFinal } from "./alert-rules";
 import { tellCondition, type TellStep } from "./tell-firing";
 import { formatValue } from "./format";
 import { seenByEveryone, taskFacts } from "./webhook-task-facts";
-import type { DoneReason } from "./webhook-events";
-import { isJourneyMessage, journeyMessage, sampleMessage } from "./webhook-journey";
+import { stillPasses, type DoneReason } from "./webhook-events";
+import { isJourneyMessage, journeyMessage, sampleMessage, unlessNewerValue } from "./webhook-journey";
 
 /** One row of `webhook_sends` as the job reads it. */
 type Send = {
@@ -121,17 +121,16 @@ async function personalValueMessage(send: Send, env: Omit<MessageEnvelope, "repl
   const ctx = await alertContext(send.workspace_id);
   const m = ctx.metrics.find((x) => x.id === metric.id);
   if (!m) return null;
-  const latestId = async () => ((await db().from("observations").select("id").eq("metric_id", metric.id).eq("period_start", period).order("id", { ascending: false }).limit(1)).data?.[0]?.id as number | undefined);
-  const before = await latestId();
-  const view = await viewAt(ctx, m, period);
-  const at = (n: number | string | null) => (n === null ? null : formatValue(m, Number(n), ctx.style));
   const link = linkTo(`/metrics/${metric.id}`);
-  if (!view) return null;
+  let found = false;
   // The number only where the person may see a waiting value, asked after the value was read, so a value that arrived
   // in between is judged by the state it came with. Never because a value merely looks published.
-  let shown = view && view.value !== null && (await mayPeekWaitingValue(send.workspace_id, personId, m, period)) ? at(view.value) : null;
-  // A newer value that came in meanwhile may have changed who it waits for: then the number goes out to no one.
-  if (shown !== null && (await latestId()) !== before) shown = null;
+  const shown = await unlessNewerValue(metric.id, period, async () => {
+    const view = await viewAt(ctx, m, period);
+    found = !!view;
+    return view && view.value !== null && (await mayPeekWaitingValue(send.workspace_id, personId, m, period)) ? formatValue(m, Number(view.value), ctx.style) : null;
+  });
+  if (!found) return null;
   return buildValueUnusualMessage({ metric, period, link, ...(shown !== null ? { value: shown } : {}) }, env);
 }
 
@@ -300,9 +299,11 @@ async function sendOne(send: Send, signal?: AbortSignal): Promise<Outcome> {
   // A trial's sends stop when the operator switches trial Webhooks off or the trial ends; a trial never reaches private hosts.
   const rules = await webhookRules(ws);
   if (!rules.allowed) return { state: "dropped" };
-  const { data } = await db().from("webhooks").select("id, name, url, secret, secret_previous, secret_previous_until, events, disabled_at, owner_id, metric_ids, created_by").eq("id", send.webhook_id).eq("workspace_id", ws).maybeSingle();
+  const { data } = await db().from("webhooks").select("id, name, url, secret, secret_previous, secret_previous_until, events, disabled_at, owner_id, metric_ids, only_workflow_ids, only_metric_ids, created_by").eq("id", send.webhook_id).eq("workspace_id", ws).maybeSingle();
   // A test (the Webhook page's button) goes out whether or not its event is chosen: it says nothing of the Workspace.
   if (!data || data.disabled_at || (send.type !== "ping" && !send.sample && !((data.events as string[]) ?? []).includes(send.type))) return { state: "dropped" };
+  // A filter narrowed since the event was queued drops it (spec 0148). A test says nothing of the Workspace.
+  if (data.owner_id === null && send.type !== "ping" && !send.sample && !(await stillPasses(ws, data as never, send))) return { state: "dropped" };
   // From a Practice Workspace (spec 0063) only to a Webhook its person made.
   if (await heldBack(ws, "webhook", { recipientId: String(data.created_by ?? "") })) return { state: "dropped" };
   // A Personal Webhook (spec 0037) hears as its person (buildMessage); while its Workspace does not allow them, or its
