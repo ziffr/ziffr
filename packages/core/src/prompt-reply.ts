@@ -133,11 +133,16 @@ export const withoutFormLinks = (text: string): string => text.replace(/\/submit
 
 const NOT_ASKED = "this one is no longer asked of you";
 
-// Whether something this person sent went into the value.
+// Whether something this person sent went into the value and still stands: more lines of theirs in the intake log than
+// recordings of theirs on it that were undone. Counted so, because a standing recording is cleared away after a day while
+// an undone one stays.
 async function sentInto(ws: string, person: string, metricId: number, observationId: number): Promise<boolean> {
-  const { data, error } = await db().from("intake_log").select("id").eq("workspace_id", ws).eq("sender_id", person).eq("metric_id", metricId).eq("observation_id", observationId).limit(1);
-  if (error) throw new Error("The values could not be read.");
-  return Boolean(data?.length);
+  const [sent, undone] = await Promise.all([
+    db().from("intake_log").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("sender_id", person).eq("metric_id", metricId).eq("observation_id", observationId),
+    db().from("value_recordings").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("sender_id", person).eq("observation_id", observationId).not("undone_at", "is", null),
+  ]);
+  if (sent.error || undone.error || sent.count === null || undone.count === null) throw new Error("The values could not be read.");
+  return sent.count > undone.count;
 }
 
 // This person's value for the Prompt's period, by whichever way it came in: their own, or for a Prompt sent in someone's

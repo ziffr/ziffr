@@ -14,6 +14,7 @@ import { repliesAllowed } from "./prompt-reply";
 import { askForMissingValues } from "./questions";
 import { routeReply, type RepliedDelivery } from "./reply-routing";
 import { submitValue, type SubmissionEffects } from "./submissions";
+import { undoValue } from "./undo-value";
 import { opened, rowsOf, valuesOf, workspace } from "./test/db-fixtures";
 import { reencryptionJob } from "./workspace-key-job";
 import { periodValueNotes, removeValueNote, writeValueNote } from "./value-notes";
@@ -432,6 +433,22 @@ describe("a reply to a message with several figures", () => {
     expect(r.said).toContain("no longer asked of you");
     expect(r.said).not.toContain("Revenue");
     expect(await s.values(0)).toEqual([]);
+  });
+
+  it("takes an undone addition for no answer: the number left is another person's", async () => {
+    const s = await several();
+    const metric = s.metrics[0]!;
+    await db().from("metrics").update({ submission_rule: "add" }).eq("id", metric.id);
+    const ben = await s.w.person("member");
+    await submitValue({ source: "web_form", sender: await s.w.token(metric.id, ben), text: "9", workspaceId: s.w.id }, quiet);
+    const hers = String((await rowsOf("tokens", { metric_id: metric.id, submitter_id: s.ann }))[0]!.code);
+    await submitValue({ source: "web_form", sender: hers, text: "4", workspaceId: s.w.id }, quiet);
+    await undoValue(s.w.actor(s.ann, "member"), { metric: metric.slug, period: NOW });
+    expect(await s.values(0)).toEqual([9]);
+    const r = await s.reply(`${s.positions.revenue}: A slow month.`);
+    expect(r.outcome).not.toBe("noted");
+    expect(JSON.stringify(r)).not.toMatch(/\b9\b/);
+    expect(await rowsOf("value_notes", { metric_id: metric.id })).toEqual([]);
   });
 
   it("takes a Prompt another person's number closed for no answer: that number is not the sender's", async () => {
