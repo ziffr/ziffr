@@ -117,7 +117,7 @@ describe("Users", () => {
 
     // An event whose subject is no account id (a deletion request's) must not cost the others their names.
     await recordInstallationEvent(admin.actor.personId, "user.deletion_request_withdrawn", sara);
-    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user.") && e.kind !== "user.deletion_request_withdrawn");
+    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user.") && e.kind !== "user.deletion_request_withdrawn" && e.kind !== "user.run_secrets_reset");
     expect(events.slice(0, 2).map((e) => e.kind)).toEqual(["user.unblocked", "user.blocked"]);
     expect(events[0].subject).toContain("owner");
     // The audit keeps the account's id, never a name or address.
@@ -238,6 +238,28 @@ describe("what a block stops", () => {
     expect(await revoked("view_links", benLink)).toBe(true);
     expect(await off(benHook)).not.toBeNull();
   });
+  it("forgets the run secrets of an Admin's Feeds and of one they made a since retired key for, once per block", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin"); const a = await account(ben);
+    // A second Workspace where he is only a member: there only the Feed he made a key for counts.
+    const w2 = await ws(); const owner2 = await w2.person("owner"); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });
+    const feed = async (space: typeof w, by: string) => {
+      const { id } = await createFeed(space.actor(by), "F");
+      expect((await db().from("feed_runs").upsert({ workspace_id: space.id, feed_id: id, secret: "s", ask_path: "p" })).error).toBeNull();
+      return id;
+    };
+    const [untouched, keyed, other] = [await feed(w, sara), await feed(w2, owner2), await feed(w2, owner2)];
+    const { id: keyId } = await createFeedKey(w2.actor(owner2), keyed, { name: "k", expiresOn: inDays(30) });
+    expect((await db().from("access_keys").update({ created_by: ben, revoked_at: new Date().toISOString() }).eq("id", keyId)).error).toBeNull();
+    const secretOf = async (feed_id: string) => (await db().from("feed_runs").select("secret").eq("feed_id", feed_id).single()).data!.secret;
+
+    await blockUser(admin.actor, a.userId);
+    expect([await secretOf(untouched), await secretOf(keyed), await secretOf(other)]).toEqual([null, null, "s"]);
+    // A secret made after the block stays when access is ended again.
+    await db().from("feed_runs").update({ secret: "new" }).eq("feed_id", untouched);
+    await endBlockedAccessAgain(admin.actor, a.userId);
+    expect(await secretOf(untouched)).toBe("new");
+  });
+
   it("keeps the block when the sweep fails, and ending access again finishes it in every Workspace and touches nobody else", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const a = await account(ben);
     const w2 = await ws(); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });
