@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_ANSWERS, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
 import { browserDefaults } from "./browser";
-import { draftKey, readDraft } from "./draft";
+import { draftKey, readDraft, toldAbout } from "./draft";
 
 describe("the kept draft", () => {
   it("is one per person, and one per Workspace once it exists", () => {
@@ -58,5 +58,11 @@ describe("the screen a step opens", () => {
     for (const screen of ["sets", "own", "value", "dashboard"] as const) expect(screenBefore(screen), screen).toBe("first");
     expect(screenBefore("sender")).toBe("value");
     expect(screenBefore("first")).toBe("workspace");
+  });
+});
+
+describe("what About you sends", () => {
+  it("leaves out the browser's note that the name was given first, which the core would refuse", () => {
+    expect(toldAbout({ name: "Ann", company: "", area: "", industry: "", named: true })).toEqual({ name: "Ann", company: "", area: "", industry: "" });
   });
 });

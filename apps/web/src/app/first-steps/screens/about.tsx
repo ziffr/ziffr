@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { AboutFields } from "../about-fields";
 import { saveAbout } from "../actions";
+import { toldAbout } from "../draft";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
@@ -32,7 +33,7 @@ export function AboutScreen({ context, answers, update, about, updateAbout, go, 
     setError(null);
     try {
       // A company typed earlier is not sent where the field is not shown.
-      const r = await saveAbout(made.id, { ...about, company: askCompany ? about.company : "" });
+      const r = await saveAbout(made.id, { ...toldAbout(about), company: askCompany ? about.company : "" });
       if (isActionError(r)) { setError(r.error); setBusy(false); return; }
       // A full load: the server reads the new answers.
       leave(window.location.pathname);

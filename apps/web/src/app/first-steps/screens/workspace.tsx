@@ -13,7 +13,7 @@ import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { partnerWords } from "@/lib/partner-words";
 import { makeWorkspace, saveAbout, saveAnswers } from "../actions";
 import { countryName, currencyName, timeZones } from "../browser";
-import { draftKey, keepAbout } from "../draft";
+import { draftKey, keepAbout, toldAbout } from "../draft";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
@@ -60,7 +60,7 @@ export function WorkspaceScreen({ context, answers, update, about, leave }: Scre
         if (isActionError(r)) { setError(r.error); setBusy(false); return; }
         // About you is saved now that there is a Workspace to hold the Business Function and Industry; a failure is said, not fatal.
         // The company was asked only where this starts a new Organisation.
-        const told = { ...about, company: placement?.kind === "new" ? about.company : "" };
+        const told = { ...toldAbout(about), company: placement?.kind === "new" ? about.company : "" };
         const a = await saveAbout(r.workspaceId, told);
         saved = r.saved && !isActionError(a);
         // Kept for the new Workspace's About you, so a company name that did not save is not typed again.

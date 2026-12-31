@@ -50,6 +50,11 @@ export function dropDraft(key: string): void {
 /** `named` says the name was given on the name screen, so About you does not ask it again. */
 export type AboutAnswers = { name: string; company: string; area: string; industry: string; named?: boolean };
 
+/** What About you sends to be saved: the four answers, not the browser's own note (the core refuses anything else). */
+export function toldAbout({ name, company, area, industry }: AboutAnswers): Omit<AboutAnswers, "named"> {
+  return { name, company, area, industry };
+}
+
 const aboutKey = (key: string) => `${key}:about`;
 
 /** The About you answers in a kept text, each cut to a sane length and each choice checked against its list. */
