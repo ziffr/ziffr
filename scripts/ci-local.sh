@@ -90,7 +90,7 @@ step "The app, built and running, for the SDK, the MCP server and the feed kits"
 # `next build` adds the build folder's types to tsconfig.json; the file is put back as it was.
 export NEXT_DIST_DIR=.next-ci PORT=3999
 cp apps/web/tsconfig.json /tmp/ziffr-ci-tsconfig.json
-pnpm --filter @ziffr/web exec next build >/dev/null || { cp /tmp/ziffr-ci-tsconfig.json apps/web/tsconfig.json; exit 1; }
+NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @ziffr/web exec next build >/dev/null || { cp /tmp/ziffr-ci-tsconfig.json apps/web/tsconfig.json; exit 1; }
 cp /tmp/ziffr-ci-tsconfig.json apps/web/tsconfig.json
 (cd apps/web && node ./node_modules/next/dist/bin/next start -p "$PORT" > /tmp/ziffr-ci-app.log 2>&1 & echo $! > /tmp/ziffr-ci-app.pid)
 # `next start` runs the app in a child process (next-server) that outlives its parent: stop whatever listens on the

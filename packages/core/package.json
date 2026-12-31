@@ -50,6 +50,7 @@
     "nodemailer": "^10.5.0",
     "postal-mime": "^4.2.1",
     "saxes": "6.0.0",
-    "ssh2": "1.17.0"
+    "ssh2": "1.17.0",
+    "xlsx": "file:../../vendor/xlsx-0.20.3.tgz"
   }
 }

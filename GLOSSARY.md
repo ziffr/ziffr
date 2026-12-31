@@ -1483,6 +1483,14 @@ _Avoid_: Render token, print token, magic link
 A secret address that shows one person's Schedule in a calendar app, as all-day entries that link into Ziffr. Anyone with the address sees what it shows, so it can leave out the Metrics' names; it shows only what its person may see now, ends when they leave the Workspace, and can be revoked by them or an Owner or Admin. Not a View Link, which shows a dashboard or deck, and not a Feed, which sends values.
 _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 
+**Spreadsheet Source**:
+One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. It belongs to one person in one Workspace (up to 50), who may submit every Metric it has a Place for at that moment; a Place for any other Metric is left alone. It keeps the Places, the names in the file paired with Metrics and the figures the person confirmed, never the file. Values from it are recorded as if typed by hand. It may have one key, shown once and kept only as a hash, with which a workflow hands a newly saved file over; the key ends after a year, and Owners and Admins may see whose it is and its dates and revoke it, nothing else of the Source; what is held back from such a file is mailed to the person. It goes when they delete it, leave the Workspace or are erased; recorded values stay. Not a Sheet Connect, a Spreadsheet Link (which reads values out) or a Feed.
+_Avoid_: template, mapping, file import, spreadsheet reader
+
+**Place in a file**:
+Where one Metric's values are in one Spreadsheet Source, and where their dates are. Found again by the words beside it, not only by its cell. "Place" for short where only a Source is meant; not the Place of a value among Peers.
+_Avoid_: cell mapping, binding, range
+
 **Spreadsheet Link**:
 A secret address a person puts into a spreadsheet (Google Sheets `=IMPORTDATA`, Excel Get Data from the web) to read the values of Metrics they picked, as plain CSV: the Metric, unit, period, its first day, value and status, up to 50 Metrics and the newest 120 periods of each. It is the person's own, up to 5 a Workspace, shown once when made and kept only as a hash; the choice is fixed. It gives no access of its own: each read shows only what its person may see at that moment, a Guest only what is shared with them. It ends when they or an Owner or Admin revoke it, an Owner switches Spreadsheet Links off, the person leaves, is blocked or erased, a Trial ends, or nobody read it for 180 days. Anyone with the address sees what it shows. Not an Import Link (a Release List's numbers, for a Recipient), a View Link, a Calendar Link or an Access Key.
 _Avoid_: feed URL, data link, API key, export link

@@ -328,9 +328,10 @@ async function handle(req: NextRequest) {
 // nothing else can be reached. So are the Tips' moving pictures (spec 0091): a mail app
 // fetches them with no session. Any request carrying one of OWN_HEADERS comes here too, to have it removed. Next reads
 // this without running the file, so each entry is written out.
+// The spreadsheet upload is left out: the middleware would hold its body and cut it at 10 MB; the route checks the key itself.
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|manifest.webmanifest$|sw.js$|offline.html$|tips/[a-z-]+\\.gif$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|flags/|fonts/|api/v1/spreadsheet-files$|manifest.webmanifest$|sw.js$|offline.html$|tips/[a-z-]+\\.gif$|.*\\.(?:svg|png|jpg|jpeg|webp|ico)$).*)",
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-view-link" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-no-count" }] },
     { source: "/:path*", has: [{ type: "header", key: "x-ziffr-first-steps" }] },

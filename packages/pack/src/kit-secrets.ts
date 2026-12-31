@@ -152,8 +152,11 @@ export const printedPath = (path: string) =>
     return `["${printedName(JSON.parse(part.slice(1, -1)) as string)}"]`;
   });
 
+// Our own words, quoted in messages: what joins the parts of a downloaded workflow's name (flow-name.ts).
+const SEPARATOR = " · ";
+
 /** A problem's message as it may be printed: what it quotes from the file is judged like a name. */
 export function printedMessage(message: string): string {
-  const out = message.replace(/“([^“”]*)”/g, (_, quoted: string) => `“${printedName(quoted)}”`).replace(CONTROL, "");
+  const out = message.replace(/“([^“”]*)”/g, (_, quoted: string) => `“${quoted === SEPARATOR ? quoted : printedName(quoted)}”`).replace(CONTROL, "");
   return out.length > 600 || refusedIn(out, "listing").length ? "is not allowed here." : out;
 }
