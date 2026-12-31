@@ -70,7 +70,7 @@ export const MASKED_PAGES = [
   "/decks/:deck/slides", "/decks/own-powerpoint/:deck", "/decks/own-powerpoint/:deck/check", "/guide/:chapter",
   "/hierarchies/:hierarchy", "/hierarchies/items/:item", "/installation/users/:user",
   "/installation/users/:user/delete", "/installation/workspaces/:workspace", "/metrics/:metric",
-  "/metrics/offered/:metric", "/metrics/:metric/:period", "/server/:section", "/settings/starter-kits/drafts/:draft",
+  "/metrics/offered/:metric", "/metrics/:metric/connect", "/metrics/:metric/:period", "/server/:section", "/settings/starter-kits/drafts/:draft",
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",
   "/settings/starter-kits/drafts/:draft/questions", "/settings/starter-kits/installed/:id",
