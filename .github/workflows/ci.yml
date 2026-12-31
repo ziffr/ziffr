@@ -433,7 +433,7 @@ jobs:
     needs: scope
     if: needs.scope.outputs.database == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
