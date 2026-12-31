@@ -38,5 +38,5 @@ export async function createWorkflowFromTemplate(actor: Actor, input: { template
   await assertMembersIn(actor, Object.values(standIns));
   const approve = config.steps.find((s) => s.type === "approve");
   if (approve) approve.standIns = standIns;
-  return saveWorkflow(actor, null, String(input.name ?? "").trim() || String(data.name), config, { message: `Made from the Workflow Template “${data.name}”${viaKey ? ` through the API by key ${viaKey}` : ""}` });
+  return saveWorkflow(actor, null, String(input.name ?? "").trim() || String(data.name), config, { message: `Made from the Workflow Template “${data.name}”${viaKey ? ` through the API by key ${viaKey}` : ""}`, keepWebhooks: viaKey !== undefined });
 }

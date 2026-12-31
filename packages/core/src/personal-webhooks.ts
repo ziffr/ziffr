@@ -217,13 +217,14 @@ export async function deletePersonalWebhook(actor: Actor, id: string): Promise<v
 }
 
 /** Sends a `ping` to the actor's own Webhook now, at most once a minute per Webhook. It holds the Webhook's name and nothing of the Workspace. */
-export async function sendTestPersonalWebhook(actor: Actor, id: string): Promise<void> {
+export async function sendTestPersonalWebhook(actor: Actor, id: string, event?: string): Promise<void> {
   await assertOwnsPersonal(actor);
   if (!(await personalWebhooksAllowed(actor.workspaceId))) throw new Forbidden(OFF);
   await rulesOrRefuse(actor.workspaceId);
   const { row } = await findOwn(actor, id);
   if (row.disabled_at) throw new Forbidden("Switch the Webhook on to send a test.");
-  await queueTestPing(actor.workspaceId, String(row.id));
+  if (event !== undefined) personalEvents([event]);
+  await queueTestPing(actor.workspaceId, String(row.id), event);
 }
 
 /** The log of one Webhook's sends, newest first, for the days it is kept. `about` (what a send was about) is for the person only: Admins read statuses and times. */

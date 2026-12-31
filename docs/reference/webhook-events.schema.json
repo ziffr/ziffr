@@ -42,6 +42,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -63,6 +64,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -322,6 +332,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -340,6 +351,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -513,6 +533,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -534,6 +555,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -793,6 +823,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -811,6 +842,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -984,6 +1024,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -1005,6 +1046,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -1264,6 +1314,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -1282,6 +1333,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -1455,6 +1515,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -1476,6 +1537,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -1735,6 +1805,7 @@
               "required": [
                 "ref",
                 "kind",
+                "purpose",
                 "status",
                 "due",
                 "assignee",
@@ -1753,6 +1824,15 @@
                   "enum": [
                     "task",
                     "question"
+                  ]
+                },
+                "purpose": {
+                  "enum": [
+                    "question",
+                    "task",
+                    "approval",
+                    "self_check",
+                    "escalation"
                   ]
                 },
                 "status": {
@@ -1902,6 +1982,706 @@
           "pattern": "^evt_[0-9a-f]{32}$"
         },
         "type": {
+          "const": "value.asked"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.reminded"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.missing"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.submitted"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
           "const": "value.recorded"
         },
         "created_at": {
@@ -1924,16 +2704,29 @@
           "required": [
             "metric",
             "period",
-            "value",
-            "target",
+            "source",
             "link"
           ],
           "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
             "metric": {
               "type": "object",
               "required": [
-                "id",
-                "name"
+                "id"
               ],
               "properties": {
                 "id": {
@@ -1952,14 +2745,2018 @@
               "type": "string"
             },
             "target": {
-              "anyOf": [
-                {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
                   "type": "string"
                 },
-                {
-                  "type": "null"
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
-              ]
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.approval_requested"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.approved"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.sent_back"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.corrected"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "correction.proposed"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.published"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.locked"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "value.unlocked"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "workflow.step"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "metric",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "period.finished"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "workflow",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "link": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "type",
+        "created_at",
+        "workspace",
+        "data"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^evt_[0-9a-f]{32}$"
+        },
+        "type": {
+          "const": "snapshot.sent"
+        },
+        "created_at": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        },
+        "data": {
+          "type": "object",
+          "required": [
+            "workflow",
+            "period",
+            "source",
+            "link"
+          ],
+          "properties": {
+            "workflow": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "metric": {
+              "type": "object",
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "integer"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "period": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "feed": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "person": {
+              "type": "object",
+              "required": [
+                "id",
+                "name",
+                "email"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "email": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
+            },
+            "waiting": {
+              "type": "boolean"
+            },
+            "step": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
+            },
+            "value_in": {
+              "type": "boolean"
+            },
+            "source": {
+              "type": "object",
+              "required": [
+                "type"
+              ],
+              "properties": {
+                "type": {
+                  "enum": [
+                    "app",
+                    "api",
+                    "mcp",
+                    "email",
+                    "slack",
+                    "teams",
+                    "telegram",
+                    "whatsapp",
+                    "web_form",
+                    "ticket_system",
+                    "workflow",
+                    "system",
+                    "webhook"
+                  ]
+                },
+                "webhook_id": {
+                  "type": "string"
+                }
+              },
+              "additionalProperties": false
             },
             "link": {
               "type": "string"
@@ -2130,7 +4927,8 @@
                     "below",
                     "changed_more",
                     "value_arrives",
-                    "all_values_in"
+                    "all_values_in",
+                    "missing_after_due"
                   ]
                 },
                 "level": {

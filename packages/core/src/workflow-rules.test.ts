@@ -106,7 +106,7 @@ describe("a Workflow step in words", () => {
     const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
     days.forEach((day, i) => expect(stepLabel({ ...send, when: { weekday: i + 1, time: "08:00" } }, people)).toContain(`On ${day} at 08:00,`));
     expect(stepLabel(send, people, [], [{ id: 1, name: "Other" }, { id: 7, name: "Board KPIs" }])).toContain("Snapshot of Board KPIs to");
-    expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot"]);
+    expect(Object.keys(STEP_TITLE)).toEqual(["remind", "escalate", "check", "approve", "tell", "publish", "checklist", "send_snapshot", "call_webhook"]);
   });
   it("adds no working days for none", () => {
     expect(addWorkingDays("2026-10-30", 0)).toBe("2026-10-30");

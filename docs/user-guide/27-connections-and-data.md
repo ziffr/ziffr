@@ -398,6 +398,7 @@ A **Webhook** is an address outside Ziffr that gets a signed message when someth
 | --- | --- |
 | Webhooks per Workspace | 5, unless changed in [Installation settings](29-installation-settings.md) (**Sending limits**); the page shows the numbers. Lowering never removes one. |
 | Messages a day | 10,000, the same way |
+| Sends a day | The page shows **Used today** (the day ends at midnight UTC). When the limit is reached, what is still to be sent waits until tomorrow, and the Owners are told once that day. |
 | Trials | By default 2 Webhooks and 200 sends a day, only to public addresses. The **Try it** guide shows the number in force. Private hosts an operator allows never apply to a trial. An operator can switch trial Webhooks off ([Installation settings](29-installation-settings.md), **Trials**). |
 
 Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encryption: the receiver keeps what it gets as it likes. A message holds only what everyone in the Workspace may see; other things arrive with their words left out. A task or question heard in full also names the value and Target, earlier periods, the latest comment and its author, and the Workspace.
@@ -406,9 +407,10 @@ Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encrypti
 
 1. Press **New Webhook**. Under **Who it is for**, choose **The whole Workspace** (Owners and Admins) or **Only me**. **Only me** makes a Personal Webhook, with its events and Metrics, and needs personal Webhooks to be allowed; where they are not, the page says so and an Owner or Admin can press **Allow people to add their own Webhooks** there. **Your Webhooks** below leads to your own.
 2. For the whole Workspace, type a **name**, such as "Microsoft To Do", and the **address**. It starts with `https://`, holds no user name, password or `#`, and is not inside Ziffr's own network.
-3. Tick the **events** it gets.
-4. Press **Add Webhook**.
-5. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
+3. Tick the **Events it gets**. They are folded by subject (**Asking**, **Values**, **Checking**, **Closing**, **Tasks and Questions**, **Alerts**, **Exports**), and each says how many of its events are chosen. Open a subject to pick single events, or tick the box beside it for all of them.
+4. For a Webhook of the whole Workspace, **What it is about** can narrow it: **Only some Workflows** and **Only some Metrics**. Nothing chosen means everything.
+5. Press **Add Webhook**.
+6. Copy the **secret** shown once, then press **I have copied it**. The receiver uses it to check signatures.
 
 **Ready-made workflows for your n8n** on the same page holds the files for Todoist, Asana, Google Tasks, Microsoft To Do, Microsoft Planner and Scheduled Exports, each with a link to its [guide](../automations/README.md) and, where it is so, **Not yet tried against a real account**. A downloaded file already holds this Ziffr's address. Scheduled Exports is offered to Owners and Admins only, as its events need a Workspace Webhook.
 
@@ -418,8 +420,8 @@ Messages leave Ziffr in **clear text over TLS**. This is not end-to-end encrypti
 | --- | --- |
 | Name and address | Only the start of the address is shown, since paths often hold secrets |
 | **Webhook id** | For the receiver, as [Automation Templates](../automations/README.md) ask. **Copy** takes it. Not a secret. |
-| **Gets** | Its events; **Name and events** changes them |
-| **Send test event** | A `ping` with no Workspace data, once a minute at most |
+| **Gets** | Its events, and what it is narrowed to; **Change** changes the name, events and narrowing |
+| **Send test event** | A `ping`, or a made-up sample of one of its events, with no Workspace data; once a minute at most |
 | **Replace secret** | A new secret, shown once. The old one signs for 24 more hours. |
 | **Switch off** / **Switch on** | Off gets nothing, and nothing is resent |
 | Delete | After asking |

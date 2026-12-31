@@ -424,10 +424,10 @@ Owners, Admins and Members only. It needs an Owner or Admin to switch on **Peopl
 **Ready-made workflows for your n8n**, below your Webhooks, holds the task files for Todoist, Asana, Google Tasks, Microsoft To Do and Microsoft Planner, with their guides. They work with your own Webhook for the tasks given to you. You can also add a Webhook from [Connections → Going out → Webhooks](app:/connectors/going-out/webhooks) by choosing **Only me**.
 
 1. Open [Webhooks](app:/settings/your-webhooks). Fill in **New Webhook** and **Address (https)**.
-2. Tick **Events it gets**: a task or question given to you or asked by you, its changes, answers and closing, values recorded or unusual (for Metrics you pick, up to 50), or your Alerts.
+2. Tick **Events it gets**. They are folded by subject (**Asking**, **Values**, **Checking**, **Closing**, **Tasks and Questions**, **Alerts**); the box beside a subject chooses or clears all of it. Tasks and Questions are those given to you or asked by you. For the others pick the **Metrics it hears about** (up to 50); for your Alerts, choose this Webhook on the Alert.
 3. Choose **Add Webhook**. Copy the secret now; it is shown once, above your Webhooks. Choose **I have copied it**. If Ziffr cannot use the address, it says **Not done** and why, and adds nothing.
 
-The [Automation Templates](../automations/README.md) ask for the **Webhook id**. On the Webhook: **Copy** beside **Webhook id**; **Change** (then **Save**); **Send test event** (once a minute); **Replace secret** (confirm with **Replace secret**; copy the new one, shown once above your Webhooks; the old one still signs for 24 hours); **Switch off** and **Switch on**; and the bin, which asks "Delete the Webhook …?" before **Delete**.
+The [Automation Templates](../automations/README.md) ask for the **Webhook id**. On the Webhook: **Copy** beside **Webhook id**; **Change** (then **Save**); **Send test event** (once a minute; pick a plain test or a made-up sample of one of its events); **Replace secret** (confirm with **Replace secret**; copy the new one, shown once above your Webhooks; the old one still signs for 24 hours); **Switch off** and **Switch on**; and the bin, which asks "Delete the Webhook …?" before **Delete**.
 
 - A message carries the text of a task or question, the value and Target, earlier periods and the latest comment, as far as you may see them.
 - Three per person, up to 1,000 messages a day (a trial has fewer, and only public addresses), https only. The log keeps 14 days.

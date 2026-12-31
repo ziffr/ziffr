@@ -57,6 +57,8 @@ import { visitHeaders } from "./demo-visit-scope";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { demoValuePeriodRefusal } from "./demo-values";
 import { parseISO } from "date-fns";
+import { FROM_APP } from "./webhook-events";
+import { announceJourney } from "./webhook-announce";
 import { workspaceToday } from "./workspace-clock";
 
 /** A value as it arrived: who sent it on which Source, the text, and the Prompt it answers if any. */
@@ -696,6 +698,7 @@ async function proposeLate(i: { /** A Feed's State set: it is answered, never pr
   if (a) {
     await announceNewAction(a.id, { type: "system" });
     const [message] = await insertSealed("thread_messages", ws, [{ action_id: a.id, author_id: senderId, body: "Late value for a locked period.", correction_value: value, correction_status: "proposed", correction_apply: apply, correction_rows: apply ? keptRows(i.rows) : null }]);
+    await announceJourney("correction.proposed", metric.id, period, { source: { type: "system" }, personId: senderId, threadMessageId: Number(message!.id) });
     // Its note waits with the proposal and becomes the period's only if the Correction is accepted.
     if (i.note) valueNote = await noteWithProposal(ws, { messageId: Number(message!.id), metricId: metric.id, period, value }, i.note);
     else if (i.mayAsk && senderId) numberOnly = { metricId: metric.id, period, authorId: senderId, value, proposal: Number(message!.id) };
@@ -1054,6 +1057,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
     }
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     await audit(actor, { kind: "correction.accepted", object: { type: "metric", id: act.metric_id, name: metric.name }, details: { period: act.period_start, proposed_by: msg.author_id } });
     await effects.notifyDecision({ actionId: msg.action_id, ownerId: actor.personId, authorId: msg.author_id, accepted: true });
     return;
@@ -1093,6 +1097,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...((apply === "add" || apply === "one_more") && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }
