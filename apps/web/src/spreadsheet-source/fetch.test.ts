@@ -180,7 +180,10 @@ describe("the downloaded workflows", () => {
     const path = join(ROOT, `docs/automations/spreadsheet-${where}-folder.json`);
     expect(existsSync(path), path).toBe(true);
     const text = readFileSync(path, "utf8");
-    const types = (JSON.parse(text) as { nodes: { type: string }[] }).nodes.map((n) => n.type);
+    const nodes = (JSON.parse(text) as { nodes: { type: string; name: string; parameters: { jsCode?: string } }[] }).nodes;
+    // The two nodes of a start by a call (spec 0149) run before any file is fetched and hand nothing on.
+    expect(nodes.find((n) => n.name === "Start the run")?.parameters.jsCode).toContain("return [{ json: {} }];");
+    const types = nodes.filter((n) => n.name !== "Check the call" && n.name !== "Start the run").map((n) => n.type);
     // No node that could look inside the file or decide on a value.
     expect(types.filter((t) => /\.(code|function|functionItem|spreadsheetFile|extractFromFile|microsoftExcel|googleSheets)$/i.test(t))).toEqual([]);
     expect(types.some((t) => /httpRequest/i.test(t))).toBe(true);

@@ -1,5 +1,4 @@
 // The ready-made n8n workflows offered where a Webhook is added (GLOSSARY: Automation Template, Webhook, Personal
-// The ready-made n8n workflows offered where a Webhook is added (GLOSSARY: Automation Template, Webhook, Personal
 // Webhook): the task pairs, the Scheduled Export one and the one that runs a Feed's workflow again, shipped in
 // docs/automations. Security: the files are a fixed list imported into the build; what the browser names is only ever
 // looked up in it, never used as a path. The shipped files hold no secret and no key; a download gets this
