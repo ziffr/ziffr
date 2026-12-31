@@ -230,7 +230,7 @@ Choose a Metric to open its quick look, and **Back to the status list** to retur
 
 ### Get today's numbers
 
-**Metrics a Feed sends.** "Get today's numbers" also runs the Feed, where Ziffr knows its address. What the Feed then brings for the running week or month is kept as today's standing, not as the final number. An Owner or Admin can run a Feed at any time: open it under **Connections → Coming in → Feeds** (or its Metric's page) and press **Run now**. To set the address, download the automation file after making the Feed, then paste the address of its "Ziffr asks" trigger and choose **Save and test**. A Feed is run at most once in 10 minutes. If a Feed's schedule is too slow for one of its Metrics, its panel says so.
+**Metrics a Feed sends.** "Get today's numbers" also runs the Feed, where Ziffr knows its address. What the Feed then brings for the running week or month is kept as today's standing, not as the final number. An Owner or Admin can run a Feed at any time: open it under **Connections → Coming in → Feeds** (or its Metric's page) and press **Run now**. To set the address, download the automation file after making the Feed, then paste the address of its "Ziffr asks" step and choose **Save and test**. A Feed is run at most once in 10 minutes. If a Feed's schedule is too slow for one of its Metrics, its panel says so.
 
 A number for a week or month usually arrives after it has ended. When you need to know where it stands now, choose **Get today's numbers** in the Status panel, or **Get today's number** in a Metric's quick look. The dashboard's owner and Editors can ask for a dashboard; for a single Metric, its owner and the Workspace's Owners and Admins. Guests, Contacts and View Links cannot.
 
