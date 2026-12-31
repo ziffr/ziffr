@@ -214,6 +214,9 @@ describe("what a block stops", () => {
       return (await createFeedKey(w.actor(sara), id, { name: "k", expiresOn: inDays(30) })).id;
     };
     const [benFeedKey, saraFeedKey] = [await feed(ben), await feed(sara)];
+    const feedOf = async (keyId: number) => (await db().from("access_keys").select("feed_id").eq("id", keyId).single()).data!.feed_id as string;
+    const runSecrets = [await feedOf(benFeedKey), await feedOf(saraFeedKey)];
+    for (const feed_id of runSecrets) expect((await db().from("feed_runs").upsert({ workspace_id: w.id, feed_id, secret: "s", ask_path: "p" })).error).toBeNull();
     const hook = async (by: string, over: Record<string, unknown> = {}) => (await db().from("webhooks").insert({ id: randomUUID(), workspace_id: w.id, name: "H", url: "https://example.test/h", secret: "s", events: [], created_by: by, ...over }).select("id").single()).data!.id as string;
     const [benHook, saraHook, benPersonal] = [await hook(ben), await hook(sara), await hook(ben, { owner_id: ben })];
 
@@ -221,6 +224,9 @@ describe("what a block stops", () => {
     const revoked = async (table: string, id: number) => (await db().from(table).select("revoked_at").eq("id", id).single()).data!.revoked_at !== null;
     expect([await revoked("view_links", benLink), await revoked("view_links", benLink2), await revoked("view_links", saraLink)]).toEqual([true, true, false]);
     expect([await revoked("access_keys", benFeedKey), await revoked("access_keys", saraFeedKey)]).toEqual([true, false]);
+    // The run secret of a Feed they made goes with its keys.
+    const secretOf = async (feed_id: string) => (await db().from("feed_runs").select("secret").eq("feed_id", feed_id).single()).data!.secret;
+    expect([await secretOf(runSecrets[0]), await secretOf(runSecrets[1])]).toEqual([null, "s"]);
     const off = async (id: string) => (await db().from("webhooks").select("disabled_at").eq("id", id).maybeSingle()).data?.disabled_at ?? null;
     expect(await off(benHook)).not.toBeNull();
     expect(await off(saraHook)).toBeNull();

@@ -12,6 +12,7 @@ import { endLinksOf } from "./action-links";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
 import { endFeedProposals } from "./feed-proposal-end";
+import { forgetFeedRunSecret } from "./feeds";
 
 /** What ended for one Workspace. */
 type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number };
@@ -39,7 +40,12 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
   for (const l of got(await db().from("view_links").update({ revoked_at: now }).eq("created_by", id).is("revoked_at", null).select("workspace_id"))) bump(l.workspace_id, "viewLinks");
 
   // Feeds they made stop accepting: every key of those Feeds, and every Feed Key they made for any Feed.
-  const feeds = got(await db().from("feeds").select("person_id").eq("created_by", id));
+  const feeds = got(await db().from("feeds").select("person_id, workspace_id").eq("created_by", id));
+  // They have seen the secret such a Feed's run is signed with, too (spec 0149). Forgotten before the keys are revoked,
+  // so a run of this that stops half way finds them all again.
+  const made = got(await db().from("access_keys").select("feed_id, workspace_id").eq("created_by", id).not("feed_id", "is", null).is("revoked_at", null));
+  const secrets = new Map([...feeds.map((f) => [f.person_id as string, f.workspace_id as string] as const), ...made.map((k) => [k.feed_id as string, k.workspace_id as string] as const)]);
+  for (const [feedId, workspaceId] of secrets) await forgetFeedRunSecret(workspaceId, feedId);
   const feedKeys = [
     ...(feeds.length ? got(await db().from("access_keys").update({ revoked_at: now }).in("feed_id", feeds.map((f) => f.person_id as string)).is("revoked_at", null).select("workspace_id")) : []),
     ...got(await db().from("access_keys").update({ revoked_at: now }).eq("created_by", id).not("feed_id", "is", null).is("revoked_at", null).select("workspace_id")),
