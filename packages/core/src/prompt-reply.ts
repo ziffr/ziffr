@@ -110,7 +110,7 @@ type InValue = {
   proposal?: number;
 };
 
-type PromptRow = { id: number; metric_id: number; period_start: string; submitter_id: string; stands_in_for: string | null; answered_at: string | null };
+type PromptRow = { id: number; metric_id: number; period_start: string; submitter_id: string; stands_in_for: string | null; answered_at: string | null; answered_source: string | null };
 
 /** One figure of the message, by its number. */
 type Figure = {
@@ -150,7 +150,8 @@ async function valueIn(ws: string, person: string, prompt: PromptRow, metric: Me
   const mine = rows.find(theirs);
   if (mine) return { value: await open("observations", mine), observationId: Number(mine.id), replaced: false, shared: combined, forAnother: Boolean(stands) && !guest };
   // Under "add", "average", "min" and "max" the period has one value, which keeps its first sender: whoever's request was answered added to it.
-  if (combined && !stands && prompt.answered_at && rows[0]) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
+  // A Prompt closed without a source was not answered: its Update Request was cancelled.
+  if (combined && !stands && prompt.answered_at && prompt.answered_source && rows[0]) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
   const { data: before, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", prompt.metric_id).eq("period_start", prompt.period_start).order("superseded_at", { ascending: false }).order("id", { ascending: false }).limit(500);
   if (unread) throw new Error("The values could not be read.");
   const earlier = (before ?? []).find(theirs);
@@ -163,7 +164,7 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
   const { count, listed }: { count: number; listed: NumberedFigure[] } = d.combined
     ? await numberedFigures(ws, d.id, d.recipient_id, source)
     : { count: 1, listed: [{ position: 1, promptId: d.prompt_id!, name: "", allowed: true, byReply: true }] };
-  const { data: prompts, error } = await db().from("prompts").select("id, metric_id, period_start, submitter_id, stands_in_for, answered_at").eq("workspace_id", ws).in("id", listed.map((l) => l.promptId));
+  const { data: prompts, error } = await db().from("prompts").select("id, metric_id, period_start, submitter_id, stands_in_for, answered_at, answered_source").eq("workspace_id", ws).in("id", listed.map((l) => l.promptId));
   if (error) throw new Error("The request could not be read.");
   const ids = [...new Set((prompts ?? []).map((p) => p.metric_id as number))];
   const [{ data: metricRows }, { data: tokens }] = await Promise.all([
