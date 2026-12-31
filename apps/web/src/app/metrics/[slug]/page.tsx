@@ -363,7 +363,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "overview" && (
         <div className="flat-cards flex min-w-0 flex-col gap-3">
-          <ProvisionalValue metric={metric} value={provisional} numberStyle={numberStyle} />
+          <ProvisionalValue metric={{ unit: metric.unit, unit_position: metric.unit_position, decimals: metric.decimals }} value={provisional} numberStyle={numberStyle} />
           {ratingParts ? ratingParts.latest : <LatestFigures addNote={addNoteLink(notes, shown, yearStart)} canSetTarget={canEdit} metric={metric} shown={shown} values={all} kind={kind} resolve={resolve} mark={mark} yearStart={yearStart} numberStyle={numberStyle} attainmentMethod={attainmentMethod} />}
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}

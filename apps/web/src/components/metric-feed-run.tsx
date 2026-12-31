@@ -7,7 +7,7 @@ import type { MetricFeedRun } from "@ziffr/core/feed-run";
 import { metricFeedRuns, runFeed } from "@/app/feed-actions";
 import { runSaid } from "@/app/settings/feeds/feed-run-panel";
 import { Button } from "@/components/ui/button";
-import { isActionError, unwrap } from "@/lib/action-error";
+import { isActionError, shown, unwrap } from "@/lib/action-error";
 
 /** The Run now part of a Quick Look; nothing where the person cannot run a Feed of this Metric. */
 export function MetricFeedRuns({ slug }: { slug: string }) {
@@ -24,7 +24,7 @@ export function MetricFeedRuns({ slug }: { slug: string }) {
     try {
       unwrap(await runFeed(feedId));
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "That did not work.");
+      toast.error(shown(e));
     }
     await load().catch(() => {});
   });

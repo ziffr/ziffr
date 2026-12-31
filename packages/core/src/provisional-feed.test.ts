@@ -6,7 +6,7 @@ let broken = "";
 vi.mock("./db", () => ({
   db: () => ({
     from: (table: string) => {
-      const data = table === "feeds" ? { person_id: "f" } : table === "update_request_metrics" ? [{ request_id: 1 }] : [];
+      const data = table === "feeds" ? { person_id: "f" } : table === "metrics" ? { period: "month" } : table === "update_request_metrics" ? [{ request_id: 1 }] : [];
       const result = table === broken ? { data: null, error: new Error("no") } : { data, error: null };
       const q: object = new Proxy({}, { get: (_t, key) => (key === "then" ? (done: (r: unknown) => unknown) => done(result) : () => q) });
       return q;

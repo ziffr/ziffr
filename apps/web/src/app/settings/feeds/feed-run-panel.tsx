@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { unwrap } from "@/lib/action-error";
+import { unwrap, shown } from "@/lib/action-error";
 import { acceptFeedRunSuggestion, dismissFeedSuggestion, feedRunState, replaceFeedSecret, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
 import type { FeedRunInfo } from "@ziffr/core/feed-run";
 import { callTime } from "@/components/recent-calls";
@@ -42,7 +42,7 @@ export function FeedRunPanel({ feedId }: { feedId: string }) {
     try {
       await f();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "That did not work.");
+      toast.error(shown(e));
     }
     await load().catch(() => {});
   });
