@@ -2,7 +2,7 @@
 // The number and the first Dashboard of First Steps (spec 0151; GLOSSARY: First Steps, Submission, Dashboard). Both
 // actions only call the core, which checks who may.
 import { revalidatePath } from "next/cache";
-import { createFirstDashboard } from "@ziffr/core/first-dashboard";
+import { addEarlierValues, createFirstDashboard } from "@ziffr/core/first-dashboard";
 import { recordOwnValue } from "@ziffr/core/record-own-value";
 import { attempt } from "@/lib/action-result";
 import { currentActor } from "@/lib/viewer";
@@ -19,6 +19,15 @@ export async function sendFirstNumber(workspaceId: string, metricId: number, val
     if (!Number.isSafeInteger(metricId) || metricId <= 0) throw new Error("That is not a Metric.");
     const r = await recordOwnValue(await actorIn(workspaceId), metricId, { value: String(value ?? "").slice(0, 40) });
     return { ok: r.ok, detail: r.detail };
+  });
+}
+
+/** Adds past values for a Metric the person submits; the core checks who, which periods and what was typed. */
+export async function addEarlier(workspaceId: string, metricId: number, entries: unknown) {
+  return attempt(async () => {
+    const r = await addEarlierValues(await actorIn(workspaceId), metricId, entries);
+    revalidatePath("/", "layout");
+    return r;
   });
 }
 

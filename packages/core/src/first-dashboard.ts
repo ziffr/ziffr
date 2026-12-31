@@ -1,9 +1,12 @@
 // The last chapter of First Steps (spec 0151; GLOSSARY: First Steps, Dashboard, Widget): a first Dashboard of one's own,
-// with the person's numbers drawn the way they pick. Only Metrics they own or send, and see, are ever on it.
+// with the person's numbers drawn the way they pick. Only Metrics they own or send, and see, are ever on it. A few past
+// values can be added here first, so the Widgets have a history to draw.
 import { visibleToActor } from "./access";
-import { assertCan, Forbidden, type Actor } from "./actor";
+import { assertCan, Forbidden, Refused, type Actor } from "./actor";
 import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
+import { recordPastedValues } from "./paste-values";
+import { recordingOffer } from "./record-own-value";
 import { setGuidePerson } from "./setup-guide";
 import { getMetrics } from "./workspace-data";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -49,4 +52,38 @@ export async function createFirstDashboard(actor: Actor, look: unknown): Promise
     await setGuidePerson(actor, { first_seen_at: new Date().toISOString() });
   }
   return dashboard;
+}
+
+/** The most past values one press adds. */
+export const MOST_EARLIER = 12;
+
+/** What became of earlier values: how many are in, and why each other one is not. */
+export type EarlierResult = { recorded: number; refused: { period: string; detail: string }[] };
+
+/** Adds past values for a Metric the actor submits, as a paste with "Record as history" does (GLOSSARY: Import), with
+ * the same checks. Only periods before the running one that the Record a value form offers; where the person may not
+ * record history, the values are checked like any other. The browser's text is read by the paste reader only. */
+export async function addEarlierValues(actor: Actor, metricId: number, entries: unknown): Promise<EarlierResult> {
+  if (!Number.isSafeInteger(metricId)) throw new Forbidden();
+  const offer = await recordingOffer(actor, metricId);
+  if (!offer) throw new Forbidden("You do not submit this Metric, so you cannot record a value for it here.");
+  const past = new Map(offer.periods.filter((p) => p.start < offer.current).map((p) => [p.start, p.label]));
+  if (!Array.isArray(entries) || entries.length > MOST_EARLIER) throw new Refused("Those values could not be read. Type them again.");
+  const lines = new Map<string, string>();
+  for (const e of entries as { period?: unknown; value?: unknown }[]) {
+    if (!e || typeof e.period !== "string" || !past.has(e.period) || typeof e.value !== "string") throw new Refused("Those values could not be read. Type them again.");
+    // A tab, a line break or a quote would change what the paste reader takes for a cell.
+    const value = e.value.replace(/[\t\r\n"]/g, " ").trim().slice(0, 40);
+    if (value) lines.set(e.period, value);
+  }
+  if (!lines.size) throw new Refused("Type at least one value.");
+  const text = [...lines].map(([period, value]) => `${period}\t${value}`).join("\n");
+  const r = await recordPastedValues(actor, { text, metricId, layout: "one_metric", asHistory: [metricId], workspaceId: actor.workspaceId });
+  if (!r.ok) throw new Refused(r.detail);
+  const done = ["recorded", "history", "replaces", "adds_up", "kept_beside", "unchanged"];
+  const refused = r.rows.filter((row) => !done.includes(row.outcome) || row.approval);
+  return {
+    recorded: r.rows.length - refused.length,
+    refused: refused.map((row) => ({ period: row.periodLabel ?? (row.period ? past.get(row.period) : undefined) ?? "", detail: row.detail })),
+  };
 }

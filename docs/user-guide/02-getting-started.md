@@ -85,7 +85,9 @@ Each way to connect can be left for **Later**. **Not now**, before there is a Me
 
 ### Your first Dashboard
 
-Ziffr greets you and shows your number three ways: **Big number**, **Line over time** and **Bars**. Choose one and select **Create my Dashboard**. It takes the Metrics you own or are asked for (up to six), is named after your Workspace and is yours; you can change it and add to it at any time. Without a value yet, the previews say so and the Dashboard fills in when the first one arrives.
+Ziffr greets you and shows your number three ways: **Big number**, **Line over time** and **Bars**. Choose one and select **Create my Dashboard**. It takes the Metrics you own or are asked for (up to six), is named after your Workspace and is yours; you can change it and add to it at any time. With values in three or more periods, all three draw your own numbers. With one or two, **Big number** shows yours and the others show example figures; with none, all three do. Examples are grey and marked "Example, not your numbers". They are only a picture on your screen: Ziffr does not save them, and your Dashboard shows your numbers only.
+
+If you send the Metric yourself, **Add earlier months** (or weeks, quarters, years or days, as the Metric is) lets you type a few past values, or paste a column from a spreadsheet into the first field, and select **Save these values**. They are checked like values from [Paste history](11-adding-values.md) and the previews redraw with them.
 
 That finishes First Steps. Chat apps and email come afterwards, from the [Setup Guide](#the-setup-guide).
 

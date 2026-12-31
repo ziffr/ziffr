@@ -447,6 +447,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `makeKitWorkspace` (kit-workspace.ts): the new Workspace a Starter Kit goes into, from the app's screen; a program proposes one with propose_workspace
 - `firstDashboardMetrics` (first-dashboard.ts): the numbers First Steps draws on a first Dashboard, for the app's screen; a program lists Metrics with list_metrics
 - `createFirstDashboard` (first-dashboard.ts): the last step of First Steps, in the app; a program makes a Dashboard with create_dashboard
+- `addEarlierValues` (first-dashboard.ts): the earlier values typed on First Steps' last screen; a program sends them with `POST /api/v1/observations/table`
 - `openFirstSteps` (first-steps.ts): the Owner's next open step, for the app's line, Home and Help; a program is led nowhere
 - `leadToFirstSteps` (first-steps.ts): Home leads the Owner to First Steps once, in the app
 - `noteFirstStepsLeft` (first-steps.ts): that the Owner left First Steps on purpose, for the app
