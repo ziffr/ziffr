@@ -8,6 +8,9 @@ import { audit } from "./audit-log";
 import { db } from "./db";
 import { linkTo } from "./deliveries";
 import { refuseInDemo } from "./demo";
+import { DEMO_WORKSPACE_ID } from "./team";
+import { visibleMetricIds } from "./access";
+import { getOrdinaryMetrics } from "./workspace-data";
 import { openFeedRequest } from "./feed-run-request";
 import { assertManagesFeeds, liveFeed } from "./feeds";
 import { outboundRequest, outboundUrlProblem } from "./outbound-request";
@@ -204,4 +207,25 @@ export async function feedRuns(actor: Actor, feedIds: string[]): Promise<Record<
     const state: FeedRunState = !asked ? "never" : row?.failure ? "failed" : arrived ? "arrived" : Date.now() - Date.parse(asked) > ARRIVAL_MS ? "nothing" : "asked";
     return [id, { url: row?.url ?? "", state, asked_at: asked, failure: row?.failure ?? null, listened }];
   }));
+}
+
+/** A Feed of one Metric that can be run from its Quick Look. SECURITY: no address and no secret. */
+export type MetricFeedRun = { feedId: string; name: string; state: FeedRunState; asked_at: string | null; failure: string | null };
+
+/** The Feeds that send this Metric and can be run, for its Quick Look: empty for anyone but an Owner or Admin who sees it. */
+export async function feedRunsOfMetric(actor: Actor, slug: string): Promise<MetricFeedRun[]> {
+  if (actor.key || (actor.role !== "owner" && actor.role !== "admin") || actor.workspaceId === DEMO_WORKSPACE_ID) return [];
+  const ws = actor.workspaceId;
+  const metrics = await getOrdinaryMetrics(ws);
+  const metric = metrics.find((m) => m.slug === String(slug));
+  if (!metric || metric.archived_at || metric.formula || !(await visibleMetricIds(ws, actor.personId, metrics)).has(metric.id)) return [];
+  const { data: tokens } = await db().from("tokens").select("submitter_id").eq("workspace_id", ws).eq("metric_id", metric.id).is("stands_in_for", null);
+  const senders = [...new Set((tokens ?? []).map((t) => String(t.submitter_id)))];
+  if (!senders.length) return [];
+  const { data: feeds } = await db().from("feeds").select("person_id, name").eq("workspace_id", ws).in("person_id", senders).is("deleted_at", null).eq("keyless", false).order("created_at");
+  const runs = await feedRuns(actor, (feeds ?? []).map((f) => String(f.person_id)));
+  return (feeds ?? []).flatMap((f) => {
+    const r = runs[String(f.person_id)];
+    return r && (r.url || r.listened) ? [{ feedId: String(f.person_id), name: String(f.name), state: r.state, asked_at: r.asked_at, failure: r.failure }] : [];
+  });
 }

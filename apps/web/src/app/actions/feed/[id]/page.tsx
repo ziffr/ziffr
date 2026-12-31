@@ -41,6 +41,7 @@ export default async function FeedProposalPage({ params }: { params: Promise<{ i
           {p.sheet.map((s) => <div key={s.label}>{fact(`${s.label} (your assistant's words)`, s.value)}</div>)}
           {fact("Key ends on", p.keyExpiresOn)}
         </dl>
+        {p.timing.map((w) => <p key={w} className="text-sm font-medium">{w}</p>)}
         <div>
           <h2 className="mb-2 text-sm font-semibold">Metrics</h2>
           <ul className="space-y-2 text-sm">

@@ -11,13 +11,18 @@ import { feedRunState, runFeed, saveFeedRunAddress } from "@/app/feed-actions";
 import type { FeedRunInfo } from "@ziffr/core/feed-run";
 import { callTime } from "@/components/recent-calls";
 
-const SAID: Record<FeedRunInfo["state"], (i: FeedRunInfo) => string> = {
+type Run = Pick<FeedRunInfo, "state" | "asked_at" | "failure">;
+
+const SAID: Record<FeedRunInfo["state"], (i: Run) => string> = {
   never: () => "Not run from here yet.",
   failed: (i) => `The automation could not be called: ${i.failure ?? "no answer"}`,
   asked: (i) => `Asked ${i.asked_at ? callTime(i.asked_at) : "just now"}. Waiting for the values.`,
   arrived: () => "The values arrived.",
   nothing: () => "Asked, but nothing has arrived. Check that the automation is switched on and that the downloaded file is the current one.",
 };
+
+/** How the last run stands, in words. */
+export const runSaid = (r: Run) => SAID[r.state](r);
 
 /** The Run now part of a Feed's panel. */
 export function FeedRunPanel({ feedId }: { feedId: string }) {

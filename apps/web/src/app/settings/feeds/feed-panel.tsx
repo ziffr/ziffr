@@ -61,6 +61,7 @@ export function FeedDetails({ feed: f, logs, pending, run, secret, onKeyMade, on
         <span>last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
       </p>
       {!f.keyless && (f.too_rare ?? []).map((w) => <p key={w} className="text-destructive">{w}</p>)}
+      {!f.keyless && f.timing_note && <p className="text-muted-foreground">{f.timing_note}</p>}
       {!f.keyless && <FeedRunPanel feedId={f.id} />}
       {!f.keyless && <FeedCheckPanel feedId={f.id} feedName={f.name} />}
 

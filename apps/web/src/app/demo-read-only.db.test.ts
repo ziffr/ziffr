@@ -329,6 +329,7 @@ const CASES: Record<string, Case> = {
   "feed-actions:renameFeed": { blocked: () => ["feed-x", "Renamed"] },
   "feed-actions:setFeedSchedule": { blocked: () => ["feed-x", { kind: "hourly" }, null] },
   "feed-actions:feedRunState": { blocked: () => ["feed-x"] },
+  "feed-actions:metricFeedRuns": { reads: (i) => [String(i.metric)] },
   "feed-actions:runFeed": { blocked: () => ["feed-x"] },
   "feed-actions:saveFeedRunAddress": { blocked: () => ["feed-x", "https://example.com/x"] },
   "feed-actions:setFeedWinsOverPeople": { blocked: () => ["feed-x", false] },

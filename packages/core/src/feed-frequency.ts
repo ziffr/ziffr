@@ -1,8 +1,9 @@
 // A Feed that runs too rarely (GLOSSARY: Feed, Due Date; spec 0149): its schedule is less frequent than a Metric's
 // period, or its next run falls after the Due Date. It warns in words and never blocks. SECURITY: the caller has checked
-// that the person may see these Feeds' Metrics (Owners and Admins of Feeds).
+// that the person may see these Feeds' Metrics (Owners and Admins of Feeds); where not all may be named, it passes `only`.
 import type { Actor } from "./actor";
 import { db } from "./db";
+import { templateUsesFeedSchedule } from "./feed-template-download";
 import { resolveFeedSchedule, scheduleSentence, type FeedSchedule } from "./feed-schedule-rules";
 import { yearStartFor } from "./fiscal-year";
 import { periodStart } from "./periods";
@@ -46,37 +47,51 @@ export function tooRarely(schedule: FeedSchedule, metric: { name: string; period
     : `${metric.name} (${EVERY[metric.period]}) is due on ${due}, but this Feed, which runs ${runs[0].toLowerCase()}${runs.slice(1)}, next runs after that. Run it more often or on an earlier day.`;
 }
 
-/** The warnings of each Feed, by Feed id: a sentence per Metric that the Feed's schedule is too slow for. */
-export async function feedFrequencyWarnings(actor: Actor, feedIds: string[]): Promise<Record<string, string[]>> {
-  const ws = actor.workspaceId;
-  const out: Record<string, string[]> = Object.fromEntries(feedIds.map((id) => [id, []]));
-  if (!feedIds.length) return out;
-  const [{ data: feeds }, { data: tokens }, { timeZone }, today] = await Promise.all([
-    db().from("feeds").select("person_id, schedule, schedule_time_zone, keyless").eq("workspace_id", ws).in("person_id", feedIds).is("deleted_at", null),
-    db().from("tokens").select("submitter_id, metric_id").eq("workspace_id", ws).in("submitter_id", feedIds).is("stands_in_for", null),
-    workspaceClock(actor),
-    workspaceToday(ws),
-  ]);
-  const ids = [...new Set((tokens ?? []).map((t) => Number(t.metric_id)))];
-  if (!ids.length) return out;
-  const { data: rows } = await db().from("metrics").select("id, name, period, workflow_id").eq("workspace_id", ws).in("id", ids).is("archived_at", null).is("formula", null);
+/** Said instead of a warning for a Feed whose downloaded template does not follow the Feed's schedule. */
+export const UNCHECKED_TIMING = "This Feed's template runs on its own timing, set in the automation, so how often it runs is not checked.";
+
+/** How a Feed's timing fits its Metrics: a sentence per Metric it is too slow for, or `unchecked` when Ziffr cannot tell. */
+export type FeedTiming = { warnings: { metricId: number; words: string }[]; unchecked: boolean };
+
+/** The warnings of one schedule for these Metrics of the Workspace. SECURITY: the sentences name the Metrics, so pass only ids this person may see. */
+export async function scheduleWarnings(ws: string, schedule: FeedSchedule, metricIds: number[], today: string): Promise<FeedTiming["warnings"]> {
+  if (!metricIds.length) return [];
+  const { data: rows } = await db().from("metrics").select("id, name, period, workflow_id").eq("workspace_id", ws).in("id", metricIds).is("archived_at", null).is("formula", null).order("id");
   const metrics = (await openRows("metrics", ws, (rows ?? []) as { id: number; name: string; period: Period; workflow_id: number | null }[]));
   const workflowIds = [...new Set(metrics.flatMap((m) => (m.workflow_id === null ? [] : [m.workflow_id])))];
   const workflows = await openWorkflowRows(ws, workflowIds.length ? (await db().from("workflows").select("id, config").eq("workspace_id", ws).in("id", workflowIds)).data : []);
+  const out: FeedTiming["warnings"] = [];
+  for (const m of metrics) {
+    const config = workflows?.find((w) => w.id === m.workflow_id)?.config as WorkflowConfig | undefined;
+    const start = periodStart(today, m.period, await yearStartFor(ws, m.period));
+    // Without a Workflow nothing is due, so only the period itself counts.
+    const words = tooRarely(schedule, m, config ? dueDate(start, m.period, config) : "9999-12-31", today);
+    if (words) out.push({ metricId: Number(m.id), words });
+  }
+  return out;
+}
+
+/** The timing of each Feed, by Feed id. `only` limits the Metrics looked at to those the person may be told about. */
+export async function feedTimings(actor: Actor, feedIds: string[], only?: Set<number>): Promise<Record<string, FeedTiming>> {
+  const ws = actor.workspaceId;
+  const out: Record<string, FeedTiming> = Object.fromEntries(feedIds.map((id) => [id, { warnings: [], unchecked: false }]));
+  if (!feedIds.length) return out;
+  const [{ data: feeds }, { data: tokens }, { data: expected }, { timeZone }, today] = await Promise.all([
+    db().from("feeds").select("person_id, schedule, schedule_time_zone, keyless").eq("workspace_id", ws).in("person_id", feedIds).is("deleted_at", null),
+    db().from("tokens").select("submitter_id, metric_id").eq("workspace_id", ws).in("submitter_id", feedIds).is("stands_in_for", null),
+    db().from("feed_expected_metrics").select("feed_id, template_id").eq("workspace_id", ws).in("feed_id", feedIds),
+    workspaceClock(actor),
+    workspaceToday(ws),
+  ]);
   for (const feed of feeds ?? []) {
     // A Feed Ziffr fills itself has no timing of its own to set.
     if (feed.keyless) continue;
-    const { schedule } = resolveFeedSchedule(feed, timeZone);
-    for (const t of tokens ?? []) {
-      if (t.submitter_id !== feed.person_id) continue;
-      const m = metrics.find((x) => x.id === t.metric_id);
-      if (!m) continue;
-      const config = workflows?.find((w) => w.id === m.workflow_id)?.config as WorkflowConfig | undefined;
-      const start = periodStart(today, m.period, await yearStartFor(ws, m.period));
-      // Without a Workflow nothing is due, so only the period itself counts.
-      const sentence = tooRarely(schedule, m, config ? dueDate(start, m.period, config) : "9999-12-31", today);
-      if (sentence) out[String(feed.person_id)].push(sentence);
-    }
+    const id = String(feed.person_id);
+    const ids = (tokens ?? []).filter((t) => t.submitter_id === feed.person_id).map((t) => Number(t.metric_id)).filter((m) => !only || only.has(m));
+    if (!ids.length) continue;
+    const template = (expected ?? []).find((e) => e.feed_id === feed.person_id && e.template_id)?.template_id;
+    if (template && !templateUsesFeedSchedule(String(template))) { out[id].unchecked = true; continue; }
+    out[id].warnings = await scheduleWarnings(ws, resolveFeedSchedule(feed, timeZone).schedule, ids, today);
   }
   return out;
 }

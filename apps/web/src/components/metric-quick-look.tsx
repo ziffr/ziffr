@@ -19,6 +19,7 @@ import { Change, TargetChip } from "@/components/target-chip";
 import { QuickLookTimeline } from "@/components/quick-look-timeline";
 import { CalculationDisclosure } from "@/components/calculation-note";
 import { LoadFailure } from "@/components/load-failure";
+import { MetricFeedRuns } from "@/components/metric-feed-run";
 import { UpdateRequest } from "@/components/update-request";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
@@ -82,6 +83,7 @@ export function QuickLookPanel({ slug, back }: { slug: string; back?: { label: s
         <dt className="text-muted-foreground">Owner</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{ownerName ?? "–"}</dd>
       </dl>
       <UpdateRequest of={{ slug }} label="Get today's number" />
+      <MetricFeedRuns slug={slug} />
       <CalculationDisclosure note={m.calculation_note} derived={m.derived} formula={m.formula} />
       <QuickLookTimeline metric={m} numberStyle={numberStyle} />
     </>

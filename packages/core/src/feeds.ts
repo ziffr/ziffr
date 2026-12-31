@@ -32,7 +32,7 @@ import { trialLimitMessage } from "./trials";
 import { recordVersion } from "./versions";
 import type { Metric, Period, PeriodChoice } from "./types";
 import { periodStart, type YearStart } from "./periods";
-import { feedFrequencyWarnings } from "./feed-frequency";
+import { feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { yearStartFor, yearStartOf } from "./fiscal-year";
 import { refuseInDemo } from "./demo";
 import { assertKeysAllowed } from "./access-keys";
@@ -81,6 +81,8 @@ export type FeedInfo = {
   refused_today: number;
   /** Why its schedule is too slow for one of its Metrics, a sentence each; it warns and never blocks (spec 0149). */
   too_rare: string[];
+  /** Said when its template runs on its own timing, so how often it runs is not checked. */
+  timing_note: string | null;
 };
 
 /** Refuses anyone but a signed-in Owner or Admin, and the demo (whose made-up people are anyone's). */
@@ -197,7 +199,7 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
   // The Metrics' names are sealed: read on their own and opened, never embedded in the Tokens.
   const metricIds = [...new Set((tokens ?? []).map((t) => t.metric_id as number))];
   const named = new Map((await openRows("metrics", ws, metricIds.length ? (await db().from("metrics").select("id, name").eq("workspace_id", ws).in("id", metricIds)).data : [])).map((m) => [m.id as number, m.name as string]));
-  const warnings = await feedFrequencyWarnings(actor, ids);
+  const timings = await feedTimings(actor, ids);
   return feeds.map((f) => {
     const own = (keys ?? []).filter((k) => k.feed_id === f.person_id);
     const outcomes = (intake ?? []).filter((r) => r.sender_id === f.person_id).map((r) => String(r.outcome));
@@ -211,7 +213,8 @@ export async function listFeeds(actor: Actor, webhookBase: string = ""): Promise
       last_call_trigger: f.last_call_trigger === "schedule" || f.last_call_trigger === "change" ? f.last_call_trigger : null,
       keyless: f.keyless === true,
       change_address: webhookAddress(webhookBase, f.change_path),
-      too_rare: warnings[f.person_id as string] ?? [],
+      too_rare: timings[f.person_id as string]?.warnings.map((w) => w.words) ?? [],
+      timing_note: timings[f.person_id as string]?.unchecked ? UNCHECKED_TIMING : null,
       recorded_today: recorded,
       refused_today: outcomes.length - recorded,
     };

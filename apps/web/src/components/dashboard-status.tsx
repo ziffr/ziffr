@@ -40,6 +40,8 @@ function Row({ row, onOpen }: { row: StatusRow; onOpen: (slug: string) => void }
       <span className={cn("flex items-center gap-1.5 text-sm", tone)}><Icon aria-hidden className="size-4 shrink-0" />{row.words}</span>
       <span className="text-xs text-muted-foreground">{[row.period ? `Latest: ${row.period}` : null, written ? `updated ${written}` : null, row.nextDue ? `next Due Date ${row.nextDue}` : null].filter(Boolean).join(" · ")}</span>
       {open.length > 0 && <span className="flex items-center gap-1.5 text-xs"><ListChecks aria-hidden className="size-3.5 shrink-0" />{open.join(" · ")}</span>}
+      {row.feedWarnings?.map((w) => <span key={w} className="text-xs text-destructive">{w}</span>)}
+      {row.feedNotes?.map((w) => <span key={w} className="text-xs text-muted-foreground">{w}</span>)}
     </>
   );
   const box = "flex min-h-11 w-full flex-col gap-1 py-3 text-left";

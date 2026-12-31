@@ -2,6 +2,7 @@
 // one's figure, how often its automation runs and a key, saved together. Everything is checked first and nothing is written until it
 // all holds; only a failure of the database itself part-way leaves something, and the words then say exactly what was saved.
 // Security: Owners and Admins only (never a key, never the demo); each step is the existing core function, so each checks who may again.
+import { feedTimings } from "./feed-frequency";
 import { joinedWords } from "./pack-join-words";
 import type { Actor } from "./actor";
 import { getOrdinaryMetrics } from "./workspace-data";
@@ -26,7 +27,7 @@ export type FeedSetupInput = {
 };
 
 /** What was made. `secret` is the Feed Key, shown this once, or null when none was asked for. */
-export type FeedSetupResult = { feedId: string; name: string; secret: string | null; metricIds: number[]; /** The Workflows the connected Metrics joined. */ joined: string[] };
+export type FeedSetupResult = { /** A sentence per Metric the schedule is too slow for; it warns and never blocks (spec 0149). */ tooRare: string[]; feedId: string; name: string; secret: string | null; metricIds: number[]; /** The Workflows the connected Metrics joined. */ joined: string[] };
 
 /** The Metrics a person may put in a new Feed (Owners and Admins): those they may see and change the Submitters of (their own, or as an Editor); never a Derived or Archived Metric. Names are for them already: they see these Metrics. */
 export async function feedSetupMetricChoices(actor: Actor): Promise<{ id: number; name: string }[]> {
@@ -96,5 +97,6 @@ export async function createFeedWithSetup(actor: Actor, input: FeedSetupInput): 
   if (input?.key) {
     try { secret = (await createFeedKey(actor, feedId, { name: input.key.name, expiresOn: input.key.expiresOn })).secret; } catch (e) { stop(e, "making the key", ["its key"]); }
   }
-  return { feedId, name, secret, metricIds: ids, joined: [...joined] };
+  const tooRare = (await feedTimings(actor, [feedId]))[feedId].warnings.map((w) => w.words);
+  return { feedId, name, secret, metricIds: ids, joined: [...joined], tooRare };
 }

@@ -51,6 +51,7 @@ export function feedProblems(f: FeedInfo, today?: string): { text: string; varia
     ...(f.last_call_outcome === "refused" && !f.refused_today ? [{ text: "Last batch refused", variant: "bad" as const }] : []),
     ...(f.keyless && activeKeys(f, today) ? [{ text: "Has a key it does not need", variant: "bad" as const }] : []),
     ...(f.keyless || activeKeys(f, today) ? [] : [{ text: "No active key", variant: "bad" as const }]),
+    ...(!f.keyless && f.too_rare?.length ? [{ text: "Runs too rarely", variant: "bad" as const }] : []),
     ...(f.metrics.length ? [] : [{ text: "No Metric", variant: "outline" as const }]),
     ...(f.keyless || f.last_call ? [] : [{ text: "No call yet", variant: "outline" as const }]),
   ];
