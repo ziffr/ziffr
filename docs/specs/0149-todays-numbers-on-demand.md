@@ -102,7 +102,12 @@ Always in words, never by colour or line style alone, and with the as-of day.
 - **Charts and sparklines:** the provisional point is hollow with a dashed line to it; its tooltip and the data table say so.
 - **A Widget** with any provisional number, also one worked out from one (total, share, comparison), shows "Provisional".
 - **The dashboard:** a line under its title, "Includes provisional numbers: 3 of 8, as of 14 October", with a way to show final numbers only. The dashboard list and Home mark such a dashboard.
-- **Leaving Ziffr:** View Links, shared or exported pictures, PDF, decks, mails, chat answers, API and MCP carry the same mark (`provisional`, `asOf` for programs). Where the mark cannot be shown, the provisional number is left out.
+- **Leaving Ziffr:** View Links, shared or exported pictures, PDF, decks, mails, chat answers, API and MCP carry the same mark (`provisional`, `asOf` for programs). **A provisional number is never left out because a mark cannot be drawn** (owner, 2026-12-31). The words travel another way, the first that works:
+  1. in the value itself: "1,240 (provisional, 14 Oct)", for plain text, spoken answers, subject lines and chat;
+  2. in the label beside it: the Metric's title, column header, legend or axis label;
+  3. as a footnote sign on the number with its line below: "* provisional, as of 14 October", for tight tables and slides;
+  4. as a caption on the picture, page or slide, naming which numbers are provisional;
+  5. for a file of raw numbers (CSV, spreadsheet, a program), in a column or field of its own, so the figure stays a number.
 - The mark goes away by itself when the final value arrives or the dashboard shows only completed periods.
 
 ## Tickets
