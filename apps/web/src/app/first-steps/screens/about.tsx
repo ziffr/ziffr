@@ -17,8 +17,9 @@ export function AboutScreen({ context, answers, update, about, updateAbout, go, 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hello = firstName(about.name);
-  // The company names a new Organisation only: an existing one is not this person's to rename here.
-  const newOrganisation = !made && context.placement?.kind === "new";
+  // The company names a new Organisation only: an existing one is not this person's to rename here. Once the Workspace
+  // exists it stays asked until the new Organisation has a name of its own.
+  const askCompany = made ? Boolean(context.clean?.askCompany) : context.placement?.kind === "new";
 
   async function submit() {
     if (busy || !about.name.trim()) return;
@@ -47,7 +48,7 @@ export function AboutScreen({ context, answers, update, about, updateAbout, go, 
       <AboutFields
         name={about.name} onName={(name) => updateAbout({ name })}
         area={{ value: about.area, onChange: (area) => updateAbout({ area }) }}
-        company={newOrganisation ? { value: about.company, onChange: (company) => updateAbout({ company }) } : undefined}
+        company={askCompany ? { value: about.company, onChange: (company) => updateAbout({ company }) } : undefined}
         industry={{ value: about.industry, onChange: (industry) => updateAbout({ industry }) }}
       />
       <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>

@@ -125,7 +125,6 @@ const CASES: Record<string, Case> = {
   "first-steps/actions:saveAbout": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsAbout)" },
   "first-steps/actions:saveInvited": { outside: "the demo has no Invitations; the core refuses a demo actor" },
   "first-steps/actions:finishInvited": { outside: "the demo has no Invitations; the core refuses a demo actor" },
-  "first-steps/actions:savePicks": { outside: "First Steps sends the demo away; the core refuses it (saveFirstStepsPicks)" },
   "first-steps/actions:saveAnswers": { outside: "the Owner answers First Steps again; the core refuses a demo actor" },
   "first-steps/actions:hideNextStepLine": { outside: "the Owner hides the line about the next open step; the core refuses a demo actor" },
   "first-steps/actions:leaveFirstSteps": { outside: "the Owner leaves First Steps for later; the core refuses a demo actor" },

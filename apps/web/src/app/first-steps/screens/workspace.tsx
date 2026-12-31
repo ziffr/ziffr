@@ -13,6 +13,7 @@ import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { partnerWords } from "@/lib/partner-words";
 import { makeWorkspace, saveAbout, saveAnswers } from "../actions";
 import { countryName, currencyName, timeZones } from "../browser";
+import { draftKey, keepAbout } from "../draft";
 import { ScreenHeading } from "../parts";
 import type { ScreenProps } from "./types";
 
@@ -60,6 +61,8 @@ export function WorkspaceScreen({ context, answers, update, about, leave }: Scre
         // About you is saved now that there is a Workspace to hold the Business Function and Industry; a failure is said, not fatal.
         const a = await saveAbout(r.workspaceId, about);
         saved = r.saved && !isActionError(a);
+        // Kept for the new Workspace's About you, so a company name that did not save is not typed again.
+        if (isActionError(a) && about.company) keepAbout(draftKey(context.personId, r.workspaceId), about);
       }
       // A full load: the server now has the answers, and the app around this page belongs to the new Workspace.
       const then = !made || made.resume === "start" ? "first" : made.resume === "finished" ? "done" : made.resume;

@@ -53,7 +53,8 @@ function Flow({ context }: { context: FirstStepsContext }) {
     : { ...NO_ANSWERS, ...browserDefaults(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) };
   const [answers, setAnswers] = useState(() => loadDraft(key) ?? fresh());
   const [about, setAbout] = useState<AboutAnswers>(() => made
-    ? { name: context.personName, company: "", area: context.clean?.area ?? "", industry: context.clean?.industry ?? "" }
+    // A company that could not be saved when the Workspace was made is still here to send again.
+    ? { name: context.personName, company: loadAbout(key)?.company ?? "", area: context.clean?.area ?? "", industry: context.clean?.industry ?? "" }
     : loadAbout(key) ?? { name: context.personName, company: "", area: "", industry: "" });
   const step = useSearchParams().get("step");
   // Someone who starts one more Workspace has seen the plan and answered About you: they begin at the Workspace.

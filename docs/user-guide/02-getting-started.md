@@ -71,7 +71,7 @@ First Steps sits inside Ziffr's usual frame: the [sidebar](28-your-settings.md#t
 
 A Metric is one number you follow over time. This chapter is the same three steps as **New metric** ([Metrics](03-metrics.md)): **Measure**, **Describe** and **Get numbers**. Only calculated Metrics are left out, as there is nothing to calculate from yet.
 
-Under **Or start from a suggestion** you can pick **Your area** and **Your industry** (both optional; each pick is saved, the industry under [About your business](25-workspace-settings.md#about-your-business)), choose a ready-made number such as **Revenue**, or take a whole set. A set is a [Starter Kit](23-starter-kits.md): choose it, look at the preview, **Use this set**, and follow its [guided set-up](23-starter-kits.md#use-this-starter-kit). Nothing is installed before you confirm.
+Under **Or start from a suggestion** the numbers and sets fit what you said under **About you**; if you left that empty, they are general ones. Choose a ready-made number such as **Revenue**, or take a whole set. A set is a [Starter Kit](23-starter-kits.md): choose it, look at the preview, **Use this set**, and follow its [guided set-up](23-starter-kits.md#use-this-starter-kit). Nothing is installed before you confirm.
 
 In **Get numbers** you say where the values come from:
 

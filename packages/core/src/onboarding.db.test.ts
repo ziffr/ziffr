@@ -9,7 +9,7 @@ import { db } from "./db";
 import { createFirstStepsWorkspace } from "./first-steps";
 import { NO_ANSWERS } from "./first-steps-screens";
 import { acceptInvitation, createInviteLink, inviteByEmail } from "./invitations";
-import { finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, startingName } from "./onboarding";
+import { companyNameOpen, finishInvitedStart, invitedStart, saveFirstStepsAbout, saveInvitedAbout, startingName } from "./onboarding";
 import { workspace } from "./test/db-fixtures";
 import { workspaceProfile } from "./workspace-settings";
 import { setupGuide } from "./setup-guide";
@@ -68,6 +68,21 @@ describe("saving About you", () => {
     const other = await newcomer("Other");
     await expect(saveFirstStepsAbout({ personId: other, workspaceId, role: "member" }, { name: "Mallory" })).rejects.toBeInstanceOf(Forbidden);
     expect(await nameOf(other)).toBe("Other");
+  });
+});
+
+describe("the company after the Workspace exists", () => {
+  it("is asked until the new Organisation has a name of its own, and only of who may rename it", async () => {
+    await db().from("installation_settings").upsert({ name: "ZIFFR_HOSTED", value: "true" }).throwOnError();
+    cleanups.push(async () => { await db().from("installation_settings").delete().eq("name", "ZIFFR_HOSTED"); });
+    const person = await newcomer("Anna Berg");
+    const { workspaceId } = await createFirstStepsWorkspace(person, { ...NO_ANSWERS, name: "Acme" });
+    cleanups.push(async () => { await db().from("workspaces").delete().eq("id", workspaceId); });
+    const owner: Actor = { personId: person, workspaceId, role: "owner" };
+    expect(await companyNameOpen(owner)).toBe(true);
+    expect(await companyNameOpen({ personId: await newcomer(), workspaceId, role: "member" })).toBe(false);
+    await saveFirstStepsAbout(owner, { name: "Anna Berg", company: "Acme Ltd" });
+    expect(await companyNameOpen(owner)).toBe(false);
   });
 });
 

@@ -60,6 +60,18 @@ export async function saveFirstStepsAbout(actor: Actor, input: unknown): Promise
   if (!a.area) await askedAboutYou(actor);
 }
 
+/** Whether About you still asks for the company once the Workspace exists: the person may rename the Organisation and it
+ * still carries the name it was given by itself, so a name that could not be saved can be given again. A yes or no only,
+ * about the actor's own Workspace. */
+export async function companyNameOpen(actor: Actor): Promise<boolean> {
+  if (actor.key) return false;
+  const org = await organisationToRename({ personId: actor.personId, workspaceId: actor.workspaceId });
+  if (!org) return false;
+  const { data, error } = await db().from("organisations").select("implicit, named_after, renamed_at").eq("id", org.id).single();
+  if (error) throw new Error("The Organisation could not be read.");
+  return !data.implicit && data.renamed_at === null && (data.named_after !== null || org.name === "Your Organisation");
+}
+
 /** What the invited person's first screens may show, each only where the core would let them do it. */
 export type InvitedStart = {
   workspaceName: string;

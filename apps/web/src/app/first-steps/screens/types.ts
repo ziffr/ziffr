@@ -10,7 +10,7 @@ import type { AboutAnswers } from "../draft";
 export type FirstStepsOffer = { id: number; name: string; line: string; often: string; monthly: boolean };
 
 /** What the clean slate's screens show: the name of the first Metric once there is one, the suggestions and the picks. */
-export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[] } & FirstStepsPicks;
+export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[]; askCompany: boolean } & FirstStepsPicks;
 
 /** What the server tells the browser, and nothing more: the asker's own id (to key their draft), the Workspace they made
  * here with its answers, the Workspaces they may ask to join, and what this Ziffr offers a newcomer. */

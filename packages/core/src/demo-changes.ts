@@ -142,7 +142,6 @@ const OUTSIDE: readonly string[] = [
   "first-steps/actions:finishInvited",
   "first-steps/waiting-assistants-actions:disconnectWaiting",
   "first-steps/actions:saveAnswers",
-  "first-steps/actions:savePicks",
   "first-steps/dashboard-actions:makeFirstDashboard",
   "first-steps/dashboard-actions:sendFirstNumber",
   "first-steps/actions:hideNextStepLine",
