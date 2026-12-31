@@ -20,6 +20,15 @@ describe("feedSendableMetrics", () => {
     expect(got).toEqual([expect.objectContaining({ slug: plain.slug, name: "Plain" })]);
   });
 
+  it("never offers an Admin a Metric nobody shared with them", async () => {
+    const w = await workspace(); cleanups.push(w.cleanup);
+    const sara = await w.person("owner");
+    const ada = await w.person("admin");
+    const hidden = await w.metric(sara, { name: "Salaries" }); // Sara's, shared with nobody
+    const got = await feedSendableMetrics(w.actor(ada, "admin"));
+    expect(JSON.stringify(got)).not.toMatch(new RegExp(`${hidden.slug}|Salaries`));
+  });
+
   it("offers a Member and a Guest nothing, also for Metrics they submit to", async () => {
     const w = await workspace(); cleanups.push(w.cleanup);
     const ben = await w.person("member");
