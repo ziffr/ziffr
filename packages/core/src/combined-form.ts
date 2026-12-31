@@ -100,7 +100,7 @@ async function messageOf(code: unknown): Promise<Message | null> {
 /** One listed figure as it stands now: no longer asked, or the person's, with whether its period still takes a value. */
 type Figure =
   | { position: number; asked: false }
-  | { position: number; asked: true; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart; open: boolean; answeredOn: string | null; answered: boolean };
+  | { position: number; asked: true; promptId: number; metric: Metric; token: Token; period: string; current: string; yearStart: YearStart; open: boolean; answeredOn: string | null; answered: boolean };
 
 // The figures the message listed, checked live. One whose Metric takes no form values is left out: it is answered by
 // replying to the message, never here.
@@ -134,7 +134,7 @@ async function figuresOf(m: Message): Promise<Figure[]> {
     const current = periodStart(today, metric.period, yearStart);
     const period = prompt.period_start as string;
     const open = period === current || (await askedPeriods(m.ws, metric, token, current, yearStart)).includes(period);
-    figures.push({ position, asked: true, metric, token, period, current, yearStart, open, answeredOn: (prompt.answered_source as string | null) ?? null, answered: Boolean(prompt.answered_at) });
+    figures.push({ position, asked: true, promptId: Number(prompt.id), metric, token, period, current, yearStart, open, answeredOn: (prompt.answered_source as string | null) ?? null, answered: Boolean(prompt.answered_at) });
   }
   return figures;
 }
@@ -211,7 +211,7 @@ async function submitRow(f: Figure | undefined, entry: Entry, effects: Submissio
   if (!entry.value && !entry.breakdown) return refusedRow("Not saved: type the number too. A note goes with its number.", entry);
   try {
     // The intake checks the Token, the Metric and the period once more, as for the figure's own form link.
-    const r = await submitFormLink(f.token.code, { value: entry.value, breakdown: entry.breakdown, period: f.period, note: entry.note }, effects);
+    const r = await submitFormLink(f.token.code, { value: entry.value, breakdown: entry.breakdown, period: f.period, note: entry.note }, effects, f.promptId);
     // The intake's words for another period speak of a list of periods, which this form does not have, and its words
     // for how a value came speak of a personal link, which this one is not.
     const detail = r.outcome === "rejected_other_period" ? "Not recorded: type the number alone." : r.detail.replace(" (via web form)", "");

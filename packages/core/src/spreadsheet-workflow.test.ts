@@ -43,6 +43,7 @@ describe("the downloaded workflow", () => {
         expect(n.parameters.options).toMatchObject({ redirect: { redirect: { followRedirects: false } } });
       }
       expect(text.split("zs_SECRET")).toHaveLength(3);
+      expect(text).toContain("## Start it by a call");
     }
   });
 });

@@ -104,6 +104,8 @@ The n8n file holds no list of Metrics: the flow asks Ziffr, so a Metric added la
 
 **Run it when something changes.** Each template that reads a system also carries a webhook, switched off. The note **How it updates** in the file says how to make your system call it, and with which password or signature. Switch it on beside or instead of the schedule: every call makes the flow read everything again, and many calls within a minute end in one read. On a self-install that knows its public webhook address, the download shows that address, and so does the Feed’s page under **When something changes**; a later download of the same template keeps it. This has not been tried on a real account of any system.
 
+**Start it by a call.** Every n8n file Ziffr hands out can also be started by calling its webhook, from Ziffr or any other system: **Ziffr asks** in a file that reads on a schedule, **Ziffr event** in a file that hears from Ziffr. The **Start here** note in the file shows the address, the start key and, where there is one, the signing secret; each download makes new ones. Send `Authorization: Bearer` and the start key, or Ziffr's Webhook signature. Any other call does nothing. Switch the workflow on first, and keep the file and these values to yourself.
+
 ### Check my setup
 
 On the Feeds page, open a Feed and press **Check my setup** (Owners and Admins; the whole screen on a phone). It says whether the Feed is ready:

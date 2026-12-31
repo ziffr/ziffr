@@ -5,7 +5,8 @@
 // archived Metrics, compared in memory, never as a query filter; a Hidden Metric or one the person may not see is
 // "unknown" and nothing is offered from it. "Who has not answered" names people only for Metrics the asker owns.
 import { offerRule } from "./metric-choices";
-import { allSeriesFor, visibleMetricIds } from "./access";
+import { allSeriesFor, provisionalFor, visibleMetricIds } from "./access";
+import type { ShownProvisional } from "./provisional-words";
 import type { Actor } from "./actor";
 import { candidatesOf, contextOf } from "./capture";
 import { pressUndo, type CaptureChat, type CaptureReply } from "./capture-chat";
@@ -97,19 +98,27 @@ export function helpText(language: Language): string {
 /** The most Metrics "my Metrics" lists; the rest is "and N more". */
 export const MY_METRICS_SHOWN = 15;
 
+/** A Provisional value as a chat answer words it, marked inside the value: "October 2026: 1,240 (provisional, 14 Oct)"
+ * (spec 0149). `p` comes from `provisionalFor`, which returns only what the asker sees. */
+export function earlyWords(metric: Metric, p: ShownProvisional, style: Parameters<typeof formatValue>[2], language: Language, yearStart: Parameters<typeof periodLabel>[2]): string {
+  const day = new Date(`${p.asOf.slice(0, 10)}T00:00:00Z`).toLocaleDateString(language === "de" ? "de-DE" : "en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
+  return `${periodLabel(p.period, metric.period, yearStart)}: ${shownValue(metric, p.value, style)} (${say(language, "provisional", "vorläufig")}, ${day})`;
+}
+
 /** The answer to "my Metrics": the Metrics the person may see (in use, not hidden from lists), each with its period and latest value, cut at 15, with a link. Read as the asker only. */
 export async function myMetricsAnswer(actor: Actor, language: Language): Promise<CaptureReply[]> {
   const [{ metrics }, site, context, yearStart] = await Promise.all([visibleFigures(actor), siteOf(), contextOf(actor.workspaceId), yearStartOf(actor.workspaceId)]);
   if (!metrics.length) return plain(say(language, "You do not see any Metric yet. To add one, open Ziffr and choose New metric, or ask your Workspace’s Owner or Admin to share one with you.", "Du siehst noch keine Metrik. Um eine anzulegen, öffne Ziffr und wähle „New metric“, oder bitte Owner oder Admin deines Workspace, eine mit dir zu teilen."));
   const shown = [...metrics].sort((a, b) => a.name.localeCompare(b.name)).slice(0, MY_METRICS_SHOWN);
   // Latest values of the listed Metrics only, read as the asker (a value they may not see is not returned by the loader).
-  const { series } = await allSeriesFor(actor, { points: 3, slugs: shown.map((m) => m.slug) });
+  const [{ series }, early] = await Promise.all([allSeriesFor(actor, { points: 3, slugs: shown.map((m) => m.slug) }), provisionalFor(actor, shown.map((m) => m.id))]);
   const lines = shown.map((m) => {
+    const also = early[m.id] ? ` · ${earlyWords(m, early[m.id], context.style, language, yearStart)}` : "";
     const last = latestOfEach(series[m.slug] ?? []).at(-1);
     // The period of the value shown, so a stale value does not look current.
     return last
-      ? `- ${m.name} (${periodLabel(last.period, m.period, yearStart)}): ${shownValue(m, last.value, context.style)}`
-      : `- ${m.name}: ${say(language, "no value yet", "noch kein Wert")}`;
+      ? `- ${m.name} (${periodLabel(last.period, m.period, yearStart)}): ${shownValue(m, last.value, context.style)}${also}`
+      : `- ${m.name}: ${early[m.id] ? also.slice(3) : say(language, "no value yet", "noch kein Wert")}`;
   });
   const more = metrics.length - shown.length;
   const link = site ? { label: say(language, "Open in Ziffr", "In Ziffr öffnen"), url: `${site}/metrics` } : undefined;
@@ -184,19 +193,24 @@ export async function oneMetricAnswer(actor: Actor, metricId: number | null, per
   const { metrics } = await visibleFigures(actor);
   const metric = metrics.find((m) => m.id === metricId);
   if (!metric) return unknownMetric(language);
-  const [{ series, targets }, context, yearStart, method, site] = await Promise.all([
+  const [{ series, targets }, context, yearStart, method, site, early] = await Promise.all([
     allSeriesFor(actor, { points: 120, slugs: [metric.slug] }),
     contextOf(actor.workspaceId),
     yearStartOf(actor.workspaceId),
     attainmentMethodOf(actor.workspaceId),
     siteOf(),
+    provisionalFor(actor, [metric.id]),
   ]);
   const points = latestOfEach(series[metric.slug] ?? []);
   const named = periodWords ? periodsNamed([periodWords], metric.period, context)[0] : undefined;
   const at = named ? points.find((p) => p.period === named) : points.at(-1);
   const link = `${site}/metrics/${metric.slug}`;
   const period = named ?? at?.period;
+  // The early number of the running period, unless another period was asked for.
+  const held = early[metric.id];
+  const soon = held && (!named || named === held.period) ? earlyWords(metric, held, context.style, language, yearStart) : null;
   if (!at || !period) {
+    if (soon) return plain(`${metric.name}, ${soon}\n${link}`);
     const when = named ? periodLabel(named, metric.period, yearStart) : "";
     return plain(say(language, `${metric.name} has no value yet${when ? ` for ${when}` : ""}.\n${link}`, `${metric.name} hat noch keinen Wert${when ? ` für ${when}` : ""}.\n${link}`));
   }
@@ -216,6 +230,7 @@ export async function oneMetricAnswer(actor: Actor, metricId: number | null, per
       lines.push(`${say(language, "Target", "Ziel")}: ${formatValue(metric, Number(aim.value), context.style)}${a !== null && attainmentShown(a) ? ` (${attainmentText(a, context.style)})` : ""}`);
     }
   }
+  if (soon) lines.push(soon);
   lines.push(link);
   return plain(lines.join("\n"));
 }

@@ -528,6 +528,20 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createFeedWithSetup` (feed-setup.ts): the one form that makes a Feed with its Metrics, schedule and key in the app; a program makes a Feed with the API's feed calls (spec 0130)
 - `feedFiguresOfMetric` (feeds.ts): reads the figures for the owner and Editors on the Metric page; a Feed reads only its own through `GET /api/v1/feed`
 - `setFeedSchedule` (feed-schedule.ts): how often a Feed's automation runs is set up by a person on the Feeds page, like the Feed's update mode
+- `feedTimings` (feed-frequency.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `openFeedRequest` (feed-run-request.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedSigningSecret` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedAskPath` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `keepFeedAskAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `revokeFeedKey` (feeds.ts): a person revokes a Feed's key on screen; it also replaces the run's secret. No key or assistant may; set-up runs that replace a key go through `retireFeedKey`
+- `replaceFeedRunSecret` (feed-run.ts): replaced on screen by an Owner or Admin who handles the downloaded file; no key or assistant may (spec 0149)
+- `setFeedRunAddress` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `startFeed` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `runFeedNow` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedRuns` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `feedRunsOfMetric` (feed-run.ts): running a Feed and setting where it is called are done on screen by an Owner or Admin, or through an Update Request a person sends; no key or assistant may (spec 0149)
+- `acceptFeedRunAddress` (feed-run.ts): a suggested address is accepted by an Owner or Admin who reads it on screen; no key or assistant may (spec 0149)
+- `dismissFeedRunSuggestion` (feed-run.ts): dismissed on screen by an Owner or Admin, like accepting (spec 0149)
 - `checkFeedKey` (automation-setup.ts): the `--check` of the server operator's command `docker/automation-setup.mjs`, which makes a test Metric and removes it again; a program sends values with its Feed Key instead
 - `checkUsageFill` (usage-server-set-up.ts): the `--check` of the server operator's command `docker/usage-setup.mjs`, which runs the nightly job and reads its result; a program has no set-up of its own to check
 - `rollbackBillingToWorkspaces` (organisation-plan.ts): best-effort return of billing to the Workspaces when an operator switches billing at the Organisation off (spec 0114a); called from a server script by a fresh Installation Admin, never by a program
@@ -721,6 +735,9 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 
 ## app-only: what a page reads
 
+- `sendUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
+- `cancelUpdateRequest` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
+- `updateProgress` (update-requests.ts): an Update Request is sent, followed and cancelled on screen, where a person sees who is asked; a program only previews one (spec 0149)
 Reads for a screen that also note that something was seen or logged; the API has its own reads.
 
 - `workflowRunHistory` (workflows.ts): the last runs listed on a Workflow's Runs tab in the app; changes nothing, and a program reads a Workflow through the API
@@ -729,6 +746,7 @@ Reads for a screen that also note that something was seen or logged; the API has
 - `allSeriesFor` (access.ts): the Metrics list and the Analysis tab of a Metric's page read every series as the person sees it, Totals worked out for them; a program reads one Metric's values through the API, which applies the same rule
 - `forecastsFor` (access.ts): a Metric's page draws its forecasts; a program reads them, marked, with the Metric's values through the API
 - `metricSeriesFor` (access.ts): a Metric's page reads the series of the Metric and its inputs as the person sees them, by the rule of `allSeriesFor`; a program reads one Metric's values through the API
+- `provisionalFor` (access.ts): the Metrics list and a Metric's page mark the Provisional values of the Metrics the person sees; a program gets the same mark with the values and dashboards it reads through the API
 - `listHeadsUpsWith` (heads-ups.ts): the same list with the Metrics' names, which `myHeadsUps` reads for the API's Heads-ups list and the page; the plain `listHeadsUps` carries the same rules
 - `offeredNow` (heads-up-offered.ts): the Offered Metrics a Heads-up list or scan may name now, read through `readOfferedMetrics`; reached through `myHeadsUps` with an audience (the page: members; the API list: beyond), never by itself
 - `headsUpOnCanvas` (heads-up-canvas.ts): what the Analyze page shows for Look on a Heads-up, found among the person's `myHeadsUps` only; a program has the Heads-ups list and runs the question itself
@@ -911,6 +929,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `changeMetricTagsReporting` (tags.ts): changeMetricTags with what the call really added and removed, for the Undo of a bulk change
 - `followMergedTag` (tag-lists.ts): part of merging Tags, which is not in the API or the MCP Server on purpose (spec 0038)
 - `applyWebhookAction` (webhook-inbound.ts): a Webhook's own signed route, `POST /api/webhooks/{id}/in`, not an Access Key's
+- `startWorkflowByWebhook` (workflow-webhook-start.ts): the same signed route with `op: "start"`, not an Access Key's (spec 0149)
+- `setWorkflowStartWebhooks` (workflow-webhook-start.ts): only a signed-in Owner or Admin may let a Webhook start a Workflow, never an Access Key (spec 0149)
 - `askMeNowBy` (ask-now.ts): used by the Connectors' reply handling
 - `handover` (cloud-api.ts): hands a Workspace over, for Ziffr Cloud
 - `organisationPlanStatus` (plan-status.ts): the Activating your plan page's read of the Plan Ziffr Cloud pushed; a signed-in person's page, so a key never reads it

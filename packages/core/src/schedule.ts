@@ -385,7 +385,7 @@ function noDueDatePeriod(m: Metric, since: string, ctx: Ctx): { start: string; d
 /** The periods Ziffr asked for and has no answer to, by Metric and by the Submitter whose value it is (the one stood in
  * for, where a Stand-in was asked). Only the first days of the periods are read. */
 async function openRequests(ws: string, metricIds: number[], from: string, today: string): Promise<Map<string, string[]>> {
-  const rows = await allRows<{ metric_id: number; submitter_id: string; stands_in_for: string | null; period_start: string }>((a, b) => db().from("prompts").select("metric_id, submitter_id, stands_in_for, period_start").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).gte("period_start", from).lt("period_start", today).order("id").range(a, b));
+  const rows = await allRows<{ metric_id: number; submitter_id: string; stands_in_for: string | null; period_start: string }>((a, b) => db().from("prompts").select("metric_id, submitter_id, stands_in_for, period_start").eq("workspace_id", ws).in("metric_id", metricIds).is("answered_at", null).gte("period_start", from).lt("period_start", today).is("update_request_id", null).order("id").range(a, b));
   const out = new Map<string, string[]>();
   for (const r of rows) {
     const key = `${r.metric_id}:${r.stands_in_for ?? r.submitter_id}`;

@@ -2,6 +2,7 @@
 // way, all with the same prompt_id. The first accepted value closes the Prompt; the other Deliveries are told where it was
 // answered, where the way allows (Slack and Telegram messages are edited, an email cannot be: its form link says so).
 // Internal to the core: the caller has read the Prompt and the value was accepted for its Submitter.
+import { markAnswered } from "./update-request-notice";
 import { db } from "./db";
 import { answerWait, channelWord, track } from "./analytics";
 import { CONNECTORS } from "./connectors/index";
@@ -109,6 +110,8 @@ export async function closeOpenPrompts(ws: string, metricId: number, personId: s
  * value typed on the form link names no Prompt and answers the Submitter's open ones for that Metric and period, and so
  * does one sent without being asked (`captured`, spec 0077), by whichever way: only the sender's own are closed. */
 export async function settlePrompts(i: { ws: string; prompt: { id: number; answered_source: string | null } | null; metricId: number; senderId: string | null; source: SourceId; captured?: boolean; period: string; said: string; second: string }): Promise<string> {
+  // The Update Requests (spec 0149) waiting for this number have it.
+  await markAnswered(i.ws, i.metricId, i.period);
   let note = "";
   if (i.prompt) {
     if (!(await closePrompt(i.ws, i.prompt.id, i.source, i.said))) {

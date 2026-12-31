@@ -14,15 +14,20 @@ export function shapeMetric(data: any) {
   const m = data && data.metric, all = data && data.values;
   if (!m || typeof m.name !== "string" || !Array.isArray(all)) return null;
   const values = all.filter((v: any) => v && typeof v.value === "number" && typeof v.period === "string").sort((a: any, b: any) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
-  const last = values.length ? values[values.length - 1] : null, before = values.length > 1 ? values[values.length - 2] : null;
+  const last = values.length ? values[values.length - 1] : null;
+  // Change, status and the sparkline rest on final numbers only: a Provisional value is shown, never compared (spec 0149).
+  const finals = values.filter((v: any) => !v.provisional);
+  const end = finals.length ? finals[finals.length - 1] : null, before = finals.length > 1 ? finals[finals.length - 2] : null;
   const min = typeof m.target_min === "number" ? m.target_min : null, max = typeof m.target_max === "number" ? m.target_max : null;
   let status: string | null = null;
-  if (last && (min !== null || max !== null)) status = min !== null && last.value < min ? "below" : max !== null && last.value > max ? "above" : "within";
-  const change = last && before && before.value !== 0 ? (last.value - before.value) / Math.abs(before.value) : null;
+  if (end && (min !== null || max !== null)) status = min !== null && end.value < min ? "below" : max !== null && end.value > max ? "above" : "within";
+  const change = end && before && before.value !== 0 ? (end.value - before.value) / Math.abs(before.value) : null;
   const style = typeof data.number_style === "string" ? data.number_style : "1,234.5", yearStart = Number(data.year_start_month);
   // A value as the app writes it: the Workspace's Number Style, the Metric's unit on its side, the minus sign.
   const decimals = Math.min(Math.max(Number.isInteger(m.decimals) ? m.decimals : 0, 0), 6), unit = typeof m.unit === "string" ? m.unit.slice(0, 12) : "";
   const formatValue = (n: number) => writeNumber(n, decimals, style, { unit, side: m.unit_position });
+  // A Provisional value carries its mark in the words themselves, so no view can lose it (spec 0149).
+  const marked = (v: any) => formatValue(v.value) + (v.provisional ? ` (provisional, ${String(v.asOf).slice(0, 10)})` : "");
   // A period named from its first day by the Metric's period ("Q3 26" for a quarter of a Fiscal Year that starts in January),
   // or, for a Condensed Value, by its whole span.
   const span = (v: any) => {
@@ -32,11 +37,11 @@ export function shapeMetric(data: any) {
   return {
     name: m.name.slice(0, 200),
     description: typeof m.description === "string" ? m.description.slice(0, 300) : "",
-    latest: last ? { period: span(last), text: formatValue(last.value), state: last.so_far ? "so_far" : last.state } : null,
+    latest: last ? { period: span(last), text: marked(last), state: last.provisional ? "provisional" : last.so_far ? "so_far" : last.state } : null,
     change: change === null ? null : { text: writeNumber(change * 100, 1, style, { unit: "%", side: "after", change: true }), better: m.polarity === "lower" ? change < 0 : m.polarity === "higher" ? change > 0 : null },
     target: min === null && max === null ? null : { text: min !== null && max !== null ? formatValue(min) + " to " + formatValue(max) : min !== null ? "at least " + formatValue(min) : "at most " + formatValue(max), status },
-    points: values.slice(-24).map((v: any) => v.value),
-    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: formatValue(v.value), state: v.so_far ? "so_far" : v.state })),
+    points: finals.slice(-24).map((v: any) => v.value),
+    rows: values.slice(-6).reverse().map((v: any) => ({ period: span(v), text: marked(v), state: v.provisional ? "provisional" : v.so_far ? "so_far" : v.state })),
   };
 }
 
@@ -44,10 +49,12 @@ export function shapeMetric(data: any) {
 export function shapeDashboard(data: any) {
   const d = data && data.dashboard;
   if (!d || typeof d.name !== "string" || !Array.isArray(d.widgets)) return null;
+  // A Metric with a Provisional value is marked in the words themselves (spec 0149).
+  const early = new Map<string, string>((Array.isArray(d.provisional) ? d.provisional : []).map((p: any) => [String(p?.metric), ` (provisional, ${String(p?.asOf).slice(0, 10)})`]));
   const tiles = d.widgets.slice(0, 24).map((w: any) => ({
     title: String((w && (w.title || (w.words && w.words.headline) || (w.note && w.note.text) || (w.metrics && w.metrics[0]) || w.view)) || "Widget").slice(0, 120),
     view: String((w && w.view) || "").slice(0, 40),
-    metrics: Array.isArray(w && w.metrics) ? w.metrics.slice(0, 3).map((s: any) => String(s).slice(0, 60)) : [],
+    metrics: Array.isArray(w && w.metrics) ? w.metrics.slice(0, 3).map((s: any) => String(s).slice(0, 60) + (early.get(String(s)) ?? "")) : [],
   }));
   return { name: d.name.slice(0, 200), intro: typeof d.intro === "string" ? d.intro.slice(0, 400) : "", tiles, more: Math.max(0, d.widgets.length - tiles.length), link: typeof d.url === "string" ? d.url : null };
 }

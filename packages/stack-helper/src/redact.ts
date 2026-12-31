@@ -4,7 +4,7 @@
 /** What stands where a secret was. Applying a file keeps the target's own value in its place. */
 export const REMOVED = "<removed: secret>";
 
-const SECRET_NAME = /(pass(word|wd|phrase)?$|secret|token$|api[-_]?key|^key$|authorization$|cookie|private[-_]?key|^x-.*(key|token|auth)|^signature$)/i;
+const SECRET_NAME = /(pass(word|wd|phrase)?$|secret|token$|api[-_]?key|start[-_]?key|^key$|authorization$|cookie|private[-_]?key|^x-.*(key|token|auth)|^signature$)/i;
 /** Shapes of a key itself; none of them names a host. */
 const KEY_SHAPES = [
   /\bzk_[A-Za-z0-9_-]{8,}/, /\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]{8,}/, /\bsk-[A-Za-z0-9_-]{16,}/, /\bgh[pousr]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/,
@@ -49,7 +49,8 @@ function maskText(name: string, value: string): { text: string; notes: string[];
   if (/PRIVATE KEY-----/.test(value)) return { text: HIDDEN_PART, notes: ["hidden: a private key"], hosts };
   // Without the g flag: a test must not move where the matching below starts.
   const hasAddress = new RegExp(ADDRESS.source, "i").test(value);
-  let text = value;
+  // The "Start here" note of a downloaded flow writes out its signing secret, which has no shape of a key of its own.
+  let text = name === "content" ? value.replace(/\b[0-9a-f]{64}\b/gi, HIDDEN_PART) : value;
   if (SECRET_NAME.test(name) && !hasAddress && !value.startsWith("REPLACE")) {
     text = isExpression(value) ? value.replace(/(["'\x60])(?!Settings\1)[^"'\x60]{4,}\1/g, `$1${HIDDEN_PART}$1`) : HIDDEN_PART;
   } else {

@@ -228,13 +228,31 @@ The Metrics that need attention come first: late, missing, then waiting for Appr
 
 Choose a Metric to open its quick look, and **Back to the status list** to return. You see only the Metrics you may see. The panel is part of the dashboard for people who are signed in: View Links and Snapshots have none. Metrics that only a **Changed**, streak, gap-to-target or overdue Widget set to **all** draws are not listed, and Metrics another Workspace offers to you are listed by name and period only.
 
+### Get today's numbers
+
+**Metrics a Feed sends.** "Get today's numbers" also runs the Feed, where Ziffr knows its address. What the Feed then brings for the running week or month is kept as today's standing, not as the final number. An Owner or Admin can run a Feed at any time: open it under **Connections → Coming in → Feeds** (or its Metric's page) and press **Run now**. If an automation file may have reached the wrong hands, choose **Replace the secret** there (revoking one of the Feed's keys does it too), then download the file again and use it in place of the old one. To set the address, download the automation file after making the Feed, then paste the address of its "Ziffr asks" step and choose **Save and test**. Where the Stack Helper set the Feed up, the address it suggests waits there instead: read it and choose **Accept address** or **Dismiss**. A Feed is run at most once in 10 minutes. If a Feed's schedule is too slow for one of its Metrics, its panel says so.
+
+A number for a week or month usually arrives after it has ended. When you need to know where it stands now, choose **Get today's numbers** in the Status panel, or **Get today's number** in a Metric's quick look. The dashboard's owner and Editors can ask for a dashboard; for a single Metric, its owner and the Workspace's Owners and Admins. Guests, Contacts and View Links cannot.
+
+Nothing is sent until you have seen who is asked. The preview lists the Metrics that **will be asked**, those whose **Feed will be run**, those **already in** (you choose how many days a value counts as fresh), those **worked out from others** and those that **cannot be asked**, with the reason. Untick what you do not need, add a short note and choose **Ask for**. Each person gets one message with all their Metrics. No reminders follow, the request ends at the end of the next working day, and a Metric is asked this way at most once a day.
+
+If the period already has a value, the preview says so: a reply is then handled the ordinary way, like any new value.
+
+A program or an assistant can only prepare this: it gets the preview and a link, and you look and send it on screen.
+
+An answer for a period that is not over yet is kept as **today's number**. It does not count as the period's value: the person is still asked for the final one, and Alerts, Approval, comparisons and Snapshots leave it out. A Metric that adds up its values records the answer as usual.
+
+Wherever a today's number is shown, it says **Provisional** and the day it held: on a Widget, on the Metric's page and in its quick look, and through a live View Link. Under the dashboard's title a line says how many of its Metrics include one; **Show final numbers only** leaves them out until you choose **Show provisional numbers**. Downloads list it on a line of its own, marked in the state column, and programs and assistants receive it marked. Snapshots and frozen View Links hold final numbers only. Slides and PowerPoint files name it in words with its day, chat answers carry it in the line, and a number worked out from a today's number is Provisional too. A Total that rests on today's numbers shows them only on screens where you may read it: View Links and Deck Mails leave them out.
+
+The panel shows how many answers are in and who has not answered, and you can cancel your own request. That takes it out of people's Tasks. A reply that still comes while the week or month is running is kept as today's number, also after the request has ended, never as the final one. You are told once, when all numbers are in or the request has ended.
+
 ## Print a dashboard
 
 Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashboard or on a Snapshot. The paper shows the name, the Workspace, the date and the Widgets in reading order, in light colours, without the menus and buttons. A card is not split across pages. It works for A4 and Letter, upright or sideways, and **Save as PDF** gives you a file.
 
 ## Use a Widget
 
-Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it.
+Every Widget has a **⋯** button (right-click opens the same menu). **Maximise** in that menu opens the Widget over the whole screen (**Escape** or **Close** returns). Widgets on View Links have a **⋯** menu with **Maximise** too; neither shows in print or Present. Until you have opened a Widget menu once, a line under the dashboard's name reminds you of it. An entry that asks for or shows more, such as **History**, **Title…** or **Takeaway…**, opens in a panel on the right (on a phone, over the screen or from the bottom), and so do **Edit section…**, **App Content…** and the Snapshot windows.
 
 | Entry | Who sees it | What it does |
 | --- | --- | --- |
@@ -281,7 +299,7 @@ Point at a point or bar (tap on a phone), or at the trend line under a number, t
 
 ### Asking a question or assigning a task
 
-1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) A Metric with no value yet is asked about for the current period.
+1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) The form opens in a panel on the right (on a phone, from the bottom). A Metric with no value yet is asked about for the current period.
 2. Fill in the form.
 3. Press **Send question** or **Assign task**.
 

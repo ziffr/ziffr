@@ -21,7 +21,7 @@ export async function firstAsksFor(actor: Actor, metricId: number): Promise<stri
   }
   const [{ data: tokens }, { data: prompts }] = await Promise.all([
     db().from("tokens").select("submitter_id").eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).is("stands_in_for", null),
-    db().from("prompts").select("id").eq("metric_id", metricId),
+    db().from("prompts").select("id").eq("metric_id", metricId).is("update_request_id", null),
   ]);
   const submitters = new Set((tokens ?? []).map((t) => t.submitter_id as string)).size;
   const ids = (prompts ?? []).map((p) => p.id as number);

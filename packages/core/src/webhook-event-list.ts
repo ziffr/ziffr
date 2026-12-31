@@ -11,6 +11,7 @@ export type WebhookEventGroup = (typeof WEBHOOK_EVENT_GROUPS)[number];
 export const WEBHOOK_EVENT_LIST = [
   { type: "value.asked", group: "Asking", label: "Someone is asked for a number", personal: true },
   { type: "value.reminded", group: "Asking", label: "Someone is reminded", personal: true },
+  { type: "value.update_requested", group: "Asking", label: "A Feed is asked to run now", personal: false },
   { type: "value.missing", group: "Asking", label: "A number is missing after its Due Date", personal: true },
   { type: "value.submitted", group: "Values", label: "A number is sent in", personal: true },
   { type: "value.recorded", group: "Values", label: "A number counts or is replaced", personal: true },
@@ -41,7 +42,7 @@ export type WebhookEventName = (typeof WEBHOOK_EVENT_LIST)[number]["type"];
 /** The events about one Metric's number in one period, apart from `value.unusual` (an older message of its own). */
 export const JOURNEY_EVENTS = [
   "value.asked", "value.reminded", "value.missing", "value.submitted", "value.recorded", "value.approval_requested", "value.approved",
-  "value.sent_back", "value.corrected", "correction.proposed", "value.published", "value.locked", "value.unlocked", "workflow.step",
+  "value.sent_back", "value.corrected", "correction.proposed", "value.published", "value.locked", "value.unlocked", "workflow.step", "value.update_requested",
 ] as const satisfies readonly WebhookEventName[];
 
 /** The events about a Workflow's period and no one Metric. */

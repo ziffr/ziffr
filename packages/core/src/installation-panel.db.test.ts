@@ -117,7 +117,7 @@ describe("Users", () => {
 
     // An event whose subject is no account id (a deletion request's) must not cost the others their names.
     await recordInstallationEvent(admin.actor.personId, "user.deletion_request_withdrawn", sara);
-    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user.") && e.kind !== "user.deletion_request_withdrawn");
+    const events = (await installationEvents(admin.actor, 10)).filter((e) => e.kind.startsWith("user.") && e.kind !== "user.deletion_request_withdrawn" && e.kind !== "user.run_secrets_reset");
     expect(events.slice(0, 2).map((e) => e.kind)).toEqual(["user.unblocked", "user.blocked"]);
     expect(events[0].subject).toContain("owner");
     // The audit keeps the account's id, never a name or address.
@@ -214,6 +214,9 @@ describe("what a block stops", () => {
       return (await createFeedKey(w.actor(sara), id, { name: "k", expiresOn: inDays(30) })).id;
     };
     const [benFeedKey, saraFeedKey] = [await feed(ben), await feed(sara)];
+    const feedOf = async (keyId: number) => (await db().from("access_keys").select("feed_id").eq("id", keyId).single()).data!.feed_id as string;
+    const runSecrets = [await feedOf(benFeedKey), await feedOf(saraFeedKey)];
+    for (const feed_id of runSecrets) expect((await db().from("feed_runs").upsert({ workspace_id: w.id, feed_id, secret: "s", ask_path: "p" })).error).toBeNull();
     const hook = async (by: string, over: Record<string, unknown> = {}) => (await db().from("webhooks").insert({ id: randomUUID(), workspace_id: w.id, name: "H", url: "https://example.test/h", secret: "s", events: [], created_by: by, ...over }).select("id").single()).data!.id as string;
     const [benHook, saraHook, benPersonal] = [await hook(ben), await hook(sara), await hook(ben, { owner_id: ben })];
 
@@ -221,6 +224,9 @@ describe("what a block stops", () => {
     const revoked = async (table: string, id: number) => (await db().from(table).select("revoked_at").eq("id", id).single()).data!.revoked_at !== null;
     expect([await revoked("view_links", benLink), await revoked("view_links", benLink2), await revoked("view_links", saraLink)]).toEqual([true, true, false]);
     expect([await revoked("access_keys", benFeedKey), await revoked("access_keys", saraFeedKey)]).toEqual([true, false]);
+    // The run secret of a Feed they made goes with its keys.
+    const secretOf = async (feed_id: string) => (await db().from("feed_runs").select("secret").eq("feed_id", feed_id).single()).data!.secret;
+    expect([await secretOf(runSecrets[0]), await secretOf(runSecrets[1])]).toEqual([null, "s"]);
     const off = async (id: string) => (await db().from("webhooks").select("disabled_at").eq("id", id).maybeSingle()).data?.disabled_at ?? null;
     expect(await off(benHook)).not.toBeNull();
     expect(await off(saraHook)).toBeNull();
@@ -232,6 +238,44 @@ describe("what a block stops", () => {
     expect(await revoked("view_links", benLink)).toBe(true);
     expect(await off(benHook)).not.toBeNull();
   });
+  it("forgets the run secrets of an Admin's Feeds and of one they made a since retired key for, once per block", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin"); const a = await account(ben);
+    // A second Workspace where he is only a member: there only the Feed he made a key for counts.
+    const w2 = await ws(); const owner2 = await w2.person("owner"); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });
+    const feed = async (space: typeof w, by: string) => {
+      const { id } = await createFeed(space.actor(by), "F");
+      expect((await db().from("feed_runs").upsert({ workspace_id: space.id, feed_id: id, secret: "s", ask_path: "p" })).error).toBeNull();
+      return id;
+    };
+    const [untouched, keyed, other] = [await feed(w, sara), await feed(w2, owner2), await feed(w2, owner2)];
+    const { id: keyId } = await createFeedKey(w2.actor(owner2), keyed, { name: "k", expiresOn: inDays(30) });
+    expect((await db().from("access_keys").update({ created_by: ben, revoked_at: new Date().toISOString() }).eq("id", keyId)).error).toBeNull();
+    const secretOf = async (feed_id: string) => (await db().from("feed_runs").select("secret").eq("feed_id", feed_id).single()).data!.secret;
+
+    await blockUser(admin.actor, a.userId);
+    expect([await secretOf(untouched), await secretOf(keyed), await secretOf(other)]).toEqual([null, null, "s"]);
+    // A secret made after the block stays when access is ended again.
+    await db().from("feed_runs").update({ secret: "new" }).eq("feed_id", untouched);
+    await endBlockedAccessAgain(admin.actor, a.userId);
+    expect(await secretOf(untouched)).toBe("new");
+  });
+
+  it("writes no run-secret line when the Feeds cannot be read, so that the next sweep resets them", async () => {
+    const w = await ws(); await w.person("owner"); const ben = await w.person("admin"); const a = await account(ben);
+    const lines = async () => (await db().from("installation_audit_events").select("kind").eq("subject", a.userId).eq("kind", "user.run_secrets_reset")).data;
+    const real = db().from.bind(db());
+    // A test double: every read of the Feeds answers with an error, as a failed request does.
+    const failed: Record<string, unknown> = {};
+    for (const step of ["select", "in", "eq", "order", "range"]) failed[step] = () => failed;
+    failed.then = (done: (r: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "down" } }).then(done);
+    const spy = vi.spyOn(db(), "from").mockImplementation(((table: string) => (table === "feeds" ? failed : real(table as never))) as never);
+    await expect(blockUser(admin.actor, a.userId)).rejects.toThrow(/could not end everything/);
+    spy.mockRestore();
+    expect(await lines()).toEqual([]);
+    await endBlockedAccessAgain(admin.actor, a.userId);
+    expect(await lines()).toHaveLength(1);
+  });
+
   it("keeps the block when the sweep fails, and ending access again finishes it in every Workspace and touches nobody else", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const a = await account(ben);
     const w2 = await ws(); await db().from("memberships").insert({ workspace_id: w2.id, user_id: ben, role: "member" });

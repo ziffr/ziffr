@@ -110,7 +110,7 @@ type InValue = {
   proposal?: number;
 };
 
-type PromptRow = { id: number; metric_id: number; period_start: string; submitter_id: string; stands_in_for: string | null; answered_at: string | null };
+type PromptRow = { id: number; metric_id: number; period_start: string; submitter_id: string; stands_in_for: string | null };
 
 /** One figure of the message, by its number. */
 type Figure = {
@@ -133,6 +133,18 @@ export const withoutFormLinks = (text: string): string => text.replace(/\/submit
 
 const NOT_ASKED = "this one is no longer asked of you";
 
+// Whether something this person sent went into the value and still stands: more lines of theirs in the intake log than
+// recordings of theirs on it that were undone. Counted so, because a standing recording is cleared away after a day while
+// an undone one stays.
+async function sentInto(ws: string, person: string, metricId: number, observationId: number): Promise<boolean> {
+  const [sent, undone] = await Promise.all([
+    db().from("intake_log").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("sender_id", person).eq("metric_id", metricId).eq("observation_id", observationId),
+    db().from("value_recordings").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("sender_id", person).eq("observation_id", observationId).not("undone_at", "is", null),
+  ]);
+  if (sent.error || undone.error || sent.count === null || undone.count === null) throw new Error("The values could not be read.");
+  return sent.count > undone.count;
+}
+
 // This person's value for the Prompt's period, by whichever way it came in: their own, or for a Prompt sent in someone's
 // place, the one they entered for that person (a Guest records it as their own).
 async function valueIn(ws: string, person: string, prompt: PromptRow, metric: Metric): Promise<InValue | null> {
@@ -149,8 +161,9 @@ async function valueIn(ws: string, person: string, prompt: PromptRow, metric: Me
   };
   const mine = rows.find(theirs);
   if (mine) return { value: await open("observations", mine), observationId: Number(mine.id), replaced: false, shared: combined, forAnother: Boolean(stands) && !guest };
-  // Under "add", "average", "min" and "max" the period has one value, which keeps its first sender: whoever's request was answered added to it.
-  if (combined && !stands && prompt.answered_at && rows[0]) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
+  // Under "add", "average", "min" and "max" the period has one value, which keeps its first sender. Whoever else added to it
+  // is shown it, proven by their own line in the intake log: a closed Prompt proves nothing, as one number closes everyone's.
+  if (combined && !stands && rows[0] && (await sentInto(ws, person, prompt.metric_id, Number(rows[0].id)))) return { value: await open("observations", rows[0]), observationId: Number(rows[0].id), replaced: false, shared: true };
   const { data: before, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by").eq("workspace_id", ws).eq("metric_id", prompt.metric_id).eq("period_start", prompt.period_start).order("superseded_at", { ascending: false }).order("id", { ascending: false }).limit(500);
   if (unread) throw new Error("The values could not be read.");
   const earlier = (before ?? []).find(theirs);
@@ -163,7 +176,7 @@ async function figuresFor(d: PromptDelivery, source: ReplyFrom["source"]): Promi
   const { count, listed }: { count: number; listed: NumberedFigure[] } = d.combined
     ? await numberedFigures(ws, d.id, d.recipient_id, source)
     : { count: 1, listed: [{ position: 1, promptId: d.prompt_id!, name: "", allowed: true, byReply: true }] };
-  const { data: prompts, error } = await db().from("prompts").select("id, metric_id, period_start, submitter_id, stands_in_for, answered_at").eq("workspace_id", ws).in("id", listed.map((l) => l.promptId));
+  const { data: prompts, error } = await db().from("prompts").select("id, metric_id, period_start, submitter_id, stands_in_for").eq("workspace_id", ws).in("id", listed.map((l) => l.promptId));
   if (error) throw new Error("The request could not be read.");
   const ids = [...new Set((prompts ?? []).map((p) => p.metric_id as number))];
   const [{ data: metricRows }, { data: tokens }] = await Promise.all([

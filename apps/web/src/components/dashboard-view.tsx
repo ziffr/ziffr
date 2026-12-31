@@ -31,7 +31,7 @@ import { frontPageOffered } from "@ziffr/core/front-page-on";
 /** One dashboard of the viewer's, or their Home (spec 0010), with everything its screen needs; `view` is "read" for
  * its Read view (spec 0013) and, where the server offers it, "front" for its Front page of `period` (spec 0074), else
  * the grid. */
-export async function DashboardView({ id, view, period }: { id?: number; view?: string; period?: string }) {
+export async function DashboardView({ id, view, period, numbers }: { id?: number; view?: string; period?: string; /** "final" leaves every Provisional value out (spec 0149). */ numbers?: string }) {
   const actor = await currentActor();
   const viewer = actor.personId;
   // Independent reads run together; each step below waits only for what it needs.
@@ -109,10 +109,15 @@ export async function DashboardView({ id, view, period }: { id?: number; view?: 
   }
   // Only the owner's Share dialog uses Shares, and only this dashboard's: nobody else gets the workspace's list.
   const own = current?.role === "owner" ? shares.filter((s) => s.object_type === "dashboard" && s.object_id === current.id) : [];
+  // The line under the title: how many of the Metrics drawn here hold a Provisional value, and since when.
+  const drawn = data.metrics.filter((m) => placed.some((w) => widgetMetricIds(w.metric_ids, w.settings).includes(m.id)));
+  const early = drawn.flatMap((m) => data.provisional?.[m.id] ?? []);
+  const provisionalLine = !front && early.length ? { count: early.length, of: drawn.length, asOf: early.map((p) => p.asOf).sort().at(-1)!, final: numbers === "final" } : undefined;
+  if (numbers === "final") delete data.provisional;
   return <>
     {/* Home is the visit's own where visitors may change the demo (demo-visit-prefs.tsx): go to it when it is not the one drawn. */}
     {demo && !id && <DemoHomeRedirect shownId={current?.id ?? null} />}
     {github && <GithubNumbersNotice notice={github} />}
-    <DashboardScreen promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards.filter((d) => !d.archived_at || d.id === current?.id)} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} workspace={workspace} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
+    <DashboardScreen provisionalLine={provisionalLine} promote={current ? await promoteHref("dashboard", current.id) : null} data={data} today={today} dashboards={dashboards.filter((d) => !d.archived_at || d.id === current?.id)} current={current} widgets={placed} saved={saved} shares={own} reveals={reveals} closed={closed} homeId={chosenHome} pinned={current ? pinnedList.some((d) => d.id === current.id) : false} demo={demo} canCreate={can(actor, "create")} canInvite={can(actor, "manage-members")} dashboardTemplates={dashboardTemplates} reading={view === "read"} front={front} frontOffered={offersFront} snapshots={snapshots} workspace={workspace} sendLink={sendLink} offers={offers} waiting={waiting} start={start} example={example} />
   </>;
 }

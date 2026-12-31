@@ -3,6 +3,9 @@
 // the Feed Key with a one-time code and its own verifier. Proposing makes nothing. Confirming makes the Feed and its place
 // among the Metrics' Submitters, and the key is made only when the code is claimed, so an unclaimed code leaves no live key.
 // Visibility: an assistant gets ids, statuses and the confirm page's address, never a code, a verifier or a key.
+import { scheduleWarnings, UNCHECKED_TIMING } from "./feed-frequency";
+import { templateUsesFeedSchedule } from "./feed-template-download";
+import { workspaceToday } from "./workspace-clock";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { unsetLogin } from "./kit-connect-fill";
 import { joinKitWorkflows, kitWorkflowsToJoin } from "./pack-join-workflow";
@@ -17,7 +20,7 @@ import {
   assertSiteAddress, automationTemplateFor, checkedFigures, checkedMetrics, feedTemplates,
 } from "./feed-template-download";
 import { checkedSheet, type TemplateSheet } from "./feed-template-slots";
-import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, revokeFeedKey } from "./feeds";
+import { addFeedToMetric, createFeed, createFeedKey, deleteFeed, liveFeed, removeFeedFromMetric, retireFeedKey } from "./feeds";
 import { cleanFeedSchedule, type FeedSchedule, knownTimeZone, scheduleSentence } from "./feed-schedule-rules";
 import { feedScheduleOf, setFeedSchedule } from "./feed-schedule";
 import { mailName } from "./mail-links";
@@ -83,6 +86,8 @@ export type FeedProposalView = {
   returnPort: number | null; expiresAt: string;
   /** Why it cannot be confirmed now, or null. */
   problem: string | null;
+  /** A sentence per proposed Metric the schedule is too slow for, or that the timing is unchecked; it never blocks. */
+  timing: string[];
 };
 
 type Row = {
@@ -312,7 +317,9 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
     : "As the template is made";
   const sheet = Object.entries({ "Sheet": row.sheet?.id, "Tab": row.sheet?.tab, "Table": row.sheet?.table }).filter(([, v]) => v).map(([label, value]) => ({ label, value: String(value) }));
   const trialEnd = w.trial_ends_at ? String(w.trial_ends_at).slice(0, 10) : null;
+  const timing = await proposalTiming(actor, row, checked ? checked.metrics.map((m) => m.id) : [], template?.id);
   return {
+    timing,
     id: row.id, status: statusOf(row), proposedBy: row.proposed_by, workspace: String(w.name),
     feed: { isNew: row.name !== null, name: feedName },
     metrics: row.items.map((i) => ({
@@ -327,6 +334,16 @@ async function viewOf(actor: Actor, row: Row): Promise<FeedProposalView> {
   };
 }
 
+/** What to say about the proposed timing. SECURITY: only for Metrics the person was just checked to change. */
+async function proposalTiming(actor: Actor, row: Row, metricIds: number[], templateId: string | undefined): Promise<string[]> {
+  if (!metricIds.length) return [];
+  if (templateId && !templateUsesFeedSchedule(templateId)) return [UNCHECKED_TIMING];
+  const schedule = checkedSchedule(row.schedule, row.time_zone)?.schedule
+    ?? (row.name === null && row.feed_id ? await feedScheduleOf(actor, row.feed_id).then((s) => s?.schedule, () => undefined) : undefined);
+  if (!schedule) return [];
+  return (await scheduleWarnings(actor.workspaceId, schedule, metricIds, await workspaceToday(actor.workspaceId))).map((w) => w.words);
+}
+
 /** The confirm screen's content, for the person who proposed it only. */
 export async function viewFeedProposal(actor: Actor, id: number): Promise<FeedProposalView> {
   assertPersonManages(actor);
@@ -336,7 +353,7 @@ export async function viewFeedProposal(actor: Actor, id: number): Promise<FeedPr
 /** A fingerprint of everything the screen showed; a change since then refuses the confirmation. */
 export function feedProposalFingerprint(v: FeedProposalView): string {
   // What the person was shown to decide on; what only says where the proposal stands is left out.
-  const shown = Object.fromEntries(Object.entries(v).filter(([k]) => !["status", "returnPort", "expiresAt", "problem"].includes(k)));
+  const shown = Object.fromEntries(Object.entries(v).filter(([k]) => !["status", "returnPort", "expiresAt", "problem", "timing"].includes(k)));
   return sha(JSON.stringify(shown)).slice(0, 32);
 }
 
@@ -533,7 +550,7 @@ async function handOver(row: Row, siteUrl: string): Promise<FeedClaim> {
   const saved = await db().from("feed_proposals").update({ feed_key_id: keyId }).eq("id", row.id);
   if (saved.error) {
     // A key the proposal does not name could not be given a new code after: it must not stay alive.
-    await revokeFeedKey(actor, keyId);
+    await retireFeedKey(actor, keyId);
     throw new Error("The key could not be saved.");
   }
   return {

@@ -2,6 +2,7 @@
 // its numbers stand right now. Visibility first: Metrics are filtered before anything else is read about them, so a
 // hidden one is neither named nor counted. It reads in a fixed number of queries, however many Metrics there are.
 // It gives no value, only states, dates and counts.
+import { ADDRESS_WAITING, feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { allSeriesFor, readableActions, visibleMetricIds } from "./access";
 import type { Actor } from "./actor";
 import { db } from "./db";
@@ -40,6 +41,9 @@ export type StatusRow = {
   questions: number;
   tasks: number;
   threads: number;
+  /** For Owners and Admins: why a Feed of this Metric runs too rarely, and Feeds whose timing is not checked (spec 0149). */
+  feedWarnings?: string[];
+  feedNotes?: string[];
 };
 
 /** Where `n` days before the day `day` falls (yyyy-mm-dd). */
@@ -77,6 +81,8 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
     readableActions(ws, actor.personId),
   ]);
 
+  // SECURITY: only those who manage Feeds, and only about the Metrics they see here.
+  const timing = !actor.key && (actor.role === "owner" || actor.role === "admin") ? await timingOf(actor, ids) : new Map<number, { feedWarnings: string[]; feedNotes: string[] }>();
   const mine = actions.filter((a) => a.metric_id !== null && sees.has(a.metric_id));
   const talked = await threadsWithReplies(ws, mine.map((a) => a.id));
   // The earliest Due Date a value of each Metric is past (the Section's rule, section-late.ts).
@@ -124,9 +130,26 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
       questions: about.filter((a) => a.kind === "question" && a.status !== "closed").length,
       tasks: about.filter((a) => a.kind === "task" && a.status !== "closed" && a.purpose !== "approval").length,
       threads: about.filter((a) => talked.has(a.id)).length,
+      ...timing.get(m.id),
     };
   });
   return sortRows([...rows, ...offeredRows]);
+}
+
+/** What to say about the Feeds of these Metrics, by Metric id. */
+async function timingOf(actor: Actor, ids: number[]): Promise<Map<number, { feedWarnings: string[]; feedNotes: string[] }>> {
+  const { data: tokens } = await mustRead(db().from("tokens").select("submitter_id, metric_id").eq("workspace_id", actor.workspaceId).in("metric_id", ids).is("stands_in_for", null), "The status list did not load.");
+  const senders = [...new Set((tokens ?? []).map((t) => String(t.submitter_id)))];
+  const out = new Map<number, { feedWarnings: string[]; feedNotes: string[] }>();
+  // Senders that are no Feed have no row in `feeds`, so nothing is said about them.
+  const timings = await feedTimings(actor, senders, new Set(ids));
+  const of = (id: number) => out.get(id) ?? out.set(id, { feedWarnings: [], feedNotes: [] }).get(id)!;
+  for (const [feedId, t] of Object.entries(timings)) {
+    for (const w of t.warnings) of(w.metricId).feedWarnings.push(w.words);
+    if (t.addressWaiting) for (const x of tokens ?? []) if (String(x.submitter_id) === feedId) of(Number(x.metric_id)).feedNotes.push(ADDRESS_WAITING);
+    if (t.unchecked) for (const x of tokens ?? []) if (String(x.submitter_id) === feedId) of(Number(x.metric_id)).feedNotes.push(UNCHECKED_TIMING);
+  }
+  return out;
 }
 
 /** Late, missing and waiting first, then those with something open to answer, then the rest; by name within each. */

@@ -2,6 +2,7 @@
 // A Metric's quick look (GLOSSARY: Quick look, Slide-over): wherever a Metric is named in a list or on a widget, its
 // latest value, target, trend, owner and Timeline open beside the page, with `?panel=metric-<slug>` as the direct URL. The data
 // is read on open by a server action that checks the Metric is visible to this person.
+import { provisionalMark } from "@ziffr/core/provisional-words";
 import { ratingValueWords } from "@/lib/rating-words";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -18,6 +19,8 @@ import { Change, TargetChip } from "@/components/target-chip";
 import { QuickLookTimeline } from "@/components/quick-look-timeline";
 import { CalculationDisclosure } from "@/components/calculation-note";
 import { LoadFailure } from "@/components/load-failure";
+import { MetricFeedRuns } from "@/components/metric-feed-run";
+import { UpdateRequest } from "@/components/update-request";
 import { formatValue, health, viaWords } from "@ziffr/core/format";
 import { PERIOD_LABEL, periodLabel } from "@ziffr/core/periods";
 
@@ -57,7 +60,7 @@ export function QuickLookPanel({ slug, back }: { slug: string; back?: { label: s
   if (look.state === "loading") return frame(<p className="text-sm text-muted-foreground" aria-live="polite">Loading…</p>);
   if (look.state === "refused") return frame(<p className="text-sm">{look.words}</p>);
   if (look.state === "failed") return frame(<LoadFailure error={look.error} words="The quick look did not load." onRetry={retry} />);
-  const { metric: m, points: pts, target, ownerName, yearStart, numberStyle } = look.look;
+  const { metric: m, points: pts, target, ownerName, yearStart, numberStyle, provisional } = look.look;
   const last = pts[pts.length - 1];
   const prev = pts[pts.length - 2];
   const change = m.kind !== "rating" && last && prev && prev.value ? (last.value - prev.value) / Math.abs(prev.value) : null;
@@ -73,11 +76,14 @@ export function QuickLookPanel({ slug, back }: { slug: string; back?: { label: s
           <Change numberStyle={numberStyle} pct={change} />
         </div>
       </div>
-      {m.kind !== "rating" && pts.length > 1 && <Sparkline points={pts} height={64} tone={health(against, last?.value)} />}
+      {provisional && <p className="text-sm" data-provisional><span className="fig font-semibold">{ratingValueWords(m, provisional.value) ?? formatValue(m, provisional.value, numberStyle)}</span> <span className="text-muted-foreground">{provisionalMark(provisional.asOf)}</span></p>}
+      {m.kind !== "rating" && pts.length > 1 && <Sparkline provisional={provisional?.value} points={pts} height={64} tone={health(against, last?.value)} />}
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">
         <dt className="text-muted-foreground">Target</dt><dd className="fig min-w-0 text-right">{target.words}</dd>
         <dt className="text-muted-foreground">Owner</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{ownerName ?? "–"}</dd>
       </dl>
+      <UpdateRequest of={{ slug }} label="Get today's number" />
+      <MetricFeedRuns slug={slug} />
       <CalculationDisclosure note={m.calculation_note} derived={m.derived} formula={m.formula} />
       <QuickLookTimeline metric={m} numberStyle={numberStyle} />
     </>

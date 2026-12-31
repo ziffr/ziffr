@@ -55,6 +55,7 @@ Each Webhook chooses its events; none by default.
 | `value.recorded` | A value counted or was replaced for a Metric, after Approval where one is needed. Never for an Import. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
 | `value.asked` | Someone is asked for a number. | [value-asked.json](../automations/fixtures/value-asked.json) |
 | `value.reminded` | They are reminded. | [value-reminded.json](../automations/fixtures/value-reminded.json) |
+| `value.update_requested` | Somebody pressed Run now, or asked for today's numbers: the Feed that sends the Metric is to run once. The Feed is named. | [value-update-requested.json](../automations/fixtures/value-update-requested.json) |
 | `value.missing` | No value by the Due Date, told once; the Feed that sends the Metric is named. | [value-missing.json](../automations/fixtures/value-missing.json) |
 | `value.submitted` | A number is sent in. It carries no figure; `waiting` says whether it waits for a check or an Approval. | [value-submitted.json](../automations/fixtures/value-submitted.json) |
 | `value.approval_requested` | A number waits for a Self-check or an Approval. | [value-approval-requested.json](../automations/fixtures/value-approval-requested.json) |
@@ -274,6 +275,28 @@ Every call that is understood answers `200` with the result, so any call may be 
 | `409` | Ziffr's rules do not allow it: a Question marked done, a Task Ziffr closed reopened, an Approval or Self-check, an external task already linked to another Action, too many links. |
 | `413` | Over 16 KB. |
 | `429` | More than 60 signed requests in a minute, or too many failed requests from your address (see Limits). Wait for `Retry-After`. |
+
+## Starting a Workflow
+
+A Workspace Webhook can also start a Workflow: your scheduler or script calls Ziffr, and Ziffr does what **Run now** does (today's requests, reminders and escalations).
+
+It is off for every Workflow. An Owner or Admin opens the Workflow, goes to **Settings**, and under **Start by a Webhook call** ticks the Webhooks that may start it. Personal Webhooks cannot. No Access Key, assistant, template, Pack or import can switch it on.
+
+Send the call to the same address as [status back](#status-back-into-ziffr), signed the same way, with the Webhook's secret:
+
+```json
+{ "op": "start", "workflow": 12 }
+```
+
+The number is the Workflow's, shown on the settings screen. The answer says only whether it ran:
+
+| Answer | Meaning |
+|---|---|
+| `200 {"ran": true}` | The Workflow ran. |
+| `200 {"ran": false}` | Today's run was done already, by the clock, by **Run now** or by an earlier call. Nothing was sent twice. |
+| `404` | The call does not fit: an unknown or switched-off Webhook, a wrong signature, an old timestamp, a replay, too many calls, or a Workflow this Webhook may not start. Ziffr does not say which. |
+
+A call never approves anything, records a value or changes the Workflow. Each start is in the Audit Log with the Webhook as its origin.
 
 ## Personal Webhooks
 

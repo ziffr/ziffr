@@ -2,6 +2,7 @@
 // by Slack, mail, a personal form link, a program with an Access Key or a Feed, and are recorded under their sender,
 // members, Contacts and Feeds alike; a Metric owner
 // accepts or declines Corrections. Every lookup stays inside one Workspace.
+import { recordProvisional, updateAskAnswered } from "./provisional";
 import { batchRead } from "./batch-reads";
 import { choiceOf, FIGURE_WORDS } from "./metric-choices";
 import { SET_NOT_REPLACEABLE_CODE } from "./feed-state";
@@ -68,6 +69,9 @@ export type SubmissionInput = {
   sender: string;
   text: string;
   promptId?: number;
+  /** The Prompt of the form row a value was typed into, set by the server, never taken from a browser. It only says
+   * whether the value answers an Update Request; the Token and the words of the answer do not depend on it. */
+  formPromptId?: number;
   /** A note sent with the value (GLOSSARY: Value Note; spec 0064), untrusted: checked where it is saved, after the
    * value, which it never blocks. A program's longer note is not saved; any other is cut. */
   valueNote?: unknown;
@@ -200,6 +204,16 @@ function writerFor(forecast: boolean, preview: boolean, record: Recording, note:
 
 /** How the answer names the period. */
 const whenWords = (label: string, forecast: boolean): string => (forecast ? `${label} (a forecast)` : label);
+
+/** Keeps a value that answers an Update Request as a Provisional value and says so, or null when it is an ordinary one.
+ * A Metric that adds up its values records it as usual. */
+async function asTodaysNumber(v: { ws: string; metric: Metric; period: string; value: number; submitterId: string | null | undefined; senderId: string; filled: Filled | null; ownerFill: unknown; input: SubmissionInput; unasked: boolean }, words: string): Promise<string | null> {
+  if (v.unasked || v.ownerFill || v.metric.in_period_aggregation === "sum") return null;
+  const asked = await updateAskAnswered(v.ws, v.metric.id, v.period, v.senderId, v.input.promptId ?? v.input.formPromptId ?? null, v.filled?.forId ?? null, v.input.source === "web_form");
+  if (!asked) return null;
+  await recordProvisional({ ws: v.ws, metricId: v.metric.id, period: v.period, value: v.value, submitterId: v.submitterId ?? null, source: v.input.source, requestId: asked.requestId, said: "a number for today is in." });
+  return `Noted as today's number: ${words}. You are still asked for the final one.`;
+}
 
 /** The Value Note to write onto a forecast; an actual value's note is written after it. */
 function aheadNote(forecast: boolean, input: SubmissionInput, [filled, submitterId]: [{ by: string } | null | undefined, string | null | undefined]) {
@@ -400,6 +414,10 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
     earlierStaysUnsaid(workspaceId, metric, period, filled, senderId),
   ]);
   if (limited) return log({ ...base, ok: false, ...limited });
+  // A number for the running period given for an Update Request is a Provisional value (spec 0149): it is kept apart and
+  // never stands in for the final one, so none of what follows a recorded value runs. A sum is complete as recorded.
+  const early = await asTodaysNumber({ ws: workspaceId, metric, period, value, submitterId, senderId, filled, ownerFill, input, unasked: preview || forecast || period !== current }, `${fv(value)} for ${when}`);
+  if (early) return log({ ...base, ok: true, outcome: "recorded", detail: early });
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const ahead = aheadNote(forecast, input, [filled, submitterId]);
   const write = writerFor(forecast, preview, record, ahead.words);
@@ -409,11 +427,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // Condensed in between (spec 0033): the database refuses it the same way.
   const raced = await refusedByDatabase(error, workspaceId, metric.id, period);
   if (raced) return log({ ...base, ok: false, ...raced });
-  // The database's own words stay in the server log: they name tables and constraints, not anything a person can act on.
-  if (error || !data) {
-    console.error("recording a value failed:", error?.message ?? "no row");
-    throw new Error("The value could not be recorded. Try again in a moment.");
-  }
+  if (error || !data) throw writeFailed(error);
   const imported = mayImport && data.outcome === "recorded";
   // A value outside the Allowed range waits for Approval, with no Workflow needed (range-hold.ts); a fitting one ends such a hold.
   // A forecast asks for its own Approval as it is written (forecast-values.ts).
@@ -453,6 +467,12 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   await passOn();
   // The value it became, so the intake log and the Metric's history can say how it arrived.
   return log({ ...base, ...result, valueNote, numberOnly, observationId: result.ok && !forecast ? data.observation_id : null });
+}
+
+/** The error for a value the database did not record. Its own words stay in the server log: they name tables and constraints, not anything a person can act on. */
+function writeFailed(error: { message?: string } | null): Error {
+  console.error("recording a value failed:", error?.message ?? "no row");
+  return new Error("The value could not be recorded. Try again in a moment.");
 }
 
 /** Who sent a submission and which Tokens of theirs it may use: the Token a form link or a key names, or the Tokens of the

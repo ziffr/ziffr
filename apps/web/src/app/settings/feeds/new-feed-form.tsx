@@ -187,6 +187,7 @@ export function NewFeedForm({ metrics, workspaceZone, send, feeds, onMade, onClo
           </div>
         ) : <p className="text-sm text-muted-foreground">No key was made. Open the Feed in the list and make one when it should start sending.</p>}
         {made.joined?.length > 0 && <p role="status" className="break-words text-sm">{joinedWords(made.joined)}</p>}
+        {made.tooRare?.map((w) => <p key={w} role="status" className="break-words text-sm text-destructive">{w}</p>)}
         {result.kind === "tool" ? (
           <div className="space-y-2 text-sm">
             <p className="font-medium">Download the file for your tool</p>

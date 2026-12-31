@@ -13,7 +13,7 @@ At Northwind, the return rate for October looks high. Anna asks Ben why.
 
 1. On a dashboard, open the **⋯** menu of a Widget that shows the Metric, or right-click the Widget.
 2. Choose **Ask a question…** or **Assign a task…**. To ask about one value, right-click its point or bar; for one row of a Breakdown, right-click the row.
-3. Fill in the form. You can still switch between question and task at the top.
+3. Fill in the form in the panel on the right (on a phone it rises from the bottom). You can still switch between question and task at the top.
 4. Choose **Send question** or **Assign task**.
 
 Ziffr says "Question put to Ben" or "Task put to Ben" and offers **Open thread**. The Widget shows how many open questions and tasks the Metric has.

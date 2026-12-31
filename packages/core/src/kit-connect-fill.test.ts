@@ -66,6 +66,30 @@ describe("Connect n8n: what is taken", () => {
     for (const names of [["A", "A"], ["Start here"], [""]]) expect(() => checkKitFlow({ nodes: names.map((n) => step(n, "n8n-nodes-base.set")) })).toThrow(/two steps/);
   });
 
+  it("says how to start a flow by a call only where Ziffr's own check reads the keys", () => {
+    const note = (flow: KitFlowFile) => String(fillKitFlow(flow, { address: SITE, ...(webhookUse(flow) ? { webhook: { id: "w1" } } : {}), path: () => "p" }).flow.nodes.at(-1)!.parameters!.content);
+    const own = templates.find(([f]) => f === "any-feed.json")![1];
+    expect(note(own)).toContain("Start it by a call");
+    expect(note(templates.find(([f]) => f === "todoist-from-ziffr.json")![1])).toContain("Start it by a call");
+    const changed = (change: (flow: KitFlowFile) => void) => {
+      const flow = JSON.parse(JSON.stringify(own)) as KitFlowFile;
+      change(flow);
+      return note(flow);
+    };
+    const step = (flow: KitFlowFile, name: string) => flow.nodes.find((n) => n.name === name)!;
+    const links = (flow: KitFlowFile) => flow.connections as Record<string, { main: { node: string; type: string; index: number }[][] }>;
+    for (const change of [
+      (f: KitFlowFile) => void (step(f, "Check the call").parameters!.jsCode = "return $input.all();"),
+      (f: KitFlowFile) => void (step(f, "Start keys").parameters = { mode: "raw", jsonOutput: "{}" }),
+      (f: KitFlowFile) => void links(f)["Ziffr asks"]!.main[0]!.push({ node: "Start the run", type: "main", index: 0 }),
+      (f: KitFlowFile) => void (links(f)["Start the run"] = { main: [[{ node: "Check the call", type: "main", index: 0 }]] }),
+    ]) expect(changed(change)).not.toContain("Start it by a call");
+    // A webhook of the author's own, unchecked and placed first, is never the one the note vouches for.
+    const planted = changed((f) => void f.nodes.unshift({ name: "Ziffr event", type: "n8n-nodes-base.webhook", typeVersion: 2, position: [0, 0], parameters: { path: "open-to-all" } } as never));
+    expect(planted).toContain("**Ziffr asks**");
+    expect(planted).not.toContain("open-to-all");
+  });
+
   it("repeats none of the author's words beside the key", () => {
     const words = "PASTE YOUR ZIFFR KEY INTO THIS STEP, THEN RUN!";
     const out = fill([

@@ -18,6 +18,7 @@ import * as metricFlow from "@/app/api/v1/metrics/[slug]/flow/route";
 import * as promotions from "@/app/api/v1/promotions/route";
 import * as promotionPreview from "@/app/api/v1/promotions/preview/route";
 import * as shareProposals from "@/app/api/v1/share-proposals/route";
+import * as updateRequestProposals from "@/app/api/v1/update-request-proposals/route";
 import * as assistantInvite from "@/app/api/v1/assistant/proposals/invitation/route";
 import * as assistantWorkspace from "@/app/api/v1/assistant/proposals/workspace/route";
 import * as assistantFigures from "@/app/api/v1/assistant/proposals/figures/route";
@@ -123,6 +124,8 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
   ["promotions", promotions],
   ["promotions/preview", promotionPreview],
   ["share-proposals", shareProposals],
+  // Spec 0149: proposes only; there is no route that sends.
+  ["update-request-proposals", updateRequestProposals],
   ["assistant/proposals/invitation", assistantInvite],
   ["assistant/proposals/workspace", assistantWorkspace],
   ["assistant/proposals/figures", assistantFigures],
@@ -214,7 +217,7 @@ export const ROUTES: [pattern: string, module: RouteModule][] = [
 
 /** Route folders under /api/v1 that are deliberately not reachable from inside: Approvals (a person's check, never an
  * assistant's: ticket #427), making a View Link (it publishes data outside the workspace: ticket #435; only listing and revoking are in ROUTES, spec 0082), the Workspace's usage figures (ticket #370: a program's key only), what a program's own Idempotency-Key recorded (ticket #2370: for the key that sent it), a Feed's own endpoints (the pass for a connected repository's run too), fetching a Scheduled Export's runs (ticket #3517: a program's key only, never an assistant's), creating a Workspace without a spoken yes (spec 0134: a program's key only), what changes who sees what (ticket #434: Shares, Groups' members, people, invitations and join requests; the POST of /groups and /people is refused there too), the public OpenAPI document and the catch-all. Sending a Kit Offer to a client is a program's key only. A test fails when a new route is in neither list. */
-export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "feed/github-pass", "exports/[id]/runs", "feed-proposals/claim", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]", "kit-offers", "kit-offers/flows",
+export const NOT_IN_PROCESS = ["actions/[id]/approval", "feed", "feed/observations", "feed/github-pass", "feed/run-address", "exports/[id]/runs", "feed-proposals/claim", "exports/[id]/runs/latest", "exports/[id]/runs/[run]/files/[name]", "idempotency/[key]", "installation/usage", "usage", "openapi.json", "[...rest]", "kit-offers", "kit-offers/flows",
   "shares", "shares/requests/[id]", "groups/[id]", "groups/[id]/members", "groups/[id]/members/[personId]", "invitations", "invitations/[id]", "invitations/[id]/resend", "invitations/links", "join-requests", "join-requests/[id]", "people/[id]", "workspaces",
   // A Spreadsheet Source's own upload, taken with that Source's key and never a person's (spec 0147).
   "spreadsheet-files"];

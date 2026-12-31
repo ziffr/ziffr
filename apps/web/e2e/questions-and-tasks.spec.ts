@@ -16,10 +16,11 @@ test.describe("Questions and tasks", { tag: "@questions-and-tasks" }, () => {
 
     // The member never had this page open before: it must be there when they look.
     await openMetric(member, visits, "history");
-    const row = member.getByRole("region", { name: "Questions and tasks" }).getByRole("link", { name: question });
+    const row = member.getByRole("region", { name: "Questions and tasks" }).getByRole("button", { name: question });
     await expect(row).toBeVisible();
-    await expect(row).toContainText("Open");
+    await expect(row).toHaveAccessibleName(/Open/);
     await row.click();
+    await member.getByRole("link", { name: "Open the question page" }).click();
     await member.waitForURL(`**${actionPath}`);
 
     await member.getByRole("textbox", { name: "Explain what happened…" }).fill(answer);

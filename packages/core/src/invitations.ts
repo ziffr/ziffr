@@ -29,6 +29,7 @@ import { holdOf } from "./held-sending";
 import { personBlockedIn, sendingHeldBack } from "./user-block";
 import { assertMayLeave } from "./practice";
 import { audit, recordAudit, sealedAuditRow } from "./audit-log";
+import { forgetRunSecretsOnRoleLoss } from "./feeds";
 import { grantedShares, applicableShareIds, dropExpiredPendingShares, finishGuestShares, pendingShareNames, type Accepted, type MadeShare } from "./invitation-shares";
 import { assertMayShareWithInvitee } from "./sharing";
 import type { ObjectType } from "./access";
@@ -534,6 +535,10 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
   if (promoted || demoted) await assertPeopleRoomInWorkspace(actor.workspaceId, { personId }, role);
   // A member turned Guest must not end up holding a calculated Metric over offered numbers for members only (spec 0104 ticket 5, gate c).
   if (demoted) await assertGuestMayHold(actor.workspaceId, personId, "all");
+  // Whoever stops being Owner or Admin may hold a downloaded automation: its secret ends first (spec 0149, fail closed).
+  const losesDownload = (current.role === "owner" || current.role === "admin") && role !== "owner" && role !== "admin";
+  const forget = async () => forgetRunSecretsOnRoleLoss(actor, { id: personId, name: (await personName(personId, actor.workspaceId)) ?? "" });
+  if (losesDownload) await forget();
   // The Audit Log's role history decides who was a Guest when an Offer ended (the kept offered numbers of a copy), so a change from or to
   // Guest must never stand without its event, and the log is add-only. Hence such a change goes through one database function that
   // updates the role and inserts the event in the same transaction (sealing stays here: the event row arrives sealed). Other changes
@@ -562,6 +567,8 @@ export async function setRole(actor: Actor, personId: string, role: WorkspaceRol
     if (error) throw await refused(error.message);
     if (!changed?.length) throw new Error("The role changed meanwhile; try again.");
   }
+  // Again: one downloaded while the role changed. The role is changed by now, so a failure is only logged.
+  if (losesDownload) await forget().catch((e) => console.error("Run secrets could not be forgotten after a role change:", e instanceof Error ? e.message : e));
   // A Guest has no Access Keys either: theirs are revoked, the same way as by hand.
   if (role === "guest") await revokeKeysForGuestChange(actor, personId);
   // A Guest has no Personal Webhooks: they ended with the change (the database removed them); the Audit Log says so.

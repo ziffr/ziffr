@@ -21,6 +21,7 @@ import { formatDate } from "@ziffr/core/format";
 import { FeedScheduleField } from "./feed-schedule-field";
 import { FeedCheckPanel } from "./feed-check-panel";
 import { SendValues, type SendSetup } from "./send-values";
+import { FeedRunPanel } from "./feed-run-panel";
 
 /** The day `n` days from now, as a date field writes it. */
 export const inDays = (n: number) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -70,6 +71,9 @@ export function FeedDetails({ feed: f, send, feeds, logs, pending, run, secret, 
         {f.last_call_trigger && <span>{f.last_call_trigger === "change" ? "started by a change in the source" : "started on a schedule"}</span>}
         <span>last 24 hours: {f.recorded_today} recorded{f.refused_today ? <>, <span className="text-destructive">{f.refused_today} refused</span></> : null}</span>
       </p>
+      {!f.keyless && (f.too_rare ?? []).map((w) => <p key={w} className="text-destructive">{w}</p>)}
+      {!f.keyless && f.timing_note && <p className="text-muted-foreground">{f.timing_note}</p>}
+      {!f.keyless && <FeedRunPanel feedId={f.id} />}
       {!f.keyless && <FeedCheckPanel feedId={f.id} feedName={f.name} />}
 
       <Part title="Metrics" detail={String(f.metrics.length)} open>

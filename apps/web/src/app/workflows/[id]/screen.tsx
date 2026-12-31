@@ -41,6 +41,8 @@ import { DEFAULT_SEND_ANYWAY, MAX_SEND_ANYWAY } from "@ziffr/core/missing-rules"
 import type { SnapshotStepPeriod } from "@ziffr/core/snapshot-status";
 import { NEW_STEP } from "../blank";
 import { SendStatus } from "./send-status";
+import { WebhookStart } from "./webhook-start";
+import type { WorkflowStartChoices } from "@ziffr/core/workflow-webhook-start";
 import { isTab, TAB_LABEL, TABS, type Tab } from "./tabs";
 
 const ICON: Record<WorkflowStep["type"], typeof BellRing> = { remind: BellRing, escalate: TriangleAlert, check: ScanSearch, approve: CheckCheck, tell: Megaphone, publish: Lock, checklist: ListChecks, send_snapshot: Camera, call_webhook: WebhookIcon };
@@ -61,7 +63,7 @@ type Tok = { metric_id: number; submitter_id: string; stand_in_id: string | null
 /** When Workflows run in a real workspace, and its last run; null in the demo, which pretends a day instead. */
 type Schedule = { timeZone: string; runHour: number; today: string; hour: number; todayRan: boolean; lastRun: RunInfo | null; scheduled: boolean; runsHidden?: true };
 
-export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], sendPeriods = [], tellFacts = { groups: [], webhooks: [], steps: [], mayCall: false }, checklistPaused = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
+export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows, current, states, tokens, asOf, schedule, askingRun = null, history = [], tab: openTab, canRun, yearStart, templates = [], promote = null, canCreate = true, timelines = [], sendPeriods = [], tellFacts = { groups: [], webhooks: [], steps: [], mayCall: false }, checklistPaused = null, startChoices = null, dashboards = [], fillIns = [], handOvers = [], standInChoices = null, numberStyle }: {
   numberStyle: NumberStyle;
   /** How the Send Snapshot step stands, period by period (decided in the core for this viewer). */
   sendPeriods?: SnapshotStepPeriod[];
@@ -77,6 +79,7 @@ export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows,
   checklistPaused?: "none" | "mixed" | null;
   /** Groups a Tell step may name, and who each of the Workflow's Tell steps skips (decided in the core). */
   tellFacts?: TellEditorFacts;
+  startChoices?: WorkflowStartChoices | null;
   /** The last run of this Workflow on its own Asking Schedule (spec 0035). */
   askingRun?: RunInfo | null;
   /** The last runs, newest first (decided in the core). */
@@ -288,6 +291,7 @@ export function WorkflowScreen({ viewer, people, feeds = [], metrics, workflows,
             onChange={(a) => { const next = { ...cfg, asking: a }; if (!a) delete next.asking; setCfg(next); }} />
           {save}
           {notOwner}
+          {startChoices && <WebhookStart workflowId={current.id} choices={startChoices} />}
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             {promote && <Link href={promote} className="inline-flex min-h-11 items-center text-sm underline">Promote…</Link>}
             {canEdit && canCreate && <SaveWorkflowTemplate workflow={current} mine={templates.filter((t) => t.owner_id === viewer)} />}

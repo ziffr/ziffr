@@ -78,7 +78,9 @@ const KEEPS_AND_ASKS = [
   "packages/core/src/workspace-import-held.ts", // reads only which entry is the latest, to hold it again; no number
   "packages/core/src/internal/approval-note.ts", // reads only which period a filled-in value stands on and who entered it; no number
   "packages/core/src/webhook-task-facts.ts", // reads only the day a value was recorded; its numbers come from getSeriesOf
+  "packages/core/src/update-requests.ts", // reads only when the latest value of a period came; calculates nothing
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
+  "packages/core/src/provisional.ts", // asks whether a period has a value; a provisional number of a derived Metric is worked out by buildSeries
   "packages/core/src/workspace-data.ts",
   // Files that refuse or guard a Rating but also read: workflow-engine reads the value to compare (guarded, see UNUSUAL_CHECK_GUARDS).
   "packages/core/src/workflow-engine.ts",

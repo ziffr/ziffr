@@ -11,7 +11,7 @@ import { ObservationList, observationsQuery, SubmissionAnswer, SubmitObservation
 /** Lists one visible Metric's values, oldest first. */
 export const GET = metricRoute("metrics:read", async (actor, req, slug) => {
   const { limit, cursor, from, to } = observationsQuery.parse(query(req));
-  const page = await listObservations(actor, slug, { from, to, after: cursor, limit });
+  const page = await listObservations(actor, slug, { from, to, after: cursor, limit, provisional: true });
   return json(ObservationList.parse({ items: page.items, next: toCursor(page.next) }));
 });
 

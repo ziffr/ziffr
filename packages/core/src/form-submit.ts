@@ -48,11 +48,11 @@ export type FormLinkEntry = { value: string; breakdown?: string; period?: string
 
 /** Sends what was typed into a form that is no sign-in: the code is the Token's, and the intake takes only the running
  * period or one that Token was asked for. A Breakdown travels as "label value" lines; a typed total joins them as a
- * Total line. */
-export async function submitFormLink(code: string, entry: FormLinkEntry, effects: SubmissionEffects = submissionEffects): Promise<FormResult> {
+ * Total line. `promptId` is the Prompt of the form's row, where the server knows it. */
+export async function submitFormLink(code: string, entry: FormLinkEntry, effects: SubmissionEffects = submissionEffects, promptId?: number): Promise<FormResult> {
   const value = entry.value.trim();
   const breakdown = (entry.breakdown ?? "").trim();
   const text = breakdown ? `${breakdown}${value ? `\nTotal ${value}` : ""}` : value;
-  const result = await submitValue({ source: "web_form", sender: code, text: text.slice(0, MAX_TEXT), ...(entry.period === undefined ? {} : { formPeriod: entry.period }), ...formNote(entry.note) }, effects);
+  const result = await submitValue({ source: "web_form", sender: code, text: text.slice(0, MAX_TEXT), ...(promptId === undefined ? {} : { formPromptId: promptId }), ...(entry.period === undefined ? {} : { formPeriod: entry.period }), ...formNote(entry.note) }, effects);
   return askedAfter(withNoteWords(result, formNote(entry.note).valueNote), null, { linkCode: code });
 }

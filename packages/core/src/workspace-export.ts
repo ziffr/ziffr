@@ -12,6 +12,7 @@ import { choiceOf } from "./metric-choices";
 import { holdOf } from "./held-sending";
 import { pairLabels } from "./lineage";
 import { currentForecasts } from "./forecast-values";
+import { hasProvisional, provisionalValues } from "./provisional";
 import { readParts } from "./total-parts";
 import { isHidden } from "./hidden-filter";
 import { can, Forbidden, type Actor } from "./actor";
@@ -46,7 +47,7 @@ import { assertCanEditDashboard } from "./dashboards";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { METRIC_FILE_FORMAT_5 } from "@ziffr/pack";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
@@ -766,6 +767,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (records.some((r) => r.kind === "metric" && r.metric.format === METRIC_FILE_FORMAT_5) || (!everything && (await hasNoteHistory(ws, [...metricLabel.keys()])))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_NOTES_FORMAT;
   // And values left out, decisions' outcomes and what Snapshot figures rest on: an older Ziffr would let those count (asked up front, the records are streamed).
   if (!everything && (await hasHeld(ws, [...metricLabel.keys()]))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_HELD_FORMAT;
+  // And Provisional values only by a Ziffr that keeps them apart from values (spec 0149).
+  if (!everything && (await hasProvisional(ws, [...metricLabel.keys()]))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_PROVISIONAL_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }
@@ -827,6 +830,15 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     const parts = (f.breakdown ?? []).map((b) => ({ label: b.label, value: b.value, ...(b.parent ? { parent: b.parent } : {}) }));
     const full: ValueRecord = parts.length && parts.length <= WORKSPACE_EXPORT_LIMITS.breakdown ? { ...record, breakdown: parts } : record;
     if (!exportNumbersProblem(full, m.period, yearStart)) { tally.values++; yield full; }
+    else tally.leftOut++;
+  }
+  // Provisional values (spec 0149): only those still shown, marked, which an import keeps apart from values.
+  const early = await provisionalValues(ws, [m.id]);
+  const earlyBy = await names([...new Set(early.flatMap((p) => (p.submitterId ? [p.submitterId] : [])))]);
+  for (const p of early) {
+    const submittedBy = p.submitterId ? earlyBy.get(p.submitterId) : undefined;
+    const record: ValueRecord = { kind: "value", metric: m.label, period: p.period, value: p.value, provisional: true, asOf: p.asOf, ...(submittedBy ? { submittedBy } : {}) };
+    if (!exportNumbersProblem(record, m.period, yearStart)) { tally.values++; yield record; }
     else tally.leftOut++;
   }
   // Values, in the order they were recorded; a Breakdown with each, its labels opened.

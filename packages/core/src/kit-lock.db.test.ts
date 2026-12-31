@@ -1,6 +1,12 @@
 // The lock of a priced Starter Kit (GLOSSARY: Kit Trial, Locked Kit) against the database: after the trial nothing the
 // kit made can be changed by any route, its Dashboards are closed, and reading, removing and other content stay.
-import { createDashboard } from "./dashboards";
+import { createDashboard, placeWidget } from "./dashboards";
+import { getCanvasData } from "./access";
+import { importProvisional, recordProvisional, shownProvisional } from "./provisional";
+import { previewUpdateRequest } from "./update-requests";
+import { journeyMessage } from "./webhook-journey";
+import { createDerivedMetric } from "./derived-metrics";
+import { metricQuickLook } from "./quick-look";
 import { deleteDashboard } from "./dashboard-deletion";
 import { previewContentDelete } from "./content-delete";
 import { deleteChosenMetrics, planMetricDelete } from "./metric-delete";
@@ -97,6 +103,23 @@ const lock = (ws: string) => db().from("kit_terms").update({ trial_last_day: "20
 const obs = (ws: string, metric: number, person: string, period: string) => db().from("observations").insert({ workspace_id: ws, metric_id: metric, period_start: period, value: 1, submitter_id: person, source: "api" });
 
 describe("a priced Starter Kit", () => {
+  it("locked, is asked for no number today, takes no Provisional value and tells none to a Webhook", async () => {
+    const { w, actor, sara, kit } = await installed(true);
+    const period = `${new Date().toISOString().slice(0, 7)}-01`;
+    await importProvisional(w.id, kit, period, 987654, { asOf: new Date().toISOString().slice(0, 10) });
+    const send = { id: 1, workspace_id: w.id, type: "value.recorded", metric_id: kit, period_start: period, provisional: true, thread_message_id: null, workflow_id: null, person_id: null, waiting: false };
+    const env = { eventId: "evt_1", createdAt: new Date().toISOString(), workspaceId: w.id, source: { type: "app" } };
+    const told = async () => JSON.stringify(await journeyMessage(send as never, env as never));
+    // Shared with everyone, so a Workspace Webhook hears the number itself.
+    const everyone = (await db().from("groups").select("id").eq("workspace_id", w.id).eq("everyone", true).single().throwOnError()).data!;
+    await db().from("shares").insert({ workspace_id: w.id, object_type: "metric", object_id: kit, group_id: everyone.id, role: "viewer" }).throwOnError();
+    expect(await told()).toContain("987");
+    await lock(w.id);
+    expect((await previewUpdateRequest(actor, { metricId: kit })).cannot).toEqual([expect.objectContaining({ detail: "Locked by its Starter Kit." })]);
+    await expect(recordProvisional({ ws: w.id, metricId: kit, period, value: 5, submitterId: sara, source: "web_form", requestId: 1, said: "5" })).rejects.toThrow(KIT_LOCKED);
+    expect(await told()).not.toContain("987");
+  });
+
   it("has a trial: its links of the trial only, and values are recorded", async () => {
     const { w, actor, kit } = await installed();
     const [k] = await kitStandings(actor);
@@ -154,6 +177,33 @@ describe("a priced Starter Kit", () => {
     await deleteWorkflow(actor, flow);
     const states = (await db().from("period_states").select("metric_id, state").in("metric_id", [kit, own]).throwOnError()).data!;
     expect(Object.fromEntries(states.map((s) => [s.metric_id, s.state]))).toEqual({ [kit]: "submitted", [own]: "published" });
+  });
+
+  it("shows no Provisional value of a locked kit: not on a canvas, in Quick Look or through a View Link", async () => {
+    const { w, actor, sara, kit } = await installed();
+    const board = await createDashboard(actor, "Mine");
+    await placeWidget(actor, board, { type: "metric", id: kit });
+    await importProvisional(w.id, kit, `${new Date().toISOString().slice(0, 7)}-01`, 987654, { asOf: new Date().toISOString().slice(0, 10) });
+    const token = await createViewLink(actor, "dashboard", board, { label: "Board", expires: new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10), frozen: false });
+    const slug = (await db().from("metrics").select("slug").eq("id", kit).single().throwOnError()).data!.slug as string;
+    const shown = async () => ({
+      canvas: (await getCanvasData(w.id, sara, { seriesOf: [kit] })).provisional?.[kit]?.value,
+      quick: (await metricQuickLook(actor, slug).catch(() => null))?.provisional?.value,
+      link: JSON.stringify(await openViewLink(token)).includes("987654"),
+    });
+    expect(await shown()).toEqual({ canvas: 987654, quick: 987654, link: true });
+    await lock(w.id);
+    expect(await shown()).toEqual({ canvas: undefined, quick: undefined, link: false });
+  });
+
+  it("works out no Provisional value from a locked input", async () => {
+    const { w, actor, kit } = await installed();
+    const { slug } = (await db().from("metrics").select("slug").eq("id", kit).single().throwOnError()).data!;
+    const made = await createDerivedMetric(actor, { name: "Twice", formula: `{${slug}} * 2` });
+    await importProvisional(w.id, kit, `${new Date().toISOString().slice(0, 7)}-01`, 21, { asOf: new Date().toISOString().slice(0, 10) });
+    expect((await shownProvisional(w.id, [made.id]))[made.id]?.value).toBe(42);
+    await lock(w.id);
+    expect(await shownProvisional(w.id, [made.id])).toEqual({});
   });
 
   it("keeps the trial when a code ends before it", async () => {

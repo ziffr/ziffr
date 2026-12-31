@@ -15,6 +15,7 @@ import { assertManagesFeeds, liveFeed } from "./feeds";
 import { editableMetric } from "./metrics";
 import { normalizeMetric } from "./metric-row";
 import { hash } from "./internal/key-store";
+import { ADDRESS_WAITING, feedTimings, UNCHECKED_TIMING } from "./feed-frequency";
 import { feedScheduleOf } from "./feed-schedule";
 import { scheduleSentence } from "./feed-schedule-rules";
 import { IDEMPOTENCY_HOURS } from "./api-submissions";
@@ -193,6 +194,11 @@ export async function checkFeedSetup(actor: Actor, feedId: string, options: { ke
   // A template that runs on its own timing (a monthly report, say) does not follow the Feed's schedule, and the words must not promise it does.
   if (templateId && !templateUsesFeedSchedule(templateId)) notes.push({ level: "ok", text: "The template you downloaded runs on its own timing, set in its Schedule node in n8n. The schedule of this Feed is not used by it." });
   else notes.push({ level: "ok", text: `Its automation should run ${scheduleSentence(schedule.schedule).toLowerCase()}, ${schedule.timeZone}. A file downloaded before a change keeps the old schedule: download it again.` });
+  // Only the Metrics this person may change are named.
+  const timing = (await feedTimings(actor, [feed.person_id], new Set(metrics.map((m) => m.id))))[feed.person_id];
+  for (const w of timing.warnings) notes.push({ level: "todo", text: w.words });
+  if (timing.addressWaiting) notes.push({ level: "todo", text: ADDRESS_WAITING });
+  if (timing.unchecked) notes.push({ level: "ok", text: UNCHECKED_TIMING });
   // Where the template reads from (the sheet and its tab, ...): what the Feed does not hold yet is named, with what to do.
   const missing = templateId ? missingSheet(templateId, await templateSheetOf(actor, feed.person_id, templateId)) : [];
   if (missing.length) notes.push({ level: "todo", text: `Not given to Ziffr yet: ${missing.join(", ").toLowerCase()}. The file you downloaded still asks for ${missing.length === 1 ? "it" : "them"} in its Settings node (marked REPLACE-WITH). Fill ${missing.length === 1 ? "it" : "them"} in there, or download the file again and fill in where the numbers are first.${readsCells(templateId!) ? " A file that reads single cells needs no tab or table name." : ""}` });

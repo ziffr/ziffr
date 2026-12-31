@@ -141,7 +141,7 @@ export const auditedAsKey = <T>(keyId: number, work: () => Promise<T>): Promise<
 export const auditedAsActor = <T>(actor: { key?: { id: string | number } }, work: () => Promise<T>): Promise<T> => (actor.key ? auditedAsKey(Number(actor.key.id), work) : work());
 
 /** recordAudit for an Actor in their workspace. */
-export async function audit(actor: Actor, event: AuditInput): Promise<void> {
+export async function audit(actor: Actor | Pick<Actor, "personId" | "workspaceId">, event: AuditInput): Promise<void> {
   await recordAudit(actor.workspaceId, actor.personId, { ...event, accessKeyId: event.accessKeyId ?? viaKey.getStore() ?? null });
 }
 

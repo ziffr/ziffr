@@ -190,6 +190,10 @@ A timeout or an answer 502, 503 or 504 means "not now". The step errors and Zapi
 
 More: [When Ziffr cannot be reached](connect-any-system.md#when-ziffr-cannot-be-reached).
 
+## Start the Zap by a call
+
+A Zap with a schedule can also be started by a call ("Ziffr asks"): use the trigger **Webhooks by Zapier, Catch Raw Hook**, which hands you the headers, and add a **Filter** step right after it: continue only if the `Authorization` header exactly matches `Bearer ` and a long random key of your own. Without the filter anyone who learns the address can start the Zap. A Zapier filter cannot check Ziffr's Webhook signature, so use the key. Keep the address and the key to yourself.
+
 ## Keep the Feed Key safe
 
 - Anyone who can open or copy the Zap, or read its run history, can read the key in the header.

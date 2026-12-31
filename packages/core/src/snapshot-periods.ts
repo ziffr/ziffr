@@ -89,6 +89,8 @@ export function dataAsOf(data: CanvasData, end: string): CanvasData {
     pending: keepPeriods(data.pending),
     ...(data.soFar ? { soFar: keepPeriods(data.soFar) } : {}),
     locked: keepPeriods(data.locked),
+    // Completed periods only: a Provisional value is of a running one (spec 0149).
+    provisional: undefined,
     // A Goal tile's note of a period not over by `end` is left out: a Q1 Snapshot never shows a later note.
     ...(data.goals ? { goals: Object.fromEntries(Object.entries(data.goals).map(([id, g]) => [id, g.period && inSnapshot(periodById.get(Number(id)) ?? "day", g.period, end) ? g : { note: null }])) } : {}),
   };
