@@ -88,7 +88,6 @@
   "ZIFFR_STACK_MY_LIVE_N8N_URL": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
   "ZIFFR_STACK_OTHER_N8N_URL": "Tests only: a made-up target of the Stack Helper (its README documents the ZIFFR_STACK_<NAME>_ pattern).",
   "ZIFFR_PRIVATE_WORKBOOKS": "Test only: a folder of real workbooks outside the repository for the spec 0147 tests.",
-  "ZIFFR_SPREADSHEET_BUILT": "Test only: runs the spec 0147 tests written before the reader is built.",
   "ZIFFR_WORKBOOK_SEEDS": "Test only: how many random workbooks the spec 0147 property tests make.",
   "ZIFFR_WORKBOOK_START": "Test only: the first seed of the spec 0147 property tests."
 }

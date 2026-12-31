@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { checkKitFlow, fillKitFlow, webhookUse, type KitFlowFile } from "./kit-connect-fill";
 
 const DIR = new URL("../../../docs/automations/", import.meta.url);
-const templates = readdirSync(DIR).filter((f) => /-ziffr\.json$|^[a-z-]+\.json$/.test(f) && !["feed-templates.json", "template-steps.json"].includes(f)).map((f) => [f, JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as KitFlowFile] as const);
+const templates = readdirSync(DIR).filter((f) => /-ziffr\.json$|^[a-z-]+\.json$/.test(f) && !["feed-templates.json", "template-steps.json"].includes(f) && !f.endsWith("-folder.json")).map((f) => [f, JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as KitFlowFile] as const);
+// The "-folder.json" workflows of a Spreadsheet Source are left out above: they carry the Source's key, not a Feed Key,
+// and come filled in from spreadsheet-workflow.ts, never through Connect.
 const SITE = "https://ziffr.example.com";
 const step = (name: string, type: string, parameters: Record<string, unknown> = {}) => ({ name, type, typeVersion: 1, position: [0, 0], parameters });
 const fill = (nodes: KitFlowFile["nodes"]) => fillKitFlow({ nodes }, { address: SITE, slugs: { metric: "won" }, credential: "Ziffr key 1234", path: () => "p" });
@@ -18,6 +20,11 @@ describe("Connect n8n: what is taken", () => {
       const out = fillKitFlow(flow, { address: SITE, ...(webhook ? { webhook: { id: "w1" } } : { slugs: { metric: "won" } }), path: () => "p" });
       expect(out.flow.nodes.length, name).toBeGreaterThan(1);
     }
+  });
+
+  it("does not widen what it takes for the folder workflows of a Spreadsheet Source: a Drive step stays refused", () => {
+    const flow = JSON.parse(readFileSync(new URL("spreadsheet-google-drive-folder.json", DIR), "utf8")) as KitFlowFile;
+    expect(() => checkKitFlow(flow)).toThrow(/kind of step/);
   });
 
   it("knows its own signing flows as a kit writes them, and refuses a changed one", () => {

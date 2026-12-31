@@ -5,6 +5,7 @@
 //   node scripts/automation-templates/generate.mjs --check  fails when a file differs (CI runs this as a test)
 import { addChangePath } from "./change.mjs";
 import { addStartTrigger, HMAC, START_KEY_PLACEHOLDER } from "./start.mjs";
+import { folderFlows } from "./folder.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -76,8 +77,8 @@ class WF {
     const manual = { parameters: {}, id: nid(this.key, name), name, type: "n8n-nodes-base.manualTrigger", typeVersion: 1, position: [schedule.position[0], schedule.position[1] + 140] };
     return { nodes: [...this.nodes, manual], conn: { ...this.conn, [name]: clone(this.conn[schedule.name]) } };
   }
-  // A node that sends the Feed Key follows no redirect, so the key is never carried on to another address.
-  file() { const { nodes, conn } = this.withManualStart(); for (const n of nodes) if (n.credentials?.httpHeaderAuth?.name === "Ziffr Feed Key") n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
+  // A node that sends the Feed Key or a Spreadsheet Source's key follows no redirect, so it is never carried on elsewhere.
+  file() { const { nodes, conn } = this.withManualStart(); for (const n of nodes) if (["Ziffr Feed Key", "Ziffr Spreadsheet Key"].includes(n.credentials?.httpHeaderAuth?.name)) n.parameters.options = { ...n.parameters.options, redirect: { redirect: { followRedirects: false } } }; return { name: this.name, nodes, connections: conn, settings: { executionOrder: "v1", ...(this.timezone ? { timezone: this.timezone } : {}) }, pinData: {}, active: false, tags: [] }; }
 }
 
 /** The task-list workflows also name whose list this is: they take only that person's Tasks (a Webhook is sent every Action of the Workspace). */
@@ -1362,9 +1363,10 @@ export function generate() {
   const feeds = { "google-sheets-feed.json": sheetsFeed(), "excel-feed.json": excelFeed(), "notion-feed.json": notionFeed(), "stripe-feed.json": stripeFeed(), "shopify-feed.json": shopifyFeed(), "hubspot-feed.json": hubspotFeed(), "bigquery-feed.json": bigqueryFeed(), "snowflake-feed.json": snowflakeFeed(), "airtable-feed.json": airtableFeed(), "hubspot-forecast-feed.json": hubspotForecast(), "salesforce-forecast-feed.json": salesforceForecast(), "pipedrive-forecast-feed.json": pipedriveForecast(), "attio-forecast-feed.json": attioForecast(), "zoho-forecast-feed.json": zohoForecast(), "servicenow-feed.json": servicenowFeed(), "zendesk-feed.json": zendeskFeed(), "netsuite-feed.json": netsuiteFeed(), "zuora-feed.json": zuoraFeed(), "google-forms-feed.json": formsFeed(), "any-feed.json": anyFeed() };
   // "When something changes", for the Feed templates whose source can push (change.mjs).
   for (const t of FEED_TEMPLATES) addChangePath(feeds[t.file], t.id, nid);
+  const folders = folderFlows((key, name) => new WF(key, name), nid);
   // Every flow can be started by a call (start.mjs); the "from Ziffr" ones already are, by their own webhook.
-  for (const [file, w] of Object.entries({ ...all, ...feeds })) if (!file.endsWith("-from-ziffr.json")) addStartTrigger(w, nid);
-  const texts = Object.fromEntries(Object.entries({ ...all, ...feeds }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
+  for (const [file, w] of Object.entries({ ...all, ...feeds, ...folders })) if (!file.endsWith("-from-ziffr.json")) addStartTrigger(w, nid);
+  const texts = Object.fromEntries(Object.entries({ ...all, ...feeds, ...folders }).map(([f, w]) => [f, JSON.stringify(w.file(), null, 2) + "\n"]));
   // First-run honesty (spec 0130, decision 6): each template carries the hash of its file as shipped and what it was tried
   // against for real (scripts/automation-templates/trials.json, the one place a trial is written).
   const { trials } = JSON.parse(readFileSync(new URL("trials.json", here), "utf8"));

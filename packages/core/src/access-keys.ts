@@ -168,6 +168,19 @@ export async function revokeKeysForGuestChange(actor: Actor, personId: string): 
     .select("id, name, created_by, kind, connection_id");
   if (error) throw new Error("Their Access Keys could not be revoked. Try again.");
   for (const key of data ?? []) await closeRevoked(actor, key);
+  await endSpreadsheetKeys(actor, personId);
+}
+
+/** The keys of the person's Spreadsheet Sources end with their Access Keys, so none comes back with a later role. */
+async function endSpreadsheetKeys(actor: Actor, personId: string): Promise<void> {
+  const failed = "Their spreadsheet keys could not be revoked. Try again.";
+  const sources = await db().from("spreadsheet_sources").select("id").eq("workspace_id", actor.workspaceId).eq("person_id", String(personId));
+  if (sources.error) throw new Error(failed);
+  if (!sources.data.length) return;
+  const { data, error } = await db().from("spreadsheet_keys").update({ revoked_at: new Date().toISOString() })
+    .in("source_id", sources.data.map((s) => s.id)).is("revoked_at", null).select("id");
+  if (error) throw new Error(failed);
+  if (data.length) await audit(actor, { kind: "spreadsheet_key.revoked", object: { type: "person", id: String(personId) } });
 }
 
 /** The Actor a presented secret acts as, or null when it is unknown, wrong, revoked, ended, or its creator has left or is a Guest.

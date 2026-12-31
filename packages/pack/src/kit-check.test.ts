@@ -219,6 +219,14 @@ describe("a name Ziffr may have added to", () => {
     const res = checkKit({ ...good, "flows/a.json": flow({}, { name: "Mine · Secret margin", tags: [] }) });
     expect(res.ok && res.warnings?.map((w) => w.file)).toEqual(["flows/a.json"]);
   });
+
+  it("prints the separator it speaks of", () => {
+    const named = { ...good, "flows/a.json": flow({}, { name: "Mine · Secret margin", tags: [] }) };
+    const warned = checkKit(named);
+    expect(warned.ok && warned.warnings?.[0].message).toContain("“ · ”");
+    const refused = checkKit({ ...good, "flows/a.json": flow({ parameters: { content: "## Start here\nZiffr filled in its address" } }, { name: "Mine · Sales · Acme", tags: [] }) });
+    expect(said(refused)).toContain("remove the first “ · ”");
+  });
 });
 
 describe("the Ziffr address still to be filled in", () => {

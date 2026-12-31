@@ -7,6 +7,7 @@ import { db } from "./db";
 
 /** The tables a Showcase Workspace may hold rows in: its own records, nothing that reaches outside or lets anyone in. */
 const SHOWCASE_MAY_HOLD: string[] = [
+  "spreadsheet_sources", "spreadsheet_places", "spreadsheet_names", "spreadsheet_confirmations",
   // The short lock on who writes the Installation's figures into a Workspace (#2348): a time only; it sends nothing and lets nobody in.
   "operations_figures_claims",
   // Saved App Looks are colours, fonts and corners: they reach nothing outside and let nobody in (#3704).

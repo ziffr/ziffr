@@ -14,8 +14,8 @@ import { db } from "./db";
 import { endFeedProposals } from "./feed-proposal-end";
 
 /** What ended for one Workspace. */
-type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number };
-const NONE = (): Ended => ({ viewLinks: 0, feedKeys: 0, accessKeys: 0, webhooks: 0, personalWebhooks: 0, calendarLinks: 0, spreadsheetLinks: 0 });
+type Ended = { viewLinks: number; feedKeys: number; accessKeys: number; webhooks: number; personalWebhooks: number; calendarLinks: number; spreadsheetLinks: number; spreadsheetKeys: number };
+const NONE = (): Ended => ({ viewLinks: 0, feedKeys: 0, accessKeys: 0, webhooks: 0, personalWebhooks: 0, calendarLinks: 0, spreadsheetLinks: 0, spreadsheetKeys: 0 });
 const FAILED = "Their account is blocked, but Ziffr could not end everything they made. Block them again to finish.";
 
 /** Unwraps a result of the database: a failure is an error, never "nothing to end". */
@@ -69,6 +69,9 @@ export async function endWhatBlockedPersonMade(personId: string): Promise<number
 
   for (const c of got(await db().from("calendar_links").delete().eq("person_id", id).select("workspace_id"))) bump(c.workspace_id, "calendarLinks");
   for (const l of got(await db().from("spreadsheet_links").delete().eq("person_id", id).select("workspace_id"))) bump(l.workspace_id, "spreadsheetLinks");
+  // The keys that let a workflow hand their fetched spreadsheets over.
+  const sources = got(await db().from("spreadsheet_sources").select("id").eq("person_id", id)).map((r) => r.id as number);
+  if (sources.length) for (const k of got(await db().from("spreadsheet_keys").update({ revoked_at: now }).in("source_id", sources).is("revoked_at", null).select("workspace_id"))) bump(k.workspace_id, "spreadsheetKeys");
   await endFeedProposals({ personId: id }, "blocked");
   // Open links in messages from Ziffr, in every Workspace, as for an Away.
   await endLinksOf(id, "blocked");

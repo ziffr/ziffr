@@ -33,7 +33,7 @@ case "${1:-}" in
         *"not built"*) echo "building the app (not built yet; minutes)..." ;;
         *) echo "rebuilding the app (core changed; minutes): ${STATE#stale: }" ;;
       esac
-      pnpm --filter @ziffr/web build >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
+      NODE_OPTIONS=--max-old-space-size=8192 pnpm --filter @ziffr/web build >"$LOG" 2>&1 || { tail -20 "$LOG"; exit 1; }
     fi
     cd apps/web
     nohup node ./node_modules/next/dist/bin/next start -p 3000 >>"$LOG" 2>&1 &
