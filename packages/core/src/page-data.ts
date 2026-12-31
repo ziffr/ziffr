@@ -243,11 +243,12 @@ function seenOnly(all: Metric[], visible: ReadonlySet<number>): Metric[] {
   return withoutUnseenInputs(seen, new Set(seen.map((m) => m.slug)));
 }
 
-/** Workflows as the actor may be shown them: Webhook ids in a Tell step only for those who manage Webhooks, and
+/** Workflows as the actor may be shown them: Webhook ids in a step only for those who manage Webhooks, no "Call a
+ * Webhook" step at all for a Guest (where the numbers go is the Workspace's business), and
  * Checklist Items' words and people only where they may read them (rule 3, checklist.ts). */
 function withoutWebhookIds<W extends { config: unknown }>(actor: Actor, workflows: W[]): W[] {
   if (mayManageWebhooks(actor)) return workflows;
-  return workflows.map((w) => ({ ...w, config: { ...(w.config as object), steps: ((w.config as { steps?: Record<string, unknown>[] } | null)?.steps ?? []).map((step) => Object.fromEntries(Object.entries(step).filter(([k]) => k !== "webhooks"))) } }));
+  return workflows.map((w) => ({ ...w, config: { ...(w.config as object), steps: ((w.config as { steps?: Record<string, unknown>[] } | null)?.steps ?? []).filter((step) => actor.role !== "guest" || step.type !== "call_webhook").map((step) => Object.fromEntries(Object.entries(step).filter(([k]) => k !== "webhooks"))) } }));
 }
 
 /** The Workflows page: the workspace's Workflows and, for the Metrics the person sees, their states and submitters

@@ -8,6 +8,7 @@
   "data": {
     "ref": "ZIF-12",
     "kind": "task",
+    "purpose": "task",
     "status": "answered",
     "due": "2026-11-27",
     "assignee": {

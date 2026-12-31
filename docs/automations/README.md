@@ -49,6 +49,8 @@ If you change the schedule later, download the file again and import it: the sch
 
 To fetch a Scheduled Export as soon as it is ready, see [Scheduled Exports](exports.md).
 
+To run a Feed's workflow again when its number did not arrive, see [Run a Feed again](run-feed-again.md).
+
 ## Was a template tried for real?
 
 Each guide says whether the template ran against a real account. A trial counts only for the version of the file that was tried.

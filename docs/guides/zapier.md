@@ -232,6 +232,10 @@ On the first run, watch for:
 
 Nobody asks a Feed for a value. Give the Metric's Workflow an **Escalation** step, so the owner hears when the Zap stops sending.
 
+## When a number is missing
+
+Ziffr can call Zapier when the number has not arrived by its Due Date: add a Webhook with the event **A number is missing after its Due Date** (`value.missing`) and see [Run a Feed again](../automations/run-feed-again.md#make-and-zapier).
+
 ## Related
 
 - [Feeds](feeds.md)

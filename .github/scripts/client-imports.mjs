@@ -57,6 +57,8 @@ const PURE = new Set([
   "missing-rules",
   // The words about a Starter Kit's Metrics joining its Workflow: no imports at all.
   "pack-join-words",
+  // The events a Webhook may take, by subject (spec 0148): data only, no imports.
+  "webhook-event-list",
   // The start keys of a downloaded flow (spec 0149): Web Crypto only, no database, no Actor.
   "flow-start",
 ]);

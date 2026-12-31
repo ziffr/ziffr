@@ -39,6 +39,7 @@ const ALLOWED = new Set([
   "packages/core/src/metric-flow.ts", // Where used (spec 0120): readOfferedNames only, names of offered inputs as the existing member rule gives them
   "packages/core/src/export-runs.ts", // Export Runs (spec 0132): nobody's run, so `offeredBeyondMembers` only, through the Beyond members switch, judged at each run and read
   "packages/core/src/types.ts", // the type of the block only
+  "packages/core/src/dashboard-status.ts", // the Dashboard status list: the reader of a person's own Dashboard page, audience member (Guest: beyond), name and period only, never a value; dashboard-status.db.test.ts
   "apps/web/src/components/dashboard-view.tsx", // a person's own Dashboard page: audience member
   "apps/web/src/views/offered-tile.tsx", // draws a tile, type only
   "apps/web/src/app/dashboards/[id]/present/page.tsx", // Present mode of a person's own Dashboard: audience member (Guest: beyond)

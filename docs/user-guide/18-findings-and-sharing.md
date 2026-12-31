@@ -150,7 +150,7 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 
 ### Interim and Closing Snapshots
 
-A period is closed for a dashboard once every Metric on it is locked for the period, or once its closing day has passed: 5 days after the period ends, or the number of days the owner set under **Take one by itself…**.
+A period is closed for a dashboard once all values are in for the period (as for [Automatic Snapshots](#automatic-snapshots); no Workflow is needed), or once its closing day has passed: 5 days after the period ends, or the number of days the owner set under **Take one by itself…**.
 
 | | **Interim Snapshot** | **Closing Snapshot** |
 | --- | --- | --- |
@@ -210,7 +210,18 @@ The owner can have a dashboard take its own.
 3. Set **Wait at most (days)** (0 to 60, 5 by default).
 4. Press **Save**.
 
-Each Snapshot is taken in the owner's name once every Metric is **Locked** for every period in it, or after that many days past the end, whichever comes first. With **Every year**, a monthly Metric needs all twelve months Locked. The owner is told it is ready to write up. It stays a draft until shown. A deleted one is not taken again.
+Each Snapshot is taken in the owner's name once all values are in, at the latest after that many days past the end. No Workflow is needed: without one the Snapshot is taken when all values are in.
+
+| On the dashboard | It is in when |
+| --- | --- |
+| A Metric with a Workflow | Every period of it inside the Snapshot's period is **Locked**. With **Every year**, a monthly Metric needs all twelve months. |
+| A Metric without a Workflow | Every such period has a value, and none waits for approval or was sent back. |
+| A calculated Metric or a total | All the Metrics it is calculated from are in, whether or not they are on the dashboard. |
+| An archived Metric | It never holds up the Snapshot. |
+
+A number [offered by another Workspace](31-how-your-numbers-are-kept.md) inside a calculation cannot be judged, so such a period waits for the days to pass.
+
+The number of days may be longer than the period, such as 10 days for **Every week**: each week is then taken 10 days after it ends. When you first turn this on, or after an outage, Ziffr takes only the latest period whose days have passed, not the whole history. The owner is told it is ready to write up. It stays a draft until shown. A deleted one is not taken again.
 
 ### Sent by a Workflow
 

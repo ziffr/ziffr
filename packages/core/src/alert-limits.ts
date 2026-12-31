@@ -22,6 +22,14 @@ export const TELL_PEOPLE_PER_STEP = 20;
 export const TELL_GROUPS_PER_STEP = 10;
 /** Webhooks one Tell step names (spec 0034): they get the message as a program, so the number is small. */
 export const TELL_WEBHOOKS_PER_STEP = 3;
+/** Most "Call a Webhook" steps of one Workflow (spec 0148), as many as Tell steps. */
+export const CALL_WEBHOOK_STEPS_PER_WORKFLOW = 3;
+/** Most characters of a "Call a Webhook" step's short name. */
+export const CALL_WEBHOOK_NAME_MAX = 40;
+/** Most working days after the period ends a "Call a Webhook" step may be set to. */
+export const CALL_WEBHOOK_DAYS_AFTER_MAX = 60;
+/** Most working days before or after the Due Date a "Call a Webhook" step may be set to. */
+export const CALL_WEBHOOK_DAYS_FROM_DUE_MAX = 20;
 
 /** Checklist Items one Workflow holds (spec 0045): its own count, apart from the other steps' 12. */
 export const CHECKLIST_ITEMS_PER_WORKFLOW = 20;

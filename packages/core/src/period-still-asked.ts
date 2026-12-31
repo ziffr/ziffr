@@ -30,7 +30,8 @@ const readPeriod: PeriodReader = async (ws, metricId, period) => {
  * rejection (`rejected`) and the note a send-back writes. A value that is merely `submitted` (just corrected, or restored by
  * an Undo, waiting to be judged) is in. A Correction clears the note, so an older send-back does not outlive it. Known limit,
  * on the safe side: an Undo restores the state but not the note, so a sent-back value it brings back reads as in. */
-const askedAgain = (s: PeriodRead["state"]) => s?.state === "submitted" && !s.so_far && !s.unapproved && (s.rejected === true || (s.note ?? "").startsWith(SENT_BACK));
+/** Whether a period in this state is asked for once more: sent back or rejected. */
+export const askedAgain = (s: PeriodRead["state"]) => s?.state === "submitted" && !s.so_far && !s.unapproved && (s.rejected === true || (s.note ?? "").startsWith(SENT_BACK));
 
 /** Whether the period's number is in: a value is there (also one waiting for Approval) and it was not sent back or rejected.
  * Fails closed: a read error counts as in, because not asking is the safe side. */

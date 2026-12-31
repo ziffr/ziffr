@@ -8,6 +8,7 @@ import { addStartTrigger, HMAC, START_KEY_PLACEHOLDER } from "./start.mjs";
 import { folderFlows } from "./folder.mjs";
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
+import { runFeedAgain } from "./run-feed-again.mjs";
 import { fileURLToPath } from "node:url";
 import { makeFeedBlueprint } from "../../packages/core/src/make-blueprint.ts";
 
@@ -1356,6 +1357,7 @@ export function generate() {
     "microsoft-todo-from-ziffr.json": listFrom(todo), "microsoft-todo-to-ziffr.json": listTo(todo),
     "google-tasks-from-ziffr.json": listFrom(google), "google-tasks-to-ziffr.json": listTo(google),
     "asana-from-ziffr.json": asanaFrom(asana), "asana-to-ziffr.json": listTo(asana),
+    "run-feed-again-from-ziffr.json": { file: runFeedAgain },
     "todoist-from-ziffr.json": todoistFrom(), "todoist-to-ziffr.json": todoistTo(),
     "planner-from-ziffr.json": plannerFrom(), "planner-to-ziffr.json": plannerTo(),
     "exports-from-ziffr.json": exportsFrom(),

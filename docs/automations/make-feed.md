@@ -38,6 +38,10 @@ On the first run, watch for:
 
 <!-- steps:end -->
 
+## When a number is missing
+
+Ziffr can call Make when the number has not arrived by its Due Date: add a Webhook with the event **A number is missing after its Due Date** (`value.missing`) and see [Run a Feed again](run-feed-again.md#make-and-zapier).
+
 ## Start it by a call
 
 The blueprint runs on the schedule you choose in Make. To start it by a call as well ("Ziffr asks"), add a second scenario or replace the schedule with **Webhooks, Custom webhook**, switch on **Get request headers**, and put a filter right after it: header `authorization` equals `Bearer ` and a long random key of your own. Without the filter anyone who learns the address can start the scenario. Make cannot check Ziffr's Webhook signature in a filter, so use the key. Keep the address and the key to yourself.

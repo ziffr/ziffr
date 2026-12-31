@@ -327,7 +327,7 @@ async function send(ctx: Ctx, m: Metric, a: Row, c: AlertCondition, view: View):
   if (!sees) return pauseNoAccess(ctx.ws, a);
   // The person's own Personal Webhooks named on the Alert hear the crossing too (spec 0037): their own count and caps, so
   // the day's Alert messages do not stand in their way. The send judges the Alert and the person's sight again.
-  if (a.webhook_ids?.length && c.kind !== "missing_after_due") await queueAlertFiredToPersonal(ctx.ws, { id: a.id, personId: a.person_id, webhookIds: a.webhook_ids, metricId: m.id, period: view.period });
+  if (a.webhook_ids?.length) await queueAlertFiredToPersonal(ctx.ws, { id: a.id, personId: a.person_id, webhookIds: a.webhook_ids, metricId: m.id, period: view.period });
   const claim = await claimAlertMessage(ctx.ws, a.person_id);
   if (claim !== "send" && claim !== "note") return;
   const yearStart = await yearStartFor(ctx.ws, m.period);

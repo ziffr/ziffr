@@ -76,6 +76,7 @@ const READS: readonly string[] = [
   "picker-actions:standingState",
   "home-waiting-actions:approvalAbout",
   "home-waiting-actions:giveAllForm",
+  "quick-look-actions:dashboardStatusList",
   "quick-look-actions:metricQuickLook",
   "quick-look-actions:quickLookTimeline",
   "search-actions:searchEverything",

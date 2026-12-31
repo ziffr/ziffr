@@ -22,10 +22,12 @@ function fakeNotices() {
   return { sent, effects };
 }
 
-/** A dashboard with one monthly Metric, its owner and an Editor. */
+/** A dashboard with one monthly Metric that has a Workflow, so a period waits for its Lock; its owner and an Editor. */
 async function setup() {
   const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
-  const rev = await w.metric(sara, { name: "Revenue" });
+  const flow = await db().from("workflows").insert({ workspace_id: w.id, name: "Check", owner_id: sara, config: { steps: [] } }).select("id").single();
+  expect(flow.error).toBeNull();
+  const rev = await w.metric(sara, { name: "Revenue", workflow_id: flow.data!.id });
   await w.value(rev.id, "2026-10-01", 100);
   const dash = await createDashboard(w.actor(sara), "Monthly");
   await placeWidget(w.actor(sara), dash, { type: "metric", id: rev.id });
@@ -53,8 +55,10 @@ describe("automatic Snapshots", () => {
     const { w, owner, rev, dash } = await setup();
     await setAutoSnapshots(owner, dash, { every: "month", waitDays: 5 });
     const { sent, effects } = fakeNotices();
-    // 2 Nov: October is complete but not Locked, and five days have not passed.
-    expect(await takeDueSnapshots(w.id, "2026-11-02", effects)).toEqual({ taken: 0, failed: 0 });
+    // 2 Nov: October is complete but not Locked, and five days have not passed. September's wait has: it alone is taken.
+    expect(await takeDueSnapshots(w.id, "2026-11-02", effects)).toEqual({ taken: 1, failed: 0 });
+    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["September 2026"]);
+    sent.length = 0;
     // Locked: taken at once, before the wait is over.
     await w.lock(rev.id, "2026-10-01");
     expect(await takeDueSnapshots(w.id, "2026-11-03", effects)).toEqual({ taken: 1, failed: 0 });
@@ -71,20 +75,21 @@ describe("automatic Snapshots", () => {
     const { w, owner, rev, dash } = await setup();
     await setAutoSnapshots(owner, dash, { every: "month", waitDays: 5 });
     const { effects } = fakeNotices();
-    // October ends on the 31st: five days later is 5 November.
-    expect(await takeDueSnapshots(w.id, "2026-11-04", effects)).toEqual({ taken: 0, failed: 0 });
+    // October ends on the 31st: five days later is 5 November. Until then only September, whose wait is over.
+    expect(await takeDueSnapshots(w.id, "2026-11-04", effects)).toEqual({ taken: 1, failed: 0 });
     expect(await takeDueSnapshots(w.id, "2026-11-05", effects)).toEqual({ taken: 1, failed: 0 });
     const q = await createDashboard(owner, "Quarterly");
     await placeWidget(owner, q, { type: "metric", id: rev.id });
     await setAutoSnapshots(owner, q, { every: "quarter", waitDays: 30 });
     await w.lock(rev.id, "2026-07-01");
     await w.lock(rev.id, "2026-08-01");
-    expect(await takeDueSnapshots(w.id, "2026-10-02", effects)).toEqual({ taken: 0, failed: 0 });
-    await w.lock(rev.id, "2026-09-01");
-    // September Locked completes Q3, and the monthly dashboard's September too.
+    // Before September is Locked: the latest due ones, August and Q2.
     expect(await takeDueSnapshots(w.id, "2026-10-02", effects)).toEqual({ taken: 2, failed: 0 });
-    expect((await listSnapshots(owner, q)).map((s) => s.label)).toEqual(["Q3 2026"]);
-    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["October 2026", "September 2026"]);
+    await w.lock(rev.id, "2026-09-01");
+    // September Locked completes Q3; the monthly dashboard has its September already.
+    expect(await takeDueSnapshots(w.id, "2026-10-02", effects)).toEqual({ taken: 1, failed: 0 });
+    expect((await listSnapshots(owner, q)).map((s) => s.label)).toEqual(["Q3 2026", "Q2 2026"]);
+    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["October 2026", "September 2026", "August 2026"]);
   });
 
   it("take a year once its every month is Locked and not before, once only (spec 0020)", async () => {
@@ -111,15 +116,16 @@ describe("automatic Snapshots", () => {
     await setAutoSnapshots(owner, dash, { every: "half", waitDays: 10 });
     const { effects } = fakeNotices();
     for (const m of ["07", "08", "09", "10", "11"]) await w.lock(rev.id, `2026-${m}-01`);
-    expect(await takeDueSnapshots(w.id, "2027-01-05", effects)).toEqual({ taken: 0, failed: 0 });
+    // H2 is neither all Locked nor past its wait; the first half of 2026 is the latest due.
+    expect(await takeDueSnapshots(w.id, "2027-01-05", effects)).toEqual({ taken: 1, failed: 0 });
     await w.lock(rev.id, "2026-12-01");
     expect(await takeDueSnapshots(w.id, "2027-01-06", effects)).toEqual({ taken: 1, failed: 0 });
-    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["H2 2026"]);
+    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["H2 2026", "H1 2026"]);
     expect(await takeDueSnapshots(w.id, "2027-01-07", effects)).toEqual({ taken: 0, failed: 0 });
     // Without Locks, the first half of 2027 is taken ten days after it ends: 10 July.
     expect(await takeDueSnapshots(w.id, "2027-07-09", effects)).toEqual({ taken: 0, failed: 0 });
     expect(await takeDueSnapshots(w.id, "2027-07-10", effects)).toEqual({ taken: 1, failed: 0 });
-    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["H1 2027", "H2 2026"]);
+    expect((await listSnapshots(owner, dash)).map((s) => s.label)).toEqual(["H1 2027", "H2 2026", "H1 2026"]);
   });
 
   it("take a year of daily Metrics once every day is Locked, past a thousand Locks", async () => {
@@ -140,10 +146,11 @@ describe("automatic Snapshots", () => {
     // All but the last day of the last Metric: 1,097 Locks, more than one request returns.
     expect((await db().from("period_states").insert(rows.slice(0, -1))).error).toBeNull();
     const { effects } = fakeNotices();
-    expect(await takeDueSnapshots(w.id, "2029-01-02", effects)).toEqual({ taken: 0, failed: 0 });
+    // 2028 waits for its last Lock; 2027, long past its wait, is taken meanwhile.
+    expect(await takeDueSnapshots(w.id, "2029-01-02", effects)).toEqual({ taken: 1, failed: 0 });
     expect((await db().from("period_states").insert(rows.slice(-1))).error).toBeNull();
     expect(await takeDueSnapshots(w.id, "2029-01-02", effects)).toEqual({ taken: 1, failed: 0 });
-    expect((await listSnapshots(owner, y)).map((s) => s.label)).toEqual(["2028"]);
+    expect((await listSnapshots(owner, y)).map((s) => s.label)).toEqual(["2028", "2027"]);
   });
 
   it("stop when the dashboard is handed over, and never run in the demo (second security review)", async () => {

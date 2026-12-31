@@ -21,6 +21,26 @@ export function addWorkingDays(date: string, n: number) {
   return isoDay(d);
 }
 
+/** The day a "Call a Webhook" step calls for a period that ends on `end` (spec 0148): `day` working days after that end,
+ * or from the Due Date, before it when negative. */
+export function callMoment(step: { from: "period_end" | "due"; day: number }, end: string, dueWorkingDays: number): string {
+  const from = step.from === "due" ? addWorkingDays(end, Math.max(0, dueWorkingDays)) : end;
+  if (step.day >= 0) return addWorkingDays(from, step.day);
+  let d = parseISO(from);
+  for (let left = -step.day; left > 0; ) {
+    d = addDays(d, -1);
+    if (!isWeekend(d)) left--;
+  }
+  return isoDay(d);
+}
+
+/** When a "Call a Webhook" step calls, in words. */
+export function callWords(s: { from: "period_end" | "due"; day: number }): string {
+  const days = `${Math.abs(s.day)} working day${Math.abs(s.day) === 1 ? "" : "s"}`;
+  if (s.from === "period_end") return s.day ? `${days} after the period ends` : "When the period ends";
+  return s.day ? `${days} ${s.day < 0 ? "before" : "after"} the due date` : "On the due date";
+}
+
 /** The Due Date offset of a new Workflow when none is given: the fewest working days after a period ends that puts the
  * Due Date after the first ask that follows that end, so a value is never due before Ziffr asks for it. The largest of
  * the next periods' offsets (period ends fall on changing weekdays), at most 30. No Asking Schedule asks every day. */
@@ -91,6 +111,7 @@ export function stepLabel(s: WorkflowStep, people: Profile[], groups: { id: numb
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];
       return `${s.day} working day${s.day === 1 ? "" : "s"} after the period: tell ${who.length ? who.join(", ") : "the people chosen"} ${words}`;
     }
+    case "call_webhook": return `${callWords(s)}: call ${!s.webhooks ? "a Webhook" : s.webhooks.length ? `${s.webhooks.length} Webhook${s.webhooks.length === 1 ? "" : "s"}` : "no Webhook yet"}${s.name ? ` (${s.name})` : ""}`;
     case "send_snapshot": {
       // The dashboard is named only when the viewer may open it (the page is given those); otherwise it is "a dashboard".
       const who = [...s.people.map(name), ...s.groups.map((g) => groups.find((x) => x.id === g)?.name ?? "a Group")];
@@ -120,4 +141,4 @@ function tellWords(c: Extract<WorkflowStep, { type: "tell" }>["condition"]): str
 }
 
 /** The short name of each kind of Workflow step. */
-export const STEP_TITLE: Record<WorkflowStep["type"], string> = { remind: "Remind", escalate: "Escalate", check: "Check", approve: "Approve", tell: "Tell", publish: "Publish", checklist: "Checklist item", send_snapshot: "Send Snapshot" };
+export const STEP_TITLE: Record<WorkflowStep["type"], string> = { remind: "Remind", escalate: "Escalate", check: "Check", approve: "Approve", tell: "Tell", publish: "Publish", checklist: "Checklist item", send_snapshot: "Send Snapshot", call_webhook: "Call a Webhook" };

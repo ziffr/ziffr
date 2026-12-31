@@ -20,29 +20,126 @@ export type DoneReason = "done" | "answered" | "closed" | "metric_archived" | "m
 export type SendType = WebhookEvent | "ping";
 
 /** What a send row is about, as ids. */
-export type SendSubject = { actionId?: number; threadMessageId?: number | null; metricId?: number | null; period?: string; reason?: DoneReason | null };
+export type SendSubject = {
+  actionId?: number; threadMessageId?: number | null; metricId?: number | null; period?: string; reason?: DoneReason | null;
+  /** The Workflow of a period event; for a Metric's event it is looked up. */
+  workflowId?: number | null;
+  /** Who the event is about: the person asked, or who (or which Feed) sent the value. */
+  personId?: string | null;
+  /** Whether a value that was sent in then waited. */
+  waiting?: boolean;
+  /** A "Call a Webhook" step: its id in the Workflow. */
+  stepId?: string;
+  /** A "Call a Webhook" step: the Workspace Webhooks it names; no other Workspace Webhook hears it. */
+  named?: readonly string[];
+  /** Tell this only once in the Workspace under this key, however often the change is seen again. */
+  once?: string;
+};
 
 /** Writes a send row for each enabled Webhook of the Workspace that chose this event, and returns how many it wrote.
  * Never throws: the change has happened, and a Webhook must not undo or fail it. */
 export async function queueWebhookEvent(workspaceId: string, type: WebhookEvent, source: ChangeSource, subject: SendSubject): Promise<number> {
+  return queueWebhookEvents(workspaceId, type, source, [subject]);
+}
+
+type Hook = { id: string; owner_id: string | null; metric_ids: number[] | null; only_workflow_ids: number[] | null; only_metric_ids: number[] | null };
+
+/** The same for many subjects at once (a period closing): a fixed number of queries however many there are, so the action
+ * that caused it is not slowed. */
+export async function queueWebhookEvents(workspaceId: string, type: WebhookEvent, source: ChangeSource, all: readonly SendSubject[]): Promise<number> {
   // An Action event names a Metric (spec 0034). A Checklist Task has none (metric_id null) and is never sent to a Webhook (spec 0045).
-  if (type.startsWith("action.") && subject.metricId === null) return 0;
+  const subjects = type.startsWith("action.") ? all.filter((s) => s.metricId !== null) : all;
   try {
-    // `value.recorded` is for Personal Webhooks only (spec 0037): a Workspace Webhook is never sent it.
-    const { data: shared } = type === "value.recorded" ? { data: [] } : await db().from("webhooks").select("id").eq("workspace_id", workspaceId).is("owner_id", null).is("disabled_at", null).contains("events", [type]);
-    const hooks = [...(shared ?? []), ...(await personalRecipients(workspaceId, type, subject))];
+    if (!subjects.length) return 0;
+    const { data, error } = await db().from("webhooks").select("id, owner_id, metric_ids, only_workflow_ids, only_metric_ids").eq("workspace_id", workspaceId).is("disabled_at", null).contains("events", [type]);
+    if (error) return queueFailed(error);
+    let hooks = (data ?? []) as Hook[];
+    // A Tell step's and a Scheduled Export's own events are queued by their own functions.
+    if (hooks.some((h) => h.owner_id !== null) && (type === "alert.fired" || !(await personalWebhooksAllowed(workspaceId)))) hooks = hooks.filter((h) => h.owner_id === null);
     if (!hooks.length) return 0;
-    // No echo: a change a Webhook reported is not sent back to that Webhook (Ziffr is the single source of truth); the others hear it, marked with its origin.
-    const rows = hooks.filter((h) => source.type !== "webhook" || h.id !== source.webhookId).map((h) => ({
-      workspace_id: workspaceId, webhook_id: h.id as string, type,
-      action_id: subject.actionId ?? null, thread_message_id: subject.threadMessageId ?? null, metric_id: subject.metricId ?? null, period_start: subject.period ?? null,
-      source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: subject.reason ?? null,
-    }));
+    const reach = await workflowReach(workspaceId, subjects, hooks);
+    const actions = await actionPeople(workspaceId, type, subjects, hooks);
+    const due: { subject: SendSubject; hookIds: string[] }[] = [];
+    for (const subject of subjects) {
+      const workflowId = subject.workflowId ?? (subject.metricId != null ? reach.workflowOf.get(subject.metricId) ?? null : null);
+      const metricIds = subject.metricId != null ? [subject.metricId] : workflowId != null ? reach.metricsOf.get(workflowId) ?? [] : [];
+      const hears = hooks.filter((h) => {
+        // No echo: a change a Webhook reported is not sent back to that Webhook (Ziffr is the single source of truth).
+        if (source.type === "webhook" && h.id === source.webhookId) return false;
+        if (h.owner_id === null) return (!subject.named || subject.named.includes(h.id)) && passesFilter(h, metricIds, workflowId);
+        if (type.startsWith("action.")) {
+          const a = actions.get(subject.actionId as number);
+          return !!a && (h.owner_id === a.asker_id || h.owner_id === a.assignee_id);
+        }
+        return (h.metric_ids ?? []).some((id) => metricIds.includes(Number(id)));
+      });
+      if (hears.length) due.push({ subject: { ...subject, workflowId }, hookIds: hears.map((h) => h.id) });
+    }
+    const told = await claimOnce(workspaceId, due.map((d) => d.subject.once).filter((k): k is string => !!k));
+    const rows = due.filter((d) => !d.subject.once || told.has(d.subject.once)).flatMap(({ subject: s, hookIds }) => hookIds.map((id) => ({
+      workspace_id: workspaceId, webhook_id: id, type,
+      action_id: s.actionId ?? null, thread_message_id: s.threadMessageId ?? null, metric_id: s.metricId ?? null, period_start: s.period ?? null,
+      workflow_id: s.workflowId ?? null, tell_step_id: s.stepId ?? null, person_id: s.personId ?? null, waiting: s.waiting ?? null,
+      source_type: source.type, source_webhook_id: source.type === "webhook" ? source.webhookId : null, reason: s.reason ?? null,
+    })));
     if (!rows.length) return 0;
     return await insertSends(rows);
   } catch (e) {
     return queueFailed(e);
   }
+}
+
+/** A Workspace Webhook narrowed to Workflows and Metrics (spec 0148): nothing chosen means all, and an event that names
+ * neither passes; else one of the Metrics or the Workflow must be among the chosen. */
+function passesFilter(h: Pick<Hook, "only_workflow_ids" | "only_metric_ids">, metricIds: readonly number[], workflowId: number | null): boolean {
+  const workflows = (h.only_workflow_ids ?? []).map(Number);
+  const metrics = (h.only_metric_ids ?? []).map(Number);
+  if ((!workflows.length && !metrics.length) || (!metricIds.length && workflowId === null)) return true;
+  return (workflowId !== null && workflows.includes(workflowId)) || metricIds.some((id) => metrics.includes(id));
+}
+
+/** The filter asked again at the moment of sending, with the Metric's Workflow as it is then: false drops the send. */
+export async function stillPasses(ws: string, hook: Pick<Hook, "only_workflow_ids" | "only_metric_ids">, send: { metric_id: number | null; workflow_id: number | null }): Promise<boolean> {
+  if (!hook.only_workflow_ids?.length && !hook.only_metric_ids?.length) return true;
+  const subject = { metricId: send.metric_id, workflowId: send.metric_id === null ? send.workflow_id : undefined };
+  const reach = await workflowReach(ws, [subject], [{ ...hook, id: "", owner_id: null, metric_ids: null }]);
+  const workflowId = send.metric_id !== null ? reach.workflowOf.get(send.metric_id) ?? null : send.workflow_id;
+  const metricIds = send.metric_id !== null ? [send.metric_id] : workflowId !== null ? reach.metricsOf.get(workflowId) ?? [] : [];
+  return passesFilter(hook, metricIds, workflowId);
+}
+
+// Which Workflow each subject's Metric is in, and which Metrics a subject's Workflow holds.
+async function workflowReach(ws: string, subjects: readonly SendSubject[], hooks: readonly Hook[]) {
+  const workflowOf = new Map<number, number>();
+  const metricsOf = new Map<number, number[]>();
+  const metricIds = [...new Set(subjects.flatMap((s) => (s.metricId != null ? [s.metricId] : [])))];
+  const workflowIds = [...new Set(subjects.flatMap((s) => (s.metricId == null && s.workflowId != null ? [s.workflowId] : [])))];
+  if (metricIds.length) {
+    const { data } = await db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).in("id", metricIds);
+    for (const m of data ?? []) if (m.workflow_id != null) workflowOf.set(Number(m.id), Number(m.workflow_id));
+  }
+  if (workflowIds.length && hooks.some((h) => h.owner_id !== null || h.only_metric_ids?.length)) {
+    const { data } = await db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).in("workflow_id", workflowIds);
+    for (const m of data ?? []) metricsOf.set(Number(m.workflow_id), [...(metricsOf.get(Number(m.workflow_id)) ?? []), Number(m.id)]);
+  }
+  return { workflowOf, metricsOf };
+}
+
+// Who asked and who has each Action, for the Personal Webhooks of an Action event.
+async function actionPeople(ws: string, type: WebhookEvent, subjects: readonly SendSubject[], hooks: readonly Hook[]) {
+  const out = new Map<number, { asker_id: unknown; assignee_id: unknown }>();
+  if (!type.startsWith("action.") || !hooks.some((h) => h.owner_id !== null)) return out;
+  const { data } = await db().from("actions").select("id, asker_id, assignee_id").eq("workspace_id", ws).in("id", subjects.flatMap((s) => (s.actionId !== undefined ? [s.actionId] : [])));
+  for (const a of data ?? []) out.set(Number(a.id), a);
+  return out;
+}
+
+// Claims the keys nobody claimed yet and answers them; asked only when some Webhook listens.
+async function claimOnce(ws: string, keys: string[]): Promise<Set<string>> {
+  if (!keys.length) return new Set();
+  const { data, error } = await db().from("webhook_events_once").upsert([...new Set(keys)].map((key) => ({ workspace_id: ws, key })), { onConflict: "workspace_id,key", ignoreDuplicates: true }).select("key");
+  if (error) console.error("Webhooks: could not mark an event as told:", error.message);
+  return new Set((data ?? []).map((r) => r.key as string));
 }
 
 /** Writes the send rows; an error is logged and counts as none queued, never thrown (a change must not fail for its Webhooks). */
@@ -58,23 +155,6 @@ function queueFailed(e: unknown): number {
   return 0;
 }
 
-/** The Personal Webhooks of the Workspace that may be told of this event: switched on, having chosen it, while the
- * Workspace allows them, and only the person's own business: an Action given to them or asked by them, or a Metric they
- * picked. Only a first cut that spares rows; what the person may see is judged again at the send (personalWebhookMayHear),
- * so a row that gets through here proves nothing. */
-async function personalRecipients(workspaceId: string, type: WebhookEvent, subject: SendSubject): Promise<{ id: string }[]> {
-  if (type === "alert.fired") return [];
-  const isAction = type.startsWith("action.");
-  if (isAction ? subject.actionId === undefined : subject.metricId === undefined) return [];
-  if (!(await personalWebhooksAllowed(workspaceId))) return [];
-  const { data: hooks } = await db().from("webhooks").select("id, owner_id, metric_ids").eq("workspace_id", workspaceId).not("owner_id", "is", null).is("disabled_at", null).contains("events", [type]);
-  if (!hooks?.length) return [];
-  if (!isAction) return hooks.filter((h) => ((h.metric_ids as number[] | null) ?? []).includes(subject.metricId as number)).map((h) => ({ id: h.id as string }));
-  const { data: action } = await db().from("actions").select("asker_id, assignee_id").eq("id", subject.actionId as number).eq("workspace_id", workspaceId).maybeSingle();
-  if (!action) return [];
-  return hooks.filter((h) => h.owner_id === action.asker_id || h.owner_id === action.assignee_id).map((h) => ({ id: h.id as string }));
-}
-
 /** Writes an `alert.fired` send row for each of the Webhooks a Tell step names that is switched on and chose the event
  * (naming is not enough: an Owner's choice of events still guards what a Webhook gets). Only a Tell step calls this,
  * once per crossing, after it claimed the fire; a personal Alert never does (spec 0034: they go to the person only).
@@ -83,8 +163,9 @@ async function personalRecipients(workspaceId: string, type: WebhookEvent, subje
 export async function queueAlertFired(workspaceId: string, webhookIds: readonly string[], tell: { workflowId: number; stepId: string; metricId: number; period: string }): Promise<number> {
   try {
     if (!webhookIds.length) return 0;
-    const { data: hooks } = await db().from("webhooks").select("id").eq("workspace_id", workspaceId).in("id", [...webhookIds]).is("owner_id", null).is("disabled_at", null).contains("events", ["alert.fired"]);
-    if (!hooks?.length) return 0;
+    const { data: chosen } = await db().from("webhooks").select("id, only_workflow_ids, only_metric_ids").eq("workspace_id", workspaceId).in("id", [...webhookIds]).is("owner_id", null).is("disabled_at", null).contains("events", ["alert.fired"]);
+    const hooks = ((chosen ?? []) as Hook[]).filter((h) => passesFilter(h, [tell.metricId], tell.workflowId));
+    if (!hooks.length) return 0;
     const rows = hooks.map((h) => ({ workspace_id: workspaceId, webhook_id: h.id as string, type: "alert.fired", metric_id: tell.metricId, period_start: tell.period, workflow_id: tell.workflowId, tell_step_id: tell.stepId, source_type: "workflow" }));
     return await insertSends(rows);
   } catch (e) {

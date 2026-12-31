@@ -15,7 +15,7 @@ import { SettingsSection } from "@/components/page-templates";
 import { shown, unwrap } from "@/lib/action-error";
 import { setPersonalWebhooksAllowed } from "@/app/personal-webhook-actions";
 import { PersonalAddForm, type Pick } from "@/app/settings/your-webhooks/your-webhooks";
-import { WorkspaceAddForm, type Run } from "./webhooks";
+import { WorkspaceAddForm, type FilterOptions, type Run } from "./webhooks";
 
 /** Why a choice is not open, or null when it is. */
 export type NewWebhookProps = {
@@ -25,12 +25,14 @@ export type NewWebhookProps = {
   canAllow: boolean;
   metrics: Pick[];
   maxMetrics: number;
+  /** What a Workspace Webhook can be narrowed to; only for those who may add one. */
+  options?: FilterOptions;
 };
 
 type Whom = "workspace" | "me";
 
 /** The "New Webhook" button and, once pressed, the choice and the form of the chosen kind. */
-export function NewWebhook({ workspaceWhyNot, onlyMeWhyNot, canAllow, metrics, maxMetrics }: NewWebhookProps) {
+export function NewWebhook({ workspaceWhyNot, onlyMeWhyNot, canAllow, metrics, maxMetrics, options }: NewWebhookProps) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<Whom | null>(null);
   const [secret, setSecret] = useState<{ name: string; value: string; mine: boolean } | null>(null);
@@ -70,7 +72,7 @@ export function NewWebhook({ workspaceWhyNot, onlyMeWhyNot, canAllow, metrics, m
         </Alert>
       )}
       {/* The forms are keyed by choice: what was typed for one is never sent as the other. */}
-      {chosen === "workspace" ? <WorkspaceAddForm key="workspace" whom={whom} pending={pending} run={run} onSecret={made(false)} />
+      {chosen === "workspace" ? <WorkspaceAddForm key="workspace" options={options} whom={whom} pending={pending} run={run} onSecret={made(false)} />
         : chosen === "me" ? <PersonalAddForm key="me" whom={whom} metrics={metrics} max={maxMetrics} pending={pending} run={run} onSecret={made(true)} />
         : <SettingsSection title="New Webhook">{whom}</SettingsSection>}
     </>

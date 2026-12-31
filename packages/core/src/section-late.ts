@@ -9,13 +9,16 @@ import { widgetMetricIds } from "./widget-metrics";
 
 type WithWorkflow = Metric & { workflow_id?: number | null };
 
+/** Whether a Metric's value can be late at all: it has a Workflow and a person is asked for it. */
+export const canBeLate = (m: Metric) => !!(m as WithWorkflow).workflow_id && !m.archived_at && !m.formula && !m.inputs_withheld && m.kind !== "rating";
+
 /** The ids of the Metrics with a value past its Due Date, among `metrics` (which the reader sees already) and only those on a card of a Section whose line says its problems. Undefined, and
  * nothing read, where no Section does. `until` leaves out periods that start after it (a Snapshot of an earlier period). */
 export async function lateForSections(ws: string, widgets: readonly Widget[], metrics: readonly Metric[], opts: { until?: string; now?: Date } = {}): Promise<number[] | undefined> {
   if (!widgets.some(isSection)) return undefined;
   const drawn = new Set(sectionGroups(widgets).flatMap((g) => (g.bar && sectionLineOf(g.bar.settings) === "problems" ? g.cards.flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)) : [])));
   // As the Overdue board has it: only what a person is asked for can be late.
-  const asked = (metrics as readonly WithWorkflow[]).filter((m) => drawn.has(m.id) && !!m.workflow_id && !m.archived_at && !m.formula && !m.inputs_withheld && m.kind !== "rating");
+  const asked = metrics.filter((m) => drawn.has(m.id) && canBeLate(m));
   if (!asked.length) return undefined;
   const found = await askedOnMetrics(ws, new Map(asked.map((m) => [m.id, m])), 1, opts.now ?? new Date());
   return [...new Set(found.asked.filter((a) => groupOf(a.due, found.today) === "overdue" && (!opts.until || a.start <= opts.until)).map((a) => a.m.id))];

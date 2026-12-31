@@ -21,6 +21,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `askingStops` (prompt-preview.ts): what the Metric page in the app says about stopped requests (who unsubscribed, to its owner, Editors and the person); a program reads Submitters through the API
 - `nextPromptWays` (prompt-preview.ts): the line under each submitter on the Metric page in the app, where their next Prompt goes and why; a program sets Sources and reads Metrics through the API
 - `metricIdsWithBreakdown` (breakdown-pickers.ts): the list a breakdown widget's chooser in the app offers from; a program names a Metric by slug and reads its breakdown through the API
+- `dashboardStatus` (dashboard-status.ts): the Status panel of a Dashboard in the app; a program reads Dashboards, Metrics, values, Questions and Tasks through the API
 - `metricQuickLook` (quick-look.ts): the slide-over beside a list or Widget in the app; a program reads a Metric through the API
 - `quickLookTimeline` (quick-look-timeline.ts): the Timeline in that slide-over; a program reads the values, Questions and Tasks through the API
 - `metricSetupFor` (metric-setup.ts): the same summary by Metric id, for the Metric page in the app; a program reads it by slug with `metricSetupWithKey`
@@ -281,6 +282,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `snapshotStepStatus` (snapshot-status.ts): how each period of a Send Snapshot step stands, shown on the Workflow's page
 - `readMissing` (missing.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
 - `missingOfSnapshot` (snapshots.ts): names people, Tasks and Questions for the app; the API gives a Snapshot's missing values only
+- `closesOn` (closing.ts): answers only which periods are closed, for the app's Snapshot screens and the taking itself; no operation of its own for programs
 - `snapshotChoices` (snapshots.ts): what the Take a Snapshot dialog offers; programs name a period, and a taken one is refused
 - `resolveOfferedInputs` (derived-offered.ts): checks the offered inputs of a calculation inside making or changing a Derived Metric, for a signed-in member only; a key and a Guest are refused (spec 0104 ticket 2)
 - `recordCalculationMade` (derived-offered.ts): writes the Audit Log entry inside making or changing a Derived Metric; it is no route of its own (spec 0104 ticket 7)
@@ -663,6 +665,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `alertDeliveriesFor` (alert-channels.ts): the Alert form's list of the ways this person can be reached; the web app only, read from their own Chat Connections
 - `removePersonalWebhook` (personal-webhooks.ts): Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `personalWebhookMayHear` (personal-webhook-hearing.ts): what a Personal Webhook is sent at send time (spec 0037); never the API or MCP on purpose, it decides what leaves for a Webhook
+- `personalMayHearWorkflow` (personal-webhook-hearing.ts): whether a Personal Webhook may hear of a Workflow's step at send time (spec 0148); never the API or MCP on purpose, it decides what leaves for a Webhook
 - `checkedPickedMetrics` (personal-webhook-hearing.ts): checks the Metrics picked on the Personal Webhooks pages (spec 0037, ticket 5); never the API or MCP on purpose, since changing where data leaves is what a prompt-injected assistant would be asked to do
 - `workspaceLimitRows` (workspace-limits-admin.ts): Installation limits
 - `setWorkspaceLimit` (workspace-limits-admin.ts): Installation limits

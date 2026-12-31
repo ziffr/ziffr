@@ -1,6 +1,7 @@
 // An Alert that also sends to a Personal Webhook (spec 0037, ticket #644; GLOSSARY: Alert, Personal Webhook): `alert.fired`
 // once per crossing, to the person's own Webhook only, judged at send time (the person's sight, the Alert still naming the
 // Webhook, the value still meeting its condition), through the real send to a TLS server of the test's own.
+import { checkMissingAlerts } from "./alert-firing";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden, type KeyActor } from "./actor";
 import { createAlertWithKey, updateAlertWithKey } from "./api-alerts";
@@ -83,11 +84,23 @@ describe("naming a Personal Webhook on an Alert", () => {
     expect((await listMyAlerts(x.A))[0].webhookIds).toEqual([]);
   });
 
-  it("refuses an Alert on a missing value, which has no value to send", async () => {
-    const x = await setup();
-    await expect(createAlert(x.A, { metricId: x.m.id, condition: { kind: "missing_after_due" }, webhookIds: [x.hook.id] })).rejects.toBeInstanceOf(AlertRefused);
-    const id = await createAlert(x.A, { metricId: x.m.id, condition: above("100"), webhookIds: [x.hook.id] });
-    await expect(updateAlert(x.A, id, { condition: { kind: "missing_after_due" } })).rejects.toBeInstanceOf(AlertRefused);
+  it("tells a Webhook of a missing value once, with an empty value, and nothing once the value is in", async () => {
+    for (const arrives of [false, true]) {
+      if (rx) rx.seen.length = 0;
+      const x = await setup();
+      const flow = await saveWorkflow(x.w.actor(x.sara), null, "Close", { dueWorkingDays: 2, steps: [{ type: "publish", lock: false }] });
+      await setMetricWorkflow(x.w.actor(x.sara), x.m.id, flow);
+      await createAlert(x.A, { metricId: x.m.id, condition: { kind: "missing_after_due" }, webhookIds: [x.hook.id] });
+      const period = P(1);
+      await checkMissingAlerts(x.w.id, x.m.id, period, "2026-03-10", "2026-03-11");
+      await checkMissingAlerts(x.w.id, x.m.id, period, "2026-03-10", "2026-03-11");
+      expect(await x.sends()).toHaveLength(1);
+      if (arrives) await x.w.value(x.m.id, period, 5, x.sara);
+      await sendWaitingWebhooks(50, x.w.id);
+      if (!rx) continue;
+      expect(rx.seen).toHaveLength(arrives ? 0 : 1);
+      if (!arrives) expect(JSON.parse(rx.seen[0].body)).toMatchObject({ type: "alert.fired", data: { period, value: "", condition: { kind: "missing_after_due" } } });
+    }
   });
 
   it("stops naming a Webhook that was deleted", async () => {

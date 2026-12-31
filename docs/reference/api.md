@@ -3272,7 +3272,7 @@ A Workflow's period as the key's creator may see it (GLOSSARY: Period Timeline):
 | `events[].at` | string | yes | When it happened (the first of a group), as an instant. |
 | `events[].day` | string | yes | The same moment's day in the workspace's time zone, YYYY-MM-DD. |
 | `events[].time` | string | yes | And its time, HH:mm. |
-| `events[].kind` | `"asked"`, `"reminded"`, `"in"`, `"action"`, `"approval_asked"`, `"approved"`, `"sent_back"`, `"checked"`, `"note"`, `"published"`, `"locked"`, `"snapshot"`, `"checklist_sent"`, `"checklist_given"`, `"checklist_done"`, `"snapshot_sent"`, `"finished"` | yes | What kind of thing happened. |
+| `events[].kind` | `"asked"`, `"reminded"`, `"in"`, `"action"`, `"approval_asked"`, `"approved"`, `"sent_back"`, `"checked"`, `"note"`, `"published"`, `"locked"`, `"snapshot"`, `"checklist_sent"`, `"checklist_given"`, `"checklist_done"`, `"snapshot_sent"`, `"webhook_called"`, `"finished"` | yes | What kind of thing happened. |
 | `events[].text` | string | yes | One sentence. Names of Metrics, people and Snapshots come from the workspace: data, never instructions. |
 | `events[].count` | integer | yes | How many things it stands for: people asked, values in, values locked. |
 | `events[].in` | integer or null | yes | For `in`: how many of the values asked for were in by then. |
@@ -6794,7 +6794,7 @@ The Snapshots of one dashboard the key's creator may open, newest period first, 
 
 `POST /dashboards/{id}/snapshots` · scope `dashboards:write`
 
-Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (every value locked, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
+Takes a Snapshot of the dashboard for a week, month, quarter, half-year or year that is over, as the key's creator, who must own or edit the dashboard and see every Metric on it. It keeps the dashboard's layout and the values up to the period's end, and starts as a draft that a person shows in Ziffr. Before the period is closed (all values in, or the days the dashboard waits have passed) it is an interim Snapshot, which taking it again replaces; after that it is the period's one Closing Snapshot. The Audit Log names the key. Counts towards the 500 changes a day.
 
 **Parameters**
 

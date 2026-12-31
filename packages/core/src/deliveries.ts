@@ -44,6 +44,7 @@ import { checklistAbout } from "./checklist-about";
 import { withAddMyNumbers } from "./internal/add-my-numbers";
 import { RESUME_LINK, RESUME_REF } from "./internal/delivery-send";
 import { FROM_APP, type ChangeSource } from "./webhook-events";
+import { announceJourney } from "./webhook-announce";
 import { workspaceToday } from "./workspace-clock";
 
 /** A path in Ziffr as a link that works outside it (in an email): ZIFFR_SITE_URL in front, when it is set. */
@@ -374,6 +375,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
  * (prompt-ways.ts). The question names the Metric, so it is sealed with the Workspace Key (spec 0028). */
 export async function insertPromptRow(a: Asking): Promise<number | undefined> {
   const [prompt] = await insertSealed("prompts", a.workspaceId, [{ metric_id: a.metric.id, submitter_id: a.person.id, source: answerSourceFor(a.routes[0]), text: a.question, period_start: a.period, stands_in_for: a.standsInFor }]) as { id: number }[];
+  if (prompt) await announceJourney(a.reminder ? "value.reminded" : "value.asked", a.metric.id, a.period, { source: { type: "workflow" }, personId: a.person.id, once: a.reminder ? undefined : "period" });
   return prompt?.id;
 }
 

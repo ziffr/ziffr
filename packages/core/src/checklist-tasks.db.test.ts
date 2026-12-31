@@ -419,6 +419,7 @@ describe("every reader of actions.metric_id", () => {
     "webhook-events.ts": "no Action event without a Metric",
       "webhook-inbound.ts": "no Webhook answers a Checklist Task",
       "webhook-send.ts": "a send for an Action with no Metric is dropped",
+      "webhook-journey.ts": "a send with no Metric is dropped before a Task is read",
       "held-approvals.ts": "reads the person's own open range Approvals (held_recording_id set), each about one Metric; a Task with no Metric has neither",
       "organisation-removal.ts": "counts the removed person's open Tasks by workspace, assignee and status only, with no Metric join, so a Task with no Metric is counted and no Metric name is read",
       "range-hold.ts": "every query names a Metric (metric_id) and its period: a range task always belongs to a Metric",
