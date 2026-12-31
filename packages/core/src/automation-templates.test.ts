@@ -23,6 +23,8 @@ const files = readdirSync(dir).filter((f) => f.endsWith(".json") && f !== STEPS_
 /** The bridges between a Webhook and a task system (spec 0034); the Feed templates (spec 0043) have their own checks below. */
 const bridges = files.filter((f) => /-(from|to)-ziffr\.json$/.test(f));
 const feedFiles = files.filter((f) => f.endsWith("-feed.json"));
+/** The folder workflows of a Spreadsheet Source (spec 0147): they hand files over, so they are no Feed templates. */
+const folderFiles = files.filter((f) => /^spreadsheet-[a-z-]+-folder\.json$/.test(f));
 
 const ALLOWED = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.respondToWebhook", "n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.manualTrigger", "n8n-nodes-base.set", "n8n-nodes-base.code", "n8n-nodes-base.switch", "n8n-nodes-base.if", "n8n-nodes-base.httpRequest", "n8n-nodes-base.merge", "n8n-nodes-base.stickyNote", "n8n-nodes-base.noOp"]);
 const TRIGGERS = new Set(["n8n-nodes-base.webhook", "n8n-nodes-base.scheduleTrigger"]);
@@ -41,8 +43,8 @@ describe("every template in docs/automations: shape", () => {
     expect(bridges.length).toBeGreaterThanOrEqual(2);
     for (const f of bridges) expect(f).toMatch(/^[a-z-]+-(from|to)-ziffr\.json$/);
   });
-  it("holds nothing else but the Feed templates and their index", () => {
-    expect([...files].sort()).toEqual([...bridges, ...feedFiles, "feed-templates.json"].sort());
+  it("holds nothing else but the Feed templates, their index and the folder workflows", () => {
+    expect([...files].sort()).toEqual([...bridges, ...feedFiles, ...folderFiles, "feed-templates.json"].sort());
   });
   for (const file of bridges) {
     const wf = load(file);
@@ -166,6 +168,43 @@ describe("Feed templates in docs/automations (spec 0043)", () => {
     });
     it(`${file}: every Code node is valid JavaScript`, () => {
       for (const n of wf.nodes.filter((x) => x.type === "n8n-nodes-base.code")) expect(() => new vm.Script(`(async function(){${n.parameters.jsCode}})`), n.name).not.toThrow();
+    });
+  }
+});
+
+// ---- Folder workflows of a Spreadsheet Source (spec 0147) ----
+
+const FOLDER_ALLOWED = new Set(["scheduleTrigger", "manualTrigger", "set", "httpRequest", "googleDrive", "splitOut", "filter", "removeDuplicates", "sort", "limit", "aggregate", "if", "stopAndError", "stickyNote"].map((t) => `n8n-nodes-base.${t}`));
+
+describe("folder workflows of a Spreadsheet Source (spec 0147)", () => {
+  it("are one for each place a folder can be", () => {
+    expect([...folderFiles].sort()).toEqual(["spreadsheet-google-drive-folder.json", "spreadsheet-onedrive-folder.json", "spreadsheet-sharepoint-folder.json"]);
+  });
+  for (const file of folderFiles) {
+    const wf = load(file);
+    it(`${file}: sound graph, one daily trigger, only allowed nodes, every node reached`, () => {
+      expect(new Set(wf.nodes.map((n) => n.id)).size).toBe(wf.nodes.length);
+      const names = new Set(wf.nodes.map((n) => n.name));
+      expect(names.size).toBe(wf.nodes.length);
+      for (const [from, out] of Object.entries(wf.connections)) { expect(names.has(from)).toBe(true); for (const l of out.main.flat()) expect(names.has(l.node)).toBe(true); }
+      for (const n of wf.nodes) expect(FOLDER_ALLOWED.has(n.type), `${n.name}: ${n.type}`).toBe(true);
+      const starts = wf.nodes.filter((n) => n.type === "n8n-nodes-base.scheduleTrigger" || n.type === "n8n-nodes-base.manualTrigger");
+      expect(starts.map((n) => n.type)).toEqual(["n8n-nodes-base.scheduleTrigger", "n8n-nodes-base.manualTrigger"]);
+      const reached = new Set(starts.map((n) => n.name));
+      for (let grew = true; grew; ) { grew = false; for (const [from, out] of Object.entries(wf.connections)) if (reached.has(from)) for (const l of out.main.flat()) if (!reached.has(l.node)) { reached.add(l.node); grew = true; } }
+      for (const n of wf.nodes) if (n.type !== "n8n-nodes-base.stickyNote") expect(reached.has(n.name), n.name).toBe(true);
+    });
+    it(`${file}: holds no key and only placeholders, and sends to Ziffr alone, with the key in a credential and no redirect`, () => {
+      expect(JSON.stringify(wf)).not.toMatch(/whsec_[A-Za-z0-9]{8,}|z[ks]_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9]{10,}|Bearer [A-Za-z0-9]|eyJ[A-Za-z0-9]{10,}/);
+      const settings = wf.nodes.find((n) => n.name === "Settings")!;
+      for (const a of (settings.parameters.assignments as { assignments: { value: string }[] }).assignments) expect(a.value).toMatch(/^(https:\/\/)?REPLACE-WITH-/);
+      const sends = wf.nodes.filter((n) => n.type === "n8n-nodes-base.httpRequest" && n.parameters.method === "POST");
+      expect(sends.map((n) => n.name)).toEqual(["Send both to Ziffr", "Send to Ziffr"]);
+      for (const send of sends) {
+        expect(send.parameters.url).toBe("={{ $('Settings').first().json.ziffrUrl }}/api/v1/spreadsheet-files");
+        expect(send.parameters).toMatchObject({ authentication: "genericCredentialType", genericAuthType: "httpHeaderAuth", options: { redirect: { redirect: { followRedirects: false } } } });
+        expect(JSON.stringify(send)).toContain("Ziffr Spreadsheet Key");
+      }
     });
   }
 });

@@ -371,6 +371,20 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setConnectionWorkspaceScopes` (assistant-connections.ts): one's own assistant connections, a signed-in person's act that no key may do
 - `setNewWorkspaceScopes` (assistant-connections.ts): what an assistant gets in Workspaces it creates, a signed-in person's act that no key may do
 - `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
+- `listSpreadsheetMetrics` (spreadsheet-sources.ts): what the screen suggests places for
+- `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
+- `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only
+- `spreadsheetReadingContext` (spreadsheet-sources.ts): what the reader compares a dropped file with, at the screen
+- `createSpreadsheetSource` (spreadsheet-sources.ts): starts a Spreadsheet Source from a file the person drops at the screen
+- `renameSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
+- `deleteSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; the person at the screen
+- `saveSpreadsheetPlace` (spreadsheet-sources.ts): where figures are in one's file, confirmed on screen
+- `removeSpreadsheetPlace` (spreadsheet-sources.ts): where figures are in one's file, changed on screen
+- `saveSpreadsheetName` (spreadsheet-sources.ts): a pairing the person makes on screen
+- `recordSpreadsheetValues` (spreadsheet-sources.ts): values the person checked on screen; a program sends values through the values endpoint, and a fetched file goes to the Source's own endpoint with its key
+- `createSpreadsheetKey` (spreadsheet-sources.ts): a key shown once to a signed-in person
+- `revokeSpreadsheetKey` (spreadsheet-sources.ts): a signed-in person ends their own key
+- `spreadsheetWorkflow` (spreadsheet-workflow.ts): the download that holds a new key; a signed-in person only
 - `makeSpreadsheetLink` (spreadsheet-links.ts): an address that outlives a key; a signed-in person only
 - `mySpreadsheetLinks` (spreadsheet-links.ts): one's own Spreadsheet Links; a signed-in person only
 - `listSpreadsheetLinks` (spreadsheet-links.ts): who has a Spreadsheet Link; a signed-in Owner or Admin only
@@ -489,6 +503,7 @@ Settings an Owner or Installation Admin makes at the screen. Programs with a key
 - `createAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeAccessKey` (access-keys.ts): Access Keys: a key must not make or end keys
 - `revokeKeysForGuestChange` (access-keys.ts): Access Keys: part of changing a Workspace Role from or to Guest
+- `revokeWorkspaceSpreadsheetKey` (spreadsheet-sources.ts): keys for spreadsheet files, ended by an Owner or Admin: a key must not make or end keys
 - `transferOwnership` (invitations.ts): Transfer ownership is the Owner's own act at the screen; a key must not change who runs the Workspace (spec 0071)
 - `requestWorkspaceDeletion` (workspace-deletion-request.ts): deleting the Workspace is the Owner's own act at the screen, with the name typed; a key must not delete a Workspace (spec 0084)
 - `deleteWorkspaceNow` (workspace-deletion-request.ts): deleting the Workspace at once is an Owner's own act at the screen, with the name typed and a warning confirmed; a key must not delete a Workspace (spec 0084)

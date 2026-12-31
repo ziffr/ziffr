@@ -194,6 +194,31 @@ The preview says what is new, what changed (with the value it had) and what is u
 
 Numbers you created this way have an **Add my numbers** button in their reminder emails, which opens the page again. The button belongs to the Workspace the number is in: if you have another one open, Ziffr asks you to switch first. The Workspace's name stands next to **Yes, send these**, and if you switch Workspaces in another tab, nothing is sent until you reload.
 
+## Send numbers from your spreadsheet
+
+Keep your figures in your own spreadsheet and hand Ziffr the file as it is: no template, no columns to move. Open **Connections** and choose **Or send a whole spreadsheet**. It takes .xlsx, .xls, .ods and .csv files. A file that takes too long or too much to read is not taken: save the tabs that hold your numbers as a smaller file.
+
+1. **Choose the file.** It is read on your device and stays there. Only the values you check are sent, together with the words next to them that say where they are (a row's label, a column's heading), so that Ziffr finds them again.
+2. **Show where each number is.** For numbers Ziffr thinks it has found, press **Look**; for the others press **Show where** and tap the number or the label of its row. You see the values as Ziffr would record them before you say **Yes, save this**. If they are a thousand times off, choose **thousands** or **millions**; you can also flip the sign or read a percent. **More settings** covers how often, how numbers are written, the year, a fiscal year and a single figure without a date.
+3. **Say which figures are actual**, if the file also holds plans or forecasts: everything up to the last finished period, the columns with a word such as "Actual", or a line in the file that says it.
+4. **Check** and press **Send these values**. A changed earlier figure is a correction and goes the usual way.
+
+A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please look** with the reason, for example a renamed row, or a single figure without a date that has not changed. **Show where it is now** fixes a place, and you can tick a figure to send it anyway where that is offered.
+
+**Next time**, choose the new file on the same page: Ziffr knows it by what is in it and finds the numbers again. If your file has a tab called **Ziffr**, the names listed there are used; where a name fits two Metrics, you are asked which.
+
+**Your spreadsheets** are listed below the file field. Each has its own page, where you can see what was not sent last time, rename it, delete it or forget a single place. Deleting it keeps the recorded values. An email about held figures leads straight to it. Only you see your spreadsheets.
+
+## Let a spreadsheet come by itself
+
+For a spreadsheet whose numbers you have confirmed once, Ziffr can take each new version from a folder in OneDrive, SharePoint or Google Drive. On the spreadsheet's page:
+
+1. Choose where the folder is and paste its link.
+2. Choose **Download my workflow**. The file is ready for n8n, a separate tool: nothing to type. It holds a key, so keep it to yourself.
+3. In n8n, import it, sign in to Microsoft or Google in the two boxes that ask, try it once and publish it. These sign-ins are done by hand, and your IT may have to approve them once.
+
+n8n then looks every day and hands over the newest file. Ziffr takes your confirmed numbers and does not keep the file. A new download ends the earlier key; **Cancel the key** ends it at once. A key also ends a year after it was made: the page shows the day, and a new download makes the next one. Owners and Admins can revoke it under [Connections → Going out → Access Keys](app:/connectors/going-out/keys), where they see whose it is and its dates, never the spreadsheet. On a Metric that adds values up, a new file never adds to a period that has a figure already, also one waiting for approval. The mail about what was left out comes at most 3 times a day for a spreadsheet.
+
 ## Paste values from a spreadsheet
 
 Use this for values you already keep in a spreadsheet, for example three months of Revenue.
