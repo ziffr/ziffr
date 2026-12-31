@@ -5,6 +5,7 @@
 import { Refused } from "./actor";
 import { sheetId } from "./feed-template-slots";
 import { TAB_READER_CODE } from "./sheet-connect-figures";
+import { flowStartText } from "./flow-start";
 
 /** The spreadsheet a page is for. */
 export type SheetTool = "google" | "excel";
@@ -116,6 +117,6 @@ export function beginnerFile(workflow: string, tool: SheetTool, where: { locatio
     credentials: { [credential]: { id: null, name: account } },
   } as Node);
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
-  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: sheetStartHere(tool, where.signIn), height: 280, width: 520, color: 4 } });
+  file.nodes.push({ name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1, position: [Math.min(...xs), Math.min(...ys) - 320], parameters: { content: [sheetStartHere(tool, where.signIn), flowStartText(file.nodes)].filter(Boolean).join("\n\n"), height: 480, width: 520, color: 4 } });
   return JSON.stringify(file, null, 2) + "\n";
 }

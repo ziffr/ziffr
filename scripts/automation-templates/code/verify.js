@@ -1,6 +1,5 @@
 // Ziffr -> @@LABEL@@: checks the signature, drops repeats, own echoes and old news, and decides what to do.
-// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.
-const crypto = require('crypto');
+@@HMAC@@
 const SYSTEM = '@@SYSTEM@@';
 const LIMIT = 100;
 @@HELPERS@@
@@ -17,10 +16,13 @@ const given = (headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim(
 let signed = /^\d{1,12}$/.test(timestamp) && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300;
 let match = false;
 for (const secret of secrets) {
-  const expected = Buffer.from('sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex'));
-  for (const g of given) if (g.length === expected.length && crypto.timingSafeEqual(Buffer.from(g), expected)) match = true;
+  const expected = 'sha256=' + hmacHex(secret, timestamp + '.' + raw);
+  for (const g of given) match = sameText(g, expected) || match;
 }
-if (!signed || !match) return out(401);
+// Or another system sends the same message with this flow's own start key, "Authorization: Bearer <startKey>".
+const startKey = String(input.startKey ?? '').trim();
+const byKey = startKey.length >= 24 && !startKey.startsWith('REPLACE') && sameText(String(headers.authorization || ''), 'Bearer ' + startKey);
+if (!byKey && !(signed && match)) return out(401);
 
 let event;
 try { event = JSON.parse(raw); } catch (e) { return out(400); }

@@ -15,7 +15,7 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 
 ## Set up the two workflows
 
-You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
+You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin.
 
 1. In n8n, import both files (**Workflows → Import from file**).
 2. Find the id of your To Do list: open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), sign in with the same account, run **GET** `https://graph.microsoft.com/v1.0/me/todo/lists` (allow the permission it asks for under **Modify permissions**) and copy the `id` next to your list's `displayName`.

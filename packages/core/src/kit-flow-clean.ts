@@ -14,7 +14,7 @@ export const YOUR_VALUE = "<your value>";
 const YOUR_KEY = "zk_your_feed_key";
 const ADDRESS = "https://replace-with-your-ziffr-address";
 
-const SECRET_FIELD = /(?:password|passwd|passphrase|secret|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
+const SECRET_FIELD = /(?:password|passwd|passphrase|secret|start[_-]?key|token|api[_-]?key|authorization|private[_-]?key|cookie)$/i;
 const ZIFFR_KEY = /\b(?:zk|zfr|ziffr)_(?!your_)[A-Za-z0-9_-]{8,}/g;
 const OUR_API = /https?:\/\/(?![^/?#\s"']*ziffr\.net(?![\w.-]))(?!replace-with-your-ziffr-address)[^/?#\s"'{}]+(?=\/api\/v1\/(?:feed|feeds|observations|metrics|values)(?![\w.-]))/g;
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;

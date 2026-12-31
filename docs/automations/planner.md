@@ -15,7 +15,7 @@ You can use one file or both. Without the first, tasks carry no ref, so the seco
 
 ## Set up the two workflows
 
-You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin. A self-hosted n8n also needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`, so that the workflows can check and sign messages.
+You need your own n8n that Ziffr can reach at an `https` address. To add a Webhook for the whole Workspace you must be its Owner or Admin.
 
 1. In n8n, import both files (**Workflows → Import from file**).
 2. Find the ids of the plan and of the bucket for new tasks: open [Graph Explorer](https://developer.microsoft.com/graph/graph-explorer), sign in with the same account and run **GET** `https://graph.microsoft.com/v1.0/me/planner/plans` (allow the permission it asks for under **Modify permissions**). Copy the `id` next to your plan's `title`. Then run **GET** `https://graph.microsoft.com/v1.0/planner/plans/PLAN_ID/buckets` with that id in place of `PLAN_ID`, and copy the `id` next to your bucket's `name`.

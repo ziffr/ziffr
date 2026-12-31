@@ -6,7 +6,7 @@ The workflow [`exports-from-ziffr.json`](exports-from-ziffr.json) waits for the 
 
 ## Set up the workflow
 
-You must be an Owner or Admin in Ziffr. Your n8n needs an `https` address that Ziffr can reach, and a self-hosted one needs `NODE_FUNCTION_ALLOW_BUILTIN=crypto`.
+You must be an Owner or Admin in Ziffr. Your n8n needs an `https` address that Ziffr can reach.
 
 1. In Ziffr, make the export under **Connections → Going out → Scheduled Exports** (for example "Warehouse", CSV, every day at 06:00), if you have none. An export offers only Metrics that every Member sees: first open each Metric, press **Share** and, under **Share with a Group**, give **Everyone in the workspace** a role. Open the export: its id is under **Fetching with a program**.
 2. In **Your settings → Access Keys**, create a key: tick **Fetch a Scheduled Export**, pick the export under **Which Scheduled Export**, set **Until** and press **Create key**. It can fetch this export and nothing else.

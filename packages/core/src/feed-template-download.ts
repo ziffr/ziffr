@@ -36,6 +36,7 @@ import zuoraFeed from "../../../docs/automations/zuora-feed.json";
 import zendeskFeed from "../../../docs/automations/zendesk-feed.json";
 import googleFormsFeed from "../../../docs/automations/google-forms-feed.json";
 import index from "../../../docs/automations/feed-templates.json";
+import { fillFlowStart, flowStartText } from "./flow-start";
 import { joinedWords } from "./pack-join-words";
 import { MAKE_TEMPLATES, makeFeedBlueprint, type MakeTemplateInfo } from "./make-blueprint";
 import { audit } from "./audit-log";
@@ -500,13 +501,15 @@ export async function automationTemplateFor(actor: Actor, siteUrl: string, input
     for (const n of file.nodes) if (typeof n.parameters.content === "string") n.parameters.content = n.parameters.content.replace("(see Read me)", "(see Start here)");
   }
   const changeAddress = webhookAddress(webhookBase, await ownAddresses(actor, feed.id, file));
+  // The file's own start key and signing secret: every download gets new ones.
+  fillFlowStart(file.nodes);
   const note = file.nodes.find((n) => n.name === "Note How it updates")?.parameters as { content?: string } | undefined;
   if (changeAddress && note?.content) note.content += `\n\nThe address the source calls: ${changeAddress}`;
   const xs = file.nodes.map((n) => n.position?.[0] ?? 0), ys = file.nodes.map((n) => n.position?.[1] ?? 0);
   file.nodes.push({
     name: "Start here", type: "n8n-nodes-base.stickyNote", typeVersion: 1,
     position: [Math.min(...xs) - 620, Math.min(...ys)],
-    parameters: { content: startHereText(credential, key !== null, { step: keyStep, ownRows, changeCall: file.nodes.some((n) => n.credentials && Object.values(n.credentials).some((c) => c.name === CHANGE_CREDENTIAL)) }), height: 320, width: 560, color: 4 },
+    parameters: { content: [startHereText(credential, key !== null, { step: keyStep, ownRows, changeCall: file.nodes.some((n) => n.credentials && Object.values(n.credentials).some((c) => c.name === CHANGE_CREDENTIAL)) }), flowStartText(file.nodes)].filter(Boolean).join("\n\n"), height: 520, width: 560, color: 4 },
   });
 
   // Only a template that opted in follows the Feed's schedule; the others keep the timing they were made for.

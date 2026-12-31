@@ -1,6 +1,5 @@
 // Ziffr -> this workflow: checks the signature, drops repeats and says which runs to fetch.
-// Needs NODE_FUNCTION_ALLOW_BUILTIN=crypto on a self-hosted n8n.
-const crypto = require('crypto');
+@@HMAC@@
 const input = $input.first().json;
 const headers = Object.fromEntries(Object.entries(input.headers || {}).map(([k, v]) => [k.toLowerCase(), String(v)]));
 const raw = (await this.helpers.getBinaryDataBuffer(0, 'data')).toString('utf8');
@@ -12,10 +11,14 @@ const timestamp = headers['x-ziffr-timestamp'] || '';
 const given = (headers['x-ziffr-signature'] || '').split(',').map((h) => h.trim()).filter((h) => /^sha256=[0-9a-f]{64}$/.test(h));
 let match = false;
 for (const secret of secrets) {
-  const expected = Buffer.from('sha256=' + crypto.createHmac('sha256', secret).update(timestamp + '.' + raw).digest('hex'));
-  for (const g of given) if (g.length === expected.length && crypto.timingSafeEqual(Buffer.from(g), expected)) match = true;
+  const expected = 'sha256=' + hmacHex(secret, timestamp + '.' + raw);
+  for (const g of given) match = sameText(g, expected) || match;
 }
-if (!match || !/^\d{1,12}$/.test(timestamp) || Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return out(401);
+const signed = match && /^\d{1,12}$/.test(timestamp) && Math.abs(Date.now() / 1000 - Number(timestamp)) <= 300;
+// Or another system sends the same message with this flow's own start key, "Authorization: Bearer <startKey>".
+const startKey = String(input.startKey ?? '').trim();
+const byKey = startKey.length >= 24 && !startKey.startsWith('REPLACE') && sameText(String(headers.authorization || ''), 'Bearer ' + startKey);
+if (!byKey && !signed) return out(401);
 
 let event;
 try { event = JSON.parse(raw); } catch (e) { return out(400); }
