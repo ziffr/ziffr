@@ -28,6 +28,7 @@ describe("tooRarely", () => {
     const words = tooRarely(weekdays([1]), { name: "Sales", period: "day" }, "9999-12-31", today);
     expect(words).toContain("Sales is a number for every day");
     expect(words).toContain("Run it at least as often as every day.");
+    expect(words).toContain("runs Mondays at");
   });
   it("warns when the next run falls after the Due Date, and not for a Due Date already past", () => {
     expect(tooRarely(weekdays([5]), { name: "Sales", period: "week" }, "2026-12-30", today)).toContain("is due on 2026-12-30");

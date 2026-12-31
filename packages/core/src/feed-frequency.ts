@@ -41,10 +41,11 @@ export function tooRarely(schedule: FeedSchedule, metric: { name: string; period
   const rare = longestWait(schedule) > PERIOD_DAYS[metric.period];
   const late = day(nextRun(schedule, today)) > day(due) && day(due) >= day(today);
   if (!rare && !late) return null;
-  const runs = scheduleSentence(schedule);
+  // A weekday keeps its capital inside a sentence; "Every…" does not.
+  const runs = scheduleSentence(schedule).replace(/^Every/, "every");
   return rare
-    ? `${metric.name} is a number for ${EVERY[metric.period]}, but this Feed runs ${runs[0].toLowerCase()}${runs.slice(1)}. Run it at least as often as ${EVERY[metric.period]}.`
-    : `${metric.name} (${EVERY[metric.period]}) is due on ${due}, but this Feed, which runs ${runs[0].toLowerCase()}${runs.slice(1)}, next runs after that. Run it more often or on an earlier day.`;
+    ? `${metric.name} is a number for ${EVERY[metric.period]}, but this Feed runs ${runs}. Run it at least as often as ${EVERY[metric.period]}.`
+    : `${metric.name} (${EVERY[metric.period]}) is due on ${due}, but this Feed, which runs ${runs}, next runs after that. Run it more often or on an earlier day.`;
 }
 
 /** Said instead of a warning for a Feed whose downloaded template does not follow the Feed's schedule. */
