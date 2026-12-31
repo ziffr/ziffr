@@ -434,18 +434,17 @@ describe("a reply to a message with several figures", () => {
     expect(await s.values(0)).toEqual([]);
   });
 
-  it("takes a cancelled Prompt for no answer: another person's number is not the sender's", async () => {
+  it("takes a Prompt another person's number closed for no answer: that number is not the sender's", async () => {
     const s = await several();
     const metricId = s.metrics[0]!.id;
     // Only a Metric that adds up shows one person the value others made.
     await db().from("metrics").update({ submission_rule: "add" }).eq("id", metricId);
     const ben = await s.w.person("member");
     await submitValue({ source: "web_form", sender: await s.w.token(metricId, ben), text: "9", workspaceId: s.w.id }, quiet);
-    // As cancelling an Update Request closes it: a time, and no source.
-    await db().from("prompts").update({ answered_at: new Date().toISOString(), answered_source: null }).eq("workspace_id", s.w.id).eq("metric_id", metricId);
     // Words alone are filed as a note under a number that is in: nothing is in for this person.
     const r = await s.reply(`${s.positions.revenue}: A slow month.`);
     expect(r.outcome).not.toBe("noted");
+    expect(JSON.stringify(r)).not.toMatch(/\b9\b/);
     expect(await rowsOf("value_notes", { metric_id: metricId })).toEqual([]);
   });
 
