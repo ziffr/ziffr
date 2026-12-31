@@ -53,7 +53,7 @@ Do this when a month or quarter is finished.
 1. Lock the periods. A Metric Owner locks one Metric. The owner of a **Workflow** can lock the last period of all its Metrics with [Close the period](13-workflows.md#close-the-period). A Publish step can lock each value as it is published.
 2. Take the **Snapshot** of your dashboard. Write what happened, then show it. It is your report.
 
-A dashboard can also take [Snapshots by itself](18-findings-and-sharing.md#automatic-snapshots), as soon as every Metric on it is locked or after the days of waiting you set, whichever comes first. So an automatic Snapshot can hold periods that are not locked. It stays a draft. A Workflow can also [take, show and send one](18-findings-and-sharing.md#sent-by-a-workflow) once its period is finished.
+A dashboard can also take [Snapshots by itself](18-findings-and-sharing.md#automatic-snapshots), as soon as all its values are in or after the days of waiting you set, whichever comes first. No Workflow is needed: without one the Snapshot is taken when all values are in, at the latest after the days of waiting. So an automatic Snapshot can hold periods with values missing. It stays a draft. A Workflow can also [take, show and send one](18-findings-and-sharing.md#sent-by-a-workflow) once its period is finished.
 
 ## One week, step by step
 
@@ -97,14 +97,14 @@ Two exceptions to the In-period Aggregation:
 
 A **Lock** and a **Snapshot** do different jobs. A Lock stops one Metric's period from taking values. A Snapshot keeps the picture a whole dashboard gave, so a report people have read never changes under them.
 
-After a period ends, values are often still on their way. A Snapshot you take now is an **interim** one: good for a first look in a meeting, and replaced when you take it again. Once everything on the dashboard is locked, or its closing day has passed, the period is closed and gets its one **Closing Snapshot**. If something had not come in by then, the Snapshot lists it under **What was missing**.
+After a period ends, values are often still on their way. A Snapshot you take now is an **interim** one: good for a first look in a meeting, and replaced when you take it again. Once all values are in (a Metric with a Workflow locked, one without with its values), or its closing day has passed, the period is closed and gets its one **Closing Snapshot**. If something had not come in by then, the Snapshot lists it under **What was missing**.
 
 | Part | What it does | When |
 | --- | --- | --- |
 | **Lock** | Stops a Metric's period from taking values. | A Workflow's Publish step, or the Metric Owner by hand. |
 | **Interim Snapshot** | Keeps how things stand today. Never sent by a Workflow. | By hand, before the period is closed. |
 | **Closing day** | Closes the period for the dashboard even if something is missing. | 5 days after the period ends, unless the dashboard's owner sets another number. |
-| **Closing Snapshot** | Keeps the period for good. One per period. | Once all is locked or the closing day has passed. |
+| **Closing Snapshot** | Keeps the period for good. One per period. | Once all values are in or the closing day has passed. |
 | **Automatic Snapshots** | Ziffr takes the Closing Snapshot for you. | When the owner turned on **Take one by itself…**. |
 | **Taking by hand** | For a first look before the period is closed, for a period from before automatic Snapshots were on, or to finish early with **Close period now…**. | Any time after the period ends. |
 | **Send Snapshot step** | Takes the Closing Snapshot, shows it and sends people a link. | When everything is in, on a set day, or on a set working day with gaps. |

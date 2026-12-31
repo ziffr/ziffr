@@ -109,7 +109,7 @@ function TakeDialog({ dashboardId, yearStart, today, onClose }: { dashboardId: n
         </div>
         {!none && <p className="text-sm text-muted-foreground">
           {chosen?.closes
-            ? "Everything is locked or the closing day has passed, so this is the period’s Closing Snapshot. There is one for each period."
+            ? "All values are in or the closing day has passed, so this is the period’s Closing Snapshot. There is one for each period."
             : `This period is not closed yet, so this is an interim Snapshot, as of today.${chosen?.interimId ? " It replaces the interim one you have." : ""} The Closing Snapshot still follows.`}
         </p>}
         {dialog}
@@ -137,7 +137,7 @@ function AutoDialog({ dashboardId, auto, onClose }: { dashboardId: number; auto:
       <DialogContent>
         <DialogTitle>Take Snapshots by themselves</DialogTitle>
         <DialogDescription>
-          Each period&rsquo;s Snapshot is taken in your name as soon as every Metric on the dashboard is Locked for it, or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.
+          Each period&rsquo;s Snapshot is taken in your name as soon as all values are in (a Metric with a Workflow must be Locked), or the set number of days after it ends, whichever comes first. You get a message to write it up; it stays a draft until you show it.
         </DialogDescription>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field>

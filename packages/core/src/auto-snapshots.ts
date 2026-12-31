@@ -1,7 +1,8 @@
 // Automatic Snapshots (spec 0013, ticket #176; spec 0020; GLOSSARY: Snapshot, Lock, Workflow). A dashboard's owner
 // may have it take a Snapshot of every week, month, quarter, half-year or year by itself. The daily run of each workspace (spec 0005) takes the
-// Snapshot of the last complete period as soon as every Metric on the dashboard is Locked for every Metric period
-// inside it, or a set number of days after it ended, whichever comes first. It is taken in the owner's name, as a
+// Snapshot of the last complete period as soon as everything on the dashboard is in (closing.ts), and of the latest
+// period that ended the set number of days ago, which is an older one when the wait is longer than the period. No
+// further back is filled in. It is taken in the owner's name, as a
 // draft, with what the owner sees, and the owner is told it is ready to write up. A period is taken once: one that
 // exists, or existed and was deleted, is not taken again. It is the period's Closing Snapshot; an interim one taken by
 // hand before does not count (spec 0139).
@@ -12,14 +13,13 @@ import { dashboardRole } from "./dashboards";
 import { db } from "./db";
 import { personBlockedIn } from "./user-block";
 import { deliverNotice } from "./deliveries";
-import { completePeriods, SNAPSHOT_PERIOD_KINDS, type SnapshotPeriodKind } from "./snapshot-periods";
+import { completePeriods, SNAPSHOT_PERIOD_KINDS, type SnapshotPeriod, type SnapshotPeriodKind } from "./snapshot-periods";
 import { takeSnapshot } from "./snapshots";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { widgetMetricIds } from "./widget-metrics";
-import type { Period } from "./types";
 import { yearStartOf } from "./fiscal-year";
 import { isoDay } from "./iso-day";
-import { allLocked, DEFAULT_WAIT_DAYS } from "./closing";
+import { DEFAULT_WAIT_DAYS, periodsAllIn } from "./closing";
 
 /** The longest a dashboard may wait after a period ends before taking its Snapshot, in days. */
 export const MAX_WAIT_DAYS = 60;
@@ -61,42 +61,48 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
   let failed = 0;
   const yearStart = await yearStartOf(workspaceId);
   for (const d of dashboards ?? []) {
-    const p = completePeriods(d.snapshot_every as SnapshotPeriodKind, today, 1, yearStart)[0];
+    const kind = d.snapshot_every as SnapshotPeriodKind;
+    const wait = Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS);
+    // Newest first. The longest wait reaches back this many periods of the shortest length, a week.
+    const periods = completePeriods(kind, today, Math.ceil(MAX_WAIT_DAYS / 7) + 1, yearStart);
+    const newest = periods[0];
+    const latestDue = periods.find((p) => today >= isoDay(addDays(parseISO(p.end), wait)));
     // Once per period: a Closing one there is, or one deleted, is not taken again. An interim one never stands in its way.
-    const { count } = await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("dashboard_id", d.id).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", false);
-    if (count) continue;
-    const waited = today >= isoDay(addDays(parseISO(p.end), Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS)));
-    if (!waited) {
+    const free = async (p: SnapshotPeriod) => !(await db().from("dashboard_snapshots").select("id", { count: "exact", head: true }).eq("dashboard_id", d.id).eq("period_kind", p.kind).eq("period_start", p.start).eq("interim", false)).count;
+    const due: SnapshotPeriod[] = [];
+    if (latestDue && (await free(latestDue))) due.push(latestDue);
+    if (newest !== latestDue && (await free(newest))) {
       const { data: widgets } = await db().from("widgets").select("metric_ids, settings").eq("workspace_id", workspaceId).eq("dashboard_id", d.id);
       const ids = [...new Set((widgets ?? []).flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))];
-      const { data: metrics } = ids.length ? await db().from("metrics").select("id, period").eq("workspace_id", workspaceId).in("id", ids) : { data: [] };
-      if (!(await allLocked(workspaceId, (metrics ?? []) as { id: number; period: Period }[], p, yearStart))) continue;
+      if ((await periodsAllIn(workspaceId, ids, [newest], yearStart)).size) due.push(newest);
     }
-    // In the owner's name, with their role in the workspace and what they see.
-    const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", d.owner_id).maybeSingle();
-    if (!member) { failed++; continue; }
-    // An Organisation Block holds the owner: no Snapshot is taken in their name now. Only the latest finished period is looked at, so if the block outlasts that period its Snapshot is never taken; the owner can take it by hand once they are back.
-    if (await personBlockedIn(d.owner_id as string, workspaceId)) continue;
-    const owner: Actor = { personId: d.owner_id as string, workspaceId, role: member.role as Actor["role"] };
-    let id: number;
-    try {
-      id = await takeSnapshot(owner, d.id as number, { kind: p.kind, start: p.start }, { automatic: true, today });
-      taken++;
-    } catch {
-      // Such as a Metric on it the owner does not see: they can take it by hand once that is sorted out.
-      failed++;
-      continue;
-    }
-    try {
-      await effects.notify(workspaceId, {
-        recipientId: owner.personId,
-        subject: `Snapshot of ${p.label} ready to write up`,
-        text: `Ziffr took the Snapshot of ${p.label} of your dashboard ${d.name}. Write its introduction and headlines, then show it to everyone who may open the dashboard.`,
-        link: `/dashboards/${d.id}/snapshots/${id}`,
-      });
-    } catch {
-      // The Snapshot is there either way; it shows as a draft in the dashboard's Snapshots.
-      console.error("Automatic Snapshot: the owner could not be told");
+    for (const p of due) {
+      // In the owner's name, with their role in the workspace and what they see.
+      const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", d.owner_id).maybeSingle();
+      if (!member) { failed++; break; }
+      // An Organisation Block holds the owner: no Snapshot is taken in their name now. Only the latest due period and the newest are looked at, so if the block outlasts a period its Snapshot is never taken; the owner can take it by hand once they are back.
+      if (await personBlockedIn(d.owner_id as string, workspaceId)) break;
+      const owner: Actor = { personId: d.owner_id as string, workspaceId, role: member.role as Actor["role"] };
+      let id: number;
+      try {
+        id = await takeSnapshot(owner, d.id as number, { kind: p.kind, start: p.start }, { automatic: true, today });
+        taken++;
+      } catch {
+        // Such as a Metric on it the owner does not see: they can take it by hand once that is sorted out.
+        failed++;
+        continue;
+      }
+      try {
+        await effects.notify(workspaceId, {
+          recipientId: owner.personId,
+          subject: `Snapshot of ${p.label} ready to write up`,
+          text: `Ziffr took the Snapshot of ${p.label} of your dashboard ${d.name}. Write its introduction and headlines, then show it to everyone who may open the dashboard.`,
+          link: `/dashboards/${d.id}/snapshots/${id}`,
+        });
+      } catch {
+        // The Snapshot is there either way; it shows as a draft in the dashboard's Snapshots.
+        console.error("Automatic Snapshot: the owner could not be told");
+      }
     }
   }
   return { taken, failed };
