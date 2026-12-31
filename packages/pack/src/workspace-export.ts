@@ -50,8 +50,11 @@ export const WORKSPACE_EXPORT_NOTES_FORMAT = "ziffr.workspace-export/9";
 /** Version 10: a file that says which values are left out of every number, whether a decision approved or sent back, or what the figures
  * of Totals in a Snapshot rested on. An older Ziffr refuses it by name, so it never lets such a value count. */
 export const WORKSPACE_EXPORT_HELD_FORMAT = "ziffr.workspace-export/10";
+/** Version 11: a file that holds Provisional values (spec 0149). An older Ziffr refuses it by name, so it never takes an
+ * early number for the final one. */
+export const WORKSPACE_EXPORT_PROVISIONAL_FORMAT = "ziffr.workspace-export/11";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
@@ -190,7 +193,7 @@ export type TargetRecord = { kind: "target"; metric: string; period: string; min
 /** A Projection: a value for a future period. */
 export type ProjectionRecord = { kind: "projection"; metric: string; period: string; value: number };
 /** A value: one observation, with who submitted it as a name and its Breakdown. */
-export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[]; /** A forecast: given before its period began, with no actual since. */ forecast?: boolean; /** The Value Note a forecast was given with. */ note?: string; /** A forecast outside the Allowed range that still waits for Approval. */ waitsForApproval?: boolean; /** Who approved a forecast, as a name: it can no longer be undone or withdrawn, here or after an import. */ approvedBy?: string };
+export type ValueRecord = { kind: "value"; metric: string; period: string; value: number; recordedAt?: string; source?: SourceId | "import"; submittedBy?: string; enteredBy?: string; breakdown?: { label: string; value: number; parent?: string }[]; /** A forecast: given before its period began, with no actual since. */ forecast?: boolean; /** The Value Note a forecast was given with. */ note?: string; /** A forecast outside the Allowed range that still waits for Approval. */ waitsForApproval?: boolean; /** Who approved a forecast, as a name: it can no longer be undone or withdrawn, here or after an import. */ approvedBy?: string; /** A Provisional value: an early number for a period still running, never the final one. */ provisional?: boolean; /** The day a Provisional value stands for. */ asOf?: string };
 /** An Offer (GLOSSARY: Offer, Offered Metric; spec 0088) of this Workspace's Metric to another Workspace, or one made to it: who
  * and what, never a value. `made` names a Metric of this file (`metric`); `received` has no such Metric here, only its name, listed
  * only when the person sees it. `workspace` is the other Workspace's name. An import leaves Offers behind: they are made again. */
@@ -324,7 +327,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connection link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 11 for a file with a `provisional` value, else version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
@@ -464,6 +467,8 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       note: { ...appText(1000), minLength: 1, description: "The Value Note a forecast was given with. Only a value marked `forecast` has one here." },
       waitsForApproval: { type: "boolean", description: "A forecast outside the Allowed range that still waits for Approval: an import keeps it waiting. Left out when it does not." },
       approvedBy: { ...appText(L.name), minLength: 1, description: "Who approved a forecast that was outside the Allowed range, as a name, never an id. An import keeps it approved, so it cannot be undone. Only a value marked `forecast` has one; left out when nobody approved it." },
+      provisional: { type: "boolean", description: "A Provisional value: given for a period that was still running, in answer to an Update Request. It never counts as the period's value. Left out when it is none." },
+      asOf: { type: "string", pattern: "^\\d{4}-\\d{2}-\\d{2}$", description: "The day a Provisional value stands for. A value marked `provisional` has one, no other." },
       breakdown: { type: "array", maxItems: L.breakdown, items: obj({ label: { ...appText(L.label), minLength: 1 }, value: number("The part of the value."), parent: { ...appText(L.label), minLength: 1, description: "The label of the row of this Breakdown that this one is a part of: a row of the same list, at most 4 levels down; left out for a row at the top." } }, ["label", "value"]), description: "Labelled values that split the observation, each optionally a part of another row of the list (parent)." },
     }, ["metric", "period", "value"]),
     record("end", "The last line: how many records of each kind the file holds.", {
@@ -843,6 +848,12 @@ export class WorkspaceExportChecker {
         if (!decimalsOk(r.value, L.decimals)) at("value", `has more than ${L.decimals} decimals.`);
         // The schema cannot tie a field to another: what belongs to a forecast is nothing on any other value.
         if (r.forecast !== true) for (const field of ["note", "waitsForApproval", "approvedBy"] as const) if (r[field] !== undefined) at(field, "is not a field here: only a value marked `forecast` has one.");
+        if (r.provisional === true) {
+          if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_PROVISIONAL_FORMAT)) at("provisional", `A file with this is ${WORKSPACE_EXPORT_PROVISIONAL_FORMAT}, and its header says so.`);
+          if (r.asOf === undefined || !realInstant(`${r.asOf}T00:00:00Z`)) at("asOf", "is needed on a Provisional value, as a real day.");
+          if (r.forecast === true) at("forecast", "cannot be set on a Provisional value.");
+          if (r.breakdown) at("breakdown", "is not a field of a Provisional value.");
+        } else if (r.asOf !== undefined) at("asOf", "is not a field here: only a value marked `provisional` has one.");
         if (r.recordedAt !== undefined && !realInstant(r.recordedAt)) at("recordedAt", "is not a real moment between the years 1900 and 2200.");
         r.breakdown?.forEach((b, i) => {
           if (!decimalsOk(b.value, L.decimals)) at(`breakdown[${i}].value`, `has more than ${L.decimals} decimals.`);

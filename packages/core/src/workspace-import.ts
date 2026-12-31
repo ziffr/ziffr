@@ -17,6 +17,7 @@ import { keepLineage } from "./lineage";
 import { latestPeriodTaken } from "./forecasts";
 import { periodStart, toYearStart, type Span } from "./periods";
 import { importForecast } from "./forecast-values";
+import { importProvisional } from "./provisional";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { assertInstallationAdmin, type InstallationActor } from "./installation-admins";
 import { assertNotMadeUp } from "./made-up-person";
@@ -1109,6 +1110,13 @@ export async function writeInto(personId: string, workspaceId: string, header: H
           const far = latestPeriodTaken({ period: m.period, accepts_future: true }, periodStart(today, m.period, toYearStart(w.yearStart)));
           if (r.period > far) return bump("futureValuesSkipped");
           await importForecast(workspaceId, m.id, r.period, r.value, { submittedByName: r.submittedBy, createdAt: r.recordedAt, breakdown: r.breakdown, note: r.note, held: r.waitsForApproval, approved: r.approvedBy !== undefined, id: source.lineId?.(line) });
+          return bump("values");
+        }
+        // A Provisional value goes beside the values, never among them (spec 0149).
+        if (r.provisional === true) {
+          aside();
+          if (r.period > today) return bump("futureValuesSkipped");
+          await importProvisional(workspaceId, m.id, r.period, r.value, { asOf: r.asOf!, createdAt: r.recordedAt, id: source.lineId?.(line) });
           return bump("values");
         }
         if (r.period > today) {

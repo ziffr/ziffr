@@ -48,6 +48,24 @@ export async function provisionalValues(ws: string, metricIds: number[]): Promis
   return opened.flatMap((r) => typeof r.value === "number" ? [{ metricId: Number(r.metric_id), period: String(r.period_start), asOf: String(r.as_of), value: r.value, submitterId: (r.submitter_id as string | null) ?? null }] : []);
 }
 
+/** Whether any of these Metrics holds a Provisional value: a Workspace Export with one says a newer format. */
+export async function hasProvisional(ws: string, metricIds: number[]): Promise<boolean> {
+  for (let i = 0; i < metricIds.length; i += 200) {
+    const { data, error } = await db().from("provisional_values").select("id").eq("workspace_id", ws).in("metric_id", metricIds.slice(i, i + 200)).limit(1);
+    if (error) throw new Error("The provisional values could not be read.", { cause: error });
+    if (data?.length) return true;
+  }
+  return false;
+}
+
+/** A Provisional value out of an import (spec 0149): kept apart from values, with no person and no Update Request. The
+ * id makes a repeated run add nothing. */
+export async function importProvisional(ws: string, metricId: number, period: string, value: number, more: { asOf: string; createdAt?: string; id?: string }): Promise<void> {
+  const row = await sealRow("provisional_values", ws, { id: more.id ?? randomUUID(), workspace_id: ws, metric_id: metricId, period_start: period, as_of: more.asOf, value, source: "web_form", ...(more.createdAt ? { created_at: more.createdAt } : {}) });
+  const { error } = await db().from("provisional_values").upsert(row, { onConflict: "id", ignoreDuplicates: true });
+  if (error) throw new Error("Values could not be written.");
+}
+
 /** The Update Request a value from this sender answers, or null when the value is an ordinary one: it came by a Prompt
  * of one that is still open, or the sender has such a Prompt open for this Metric and period (in the same person's
  * place, `standsFor`) and was not also asked the ordinary way. A period that has a value takes only ordinary ones. */

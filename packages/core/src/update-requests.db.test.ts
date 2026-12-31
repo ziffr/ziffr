@@ -2,11 +2,19 @@
 // the Observations, the ordinary asking stays, and only the people who may send a request can.
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createDashboard, placeWidget } from "./dashboards";
 import { db } from "./db";
+import { shiftPeriod } from "./periods";
+import { dueDate } from "./workflow-rules";
 import { provisionalValues, updateAskAnswered } from "./provisional";
+import { takeSnapshot } from "./snapshots";
 import { submitValue } from "./submissions";
 import { valuesOf, workspace } from "./test/db-fixtures";
-import { setAway, setStandIn } from "./workflows";
+import { createTotal } from "./total-changes";
+import { journeyMessage } from "./webhook-journey";
+import { createWebhook } from "./webhooks";
+import { runWorkflows } from "./workflow-engine";
+import { saveWorkflow, setAway, setStandIn } from "./workflows";
 import { cancelUpdateRequest, previewUpdateRequest, sendUpdateRequest, updateProgress } from "./update-requests";
 
 const prompts = async (metricId: number) => (await db().from("prompts").select("update_request_id, answered_at, submitter_id").eq("metric_id", metricId)).data ?? [];
@@ -110,5 +118,60 @@ describe("an Update Request", () => {
     await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: prompt.period_start, value: 3, submitter_id: other, source: "api", created_at: "2020-01-01T00:00:00Z" });
     expect(await ask()).toBeNull();
     expect(await provisionalValues(w.id, [m.id])).toEqual([]);
+  });
+});
+
+describe("a Provisional value beside everything that counts", () => {
+  const saved = process.env.ZIFFR_SECRETS_KEY;
+  beforeAll(() => { process.env.ZIFFR_SECRETS_KEY = Buffer.alloc(32, 91).toString("base64"); });
+  afterAll(() => { if (saved === undefined) delete process.env.ZIFFR_SECRETS_KEY; else process.env.ZIFFR_SECRETS_KEY = saved; });
+
+  it("leaves Snapshots, Totals and the usual asking as they were, and tells Webhooks it is provisional", async () => {
+    const w = await workspace("Beside");
+    try {
+      const owner = await w.person("owner");
+      const sara = await w.person("member");
+      const config = { dueWorkingDays: 3, steps: [{ type: "remind" as const, daysBefore: 1 }] };
+      const flow = await saveWorkflow(w.actor(owner, "owner"), null, "Close", config);
+      const m = await w.metric(owner, { name: "Early", period: "month", workflow_id: flow, created_at: "2020-01-06T10:00:00Z" });
+      const code = await w.token(m.id, sara);
+      const actor = w.actor(owner, "owner");
+      const total = await createTotal(actor, { name: "Sum of it", parts: [m.id] }, { recordCreated: async () => {}, promptSubmitter: async () => false });
+      const dash = await createDashboard(actor, "Board");
+      await placeWidget(actor, dash, { type: "metric", id: m.id });
+      await placeWidget(actor, dash, { type: "metric", id: total.id });
+      const { id: hook } = await createWebhook(actor, { name: "Ops", url: "https://example.com/hook", events: ["value.submitted", "value.recorded"] });
+
+      await sendUpdateRequest(actor, { metricId: m.id });
+      await submitValue({ source: "web_form", sender: code, text: "4321" });
+      const period = `${day(0).slice(0, 8)}01`;
+      expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 4321, period }]);
+      expect(await valuesOf(m.id)).toEqual([]);
+      expect(await valuesOf(total.id)).toEqual([]);
+
+      const sends = (await db().from("webhook_sends").select("*").eq("webhook_id", hook)).data ?? [];
+      expect(sends.map((r) => r.type).sort()).toEqual(["value.recorded", "value.submitted"]);
+      for (const row of sends) {
+        const message = await journeyMessage(row, { id: "evt", createdAt: new Date().toISOString(), workspaceId: w.id, source: { type: "app" }, type: row.type } as never);
+        expect(JSON.stringify(message)).toContain('"provisional":true');
+      }
+
+      const next = new Date(`${period}T00:00:00Z`);
+      next.setUTCMonth(next.getUTCMonth() + 1);
+      const after = next.toISOString().slice(0, 10);
+      const snapshot = await takeSnapshot(actor, dash, { kind: "month", start: period }, { today: after });
+      const { data: kept } = await db().from("dashboard_snapshots").select("*").eq("id", snapshot).single();
+      expect(JSON.stringify(kept)).not.toContain("4321");
+
+      // The period is over and holds only the early number: it is asked for as always.
+      await runWorkflows(w.id, after, owner);
+      const usual = (await prompts(m.id)).filter((p) => p.update_request_id === null);
+      expect(usual).toMatchObject([{ submitter_id: sara, answered_at: null }]);
+      const { id: reminders } = await createWebhook(actor, { name: "Reminders", url: "https://example.com/reminders", events: ["value.reminded"] });
+      await runWorkflows(w.id, shiftPeriod(dueDate(period, "month", config as never), "day", -1), owner);
+      expect((await db().from("webhook_sends").select("type").eq("webhook_id", reminders)).data).toEqual([{ type: "value.reminded" }]);
+    } finally {
+      await w.cleanup();
+    }
   });
 });
