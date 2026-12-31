@@ -94,10 +94,14 @@ export type SubmissionInput = {
    * Metric Owner or an Owner or Admin chose to record it as history: for a past period with no value yet it is an
    * Import. Honoured on the web form only, the Source a signed-in person's own values arrive on. */
   paste?: { import?: boolean };
-  /** Set only by recordOwnValue (record-own-value.ts), never from what a browser sends: the value and period were typed
-   * on the Metric's own page by a signed-in Submitter and are already read into `value` and `period`. Honoured on the
+  /** Set only by recordOwnValue (record-own-value.ts) and spreadsheet-sources.ts, never from what a browser sends: the
+   * value and period are the signed-in Submitter's own (typed on the Metric's page, or confirmed from their Spreadsheet
+   * Source) and are already read into `value` and `period`. Honoured on the
    * web form only. Unlike `paste`, it marks nothing and gives no right to record history. */
   typed?: boolean;
+  /** Set only by spreadsheet-sources.ts, never from what a browser sends: record only if the period has no value yet,
+   * whatever the Metric's Submission Rule. The database decides it in the one step that writes. */
+  onlyIfNone?: boolean;
   /** Set only by fillInValue (fill-in.ts), never from what a browser sends: the Metric's owner or the Workflow's owner
    * `by` enters this value for the person whose Token `sender` is (spec 0046, GLOSSARY: Filled-in Value). Honoured on the
    * web form only, with a value read already; the core checks again, for this person and this period, that `by` may. */
@@ -399,7 +403,8 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // The core applies the rule and seals what it writes; the database only checks and stores (record-value.ts, spec 0028).
   const ahead = aheadNote(forecast, input, [filled, submitterId]);
   const write = writerFor(forecast, preview, record, ahead.words);
-  const { data, error } = await write(workspaceId, may.rules, period, value, row, mayImport, breakdown?.rows ?? []);
+  const rules = input.onlyIfNone && !forecast ? { ...may.rules, submission_rule: "reject" as const } : may.rules;
+  const { data, error } = await write(workspaceId, rules, period, value, row, mayImport, breakdown?.rows ?? []);
   // Archived between the check above and the write: the database refuses it the same way.
   // Condensed in between (spec 0033): the database refuses it the same way.
   const raced = await refusedByDatabase(error, workspaceId, metric.id, period);

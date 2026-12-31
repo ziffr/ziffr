@@ -8,7 +8,7 @@ import { join, relative } from "node:path";
 import type { CellAddress, PlaceMetric, PlaceSettings, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { describe, expect, it } from "vitest";
 
-import { BUILT, WAITING, open, reader } from "./corpus";
+import { open, reader } from "./corpus";
 
 type Expected = {
   file: string;
@@ -22,10 +22,11 @@ type Expected = {
 
 const FOLDER = process.env.ZIFFR_PRIVATE_WORKBOOKS;
 
-describe.skipIf(!BUILT || !FOLDER)(`private workbooks (needs ZIFFR_PRIVATE_WORKBOOKS)${WAITING}`, () => {
+describe.skipIf(!FOLDER)("private workbooks (needs ZIFFR_PRIVATE_WORKBOOKS)", () => {
   const load = (folder: string, name: string) => ({ name, bytes: new Uint8Array(readFileSync(join(folder, name))) });
 
-  it("maps and re-reads them correctly", async () => {
+  // Real files are large and each is opened once per entry.
+  it("maps and re-reads them correctly", { timeout: 600_000 }, async () => {
     const folder = realpathSync(FOLDER!);
     expect(relative(join(__dirname, "../../../.."), folder).startsWith(".."), "the folder must be outside the repository").toBe(true);
     expect(existsSync(join(folder, "expect.json")), "expect.json is missing").toBe(true);

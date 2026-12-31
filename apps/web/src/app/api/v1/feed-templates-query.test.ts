@@ -8,7 +8,8 @@ import { pageQuery } from "./schemas";
 type Node = { name: string; parameters: { queryParameters?: { parameters: { name: string; value: string }[] } } };
 
 const dir = new URL("../../../../../../docs/automations/", import.meta.url);
-const templates = readdirSync(dir).filter((f) => f.endsWith("-feed.json"));
+// The spreadsheet workflows hand over a file and never ask for the Feed (their own tests: src/spreadsheet-source).
+const templates = readdirSync(dir).filter((f) => f.endsWith("-feed.json") && !f.startsWith("spreadsheet-"));
 
 describe("what a Feed template asks GET /api/v1/feed", () => {
   it("is asked by at least the templates Ziffr ships", () => {

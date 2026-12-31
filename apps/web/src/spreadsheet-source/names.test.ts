@@ -5,7 +5,7 @@
 import type { NameMatch, NamePairing, PlaceMetric } from "@ziffr/core/spreadsheet-source";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { BUILT, WAITING, reader } from "./corpus";
+import { reader } from "./corpus";
 
 const metric = (id: number, name: string, ...otherNames: string[]): PlaceMetric => ({ id, name, otherNames });
 const one = (metricId: number): NameMatch => ({ kind: "metric", metricId });
@@ -28,7 +28,7 @@ const cases: [string, string, PlaceMetric[], NamePairing[], NameMatch][] = [
   ["an ambiguous name once answered", "Sales", [REVENUE, metric(14, "Sales")], [{ name: "Sales", metricId: 14 }], one(14)],
 ];
 
-describe.skipIf(!BUILT)(`names on the Ziffr tab${WAITING}`, () => {
+describe("names on the Ziffr tab", () => {
   let api: Awaited<ReturnType<typeof reader>>;
   beforeAll(async () => {
     api = await reader();

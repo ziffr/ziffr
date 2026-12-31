@@ -4,7 +4,7 @@ import type { openApiDocument } from "./openapi";
 
 type Doc = ReturnType<typeof openApiDocument>;
 type Schema = { type?: string | string[]; properties?: Record<string, Schema>; required?: string[]; items?: Schema; anyOf?: Schema[]; enum?: unknown[]; description?: string; $ref?: string; minimum?: number; maximum?: number; maxLength?: number; minLength?: number; pattern?: string; default?: unknown; maxItems?: number; format?: string };
-type Operation = { summary: string; description: string; "x-scope": string; parameters?: { name: string; in: string; required: boolean; description?: string; schema: Schema }[]; requestBody?: { content: { "application/json": { schema: Schema } } }; responses: Record<string, { description: string; content?: { "application/json": { schema: Schema } } }> };
+type Operation = { summary: string; description: string; "x-scope": string; parameters?: { name: string; in: string; required: boolean; description?: string; schema: Schema }[]; requestBody?: { content: { "application/json"?: { schema: Schema }; "multipart/form-data"?: { schema: Schema } } }; responses: Record<string, { description: string; content?: { "application/json": { schema: Schema } } }> };
 
 const cell = (s: string) => s.replace(/\|/g, "\\|").replace(/\n/g, " ");
 
@@ -62,7 +62,8 @@ export function renderReference(doc: Doc): string {
         out.push("", "**Parameters**", "", "| Name | In | Type | Required | What it is |", "| --- | --- | --- | --- | --- |");
         for (const p of op.parameters) out.push(`| \`${p.name}\` | ${p.in} | ${cell(typeOf(p.schema, doc))} | ${p.required ? "yes" : "no"} | ${cell(p.description ?? "")} |`);
       }
-      if (op.requestBody) out.push("", "**Body** (JSON)", "", table(fields(op.requestBody.content["application/json"].schema, doc)));
+      const body = op.requestBody?.content;
+      if (body) out.push("", `**Body** (${body["multipart/form-data"] ? "multipart/form-data" : "JSON"})`, "", table(fields((body["application/json"] ?? body["multipart/form-data"])!.schema, doc)));
       const [okStatus, ok] = Object.entries(op.responses).find(([s]) => Number(s) < 300)!;
       const file = "text/csv" in ok.content!;
       out.push("", `**Answer** (${okStatus})`, "", file ? "The file's bytes, `text/csv` or `application/json` by its name, with `Cache-Control: no-store, private`." : table(fields(ok.content!["application/json"].schema, doc)));

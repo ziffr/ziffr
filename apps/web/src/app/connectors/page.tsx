@@ -34,7 +34,7 @@ export default async function ConnectorsPage({ searchParams }: { searchParams: P
           })}
         </Rows>
       )}
-      {!demo && !guest && <p className="text-sm text-muted-foreground">Numbers already in Excel or Google Sheets? <Link href="/paste-values" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Add your numbers →</Link></p>}
+      {!demo && !guest && <p className="text-sm text-muted-foreground">Numbers already in Excel or Google Sheets? <Link href="/paste-values" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Add your numbers →</Link>{" "}<Link href="/sources/spreadsheet" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Or send a whole spreadsheet →</Link></p>}
       {/* An assistant is not a channel: it stands apart, and without any channel too, as the way to the instructions. */}
       {assistant && <p className="text-sm text-muted-foreground">Ask an AI assistant to record numbers: <Link href="/settings/assistants" className={`inline-flex items-center font-medium text-foreground underline underline-offset-4 ${TAP}`}>Connected assistants →</Link></p>}
     </div>

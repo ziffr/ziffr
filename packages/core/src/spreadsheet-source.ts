@@ -1,9 +1,8 @@
 /**
  * The contract of the Spreadsheet Source reader: finding numbers in a person's own workbook by their Places (spec 0147).
- * Types only. The reader is not built yet; the tests in apps/web/src/spreadsheet-source are written against these.
+ * Types only, built by ./spreadsheet-reading (`spreadsheetReader`) and ./spreadsheet-receiving
+ * (`receiveSpreadsheetFile`); the tests are in apps/web/src/spreadsheet-source.
  * A period is its first day as yyyy-mm-dd; a week starts on its ISO Monday.
- *
- * To be built: `spreadsheetReader` in ./spreadsheet-reading and `receiveSpreadsheetFile` in ./spreadsheet-receiving.
  */
 
 /**
@@ -16,7 +15,7 @@ export type SpreadsheetFile = { name: string; bytes: Uint8Array; modified?: stri
 export type CellAddress = { tab: string; cell: string };
 
 /** How much of a file is read before it is refused. The reader has its own defaults; a caller may only lower them. */
-export type WorkbookLimits = { fileBytes: number; unpackedBytes: number; tabs: number; rows: number; columns: number };
+export type WorkbookLimits = { fileBytes: number; unpackedBytes: number; tabs: number; rows: number; columns: number; cells: number };
 
 /** Why a file is not read at all. */
 export type ReadRefusal =
@@ -26,7 +25,9 @@ export type ReadRefusal =
   | "too_many_rows"
   | "too_many_columns"
   | "password_protected"
-  | "unreadable";
+  | "unreadable"
+  /** Reading needed more time or memory than one file may take, and was stopped. */
+  | "too_involved";
 
 /** A read workbook. Opaque: only the reader looks inside. */
 export type Workbook = { readonly workbook: unique symbol };
@@ -104,6 +105,7 @@ export type HeldReason =
   | "formula_zero"
   | "single_period_unconfirmed"
   | "single_unchanged_without_date"
+  | "too_complex"
   | "files_disagree";
 
 /** A figure that is not sent. `period` is null when the whole Place is held. */
@@ -151,7 +153,7 @@ export type SpreadsheetReader = {
  * A Source and its context are given only for a key of that Source.
  */
 export type FetchedFilePorts = {
-  sourceForKey(key: string): Promise<{ source: SpreadsheetSource; context: ReadingContext } | null>;
+  sourceForKey(key: string): Promise<{ source: SpreadsheetSource; context: ReadingContext; owner: { personId: string; workspaceId: string } } | null>;
   record(sourceId: number, values: SpreadsheetValue[]): Promise<void>;
   /** Tells whoever looks after the Source what was held. */
   report(sourceId: number, held: HeldFigure[]): Promise<void>;
@@ -161,7 +163,7 @@ export type FetchedFilePorts = {
 /** The answer to the workflow: counts and codes, never content of the file. */
 export type ReceiveResult =
   | { ok: true; recorded: number; held: number; recognised: boolean }
-  | { ok: false; refusal: ReadRefusal | "wrong_key" };
+  | { ok: false; refusal: ReadRefusal | "wrong_key" | "busy" };
 
 /** The automatic way: files handed over by a workflow that only transports, read in memory and not kept. */
 export type ReceiveSpreadsheetFile = (

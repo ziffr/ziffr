@@ -24,6 +24,7 @@ const WITH_HELD: Record<string, string> = {
   "packages/core/src/make-room.ts": "reads freshness dates, never a number",
   "packages/core/src/usage-report.ts": "reads freshness dates, never a number",
   "packages/core/src/paste-values.ts": "previews what a paste would replace, for the person who may record it",
+  "packages/core/src/spreadsheet-sources.ts": "adds nothing on top of a figure awaiting approval, and shows no number from it",
   "packages/core/src/record-own-value.ts": "tells a sender what is recorded already, for the person who may record it",
   "ee/release-lists/src/release-lists.ts": "checks the state itself and refuses a held latest value; filtering would release an older period",
   "ee/release-lists/src/release-reminders.ts": "checks the state itself, as release-lists.ts",
