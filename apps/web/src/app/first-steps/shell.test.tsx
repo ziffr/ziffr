@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./actions", () => ({ saveName: async () => ({}) }));
 import { screenBefore, screenFor, usableName, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { NameScreen } from "./name-screen";
+import { Progress } from "./progress";
 import { readAbout } from "./draft";
 import { Shell } from "./shell";
 
@@ -31,6 +32,13 @@ describe("the four chapters", () => {
     expect(page("workspace", false, false).match(/<button/g)).toHaveLength(1);
     // Someone starting one more Workspace was not asked About you here.
     expect(page("workspace", false, true)).not.toContain("<button");
+  });
+});
+
+describe("the chapter bar", () => {
+  it("sets a finished chapter that can be opened as high as the others", () => {
+    const html = renderToStaticMarkup(<Progress current={1} chapters={[{ title: "About you", short: "You", onOpen: () => {} }, { title: "Your first Metric", short: "Metric" }]} />);
+    expect(html.match(/<button[^>]*class="([^"]*)"/)?.[1]).toContain("justify-start");
   });
 });
 
