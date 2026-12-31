@@ -146,6 +146,7 @@ export function shownData(full: CanvasData, ids: Set<number>, themeId: number | 
     pending: numbers.pending,
     // Only the shown Metrics', like `pending`.
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
+    ...(full.provisional ? { provisional: pick(full.provisional, ids) } : {}),
     locked: pick(full.locked, ids),
     yearStart: full.yearStart,
     numberStyle: full.numberStyle,
@@ -477,6 +478,7 @@ async function openLinkContent(token: string, opts: { count?: boolean }): Promis
     copy.locked = pick(copy.locked ?? {}, keepIds);
     if (copy.condensed) copy.condensed = pick(copy.condensed, keepIds);
     if (copy.soFar) copy.soFar = pick(copy.soFar, keepIds);
+    delete copy.provisional; // A stored copy never holds one (spec 0149).
     // A note removed or deleted since the link was made is not served: asked again, as the link's maker, each time it is opened.
     const maker = { personId: String(link.created_by), workspaceId: String(link.workspace_id) };
     if (copy.goals) copy.goals = link.show_notes ? await goalsStillNoted(maker, pick(copy.goals, keepIds)) : pick(copy.goals, keepIds); // "off" drops the words in viewForLink
@@ -667,7 +669,8 @@ const partsOf = (document: unknown): string[] =>
  * answers (names and typed numbers), so it goes inside the data, which is sealed as one text (spec 0028): none of it is
  * stored readable beside the row, and the re-encryption job moves it with the data. */
 function frozenCopy(view: ViewPayload, rests: LinkData["rests"]): ViewPayload {
-  const data: LinkData = { ...view.data, rests }; // a Goal tile's note extract is kept as it was, with its note's id; erase for good empties it (`scrubGoalWords`)
+  const data: LinkData = { ...view.data, rests, provisional: undefined }; // a copy never holds a Provisional value (spec 0149)
+  // a Goal tile's note extract is kept as it was, with its note's id; erase for good empties it (`scrubGoalWords`)
   if (view.type !== "deck" || !isDescribed(view.document)) return { ...view, data };
   const withDeck: LinkData = { ...data, document: view.document };
   return { ...view, document: undefined, data: withDeck };

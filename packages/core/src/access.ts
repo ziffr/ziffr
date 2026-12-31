@@ -1,5 +1,6 @@
 // Who sees what in a Workspace (GLOSSARY: Share, Viewer, Editor, Group, Token, Thread). These load the facts of one
 // workspace only; the decisions are made by the pure rules in visibility.ts, which ignore rows from any other one.
+import { shownProvisional } from "./provisional";
 import { lockedKitThings } from "./kit-lock";
 import { withoutAllowedRange } from "./outsider-cut";
 import { db } from "./db";
@@ -538,12 +539,14 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
   const { series, breakdowns, targets, projections, condensed, totalLists } = await seriesFor(ws, metrics, ids, wanted);
   // The Goal tiles' note lines: the first sentence of the latest standing note of each Rating the viewer sees (spec 0122), read through the sight-checked Value Notes.
   const reader = { workspaceId: ws, personId: viewer, role: guest ? "guest" : ((myRole as Actor["role"] | null) ?? "member") } as Actor;
-  const [goals, openNotes, unapproved] = await Promise.all([
+  const [goals, openNotes, unapproved, provisional] = await Promise.all([
     goalNotes(reader, visible, series),
     // Only of the Metrics drawn, and only those this viewer reads.
     opts.noteCounts ? noteCounts(reader, wanted.filter((id) => ids.has(id)), series) : undefined,
     // A Total's period is not approved yet while one of its parts' is not (spec 0058).
     unapprovedTotals(ws, visible.map((metric) => ({ metric, points: series[metric.slug] ?? [] }))),
+    // Everyone who can see the numbers sees provisional ones too (spec 0149): only of the Metrics this viewer sees.
+    shownProvisional(ws, [...ids]),
   ]);
   // A running total is not final either, and reads "so far" (spec 0077). Only of the Metrics the viewer sees.
   const soFar = byMetric((states ?? []).filter((r) => r.so_far), "submitted", ids);
@@ -585,6 +588,7 @@ export async function getCanvasData(ws: string, viewer: string, opts: { seriesOf
     // A Total may wait for its own periods and for periods of its parts: both are kept.
     pending: withAlso(waiting, unapproved),
     ...(Object.keys(soFar).length ? { soFar } : {}),
+    ...(Object.keys(provisional).length ? { provisional } : {}),
     locked: byMetric(states, "locked", ids),
     yearStart,
     numberStyle,

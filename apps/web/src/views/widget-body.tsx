@@ -7,6 +7,7 @@ import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
 import { fillSettings } from "@ziffr/core/placeholders";
 import dynamic from "next/dynamic";
 import { NoteBody } from "./note-view";
+import { ProvisionalNote } from "./provisional-note";
 import { AnalysisBody } from "./analysis-body";
 import { OfferedTileBody } from "./offered-tile";
 import { drawsOffered } from "@ziffr/core/offered-limits";
@@ -90,8 +91,22 @@ function TagEmpty({ view }: { view?: Widget["settings"]["tagView"] }) {
   return <div className="flex h-full items-center justify-center p-4 text-center text-xs text-muted-foreground">{words}</div>;
 }
 
-/** A widget's body, drawn by its View. */
-export function WidgetBody({ widget, data: live, onPointContext, onRowContext, lazy, forPerson }: Props) {
+/** A widget's body, drawn by its View, with the line that marks a Provisional value under it. */
+export function WidgetBody(props: Props) {
+  const { widget, data } = props;
+  // In words under every View, so no kind of Widget can drop a number because it cannot draw a mark (spec 0149).
+  // A widget of a kept period (`asOf`) shows completed values only.
+  const marked = widget.template === "note" || widget.settings.asOf ? [] : widgetMetricIds(widget.metric_ids, widget.settings);
+  if (!marked.some((id) => data.provisional?.[id])) return <Body {...props} />;
+  return (
+    <div className="flex h-full min-h-0 min-w-0 flex-col">
+      <div className="min-h-0 flex-1"><Body {...props} /></div>
+      <ProvisionalNote data={data} metricIds={marked} className="max-h-[45%] shrink-0 overflow-y-auto px-3 pb-1" />
+    </div>
+  );
+}
+
+function Body({ widget, data: live, onPointContext, onRowContext, lazy, forPerson }: Props) {
   const Design = lazy ? LazyDesignView : DesignView;
   const Story = lazy ? LazyStoryBody : StoryBody;
   const later = (node: React.ReactNode) => (lazy ? <WhenSeen fallback={<ChartSkeleton />}>{node}</WhenSeen> : node);

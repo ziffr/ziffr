@@ -9,6 +9,7 @@ import { announceJourney } from "./webhook-announce";
 import { closePrompt } from "./prompt-ways";
 import { workspaceToday } from "./workspace-clock";
 import { markAnswered } from "./update-request-notice";
+import type { ShownProvisional } from "./provisional-words";
 import type { SourceId } from "./types";
 
 /** The Provisional value a period currently shows. Visibility is the caller's: ask only for Metrics the person sees. */
@@ -18,12 +19,15 @@ export type Provisional = { metricId: number; period: string; asOf: string; valu
  * and no Observation of that period, the value. Anything not listed is an ordinary value. */
 export async function provisionalValues(ws: string, metricIds: number[]): Promise<Provisional[]> {
   if (!metricIds.length) return [];
-  const { data, error } = await db().from("provisional_values").select("id, metric_id, period_start, as_of, value, value_sealed, submitter_id, created_at").eq("workspace_id", ws).in("metric_id", metricIds).order("created_at", { ascending: false }).limit(1000);
+  // Read by Workspace and cut here: a list of thousands of ids does not fit a request.
+  const wanted = new Set(metricIds);
+  const { data: all, error } = await db().from("provisional_values").select("id, metric_id, period_start, as_of, value, value_sealed, submitter_id, created_at").eq("workspace_id", ws).order("created_at", { ascending: false }).limit(1000);
   if (error) throw new Error("The provisional values could not be read.", { cause: error });
   const latest = new Map<string, Record<string, unknown>>();
-  for (const r of data ?? []) if (!latest.has(`${r.metric_id}:${r.period_start}`)) latest.set(`${r.metric_id}:${r.period_start}`, r);
+  for (const r of (all ?? []).filter((x) => wanted.has(Number(x.metric_id)))) if (!latest.has(`${r.metric_id}:${r.period_start}`)) latest.set(`${r.metric_id}:${r.period_start}`, r);
   const rows = [...latest.values()];
   if (!rows.length) return [];
+  metricIds = [...new Set(rows.map((r) => Number(r.metric_id)))];
   const [{ data: firm }, spans, { data: kept }, today] = await Promise.all([
     db().from("observations").select("metric_id, period_start").eq("workspace_id", ws).in("metric_id", metricIds).in("period_start", [...new Set(rows.map((r) => r.period_start as string))]),
     condensedSpans(ws, metricIds),
@@ -46,6 +50,16 @@ export async function provisionalValues(ws: string, metricIds: number[]): Promis
   });
   const opened = (await openRows("provisional_values", ws, shown)) as Record<string, unknown>[];
   return opened.flatMap((r) => typeof r.value === "number" ? [{ metricId: Number(r.metric_id), period: String(r.period_start), asOf: String(r.as_of), value: r.value, submitterId: (r.submitter_id as string | null) ?? null }] : []);
+}
+
+/** For each Metric, the Provisional value of its latest such period: what a page shows beside the final numbers.
+ * Visibility is the caller's: pass only Metrics the person sees. */
+export async function shownProvisional(ws: string, metricIds: number[]): Promise<Record<number, ShownProvisional>> {
+  const out: Record<number, ShownProvisional> = {};
+  for (const p of await provisionalValues(ws, metricIds)) {
+    if (!out[p.metricId] || out[p.metricId].period < p.period) out[p.metricId] = { period: p.period, asOf: p.asOf, value: p.value };
+  }
+  return out;
 }
 
 /** Whether any of these Metrics holds a Provisional value: a Workspace Export with one says a newer format. */

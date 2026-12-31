@@ -76,6 +76,7 @@ function cutTo(full: CanvasData, ids: ReadonlySet<number>, themeId: number | nul
     breakdowns: pick(full.breakdowns, ids),
     pending: pick(full.pending, ids),
     ...(full.soFar ? { soFar: pick(full.soFar, ids) } : {}),
+    ...(full.provisional ? { provisional: pick(full.provisional, ids) } : {}),
     // A Snapshot's data is dated the day after its period ended.
     ...(full.today ? { today: full.today } : {}),
     locked: pick(full.locked, ids),

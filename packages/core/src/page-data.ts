@@ -1,5 +1,6 @@
 // What the web app's pages read (spec 0001: one core). Every loader takes the Actor first, reads one Workspace only,
 // and returns only what that person may see; pages render it and query nothing themselves.
+import { shownProvisional } from "./provisional";
 import { cellValueHidden } from "./cell-sight";
 import { arrivalsNaming } from "./tell-arrivals";
 import { metricRow } from "./workspace-data";
@@ -320,7 +321,7 @@ export async function metricExtras(actor: Actor, metricId: number, period: Perio
   const pending = [...(waiting ?? []).filter((p) => p.state === "approval").map((p) => p.period_start as string), ...soFar];
   // A Guest is shown only the Workflows of Metrics shared with them, not every Workflow's steps and people (rule 3).
   const guestSees = await guestWorkflowIds(actor);
-  return { tokens: shown, workflows: (await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number)))))).map(withoutLineage), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar };
+  return { tokens: shown, workflows: (await withoutSnapshotAudience(actor, await withoutChecklistWords(actor, withoutWebhookIds(actor, (workflows ?? []).filter((w) => !guestSees || guestSees.has(w.id as number)))))).map(withoutLineage), workflowId: (row?.workflow_id as number | null) ?? null, state, period: current, pending, soFar, provisional: (await shownProvisional(ws, [metricId]))[metricId] };
 }
 
 /** The actor's saved widgets (their Pool). */

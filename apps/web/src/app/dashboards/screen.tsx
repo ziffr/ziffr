@@ -1,4 +1,5 @@
 "use client";
+import { asOfDay } from "@ziffr/core/provisional-words";
 import { RecipeBudgetProvider } from "@/views/recipe-budget";
 import "react-grid-layout/css/styles.css";
 import "react-resizable/css/styles.css";
@@ -97,6 +98,8 @@ type Props = {
   canInvite?: boolean;
   /** Shows the Read view (spec 0013): the introduction, then the widgets top to bottom. Else the grid. */
   reading?: boolean;
+  /** Set where a drawn Metric holds a Provisional value (spec 0149). */
+  provisionalLine?: { count: number; of: number; asOf: string; final: boolean };
   /** The Front page of this dashboard (spec 0074), when that is the reading shown. */
   front?: FrontPage | null;
   /** Whether this server offers the Front page as a third reading. */
@@ -202,7 +205,7 @@ export function DashboardScreen(props: Props) {
   return <SeriesProvider ensure={ensure}><DashboardCanvas {...props} data={data} /></SeriesProvider>;
 }
 
-function DashboardCanvas({ data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null, workspace }: Props) {
+function DashboardCanvas({ provisionalLine, data, today, dashboards, current, widgets, saved, shares, reveals, closed, homeId, pinned, demo = false, canCreate, canInvite, dashboardTemplates, reading = false, front = null, frontOffered = false, snapshots = [], sendLink = false, promote, offers = NO_OFFERS, waiting, start: startChoices = null, example = null, workspace }: Props) {
   const router = useRouter();
   const [, start] = useTransition();
   // A refusal says why in a toast; anything unforeseen says only that it went wrong (lib/action-error.ts).
@@ -316,6 +319,12 @@ function DashboardCanvas({ data, today, dashboards, current, widgets, saved, sha
                 <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                   <RoleLine role={current.role} owner={people[current.owner_id]?.name} />
                 </p>
+                {provisionalLine && (
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 text-sm" data-provisional>
+                    <span>{provisionalLine.final ? "Showing final numbers only." : `Includes provisional numbers: ${provisionalLine.count} of ${provisionalLine.of}, as of ${asOfDay(provisionalLine.asOf)}`}</span>
+                    <Link href={`/dashboards/${current.id}${provisionalLine.final ? "" : "?numbers=final"}`} className="underline underline-offset-2 max-md:inline-flex max-md:min-h-11 max-md:items-center print:hidden">{provisionalLine.final ? "Show provisional numbers" : "Show final numbers only"}</Link>
+                  </p>
+                )}
                 {editing && mayChange ? <DashboardText key={current.id} id={current.id} name={current.name} intro={current.intro ?? ""} /> : !reading && current.intro && <p className="mt-1 max-w-3xl whitespace-pre-line text-muted-foreground">{current.intro}</p>}
               </div>
               <ObjectToolbar
