@@ -13,6 +13,9 @@
     "period": "2026-10-01",
     "value": "48,200",
     "target": "50,000",
+    "source": {
+      "type": "app"
+    },
     "link": "https://ziffr.example.test/metrics/3"
   }
 }

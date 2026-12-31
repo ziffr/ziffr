@@ -84,11 +84,6 @@ export function buildActionMessage(type: "action.created" | "action.updated" | "
   return { id: env.eventId, type, created_at: env.createdAt, workspace: { id: env.workspaceId }, data };
 }
 
-/** `value.recorded`: the Metric, the period, the value and the target as text, and a link; only for a Metric Everyone sees. */
-export function buildValueRecordedMessage(f: { metric: { id: number; name: string }; period: string; value: string; target: string | null; link: string }, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId">): WebhookMessage {
-  return { id: env.eventId, type: "value.recorded", created_at: env.createdAt, workspace: { id: env.workspaceId }, data: { metric: f.metric, period: f.period, value: f.value, target: f.target, link: f.link } };
-}
-
 /** `value.unusual`: it carries no value (a number its Approver may send back is a rumour): the Metric, the period and a
  * link. A Personal Webhook (spec 0037) adds `value` as text, only when its person may see a value waiting for Approval. */
 export function buildValueUnusualMessage(f: { metric: { id: number; name: string }; period: string; link: string; value?: string }, env: Pick<MessageEnvelope, "eventId" | "createdAt" | "workspaceId">): WebhookMessage {

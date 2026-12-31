@@ -8,6 +8,7 @@
   "data": {
     "ref": "ZIF-13",
     "kind": "question",
+    "purpose": "question",
     "status": "answered",
     "due": "2026-11-27",
     "assignee": {

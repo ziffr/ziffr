@@ -3,6 +3,7 @@
 // moment of sending.
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
+import { setPersonalWebhooksAllowed } from "./personal-webhooks";
 import { workspace } from "./test/db-fixtures";
 import { announceJourney, announceMissing } from "./webhook-announce";
 import { journeyMessage, unlessNewerValue } from "./webhook-journey";
@@ -61,6 +62,29 @@ describe("the events of a Metric's journey", () => {
     await setLock(x.w.id, x.m.id, "2026-08-01", true, x.sara);
     await setLock(x.w.id, x.m.id, "2026-08-01", false, x.sara, "A late invoice");
     expect((await x.rows()).map((r) => r.type)).toEqual(["value.locked", "value.unlocked"]);
+  });
+});
+
+describe("a Correction proposed in a Thread limited to a Group", () => {
+  it("goes to a Workspace Webhook as ids only, and to no person outside the Thread", async () => {
+    const x = await setup(["correction.proposed"]);
+    const ann = await x.w.person("member");
+    const bob = await x.w.person("member");
+    await x.w.shareWithEveryone(x.m.id);
+    await setPersonalWebhooksAllowed(x.a, true);
+    const group = (await db().from("groups").insert({ workspace_id: x.w.id, name: "Board" }).select("id").single()).data!.id as number;
+    await db().from("group_members").insert({ workspace_id: x.w.id, group_id: group, user_id: ann });
+    const action = (await db().from("actions").insert({ workspace_id: x.w.id, metric_id: x.m.id, period_start: PERIOD, asker_id: x.sara, assignee_id: x.sara, kind: "question", question: "Why?", read_group_id: group }).select("id").single()).data!.id as number;
+    const message = (await db().from("thread_messages").insert({ workspace_id: x.w.id, action_id: action, author_id: x.sara, body: "Should be 5." }).select("id").single()).data!.id as number;
+    await announceJourney("correction.proposed", x.m.id, PERIOD, { personId: x.sara, threadMessageId: message });
+    const [row] = await x.rows();
+    const env = { ...x.env, type: row.type } as never;
+    const workspaceWide = JSON.stringify(await journeyMessage(row, env));
+    expect(workspaceWide).toContain("correction.proposed");
+    expect(workspaceWide).not.toContain("Secret revenue");
+    expect(workspaceWide).not.toContain(x.sara);
+    expect(await journeyMessage(row, env, { personId: bob, metricIds: [x.m.id] })).toBeNull();
+    expect(await journeyMessage(row, env, { personId: ann, metricIds: [x.m.id] })).not.toBeNull();
   });
 });
 

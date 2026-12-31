@@ -1057,7 +1057,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
       if (error) console.error("A Correction that was not saved could not be set back to proposed:", error.message);
       throw e;
     }
-    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId });
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     await audit(actor, { kind: "correction.accepted", object: { type: "metric", id: act.metric_id, name: metric.name }, details: { period: act.period_start, proposed_by: msg.author_id } });
     await effects.notifyDecision({ actionId: msg.action_id, ownerId: actor.personId, authorId: msg.author_id, accepted: true });
     return;
@@ -1097,7 +1097,7 @@ export async function decideCorrection(actor: Actor, messageId: number, accept: 
     else await db().from("period_states").update({ state: "submitted", note: null, rejected: leftOut, ...(wasBefore ? { so_far: wasBefore.so_far } : {}) }).eq("metric_id", act.metric_id).eq("period_start", act.period_start);
     // A value that was left out stays so until the Workflow has passed the corrected one, also if its run fails.
     await markLeftOut(act.metric_id, act.period_start, leftOut);
-    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId });
+    await announceJourney("value.corrected", act.metric_id, act.period_start, { source: FROM_APP, personId: actor.personId, threadMessageId: messageId });
     // Security: after an addition the value is a total the late sender may not see, unless they are the owner.
     await effects.afterValue(act.metric_id, act.period_start, msg.author_id, ...((apply === "add" || apply === "one_more") && msg.author_id !== actor.personId ? [{ withheld: true }] : []));
   }

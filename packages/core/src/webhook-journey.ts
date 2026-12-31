@@ -2,6 +2,7 @@
 // are then, and the made-up messages of the test button. SECURITY (AGENTS.md rule 3): a Workspace Webhook gets words,
 // values, a person or a Feed only for what every Member sees; for anything else the message holds ids, the period and a
 // link. A Personal Webhook gets a message only for what its person may see now, and nothing otherwise.
+import { getGroups, threadReader, visibleToPrograms } from "./access";
 import { alertContext, viewAt } from "./alert-firing";
 import { db } from "./db";
 import { linkTo, refFor } from "./deliveries";
@@ -15,7 +16,7 @@ import { seenByEveryone } from "./webhook-task-facts";
 import { openWorkflowRow } from "./workflow-rows";
 
 type Env = Omit<MessageEnvelope, "replyText">;
-type Send = { workspace_id: string; type: string; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null };
+type Send = { workspace_id: string; type: string; thread_message_id: number | null; metric_id: number | null; workflow_id: number | null; period_start: string | null; person_id: string | null; waiting: boolean | null };
 type Personal = { personId: string; metricIds: readonly number[] };
 type Built = { full: WebhookMessage; redacted: null } | null;
 
@@ -35,6 +36,15 @@ export async function unlessNewerValue<T>(metricId: number, period: string, read
   return found !== null && (await latestId()) !== before ? null : found;
 }
 
+// The Thread a step came from (a proposed or accepted Correction): undefined when it came from none, null when it is gone.
+async function threadOf(ws: string, messageId: number | null) {
+  if (messageId === null) return undefined;
+  const { data: message } = await db().from("thread_messages").select("action_id").eq("id", messageId).eq("workspace_id", ws).maybeSingle();
+  if (!message) return null;
+  const { data } = await db().from("actions").select("asker_id, assignee_id, previous_assignee_id, metric_id, read_group_id, workspace_id").eq("id", message.action_id).eq("workspace_id", ws).maybeSingle();
+  return data;
+}
+
 /** One journey event as this Webhook may hear it now, or null when nothing is to be sent. */
 export async function journeyMessage(send: Send, env: Env, personal?: Personal): Promise<Built> {
   const ws = send.workspace_id;
@@ -45,14 +55,22 @@ export async function journeyMessage(send: Send, env: Env, personal?: Personal):
   const ctx = await alertContext(ws);
   const m = ctx.metrics.find((x) => x.id === send.metric_id);
   if (!m) return null;
+  // A Thread limited to a Group (spec 0148): only who reads that Thread hears of the step, as with its Action events.
+  const thread = await threadOf(ws, send.thread_message_id);
+  if (thread === null) return null;
   let full: boolean;
   if (personal) {
     const actor = await seat(ws, personal.personId);
     if (!actor || !personal.metricIds.includes(m.id)) return null;
     if (!(await personalWebhookMayHear(actor, { type: send.type as "value.recorded", metricId: m.id, period }))) return null;
+    if (thread && thread.read_group_id !== null) {
+      const visible = await visibleToPrograms(ws, personal.personId, ctx.metrics);
+      const can = threadReader(personal.personId, await getGroups(ws), (id) => ctx.metrics.find((x) => x.id === id)?.owner_id, ws, visible, actor.role);
+      if (!can(thread as never)) return null;
+    }
     full = true;
   } else {
-    full = (await seenByEveryone(ws, m.id)) && !(await hiddenFromOutsiders(ws, ctx.metrics)).has(m.id);
+    full = (thread?.read_group_id ?? null) === null && (await seenByEveryone(ws, m.id)) && !(await hiddenFromOutsiders(ws, ctx.metrics)).has(m.id);
   }
   const link = linkTo(`/metrics/${m.id}`);
   const workflowId = send.workflow_id;

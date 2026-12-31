@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { eventForChange } from "./action-state";
 import { repoFile } from "./test/repo-file";
 import { metricSeenByEveryone, webhookMayHear } from "./visibility";
-import { buildActionMessage, buildPingMessage, buildValueRecordedMessage, buildAlertFiredMessage, buildValueUnusualMessage, REPLY_MAX, TEXT_BYTES_MAX, TEXT_MAX, TITLE_MAX, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
+import { buildActionMessage, buildPingMessage, buildJourneyMessage, buildAlertFiredMessage, buildValueUnusualMessage, REPLY_MAX, TEXT_BYTES_MAX, TEXT_MAX, TITLE_MAX, WEBHOOK_EVENTS_SCHEMA, type ActionFacts, type MessageEnvelope } from "./webhook-messages";
 import { retryWaitMs, signWebhookBody, verifyWebhookSignature } from "./webhook-send";
 
 const WS = "ws-a";
@@ -52,7 +52,7 @@ describe("the messages", () => {
     const full = buildActionMessage("action.done", "full", action(), env({ reason: "done", replyText: "ok" }));
     expect(full).toMatchObject({ id: env().eventId, type: "action.done", workspace: { id: WS }, data: { ref: "ZIF-12", title: expect.stringContaining("Send the report"), reason: "done", reply: { text: "ok" }, source: { type: "slack" }, external_ids: [] } });
     const redacted = buildActionMessage("action.done", "redacted", action(), env({ reason: "done", replyText: "private words" }));
-    expect(Object.keys(redacted.data).sort()).toEqual(["assignee", "due", "external_ids", "kind", "link", "reason", "redacted", "ref", "source", "status", "updated_at"]);
+    expect(Object.keys(redacted.data).sort()).toEqual(["assignee", "due", "external_ids", "kind", "link", "purpose", "reason", "redacted", "ref", "source", "status", "updated_at"]);
     const text = JSON.stringify(redacted);
     for (const secret of ["Send the report", "boss@secret.example", "private words", "Sara", "script"]) expect(text).not.toContain(secret);
     expect(redacted.data.redacted).toBe(true);
@@ -66,7 +66,7 @@ describe("the messages", () => {
     const m = buildActionMessage("action.updated", "full", action({ title: "x".repeat(TITLE_MAX * 3) }), env({ replyText: "y".repeat(REPLY_MAX * 3) }));
     expect((m.data.title as string).length).toBeLessThanOrEqual(TITLE_MAX);
     expect(((m.data.reply as { text: string }).text).length).toBeLessThanOrEqual(REPLY_MAX);
-    expect(Object.keys(m.data).sort()).toEqual(["asker", "assignee", "due", "external_ids", "kind", "link", "metric", "period", "ref", "reply", "source", "status", "text", "title", "updated_at"]);
+    expect(Object.keys(m.data).sort()).toEqual(["asker", "assignee", "due", "external_ids", "kind", "link", "metric", "period", "purpose", "ref", "reply", "source", "status", "text", "title", "updated_at"]);
   });
   it("carries the whole text with its line breaks, within the message's size, and never in a redacted one", () => {
     const whole = "Two sentences.\n\nCheck the deals.\nReply with a number.";
@@ -108,7 +108,7 @@ describe("the published schema", () => {
     const good = [
       ...(["action.created", "action.updated", "action.answered", "action.done"] as const).flatMap((t) => (["full", "redacted"] as const).map((h) => buildActionMessage(t, h, action(), env({ reason: t === "action.done" ? "closed" : null, replyText: "hi", source: { type: "webhook", webhookId: "w" }, externalIds: [{ system: "microsoft-todo", external_id: "AB", url: null }] })))),
       buildValueUnusualMessage({ metric: { id: 1, name: "Churn" }, period: "2026-10-01", link: "l" }, env()),
-      buildValueRecordedMessage({ metric: { id: 1, name: "Churn" }, period: "2026-10-01", value: "12", target: null, link: "l" }, env()),
+      buildJourneyMessage("value.recorded", { metric: { id: 1, name: "Churn" }, period: "2026-10-01", value: "12", link: "l" }, env()),
       buildAlertFiredMessage({ metric: { id: 1, name: "Churn" }, period: "2026-10-01", value: "12", target: "10", condition: { kind: "below", level: "15" }, link: "l" }, env()),
       buildPingMessage("x", { eventId: env().eventId, createdAt: env().createdAt }),
     ];

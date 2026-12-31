@@ -52,7 +52,21 @@ Each Webhook chooses its events; none by default.
 | `action.updated` | The text, assignee or Due Date changed, a reply came into the Thread, or a Task was reopened. `status` says which state it is in now. | [action-updated-reply.json](../automations/fixtures/action-updated-reply.json) |
 | `action.answered` | A Question was answered, before it is closed. | [action-answered.json](../automations/fixtures/action-answered.json) |
 | `action.done` | A Task is done or a Question is closed, for whatever reason (`data.reason`). | [action-done.json](../automations/fixtures/action-done.json) |
-| `value.recorded` | A value counted for a Metric, after Approval where one is needed. Never for an Import or a Derived Metric. Only a [Personal Webhook](#personal-webhooks) gets it: a Workspace Webhook is never sent this event. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
+| `value.recorded` | A value counted or was replaced for a Metric, after Approval where one is needed. Never for an Import. | [value-recorded.json](../automations/fixtures/value-recorded.json) |
+| `value.asked` | Someone is asked for a number. | [value-asked.json](../automations/fixtures/value-asked.json) |
+| `value.reminded` | They are reminded. | [value-reminded.json](../automations/fixtures/value-reminded.json) |
+| `value.missing` | No value by the Due Date, told once; the Feed that sends the Metric is named. | [value-missing.json](../automations/fixtures/value-missing.json) |
+| `value.submitted` | A number is sent in. It carries no figure; `waiting` says whether it waits for a check or an Approval. | [value-submitted.json](../automations/fixtures/value-submitted.json) |
+| `value.approval_requested` | A number waits for a Self-check or an Approval. | [value-approval-requested.json](../automations/fixtures/value-approval-requested.json) |
+| `value.approved` | It is approved or confirmed. | [value-approved.json](../automations/fixtures/value-approved.json) |
+| `value.sent_back` | It is sent back. | [value-sent-back.json](../automations/fixtures/value-sent-back.json) |
+| `value.corrected` | A recorded number is changed. | [value-corrected.json](../automations/fixtures/value-corrected.json) |
+| `correction.proposed` | A Correction is proposed. For a Thread limited to a Group, a Workspace Webhook gets ids only. | [correction-proposed.json](../automations/fixtures/correction-proposed.json) |
+| `value.published` | A number is published. | [value-published.json](../automations/fixtures/value-published.json) |
+| `value.locked` | A period is locked. | [value-locked.json](../automations/fixtures/value-locked.json) |
+| `value.unlocked` | A period is unlocked. | [value-unlocked.json](../automations/fixtures/value-unlocked.json) |
+| `period.finished` | A Workflow's period is finished. | [period-finished.json](../automations/fixtures/period-finished.json) |
+| `snapshot.sent` | A Snapshot is sent. | [snapshot-sent.json](../automations/fixtures/snapshot-sent.json) |
 | `value.unusual` | A value waits for Approval because it is an Unusual Value. It carries no value. | [value-unusual.json](../automations/fixtures/value-unusual.json) |
 | `export.ready` | A run of a [Scheduled Export](scheduled-exports.md) is written, and sent to the storage where one is set. Only the Webhook chosen on that export. | [export-ready.json](../automations/fixtures/export-ready.json) |
 | `export.failed` | A run could not be written or could not be sent to the storage. Only the Webhook chosen on that export. | [export-failed.json](../automations/fixtures/export-failed.json) |
@@ -262,6 +276,8 @@ A **Personal Webhook** is a Webhook that one person adds for themselves, under *
 |---|---|
 | `action.created`, `action.updated`, `action.answered`, `action.done` | Actions given to the person or asked by them, not every Action they could see; and only if they may read its Thread. |
 | `value.recorded`, `value.unusual` | The Metrics the person picked, up to 50, each one they see (not archived, not Derived). On `value.unusual` the number is there only where the person may see a value waiting for Approval: the Metric's Owner, an Approver, the one who submitted it. Others get the message without it. |
+| The events of a number's journey (`value.asked` to `value.unlocked`, `correction.proposed`) | The picked Metrics the person sees; a step from a Thread limited to a Group only if they may read that Thread. |
+| `period.finished`, `snapshot.sent` | A Workflow with a picked Metric, where the person may see it. |
 | `alert.fired` | The person's own Alerts that name this Webhook (below). |
 | `ping` | The test button. |
 
