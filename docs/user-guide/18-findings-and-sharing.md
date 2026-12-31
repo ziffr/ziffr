@@ -130,7 +130,7 @@ A **Snapshot** keeps what the dashboard showed for a week, month, quarter, half-
 
 The owner and Editors can take one (not Guests), if they see every Metric on the dashboard.
 
-1. Open the **⋯** menu, choose **Snapshots**, then **Take a Snapshot…**.
+1. Open the **⋯** menu, choose **Snapshots**, then **Take a Snapshot…**. A panel opens on the right.
 2. Choose **Period** (**Month**, **Quarter**, **Half-year**, **Year** or **Week**).
 3. Choose **Which**, one of the last complete periods.
 4. Press **Take Snapshot**.
@@ -143,7 +143,7 @@ The Snapshot opens as a draft. Only you and the dashboard's Editors see it until
 | --- | --- |
 | Which periods | Only finished ones, by today in the Workspace's time zone. A period with no values is marked **(no values)** (values from earlier periods count, and the Snapshot keeps them); one already taken is marked **(taken)**. The latest free period with values is preselected. |
 | One per period | One Closing Snapshot, which is never overwritten: delete it to take it again. Before the period is closed you can take an [interim one](#interim-and-closing-snapshots). **Open the Closing Snapshot of …** opens the latest one. |
-| Nothing to take | **Take Snapshot** is off. The window says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
+| Nothing to take | **Take Snapshot** is off. The panel says when the first can be taken, or that all are taken, and suggests another period. A dashboard without Metrics can be taken for any finished period. |
 | Contents | The layout and every Metric period complete by the period's last day, with its notes. |
 | Fiscal year | Quarters, half-years and years follow it, such as "Q1 FY 2026/27". |
 | Limits | 500 per dashboard unless your Installation sets another limit, at most ten years back. |
@@ -205,7 +205,7 @@ A [Section](17-dashboards.md#sections)'s line is worked out from the kept number
 
 The owner can have a dashboard take its own.
 
-1. Open **⋯** > **Snapshots** > **Take one by itself…**.
+1. Open **⋯** > **Snapshots** > **Take one by itself…**. A panel opens on the right.
 2. Under **Take one**, choose **Every week**, **Every month**, **Every quarter**, **Every half-year** or **Every year** (**Only by hand** turns it off).
 3. Set **Wait at most (days)** (0 to 60, 5 by default).
 4. Press **Save**.
@@ -262,7 +262,7 @@ Outside Edit mode you can also click or tap a Widget on the dashboard to open it
 A **Finding** is a Widget laid out like an article graphic: a headline that states what happened, a subline, the chart and a source line. It reads well in the Read view and on slides.
 
 1. Press **Edit**, then **Add widget**, open **Findings** and add one (for example **Finding: annotated line**).
-2. Open its **⋯** menu and choose **Edit Finding…** (shown only in Edit mode).
+2. Open its **⋯** menu and choose **Edit Finding…** (shown only in Edit mode). The form opens in a panel on the right.
 3. Write a **Headline**. Empty fields use a suggestion drawn from your data, shown in grey.
 4. Press **Apply**.
 
