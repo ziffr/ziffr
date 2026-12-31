@@ -44,6 +44,7 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 const KEEPS_AND_ASKS = [
   "packages/core/src/webhook-announce.ts", // reads who sent the latest value and how, no number; calculates nothing
   "packages/core/src/webhook-journey.ts", // reads only the id of the latest value; calculates nothing
+  "packages/core/src/closing.ts", // only asks whether a period has a value, Not applicable too; calculates nothing
   "packages/core/src/github-connect.ts", // githubNotice only asks whether any value exists, Not applicable too; calculates nothing
   "packages/core/src/first-steps.ts", // only asks whether a system has sent anything, Not applicable too; calculates nothing
   "packages/core/src/metric-bulk-numbers.ts",
