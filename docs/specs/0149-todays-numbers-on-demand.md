@@ -49,7 +49,23 @@ The person can untick Metrics, add a short note, and send.
 
 ## Feeds
 
-Ziffr never pulls. `value.update_requested` (Metric, period, as-of day, Feed) lets the automation run and send. A value the Feed sends for that running period while the request is open is provisional. The n8n templates that can read a running period gain this trigger.
+Ziffr never reads the source itself. `value.update_requested` (Metric, period, as-of day, Feed) lets the automation run and send. A value the Feed sends for that running period while the request is open is provisional. Every template gets the trigger (below); one that cannot read a running period sends what it has, and the request says so.
+
+## Running a Feed from Ziffr
+
+**Run now** on a Feed, on its Metrics' Quick Look and as the Feed's part of an Update Request starts its automation once, with `value.update_requested`. The automation keeps its own schedule.
+
+Today every Feed template has a webhook trigger, but it is off (except Attio's), it waits for the source system, and it expects a login header that a Ziffr Webhook does not send. So:
+
+- **Every Feed template** (all files in `docs/automations/` that send values, also those of Starter Kits, and the Make and Zapier notes) gains its own trigger **Ziffr asks**, beside "Something changed". It checks Ziffr's signature and timestamp, refuses anything else, ignores a repeated delivery and then runs the normal read. It is switched on in the download.
+- **The address** is kept per Feed: filled in by itself for bundled Automations and the Stack Helper, pasted once otherwise, checked with a test call. The download carries the secret the trigger checks.
+- **Owners and Admins** press Run now; a dashboard's owner and Editors reach it through an Update Request. At most once every 10 minutes per Feed.
+- **The result** is shown: asked, values arrived, or nothing arrived after a few minutes, with what to check.
+- A test fails when a Feed template is added without the trigger.
+
+## A Feed that runs too rarely
+
+A Feed whose schedule is less frequent than one of its Metrics' periods, or whose next run falls after the Due Date, gets a warning that names the Metric, both frequencies and the fix. Shown when the schedule or the Feed's Metrics change (also on a Feed Proposal and at set-up), in "Check my setup", on the Feed's row and in the status panel. It warns and never blocks. A template on its own timing is said to be unchecked.
 
 ## What a provisional value does
 
@@ -115,6 +131,7 @@ Always in words, never by colour or line style alone, and with the as-of day.
 1. Provisional values: storage, "in" rule, what ignores them.
 1a. Marking: numbers, charts, Widgets, the dashboard line, everything that leaves Ziffr.
 2. Update Request: preview, permissions, limits, one message per person.
-3. Feeds: the Webhook event and templates.
+3. Feeds: the Webhook event, Run now, the address, the trigger in every template.
+3a. The warning for a Feed that runs too rarely.
 4. Status panel progress and the requester's notice.
 5. API, MCP, guide.
