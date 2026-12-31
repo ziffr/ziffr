@@ -4193,6 +4193,9 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `preview.widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `preview.widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `preview.widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
+| `preview.provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
+| `preview.provisional[].metric` | string | yes |  |
+| `preview.provisional[].asOf` | string | yes |  |
 | `confirm` | object or null | yes | When this Assistant Connection may confirm on the person's yes: read `readBack` to them and send `id` to POST /assistant/confirm. Null when only Ziffr can. |
 
 **Errors**
@@ -5193,6 +5196,9 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
+| `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
+| `provisional[].metric` | string | yes |  |
+| `provisional[].asOf` | string | yes |  |
 
 **Errors**
 
@@ -5263,6 +5269,9 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
+| `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
+| `provisional[].metric` | string | yes |  |
+| `provisional[].asOf` | string | yes |  |
 
 **Errors**
 
@@ -5326,6 +5335,9 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
+| `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
+| `provisional[].metric` | string | yes |  |
+| `provisional[].asOf` | string | yes |  |
 
 **Errors**
 
@@ -5398,6 +5410,9 @@ Changes its name, the introduction shown above it and first in its Read view, it
 | `widgets[].section.says` | string | yes | The line as it reads now, from the Metrics the key's creator sees; empty when there is nothing to say. |
 | `widgets[].display` | `"week"`, `"month"`, `"quarter"`, `"half"`, `"year"` | no | The period it shows its Metric by, when longer than the Metric's own (GLOSSARY: Display Period). |
 | `widgets[].numberLook` | string | no | Only for a Number widget set to the Calm look. |
+| `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
+| `provisional[].metric` | string | yes |  |
+| `provisional[].asOf` | string | yes |  |
 
 **Errors**
 
