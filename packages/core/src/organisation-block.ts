@@ -7,6 +7,7 @@ import { mailName } from "./mail-links";
 import { Refused } from "./actor";
 import { recordAudit } from "./audit-log";
 import { db } from "./db";
+import { forgetRunSecretsOnRoleLoss } from "./feeds";
 import { resolveGuestAllowance } from "./guest-allowance";
 import { isInstallationAdmin } from "./installation-admins";
 import { listOrganisationAdmins, organisationActor } from "./organisations";
@@ -86,6 +87,14 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   if (admins.some((a) => a.personId === personId)) throw await adminRefusal(admin.organisationId, personId);
   const places = await placesOf(admin.organisationId, personId);
   if (!places.length) throw new Refused("This person does not work in the Organisation.");
+  // Whoever is blocked as Owner or Admin may hold a downloaded Feed automation: its secret ends first, in those Workspaces of
+  // this Organisation only (spec 0149, fail closed).
+  const forget = async () => {
+    if (!places.some((p) => p.role === "owner" || p.role === "admin")) return;
+    const name = (await personFacts(personId)).name;
+    for (const p of places) if (p.role === "owner" || p.role === "admin") await forgetRunSecretsOnRoleLoss({ personId: admin.personId, workspaceId: p.workspaceId }, { id: personId, name });
+  };
+  await forget();
   // One database step under the Organisation's lock: it re-checks "not an Organisation Admin", "already blocked" and the last
   // Owner of each Workspace, then inserts, so two Admins blocking at once or a block racing an appointment cannot both pass.
   const { data: result, error } = await db().rpc("block_organisation_person", { p_org: admin.organisationId, p_person: personId, p_by: admin.personId, p_note: reason });
@@ -95,6 +104,8 @@ export async function blockPerson(actor: { personId: string; organisationId: str
   if (result === "none") throw new Refused("This person does not work in the Organisation.");
   if (result.startsWith("last:")) throw new Refused(`${result.slice(5)} would be left without an Owner who is not blocked. Make another Owner there first.`);
   if (result !== "blocked") throw new Error("The block could not be saved.");
+  // Again: one downloaded while the block was saved. The block is in place by now, so a failure is only logged.
+  await forget().catch((e) => console.error("Run secrets could not be forgotten after a block:", e instanceof Error ? e.message : e));
   await endFeedProposals({ personId, workspaceIds: places.map((p) => p.workspaceId) }, "blocked");
   const [by, person, org] = await Promise.all([mailFacts(admin.personId), personFacts(personId), mailOrganisationName(admin.organisationId)]);
   // The record keeps the name as it is; the emails below carry it cleaned.

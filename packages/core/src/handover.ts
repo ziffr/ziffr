@@ -106,12 +106,12 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   // leaver's own to them, are taken off those dashboards and decks first; counts only, no names.
   const to = (successor.profiles as unknown as { name: string } | null)?.name ?? "a member";
   const from = (leaving.profiles as unknown as { name: string } | null)?.name ?? "a former member";
-  const leftOff = await takeOffUnseen(ws, successorId, owned, actor.personId, to);
-  // Counts only, and written now: a hand-over that fails below still leaves this line for what was already taken off.
-  if (leftOff.total) await audit(actor, { kind: "member.metrics_left_off", object: { type: "person", id: personId, name: from }, details: { successor_id: successorId, successor_name: to, metrics_left_off: leftOff.total } });
   // They may hold a downloaded Feed automation: its secret ends before they go (spec 0149, fail closed).
   const forget = async () => { if (leaving.role === "owner" || leaving.role === "admin") await forgetRunSecretsOnRoleLoss(actor, { id: personId, name: from }); };
   await forget();
+  const leftOff = await takeOffUnseen(ws, successorId, owned, actor.personId, to);
+  // Counts only, and written now: a hand-over that fails below still leaves this line for what was already taken off.
+  if (leftOff.total) await audit(actor, { kind: "member.metrics_left_off", object: { type: "person", id: personId, name: from }, details: { successor_id: successorId, successor_name: to, metrics_left_off: leftOff.total } });
   // The Actions waiting on them: noted before the handover moves them to the successor, who is then named in `action.updated`.
   const { data: waiting } = await db().from("actions").select("id, metric_id, period_start").eq("workspace_id", ws).eq("assignee_id", personId).in("status", ["open", "answered"]);
   // Their open Totals, which the hand-over closes.
