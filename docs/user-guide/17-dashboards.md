@@ -268,7 +268,7 @@ Point at a point or bar (tap on a phone), or at the trend line under a number, t
 
 ### Asking a question or assigning a task
 
-1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) A Metric with no value yet is asked about for the current period.
+1. Open the Widget's **⋯** menu and choose **Ask a question…** or **Assign a task…**. (Right-clicking a bar or point first picks its period or Breakdown row.) The form opens in a panel on the right (on a phone, from the bottom). A Metric with no value yet is asked about for the current period.
 2. Fill in the form.
 3. Press **Send question** or **Assign task**.
 

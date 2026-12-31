@@ -232,7 +232,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
     if (r) setPanelPlace(panelSide(r, window.innerWidth, p === "story" || p === "versions" ? 416 : 320));
     setTimeout(() => {
       // The Slide-over returns focus to what has it on opening, so focus the menu's button, not the entry that is gone.
-      if (p === "history") menuButton.current?.focus({ preventScroll: true });
+      if (p === "history" || p === "ask") menuButton.current?.focus({ preventScroll: true });
       setPanel(p);
     }, 0);
   };
@@ -497,9 +497,26 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
       {metricsOpen && widget.id && <WidgetMetricsPanel widgetId={widget.id} title={title} onClose={() => setMetricsOpen(false)} />}
       {deckOpen && widget.id && <AddToDeckDialog widgetId={widget.id} open={deckOpen} onOpenChange={setDeckOpen} />}
       {saveTemplateOpen && widget.id && <SaveTemplateDialog widget={widget as Widget} data={data} onClose={() => setSaveTemplateOpen(false)} />}
-      {/* The History is a Slide-over, so it never covers other Widgets or leaves the screen; the small forms stay beside the Widget. */}
+      {/* The History and asking or assigning are Slide-overs, so they never cover other Widgets or leave the screen; the small forms stay beside the Widget. */}
+      {panel === "ask" && m && (
+        <SlideOverWindow title="Ask or assign" description={m.name} short onClose={() => { setPanel(null); setPeriod(null); setRow(null); }}>
+          <AskPanel
+            row={row}
+            initialKind={kind}
+            metric={m}
+            data={data}
+            initialPeriod={period}
+            onDone={(id, who, asked) => {
+              setPanel(null);
+              setPeriod(null);
+              setRow(null);
+              toast.success(`${asked === "task" ? "Task" : "Question"} put to ${who}`, { action: { label: "Open thread", onClick: () => router.push(`/actions/${id}`) } });
+            }}
+          />
+        </SlideOverWindow>
+      )}
       {panel === "history" && m && <HistoryWindow metric={m} data={data} onClose={() => setPanel(null)} />}
-      <Popover open={panel !== null && panel !== "history"} onOpenChange={(o) => { if (!o) { setPanel(null); setPeriod(null); setRow(null); } }}>
+      <Popover open={panel !== null && panel !== "history" && panel !== "ask"} onOpenChange={(o) => { if (!o) setPanel(null); }}>
         <PopoverContent anchor={panelPlace === "bottom" ? insideAnchor : frame} side={panelPlace === "bottom" ? "bottom" : panelPlace} align={panelPlace === "bottom" ? "center" : "start"} sideOffset={8} collisionPadding={8} className={cn("max-h-[calc(100dvh-1rem)] overflow-y-auto p-0", panel === "story" || panel === "versions" ? "w-[26rem]" : "w-80")}>
           {panel === "versions" && widget.id && <div className="p-3"><VersionsPanel type="widget" id={widget.id} people={data.people} onRestored={() => router.refresh()} /></div>}
           {panel === "story" && m && widget.id && (
@@ -512,22 +529,6 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
           )}
           {panel === "title" && widget.id && (
             <WidgetTitleEditor widget={widget} data={data} onSave={(title) => start(async () => { if (told(await updateWidget(widget.id!, { title }), "Not saved")) return; setPanel(null); })} />
-          )}
-          {panel === "ask" && m && (
-            <AskPanel
-              key={`${kind}-${period}-${row}`}
-              row={row}
-              kind={kind}
-              setKind={setKind}
-              metric={m}
-              data={data}
-              initialPeriod={period}
-              onDone={(id, who) => {
-                setPanel(null);
-                setPeriod(null);
-                toast.success(`${kind === "task" ? "Task" : "Question"} put to ${who}`, { action: { label: "Open thread", onClick: () => router.push(`/actions/${id}`) } });
-              }}
-            />
           )}
         </PopoverContent>
       </Popover>
@@ -618,7 +619,9 @@ function HistoryPanel({ metricId, data }: { metricId: number; data: CanvasData }
   );
 }
 
-function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: { kind: ActionKind; setKind: (k: ActionKind) => void; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string) => void }) {
+function AskPanel({ initialKind, metric, data, initialPeriod, row, onDone }: { initialKind: ActionKind; metric: CanvasData["metrics"][number]; data: CanvasData; initialPeriod: string | null; row: string | null; onDone: (id: number, who: string, kind: ActionKind) => void }) {
+  // Its own state: the side panel reads its content once.
+  const [kind, setKind] = useState(initialKind);
   const pts = [...(data.series[metric.slug] ?? [])].reverse();
   // Oneself is offered too, last. Contacts are not asked in threads.
   const candidates = [...data.people.filter((p) => p.id !== data.viewer && !p.contact), ...data.people.filter((p) => p.id === data.viewer)];
@@ -633,7 +636,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const [chosen, setAssignee] = useState(preferred ?? others[0]?.id);
   const toMe = (id: string | undefined) => id !== undefined && id === data.viewer;
   const assignee = others.some((p) => p.id === chosen) ? chosen : others[0]?.id;
-  const draft = (p: string) => {
+  const draft = (p: string, kind: ActionKind) => {
     const label = p ? periodLabel(p, metric.period, data.yearStart) : "the current period";
     // About one row of a breakdown: "What happened with France in October 2026?"
     if (row) return kind === "task" ? `Look into ${row} for ${metric.name.toLowerCase()} in ${label}` : `What happened with ${row} in ${metric.name.toLowerCase()}, ${label}?`;
@@ -643,7 +646,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
     if (kind === "task") return off ? `Find out why ${metric.name.toLowerCase()} is so ${word} in ${label} and fix it` : `Look into ${metric.name.toLowerCase()} for ${label}`;
     return off ? `Why is ${metric.name.toLowerCase()} so ${word} in ${label}?` : `What happened with ${metric.name.toLowerCase()} in ${label}?`;
   };
-  const [text, setText] = useState(draft(period));
+  const [text, setText] = useState(draft(period, kind));
   const [due, setDue] = useState("");
   const [via, setVia] = useState<ConnectorId | "">("");
   const [readers, setReaders] = useState<string>("");
@@ -651,25 +654,25 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
   const fieldId = useId();
   return (
     <form
-      className="space-y-3 p-3"
+      className="space-y-3"
       onSubmit={(e) => {
         e.preventDefault();
         start(async () => {
           const id = await assignInPlace({ metricId: metric.id, period, assigneeId: assignee!, kind, text, due: kind === "task" ? due : null, breakdownLabel: row, via: via || null, readGroupId: readers ? Number(readers) : null });
           if (told(id, kind === "task" ? "No Task assigned" : "No Question asked")) return;
-          onDone(id, toMe(assignee) ? "you" : others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "");
+          onDone(id, toMe(assignee) ? "you" : others.find((p) => p.id === assignee)?.name.split(" ")[0] ?? "", kind);
         });
       }}
     >
       {/* One of the two stays chosen: pressing the chosen one again changes nothing. */}
-      <ToggleGroup aria-label="Question or task" value={[kind]} onValueChange={(v) => { if (v[0]) setKind(v[0] as ActionKind); }} variant="outline" spacing={0} className="w-full">
+      <ToggleGroup aria-label="Question or task" value={[kind]} onValueChange={(v) => { if (v[0]) { setKind(v[0] as ActionKind); setText(draft(period, v[0] as ActionKind)); } }} variant="outline" spacing={0} className="w-full">
         {(["question", "task"] as const).map((k) => <ToggleGroupItem key={k} value={k} className="flex-1 capitalize">{k}</ToggleGroupItem>)}
       </ToggleGroup>
       {row && <p className="text-xs text-muted-foreground">About <span className="font-medium text-foreground">{row}</span> in the breakdown</p>}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-period`}>About</FieldLabel>
-          <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value)); }} className="w-full">
+          <NativeSelect id={`${fieldId}-period`} value={period} onChange={(e) => { setPeriod(e.target.value); setText(draft(e.target.value, kind)); }} className="w-full">
             {pts.length === 0 && <NativeSelectOption value="">The current period, no value yet</NativeSelectOption>}
             {pts.slice(0, 36).map((p) => <NativeSelectOption key={p.period} value={p.period}>{periodLabel(p.period, metric.period, data.yearStart, true)}, {formatValue(metric, p.value, data.numberStyle)}</NativeSelectOption>)}
           </NativeSelect>
@@ -688,7 +691,7 @@ function AskPanel({ kind, setKind, metric, data, initialPeriod, row, onDone }: {
           <Input id={`${fieldId}-due`} type="date" value={due} min={format(new Date(), "yyyy-MM-dd")} onChange={(e) => setDue(e.target.value)} />
         </Field>
       )}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-2 max-[359px]:grid-cols-1">
         <Field className="gap-1">
           <FieldLabel htmlFor={`${fieldId}-readers`}>Who can read</FieldLabel>
           <NativeSelect id={`${fieldId}-readers`} value={readers} onChange={(e) => setReaders(e.target.value)} className="w-full">

@@ -49,7 +49,7 @@ This is the state when the rule was written. Later tickets of spec 0050 move the
 | Versions of a team template | `template-menu.tsx` |
 | Save as template (widget, slide layout, Deck Template, dashboard) | `save-template-dialog.tsx`, `save-dashboard-template-dialog.tsx` |
 | Add to deck | `add-to-deck-dialog.tsx` |
-| A Widget's History | `widget-frame.tsx` |
+| A Widget's History; asking a Question or assigning a Task from a Widget | `widget-frame.tsx` |
 | Add widget on a dashboard, below 1024 px (wider screens: a column of the page, so cards can be dragged onto the dashboard) | `add-widget.tsx` |
 | Turning a Retention on (a Metric's, and Apply to existing Metrics): the counts, the download and the typed confirmation | `retention-form.tsx` |
 | New dashboard, new deck from a Deck Template | `new-dashboard-dialog.tsx`, `new-deck-dialog.tsx` |
