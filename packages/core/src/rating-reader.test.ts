@@ -42,6 +42,7 @@ const UNUSUAL_CHECK_GUARDS: { file: string; fn: string; guard: string }[] = [
 /** Files that read observations only to store, keep, count, move, delete, ask, remind or show a value as it was recorded: no average,
  * trend, roll-up or chart is made from what they read. A file that starts to calculate moves to CALCULATES. */
 const KEEPS_AND_ASKS = [
+  "packages/core/src/metric-connect.ts", // only counts whether the Metric has any value, Not applicable too; calculates nothing
   "packages/core/src/webhook-announce.ts", // reads who sent the latest value and how, no number; calculates nothing
   "packages/core/src/webhook-journey.ts", // reads only the id of the latest value; calculates nothing
   "packages/core/src/closing.ts", // only asks whether a period has a value, Not applicable too; calculates nothing
