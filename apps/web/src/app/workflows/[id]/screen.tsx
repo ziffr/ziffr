@@ -516,7 +516,7 @@ function CallFields({ s, tellFacts, onChange }: { s: Extract<WorkflowStep, { typ
   const max = s.from === "due" ? CALL_WEBHOOK_DAYS_FROM_DUE_MAX : CALL_WEBHOOK_DAYS_AFTER_MAX;
   return (
     <>
-      <label className="flex items-center gap-1.5 max-sm:flex-wrap">Short name (optional) <Input aria-label="Short name of the step" value={s.name} maxLength={CALL_WEBHOOK_NAME_MAX} onChange={(e) => onChange({ ...s, name: e.target.value })} className="w-56" /></label>
+      <label className="flex items-center gap-1.5 max-sm:flex-wrap">Short name (optional) <Input aria-label="Short name of the step" value={s.name} maxLength={CALL_WEBHOOK_NAME_MAX} onChange={(e) => onChange({ ...s, name: e.target.value })} className="w-56 max-w-full" /></label>
       <label className="flex items-center gap-1.5 max-sm:flex-wrap">
         <Input type="number" aria-label="Working days" min={min} max={max} value={s.day} onChange={(e) => onChange({ ...s, day: Number(e.target.value) })} className="w-20" />
         working days from
