@@ -76,6 +76,25 @@ describe("the status list of a Dashboard", () => {
     expect(before.find((r) => r.name === "Due")).toMatchObject({ kind: "not_due" });
   });
 
+  it("dates a value by the period it names, not by a newer one that waits for Approval", async () => {
+    const actor = w.actor(owner, "owner");
+    const m = await w.metric(owner, { name: "Held" });
+    const older = await w.value(m.id, "2026-10-01", 1);
+    await db().from("observations").update({ created_at: "2026-11-02T10:00:00Z" }).eq("id", older);
+    await w.value(m.id, "2026-11-01", 2);
+    await db().from("period_states").insert({ metric_id: m.id, period_start: "2026-11-01", state: "approval", workspace_id: w.id });
+    const board = await createDashboard(actor, "Held");
+    await placeWidget(actor, board, { type: "metric", id: m.id }, undefined, { confirmReveal: true });
+    await share(actor, "dashboard", board, guest, "viewer");
+    for (const [who, role] of [[owner, "owner"], [guest, "guest"]] as const) {
+      const [row] = await dashboardStatus(w.actor(who, role), board, NOW);
+      const held = row.period?.startsWith("Nov");
+      expect(Date.parse(row.updatedAt!) === Date.parse("2026-11-02T10:00:00Z")).toBe(!held);
+    }
+    const [guests] = await dashboardStatus(w.actor(guest, "guest"), board, NOW);
+    expect(guests).toMatchObject({ period: expect.stringMatching(/^Oct/), updatedAt: expect.stringMatching(/^2026-11-02/) });
+  });
+
   it("is refused to a person the Dashboard is not shared with", async () => {
     const stranger = await w.person("member");
     await expect(dashboardStatus(w.actor(stranger, "member"), dash, NOW)).rejects.toThrow();

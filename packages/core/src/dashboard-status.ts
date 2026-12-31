@@ -68,7 +68,8 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
   const [data, observations, states, asked, actions] = await Promise.all([
     allSeriesFor(actor, { ids, points: 12 }),
     // A Guest is told nothing of a period nobody has vouched for.
-    getRecentObservations(ws, 1, ids, { withHeld: actor.role !== "guest" }),
+    // As far back as the series, so the shown latest period's value is among them when newer ones still wait.
+    getRecentObservations(ws, 12, ids, { withHeld: actor.role !== "guest" }),
     allRows<{ metric_id: number; period_start: string; state: string; so_far: boolean; rejected: boolean; unapproved: boolean; note: string | null }>((from, to) =>
       mustRead(db().from("period_states").select("metric_id, period_start, state, so_far, rejected, unapproved, note").eq("workspace_id", ws).in("metric_id", ids).in("state", ["approval", "submitted"])
         .gte("period_start", daysBefore(dates.today, 800)).order("metric_id").order("period_start").range(from, to), "The status list did not load.")).then((rows) => openRows("period_states", ws, rows)),
@@ -81,8 +82,8 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
   // The earliest Due Date a value of each Metric is past (the Section's rule, section-late.ts).
   const lateSince = new Map<number, string>();
   for (const a of asked.asked) if (groupOf(a.due, asked.today) === "overdue" && !(lateSince.get(a.m.id)! <= a.due)) lateSince.set(a.m.id, a.due);
-  const written = new Map<number, string>();
-  for (const o of observations) if (!(written.get(o.metric_id)! >= o.created_at)) written.set(o.metric_id, o.created_at);
+  // When the value of each period was written, one per period (the latest).
+  const written = new Map(observations.map((o) => [`${o.metric_id} ${o.period_start}`, o.created_at]));
 
   const day = (d: string) => periodLabel(d, "day", dates.yearStart, true);
   const rows = metrics.map((m): StatusRow => {
@@ -115,7 +116,7 @@ export async function dashboardStatus(actor: Actor, dashboardId: number, now = n
       slug: m.slug,
       name: m.name,
       period: latest ? periodLabel(latest, m.period, dates.yearStart, true) : null,
-      updatedAt: latest ? (written.get(m.id) ?? null) : null,
+      updatedAt: latest ? (written.get(`${m.id} ${latest}`) ?? null) : null,
       kind,
       words,
       nextDue,
