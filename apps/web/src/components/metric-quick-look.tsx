@@ -6,7 +6,7 @@ import { ratingValueWords } from "@/lib/rating-words";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { PanelRightOpen } from "lucide-react";
+import { ArrowLeft, PanelRightOpen } from "lucide-react";
 import { metricQuickLook } from "@/app/quick-look-actions";
 import type { QuickLook } from "@ziffr/core/quick-look";
 import { isActionError } from "@/lib/action-error";
@@ -28,7 +28,8 @@ const LOOK_PREFIX = lookPanel("");
 
 type Look = { state: "loading" } | { state: "refused"; words: string } | { state: "failed"; error: unknown } | { state: "ready"; look: QuickLook };
 
-function Panel({ slug }: { slug: string }) {
+/** The inside of a Metric's quick look. `back` leads to the list it was opened from (the Dashboard status panel). */
+export function QuickLookPanel({ slug, back }: { slug: string; back?: { label: string; onBack: () => void } }) {
   const [look, setLook] = useState<Look>({ state: "loading" });
   // Counts the presses of "Try again", each of which reads once more.
   const [tries, setTries] = useState(0);
@@ -42,6 +43,7 @@ function Panel({ slug }: { slug: string }) {
   const frame = (body: React.ReactNode) => (
     <>
       <SheetHeader>
+        {back && <Button type="button" variant="ghost" size="sm" onClick={back.onBack} className="-ml-2 self-start max-md:h-11"><ArrowLeft aria-hidden /> {back.label}</Button>}
         <SheetTitle>{name}</SheetTitle>
         <SheetDescription>Quick look</SheetDescription>
       </SheetHeader>
@@ -99,7 +101,7 @@ export function QuickLookHost() {
   return (
     <Sheet open={wanted !== null} onOpenChange={(o) => { if (!o) writePanel(null); }}>
       <SheetContent>
-        <Panel key={slug} slug={slug} />
+        <QuickLookPanel key={slug} slug={slug} />
       </SheetContent>
     </Sheet>
   );
