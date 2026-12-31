@@ -2,4 +2,4 @@
 "@ziffr/web": minor
 ---
 
-You can now ask for today's numbers. **Get today's numbers** in a dashboard's Status panel, or **Get today's number** in a Metric's quick look, shows who would be asked before anything is sent. An answer for a period that is not over is kept as today's number, and the final one is still asked for.
+You can now ask for today's numbers. **Get today's numbers** in a dashboard's Status panel, or **Get today's number** in a Metric's quick look, shows who would be asked before anything is sent. An answer for a period that is not over is kept as today's number, and the final one is still asked for. A program or an assistant can prepare such a request and hand you the page where you send it.

@@ -1,4 +1,5 @@
 {
+  "ZIFFR_TEST_DB_CONTAINER": "Test only: the database container a db test reads, when it is not the shared stack's.",
   "ZIFFR_SITE": "Written into the workflow file of a connected GitHub repository and read only there; not set by an operator.",
   "ZIFFR_AUDIENCE": "Written into the workflow file of a connected GitHub repository and read only there; not set by an operator.",
   "ZIFFR_IMAGE_DIGEST": "Set by release.yml for scripts/release-files.mjs: the digest the released compose.yml pins; not set by an operator.",
