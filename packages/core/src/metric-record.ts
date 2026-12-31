@@ -5,7 +5,6 @@
 // Visibility: only the Metric Owner gets it, and of it only what they may see (an input of a formula or a part of a
 // Total that is not theirs to see stays unnamed; calculated numbers are what the app shows them).
 import { provisionalMark } from "./provisional-words";
-import { shownProvisional } from "./provisional";
 import { choiceOf } from "./metric-choices";
 import { ASK_NOTE_DEFAULT, ASK_NOTE_LABEL, isAskNote } from "./ask-note";
 import { noteEntries, noteThreads, wordsShown } from "./value-note-store";
@@ -82,7 +81,7 @@ async function assertFits(ws: string, ids: number[]): Promise<void> {
 }
 
 /** Every row of a table for these ids, in a fixed order, opened; a read that fails throws. */
-async function rowsFor(ws: string, table: "observations" | "observation_history" | "series_values" | "actions" | "breakdown_rows" | "breakdown_history" | "thread_messages", column: string, ids: readonly number[]): Promise<Row[]> {
+async function rowsFor(ws: string, table: "provisional_values" | "observations" | "observation_history" | "series_values" | "actions" | "breakdown_rows" | "breakdown_history" | "thread_messages", column: string, ids: readonly number[]): Promise<Row[]> {
   const out: Row[] = [];
   for (let i = 0; i < ids.length; i += AT_A_TIME) {
     const chunk = ids.slice(i, i + AT_A_TIME);
@@ -167,18 +166,20 @@ async function definitionFile(s: Shared, m: Metric & Row): Promise<RecordFile> {
 /** The values with their history and their Breakdowns, and the forecasts, which deleting the Metric removes too. */
 async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; rows: number }> {
   const ws = s.actor.workspaceId;
-  const [observations, history, forecasts, condensed, states] = await Promise.all([
+  const [observations, history, forecasts, condensed, states, provisional] = await Promise.all([
     rowsFor(ws, "observations", "metric_id", [m.id]),
     rowsFor(ws, "observation_history", "metric_id", [m.id]),
     allForecasts(ws, m.id),
     condensedFor(ws, [m.id], "complete", UNREAD),
     allRows<{ period_start: string; state: string; so_far: boolean }>((from, to) => mustRead(db().from("period_states").select("period_start, state, so_far").eq("workspace_id", ws).eq("metric_id", m.id).order("period_start").range(from, to), UNREAD)),
+    // Every stored Provisional value, not only the one a page shows: deleting the Metric removes them all (spec 0149).
+    rowsFor(ws, "provisional_values", "metric_id", [m.id]),
   ]);
   const stored = await db().from("condensed_values").select("id", { count: "exact", head: true }).eq("workspace_id", ws).eq("metric_id", m.id);
   if (stored.error || stored.count !== (condensed[m.id] ?? []).length) throw new Refused(UNREAD);
   const valueIds = [...new Set([...observations.map((o) => o.id as number), ...history.map((h) => h.observation_id as number)])].sort((a, b) => a - b);
   const [breakdown, replacedBreakdown] = await Promise.all([rowsFor(ws, "breakdown_rows", "observation_id", valueIds), rowsFor(ws, "breakdown_history", "observation_id", valueIds)]);
-  const name = await namesOf(ws, [...[...observations, ...history].flatMap((o) => [o.submitter_id, o.entered_by]), ...forecasts.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy === "import" ? null : f.approvedBy])]);
+  const name = await namesOf(ws, [...[...observations, ...history].flatMap((o) => [o.submitter_id, o.entered_by]), ...provisional.map((p) => p.submitter_id), ...forecasts.flatMap((f) => [f.submitterId, f.enteredBy, f.approvedBy === "import" ? null : f.approvedBy])]);
   // An imported value has no person, only the name it came with.
   const by = (id: unknown, kept: unknown) => (typeof id === "string" ? name(id) : typeof kept === "string" ? kept : "");
   const stateOf = new Map(states.map((p) => [p.period_start, p.state]));
@@ -193,9 +194,11 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
     const v = valueOfParts(m.aggregation as Aggregation, [partOfCondensed(c)], c.of);
     current.push(["", c.period, c.periodEnd, v === undefined ? "" : num(v), word(m.unit), "", "condensed", "", "", c.condensedOn, "", valueStateWords(null), c.locked ? "yes" : "", num(c.held)]);
   }
-  // A Provisional value goes with the record too, marked in the state column so the figure stays a number (spec 0149).
-  const early = (await shownProvisional(ws, [m.id], true))[m.id];
-  if (early) current.push(["", early.period, "", num(early.value), word(m.unit), "", "provisional", "", "", early.asOf, "", provisionalMark(early.asOf), "", ""]);
+  // Provisional values go with the record too, one row each, marked in the state column so the figure stays a number.
+  for (const p of [...provisional].sort((a, b) => String(a.period_start).localeCompare(String(b.period_start)) || String(a.created_at).localeCompare(String(b.created_at)) || String(a.id).localeCompare(String(b.id)))) {
+    if (typeof p.value !== "number") throw new Refused(UNREAD);
+    current.push(["", word(p.period_start), "", num(p.value), word(m.unit), "", word(p.source), name(p.submitter_id), "", word(p.created_at), "", provisionalMark(String(p.as_of)), "", ""]);
+  }
   const labels = new Map(breakdown.map((b) => [b.id, b.label]));
   const rowOrder = (a: Row, b: Row) => (a.observation_id as number) - (b.observation_id as number) || Number(a.position ?? 0) - Number(b.position ?? 0) || (a.id as number) - (b.id as number);
   // One row a forecast, then one a part of its Breakdown. "import" stands for an approval a Workspace export carried.
