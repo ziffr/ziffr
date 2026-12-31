@@ -9,6 +9,7 @@ const actions = vi.hoisted(() => ({ createMetric: vi.fn(), createDerivedMetric: 
 vi.mock("@/app/actions", () => ({ createMetric: actions.createMetric, createMetricToConnect: actions.createMetricToConnect, createDerivedMetric: actions.createDerivedMetric }));
 vi.mock("../connect-actions", () => ({ connectData: vi.fn(async () => ({ connection: { id: 7, name: "Deals" } })) }));
 vi.mock("../connect-step", () => ({ ConnectStep: ({ way }: { way: string }) => <p>Connect by {way}</p> }));
+vi.mock("@/app/first-steps/dashboard-actions", () => ({ sendFirstNumber: vi.fn() }));
 vi.mock("@/app/total-actions", () => ({ createTotal: actions.createTotal }));
 vi.mock("./rating/actions", () => ({ createRatingAction: actions.createRatingAction }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/metrics/new" }));

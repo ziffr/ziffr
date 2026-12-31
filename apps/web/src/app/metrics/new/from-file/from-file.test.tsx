@@ -75,7 +75,7 @@ describe("the entry points and the screen (source checks)", () => {
   it("offers the buttons and the link only to who may use it, and not in the demo", () => {
     // The Metrics list has one "New metric" button; the file is reached from step 1 of the new-Metric page.
     expect(src("../../page.tsx")).not.toContain("/metrics/new/from-file");
-    expect(src("../page.tsx")).toMatch(/fromFile=\{!copy && mayUseMetricFile\(actor\) && !demo\}/);
+    expect(src("../new-metric.tsx")).toMatch(/fromFile=\{!onboarding && !copy && mayUseMetricFile\(actor\) && !demo\}/);
     expect(src("../name-start.tsx")).toMatch(/\{fromFile && \(\s*<Link href="\/metrics\/new\/from-file"/);
   });
   it("shows the refusal of a file in an alert", () => {

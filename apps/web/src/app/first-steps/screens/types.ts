@@ -4,17 +4,20 @@ import type { FirstStepsAnswers, FirstStepsResume, FirstStepsScreen } from "@zif
 import type { FirstStepsPicks } from "@ziffr/core/first-steps";
 import type { NewWorkspacePlacement } from "@ziffr/core/new-workspace-placement";
 import type { NewWorkspaceOffer } from "@ziffr/core/trials";
+import type { AboutAnswers } from "../draft";
 
 /** One suggested first Metric: its catalog id, name, plain sentence and how often it is due. */
 export type FirstStepsOffer = { id: number; name: string; line: string; often: string; monthly: boolean };
 
 /** What the clean slate's screens show: the name of the first Metric once there is one, the suggestions and the picks. */
-export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[] } & FirstStepsPicks;
+export type FirstStepsClean = { metricName: string | null; offers: FirstStepsOffer[]; askCompany: boolean } & FirstStepsPicks;
 
 /** What the server tells the browser, and nothing more: the asker's own id (to key their draft), the Workspace they made
  * here with its answers, the Workspaces they may ask to join, and what this Ziffr offers a newcomer. */
 export type FirstStepsContext = {
   personId: string;
+  /** The person's own name as the profile has it, or "" where sign-in only had their address. */
+  personName: string;
   /** Null until the Workspace exists. */
   workspace: { id: string; answers: FirstStepsAnswers; resume: FirstStepsResume } | null;
   /** Null until the Workspace exists. */
@@ -35,6 +38,9 @@ export type FirstStepsContext = {
   practice?: { id: string; ready: boolean } | null;
   /** The Workspace was made, but not every answer was saved. */
   unsaved: boolean;
+  /** The chapters the server draws: the New metric wizard and the first Dashboard. */
+  wizard?: React.ReactNode;
+  dashboard?: React.ReactNode;
 };
 
 /** A screen's way to read and give answers and to move on. */
@@ -43,6 +49,9 @@ export type ScreenProps = {
   answers: FirstStepsAnswers;
   /** Keeps part of the answers. */
   update: (patch: Partial<FirstStepsAnswers>) => void;
+  /** The About you answers kept so far. */
+  about: AboutAnswers;
+  updateAbout: (patch: Partial<AboutAnswers>) => void;
   /** Opens a screen; `query` adds to its address what the screen shows, such as which set. */
   go: (screen: FirstStepsScreen, query?: Record<string, string>) => void;
   /** Drops the draft and loads a page anew, for when the server has the answers. */

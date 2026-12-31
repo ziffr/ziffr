@@ -200,7 +200,7 @@ describe("the hand-over to the first value", () => {
   it("is the Metric that screen asks about, typed or by email", async () => {
     const owner = await made();
     const { metricId } = await makeFirstMetric(owner, { name: "Visitors", unit: "number", period: "day", polarity: "higher" });
-    expect((await firstStepsState(owner))!.resume).toBe("value");
+    expect((await firstStepsState(owner))!.resume).toBe("dashboard");
     expect(await firstStepsValue(owner)).toMatchObject({ metric: { id: metricId, name: "Visitors", canType: true }, others: [] });
     expect([await count("tokens", owner.workspaceId), await count("deliveries", owner.workspaceId)]).toEqual([0, 0]);
   });

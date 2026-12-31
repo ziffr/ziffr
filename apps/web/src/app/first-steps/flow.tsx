@@ -4,18 +4,16 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
 import { FIRST_STEPS_PATH, NO_ANSWERS, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
-import type { FirstStepsDone } from "@ziffr/core/first-steps-providers";
-import { isActionError } from "@/lib/action-error";
 import { setNewWorkspaceName } from "@/lib/new-workspace-name";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
-import { readDone } from "./value-actions";
-import { draftKey, dropDraft, keepDraft, loadDraft } from "./draft";
+import { NameScreen } from "./name-screen";
+import { draftKey, dropDraft, keepAbout, keepDraft, loadAbout, loadDraft, type AboutAnswers } from "./draft";
 import { PracticeLine } from "./practice-line";
 import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
-import { Shell, stepLines } from "./shell";
+import { Column, Shell } from "./shell";
 import { TrialFacts } from "./trial-facts";
 
 const never = () => () => {};
@@ -55,8 +53,16 @@ function Flow({ context }: { context: FirstStepsContext }) {
     ? made.answers
     : { ...NO_ANSWERS, ...browserDefaults(navigator.language, Intl.DateTimeFormat().resolvedOptions().timeZone) };
   const [answers, setAnswers] = useState(() => loadDraft(key) ?? fresh());
+  const [about, setAbout] = useState<AboutAnswers>(() => made
+    // A company that could not be saved when the Workspace was made is still here to send again.
+    ? { name: context.personName, company: loadAbout(key)?.company ?? "", area: context.clean?.area ?? "", industry: context.clean?.industry ?? "" }
+    // One more Workspace is never asked About you, so what an earlier try left in this browser is not read or sent.
+    : (context.hasWorkspace ? null : loadAbout(key)) ?? { name: context.personName, company: "", area: "", industry: "" });
   const step = useSearchParams().get("step");
-  const screen = screenFor(step, made?.resume ?? null);
+  // Someone who starts one more Workspace has seen the plan and answered About you: they begin at the Workspace.
+  // Where they stood when the page was opened: making the Metric draws the page again and must not move the screen.
+  const [resume] = useState(made?.resume ?? null);
+  const screen = !made && context.hasWorkspace ? "workspace" : screenFor(step, resume);
 
   // A page the browser brings back from its memory may show the Workspace as not made yet: load it anew.
   useEffect(() => {
@@ -85,19 +91,16 @@ function Flow({ context }: { context: FirstStepsContext }) {
     };
   }, [madeId]);
 
-  // What the Workspace holds, for the finished steps' lines: read again on each screen, as each may have added to it.
-  const [held, setHeld] = useState<FirstStepsDone | null>(null);
-  useEffect(() => {
-    if (!madeId) return;
-    let live = true;
-    readDone(madeId).then((r) => { if (live && !isActionError(r)) setHeld(r); }).catch(() => {});
-    return () => { live = false; };
-  }, [madeId, screen]);
-
   function update(patch: Partial<FirstStepsAnswers>) {
     const kept = { ...answers, ...patch };
     setAnswers(kept);
     keepDraft(key, kept);
+  }
+  function updateAbout(patch: Partial<AboutAnswers>) {
+    const kept = { ...about, ...patch };
+    setAbout(kept);
+    // Once the Workspace exists the server has them, and this is only the form's state.
+    if (!made) keepAbout(key, kept);
   }
   function go(to: FirstStepsScreen, query?: Record<string, string>) {
     window.history.pushState({ firstSteps: depth() + 1 }, "", urlOf(to, query));
@@ -119,16 +122,20 @@ function Flow({ context }: { context: FirstStepsContext }) {
   // The screens a step opens with have no Back of their own unless the person stepped to them.
   const inner = screen === "sets" || screen === "set" || screen === "own" || depth() > 0;
   const Screen = SCREENS[screen];
+  // Sign-in gave no name: it is asked alone, before the plan and everything after it.
+  if (!made && !context.hasWorkspace && !context.personName && !about.named) {
+    return <Column><NameScreen onNamed={(name) => updateAbout({ name, named: true })} /></Column>;
+  }
   return (
     <>
     <Shell
-      screen={screen} made={made !== null} home={context.hasWorkspace} lines={stepLines(made, held)}
+      screen={screen} made={made !== null} home={context.hasWorkspace} hasMetric={made !== null && made.resume !== "start"}
       onBack={inner ? back : null} onChange={(to) => go(to)} onLeave={away}
       facts={context.trial ? <TrialFacts trial={context.trial} /> : null}
     >
-      <Screen key={screen} context={context} answers={answers} update={update} go={go} leave={leave} />
+      <Screen key={screen} context={context} answers={answers} update={update} about={about} updateAbout={updateAbout} go={go} leave={leave} />
     </Shell>
-    {!made && context.practice && screen === "workspace" && <PracticeLine practice={context.practice} />}
+    {!made && context.practice && (screen === "plan" || screen === "workspace") && <PracticeLine practice={context.practice} />}
     </>
   );
 }

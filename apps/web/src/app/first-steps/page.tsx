@@ -2,6 +2,11 @@
 // back to. It is for someone signed in who has no Workspace or asked for another (`?another=1`), and for the Owner of
 // a Workspace it made and has not finished. Anyone else goes Home. The browser gets that person's own id, their Workspace's answers, the name of its first Metric, a few entries
 // of the Metric Catalog to suggest, their own Business Function, the Workspace's industry and trial limits, what they may ask to join and whether one more Workspace may be made, nothing more.
+import { invitedStart, startingName } from "@ziffr/core/onboarding";
+import { firstName, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
+import { NewMetric, type NewMetricQuery } from "@/app/metrics/new/new-metric";
+import { DashboardChapter } from "./dashboard-chapter";
+import { FirstSuggestions } from "./first-suggestions";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -20,6 +25,7 @@ import { demoOnly, isDemo, personFor, sessionUser, signedIn } from "@/lib/auth";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { currentActor, myPracticeStatus, myRealWorkspaces } from "@/lib/viewer";
 import { cleanSlate } from "./clean";
+import { InvitedFlow } from "./invited";
 import { FirstStepsFlow } from "./flow";
 import { WaitingAssistants } from "./waiting-assistants";
 import type { FirstStepsContext } from "./screens/types";
@@ -36,7 +42,7 @@ async function shownPartnerCode(personId: string, placement: NewWorkspacePlaceme
   return placement.kind === "one" && (await partnerCodeStillOpen({ personId }, placement.organisation.id)) ? code : null;
 }
 
-export default async function FirstStepsPage({ searchParams }: { searchParams: Promise<{ another?: string; unsaved?: string; step?: string; partner?: string }> }) {
+export default async function FirstStepsPage({ searchParams }: { searchParams: Promise<NewMetricQuery & { another?: string; step?: string; partner?: string; unsaved?: string }> }) {
   if (demoOnly() || showcaseOnly()) redirect("/login");
   if (await isDemo()) redirect("/");
   const user = await sessionUser();
@@ -48,8 +54,17 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   let clean: FirstStepsContext["clean"] = null;
   if (query.another !== "1" && (await myRealWorkspaces(personId)).length) {
     const actor = await currentActor();
-    // First Steps is the Owner's; an ended trial has only the screen that says so.
-    if (actor.role !== "owner" || (await trialEnded(actor.workspaceId))) redirect("/");
+    // An ended trial has only the screen that says so.
+    if (await trialEnded(actor.workspaceId)) redirect("/");
+    // Someone invited has a shorter start of their own; after that, First Steps is the Owner's.
+    const invited = await invitedStart(actor);
+    if (invited) {
+      const next = `${FIRST_STEPS_PATH}?step=dashboard`;
+      return <InvitedFlow workspaceId={actor.workspaceId} invited={invited}
+        wizard={invited.mayCreate && !invited.asked.length ? <NewMetric sp={query} onboarding={{ workspaceId: actor.workspaceId, next }} /> : null}
+        dashboard={invited.mayCreate ? <DashboardChapter actor={actor} firstName={firstName(invited.name) ?? ""} addUrl={`${FIRST_STEPS_PATH}?step=done`} /> : null} />;
+    }
+    if (actor.role !== "owner") redirect("/");
     const state = await firstStepsState(actor);
     // Finished, only the last three screens still open: the person may be reading that their number arrived, or go Back.
     if (!state || (state.resume === "finished" && !AFTER_NUMBERS.includes(query.step ?? ""))) redirect("/");
@@ -65,6 +80,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   const placement = workspace ? null : await newWorkspacePlacement(personId);
   const context: FirstStepsContext = {
     personId,
+    personName: await startingName({ personId }),
     // The sign-up link's Partner Code, shown only where a new Organisation will carry it.
     partnerCode: await shownPartnerCode(personId, placement, query.partner),
     workspace,
@@ -85,6 +101,11 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   const waiting = context.hasWorkspace ? [] : await listMyFirstConnections(personId);
   // Removed from every Workspace but still the last Organisation Admin: names of their own Organisations only.
   const needing = context.hasWorkspace ? [] : await myOrganisationsNeedingAdmin({ personId, workspaceId: "" });
+  if (workspace && clean) {
+    const actor = await currentActor();
+    context.wizard = <NewMetric sp={query} onboarding={{ workspaceId: workspace.id, next: `${FIRST_STEPS_PATH}?step=dashboard`, startFrom: <FirstSuggestions workspaceId={workspace.id} clean={clean} /> }} />;
+    context.dashboard = <DashboardChapter actor={actor} firstName={firstName(context.personName) ?? ""} addUrl={`${FIRST_STEPS_PATH}?step=first`} />;
+  }
   return (
     <>
       {needing.length > 0 && (

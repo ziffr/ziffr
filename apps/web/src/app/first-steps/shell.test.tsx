@@ -1,46 +1,44 @@
-// The list of First Steps (specs 0067 and 0093): one step open, finished ones as a line, Change only on the first and
-// last, and the way out under it. Sign out and Download my data are the frame's, in the person's menu.
+// The chapters of First Steps (specs 0093 and 0151): the bar over the open screen, what can be gone back to, and the way
+// out under it. Sign out and Download my data are the frame's, in the person's menu.
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
-import type { FirstStepsScreen } from "@ziffr/core/first-steps-screens";
-import { Shell, stepLines } from "./shell";
+import { describe, expect, it, vi } from "vitest";
+vi.mock("./actions", () => ({ saveName: async () => ({}) }));
+import { screenBefore, screenFor, usableName, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { NameScreen } from "./name-screen";
+import { Progress } from "./progress";
+import { readAbout } from "./draft";
+import { Shell } from "./shell";
 
-const NONE = [null, null, null, null];
-const page = (screen: FirstStepsScreen, made: boolean, home: boolean, lines: (string | null)[] = NONE) => renderToStaticMarkup(
-  <Shell screen={screen} made={made} home={home} lines={lines} onBack={null} onChange={() => {}} onLeave={() => {}} facts="FACTS">SCREEN</Shell>,
+const page = (screen: FirstStepsScreen, made: boolean, home: boolean, hasMetric = false) => renderToStaticMarkup(
+  <Shell screen={screen} made={made} home={home} hasMetric={hasMetric} onBack={null} onChange={() => {}} onLeave={() => {}} facts="FACTS">SCREEN</Shell>,
 );
 
-describe("the four steps", () => {
-  it("open one around its screen, with the welcome and the facts on the first two", () => {
-    const first = page("workspace", false, false);
-    expect(first).toContain("Step 1 of 4: Your Workspace");
-    expect(first).toContain("Welcome to Ziffr");
-    expect(first).toContain("FACTS");
-    const third = page("value", true, true, ["Nord Co", "Visitors", null, null]);
-    expect(third).toContain("Step 3 of 4: Send its first value");
-    expect(third).not.toContain("Welcome to Ziffr");
+describe("the four chapters", () => {
+  it("are not drawn on the plan screen", () => {
+    expect(page("plan", false, false)).not.toContain("<ol");
+    expect(page("plan", false, false)).not.toMatch(/Back to Home|Finish later|Not now/);
+  });
+
+  it("mark the open one, with the trial's facts on the first two", () => {
+    expect(page("about", false, false)).toContain("FACTS");
+    expect(page("workspace", false, false)).toContain("FACTS");
+    const third = page("value", true, true, true);
+    expect(third).toContain('aria-current="step"');
     expect(third).not.toContain("FACTS");
   });
 
-  it("offer Change on the first and last finished step only", () => {
-    const html = page("first", true, true, ["Nord Co", null, "42 for November 2026", "You"]);
-    expect(html).toContain("Change: Your Workspace");
-    expect(html).toContain("Change: Who sends it from now on");
-    expect(html).not.toContain("Change: Send its first value");
+  it("let only the first two be gone back to", () => {
+    expect(page("done", true, false, true).match(/<button/g)).toHaveLength(2);
+    expect(page("workspace", false, false).match(/<button/g)).toHaveLength(1);
+    // Someone starting one more Workspace was not asked About you here.
+    expect(page("workspace", false, true)).not.toContain("<button");
   });
+});
 
-  it("are gone in the finished state", () => {
-    expect(page("done", true, true)).toBe(page("done", false, false));
-    expect(page("done", true, true)).not.toContain("<ol");
-  });
-
-  it("never offer Start over", () => {
-    expect(page("sender", true, true, ["Nord Co", "Visitors", "42", null])).not.toContain("Start over");
-  });
-
-  it("keep a skipped step unfinished", () => {
-    const held = { workspace: "Nord Co", set: null, metrics: ["Visitors"], value: null, open: true, asked: "Nobody yet", invitesLocked: true, dashboard: null };
-    expect(stepLines({ resume: "value", answers: { name: "Nord Co" } }, held)).toEqual(["Nord Co", "Visitors", null, null]);
+describe("the chapter bar", () => {
+  it("sets a finished chapter that can be opened as high as the others", () => {
+    const html = renderToStaticMarkup(<Progress current={1} chapters={[{ title: "About you", short: "You", onOpen: () => {} }, { title: "Your first Metric", short: "Metric" }]} />);
+    expect(html.match(/<button[^>]*class="([^"]*)"/)?.[1]).toContain("justify-start");
   });
 });
 
@@ -58,14 +56,48 @@ describe("the way out of First Steps", () => {
   });
 
   it("is Not now, to Metrics, while there is no Metric", () => {
-    const html = page("first", true, true, ["Nord Co", null, null, null]);
+    const html = page("first", true, true);
     expect(html).toContain('href="/metrics"');
     expect(html).toContain("Not now");
   });
 
   it("is Finish later once there is one", () => {
-    const html = page("value", true, true, ["Nord Co", "Visitors", null, null]);
+    const html = page("value", true, true, true);
     expect(html).toContain("Finish later");
     expect(html).not.toContain("Not now");
+  });
+});
+
+describe("which screen opens", () => {
+  it("is the plan before there is a Workspace, then About you and the Workspace", () => {
+    expect(screenFor(null, null)).toBe("plan");
+    expect(screenFor("first", null)).toBe("plan");
+    expect(screenFor("about", null)).toBe("about");
+    expect(screenFor("workspace", null)).toBe("workspace");
+    expect(screenBefore("workspace")).toBe("about");
+    expect(screenBefore("about")).toBe("plan");
+  });
+
+  it("is where the person was once there is one", () => {
+    expect(screenFor(null, "start")).toBe("first");
+    expect(screenFor("about", "dashboard")).toBe("about");
+    expect(screenFor("who", "dashboard")).toBe("workspace");
+  });
+});
+
+describe("the kept About you answers", () => {
+  it("drop what is not on the list and survive nonsense", () => {
+    expect(readAbout("nonsense")).toBeNull();
+    expect(readAbout(JSON.stringify({ name: "Ann", area: "nope", industry: 3 }))).toEqual({ name: "Ann", company: "", area: "", industry: "" });
+  });
+});
+
+describe("the name before the plan", () => {
+  it("is asked alone, and an address as written is no name while the same letters in capitals are", () => {
+    const html = renderToStaticMarkup(<NameScreen onNamed={() => {}} />);
+    expect(html).toContain("What should I call you?");
+    expect(html.match(/<input/g)).toHaveLength(1);
+    expect(usableName("sara", "sara@example.test")).toBe("");
+    expect(usableName("Sara", "sara@example.test")).toBe("Sara");
   });
 });

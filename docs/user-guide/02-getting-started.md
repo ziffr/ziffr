@@ -17,12 +17,22 @@ The sections below are for when you have a Ziffr to sign in to.
 
 1. On the sign-in page, enter your work email.
 2. Ziffr emails you a sign-in link. The page shows the address and says **Type the code from your email** (or **Check your email** where the email carries no code). **Use another address** takes you back.
-3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps).
-4. Type a **Workspace name**, such as your name, your team or your company. For example: Northwind.
-5. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
-6. Choose **Create Workspace**. You are its Owner and can invite others later.
+3. Open the link, or type the 6-digit code on that page if the email carries one. A new person lands on [First Steps](#first-steps), which greets you by name and shows its four chapters. Choose **Let's start**, or **Later** (it signs you out; come back whenever you like).
+4. **About you:** check your name. You may say what you do, your company and its industry. Ziffr uses this to suggest numbers that fit you, and you can change it later.
+5. **Your Workspace** keeps everything together: Metrics, Dashboards, Workflows, Decks and who may see what. You can have more than one, for example one per company or team. Type a **Workspace name**. For example: Northwind.
+6. Check the time zone, currency, week start and country under the field. Ziffr reads them from your browser. **Change** lets you pick others, and **Done** closes the choice.
+7. Choose **Create Workspace**. You are its Owner and can invite others later.
 
 If a colleague already uses Ziffr, ask them to invite you, so you join their Workspace.
+
+### If you were invited
+
+After you join a Workspace (by invitation, because colleagues at your company's domain let you in, or because someone added you), Ziffr says hello, names the Workspace and asks your name and what you do (a Guest is asked only the name). Then it takes you only as far as your role allows:
+
+1. **Your first number.** If numbers are asked of you, you can type them in right there (up to six; leave the rest empty). If none is asked and your role may create Metrics, you get the same **New metric** steps as the Owner.
+2. **Your first Dashboard.** If your role may create one, you choose how to see your number and Ziffr makes a Dashboard that is yours.
+
+Otherwise you can look at the Dashboards shared with you. **Later**, **Finish later** or **Go to Ziffr** ends it, and it is not shown again.
 
 Good to know:
 
@@ -34,20 +44,22 @@ Good to know:
 
 ### A partner's sign-up link
 
-On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Set up your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The partner sees the day you signed up and whether you have a paid plan, not your name. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Set up your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
+On hosted Ziffr, a partner may give you a sign-up link with their code in it. The sign-in page and **Your Workspace** then say which code you came through. When you press **Create Workspace**, the code is noted once on your new Organisation, so the partner is credited. It cannot be changed later, it is only added to a new Organisation, and it gives the partner no access to your Workspace or your numbers. The partner sees the day you signed up and whether you have a paid plan, not your name. The code is noted only if you create the Workspace within a week of your first sign-in, and it travels in the address: if you left **Your Workspace** before creating it, sign out and open the partner's link again. If you would rather not have it noted, open Ziffr without the code before you sign up.
 
 ## First Steps
 
-First Steps is the guided start of a new Workspace: four steps on one screen, about two minutes, also on a phone. A finished step stays in the list, and one step is open at a time.
+First Steps is the guided start of a new Workspace, in four chapters, about two minutes, also on a phone. A bar above each screen shows where you are. A finished **About you** or **Your Workspace** can be opened again from the bar.
 
-| Step | Once finished, its line shows |
+If you signed up without a name (with an email address only), one screen asks first what to call you. It is saved to your profile, and **About you** does not ask again. If your sign-in brought a name, **About you** shows it so you can correct it. People who are invited see the same screen.
+
+| Chapter | What you do |
 | --- | --- |
-| 1 **Your Workspace** | Its name, with **Change** |
-| 2 **Your first number** | The ready-made set or the Metric |
-| 3 **Send its first value** | The value and its period |
-| 4 **Who sends it from now on** | Who is asked, with **Change** |
+| 1 **About you** | Your name (unless just asked) and, if you like, what you do, your company and its industry |
+| 2 **Your Workspace** | Name it and create it |
+| 3 **Your first Metric** | Create it, choose where its numbers come from, and send the first one if that is you |
+| 4 **Your first Dashboard** | Choose how to see your number and get your Dashboard |
 
-On the first two steps, **Welcome to Ziffr** stands above the list. In a trial, the lines under the list say how many days it lasts, how many Metrics, people and messages a day it holds, what happens at its end, and, if the trial has [Release Lists](21-release-lists.md), how many people outside your Workspace they can send to.
+In a trial, the lines under the first two chapters say how many days it lasts, how many Metrics, people and messages a day it holds, what happens at its end, and, if the trial has [Release Lists](21-release-lists.md), how many people outside your Workspace they can send to. Someone who starts one more Workspace begins at chapter 2.
 
 Before the Workspace exists, your answers are kept in this browser only. Reloading brings them back; another device starts again. What you answer stays in your Workspace and is sent to nobody else.
 
@@ -57,79 +69,46 @@ If you are the only Organisation Admin of an Organisation and have no Workspace 
 
 First Steps sits inside Ziffr's usual frame: the [sidebar](28-your-settings.md#the-sidebar) on a computer, the bar at the bottom on a phone. Until your Workspace exists you cannot open the entries. **Help** opens the user guide, and your own menu (on a phone, **More**) has **Sign out** and [**Download my data**](28-your-settings.md#download-my-data).
 
-### The questions
+### Your first Metric
 
-The second step is headed **Add your first number**. A Metric is one number you follow over time.
+A Metric is one number you follow over time. This chapter is the same three steps as **New metric** ([Metrics](03-metrics.md)): **Measure**, **Describe** and **Get numbers**. Only calculated Metrics are left out, as there is nothing to calculate from yet.
 
-You may pick **Your area** and **Your industry** first. Both are optional. Each pick is saved (your area as your Business Function, the industry under [About your business](25-workspace-settings.md#about-your-business)) and puts what fits first among the suggestions and sets.
+Under **Or start from a suggestion** the numbers and sets fit what you said under **About you**; if you left that empty, they are general ones. Choose a ready-made number such as **Revenue**, or take a whole set. A set is a [Starter Kit](23-starter-kits.md): choose it, look at the preview, **Use this set**, and follow its [guided set-up](23-starter-kits.md#use-this-starter-kit). Nothing is installed before you confirm.
 
-### A ready-made set or a single number
+In **Get numbers** you say where the values come from:
 
-To add a single number:
+- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's number** right there, so your Dashboard has something to show. Leave it empty to send it later.
+- **From a spreadsheet.** An Excel file or a live Google Sheet.
+- **From a system.** A Feed, with its key, a template or code, and a check that the first number arrives.
 
-1. Under **How often**, choose **Weekly** (suggested) or **Monthly**.
-2. Choose one under **Suggested numbers**, for example **Revenue**. Or choose **Define your own**.
-3. For your own, give a name and a unit, say how often, and under **Which way is good?** choose **Higher** (chosen already) or **Lower** (for costs or complaints).
+Each way to connect can be left for **Later**. **Not now**, before there is a Metric, leaves First Steps.
 
-Ziffr makes the Metric and a dashboard that shows it.
+### Your first Dashboard
 
-To start with a ready-made set instead:
+Ziffr greets you and shows your number three ways: **Big number**, **Line over time** and **Bars**. Choose one and select **Create my Dashboard**. It takes the Metrics you own or are asked for (up to six), is named after your Workspace and is yours; you can change it and add to it at any time. With values in three or more periods, all three draw your own numbers. With one or two, **Big number** shows yours and the others show example figures; with none, all three do. Examples are grey and marked "Example, not your numbers". They are only a picture on your screen: Ziffr does not save them, and your Dashboard shows your numbers only.
 
-1. Under **Ready-made sets**, choose one of the three that fit best, or **Show all sets** for the full list with a search.
-2. Look at the preview: a dashboard drawn with sample numbers and what the set brings.
-3. Choose **Use this set**. Its [guided set-up](23-starter-kits.md#use-this-starter-kit) opens. Say who provides the numbers (**I do**, **Other people** or **Nobody for now**), choose **Continue**, check the summary and choose **Set it up**. Nothing is installed before that.
+If you send the Metric yourself, **Add earlier months** (or weeks, quarters, years or days, as the Metric is) lets you type a few past values, or paste a column from a spreadsheet into the first field, and select **Save these values**. They are checked like values from [Paste history](11-adding-values.md) and the previews redraw with them.
 
-A ready-made set is a [Starter Kit](23-starter-kits.md): Metrics, a dashboard and reminders for your kind of work. **Not now** skips the step and opens **Metrics**.
-
-### Your first value
-
-**Now send your first value** closes the loop: until a value is in, your dashboard stays empty, and in a trial you cannot invite colleagues.
-
-1. Choose how to send it:
-
-| Choice | What happens |
-| --- | --- |
-| **Ask me by email** | Ziffr sends you the real request. Reply with the number, or, where this Ziffr cannot receive replies, open the link in the email and type it. The screen shows when it arrives. Shown only where this Ziffr can send email. |
-| **Type it in here** | Records the value and sends no message. |
-| **Do this later** | Opens Ziffr. Home's **Next step** card and a line at the top of each page remind you. |
-
-2. To type it, fill the field (for example `48200` for Revenue) and choose **Record value**. Where this Ziffr cannot send email, you see only the field.
-3. Ziffr shows **Value recorded** and your number. Choose **Go on**.
-
-If an emailed request does not arrive, **Nothing arrived?** says what to check and what became of a reply that was not recorded. Asking again waits ten minutes and keeps to the daily limits.
-
-In a trial, after a ready-made set, the number is asked on the set-up's last screen instead: **Continue** goes on once it is in, and **Do this later** opens Ziffr.
-
-### Who sends the values from now on
-
-| Choice | What happens |
-| --- | --- |
-| **I will** | You are asked, on the schedule the screen names. |
-| **Someone else** | You give their email address under **Their email address** and they send the values. In an ordinary Workspace they become a [Contact](26-members-and-access.md#contacts) and are not invited; Ziffr asks them by email. In a trial this opens once your own first value is in, and they are invited by email as a Guest; they are asked once they accept. |
-| **Nobody for now** | Nobody is asked. You enter values when you like. |
-
-Nothing is sent at once: the screen names the day Ziffr first asks. Without email on this Ziffr, the request waits in the **Outbox** instead of being sent. When you are done, **Your first number is in** shows the number, who is asked from now on, **Open dashboard**, and **Invite your team** and **Connect Slack or Telegram**.
+That finishes First Steps. Chat apps and email come afterwards, from the [Setup Guide](#the-setup-guide).
 
 ### Leaving and coming back
 
-- **Not now**, while there is no Metric yet, opens **Metrics**. Home does not lead you back.
-- **Finish later**, once there is a Metric, opens Ziffr. So does choosing a place in the sidebar or the bar at the bottom.
+- **Not now**, while there is no Metric yet, and **Finish later** afterwards open Ziffr. So does choosing a place in the sidebar or the bar at the bottom.
 - If you closed First Steps without doing either, Home leads you to it once.
-- While a step is open, Home shows it in the **Next step** card, with **Continue**, and a small button that hides the card. In a trial the card also says that invitations stay closed. No other page repeats it.
+- While it is open, Home shows it in the **Next step** card, with **Continue**, and a small button that hides the card. No other page repeats it.
+- Coming back once there is a Metric opens **Your first Dashboard**; before that, the step you were on.
 - After you connect a GitHub repository, Home says that its numbers are on their way until the first ones arrive (Owners and Admins).
-- Coming back while your first value is still missing opens **Now send your first value** again.
 - **Continue setting up** in **Help** brings you back, also after you hid the card.
 
 ### Who gets First Steps
 
 | Who you are | What you see |
 | --- | --- |
-| Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. **Back to Home** under the steps takes you back. |
+| Someone who makes a Workspace, the first or one more (**New workspace**) | First Steps, one for each Workspace. **Back to Home** under the screen takes you back. |
 | Someone who becomes an Owner of that Workspace while a step is still open | The same, and Home leads them to it once. |
 | An Admin | Home, with the [Setup Guide](#the-setup-guide) one tap away in the **Next step** card. |
 | Owners and Admins of a Workspace made before First Steps, or imported from a Workspace Export | Nothing. |
-| An invited Member | Home, with the short [Setup Guide](#the-setup-guide) one tap away. |
-| A Guest | Nothing. |
+| Someone who joins a Workspace, by invitation, company domain or otherwise | The short start under [If you were invited](#if-you-were-invited), once. |
 | The demo and a Nordwind Workspace | Never. |
 
 In a trial, **New workspace** first says whether you can make another. One trial holds [three Workspaces](25-workspace-settings.md#three-workspaces-in-a-trial): the page names the day the new one ends, or says why you cannot make one, with **Back to Home** (with no Workspace yet, use **Sign out** in your own menu) and any Workspace you may ask to join.
@@ -238,7 +217,7 @@ While steps are left, a thin line above every page says how far you are, for exa
 - **Hide the Setup Guide** puts the line away, for you and in this Workspace only.
 - To bring it back, choose **Setup Guide** in **Help** (on a phone, **Help** is in **More**).
 
-The line goes by itself once every step is done or skipped. A skipped step counts as done for the line, but is not ticked.
+The line goes by itself once every step is done or skipped. A skipped step counts as done for the line, but is not ticked. What **About you** in First Steps or in your start after joining already asked is not asked again: if you left **What do you do?** empty there, the step counts as skipped.
 
 ### Reminders to finish
 

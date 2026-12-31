@@ -31,7 +31,7 @@ const TAP = "max-sm:min-h-11";
 export type ConnectWay = "spreadsheet" | "system";
 
 /** The connection, and "Later" and "Open the metric" under it. `newName` and `template` are what step 2 of the wizard named. */
-export function ConnectStep({ initial, way, newName, template }: { initial: ConnectData; way: ConnectWay; newName?: string; template?: string }) {
+export function ConnectStep({ initial, way, newName, template, next }: { initial: ConnectData; way: ConnectWay; newName?: string; template?: string; next?: string }) {
   const [data, setData] = useState(initial);
   const { id, slug, arrived } = data.connection;
   const reload = useCallback(async () => {
@@ -43,8 +43,11 @@ export function ConnectStep({ initial, way, newName, template }: { initial: Conn
     <div className="min-w-0 space-y-4">
       {way === "spreadsheet" ? <Spreadsheet data={data} reload={reload} /> : <System data={data} reload={reload} newName={newName} template={template} />}
       <div className="flex flex-wrap items-center gap-2">
+        {/* Inside First Steps one press goes on, whether or not a number has arrived; a full load reads the new Metric. */}
+        {next ? <Button type="button" variant={arrived ? "default" : "outline"} className={TAP} onClick={() => window.location.assign(next)}>{arrived ? "Go on" : "Later"}</Button> : <>
         <Link href={`/metrics/${slug}`} className={buttonVariants({ variant: arrived ? "default" : "outline", className: TAP })}>Open the metric</Link>
         {!arrived && <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: TAP })}>Later</Link>}
+        </>}
       </div>
     </div>
   );

@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { NO_ANSWERS, screenBefore, screenFor } from "@ziffr/core/first-steps-screens";
 import { browserDefaults } from "./browser";
-import { draftKey, readDraft } from "./draft";
+import { draftKey, readDraft, toldAbout } from "./draft";
 
 describe("the kept draft", () => {
   it("is one per person, and one per Workspace once it exists", () => {
@@ -38,24 +38,31 @@ describe("the browser's own settings", () => {
 });
 
 describe("the screen a step opens", () => {
-  it("is the Workspace screen while there is none, also for an old address", () => {
-    for (const asked of [null, "who", "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("workspace");
-    expect(screenFor("who", "value")).toBe("workspace");
+  it("is the plan while there is no Workspace, unless a chapter that needs none is asked for", () => {
+    for (const asked of [null, "sets", "first", "nonsense"]) expect(screenFor(asked, null), String(asked)).toBe("plan");
+    expect(screenFor("who", null)).toBe("workspace");
+    expect(screenFor("who", "dashboard")).toBe("workspace");
   });
 
   it("resumes where the Workspace is, starting at the suggestions", () => {
     expect(screenFor(null, "start")).toBe("first");
     expect(screenFor("start", "start")).toBe("first");
-    expect(screenFor(null, "sender")).toBe("sender");
+    expect(screenFor(null, "dashboard")).toBe("dashboard");
     expect(screenFor(null, "finished")).toBe("done");
-    expect(screenFor("workspace", "value")).toBe("workspace");
+    expect(screenFor("workspace", "dashboard")).toBe("workspace");
     expect(screenFor("sets", "start")).toBe("sets");
   });
 
   it("steps back the way it came", () => {
     expect(screenBefore("set")).toBe("sets");
-    for (const screen of ["sets", "own", "value"] as const) expect(screenBefore(screen), screen).toBe("first");
+    for (const screen of ["sets", "own", "value", "dashboard"] as const) expect(screenBefore(screen), screen).toBe("first");
     expect(screenBefore("sender")).toBe("value");
     expect(screenBefore("first")).toBe("workspace");
+  });
+});
+
+describe("what About you sends", () => {
+  it("leaves out the browser's note that the name was given first, which the core would refuse", () => {
+    expect(toldAbout({ name: "Ann", company: "", area: "", industry: "", named: true })).toEqual({ name: "Ann", company: "", area: "", industry: "" });
   });
 });

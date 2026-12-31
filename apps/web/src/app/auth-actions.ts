@@ -10,6 +10,7 @@ import { forBrowser } from "@/lib/auth-settings";
 import { authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
 import { atAdminAddress } from "@/lib/installation";
 import { endAdminSession } from "@ziffr/core/admin-session";
+import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import { acceptInvitation, invitationFor, requestToJoin } from "@ziffr/core/invitations";
 import { removeNewAccount } from "@ziffr/core/new-account";
 import { isMemberOf } from "@ziffr/core/page-data";
@@ -181,7 +182,8 @@ export async function acceptInvite(token: string) {
     const jar = await cookies();
     jar.set(WORKSPACE_COOKIE, ws, { httpOnly: true, sameSite: "lax", path: "/" });
     jar.delete(DEMO_COOKIE);
-    redirect("/");
+    // The invited person's first screens (spec 0151); the page sends on to Home where there are none for them.
+    redirect(FIRST_STEPS_PATH);
   });
 }
 

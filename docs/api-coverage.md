@@ -445,8 +445,9 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setGuidePerson` (setup-guide.ts): writes the person's own side of the Setup Guide or First Steps, for the core's own operations above
 - `kitWorkspaceOffer` (kit-workspace.ts): whether using a Starter Kit asks where it should go, for the app's screen
 - `makeKitWorkspace` (kit-workspace.ts): the new Workspace a Starter Kit goes into, from the app's screen; a program proposes one with propose_workspace
-- `firstStepsState` (first-steps.ts): where the Owner resumes First Steps, for the app's screens; a program is led nowhere
-- `firstStepsDoneFor` (first-steps.ts): whether First Steps are finished, for the app's Setup Guide
+- `firstDashboardMetrics` (first-dashboard.ts): the numbers First Steps draws on a first Dashboard, for the app's screen; a program lists Metrics with list_metrics
+- `createFirstDashboard` (first-dashboard.ts): the last step of First Steps, in the app; a program makes a Dashboard with create_dashboard
+- `addEarlierValues` (first-dashboard.ts): the earlier values typed on First Steps' last screen; a program sends them with `POST /api/v1/observations/table`
 - `openFirstSteps` (first-steps.ts): the Owner's next open step, for the app's line, Home and Help; a program is led nowhere
 - `leadToFirstSteps` (first-steps.ts): Home leads the Owner to First Steps once, in the app
 - `noteFirstStepsLeft` (first-steps.ts): that the Owner left First Steps on purpose, for the app
@@ -467,6 +468,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `firstStepsSender` (first-steps-providers.ts): First Steps' question of who provides the numbers, for the app
 - `chooseProviders` (first-steps-providers.ts): First Steps' answer to it, in the app; a program changes Submitters with set_submitters
 - `firstStepsDone` (first-steps-providers.ts): First Steps' closing screen, for the app
+- `saveFirstStepsAbout` (onboarding.ts): the new Owner's About you answers in First Steps, in the app
+- `invitedStart` (onboarding.ts): what the app greets an invited person with; a program accepts no Invitation
+- `saveInvitedAbout` (onboarding.ts): an invited person's About you answers, in the app
+- `finishInvitedStart` (onboarding.ts): that the invited start is done, for the app
 - `notePartnerCode` (partner-code.ts): the Partner Code of a sign-up link, noted while a person sets up their first Workspace in the app; a program does not sign up, and Ziffr Cloud reads the code through its signed API
 - `firstMetricStep` (setup-first-metric.ts): the Setup Guide's First Metric step for the viewer, in words; for the app's page only (spec 0052)
 - `setupFirstValue` (setup-first-metric.ts): the viewer's own progress of the First Metric loop, polled by the app's step; no program sets up a Workspace

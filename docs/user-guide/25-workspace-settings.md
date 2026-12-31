@@ -109,7 +109,7 @@ This is the **Workspace Profile**: what kind of business you are, so Ziffr can s
 | **People** | From 1 to 10 up to More than 1,000 |
 | **Revenue a year** | From Under 1 million to Over 1 billion, in the Workspace currency |
 
-What you answer stays in this Workspace and is not sent to Ziffr's makers or anyone else. Owners and Admins see the function each person gave; other members do not. Teams such as Sales or Finance are not part of the profile: make them Groups on **Members and Groups**. First Steps offers the industry when a Workspace is made ([The questions](02-getting-started.md#the-questions)).
+What you answer stays in this Workspace and is not sent to Ziffr's makers or anyone else. Owners and Admins see the function each person gave; other members do not. Teams such as Sales or Finance are not part of the profile: make them Groups on **Members and Groups**. First Steps offers the industry when a Workspace is made ([Your first Metric](02-getting-started.md#your-first-metric)).
 
 ### Workspace time
 
@@ -296,7 +296,7 @@ A public demo takes no new Workspaces and has no invitations.
 
 After your first sign-in, if you belong to no Workspace, [First Steps](02-getting-started.md#first-steps) opens.
 
-1. Under **Set up your Workspace**, type the **Workspace name**, such as "Northwind". Time zone, currency, week start and country are suggested; **Change** lets you pick.
+1. Under **Your Workspace**, type the **Workspace name**, such as "Northwind". Time zone, currency, week start and country are suggested; **Change** lets you pick.
 2. Click **Create Workspace**. You are its Owner.
 3. First Steps goes on to your first numbers. **Finish later** leaves it; see [Leaving and coming back](02-getting-started.md#leaving-and-coming-back).
 
@@ -419,7 +419,7 @@ A key you made for n8n stays on the Feeds page with no Metric to send to.
 A box above the greyed-out fields, **Invitations are not open yet**, says why (the address is not confirmed by anyone yet, and this keeps automated sign-ups from sending mail) and what opens them:
 
 - With a Metric you send values for: **Ask me now** (then reply) or **Record a value**; a form-link reply counts, a Feed or Import does not.
-- Without one: **Send your first value** (back to [First Steps](02-getting-started.md#your-first-value)) or **Make a Metric**; without First Steps, **Make a Metric** and **See Metrics**.
+- Without one: **Send your first value** (back to [First Steps](02-getting-started.md#first-steps)) or **Make a Metric**; without First Steps, **Make a Metric** and **See Metrics**.
 - An Admin reads that an Owner must send that value.
 
 The fields open within half a minute, or at once when you close **Record a value**, and the box says **Invitations are open now**. With every place taken it says how to free one. After the trial ends nobody can be invited.
