@@ -85,6 +85,18 @@ describe("Run now on a Feed", () => {
     expect((await itemsOf(m.id))[0].request_id).toBe(again);
   });
 
+  it("keeps a started Feed covered when the request is cancelled, until it expires", async () => {
+    const m = await w.metric(owner, { name: "Started", period: "month" });
+    const feed = await feedOf("Started feed", [m.id]);
+    const sent = await sendUpdateRequest(admin(), { metricId: m.id });
+    await cancelUpdateRequest(admin(), sent.id);
+    const [item] = await itemsOf(m.id);
+    const ask = () => updateAskAnswered(admin().workspaceId, m.id, String(item.period_start), feed, null);
+    expect(await ask()).toEqual({ requestId: sent.id });
+    await db().from("update_requests").update({ expires_on: "2000-01-01" }).eq("id", sent.id);
+    expect(await ask()).toBeNull();
+  });
+
   const asFeed = (feedId: string) => ({ feedId, workspaceId: admin().workspaceId, feed: true as const, key: { id: "k", scopes: [] } }) as never;
 
   it("never calls a suggested address until an Owner or Admin accepts it", async () => {

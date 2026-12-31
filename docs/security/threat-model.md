@@ -767,4 +767,6 @@ Every n8n flow Ziffr ships has a webhook that is switched on, so its address is 
 - Ziffr makes an outgoing call to an address an Owner or Admin entered. It goes through `outboundRequest` (https, no private host unless the Installation allows it), is signed with the Feed's own secret, and a Feed is run at most once in 10 minutes. The answer body is not shown.
 - The address and the signing secret are sealed with the Workspace Key. The secret leaves only inside the automation file, which only Owners and Admins download.
 - Someone who may send an Update Request for a Metric can thereby run its Feed. Only the Metrics they asked for are announced; the run covers all the Feed's Metrics, so their early values stay Provisional. If what was asked cannot be read, the value is refused, not recorded as final.
+- A reply to an Update Request's Prompt stays Provisional while the period runs, also after the request expired or was cancelled. Cancelling closes the Prompts instead of deleting them; only the person asked can answer one, with their own Token, as before. A Feed stays covered until the request expires.
+- An Owner or Admin can replace the secret ("Replace the secret" on the Feed), and revoking a Feed Key does the same: the secret and the "Ziffr asks" path are cleared, Ziffr stops signing with the old one at once, and the next download makes a new one.
 

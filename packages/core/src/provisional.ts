@@ -10,7 +10,9 @@ import { buildSeries } from "./series";
 import { totalParts } from "./total-parts";
 import { restsOnTotal } from "./totals";
 import { formulaTargets, getLatestObservations, getMetrics, withInputs } from "./workspace-data";
-import { yearStartOf } from "./fiscal-year";
+import { yearStartFor, yearStartOf } from "./fiscal-year";
+import { periodStart } from "./periods";
+import type { Period } from "./types";
 import type { Metric, Observation } from "./types";
 import { openRows, sealRow } from "./sealed-columns";
 import { announceJourney } from "./webhook-announce";
@@ -127,17 +129,22 @@ export async function importProvisional(ws: string, metricId: number, period: st
 }
 
 /** The Update Request a value from this sender answers, or null when the value is an ordinary one: it came by a Prompt
- * of one that is still open, or the sender has such a Prompt open for this Metric and period (in the same person's
- * place, `standsFor`) and was not also asked the ordinary way. A period that has a value takes only ordinary ones. */
+ * of one, or the sender has such a Prompt open for this Metric and period (in the same person's place, `standsFor`) and
+ * was not also asked the ordinary way. While the period runs, an expired or cancelled request still counts: the number
+ * cannot be the final one yet. A period that is over or has a value takes only ordinary ones. */
 export async function updateAskAnswered(ws: string, metricId: number, period: string, senderId: string | null, promptId: number | null, standsFor: string | null = null): Promise<{ requestId: number } | null> {
-  const [{ data, error }, { data: firm, error: unread }] = await Promise.all([
+  const [{ data, error }, { data: firm, error: unread }, { data: metric, error: noMetric }] = await Promise.all([
     db().from("prompts").select("id, submitter_id, stands_in_for, answered_at, update_request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period),
     db().from("observations").select("id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period).limit(1),
+    db().from("metrics").select("period").eq("workspace_id", ws).eq("id", metricId).maybeSingle(),
   ]);
   // Unreadable must not pass for "not asked": an early number would then stand as the final one.
-  if (error || unread) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error ?? unread });
+  if (error || unread || noMetric) throw new Error("The value could not be recorded. Try again in a moment.", { cause: error ?? unread ?? noMetric });
   // With a value already there, this one follows the Metric's In-period Aggregation and Approval, as any value does.
-  if (firm?.length) return null;
+  if (firm?.length || !metric) return null;
+  const today = await workspaceToday(ws);
+  // Once the period is over, what arrives is its number.
+  if (periodStart(today, metric.period as Period, await yearStartFor(ws, metric.period as Period)) !== period) return null;
   const all = data ?? [];
   const replied = promptId === null ? undefined : all.find((p) => Number(p.id) === promptId);
   if (replied && replied.update_request_id === null) return null;
@@ -148,7 +155,9 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
     if (mine.some((p) => p.update_request_id === null)) return null;
     ids = mine.map((p) => Number(p.update_request_id));
   }
-  // A Feed has no Prompts: what it sends for a Metric asked of it (Run now) is early too.
+  // A Feed has no Prompts: what it sends for a Metric asked of it (Run now) is early too, until the request expires. A
+  // cancelled one still counts: the run it started goes on.
+  let expiring: string | null = null;
   if (!ids.length && senderId && replied === undefined) {
     const { data: feed, error: noFeed } = await db().from("feeds").select("person_id").eq("workspace_id", ws).eq("person_id", senderId).maybeSingle();
     if (noFeed) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noFeed });
@@ -156,10 +165,13 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
       const { data: items, error: noItems } = await db().from("update_request_metrics").select("request_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("period_start", period);
       if (noItems) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noItems });
       ids = (items ?? []).map((i) => Number(i.request_id));
+      expiring = today;
     }
   }
   if (!ids.length) return null;
-  const { data: open, error: noRequest } = await db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids).is("cancelled_at", null).gte("expires_on", await workspaceToday(ws)).limit(1);
+  let query = db().from("update_requests").select("id").eq("workspace_id", ws).in("id", ids);
+  if (expiring) query = query.gte("expires_on", expiring);
+  const { data: open, error: noRequest } = await query.order("id", { ascending: false }).limit(1);
   if (noRequest) throw new Error("The value could not be recorded. Try again in a moment.", { cause: noRequest });
   return open?.[0] ? { requestId: Number(open[0].id) } : null;
 }

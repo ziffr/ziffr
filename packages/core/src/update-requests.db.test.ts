@@ -23,7 +23,7 @@ import { runWorkflows } from "./workflow-engine";
 import { saveWorkflow, setAway, setStandIn } from "./workflows";
 import { cancelUpdateRequest, previewUpdateRequest, sendUpdateRequest, updateProgress } from "./update-requests";
 
-const prompts = async (metricId: number) => (await db().from("prompts").select("update_request_id, answered_at, submitter_id").eq("metric_id", metricId)).data ?? [];
+const prompts = async (metricId: number) => (await db().from("prompts").select("id, update_request_id, answered_at, submitter_id").eq("metric_id", metricId)).data ?? [];
 
 const day = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 
@@ -82,6 +82,19 @@ describe("an Update Request", () => {
     expect((await previewUpdateRequest(actor, { metricId: first.id })).fresh).toHaveLength(1);
   });
 
+  it("takes a reply to the Prompt of a cancelled request as early", async () => {
+    const actor = w.actor(owner, "owner");
+    const m = await w.metric(owner, { name: "Cancelled reply", period: "month" });
+    const theirs = await w.token(m.id, sara);
+    const sent = await sendUpdateRequest(actor, { metricId: m.id });
+    const [prompt] = await prompts(m.id);
+    await cancelUpdateRequest(actor, sent.id);
+    const r = await submitValue({ source: "web_form", sender: theirs, text: "6", promptId: Number(prompt.id) });
+    expect(r).toMatchObject({ ok: true });
+    expect(await valuesOf(m.id)).toEqual([]);
+    expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 6 }]);
+  });
+
   it("is replaced by the final number", async () => {
     await submitValue({ source: "web_form", sender: code, text: "55" });
     expect(await valuesOf(first.id)).toMatchObject([{ value: 55 }]);
@@ -93,7 +106,10 @@ describe("an Update Request", () => {
     const sent = await sendUpdateRequest(actor, { metricId: second.id });
     await expect(cancelUpdateRequest(w.actor(other, "member"), sent.id)).rejects.toThrow();
     await cancelUpdateRequest(actor, sent.id);
-    expect(await prompts(second.id)).toEqual([]);
+    expect((await db().from("prompts").select("id").eq("metric_id", second.id).is("answered_at", null)).data).toEqual([]);
+    // A reply that comes after all is still early while the period runs.
+    const late = (await db().from("prompts").select("id, period_start, submitter_id").eq("metric_id", second.id).limit(1).single()).data!;
+    expect(await updateAskAnswered(w.id, second.id, String(late.period_start), String(late.submitter_id), Number(late.id))).toEqual({ requestId: sent.id });
   });
 
   it("records a number of an add-up Metric as an ordinary one", async () => {
@@ -118,7 +134,7 @@ describe("an Update Request", () => {
     expect(await provisionalValues(w.id, [m.id])).toMatchObject([{ value: 7, submitterId: sara }]);
   });
 
-  it("takes a late reply to its Prompt as ordinary, and gives way to any value of the period", async () => {
+  it("takes a late reply to its Prompt as early while the period runs, and gives way to any value of the period", async () => {
     const m = await w.metric(owner, { name: "Late reply", period: "month" });
     await w.token(m.id, other);
     const sent = await sendUpdateRequest(w.actor(owner, "owner"), { metricId: m.id });
@@ -126,10 +142,11 @@ describe("an Update Request", () => {
     const ask = () => updateAskAnswered(w.id, m.id, String(prompt.period_start), other, Number(prompt.id));
     expect(await ask()).toEqual({ requestId: sent.id });
     await db().from("update_requests").update({ expires_on: day(-2) }).eq("id", sent.id);
-    expect(await ask()).toBeNull();
-    await db().from("update_requests").update({ expires_on: day(3), cancelled_at: new Date().toISOString() }).eq("id", sent.id);
-    expect(await ask()).toBeNull();
-    await db().from("update_requests").update({ cancelled_at: null }).eq("id", sent.id);
+    expect(await ask()).toEqual({ requestId: sent.id });
+    await db().from("update_requests").update({ cancelled_at: new Date().toISOString() }).eq("id", sent.id);
+    expect(await ask()).toEqual({ requestId: sent.id });
+    // Once the period is over, what arrives is its number.
+    expect(await updateAskAnswered(w.id, m.id, "2020-01-01", other, Number(prompt.id))).toBeNull();
     const early = await db().from("provisional_values").insert({ id: randomUUID(), workspace_id: w.id, metric_id: m.id, period_start: prompt.period_start, as_of: day(0), value: 9, source: "web_form" });
     expect(early.error).toBeNull();
     await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: prompt.period_start, value: 3, submitter_id: other, source: "api", created_at: "2020-01-01T00:00:00Z" });

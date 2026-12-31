@@ -183,11 +183,12 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
   return { id, asked };
 }
 
-/** Cancels the requester's own open request: its asks stop counting and nobody is told anything more. */
+/** Cancels the requester's own open request: its asks leave people's Tasks and nobody is told anything more. The Prompts
+ * are closed, not deleted: a late reply to one is still known, and stays Provisional while the period runs. */
 export async function cancelUpdateRequest(actor: Actor, id: number): Promise<void> {
   const { data } = await db().from("update_requests").update({ cancelled_at: new Date().toISOString() }).eq("id", id).eq("workspace_id", actor.workspaceId).eq("requested_by", actor.personId).is("cancelled_at", null).select("id");
   if (!data?.length) throw new Forbidden();
-  await db().from("prompts").delete().eq("workspace_id", actor.workspaceId).eq("update_request_id", id).is("answered_at", null);
+  await db().from("prompts").update({ answered_at: new Date().toISOString() }).eq("workspace_id", actor.workspaceId).eq("update_request_id", id).is("answered_at", null);
   await audit(actor, { kind: "update_request.cancelled" });
 }
 

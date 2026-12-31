@@ -45,6 +45,7 @@ The person can untick Metrics, add a short note, and send.
 - Ask me now's single-Metric path and the Outbox's ask for missing values are reused, not copied.
 - Quiet Hours, Away and Stand-ins, unsubscribing and Sending Limits apply as to any Prompt.
 - No reminder and no Escalation. An unanswered request expires at the end of the next working day.
+- While the period is still running, a reply to the request's Prompt stays provisional even after the request expired or was cancelled: the number cannot be the final one yet. It is an ordinary value once the period is over or has a value. Cancelling takes the ask out of people's Tasks. A Feed that was already started stays covered until the request expires, also when it is cancelled.
 - Ratings get a Check-in. Checklist Items are not asked.
 
 ## Feeds
