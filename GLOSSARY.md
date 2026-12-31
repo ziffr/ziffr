@@ -366,11 +366,15 @@ A way of drawing a metric, such as a number with sparkline, a line chart, bars, 
 _Avoid_: Chart type, visualization plugin
 
 **Slide-over**:
-A panel that opens on the right over the current page (on a phone it covers the screen, and a short one such as Share or Alert me… is a bottom sheet that leaves the top of the page in view) for one job: Share, Version history, Alert me… or a Metric's Quick look. It has its own address (`?panel=…`), keeps the keys inside it, and Escape closes it. One host in the app shell shows it (`useSlideOver`), and the ? button opens Help in it: the user guide chapter for the screen, with a search that runs in the browser; when to use one and when a modal is in `docs/guides/side-panel.md`. Specs and tickets also call it the side panel; in code and screen text it is the Slide-over.
+A panel that opens on the right over the current page (on a phone it covers the screen, and a short one such as Share or Alert me… is a bottom sheet that leaves the top of the page in view) for one job: Share, Version history, Alert me…, a Dashboard status or a Metric's Quick look. It has its own address (`?panel=…`), keeps the keys inside it, and Escape closes it. One host in the app shell shows it (`useSlideOver`), and the ? button opens Help in it: the user guide chapter for the screen, with a search that runs in the browser; when to use one and when a modal is in `docs/guides/side-panel.md`. Specs and tickets also call it the side panel; in code and screen text it is the Slide-over.
 _Avoid_: Drawer, side panel, modal, dialog (a dialog is a small window for a decision, such as a confirmation)
 
 **Quick look**:
 A Slide-over with a Metric's latest value, target, trend and owner, opened without leaving the page: beside the Metric's name in the Metrics list, or with **Quick look** in the ⋯ menu of a Widget or of a pinned card on Home. Below them its **Timeline** holds what is about the Metric: the Questions and Tasks still open first, then its periods, newest first, each with its value, its Questions and Tasks and its notes. _Avoid_: Peek, Details; feed, activity (for the Timeline)
+
+**Dashboard status**:
+A Slide-over that lists every Metric on a Dashboard the person may see, with how each stands: in, late since a day, missing, not due yet, waiting for Approval or so far, its latest period, when that value was written, its next Due Date and its open Questions, Tasks and Threads with replies. Metrics needing attention come first, and one opens its Quick look with a way back. It gives states, dates and counts, no values; View Links and Snapshots have none. The button and the panel say **Status**.
+_Avoid_: Health check, Traffic light, Overview (for this list)
 
 **View Design**:
 A View written as a file: its Slots, its marks and what each shows, and its Theme colours. Ziffr checks it and draws it with its own renderer; it holds no code. Every built-in View that draws Metrics or an Analysis is one; Findings are drawn by code of their own.

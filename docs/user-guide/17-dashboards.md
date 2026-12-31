@@ -215,6 +215,19 @@ Choose **Grid** or **Read** in the **⋯** menu.
 
 On a phone the dashboard is always one column, so the menu does not list **Grid** and **Read**. Old story addresses open the dashboard in its Read view, and the old stories list opens the Dashboards list.
 
+## Status of a dashboard
+
+Choose **Status** at the top of a dashboard to see how every Metric on it stands, without opening them one by one. A panel opens on the right (on a phone it covers the screen).
+
+The Metrics that need attention come first: late, missing, then waiting for Approval, then those with an open Question or Task. Each shows:
+
+- its state in words: **Late since** a day (a value past the Workflow's [Due Date](13-workflows.md)), **Missing**, **Not due yet**, **Waiting for Approval**, **So far** (a running total), **In** or **No value yet**;
+- the period of its latest value and when that value was written;
+- the next Due Date, for a Metric with a Workflow;
+- how many open Questions, open Tasks and Threads with replies it has.
+
+Choose a Metric to open its quick look, and **Back to the status list** to return. You see only the Metrics you may see. The panel is part of the dashboard for people who are signed in: View Links and Snapshots have none. Metrics that only a **Changed**, streak, variance or overdue Widget set to **all** draws are not listed, and Metrics another Workspace offers to you are listed by name and period only.
+
 ## Print a dashboard
 
 Use your browser's Print command (**Ctrl+P**, or **Cmd+P** on a Mac) on a dashboard or on a Snapshot. The paper shows the name, the Workspace, the date and the Widgets in reading order, in light colours, without the menus and buttons. A card is not split across pages. It works for A4 and Letter, upright or sideways, and **Save as PDF** gives you a file.
