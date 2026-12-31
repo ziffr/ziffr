@@ -14,9 +14,8 @@ import { db } from "./db";
 import { personBlockedIn } from "./user-block";
 import { deliverNotice } from "./deliveries";
 import { completePeriods, SNAPSHOT_PERIOD_KINDS, type SnapshotPeriod, type SnapshotPeriodKind } from "./snapshot-periods";
-import { takeSnapshot } from "./snapshots";
+import { snapshotWidgets, takeSnapshot } from "./snapshots";
 import { DEMO_WORKSPACE_ID } from "./team";
-import { widgetMetricIds } from "./widget-metrics";
 import { yearStartOf } from "./fiscal-year";
 import { isoDay } from "./iso-day";
 import { DEFAULT_WAIT_DAYS, periodsAllIn } from "./closing";
@@ -60,6 +59,10 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
   let taken = 0;
   let failed = 0;
   const yearStart = await yearStartOf(workspaceId);
+  const ownerOf = async (personId: string): Promise<Actor | null> => {
+    const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+    return member ? { personId, workspaceId, role: member.role as Actor["role"] } : null;
+  };
   for (const d of dashboards ?? []) {
     const kind = d.snapshot_every as SnapshotPeriodKind;
     const wait = Number(d.snapshot_wait_days ?? DEFAULT_WAIT_DAYS);
@@ -72,17 +75,21 @@ export async function takeDueSnapshots(workspaceId: string, today: string, effec
     const due: SnapshotPeriod[] = [];
     if (latestDue && (await free(latestDue))) due.push(latestDue);
     if (newest !== latestDue && (await free(newest))) {
-      const { data: widgets } = await db().from("widgets").select("metric_ids, settings").eq("workspace_id", workspaceId).eq("dashboard_id", d.id);
-      const ids = [...new Set((widgets ?? []).flatMap((w) => widgetMetricIds(w.metric_ids ?? [], w.settings)))];
-      if ((await periodsAllIn(workspaceId, ids, [newest], yearStart)).size) due.push(newest);
+      try {
+        // As the owner sees the dashboard now: the same Metrics, Tag widgets included, as a Snapshot by hand would keep.
+        const owner = await ownerOf(d.owner_id as string);
+        if (owner && (await periodsAllIn(workspaceId, owner.personId, (await snapshotWidgets(owner, d.id as number)).metricIds, [newest], yearStart)).size) due.push(newest);
+      } catch {
+        // It cannot be said that all is in: nothing is taken early, the next run asks again, the others go on.
+        failed++;
+      }
     }
     for (const p of due) {
       // In the owner's name, with their role in the workspace and what they see.
-      const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", d.owner_id).maybeSingle();
-      if (!member) { failed++; break; }
+      const owner = await ownerOf(d.owner_id as string);
+      if (!owner) { failed++; break; }
       // An Organisation Block holds the owner: no Snapshot is taken in their name now. Only the latest due period and the newest are looked at, so if the block outlasts a period its Snapshot is never taken; the owner can take it by hand once they are back.
       if (await personBlockedIn(d.owner_id as string, workspaceId)) break;
-      const owner: Actor = { personId: d.owner_id as string, workspaceId, role: member.role as Actor["role"] };
       let id: number;
       try {
         id = await takeSnapshot(owner, d.id as number, { kind: p.kind, start: p.start }, { automatic: true, today });

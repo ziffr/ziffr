@@ -5,7 +5,10 @@ import { db } from "./db";
 import { createDashboard, placeWidget } from "./dashboards";
 import { setAutoSnapshots, takeDueSnapshots, type AutoSnapshotEffects } from "./auto-snapshots";
 import { createDerivedMetric } from "./derived-metrics";
+import { share } from "./sharing";
 import { deleteSnapshot, listSnapshots, takeSnapshot } from "./snapshots";
+import { visibleTags } from "./tag-sight";
+import { setMetricTags } from "./tags";
 import { workspace } from "./test/db-fixtures";
 
 vi.setConfig({ testTimeout: 120_000 });
@@ -87,6 +90,57 @@ describe("a period with all values in", () => {
     await w.value(rev.id, "2026-10-01", 100); await w.value(orders.id, "2026-10-01", 4);
     const id = await takeSnapshot(owner, dash, { kind: "month", start: "2026-10-01" }, { today: "2026-11-02" });
     expect((await db().from("dashboard_snapshots").select("interim").eq("id", id).single()).data).toEqual({ interim: false });
+  });
+});
+
+describe("what \"all in\" may tell, and of what", () => {
+  it("does not say whether a closed Total's parts are in to someone who may not see them, through a formula too", async () => {
+    const { w, owner, metric } = await setup();
+    const ana = await metric("Commit Ana", { aggregation: "last" });
+    const total = await metric("Commit", { aggregation: "last", sources: [], formula: "{-}", total_targets: "own" });
+    expect((await db().from("total_parts").insert({ total_id: total.id, part_id: ana.id, workspace_id: w.id, first_period: "2026-01-01" })).error).toBeNull();
+    const twice = await metric("Twice", { formula: `{${total.slug}} * 2`, sources: [], inputs_checked: true });
+    await w.value(ana.id, "2026-10-01", 1);
+    const ben = await w.person("member");
+    for (const m of [total, twice]) await share(owner, "metric", m.id, ben, "viewer");
+    const his = w.actor(ben, "member");
+    const boards = [];
+    for (const m of [total, twice]) {
+      const dash = await createDashboard(his, "Board");
+      await placeWidget(his, dash, { type: "metric", id: m.id });
+      await setAutoSnapshots(his, dash, { every: "month", waitDays: 20 });
+      boards.push(dash);
+    }
+    const taken = async () => (await db().from("dashboard_snapshots").select("dashboard_id").eq("workspace_id", w.id).eq("period_start", "2026-10-01")).data!.length;
+    await takeDueSnapshots(w.id, "2026-11-02", quiet);
+    expect(await taken()).toBe(0);
+    await share(owner, "metric", ana.id, ben, "viewer");
+    await takeDueSnapshots(w.id, "2026-11-02", quiet);
+    expect(await taken()).toBe(boards.length);
+  });
+
+  it("is never ready with a Metric placed directly that is not the Workspace's own", async () => {
+    const { w, metric, dashboard } = await setup();
+    const rev = await metric("Revenue");
+    const other = await workspace(); cleanups.push(other.cleanup);
+    const foreign = await other.metric(await other.person("owner"), { name: "Offered" });
+    const dash = await dashboard([rev.id], "month", 20);
+    expect((await db().from("widgets").update({ metric_ids: [rev.id, foreign.id] }).eq("dashboard_id", dash)).error).toBeNull();
+    await w.value(rev.id, "2026-10-01", 1);
+    // Only September, whose wait has passed, is tried (and fails for that Metric); October is not ready.
+    expect(await takeDueSnapshots(w.id, "2026-11-02", quiet)).toEqual({ taken: 0, failed: 1 });
+  });
+
+  it("counts the Metrics a Tag widget draws", async () => {
+    const { w, owner, metric, starts } = await setup();
+    const rev = await metric("Revenue");
+    await setMetricTags(owner, rev.id, ["sales"]);
+    const dash = await createDashboard(owner, "Tagged");
+    await placeWidget(owner, dash, { type: "spec", template: "matrix", metricIds: [], settings: { tagSource: { id: (await visibleTags(owner))[0].id } } });
+    await setAutoSnapshots(owner, dash, { every: "month", waitDays: 20 });
+    await w.value(rev.id, "2026-10-01", 1);
+    await takeDueSnapshots(w.id, "2026-11-02", quiet);
+    expect(await starts(dash)).toContain("2026-10-01");
   });
 });
 
