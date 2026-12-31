@@ -4,7 +4,7 @@
 /** What stands where a secret was. Applying a file keeps the target's own value in its place. */
 export const REMOVED = "<removed: secret>";
 
-const SECRET_NAME = /(pass(word|wd|phrase)?$|secret|token$|api[-_]?key|^key$|authorization$|cookie|private[-_]?key|^x-.*(key|token|auth)|^signature$)/i;
+const SECRET_NAME = /(pass(word|wd|phrase)?$|secret|token$|api[-_]?key|start[-_]?key|^key$|authorization$|cookie|private[-_]?key|^x-.*(key|token|auth)|^signature$)/i;
 /** Shapes of a key itself; none of them names a host. */
 const KEY_SHAPES = [
   /\bzk_[A-Za-z0-9_-]{8,}/, /\b(sk|rk|pk)_(live|test)_[A-Za-z0-9]{8,}/, /\bsk-[A-Za-z0-9_-]{16,}/, /\bgh[pousr]_[A-Za-z0-9]{20,}/, /\bgithub_pat_[A-Za-z0-9_]{20,}/,

@@ -258,8 +258,8 @@ export function fillKitFlow(flow: KitFlowFile, fill: { address: string; slugs?: 
   const copy = JSON.parse(JSON.stringify(flow)) as KitFlowFile;
   // The author's notes go: beside a login they would read as Ziffr's own instructions.
   const nodes = copy.nodes.filter((n) => n.type !== NOTE);
-  // A flow that can be started by a call gets its own start key and address first, so they are not listed as still to do.
-  fillFlowStart(nodes, { askOnly: true });
+  // A flow that can be started by a call gets a start key and address of its own first, whatever the author wrote,, so they are not listed as still to do.
+  fillFlowStart(nodes, { fromKit: true });
   const credential = fill.credential ?? "Ziffr key";
   const todo: Todo[] = [];
   const slot = (name: string) => fill.slugs?.[name] ?? fill.slugs?.metric ?? Object.values(fill.slugs ?? {})[0] ?? "";
