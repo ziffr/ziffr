@@ -326,6 +326,8 @@ Webhooks are available at every Plan. The demo has none. A trial may have 2 and 
 
 Ready-made n8n workflows, both directions, are in [`docs/automations/`](../automations/): [Microsoft To Do](../automations/microsoft-todo.md), [Google Tasks](../automations/google-tasks.md), [Planner](../automations/planner.md), [Asana](../automations/asana.md) and [Todoist](../automations/todoist.md). Slack needs none: Ziffr's own Slack app sends Tasks with a Done button. A Webhook is sent every Action of the Workspace, so the task-list workflows take only the Tasks of the person whose address you put in their `assigneeEmail` setting. Import them, fill in the Settings node and they do what this guide describes: verify, dedupe, link and report back. Ziffr does not support the other system.
 
+To start a Feed's workflow again on `value.missing`: [Run a Feed again](../automations/run-feed-again.md).
+
 ## Test a receiver without Ziffr
 
 Add a Webhook on **Connections → Going out → Webhooks** with your address, choose events and use **Send test event**: it sends a `ping`, signed like the rest, and the log shows the answer. To test a receiver without Ziffr, post a fixture with the headers from `signing-example.json`.
