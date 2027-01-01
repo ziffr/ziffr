@@ -1,11 +1,11 @@
 "use client";
-// What Ziffr found, at the top of Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2027-01-01): one line with a bulb
+// What Ziffr found, at the top of Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2027-01-01): one pill with a bulb
 // that says how many things are worth a look and opens the list in the side panel (`?panel=headsups` opens it from a link). With none
 // there is no line. The list is built on the server from what the person may see and handed in as `children`; this component draws the
 // line and a panel around the list and holds no data of its own.
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, Lightbulb } from "lucide-react";
+import { ArrowRight, Lightbulb } from "lucide-react";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { Button } from "@/components/ui/button";
@@ -37,11 +37,17 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
       </p>
     );
   }
+  // Not a card like the ones below: a warm pill as wide as its words, with a lit bulb that blinks three times.
   return (
-    <Button type="button" variant="outline" data-found onClick={show} aria-haspopup="dialog" className="h-auto min-h-14 w-full justify-start gap-3 px-4 py-3 text-left text-base whitespace-normal">
-      <Lightbulb aria-hidden className="size-6 shrink-0 text-[var(--color-warn,currentColor)]" />
-      <span className="min-w-0 flex-1 font-semibold">Ziffr found {state.count === 1 ? "1 thing" : `${state.count} things`} worth a look</span>
-      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-    </Button>
+    <div className="flex">
+      <button type="button" data-found onClick={show} aria-haspopup="dialog" className="group inline-flex min-h-12 max-w-full items-center gap-3 rounded-full bg-[var(--warn-ground)] py-1.5 pr-4 pl-1.5 text-left text-sm font-semibold text-foreground shadow-[0_6px_24px_-8px_var(--warn)] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+        <span aria-hidden className="relative flex size-9 shrink-0 items-center justify-center">
+          <span className="absolute inset-0 rounded-full bg-[var(--warn)] opacity-40 motion-safe:animate-[ping_1.6s_ease-out_3] motion-reduce:hidden" />
+          <span className="relative flex size-9 items-center justify-center rounded-full bg-[var(--warn)] text-background"><Lightbulb className="size-5" /></span>
+        </span>
+        <span className="min-w-0">Ziffr found {state.count === 1 ? "1 thing" : `${state.count} things`} worth a look</span>
+        <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
+      </button>
+    </div>
   );
 }
