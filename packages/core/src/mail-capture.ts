@@ -2,10 +2,12 @@
 // Held Reply). inbound-email.ts reads the webhook's message and counts it against its limits; here it is decided
 // whether its words reach Quick add.
 // Security: two proofs are needed, the secret address and a From that is the person's address on file for which the
-// receiving provider vouched; without that vouching the words wait as a Held Reply. The secret alone records nothing and
-// answers nothing, and so does mail from anyone else, a forged one, an automatic one, and one that was not sent to the
-// address alone. Everything Ziffr writes goes to the address on file, never to the address a message came from, and
-// carries no reply address, so no answer comes back here. A mail is taken once and only while it is new.
+// receiving provider vouched; without that vouching the words wait as a Held Reply. The secret alone records nothing, and
+// a forged message, an automatic one and one not sent to the address alone are answered by nothing. What Ziffr writes about
+// a value goes to the address on file, never to the address a message came from, with no reply address. The one exception:
+// a new message the provider vouched for from another address, written to the Quick add address alone, is told, in words
+// that name nothing, that nothing was recorded (reply-notices.ts), unless it asks for no automatic answer; the person is
+// told too. Neither where the person has left or is blocked. A mail is taken once and only while it is new.
 import { createHash } from "node:crypto";
 import type { Actor, WorkspaceRoleName } from "./actor";
 import { takeCaptureTurn } from "./capture-limit";
@@ -16,6 +18,7 @@ import { addressIn, brandedParts, mailOn, sendMail, type MailTransport } from ".
 import { captureSecretHash, wordsOf, type UnaskedMail } from "./mail-capture-read";
 import { takeCapture } from "./mail-capture-take";
 import { isPracticeOrShowcase } from "./practice";
+import { noticeWrongCaptureSender } from "./reply-notices";
 import { openNames } from "./sealed-columns";
 import type { SubmissionEffects } from "./submissions";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -30,7 +33,7 @@ const REMEMBERED_DAYS = 7;
  * Installation's limits on mail looked at; `claim` counts it against a further limit. */
 export async function takeUnaskedEmail(
   mail: UnaskedMail, email: Pick<InboundEmail, "from" | "verified" | "failed">,
-  effects: { submission?: SubmissionEffects; transport?: MailTransport }, claim: { total: () => Promise<boolean>; sayLimited: (addressId: number) => Promise<boolean> },
+  effects: { submission?: SubmissionEffects; transport?: MailTransport }, claim: { total: () => Promise<boolean>; sayLimited: (addressId: number) => Promise<boolean>; any: (what: string, limit: number) => Promise<boolean> },
 ): Promise<InboundOutcome> {
   if (mail.automatic) return "automatic";
   if (!mail.addressed) return "unknown_token";
@@ -41,7 +44,14 @@ export async function takeUnaskedEmail(
   if (workspaceId === DEMO_WORKSPACE_ID || (await isPracticeOrShowcase(workspaceId))) return "unknown_token";
   if (await trialEnded(workspaceId)) return "expired";
   const address = await addressIn(workspaceId, personId);
-  if (!address || !email.from || email.from !== address.toLowerCase()) return "wrong_sender";
+  if (!address || !email.from || email.from !== address.toLowerCase()) {
+    // Only a new message, and only while the person could have sent it from their own address.
+    if (address && mail.fresh && (await quickAddOf(workspaceId)) && !(await personBlockedIn(personId, workspaceId).catch(() => true))) {
+      const { data: member } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
+      if (member) await noticeWrongCaptureSender({ id, workspaceId, personId, address }, { ...email, answerable: mail.answerable }, claim.any, effects.transport);
+    }
+    return "wrong_sender";
+  }
   // The provider says the message is forged: nothing happens and nobody is told.
   if (!email.verified && email.failed) return "unverified";
   const membership = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", personId).maybeSingle();
