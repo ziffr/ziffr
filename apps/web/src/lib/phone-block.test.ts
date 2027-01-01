@@ -30,7 +30,7 @@ describe("phone block: the route table", () => {
     expect(tierOfPath("/decks/12/slides")).toBe("phone-ok");
     expect(tierOfPath("/decks/12/")).toBe("phone-ok");
     expect(tierOfPath("/dashboards/12/")).toBe("phone-first");
-    expect(tierOfPath("/analyze/")).toBe("desktop-first");
+    expect(tierOfPath("/developer-tools/design/")).toBe("desktop-first");
   });
 });
 
@@ -47,11 +47,11 @@ describe("phone block: never blocked", () => {
   }
   it("never blocks a path in the table's never-blocked list even if its tier were mistyped", () => {
     // A Desktop-first page under a never-blocked prefix cannot be blocked.
-    expect(mayDifferOnPhone("GET", "/api/analyze")).toBe(false);
+    expect(mayDifferOnPhone("GET", "/api/developer-tools/design")).toBe(false);
   });
   it("blocks only a browser's GET", () => {
-    for (const method of ["POST", "HEAD", "PUT", "DELETE", "OPTIONS"]) expect(phoneBlocked({ on: true, method, path: "/analyze", userAgent: IPHONE })).toBe(false);
-    expect(phoneBlocked({ on: true, method: "GET", path: "/analyze", userAgent: IPHONE })).toBe(true);
+    for (const method of ["POST", "HEAD", "PUT", "DELETE", "OPTIONS"]) expect(phoneBlocked({ on: true, method, path: "/developer-tools/design", userAgent: IPHONE })).toBe(false);
+    expect(phoneBlocked({ on: true, method: "GET", path: "/developer-tools/design", userAgent: IPHONE })).toBe(true);
   });
 });
 
@@ -76,8 +76,8 @@ describe("phone block: detecting a phone", () => {
 describe("phone block: the notice and the client check", () => {
   it("says the same at any width, and the client check only ever adds the notice on a narrow touch screen", () => {
     // The words take the path and nothing else, so a width change cannot change them.
-    expect(noticeFor("/analyze")).toEqual(noticeFor("/analyze"));
-    expect(noticeFor("/analyze").name).toBe("Analyze");
+    expect(noticeFor("/developer-tools/design")).toEqual(noticeFor("/developer-tools/design"));
+    expect(noticeFor("/developer-tools/design").name).toBe("the Playground");
     expect(noticeFor("/nowhere").name).toBeNull();
     expect(phoneByScreen(390, true)).toBe(true);
     expect(phoneByScreen(390, false)).toBe(false);
@@ -100,7 +100,7 @@ describe("phone sees only phone pages: the menu rule", () => {
     expect(phoneHidesRoute("/nowhere", true, true)).toBe(false);
   });
   it("phoneMenu changes nothing off a phone, drops Desktop-first entries and puts phone-first first", () => {
-    const items = [{ href: "/decks" }, { href: "/analyze" }, { href: "/schedule" }, { href: "/team" }, { href: "/workflows" }, { href: "/metrics" }];
+    const items = [{ href: "/decks" }, { href: "/paste-values" }, { href: "/schedule" }, { href: "/team" }, { href: "/workflows" }, { href: "/metrics" }];
     expect(phoneMenu(items, false, true)).toEqual(items);
     expect(phoneMenu(items, true, false)).toEqual(items);
     expect(phoneMenu(items, true, true).map((i) => i.href)).toEqual(["/schedule", "/metrics", "/decks", "/team"]);

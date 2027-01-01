@@ -32,9 +32,9 @@ describe("LargerScreenNote", () => {
 
   it("sends the path and nothing else, says what became of it and does not send twice", async () => {
     sendScreenLink.mockResolvedValue({ state: "sent", words: "Sent. Look in your email." });
-    await show("/analyze", true);
+    await show("/developer-tools/design", true);
     await press("Send me the link");
-    expect(sendScreenLink.mock.calls).toEqual([["/analyze"]]);
+    expect(sendScreenLink.mock.calls).toEqual([["/developer-tools/design"]]);
     expect(host.querySelector('[role="status"]')!.textContent).toBe("Sent. Look in your email.");
     expect((byText("Send me the link") as HTMLButtonElement).disabled).toBe(true);
     expect(byText("Look at it")).toBeUndefined();

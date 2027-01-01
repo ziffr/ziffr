@@ -20,7 +20,8 @@ describe("a Method over Offered Metrics (rank now, the peer standing when built)
   // ended Offer with `reduceSlots` for a person's own canvas only.
   it("is reached through the Method picker, which gets its offered inputs from the adapter and from nowhere else", () => {
     expect(ENTRIES.some((e) => e.id === "rank")).toBe(true);
-    expect(analysisFiles.filter((f) => f !== "offered-canvas.ts" && read(f).includes("offeredForPicker(") && !f.startsWith("offered-"))).toEqual(["analysis-picker.ts", "peer-standing-peers.ts"]);
+    expect(analysisFiles.filter((f) => f !== "offered-canvas.ts" && read(f).includes("offeredForPicker(") && !f.startsWith("offered-"))).toEqual(["analysis-picker.ts", "earlier-answers.ts", "peer-standing-peers.ts"]);
+    // Earlier answers asks the adapter only which ids this person still sees; no number of another team passes through it.
     expect(read("analysis-picker.ts")).not.toContain("readOfferedMetrics(");
   });
   it("gets nothing for a Guest, a key or a link: the adapter answers only a person for themselves, and reads as a member", () => {
