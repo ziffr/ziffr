@@ -102,7 +102,7 @@ export default async function FirstStepsPage({ searchParams }: { searchParams: P
   if (context.trial) {
     const ends = workspace ? await trialEndsAt(workspace.id) : null;
     context.trialEnds = ends ? trialDay(ends.toISOString()) : null;
-    // The plans in Ziffr only for who may buy them (core decides, about this person alone); a hosted visitor gets the public list.
+    // The plans in Ziffr only for who may buy them (core decides, about this person alone); a hosted visitor gets the public page.
     const buys = workspace ? await upgradeOffer(await currentActor()).catch(() => null) : null;
     context.compare = buys ? "/settings/plan?view=plans" : hostedByCloud(process.env) ? "https://ziffr.net/pricing" : null;
   }
