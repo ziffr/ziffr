@@ -168,15 +168,22 @@ describe("recording", () => {
   });
 
   it("refuses a period Retention condensed, with the day it was", async () => {
-    const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
-    // A quarterly Metric offers three years; Retention condenses a whole year once it is over 13 months old.
-    const m = await w.metric(sara, { aggregation: "sum", period: "quarter" }); await w.token(m.id, ann); await w.share(m.id, ann);
-    const year = `${new Date().getFullYear() - 2}-01-01`;
-    for (let i = 0; i < 4; i++) await w.value(m.id, shiftPeriod(year, "quarter", i), 1, ann);
-    await storeCondensed(w.actor(sara), { metricId: m.id, into: "year", span: year });
-    const quarter = shiftPeriod(year, "quarter", 3);
-    const r = await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5", period: quarter }, quiet());
-    expect(r).toMatchObject({ ok: false, outcome: "rejected_period_condensed" });
+    // A fixed day: how old a period is decides both whether it may be condensed and whether it is still offered.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-07-15T12:00:00Z"));
+    try {
+      const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("member");
+      // A quarterly Metric offers three years; Retention condenses a whole year once it is over 13 months old.
+      const m = await w.metric(sara, { aggregation: "sum", period: "quarter" }); await w.token(m.id, ann); await w.share(m.id, ann);
+      const year = `${new Date().getFullYear() - 2}-01-01`;
+      for (let i = 0; i < 4; i++) await w.value(m.id, shiftPeriod(year, "quarter", i), 1, ann);
+      await storeCondensed(w.actor(sara), { metricId: m.id, into: "year", span: year });
+      const quarter = shiftPeriod(year, "quarter", 3);
+      const r = await recordOwnValue(w.actor(ann, "member"), m.id, { value: "5", period: quarter }, quiet());
+      expect(r).toMatchObject({ ok: false, outcome: "rejected_period_condensed" });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("runs the Metric's Workflow: an unusual value waits for Approval and says so", async () => {

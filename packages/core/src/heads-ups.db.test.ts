@@ -3,7 +3,7 @@
 // on nothing else: a person who sees A but not B is never given a Heads-up that names B or changes when B changes, the
 // correction counts only their own pairs, a Metric hidden, archived or deleted after a scan is gone from the list the same day,
 // and the sentences are the ones the pure rules write.
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
 import { createMetric } from "./metrics";
 import { deliverHeadsUpsTo } from "./heads-up-delivery";
@@ -19,6 +19,14 @@ import { getMetrics } from "./workspace-data";
 const cleanups: (() => Promise<void>)[] = [];
 beforeEach(() => resetHeadsUpBudget());
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+
+// A capped Workspace's Heads-ups are worked out while they are read, by the Workspace's day. The tests that scan fixed
+// data on a fixed day set this to that day; everywhere else it stays the real one.
+const clock = vi.hoisted(() => ({ today: null as string | null }));
+vi.mock("./workspace-clock", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./workspace-clock")>();
+  return { ...real, workspaceToday: async (ws: string, now?: Date) => clock.today ?? real.workspaceToday(ws, now) };
+});
 
 /** A deterministic source of numbers in [0, 1). */
 function rng(state: number) {
@@ -343,6 +351,8 @@ describe("what a person is told", () => {
 });
 
 describe("what is scanned does not depend on Metrics a person may not see", () => {
+  beforeEach(() => { clock.today = TODAY; });
+  afterEach(() => { clock.today = null; });
   /** A workspace with Visits, Revenue and Notes (seen by Ben), and `extra` more Metrics he may not see, made after and so more recently updated. */
   async function withHidden(extra: number) {
     const w = await workspace();

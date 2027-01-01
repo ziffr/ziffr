@@ -55,12 +55,18 @@ describe("the Tell step of a Practice Workspace", () => {
     const { data: metrics } = await db().from("metrics").select("slug").eq("workflow_id", flow.id).order("id");
     const slugs = (metrics ?? []).map((m) => String(m.slug));
     expect(slugs.sort()).toEqual(["cost", "orders", "revenue"]);
-    // The month's Target is a value the person can read off the Metric and that asks for no Approval.
+    // Values the person can type whatever the calendar says. The demo's Target alone is not one: after December's peak
+    // January's Target lies far below the month before. Revenue and Orders take the larger of the two, which is on
+    // Target and no jump; Cost takes half the month before, on Target and always a jump (an Unusual Value).
+    const lastMonth = new Date(Date.parse(month) - 86_400_000).toISOString().slice(0, 7) + "-01";
     const usual = async (slug: string) => {
       const { data: m } = await db().from("metrics").select("id, target_min, target_max").eq("workspace_id", actor.workspaceId).eq("slug", slug).single();
       const { data: rows } = await db().from("series_values").select("*").eq("metric_id", m!.id).eq("kind", "target").eq("period_start", month);
       const [target] = await openRows("series_values", actor.workspaceId, rows ?? [], "complete");
-      return { id: m!.id as number, value: Number(target?.value ?? m!.target_min ?? m!.target_max) };
+      const { data: held } = await db().from("observations").select("*").eq("metric_id", m!.id).eq("period_start", lastMonth).order("id", { ascending: false }).limit(1);
+      const [before] = await openRows("observations", actor.workspaceId, held ?? [], "complete");
+      const aim = Number(target?.value ?? m!.target_min ?? m!.target_max);
+      return { id: m!.id as number, value: slug === "cost" ? Math.min(aim, Math.round(Number(before!.value) / 2)) : Math.max(aim, Number(before!.value)) };
     };
     // Revenue and Orders take the Web form (the person's own form link); Cost takes the reply to its request.
     for (const slug of ["revenue", "orders"]) {
@@ -73,7 +79,7 @@ describe("the Tell step of a Practice Workspace", () => {
     const line = /(\d+)\. Cost,/.exec(request.body)![1];
     await replyInInbox(actor, request.deliveryId, `${line}: ${(await usual("cost")).value}`);
 
-    // Cost's Target is far below the month before, so it is an Unusual Value: nobody else can act in Practice, and it
+    // Cost is far below the month before, so it is an Unusual Value: nobody else can act in Practice, and it
     // comes back to its own Submitter to confirm.
     expect(await told()).toEqual([]);
     const check = (await listInbox(actor, "email")).items.find((i) => i.canReply && i.body.includes("Nobody else can approve it"))!;
