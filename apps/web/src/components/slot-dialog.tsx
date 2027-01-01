@@ -17,6 +17,7 @@ import { Preview } from "./preview";
 import { SlideOverWindow } from "./slide-over-window";
 import { SlotFills } from "./slot-fills";
 import { useOfferedPick } from "./offered-pick";
+import { useMadeMetrics } from "./use-made-metrics";
 import type { FrameWidget } from "./read-only-frame";
 
 /** What the dialog asks for: a team template, or a built-in one by id. */
@@ -124,18 +125,20 @@ function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked;
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- asked once when the panel opens; the page's Metrics do not change under it
   }, [breakdownOnly]);
-  const offeredMetrics = breakdownOnly ? pickableWithBreakdown(data.metrics, withBreakdown) : offeredFor(asked, data.metrics);
+  const { metrics: offeredMetrics, madeIds, newMetric } = useMadeMetrics<{ id: number; name: string }>(breakdownOnly ? pickableWithBreakdown(data.metrics, withBreakdown) : offeredFor(asked, data.metrics));
   const none = breakdownOnly && withBreakdown !== null && offeredMetrics.length === 0;
   const ready = fillsComplete(slots, fills) && !none;
   // Offered Metrics beside the Workspace's own, only where a Dashboard is being edited: the core lists them for its owner and Editors alone.
   const pick = useOfferedPick(dashboardId, dashboardId !== undefined);
   const view = asked.kind === "team" ? asked.t.view : asked.id;
-  const withOffered = fills.flat().some((id) => !data.metrics.some((m) => m.id === id));
+  const withOffered = fills.flat().some((id) => !madeIds.includes(id) && !data.metrics.some((m) => m.id === id));
+  // A Metric just made here is not among the page's: the Preview waits until the widget is placed.
+  const withMade = fills.flat().some((id) => madeIds.includes(id) && !data.metrics.some((m) => m.id === id));
   // Only names of metrics this viewer can see.
   const example = (ids?: number[]) => (ids ?? []).map((id) => data.metrics.find((m) => m.id === id)?.name).filter(Boolean).join(", ");
   // The Preview draws metrics the viewer picked from those the page has: nothing they could not place anyway.
   // An Offered Metric is drawn once the widget is placed: the page holds no numbers of it for a Preview.
-  const preview = ready && !withOffered ? made(asked, fills) : null;
+  const preview = ready && !withOffered && !withMade ? made(asked, fills) : null;
   return (
     <form
       className="min-w-0 space-y-3"
@@ -145,8 +148,9 @@ function SlotForm({ asked, initial, data, dashboardId, onDone }: { asked: Asked;
       }}
     >
       {breakdownOnly && withBreakdown === null && <p className="text-sm text-muted-foreground">Looking for Metrics with a breakdown…</p>}
-      {none ? <p className="text-sm text-muted-foreground">{NO_BREAKDOWN_YET}</p> : (breakdownOnly && withBreakdown === null) ? null : <SlotFills slots={slots} metrics={offeredMetrics} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} original={(i) => example(slots[i].exampleIds)} />}
+      {none ? <p className="text-sm text-muted-foreground">{NO_BREAKDOWN_YET}</p> : (breakdownOnly && withBreakdown === null) ? null : <SlotFills slots={slots} metrics={offeredMetrics} fills={fills} onChange={setFills} offered={pick ? { pick, view } : undefined} newMetric={ratingsOnly(asked) || breakdownOnly ? undefined : newMetric} original={(i) => example(slots[i].exampleIds)} />}
       {ready && withOffered && <p className="text-xs text-muted-foreground">The preview is left out while an offered Metric is picked. It is drawn once the widget is added.</p>}
+      {ready && withMade && <p className="text-xs text-muted-foreground">The preview is left out for a Metric you just created. It has no numbers yet.</p>}
       {preview && (
         <div className="space-y-1">
           <p className="text-xs font-medium text-muted-foreground">Preview</p>

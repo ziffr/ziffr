@@ -12,6 +12,7 @@ vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 vi.mock("@/app/deck-workflow-template-actions", () => ({ createDeckFromTemplate: calls.create }));
 vi.mock("@/components/from-a-pack", () => ({ FromAPack: () => null }));
+vi.mock("@/app/picker-metric-actions", () => ({ mayMakeMetric: async () => false, makePickerMetric: async () => null, makeWidgetMetric: async () => null }));
 vi.mock("./slot-fills", () => ({ SlotFills: () => null }));
 
 import { NewDeckFromTemplate } from "./new-deck-dialog";

@@ -7,13 +7,14 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
 
-const calls = vi.hoisted(() => ({ offer: vi.fn(), draw: vi.fn(), empty: vi.fn(async () => 7), template: vi.fn(async () => ({ id: 8, leftOut: [] })), push: vi.fn() }));
+const calls = vi.hoisted(() => ({ offer: vi.fn(), draw: vi.fn(), empty: vi.fn(async () => 7), template: vi.fn(async () => ({ id: 8, leftOut: [] })), push: vi.fn(), may: vi.fn(async () => false), make: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }), usePathname: () => "/dashboards" }));
 vi.mock("sonner", () => ({ toast: { error() {} } }));
 vi.mock("@/app/canvas-actions", () => ({ createDashboardNamed: calls.empty }));
 vi.mock("@/app/dashboard-template-actions", () => ({ createFromDashboardTemplate: calls.template }));
 vi.mock("@/app/pack-actions", () => ({ offerDashboardPacks: calls.offer, drawMarketplacePacks: calls.draw }));
 vi.mock("@/app/settings/starter-kits/marketplace-card", () => ({ PackCardPicture: () => null }));
+vi.mock("@/app/picker-metric-actions", () => ({ mayMakeMetric: calls.may, makePickerMetric: calls.make, makeWidgetMetric: vi.fn() }));
 vi.mock("./preview", () => ({ DashboardTemplatePreview: () => null }));
 vi.mock("./template-browser", () => ({ WhenVisible: () => null }));
 import { marketplaceSetUpPath, packSetUpPath } from "@/app/use-pack/paths";
@@ -169,5 +170,58 @@ describe("the New dashboard window", () => {
     expect(text()).toContain("You see no Metrics yet to fill a template with.");
     expect(text()).not.toContain("From a Starter Kit");
     expect(calls.offer).not.toHaveBeenCalled();
+  });
+
+  describe("New Metric in a Slot", () => {
+    const byWords = (words: string) => [...box().querySelectorAll("button")].find((b) => b.textContent?.trim() === words)!;
+    const newName = () => [...box().querySelectorAll("label")].find((l) => l.textContent === "Name of the new Metric")!.control as HTMLInputElement;
+    const typeInto = async (el: HTMLInputElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
+        el.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    };
+
+    it("makes a Metric with Enter, chooses it in the Slot, keeps the name and creates no dashboard yet", async () => {
+      calls.may.mockResolvedValue(true);
+      calls.make.mockResolvedValue({ id: 42, name: "Orders" });
+      await show({ metrics: [] });
+      await choose("template");
+      expect(text()).toContain("Pick a template, then choose New Metric below it.");
+      await click(radios("template")[0]);
+      await typeInto(nameField()!, "Mine");
+      expect(box().querySelector("select[aria-label='The number']")).toBeNull();
+      await click(byWords("New Metric"));
+      await typeInto(newName(), "Orders");
+      await act(async () => { newName().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })); });
+      await tick();
+      expect(calls.make).toHaveBeenCalledWith("Orders");
+      expect(calls.template).not.toHaveBeenCalled();
+      expect(box().querySelector<HTMLSelectElement>("select[aria-label='The number']")!.value).toBe("42");
+      expect(nameField()!.value).toBe("Mine");
+      await click(primary());
+      expect(calls.template).toHaveBeenCalledWith("overview", "Mine", [[42]], expect.anything());
+    });
+
+    it("shows a refusal in its words and keeps the name field", async () => {
+      calls.may.mockResolvedValue(true);
+      calls.make.mockResolvedValue({ error: "This Workspace is full." });
+      await show({ metrics: [] });
+      await choose("template");
+      await click(radios("template")[0]);
+      await click(byWords("New Metric"));
+      await typeInto(newName(), "Orders");
+      await click(byWords("Create Metric"));
+      expect(box().querySelector("[role=alert]")!.textContent).toBe("This Workspace is full.");
+      expect(newName().value).toBe("Orders");
+    });
+
+    it("is not offered to someone who may not create Metrics", async () => {
+      calls.may.mockResolvedValue(false);
+      await show({ metrics: [] });
+      await choose("template");
+      await click(radios("template")[0]);
+      expect(byWords("New Metric")).toBeUndefined();
+    });
   });
 });

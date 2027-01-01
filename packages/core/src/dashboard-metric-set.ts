@@ -80,6 +80,16 @@ export async function saveMetricSet(actor: Actor, dashboardId: number, metricIds
   if (error) throw new Error("The Metric Set could not be saved.");
 }
 
+/** Adds one Metric the person sees to the end of the set, touching no other entry: another Editor's change stays. */
+export async function addToMetricSet(actor: Actor, dashboardId: number, metricId: number): Promise<void> {
+  refuseInDemo(actor);
+  await assertCanEditDashboard(actor, dashboardId);
+  if (!isId(metricId) || !(await seen(actor)).has(metricId)) throw new Forbidden();
+  const position = (await stored(actor, dashboardId)).length;
+  const { error } = await db().from("dashboard_metrics").upsert({ workspace_id: actor.workspaceId, dashboard_id: dashboardId, metric_id: metricId, position }, { onConflict: "dashboard_id,metric_id" });
+  if (error) throw new Error("The Metric Set could not be saved.");
+}
+
 /** The widgets on the Dashboard that would take this Metric, each with the change to make. Only widgets of many Metrics
  * (never exact Slots, never a Tag widget) whose Metrics the person all sees, and that do not have it yet. A ranking
  * takes it only if it is of the peers' kind and not calculated from them. */

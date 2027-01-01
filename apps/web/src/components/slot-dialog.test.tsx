@@ -13,6 +13,7 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/dashboards/1" }));
 const withRows: { ids: number[] } = { ids: [] };
 vi.mock("@/app/canvas-actions", () => ({ offeredPick: async () => null, metricsWithBreakdown: async () => withRows.ids }));
 vi.mock("@/app/dashboards/metric-set-actions", () => ({ loadMetricSet: async () => ({ metrics: [] }) }));
+vi.mock("@/app/picker-metric-actions", () => ({ mayMakeMetric: async () => false, makePickerMetric: async () => null, makeWidgetMetric: async () => null }));
 // The Preview itself is tested in preview.test.tsx: here only the width it is asked to draw at matters.
 vi.mock("./preview", () => ({ Preview: (p: { width?: number }) => <div data-testid="preview" data-width={p.width} /> }));
 import { SlideOverProvider } from "./slide-over-host";

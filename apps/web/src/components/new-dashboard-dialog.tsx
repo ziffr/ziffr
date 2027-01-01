@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import { DashboardTemplatePreview } from "./preview";
 import { WhenVisible } from "./template-browser";
 import { SlotFills } from "./slot-fills";
+import { useMadeMetrics } from "./use-made-metrics";
 import { DashboardPackChoices, useDashboardPacks } from "./new-dashboard-packs";
 
 type Choice = { id: number; name: string };
@@ -55,8 +56,9 @@ export function NewDashboardDialog({ open, ...form }: FormProps & { open: boolea
   return open ? <SlideOverWindow title="New dashboard" onClose={() => form.onOpenChange(false)}><NewDashboardForm {...form} /></SlideOverWindow> : null;
 }
 
-function NewDashboardForm({ onOpenChange, templates, metrics, tags = [], viewer = "", numberStyle, startWith = "empty" }: FormProps) {
+function NewDashboardForm({ onOpenChange, templates, metrics: listed, tags = [], viewer = "", numberStyle, startWith = "empty" }: FormProps) {
   const router = useRouter();
+  const { metrics, newMetric } = useMadeMetrics(listed);
   const [pending, start] = useTransition();
   const [picked, setPicked] = useState<DashboardTemplateSummary["id"] | null>(null);
   const [name, setName] = useState("");
@@ -150,11 +152,11 @@ function NewDashboardForm({ onOpenChange, templates, metrics, tags = [], viewer 
               <div className="space-y-3">
                 {metrics.length
                   ? <p className="text-sm text-muted-foreground">Pick a Metric for each of its places once, even when several widgets show it. Templates are drawn with sample data.</p>
-                  : <p className="text-sm">You see no Metrics yet to fill a template with.{packOffered && " To start with ready-made ones, choose From a Starter Kit above."}</p>}
+                  : <p className="text-sm">You see no Metrics yet to fill a template with.{newMetric && " Pick a template, then choose New Metric below it."}{packOffered && " To start with ready-made ones, choose From a Starter Kit above."}</p>}
                 <RadioGroup name="template" aria-label="Templates" value={picked} onValueChange={(v) => pick(v as DashboardTemplateSummary["id"])}>
                   <ul className="grid gap-2.5 sm:grid-cols-2" aria-label="Templates">{templates.map(option)}</ul>
                 </RadioGroup>
-                {t && <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} tags={tags} tagFillable={t.tagFillable} tagFills={tagFills} onTagFills={setTagFills} />}
+                {t && <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} tags={tags} tagFillable={t.tagFillable} tagFills={tagFills} onTagFills={setTagFills} newMetric={newMetric} />}
               </div>
             )}
           </div>
