@@ -164,7 +164,7 @@ describe("usualRange", () => {
 describe("the Takeaway of a usual range", () => {
   const take = (vs: number[], opts: { value?: number; season?: number; at?: string } = {}, from = "2024-01") => usualRangeTakeaway("Revenue", series(vs, from), "month", unit, ctx, opts);
   const history = wavy(24);
-  it("says what is usual in the Metric's unit, with the middle and the quartiles under Show the numbers and no footer (nothing is said about what goes together)", () => {
+  it("says what is usual in the Metric's unit, with the middle and the quartiles under Show the values and no footer (nothing is said about what goes together)", () => {
     const t = take(history);
     const got = usualRange(series(history), "month")!;
     expect(t.kind).toBe("answer");

@@ -3,7 +3,7 @@
 // place. A Heads-up says what two Metrics have done together, or what one Metric has done, never what caused what: the footer is the Takeaway's own.
 // No text here may hold a word a non-analyst would have to look up (the forbidden-word test walks them).
 
-/** The cases of a Heads-up's sentences, labels for Show the numbers and its chance written small. */
+/** The cases of a Heads-up's sentences, labels for Show the values and its chance written small. */
 export const HEADS_UP_EN = {
   "hu-together-same": "{a} and {b} have started moving together ({strength}, over {n} {periodsOf|n}).",
   "hu-together-same-opposite": "{a} and {b} have started moving in opposite directions ({strength}, over {n} {periodsOf|n}).",

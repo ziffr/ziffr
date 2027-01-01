@@ -58,7 +58,7 @@ describe("how a size is written", () => {
     expect(signedText(-1234.5, usd, 2, "1 234,5")).toMatch(/^−\$1.234,50$/);
     expect(signedText(5, SHARE_UNIT, 1, "1,234.5")).toBe("+5.0 %");
   });
-  it("writes a number for Show the numbers with the decimals it needs, and in scientific form where none would show it", () => {
+  it("writes a number for Show the values with the decimals it needs, and in scientific form where none would show it", () => {
     expect(plainValue(1234.5, eur, 0, "1,234.5")).toBe("1,235 €");
     expect(plainValue(-0.04, eur, 0, "1,234.5")).toBe("−0.04 €");
     expect(plainValue(2.5e-25, eur, 0, "1,234.5")).toBe("2.50e-25 €");

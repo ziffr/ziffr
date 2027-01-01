@@ -167,7 +167,7 @@ Ziffr looks every few hours at the Metrics you can see and lists what stands out
 | A Target looks out of reach | "New customers is unlikely to reach 450 or more in February 2027 (under 1 in 20)." |
 | A value is unusual for the time of year | "Visits's 116 in October 2026 is high for this time of year: it is usually between 77 and 83." (needs several years) |
 
-Each has a line saying what it can show, and **Show the numbers**. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
+Each has a line saying what it can show, and **Show the values**. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
 
 | Button | Effect |
 | --- | --- |
@@ -202,7 +202,7 @@ The last 18 periods, continued ahead: a year for a yearly Metric, two quarters, 
 
 ### Correlation
 
-One dot per period. The Widget's **⋯** menu has **Takeaway…** for the sentence. The word in brackets says how clear the link is: **strong**, **moderate**, **weak** or **can't tell from these numbers**. A plain line appears when the data make the reading rough (a few far-off periods, very uneven values, missing periods, a link that was stronger earlier); such a result is never called strong. In the Takeaway, **Show the numbers** gives the link number r (−1 to 1), the pairs and periods, and lets you compare the values instead of their changes. The Takeaway also takes the season out where both Metrics follow the time of year, so it can be more careful than the figures on the Widget. Only periods where both have a value count, and at least six are needed; otherwise it says why, such as "Not enough months in common (4 of 6)."
+One dot per period. The Widget's **⋯** menu has **Takeaway…** for the sentence. The word in brackets says how clear the link is: **strong**, **moderate**, **weak** or **can't tell from these numbers**. A plain line appears when the data make the reading rough (a few far-off periods, very uneven values, missing periods, a link that was stronger earlier); such a result is never called strong. In the Takeaway, **Show the values** gives the link number r (−1 to 1), the pairs and periods, and lets you compare the values instead of their changes. The Takeaway also takes the season out where both Metrics follow the time of year, so it can be more careful than the figures on the Widget. Only periods where both have a value count, and at least six are needed; otherwise it says why, such as "Not enough months in common (4 of 6)."
 
 ### Metrics counted at different periods
 
@@ -210,13 +210,13 @@ Weekly tickets and monthly churn are compared on the longer period, their **Comm
 
 ### Drivers
 
-Lists the other Metrics, the closest first, each with a bar and r. The data colour means they move the same way, the warning colour opposite ways. A Metric calculated from the one explained, or making it, is left out. A list of places to look, not causes. Below the list a sentence names up to three of them and a dot chart shows the two, and in the Widget's **Takeaway…**, **Show the numbers** lists each Metric's r. Metrics that cannot be compared are listed with the reason.
+Lists the other Metrics, the closest first, each with a bar and r. The data colour means they move the same way, the warning colour opposite ways. A Metric calculated from the one explained, or making it, is left out. A list of places to look, not causes. Below the list a sentence names up to three of them and a dot chart shows the two, and in the Widget's **Takeaway…**, **Show the values** lists each Metric's r. Metrics that cannot be compared are listed with the reason.
 
 Where both Metrics grow (or lean one way) over time, Drivers and the matrix compare how each changed from period to period and say **Compared by change, growth removed**. Where both also follow the time of year, the season is taken out too.
 
 ### Correlation matrix
 
-A grid of every pair with the link number r (**Show the numbers** is on the Widget itself); deeper colour means a stronger link, warning colour an opposite one. Pointing at a square shows its link number and what it was compared on (by change or by value, and for Metrics counted at different periods, such as "Compared by month (18 months)"); a pair with no result shows "–" and says why. Metrics kept to their own period by an Aggregation of none are named below the grid. With many pairs, some look linked by accident.
+A grid of every pair with the link number r (**Show the values** is on the Widget itself); deeper colour means a stronger link, warning colour an opposite one. Pointing at a square shows its link number and what it was compared on (by change or by value, and for Metrics counted at different periods, such as "Compared by month (18 months)"); a pair with no result shows "–" and says why. Metrics kept to their own period by an Aggregation of none are named below the grid. With many pairs, some look linked by accident.
 
 ## View Designs
 

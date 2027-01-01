@@ -174,7 +174,7 @@ _In everyday words: of all these numbers, which go together?_
 
 **What it needs.** From 3 to 12 Metrics. Each pair needs at least 6 periods in common, and is compared as in [Does A move with B?](#does-a-move-with-b).
 
-**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the numbers** lists every pair. **Save as widget** keeps the grid.
+**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the values** lists every pair. **Save as widget** keeps the grid.
 
 **The chart.** A grid with a square for every pair, holding a number from -1 to 1 and a word. Near 1: they rose and fell together. Near -1: one rose as the other fell. Near 0: no sign either way.
 

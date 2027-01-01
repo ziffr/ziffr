@@ -97,7 +97,7 @@ describe("the figures, the numbers and the picture", () => {
   it("every figure is written in the sentence as it is", () => {
     for (const f of t.figures) expect(t.sentence).toContain(f.text);
   });
-  it("Show the numbers lists the period, the peers used, the statistics and every peer's place", () => {
+  it("Show the values lists the period, the peers used, the statistics and every peer's place", () => {
     expect(t.numbers.map((n) => [n.label, n.text])).toEqual([
       ["Period", "Q3 2026"], ["Peers used", "5 of 5"], ["Lowest", "94 %"], ["Middle", "105 %"], ["Middle half", "100 % to 111 %"], ["Highest", "118 %"],
       ["Acme", "118 %, 1st of 5"], ["Eris", "111 %, 2nd of 5"], ["Dune", "105 %, 3rd of 5"], ["Cora", "100 %, 4th of 5"], ["Beta", "94 %, 5th of 5"],

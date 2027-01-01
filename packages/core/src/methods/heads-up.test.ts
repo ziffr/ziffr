@@ -225,7 +225,7 @@ describe("a pair that has started moving together", () => {
     expect(only({ lag: 0 })).toBe("Visits and Revenue have started moving together (strong, over 36 months).");
     expect(only({ lag: 1, r: -0.9 })).toBe("Visits and Revenue have started moving in opposite directions: when Visits rises, Revenue falls 1 month later (strong, over 36 months).");
     expect(only({ lag: -3, r: -0.9 })).toBe("Revenue and Visits have started moving in opposite directions: when Revenue rises, Visits falls 3 months later (strong, over 36 months).");
-    // Show the numbers gives the delay as the sentence does, the number of periods the follower comes after the leader, whichever Metric leads.
+    // Show the values gives the delay as the sentence does, the number of periods the follower comes after the leader, whichever Metric leads.
     const delay = (lag: number) => headsUpsFrom([row(1, 2, { full: win({ lag }) })], names(1, 2), ctx)[0].takeaway.numbers.find((n) => n.label === "Delay (periods)")!.text;
     expect([delay(-3), delay(3), delay(0), delay(-1)]).toEqual(["3", "3", "0", "1"]);
     expect(only({ lag: 0, r: -0.9 })).toBe("Visits and Revenue have started moving in opposite directions (strong, over 36 months).");

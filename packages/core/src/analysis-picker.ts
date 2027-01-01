@@ -4,6 +4,7 @@
 // and Stand-ins, through visibleMetricIds): a Metric they may not see is not on the list of Slots, not named in a reason, not counted, and
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
+import { sayIn } from "./takeaways/takeaway";
 import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { Forbidden, type Actor } from "./actor";
 import { track } from "./analytics";
@@ -89,7 +90,7 @@ export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"
 
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
-  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
+  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string; /** "From 42 months of history.", of the first Metric picked: what a screen says where the result has no strength. */ history?: string }
   | { ok: false; message: string };
 
 // The ids a browser sent for a canvas: whole positive numbers, at most MOST_PICKED, each once, in the order sent.
@@ -274,11 +275,14 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
   const takeaway = runEntry(entry, { ...world, ctx: { ...world.ctx, charts: true } }, { slots, settings: settings.settings });
   const main = Object.values(ids).flat().slice(0, entry.widget === "correlation" ? 2 : 1);
+  const periods = used[0] ? wholePoints(world, used[0]).length : 0;
+  const history = periods ? sayIn("basis-history", { n: periods, span: used[0].period as Span }, world.ctx).replace(/^./, (c) => c.toUpperCase()) + "." : undefined;
   // A question asked of the Analysis Canvas and answered: the Method is not sent, only that a Takeaway was opened.
   track(actor, "takeaway_opened");
   return {
     ok: true,
     entry: entry.id,
+    history,
     takeaway: { ...takeaway, notes: [...usedNotes, ...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
     // Judged on the inputs picked, not only on those left after a reduction: a result that dropped an offered input is no less offered.

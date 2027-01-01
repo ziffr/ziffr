@@ -70,7 +70,7 @@ const from = (points: Point[], period: string) => readSeries(points).filter((p) 
 
 /** The Takeaway of a usual range: the suitability checks first (enough periods, variation, gaps; a level shift in the history
  * leaves only the values since it when at least the minimum remain, and says so), then "usually between …" in the Metric's
- * unit, the median and the quartiles under Show the numbers, and, where a `value` is asked about, whether it is above, below
+ * unit, the median and the quartiles under Show the values, and, where a `value` is asked about, whether it is above, below
  * or within. */
 export function usualRangeTakeaway(name: string, points: Point[], span: Span, unit: ValueUnit, ctx: TakeawayContext, opts: { value?: number; season?: number; at?: string } = {}): Takeaway {
   // Stryker disable next-line StringLiteral: the Method's name in the refusal that only a spent work allowance writes; the wording of that refusal is held by the test of withinBudget.

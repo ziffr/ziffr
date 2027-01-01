@@ -268,7 +268,7 @@ Every Widget has a **⋯** button (right-click opens the same menu). **Maximise*
 | **Title…** | Owner and Editors, edit mode | [Your own title](#words-in-a-widgets-title). |
 | **Edit Finding…** | Owner and Editors, edit mode | For [Findings](18-findings-and-sharing.md#findings). |
 | **Versions…** | Everyone | The Widget's history of changes. |
-| **Takeaway…** | Everyone, where the Widget says something about its numbers | The sentence, how it was worked out, cautions, how it did on the past, that it is no promise or cause, and **Show the numbers**. View Links, presenting and Previews show no Takeaway. |
+| **Takeaway…** | Everyone, where the Widget says something about its numbers | The sentence, how it was worked out, cautions, how it did on the past, that it is no promise or cause, and **Show the values**. View Links, presenting and Previews show no Takeaway. |
 | **Add to…** | Everyone | Copies it to another **Dashboard** (one you may change) or a **Deck…** (not Guests; you must see every Metric on it). |
 | **Save as…** | Everyone | **Widget** (not Guests), **Template…** (owner and Editors), **View Design** and **Download View Design file**. |
 | **Open metric** | Everyone | Opens the Metric. With several, one **Open** entry each. |
@@ -378,8 +378,8 @@ In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick ma
 | **Is it unusual?** | A control chart: line, usual range, median; outliers ringed and written; the stretch since a change shaded. Needs 8 periods, not all equal, few gaps. |
 | **Step by step** | A funnel of 2 to 8 Metrics of one unit and period, each used once, with share of the first step and drop. Steps you may not see are marked "not available to you". |
 | **By start period** | A Cohort Grid from a Breakdown whose rows are start periods (such as `2026-01`): at least 2 starts and 2 periods, latest 12 by 12 drawn. |
-| **Forecast** | A few periods ahead, saying the method in plain words; technical names under **Show the numbers**. With a Target and **Show target band** on, it also says how likely the Target is to be reached. |
-| **Correlation**, **Correlation matrix**, **Drivers** | Which numbers move together. Metrics counted at different periods are compared on the longer one, and the result says so. Each says what it compared and has a Takeaway; **Show the numbers** gives r and lets you compare raw values. Drivers asks for the Metric and the Metrics to compare. Unsure results say what your history can show. |
+| **Forecast** | A few periods ahead, saying the method in plain words; technical names under **Show the values**. With a Target and **Show target band** on, it also says how likely the Target is to be reached. |
+| **Correlation**, **Correlation matrix**, **Drivers** | Which numbers move together. Metrics counted at different periods are compared on the longer one, and the result says so. Each says what it compared and has a Takeaway; **Show the values** gives r and lets you compare raw values. Drivers asks for the Metric and the Metrics to compare. Unsure results say what your history can show. |
 | **Scoreboard**, **Progress against target** | Several Metrics with latest value, change and status. |
 
 A [View Design](19-analyze.md#view-designs) of your Workspace can also draw polar and radar plots (3 to 12 periods or Metrics, each radar spoke with its own scale), trees of a Breakdown, Formula Trees of a calculated Metric and [Analysis Recipes](19-analyze.md#analysis-recipes). A Formula Tree shows none of the parts if one is not shared with you or missing from a View Link or Snapshot.

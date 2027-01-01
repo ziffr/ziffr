@@ -1,7 +1,7 @@
 // The Takeaway of the correlation matrix (GLOSSARY: Takeaway, Correlation; ticket #988): every pair of the Metrics given, each worked out and
 // worded by the very functions of the Correlation entry (`correlate`, `correlationTakeaway`), so each pair says what it says there. The
 // sentence is the one of the pair that moved together most closely; every pair, with its strength word and what it was compared on, is
-// under Show the numbers, and the cautions of any pair are given, each naming its Metrics. A pair that cannot be compared is listed with its
+// under Show the values, and the cautions of any pair are given, each naming its Metrics. A pair that cannot be compared is listed with its
 // reason.
 //
 // What it adds to the pairs on their own is one rule for looking at many of them: a pair is said to move together only when it still stands out
@@ -61,7 +61,7 @@ export function matrixTakeaway(metrics: Metric[], resolve: Resolver, opts: { yea
         label: listOf([p.a.name, p.b.name], ctx),
         text: p.c.ok && p.t.kind === "answer" ? `${sayIn("numbers-r", {}, ctx)} ${formatNumber(p.c.r, 2, ctx.style)}, ${p.t.strengthText}, ${p.t.basis}` : p.t.refusal!,
       })),
-      // Every pair with its r and its word, as Show the numbers lists them; a pair that cannot be compared is an empty cell.
+      // Every pair with its r and its word, as Show the values lists them; a pair that cannot be compared is an empty cell.
       ...(ctx.charts ? { chart: [{ kind: "grid" as const, labels: metrics.map((m) => m.name), cells: pairs.map((p) => ({ row: metrics.indexOf(p.a), col: metrics.indexOf(p.b), r: p.c.ok && p.t.kind === "answer" ? p.c.r : null, word: p.t.strengthText })) }] } : {}),
     };
   });

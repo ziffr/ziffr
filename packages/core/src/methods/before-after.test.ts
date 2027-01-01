@@ -505,7 +505,7 @@ describe("the Takeaway of a before-and-after look", () => {
     expect(refusal(afterDateTakeaway("A", series(gappy), "month", monthStart(12), euro, ctx))).toMatch(/^A: no value for 6 of 24 months, too many to go on\./);
     expect(refusal(afterDateTakeaway("A", series([1e300, 2e300, 5e300, 3e300, 9e300, 1e301, 2e300, 4e300]), "month", monthStart(6), euro, ctx))).toBe("The values of A are too large to work out a range from.");
   });
-  it("says so, in words, when a number is too large to work out a share from, or a difference too small to write out, and writes a number of Show the numbers that no digit could show in scientific form", () => {
+  it("says so, in words, when a number is too large to work out a share from, or a difference too small to write out, and writes a number of Show the values that no digit could show in scientific form", () => {
     const refusal = (values: number[], unit = euro) => afterDateTakeaway("A", series(values), "month", "2024-07-01", unit, ctx).refusal;
     // Trend values tiny, values after huge: the share of the trend (1e300 ÷ 1e-300 as a percentage) cannot be a number; the values need
     // more than 40 decimal places and span more than 30 orders of magnitude, so they are refused before that (work-bound.ts).

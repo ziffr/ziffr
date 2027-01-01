@@ -67,7 +67,7 @@ export type RunOutput =
 /** A /2 recipe's run: every step's result by id, and the outputs in the order the recipe lists them. */
 export type Run2 = { steps: Record<string, Result2>; outputs: RunOutput[]; /** The work units this run used, at most its limit. */ spent: number; /** Whether the limit stopped it. */ limited: boolean };
 
-// The Method a Takeaway of each function names under Show the numbers.
+// The Method a Takeaway of each function names under Show the values.
 const METHOD = { spearman: "numbers-method-spearman", partialCorrelation: "numbers-method-partial", laggedCorrelation: "numbers-method-lag", usualRange: "numbers-method-usual", fit: "numbers-method-fit" } as const;
 const PLAIN = { unit: "", unit_position: "after", decimals: 2 } as const;
 

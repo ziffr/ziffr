@@ -55,7 +55,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
           <span aria-hidden className="tracking-widest">{"●".repeat(strength.dots)}{"○".repeat(3 - strength.dots)}</span>
           {t.strengthText} <span className="text-muted-foreground">· why?</span>
         </Button>
-      ) : basis && <p className="text-sm text-muted-foreground">{basis}</p>}
+      ) : !refused && (done.history ?? basis) && <p className="text-sm text-muted-foreground">{done.history ?? basis}</p>}
       {[t.sees, t.help, ...t.notes, ...t.cautions].filter(Boolean).map((line) => <p key={line} className="text-sm text-muted-foreground">{line}</p>)}
       {chart && <div data-result-chart className="min-w-0">{draw}</div>}
       <div className="flex flex-wrap items-center gap-2">

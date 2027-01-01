@@ -121,7 +121,7 @@
 "How sure are we?"
 "Over the last 12 months, the model's own range for the next month would have held 7 of 12 times."
 "This carries the past forward; it is not a promise."
-"Show the numbers"
+"Show the values"
 "MethodHolt's linear trend"
 "Smoothing (level, trend, pattern)0.5, 0.1"
 "Expected150,461 €"

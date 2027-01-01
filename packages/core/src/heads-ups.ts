@@ -10,7 +10,7 @@
 // `listHeadsUps(actor)` is where visibility is decided: it takes the Actor first, reads the Metrics the person may see (the core's
 // own rule: Shares, Groups, Tokens, Stand-ins) that are in use, reads ONLY the rows whose two Metrics are among them, and gives
 // methods/heads-up.ts those rows and those Metrics' names. The correction for the number of pairs is worked out there, over those
-// rows alone, so nothing a person receives (not a Heads-up, not a count, not the order, not the chance in Show the numbers)
+// rows alone, so nothing a person receives (not a Heads-up, not a count, not the order, not the chance in Show the values)
 // depends on a Metric they may not see.
 //
 // Where a Workspace has more Metrics in use than a scan looks at, every person's list is a scan of their own Metrics: up to 200

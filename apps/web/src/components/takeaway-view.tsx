@@ -1,5 +1,5 @@
 // A Takeaway as a person reads it (GLOSSARY: Takeaway): the sentence first, then what was done differently, what it is based on,
-// the cautions and assumptions, the one footer line (the order of spec 0041, "The Takeaway format"), and Show the numbers for the numbers behind it. The words are the core's (takeaways/); this only lays them
+// the cautions and assumptions, the one footer line (the order of spec 0041, "The Takeaway format"), and Show the values for the numbers behind it. The words are the core's (takeaways/); this only lays them
 // out, so a Metric page and a dashboard widget say the same thing. A refusal shows its words and nothing else.
 // With a `picture` (the Analysis Canvas, ticket #2839) the answer is read first: the state, the sentence and its cautions, or the
 // refusal, in larger type; then the picture; then the rest, in the same order.
@@ -8,7 +8,7 @@ import { judgementWords } from "@ziffr/core/takeaways/judging-words";
 import type { Takeaway } from "@ziffr/core/takeaways/takeaway";
 import { HowSureButton, JudgementRow } from "@/components/judgement-row";
 
-/** A Takeaway: the sentence (or the refusal), notes, its basis, cautions, assumptions, the footer, and Show the numbers; `children` go inside Show the numbers. */
+/** A Takeaway: the sentence (or the refusal), notes, its basis, cautions, assumptions, the footer, and Show the values; `children` go inside Show the values. */
 export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway: Takeaway; children?: ReactNode; /** An id for the words, so a chart can be described by them; with a `picture` it names the answer above it. */ id?: string; /** Drawn under the answer and above everything else, which then reads first. */ picture?: ReactNode }) {
   const first = picture !== undefined;
   const block = "mt-1 space-y-1 widget-text-sm text-muted-foreground";
@@ -40,7 +40,7 @@ export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway:
       {t.track && <p className="widget-text-xs">{t.track}</p>}
       {t.footer && <p className="widget-text-xs">{t.footer}</p>}
       <details className="widget-text-xs">
-        <summary className="cursor-pointer">Show the numbers</summary>
+        <summary className="cursor-pointer">Show the values</summary>
         <dl className="mt-1 grid grid-cols-[max-content_1fr] gap-x-3 gap-y-0.5">
           {t.numbers.map((n) => (
             <div key={n.label} className="contents">

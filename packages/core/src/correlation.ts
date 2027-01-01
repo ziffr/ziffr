@@ -140,7 +140,7 @@ export function correlate(a: Metric, b: Metric, resolve: Resolver, opts: { yearS
   };
   const wideLevels = tooWide(levels);
   if (wideLevels) return wideLevels;
-  // The basis is chosen on the periods both have; "values" is the choice under Show the numbers.
+  // The basis is chosen on the periods both have; "values" is the choice under Show the values.
   const onX = levels.map((p) => ({ period: p.period, value: p.x }));
   const onY = levels.map((p) => ({ period: p.period, value: p.y }));
   const basis: Basis = opts.basis === "values" ? "values" : basisFor(onX, onY, period);
