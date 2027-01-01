@@ -1,4 +1,4 @@
-// Your settings (spec 0006, ticket #94; spec profile-short-list): one short list of the person's own matters, each
+// Your settings (spec 0006, ticket #94; spec 0152): one short list of the person's own matters, each
 // showing what it is set to and opening its form in a Slide-over. A matter a person may not have is left out here.
 import { currentActor } from "@/lib/viewer";
 import { isDemo, signedIn } from "@/lib/auth";

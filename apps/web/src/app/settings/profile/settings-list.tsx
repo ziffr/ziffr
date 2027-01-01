@@ -1,5 +1,5 @@
 "use client";
-// Your settings as one short list (spec profile-short-list): a row per matter with its current value, and that matter's
+// Your settings as one short list (spec 0152): a row per matter with its current value, and that matter's
 // form in a Slide-over. The open panel is the address's #hash, so links such as #spreadsheet-links open it and the
 // browser's Back closes it. Rows and panels are decided by the page; this only lays out what it is given.
 import { useRef, useSyncExternalStore, useTransition } from "react";
