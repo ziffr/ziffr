@@ -358,7 +358,7 @@ describe("the Takeaway of a change point", () => {
     expect(down.numbers.slice(5, 8).map((n) => n.text)).toEqual(["±0.0 €", "−0.5 €", expect.stringMatching(/^−[\d.]+ €$/)]);
     expect(down.sentence).toMatch(/^Around September 2024, Signups changed: before, it went neither up nor down; since, down 0\.5 € a month; and at that point its level was [\d.]+ € lower than the earlier trend would have given\.$/);
   });
-  it("says that nothing stands out for noise, with the dates tried, and still shows the best date under Show the numbers", () => {
+  it("says that nothing stands out for noise, with the dates tried, and still shows the best date under Show the values", () => {
     const c = fixture.change["noise-only"];
     const t = changePointTakeaway("Signups", series(c.values), "month", euro, ctx);
     expect(t.kind).toBe("answer");
@@ -392,7 +392,7 @@ describe("the Takeaway of a change point", () => {
     const t = changePointTakeaway("A", series(Array.from({ length: 60 }, (_, i) => 200 + noise(i))), "month", euro, ctx);
     expect([t.state, t.sentence]).toEqual(["nothing", "Over 60 months, nothing in A stands out as a change in its level or in where it was heading."]);
   });
-  it("says so, in words, when a difference is too small to write out, and writes a number of Show the numbers that no digit could show in scientific form", () => {
+  it("says so, in words, when a difference is too small to write out, and writes a number of Show the values that no digit could show in scientific form", () => {
     // Written as text, so that each value has no more than 40 decimal places (a product of doubles would have 45, which work-bound.ts refuses).
     const tiny = ["2e-20", "1e-20", "2e-20", "1e-20", "2e-20", "1e-20", "1e-19", "2e-19", "3e-19", "4e-19", "5e-19", "6e-19"].map(Number);
     expect(changePointTakeaway("A", series(tiny), "month", euro, ctx).refusal).toBe("A: the difference is too small to write out.");
@@ -448,7 +448,7 @@ describe("the Takeaway of a change point", () => {
     const flat = Array.from({ length: 20 }, (_, i) => 100 + noise(i));
     expect(changePointTakeaway("A", series(flat.map((v, i) => (i === 9 ? v + 1 : v))), "month", euro, ctx).cautions).toEqual([]);
   });
-  it("writes two slopes that differ with digits that tell them apart, in the sentence and under Show the numbers: 1.011 and 0.886 a month are not both \"1 €\"", () => {
+  it("writes two slopes that differ with digits that tell them apart, in the sentence and under Show the values: 1.011 and 0.886 a month are not both \"1 €\"", () => {
     const values = Array.from({ length: 16 }, (_, i) => (i < 8 ? 100 + 1.011 * i : 100 + 1.011 * 7 + 30 + 0.886 * (i - 8)));
     const t = changePointTakeaway("Signups", series(values.map((v) => Math.round(v * 1000) / 1000)), "month", euro, ctx);
     expect(t.sentence).toContain("before, it went up 1.0 € a month; since, up 0.9 € a month");

@@ -170,11 +170,11 @@ const SAYS_ITSELF: Part["mark"][] = ["scoreboard", "progress", "bullet", "tree"]
 
 /** A widget drawn from its View Design. */
 export function DesignView({ design, widget, metrics, data, onPointContext }: Props) {
-  // Show the numbers: "values" is the older comparison on the values as they are, never growth removed.
+  // Show the values: "values" is the older comparison on the values as they are, never growth removed.
   const [basis, setBasis] = useState<BasisChoice>("auto");
   const roomy = useWidgetScale() > 1;
   const host = useTakeawayHost();
-  // The recipe is worked out once for its real inputs, not again whenever Show the numbers is toggled.
+  // The recipe is worked out once for its real inputs, not again whenever Show the values is toggled.
   const budget = useRecipeBudget();
   // What a widget's work depends on besides the page's data: its design, its Metrics and its settings. The page's budget remembers the answer for this key (`chargedOnce`),
   // so a widget drawn again (the parent re-rendered, a development build drew it twice) neither charges the page again nor gets another answer.
@@ -573,7 +573,7 @@ function MatrixRows({ v }: { v: DesignValues }) {
   );
 }
 
-/** The choice of what a comparison is made on: growth removed, or the values as they are; it goes inside Show the numbers. */
+/** The choice of what a comparison is made on: growth removed, or the values as they are; it goes inside Show the values. */
 function BasisButton({ v }: { v: DesignValues }) {
   return (
     <p className="mt-1">
@@ -585,14 +585,14 @@ function BasisButton({ v }: { v: DesignValues }) {
   );
 }
 
-/** Which basis the comparisons were made on, in words, and Show the numbers: the older comparison on the values as they are. */
+/** Which basis the comparisons were made on, in words, and Show the values: the older comparison on the values as they are. */
 function BasisNote({ v, results }: { v: DesignValues; results: Extract<Correlation, { ok: true }>[] }) {
   const words = [...new Set(results.map((r) => basisLabel(r)))];
   return (
     <div className="widget-text-xs mt-1 text-muted-foreground">
       {words.length > 0 && <p>{words.length === 1 ? words[0] : "Compared by change where both grow, by value otherwise"}.</p>}
       <details>
-        <summary className="cursor-pointer">Show the numbers</summary>
+        <summary className="cursor-pointer">Show the values</summary>
         <BasisButton v={v} />
       </details>
     </div>

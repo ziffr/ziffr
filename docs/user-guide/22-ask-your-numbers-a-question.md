@@ -7,15 +7,13 @@ On [Analyze](app:/analyze) you ask a plain question about your numbers and get a
 
 ## Ask a question
 
-These steps are for the usual Analyze screen, with a canvas. Where yours has a sentence at the bottom that begins **Show me**, follow [The new layout](19-analyze.md#the-new-layout); the questions and answers are the same.
+1. Choose **Analyze**, then the Metric you are curious about. **+ Add another Metric** adds one to compare with; the first is the one the question is about.
+2. Choose your question. Only questions that fit your Metrics and your plan are listed; **More questions** has the less common ones.
+3. Fill in what it asks for, if it asks, and choose **Show me**.
 
-1. Choose **Analyze**, then **Add a Metric**. Press **+** beside each number (Metric) you want to look at. They appear on the canvas; the first is **The one to explain**.
-2. Choose **Pick a question**. Questions that fit what is on the canvas come first, with the Metrics' names filled in.
-3. Choose your question, fill in what it asks for, and choose **Work it out**.
+You see the answer, a **Takeaway**: a headline, how strong it is where the result says so (choose **why?**) and a chart. **Show the values** opens the values behind it. **Keep on a Dashboard** keeps the question.
 
-Under **Result** you see the answer, a **Takeaway**: how sure Ziffr is, one or two sentences, a chart and the notes that limit the answer. **How sure are we?** and **Show the numbers** open more. **Save as widget** keeps the question, so you can put it on a dashboard.
-
-For example, put Northwind's Revenue and Cost on the canvas and choose _Does Revenue move with Cost?_ The answer is "Yes, they move together", **Fairly sure**, "Revenue and Cost tend to move together over 41 months (strong)." A chart shows the change in each month, and the last line reads "This shows what has gone together, not what caused what."
+For example, pick Northwind's Revenue and Cost and choose **Do they move together?** The answer is "Yes, they move together", "Revenue and Cost tend to move together over 41 months (strong)." A chart shows the change in each month.
 
 [Analyze](19-analyze.md#pick-a-question) describes the screen, and [Reading a Takeaway](../guides/reading-a-takeaway.md) the parts of an answer.
 
@@ -176,7 +174,7 @@ _In everyday words: of all these numbers, which go together?_
 
 **What it needs.** From 3 to 12 Metrics. Each pair needs at least 6 periods in common, and is compared as in [Does A move with B?](#does-a-move-with-b).
 
-**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the numbers** lists every pair. **Save as widget** keeps the grid.
+**What Ziffr answers.** One sentence, about the pair that moved together most closely, in the same words as for two Metrics. **Show the values** lists every pair. **Save as widget** keeps the grid.
 
 **The chart.** A grid with a square for every pair, holding a number from -1 to 1 and a word. Near 1: they rose and fell together. Near -1: one rose as the other fell. Near 0: no sign either way.
 
@@ -502,7 +500,7 @@ With three, only the ends, the middle and the places are given. A peer with no v
 
 ## Heads-ups
 
-You do not have to ask. Ziffr looks through your Metrics by itself and lists a **Heads-up** under the title of Analyze when something stands out. Most of the time there is none. [Heads-ups](19-analyze.md#heads-ups) says where they are, what each button does and how to turn them off.
+You do not have to ask. Ziffr looks through your Metrics by itself and lists a **Heads-up** on the first step of Analyze when something stands out. Most of the time there is none. [Heads-ups](19-analyze.md#heads-ups) says where they are, what each button does and how to turn them off.
 
 **Two numbers started moving together.** Needs at least 12 periods in common.
 
@@ -545,6 +543,6 @@ To try it without a chat app, open your [Nordwind Workspace](02-getting-started.
 
 ## Related
 
-- [Analyze](19-analyze.md): the canvas, saving a result and Heads-ups
+- [Analyze](19-analyze.md): the steps, keeping an answer and Heads-ups
 - [Reading a Takeaway](../guides/reading-a-takeaway.md): what each part of an answer means, and how much history it takes
 - [Writing an Analysis Recipe](../guides/analysis-recipes.md): your own analyses

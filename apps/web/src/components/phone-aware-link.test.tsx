@@ -5,12 +5,12 @@ import { describe, expect, it } from "vitest";
 import { PhoneAwareLink, PhoneMenuProvider } from "./phone-menu";
 
 const html = (on: boolean, phone: boolean, props: Partial<Parameters<typeof PhoneAwareLink>[0]> = {}) =>
-  renderToString(<PhoneMenuProvider on={on} serverPhone={phone}><PhoneAwareLink href="/analyze" {...props}>Analyze</PhoneAwareLink></PhoneMenuProvider>);
+  renderToString(<PhoneMenuProvider on={on} serverPhone={phone}><PhoneAwareLink href="/developer-tools/design" {...props}>Analyze</PhoneAwareLink></PhoneMenuProvider>);
 
 describe("PhoneAwareLink", () => {
   it("is the plain link with the block off or on a computer", () => {
-    expect(html(false, true)).toContain('href="/analyze"');
-    expect(html(true, false)).toContain('href="/analyze"');
+    expect(html(false, true)).toContain('href="/developer-tools/design"');
+    expect(html(true, false)).toContain('href="/developer-tools/design"');
   });
   it("is nothing on a phone with the block on, or what stands instead", () => {
     expect(html(true, true)).toBe("");

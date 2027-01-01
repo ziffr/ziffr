@@ -270,7 +270,7 @@ export function holds(gates: Record<string, boolean>): boolean {
 
 const text = (ctx: TakeawayContext) => (n: number, d = 0) => formatNumber(n, d, ctx.style);
 
-// The last two lines of Show the numbers: how many checks were looked at and the chance after the correction for them.
+// The last two lines of Show the values: how many checks were looked at and the chance after the correction for them.
 function lookedRows(looked: number, adjusted: number, ctx: SingleContext) {
   return [
     { label: sayIn("numbers-hu-checks", {}, ctx), text: text(ctx)(looked) },

@@ -1,6 +1,6 @@
 // The Takeaway layer (GLOSSARY: Takeaway; spec 0041, "What every Takeaway must hold to"): the result of an Analysis as
 // Ziffr says it: a sentence in the Metrics' own words, a strength in a word, what it is based on, what it assumes, a
-// caution or a refusal from the suitability checks, one footer line, and the numbers for Show the numbers. One writer for
+// caution or a refusal from the suitability checks, one footer line, and the numbers for Show the values. One writer for
 // every place a result is shown. Pure.
 //
 // Rules held here: no number without enough data (a refusal carries no number, no strength and no range); a result with
@@ -28,13 +28,13 @@ export type TakeawayContext = { style: NumberStyle; language?: Language; yearSta
 
 /** A number written in a sentence: what it is, its value and the text it was written as, so a test can hold the text to the value. */
 export type Figure = { label: string; value: number; text: string };
-/** One line of Show the numbers: the number or name and how it is written. */
+/** One line of Show the values: the number or name and how it is written. */
 export type NumberRow = { label: string; text: string };
 
 /** The result of an Analysis as Ziffr says it. A refusal has a `refusal` text and no sentence, strength, range or numbers. */
 export type Takeaway = {
   kind: "answer" | "refusal";
-  /** The Method that worked it out, named under Show the numbers. */
+  /** The Method that worked it out, named under Show the values. */
   method: string;
   sentence: string | null;
   refusal: string | null;
@@ -56,7 +56,7 @@ export type Takeaway = {
   footer: string | null;
   /** The numbers in the sentence. */
   figures: Figure[];
-  /** The numbers for Show the numbers. */
+  /** The numbers for Show the values. */
   numbers: NumberRow[];
   /** The picture of the result, drawn from the very numbers the sentence is written from (result-chart.ts); only where the context asked for it and the Method has one. */
   chart?: ResultChart;
@@ -182,7 +182,7 @@ function basisLine(c: Extract<Correlation, { ok: true }>, ctx: TakeawayContext):
 
 /** The Takeaway of two Metrics' correlation: after the suitability checks (a refusal says what is missing, a caution is
  * said above the answer and keeps the strength below "strong"), the sentence, the strength word, its basis, the footer
- * (`footer: false` for a row inside a longer Takeaway) and the numbers for Show the numbers. */
+ * (`footer: false` for a row inside a longer Takeaway) and the numbers for Show the values. */
 export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: TakeawayContext, opts: { footer?: boolean; /** `false` for a row inside a longer Takeaway, which has no picture of its own. */ chart?: boolean; /** For a caller that looks at several pairs: what this pair's chance was judged on. */ link?: (l: { r: number; n: number }) => void; /** This pair is one of several looked at together: the bar it is judged against, and `false` for `holds` where it does not stand out once they are all counted. */ among?: { bar: number; holds: boolean } } = {}): Takeaway {
   const method = say("numbers-method-pearson", {}, ctxOf(ctx));
   if (!c.ok) return refusalTakeaway(method, [c.reason]);
@@ -257,7 +257,7 @@ export function correlationTakeaway(a: Metric, b: Metric, c: Correlation, ctx: T
 }
 
 /** The answer of a Method that compares periods in pairs: the sentence, the strength, what it was compared on over how many
- * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the numbers. */
+ * pairs, the lines of the suitability checks and the footer once. The caller adds its own `numbers` for Show the values. */
 export function pairsAnswer(method: string, ctx: TakeawayContext, o: { sentence: string; strength: StrengthWord; basis: string; lines: ReturnType<typeof verdictLines>; n: number; judged: Judgement; /** What the judgement was made from, for the lines on what the check can see. */ link: { r: number; effective: number; bar: number; span: Span }; allowed?: { a: string; b: string; eff: number; span: Span; /** The yearly pattern and trend were taken out first (season-adjust.ts). */ season?: boolean } }): Takeaway {
   return {
     ...emptyTakeaway(method),
@@ -284,7 +284,7 @@ export function listOf(names: string[], ctx: TakeawayContext): string {
 }
 
 /** The Takeaway of Drivers: the Metrics that moved with the target the most (up to three, none that can't be told from
- * chance), each Metric's own strength word and cautions, one footer, and every Metric's numbers under Show the numbers. A
+ * chance), each Metric's own strength word and cautions, one footer, and every Metric's numbers under Show the values. A
  * Metric whose own checks refuse is a row with its refusal, and never named in the sentence. With `notCompared` (the ranking ran out of work) it says
  * that the answer is among the Metrics that were compared. */
 export function driversTakeaway(target: Metric, ranked: Ranked[], ctx: TakeawayContext, notCompared = false): DriversTakeaway {

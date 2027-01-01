@@ -12,7 +12,7 @@ const takeaway = { kind: "answer", method: "Pearson", sentence: "Support tickets
 describe("TakeawayView", () => {
   it("with a picture, reads the answer and its caution first, then the picture, then the rest, and a refusal in the same place", () => {
     const html = renderToStaticMarkup(<TakeawayView id="w" takeaway={{ ...takeaway, state: "found", sureness: 2 }} picture={<figure />} />);
-    const at = ["Yes, they move together", takeaway.sentence!, "pulled by 1 month", "<figure", "Rank correlation was used", "How sure are we?", "Show the numbers"].map((t) => html.indexOf(t));
+    const at = ["Yes, they move together", takeaway.sentence!, "pulled by 1 month", "<figure", "Rank correlation was used", "How sure are we?", "Show the values"].map((t) => html.indexOf(t));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(html.indexOf('id="w"')).toBeLessThan(at[0]);
@@ -22,7 +22,7 @@ describe("TakeawayView", () => {
 
   it("draws the sentence, the notes, the basis, the cautions, the assumptions, the track record and the footer, in that order", () => {
     const html = renderToStaticMarkup(<TakeawayView takeaway={takeaway} />);
-    const at = [takeaway.sentence, "Rank correlation was used", "Compared month by month", "pulled by 1 month", "straight line", "would have held", "does not show why", "Show the numbers"].map((t) => html.indexOf(t!));
+    const at = [takeaway.sentence, "Rank correlation was used", "Compared month by month", "pulled by 1 month", "straight line", "would have held", "does not show why", "Show the values"].map((t) => html.indexOf(t!));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((x, y) => x - y));
   });

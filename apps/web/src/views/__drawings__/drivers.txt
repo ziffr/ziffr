@@ -21,7 +21,7 @@
 <button data-base-ui-click-trigger= data-slot=sheet-trigger>
 "How sure are we?"
 "This shows what has gone together, not what caused what."
-"Show the numbers"
+"Show the values"
 "Ordersr 0.95, compared by change, growth removed, over 23 months"
 "Operating costr 0.88, compared by change, growth removed, over 23 months"
 "Active customersr 0.87, compared by change, growth removed, over 23 months"

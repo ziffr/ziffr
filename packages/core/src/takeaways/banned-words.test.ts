@@ -10,7 +10,7 @@ import { LANGUAGES, WORDING } from "./wording";
 /** Hits in `text`, as "where: term in text". A {slot} is a name in code, not a word shown, so it is left out. */
 const hits = (where: string, text: string, guide = false): string[] => BANNED_WORDS.filter((b) => b.pattern.test(text.replace(/\{[^}]*\}/g, "")) && !(guide && b.inGuides === false)).map((b) => `${where}: ${b.term} in "${text.slice(0, 90)}"`);
 
-// The Method names shown only in Show the numbers (spec 0109): technical, for people who want them.
+// The Method names shown only in Show the values (spec 0109): technical, for people who want them.
 const TECHNICAL_KEY = /^numbers-method-/;
 // Wording keys that may hold a banned word, each with its reason.
 const WORDING_ALLOWED: Record<string, string> = {

@@ -4,6 +4,7 @@
 // and Stand-ins, through visibleMetricIds): a Metric they may not see is not on the list of Slots, not named in a reason, not counted, and
 // an id for one gets the same words as an id that does not exist. What the browser sends (ids, settings) is untrusted: read with limits in
 // method-picker-run.ts and refused in words. The screen only calls these.
+import { sayIn } from "./takeaways/takeaway";
 import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { Forbidden, type Actor } from "./actor";
 import { track } from "./analytics";
@@ -89,7 +90,7 @@ export type PinnableWidget = { template: "forecast" | "correlation" | "analysis"
 
 /** The result of running an entry: a Takeaway, or why it could not be asked for. */
 export type PickerRun =
-  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string }
+  | { ok: true; entry: EntryId; takeaway: Takeaway; recipe: AnalysisRecipe2 | null; widget: PinnableWidget | null; /** Why this result cannot be kept as a Finding, said at the Save button; absent when it can (spec 0100 decision 14). */ keepRefused?: string; /** "From 42 months of history.", of the first Metric picked: what a screen says where the result has no strength. */ history?: string }
   | { ok: false; message: string };
 
 // The ids a browser sent for a canvas: whole positive numbers, at most MOST_PICKED, each once, in the order sent.
@@ -274,11 +275,14 @@ export async function runPicker(actor: Actor, request: unknown, opts: { /** A sa
   // The picker asks for the picture of the result (result-chart.ts): drawn from the very numbers of the sentence, of the Metrics the person chose and sees.
   const takeaway = runEntry(entry, { ...world, ctx: { ...world.ctx, charts: true } }, { slots, settings: settings.settings });
   const main = Object.values(ids).flat().slice(0, entry.widget === "correlation" ? 2 : 1);
+  const periods = used[0] ? wholePoints(world, used[0]).length : 0;
+  const history = periods ? sayIn("basis-history", { n: periods, span: used[0].period as Span }, world.ctx).replace(/^./, (c) => c.toUpperCase()) + "." : undefined;
   // A question asked of the Analysis Canvas and answered: the Method is not sent, only that a Takeaway was opened.
   track(actor, "takeaway_opened");
   return {
     ok: true,
     entry: entry.id,
+    history,
     takeaway: { ...takeaway, notes: [...usedNotes, ...takeaway.notes, ...windowNotes(cutOffered(used, lengths))] },
     recipe: recipeFileOf(entry, slots.held?.length, slots.drivers?.length),
     // Judged on the inputs picked, not only on those left after a reduction: a result that dropped an offered input is no less offered.
@@ -350,4 +354,48 @@ export async function readyFor(actor: Actor, metricId: unknown): Promise<ReadyCa
     cards.push({ entry: id, title: questionFor(id, { metric: m.name }, entry.name), takeaway, widget: entry.widget ? { template: entry.widget, metricIds: [m.id], showTarget: id === "reach-target" } : null });
   }
   return cards;
+}
+
+/** A question the selection can be asked: the entry, and where it needs other numbers the person has not picked, which could serve. */
+export type OfferedQuestion = EntryView & { ask?: { slot: string; many: { min: number; max: number }; candidates: number[] } };
+
+/**
+ * The questions for the numbers a person picked (spec 0153): only those that fit and that the plan includes. A question that needs
+ * further numbers (what affects it, the third one held) is listed when some of `others` could serve, and names them to be chosen.
+ * Visibility: `others` go through the same load as the picked ones, so an id the person does not see is never a candidate.
+ */
+export async function questionsFor(actor: Actor, picked: unknown, others: unknown): Promise<{ picked: PickerList["canvas"]; questions: OfferedQuestion[]; short?: EntryView }> {
+  const list = await listPicker(actor, picked);
+  const on = list.canvas.map((m) => m.id);
+  if (!on.length) return { picked: [], questions: [] };
+  const more = (readIds(others) ?? []).filter((i) => !on.includes(i));
+  const { world, visible } = await load(actor, [...on, ...more]);
+  const canvas = on.flatMap((i) => visible.get(i) ?? []);
+  const questions: OfferedQuestion[] = [];
+  let short: EntryView | undefined;
+  for (const e of list.groups.flatMap((g) => g.entries)) {
+    if (e.locked) continue;
+    if (e.fit.ok) {
+      // A question that leaves one of the picked numbers out is not about this selection.
+      const used = new Set(Object.values(e.defaults).flat());
+      if (on.every((i) => used.has(i))) questions.push(e);
+      continue;
+    }
+    if (e.short) short ??= e;
+    const slot = e.slots.find((s) => s.many && !s.optional && ["drivers", "others", "held"].includes(s.id));
+    if (!slot?.many) continue;
+    const candidates = more.filter((id) => {
+      const m = visible.get(id);
+      if (!m) return false;
+      const both = [...canvas, m];
+      return fitList(both.map((x) => factOf(world, x, both))).some((f) => f.entry === e.id && f.ok);
+    });
+    if (!candidates.length) continue;
+    const m = visible.get(candidates[0])!;
+    const both = [...canvas, m];
+    const fit = fitList(both.map((x) => factOf(world, x, both))).find((f) => f.entry === e.id)!;
+    const defaults = defaultsOf(entryOf(e.id)!, both.map((x) => x.id), fit);
+    questions.push({ ...e, fit, defaults, ask: { slot: slot.id, many: slot.many, candidates } });
+  }
+  return { picked: list.canvas, questions, ...(questions.length ? {} : { short }) };
 }

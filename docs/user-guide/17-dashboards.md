@@ -157,7 +157,7 @@ What happens when you add:
 - A Metric on its own becomes a **Number**, or **Number + sparkline** once it has at least two values.
 - A saved Widget lands as an independent copy.
 
-The built-in templates are listed in [Templates](07-templates.md#widget-templates). [Analyze](19-analyze.md#putting-metrics-on-the-canvas) adds Metrics to its canvas the same way.
+The built-in templates are listed in [Templates](07-templates.md#widget-templates). [Analyze](19-analyze.md#putting-metrics-on-the-canvas) picks Metrics with a search of its own.
 
 A Widget showing an Archived Metric keeps drawing its history and is marked **Archived**. You can no longer add it anew.
 
@@ -268,7 +268,7 @@ Every Widget has a **⋯** button (right-click opens the same menu). **Maximise*
 | **Title…** | Owner and Editors, edit mode | [Your own title](#words-in-a-widgets-title). |
 | **Edit Finding…** | Owner and Editors, edit mode | For [Findings](18-findings-and-sharing.md#findings). |
 | **Versions…** | Everyone | The Widget's history of changes. |
-| **Takeaway…** | Everyone, where the Widget says something about its numbers | The sentence, how it was worked out, cautions, how it did on the past, that it is no promise or cause, and **Show the numbers**. View Links, presenting and Previews show no Takeaway. |
+| **Takeaway…** | Everyone, where the Widget says something about its numbers | The sentence, how it was worked out, cautions, how it did on the past, that it is no promise or cause, and **Show the values**. View Links, presenting and Previews show no Takeaway. |
 | **Add to…** | Everyone | Copies it to another **Dashboard** (one you may change) or a **Deck…** (not Guests; you must see every Metric on it). |
 | **Save as…** | Everyone | **Widget** (not Guests), **Template…** (owner and Editors), **View Design** and **Download View Design file**. |
 | **Open metric** | Everyone | Opens the Metric. With several, one **Open** entry each. |
@@ -378,15 +378,15 @@ In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick ma
 | **Is it unusual?** | A control chart: line, usual range, median; outliers ringed and written; the stretch since a change shaded. Needs 8 periods, not all equal, few gaps. |
 | **Step by step** | A funnel of 2 to 8 Metrics of one unit and period, each used once, with share of the first step and drop. Steps you may not see are marked "not available to you". |
 | **By start period** | A Cohort Grid from a Breakdown whose rows are start periods (such as `2026-01`): at least 2 starts and 2 periods, latest 12 by 12 drawn. |
-| **Forecast** | A few periods ahead, saying the method in plain words; technical names under **Show the numbers**. With a Target and **Show target band** on, it also says how likely the Target is to be reached. |
-| **Correlation**, **Correlation matrix**, **Drivers** | Which numbers move together. Metrics counted at different periods are compared on the longer one, and the result says so. Each says what it compared and has a Takeaway; **Show the numbers** gives r and lets you compare raw values. Drivers asks for the Metric and the Metrics to compare. Unsure results say what your history can show. |
+| **Forecast** | A few periods ahead, saying the method in plain words; technical names under **Show the values**. With a Target and **Show target band** on, it also says how likely the Target is to be reached. |
+| **Correlation**, **Correlation matrix**, **Drivers** | Which numbers move together. Metrics counted at different periods are compared on the longer one, and the result says so. Each says what it compared and has a Takeaway; **Show the values** gives r and lets you compare raw values. Drivers asks for the Metric and the Metrics to compare. Unsure results say what your history can show. |
 | **Scoreboard**, **Progress against target** | Several Metrics with latest value, change and status. |
 
 A [View Design](19-analyze.md#view-designs) of your Workspace can also draw polar and radar plots (3 to 12 periods or Metrics, each radar spoke with its own scale), trees of a Breakdown, Formula Trees of a calculated Metric and [Analysis Recipes](19-analyze.md#analysis-recipes). A Formula Tree shows none of the parts if one is not shared with you or missing from a View Link or Snapshot.
 
 A Forecast is computed from the latest 120 periods. "No forecast: the values are too fine or too wide to work out exactly." means the numbers cannot be computed exactly. Correlation Widgets on one dashboard share a work limit; later ones say "Too much analysis on this Dashboard to work out at once: open the widget on its own."
 
-A result saved with **Save as widget** on [Analyze](19-analyze.md#the-results) keeps only its question and Metrics and is worked out again each time. At most 12 offered Metrics per Widget and 60 per dashboard. When an Offer ends, members see "n of m inputs used" or "Not available". With offered Metrics its title is the general question; Guests, View Links and keys see none of it, Snapshots of it are for members only and decks say "Offered numbers, may be withdrawn". "Where does each stand?" is computed for the viewer, so it reads "Not available" in View Links, decks and Snapshots. Saving or pinning one of the twelve paid questions needs the Team or Business plan (or the Trial); an already saved one stays with its date and is not recomputed until the plan returns.
+An answer kept with **Keep on a Dashboard** on [Analyze](19-analyze.md#the-answer) keeps only its question and Metrics and is worked out again each time. At most 12 offered Metrics per Widget and 60 per dashboard. When an Offer ends, members see "n of m inputs used" or "Not available". With offered Metrics its title is the general question; Guests, View Links and keys see none of it, Snapshots of it are for members only and decks say "Offered numbers, may be withdrawn". "Where does each stand?" is computed for the viewer, so it reads "Not available" in View Links, decks and Snapshots. Saving or pinning one of the twelve paid questions needs the Team or Business plan (or the Trial); an already saved one stays with its date and is not recomputed until the plan returns.
 
 ### Words in a widget's title
 

@@ -92,7 +92,7 @@
 <button data-base-ui-click-trigger= data-slot=sheet-trigger>
 "How sure are we?"
 "This shows what has gone together, not what caused what."
-"Show the numbers"
+"Show the values"
 "MethodPearson's r"
 "r0.87"
 "Pairs of periods23"

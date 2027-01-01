@@ -17,7 +17,7 @@ import { ordinal } from "@ziffr/core/takeaways/standing-words";
 import { emptyTakeaway, listOf, refusalTakeaway, type NumberRow, type Takeaway, type TakeawayContext } from "@ziffr/core/takeaways/takeaway";
 import type { StandingRefusal, StandingResult } from "./standing";
 
-/** The name of the Method under Show the numbers. */
+/** The name of the Method under Show the values. */
 export const STANDING_METHOD = "Where each stands";
 
 const WORDS = {

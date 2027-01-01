@@ -11,7 +11,6 @@ const SOURCES: [string, string[]][] = [
   ["app/first-steps/screens/workspace.tsx", ["/welcome/import"]],
   ["app/metrics/[slug]/fill-past.tsx", ["/paste-values"]],
   ["app/metrics/[slug]/history-tab.tsx", ["/paste-values"]],
-  ["app/metrics/[slug]/metric-toolbar.tsx", ["/analyze"]],
   ["app/metrics/page.tsx", ["/paste-values"]],
   ["app/settings/library/recipes-section.tsx", ["/developer-tools/design"]],
   ["app/setup/ways.tsx", ["/paste-values"]],
