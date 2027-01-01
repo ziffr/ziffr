@@ -167,11 +167,12 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5">
-      <div className="flex min-h-11 items-center justify-between gap-2">
+      {/* Only where it holds a button: an empty row would push the page down. */}
+      {(view.at !== "pick" || picked.length > 0 || earlier.length > 0) && <div className="flex min-h-11 items-center justify-between gap-2">
         {view.at === "pick" && !picked.length && !wanted ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11 gap-1.5"><ArrowLeft aria-hidden />Back</Button>}
         {view.at !== "past" && earlier.length > 0 && <Button type="button" variant="ghost" onClick={() => setView({ at: "past" })} className="min-h-11">Earlier answers</Button>}
-      </div>
-      <div ref={heading} tabIndex={-1} className="outline-none" />
+      </div>}
+      <div ref={heading} tabIndex={-1} className="sr-only" />
 
       {view.at === "pick" && (
         <div className="space-y-5">
