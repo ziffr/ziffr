@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import { DECK_OFFERED_REFUSED, MAX_OFFERED_PER_DECK, OFFERED_PICK_WORDS } from "@ziffr/core/offered-limits";
 import { useOfferedPick } from "./offered-pick";
 import { SlotFills } from "./slot-fills";
+import { useMadeMetrics } from "./use-made-metrics";
 
 type Props = { templates: DeckTemplateSummary[]; metrics: { id: number; name: string }[]; people: Record<string, { name: string }> };
 
@@ -36,8 +37,9 @@ export function NewDeckFromTemplate(props: Props) {
   );
 }
 
-function NewDeckForm({ templates, metrics, people, onDone }: Props & { onDone: () => void }) {
+function NewDeckForm({ templates, metrics: listed, people, onDone }: Props & { onDone: () => void }) {
   const router = useRouter();
+  const { metrics, newMetric } = useMadeMetrics(listed);
   const nameId = useId();
   const templateId = useId();
   // The Offered Metrics this person may place (null for a Guest and while it loads), asked once the panel opens. A Slot whose slides
@@ -116,8 +118,8 @@ function NewDeckForm({ templates, metrics, people, onDone }: Props & { onDone: (
             {t && (
               <div className="space-y-3">
                 {t.slots.length > 0 && <h3 className="text-sm font-medium">Metrics for its places</h3>}
-                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} offered={offeredList ? { pick: { ...offeredList, used: 0, limit: MAX_OFFERED_PER_DECK }, view: null, full: OFFERED_PICK_WORDS.deckFull, refusals: t.offeredRefused.map((r) => (r ? DECK_OFFERED_REFUSED : null)) } : undefined} />
-                {!metrics.length && t.slots.length > 0 && <p className="text-sm text-muted-foreground">You see no Metrics yet to fill it with.</p>}
+                <SlotFills slots={t.slots} metrics={metrics} fills={fills} onChange={setFills} newMetric={newMetric} offered={offeredList ? { pick: { ...offeredList, used: 0, limit: MAX_OFFERED_PER_DECK }, view: null, full: OFFERED_PICK_WORDS.deckFull, refusals: t.offeredRefused.map((r) => (r ? DECK_OFFERED_REFUSED : null)) } : undefined} />
+                {!metrics.length && t.slots.length > 0 && <p className="text-sm text-muted-foreground">You see no Metrics yet to fill it with.{newMetric && " Choose New Metric above."}</p>}
               </div>
             )}
             <div className="flex justify-end gap-2 pt-1">

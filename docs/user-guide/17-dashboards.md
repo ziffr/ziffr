@@ -401,6 +401,7 @@ The title follows the values: "Revenue: 120 € (up 20.0 %)". The list **Words t
 In edit mode, open the menu of a Widget that shows several Metrics (scoreboard, ranking) and choose **Metrics…**.
 
 - The list holds the Widget's Metrics and the [Metric set](#the-metric-set). Add to the set to offer more.
+- **New Metric** [creates one right there](07-templates.md#create-a-metric-while-you-choose) and adds it to the set.
 - A ranking needs at least three Metrics of one unit, none a total of the others.
 - Metrics you may not see stay on the Widget; you cannot change an analysis that holds one.
 - A Widget following a Tag has no list.

@@ -6,12 +6,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { FieldLegend, FieldSet } from "@/components/ui/field";
 import { NativeSelect } from "@/components/ui/native-select";
 import { cn } from "@/lib/utils";
+import { useRef } from "react";
 import type { Slot } from "@ziffr/core/types";
 import type { OfferedPick } from "@ziffr/core/offered-picker";
+import { NewMetricHere, type NewMetricOffer } from "./new-metric-here";
 import { OfferedBadge, viewRefusal, whyNotOffered } from "./offered-pick";
 
 /** One field per Slot: a list to pick one Metric from, or boxes to tick for a Slot of several. */
-export function SlotFills({ slots, metrics, fills, onChange, original, tags = [], tagFillable = [], tagFills = [], onTagFills, offered }: {
+export function SlotFills({ slots, metrics, fills, onChange, original, tags = [], tagFillable = [], tagFills = [], onTagFills, offered, newMetric }: {
   /** `note` stands for ", one or more" after the label of a Slot of several. */
   slots: (Pick<Slot, "label" | "multiple"> & { note?: string })[]; metrics: { id: number; name: string; unit?: string; period?: string }[]; fills: number[][]; onChange: (fills: number[][]) => void;
   /** The names of the Metrics a Slot was made with, as far as the person sees them: shown as "In the original: …". */
@@ -20,9 +22,20 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
   /** The Offered Metrics this person may place (from the core, never a browser query) and the View the Slots are for: a group "From <source>" per
    * source Workspace, each with an "Offered" label; a View that takes none says why instead (spec 0100 decision 4). Omitted: nothing offered. */
   offered?: { pick: OfferedPick; view: string | null; full?: string; refusals?: (string | null)[] };
+  /** "New Metric" under each Slot, for who may create one; the Metric made is chosen in that Slot. */
+  newMetric?: NewMetricOffer;
   tags?: { id: string; name: string }[]; tagFillable?: boolean[]; tagFills?: (string | null)[]; onTagFills?: (tags: (string | null)[]) => void;
 }) {
   const setFills = onChange;
+  // A Metric is made while the person may go on choosing: it is added to what is chosen when it arrives, not when asked.
+  const latest = useRef(fills);
+  latest.current = fills;
+  const take = (i: number, made: { id: number; name: string }) => {
+    if (newMetric!.onCreated(made)) return;
+    const next = slots.map((_, j) => latest.current[j] ?? []);
+    next[i] = slots[i].multiple ? [...next[i], made.id] : [made.id];
+    onChange(next);
+  };
   const refusal = offered ? viewRefusal(offered.view) : null;
   const choices = offered && !refusal ? offered.pick.groups.flatMap((g) => g.metrics) : [];
   // A Deck Template says per Slot whether its slides can draw an Offered Metric (spec 0100 decision 4): a Slot that cannot lists none.
@@ -54,7 +67,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
         )}
         {tagFills[i] ? (
           <p className="text-sm text-muted-foreground">Shows every Metric with this Tag that the person looking may see. A Metric tagged later appears by itself.</p>
-        ) : slot.multiple ? (
+        ) : newMetric && !metrics.length && !slotChoices(i).length ? null : slot.multiple ? (
           <ul className="max-h-40 max-md:max-h-44 space-y-0.5 overflow-y-auto rounded-[var(--radius-control)] border border-input p-1.5">
             {metrics.map((m) => {
               const on = fills[i]?.includes(m.id) ?? false;
@@ -105,6 +118,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
             ))}
           </NativeSelect>
         )}
+        {newMetric && !tagFills[i] && <NewMetricHere offer={newMetric} slot={slot.label} prominent={!metrics.length && !slotChoices(i).length} onCreated={(m) => take(i, m)} />}
         {refusal && i === 0 && <p role="status" className="text-xs text-muted-foreground">{refusal}</p>}
         {offered?.refusals?.[i] && <p role="status" className="text-xs text-muted-foreground">{offered.refusals[i]}</p>}
         {slotChoices(i).length > 0 && !slot.multiple && (() => { const why = slotChoices(i).map((c) => whyNot(i, c)).find(Boolean); return why ? <p role="status" className="text-xs text-muted-foreground">{why}</p> : null; })()}

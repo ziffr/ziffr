@@ -1,15 +1,17 @@
 "use client";
 // "Metrics…" in a Widget's menu (GLOSSARY: Widget, Metric): a tick list in the side panel that switches Metrics of this
 // one Widget on or off. The core decides what may be listed and saved (`widget-list-edit.ts`).
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { WidgetMetricChoice } from "@ziffr/core/widget-list-edit";
+import { makeWidgetMetric } from "@/app/picker-metric-actions";
 import { loadWidgetMetrics, saveWidgetMetrics } from "@/app/dashboards/widget-metrics-actions";
 import { isActionError as failed } from "@/lib/action-error";
 import { askReveal } from "./reveal-confirm";
 import { SlideOverWindow } from "./slide-over-window";
 import { SlotFills } from "./slot-fills";
+import { useMayMakeMetric } from "./use-made-metrics";
 import { Button } from "./ui/button";
 
 /** What the limits say beside the question: "one or more", "3 to 12". */
@@ -24,6 +26,9 @@ function Choose({ widgetId, onDone }: { widgetId: number; onDone: () => void }) 
   const [ticked, setTicked] = useState<number[]>([]);
   const [busy, start] = useTransition();
   const router = useRouter();
+  const mayMake = useMayMakeMetric();
+  const latest = useRef(ticked);
+  latest.current = ticked;
   useEffect(() => {
     loadWidgetMetrics(widgetId).then((r) => {
       if (failed(r)) setRefused(r.error);
@@ -45,7 +50,18 @@ function Choose({ widgetId, onDone }: { widgetId: number; onDone: () => void }) 
   });
   return (
     <div className="min-w-0 space-y-3">
-      <SlotFills slots={[{ label: choice.question, multiple: true, note: limitWords(min, max, metrics.length) }]} metrics={metrics} fills={[ticked]} onChange={(f) => setTicked(f[0])} />
+      <SlotFills slots={[{ label: choice.question, multiple: true, note: limitWords(min, max, metrics.length) }]} metrics={metrics} fills={[ticked]} onChange={(f) => setTicked(f[0])}
+        newMetric={mayMake && !choice.ratings ? {
+          create: (name) => makeWidgetMetric(widgetId, name),
+          onCreated: (m) => {
+            // The list is asked of the core again: it says whether this widget can take the new Metric.
+            const next = (m as unknown as { choice: WidgetMetricChoice }).choice;
+            setChoice(next);
+            if (next.metrics.some((x) => x.id === m.id) && latest.current.length < next.max) setTicked([...latest.current, m.id]);
+            else toast.info(`“${m.name}” is created, but this widget cannot take it now.`);
+            return true;
+          },
+        } : undefined} />
       <p className="text-xs text-muted-foreground">{choice.ratings ? "Changes this widget only." : "Changes this widget only. To offer more Metrics here, add them to the dashboard\u2019s Metric set."}</p>
       <div className="flex justify-end gap-2">
         <Button variant="outline" className="max-md:min-h-11" onClick={onDone}>Cancel</Button>

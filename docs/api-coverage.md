@@ -365,6 +365,8 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `widgetMetricChoice` (widget-list-edit.ts): the tick list of a Widget's menu on the dashboard's screen; a program changes a Widget through the API's widget endpoints
 - `setWidgetMetrics` (widget-list-edit.ts): the save of the same tick list; no API route for it yet
 - `previewAddToEvery` (dashboard-metric-set.ts): the question asked on screen before "Add to every widget"
+- `createPickerMetric` (picker-metric.ts): "New Metric" inside a picker on screen; a program creates a Metric through the API's Metric endpoint
+- `createPickerMetricForWidget` (picker-metric.ts): the same from a Widget's tick list; a program creates a Metric and changes the Widget through the API
 - `addToEveryWidget` (dashboard-metric-set.ts): one step on the dashboard's screen; a program changes each widget's Metrics itself
 - `setMySettableLimit` (limits.ts): Your profile, Your limits (#518)
 - `mySettableLimits` (limits.ts): Your profile, Your limits (#518)

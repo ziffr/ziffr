@@ -101,7 +101,7 @@ A **Dashboard Template** is a whole dashboard with its widgets, layout and words
 
 1. Open [Dashboards](app:/dashboards) and start a new dashboard.
 2. Choose **A template** and pick one, for example **Weekly check-in**.
-3. Pick a Metric for each open place, once. For the Northwind "Sales monthly" example that could be Revenue, Gross margin, New customers and Churn rate.
+3. Pick a Metric for each open place, once. For the Northwind "Sales monthly" example that could be Revenue, Gross margin, New customers and Churn rate. If the Metric does not exist yet, choose **New Metric** under that place (see below).
 4. Name the dashboard and choose **Create dashboard**.
 
 The preview in the list is drawn with made-up numbers. Ziffr ships eight templates.
@@ -116,6 +116,15 @@ The preview in the list is drawn with made-up numbers. Ziffr ships eight templat
 | Target tracker | Three Metrics, each as its latest value and its periods coloured by whether they were on target |
 | Weekly check-in | Four numbers with their change since last period, and the last values of the first two |
 | Board pack | A written Finding on the first Metric (change on last year) and an annotated trend for the second |
+
+### Create a Metric while you choose
+
+Under each open place there is **New Metric**, so you can start without a single Metric.
+
+1. Choose **New Metric**, type its name and press Enter or **Create Metric**.
+2. The new Metric is chosen in that place. Your template, the name you typed and your other choices stay.
+
+Only the name is asked. Everything else is as for any new Metric: monthly, no unit. Nobody is asked for its numbers until you say who, on the Metric. The same button is in the window for using a widget template, in a widget's **Metrics…** (the new Metric also joins the [Metric set](17-dashboards.md#the-metric-set)) and in **From a Deck Template**. It is not there for a Guest or in the demo, nor where only Ratings or only Metrics with a breakdown fit.
 
 ### Save a dashboard as a template
 
