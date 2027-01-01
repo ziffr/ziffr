@@ -18,7 +18,7 @@ import { memoised, settingsChanged } from "./workspace-row";
 export type KitThing = "metric" | "dashboard" | "deck" | "workflow";
 
 /** What is said wherever a locked kit refuses something. */
-export const KIT_LOCKED = "This belongs to a Starter Kit that is locked: its trial or unlock code has ended. Your numbers are kept and can be exported. An Owner or Admin can enter an unlock code under Starter Kits.";
+export const KIT_LOCKED = "This belongs to a Starter Kit that is locked: its trial or unlock code has ended. Your values are kept and can be exported. An Owner or Admin can enter an unlock code under Starter Kits.";
 
 /** A Kit Price in words, or null for a free kit. */
 export function priceText(price: Pack["price"]): string | null {

@@ -29,6 +29,21 @@ const click = (selector: string) => act(async () => { document.body.querySelecto
 const pick = async (id: string) => { await click('[aria-label$="template"]:not([aria-label^="Remove"])'); await click(`[data-template="${id}"]`); };
 
 describe("A Feed on New metric", () => {
+  it("posts nobody picked before the change to From a system, except the viewer", async () => {
+    host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
+    const people = [{ id: "u1", name: "Ada", role: "owner", color: "red" }, { id: "u2", name: "Ben", role: "member", color: "blue" }];
+    const show = (mode: "people" | "feed") => act(async () => { root.render(<form><PeriodProvider initial="week"><WhoSendsIt mode={mode} people={people} initial={["u1", "u2"]} viewer="u1" feeds={[]} mayCreateFeeds={false} outlook={{ mayAddNew: true, companyDomain: null, trial: null, contacts: {}, roles: {} }} /></PeriodProvider></form>); });
+    const sent = (name: string) => new FormData(host.querySelector("form")!).getAll(name);
+    await show("people");
+    await act(async () => { [...host.querySelectorAll("button")].find((b) => b.textContent?.includes("Add another person"))!.click(); });
+    expect(sent("submitters")).toEqual(["u1", "u2"]);
+    expect(sent("new_people")).toHaveLength(1);
+    await show("feed");
+    expect(sent("submitters")).toEqual(["u1"]);
+    expect(sent("new_people")).toEqual([]);
+  });
+
+
   it("posts a chosen Feed and its template", async () => {
     await mount(true);
     expect(host.querySelector("#new-feed-template")).toBeNull();

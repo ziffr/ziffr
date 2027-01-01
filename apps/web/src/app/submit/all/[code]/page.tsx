@@ -8,7 +8,7 @@ import { BrandBar } from "@/components/brand-bar";
 import { LookScope } from "@/components/look-scope";
 import { CombinedFields } from "./combined-fields";
 
-export const metadata: Metadata = { title: "Your numbers", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: "Your values", robots: { index: false, follow: false } };
 
 /** The combined form, or the one page every link that opens nothing gets, whatever the reason. */
 export default async function CombinedSubmitPage({ params }: { params: Promise<{ code: string }> }) {
@@ -38,7 +38,7 @@ export default async function CombinedSubmitPage({ params }: { params: Promise<{
             intro={
               <>
                 <div className="text-xs text-muted-foreground">Hi {form.firstName}, please report</div>
-                <h1 className="mt-1 text-xl font-semibold">Your numbers</h1>
+                <h1 className="mt-1 text-xl font-semibold">Your values</h1>
                 <p className="mt-1 text-sm text-muted-foreground">Fill in the ones you know and leave the rest empty. You can open this page again later.</p>
               </>
             }

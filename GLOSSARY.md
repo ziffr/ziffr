@@ -228,7 +228,7 @@ A person allowed to record observations for a given metric: a Member, a Guest, a
 _Avoid_: Reporter, contributor
 
 **Waiting Submitter**:
-A person a trial's Owner or Admin named as a Submitter of a Metric whom Ziffr may not write to yet: written down and sent nothing, then invited once the Owner has recorded a first value. A colleague at the Owner's company domain does not wait.
+A person a trial's Owner or Admin named as a Submitter of a Metric whom Ziffr may not write to yet: written down and sent nothing, then invited once the Owner has recorded a first value. A colleague at the Owner's company domain does not wait, and joins as a Member; anyone else named joins as a Guest.
 _Avoid_: Queued invite, pending user
 
 **Feedback Prompt**:

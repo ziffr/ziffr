@@ -954,6 +954,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `createWithPeople` (waiting-submitters.ts): New metric in the app with the people named beside it; a program creates the Metric and sets Submitters with the operations it has
 - `addPeopleAsSubmitters` (waiting-submitters.ts): the new-Metric form's step for naming people in a trial; a program sets Submitters with the operations it has and proposes invitations
 - `waitingSubmitters` (waiting-submitters.ts): the Metric's screen shows who waits in a trial; screen only
+- `joiningSubmitters` (waiting-submitters.ts): the confirmation after New metric says who joins as a Member or a Guest; screen only
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)
 - `announceRetentions` (retention-setting.ts): the one notice per person after a bulk Retention change; a program never sets a Retention (spec 0033)
 - `announceDefaultRetention` (retention-setting.ts): records and tells the default Retention copied into a new Metric, inside Metric creation (spec 0033)

@@ -24,6 +24,6 @@ Set it up and use it as usual. Under **Starter Kits** you see the days left, the
 
 ## If you do not buy
 
-When the trial or the last day of your code is over, the kit is locked. Your numbers are kept and can be exported, and what you made yourself stays. [A Starter Kit with a price](23-starter-kits.md#a-starter-kit-with-a-price) says exactly what is closed. To leave, export what you need and remove the kit. Removing a solution that created its own Workspaces [deletes those Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces).
+When the trial or the last day of your code is over, the kit is locked. Your values are kept and can be exported, and what you made yourself stays. [A Starter Kit with a price](23-starter-kits.md#a-starter-kit-with-a-price) says exactly what is closed. To leave, export what you need and remove the kit. Removing a solution that created its own Workspaces [deletes those Workspaces](23-starter-kits.md#a-starter-kit-with-its-own-workspaces).
 
 An unlock code you enter later opens the kit again.

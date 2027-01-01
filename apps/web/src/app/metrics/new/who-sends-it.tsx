@@ -16,7 +16,7 @@ import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } fr
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
 import { useFormPeriod } from "./period";
-import { newPersonOutcome, personWords } from "./person-words";
+import { newPersonOutcome, newPersonRole, personWords } from "./person-words";
 import type { PeopleOutlook } from "@ziffr/core/waiting-submitters";
 
 /** A person who may be a Submitter: name, role and colour only. */
@@ -40,9 +40,11 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const change = (key: number, part: Partial<{ name: string; email: string }>) => setAdded((rows) => rows.map((r) => (r.key === key ? { ...r, ...part } : r)));
   const outcomeOf = (id: string) => outlook?.contacts[id] ?? "asked";
   const others = chosen.filter((id) => id !== viewer);
-  const newOnes = added.filter((r) => r.name.trim() && r.email.includes("@")).map((r) => ({ ...r, outcome: newPersonOutcome(r.email, outlook) }));
+  const newOnes = added.filter((r) => r.name.trim() && r.email.includes("@")).map((r) => ({ ...r, outcome: newPersonOutcome(r.email, outlook), role: newPersonRole(r.email, outlook) }));
   const reaches = (o: string) => o !== "waiting" && o !== "added";
-  const sends = others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)) || (chosen.includes(viewer) && now);
+  // With "From a system" chosen, people picked or typed before stay on screen state but are not posted or asked.
+  const posted = mode === "people" ? chosen : chosen.filter((id) => id === viewer);
+  const sends = (mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)))) || (chosen.includes(viewer) && now);
   useEffect(() => { onSends?.(sends); }, [sends, onSends]);
   // The Workflow is chosen further down the same form (More options); its next day is said beside the choice.
   const root = useRef<HTMLDivElement>(null);
@@ -72,8 +74,8 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   return (
     <div ref={root} className="grid gap-4">
         {mine && !now && <input type="hidden" name="ask_me" value="0" />}
-        {chosen.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
-        {added.length > 0 && <input type="hidden" name="new_people" value={JSON.stringify(added.map(({ name, email }) => ({ name, email })))} />}
+        {posted.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
+        {mode === "people" && added.length > 0 && <input type="hidden" name="new_people" value={JSON.stringify(added.map(({ name, email }) => ({ name, email })))} />}
         {mode === "feed" && !demo && feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
         {mode === "feed" && !demo && isNew && newName.trim() && <input type="hidden" name="new_feed" value={newName.trim()} />}
         {mode === "feed" && !demo && template && !misfit && feedName && <input type="hidden" name="template" value={template} />}
@@ -116,7 +118,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
           )}
           {others.length > 0 && (
             <ul className="grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {others.map((id) => byId.get(id) && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id))}</li>)}
+              {others.map((id) => byId.get(id) && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id), outlook?.roles[id])}</li>)}
             </ul>
           )}
           {added.map((r, i) => {
@@ -134,7 +136,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
                     <X className="size-4" aria-hidden />
                   </Button>
                 </div>
-                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome)}</p>}
+                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role)}</p>}
               </div>
             );
           })}

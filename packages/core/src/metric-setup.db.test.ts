@@ -146,3 +146,20 @@ describe("metricSetupFor", () => {
     expect(c.lines.find((l) => l.id === "asked")!.text).toContain("Nobody is asked for it");
   });
 });
+
+describe("somebody written down and not asked yet", () => {
+  it("is not said to be asked or to may send values, and only those who manage the Metric are told of them", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member"); const vera = await w.person("member");
+    const m = await w.metric(sara, { name: "Leads" });
+    await w.token(m.id, ben);
+    await share(w.actor(sara), "metric", m.id, vera, "viewer");
+    await db().from("waiting_submitters").insert({ metric_id: m.id, person_id: ben, workspace_id: w.id, added_by: sara }).throwOnError();
+    const mine = await metricSetupFor(w.actor(sara), m.id);
+    expect(mine.lines.find((l) => l.id === "asked")!.text).toBe("Nobody is asked yet.");
+    expect(idsOf(mine)).not.toContain("submitters");
+    expect(mine.lines.find((l) => l.id === "waiting")!.text).toContain("is not asked yet");
+    const viewer = await metricSetupFor(w.actor(vera), m.id);
+    expect(idsOf(viewer)).not.toContain("waiting");
+    expect(viewer.text).not.toContain("member " + ben.slice(2, 6));
+  });
+});

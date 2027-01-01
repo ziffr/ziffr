@@ -30,7 +30,7 @@ import { getMetrics, getSeriesValues } from "./workspace-data";
 import type { Metric, WorkflowConfig } from "./types";
 
 /** One sentence of the summary: `id` names what it is about (for tests and screens), `label` is its short heading. */
-export type SetupLine = { id: "counted" | "second_value" | "asked" | "submitters" | "sees" | "unit" | "target" | "alerts" | "workflow" | "next_step" | "retention"; label: string; text: string };
+export type SetupLine = { id: "counted" | "second_value" | "asked" | "submitters" | "waiting" | "sees" | "unit" | "target" | "alerts" | "workflow" | "next_step" | "retention"; label: string; text: string };
 
 /** The summary of one Metric: its lines, the same as plain text, and what to do next, when there is something. */
 export type MetricSetup = {
@@ -52,7 +52,7 @@ const NAMES_MAX = 8;
 /** Words other people wrote, for the assistant's text: in quotes, without quote marks, line breaks or control characters, cut to 80. */
 export const quoted = (s: string) => `“${s.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029"“”„‟«»]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80)}”`;
 /** A person in a line: their name, and whether it is the viewer. */
-export type Party = { name: string; self: boolean; /** A Feed, not a person. */ system?: boolean };
+export type Party = { name: string; self: boolean; /** A Feed, not a person. */ system?: boolean; /** Named, not asked yet (GLOSSARY: Waiting Submitter). */ waits?: boolean };
 /** Parties as words: for the screen the viewer is "you" (first) and the others plain; for the assistant every name is quoted. */
 const partyWords = (all: Party[], say: boolean) => (say ? all.map((p) => quoted(p.name)) : [...all.filter((p) => p.self).map(() => "you"), ...all.filter((p) => !p.self).map((p) => p.name)]);
 
@@ -65,10 +65,16 @@ export async function submittersSeen(actor: Actor, metric: Pick<Metric, "id">): 
   const ids = [...new Set(tokens.map((t) => t.submitter_id as string))];
   if (!ids.length) return [];
   // A Guest is shown nobody but themselves (peopleFor), and no Feed.
-  const [people, { data: feeds }] = await Promise.all([peopleFor(actor), actor.role === "guest" ? Promise.resolve({ data: [] }) : db().from("feeds").select("person_id, name").eq("workspace_id", actor.workspaceId).in("person_id", ids)]);
+  const [people, { data: feeds }, { data: waiting, error }] = await Promise.all([
+    peopleFor(actor),
+    actor.role === "guest" ? Promise.resolve({ data: [] }) : db().from("feeds").select("person_id, name").eq("workspace_id", actor.workspaceId).in("person_id", ids),
+    db().from("waiting_submitters").select("person_id").eq("metric_id", metric.id).eq("workspace_id", actor.workspaceId),
+  ]);
+  if (error) throw new Error("Who is waiting could not be read.");
+  const waits = new Set((waiting ?? []).map((w) => w.person_id as string));
   const feed = new Map((feeds ?? []).map((f) => [f.person_id as string, f.name as string]));
   const person = new Map(people.map((p) => [p.id, p.name]));
-  return ids.flatMap((id) => (feed.has(id) ? [{ name: feed.get(id)!, self: id === actor.personId, system: true }] : person.has(id) ? [{ name: person.get(id)!, self: id === actor.personId }] : [])).sort((a, b) => a.name.localeCompare(b.name));
+  return ids.flatMap((id): Party[] => (feed.has(id) ? [{ name: feed.get(id)!, self: id === actor.personId, system: true }] : person.has(id) ? [{ name: person.get(id)!, self: id === actor.personId, ...(waits.has(id) ? { waits: true } : {}) }] : [])).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Who sees the Metric and why, from the sharing panel's own answer: the owner, and those it is shared with or through a Group.
@@ -134,7 +140,10 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
     add("second_value", "A second value", second);
 
     // Only the owner, who sent the requests, is told who was asked; an Editor, a Viewer or a Guest never is.
-    const submitters = await submittersSeen(actor as Actor, metric);
+    const named = await submittersSeen(actor as Actor, metric);
+    // Somebody not asked yet has no way to send a value, so no line says they are asked or may send one.
+    const submitters = named.filter((p) => !p.waits);
+    const waiting = named.filter((p) => p.waits);
     const ways = WAYS.filter((x) => metric.sources.includes(x)).map((x) => WAY_WORD[x]);
     // Which way values may come in, for a line about someone's own way ("your") or about others ("a").
     const chat = metric.sources.some((x) => x === "slack" || x === "teams" || x === "telegram" || x === "whatsapp");
@@ -146,7 +155,8 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
         const who = partyWords(submitters, say);
         return cap(`${list(who)} ${who.length === 1 && !(self && !say) ? "is" : "are"} asked ${EVERY[metric.period]}${ways.length ? ` by ${list(ways)}` : ""}.`);
       };
-      if (!submitters.length) add("asked", "Who is asked", "Nobody is asked yet: add Submitters under Who submits on the Settings tab.");
+      if (!named.length) add("asked", "Who is asked", "Nobody is asked yet: add Submitters under Who submits on the Settings tab.");
+      else if (!submitters.length) add("asked", "Who is asked", "Nobody is asked yet.");
       else if (!w) add("asked", "Who is asked", `Nobody is asked on a schedule yet. A Workflow asks someone ${EVERY[metric.period]}: add one to start.`);
       else add("asked", "Who is asked", askedLine(false), askedLine(true));
     }
@@ -157,6 +167,11 @@ export async function metricSetupFor(actor: Actor | KeyActor, metricId: number):
       };
       add("submitters", "Who may submit", line(false), line(true));
     } else if (!owner) add("submitters", "Who may submit", answers(false) ? `Values can come in by ${answers(false)}.` : "No way to send values is open.");
+    // Who waits is the owner's and the Editors' to know, as on the Metric's page; others are simply not told of them.
+    if (waiting.length && "role" in actor && (await canEditMetric(actor as Actor, metric.id))) {
+      const line = (say: boolean) => `${cap(list(partyWords(waiting, say)))} ${waiting.length === 1 ? "is" : "are"} not asked yet. Who submits on the Settings tab says why.`;
+      add("waiting", "Not asked yet", line(false), line(true));
+    }
   }
 
   // The Workflow and when it asks: its name and schedule are shown to everyone who sees the Metric, as its page does.

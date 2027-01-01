@@ -119,14 +119,14 @@ export function SendFirst({ ws, view, reload, go, leave }: SendProps) {
     return (
       <div className="space-y-6">
         <div>
-          <ScreenHeading key="in" title={value.byReply ? "Your reply arrived" : "Value recorded"}>Your number is on record.</ScreenHeading>
+          <ScreenHeading key="in" title={value.byReply ? "Your reply arrived" : "Value recorded"}>Your value is on record.</ScreenHeading>
           <Facts label="Your first value" rows={[[value.metric, `${value.value} for ${value.period}`]]} />
           {value.waitsApproval && <p className="mt-3 text-sm">It waits for approval. It counts as in.</p>}
         </div>
         <section aria-labelledby="fs-open">
           <h2 id="fs-open" className="mb-2 text-sm font-medium">Now open to you</h2>
           <ul className="list-disc space-y-1 pl-5 text-sm">
-            <li>{value.waitsApproval ? "Your dashboard shows this number once it is approved" : "Your dashboard shows its first number"}</li>
+            <li>{value.waitsApproval ? "Your dashboard shows this value once it is approved" : "Your dashboard shows its first value"}</li>
             {progress.canInvite && <li>You can invite colleagues</li>}
           </ul>
         </section>

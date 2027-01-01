@@ -25,8 +25,8 @@ export function DashboardStep({ workspaceId, firstName, metrics, data, addUrl, e
   if (!metrics.length) {
     return (
       <>
-        <ScreenHeading title="Your Dashboard needs a number first.">A Dashboard shows the numbers you follow.</ScreenHeading>
-        <Button type="button" className="h-11 w-full md:h-10" onClick={() => window.location.assign(addUrl ?? finishUrl("home"))}>{addUrl ? "Add a number" : "Go to Ziffr"}</Button>
+        <ScreenHeading title="Your Dashboard needs a Metric first.">A Dashboard shows the Metrics you follow.</ScreenHeading>
+        <Button type="button" className="h-11 w-full md:h-10" onClick={() => window.location.assign(addUrl ?? finishUrl("home"))}>{addUrl ? "Add a Metric" : "Go to Ziffr"}</Button>
       </>
     );
   }
@@ -53,12 +53,12 @@ export function DashboardStep({ workspaceId, firstName, metrics, data, addUrl, e
         {metrics.length > 1 ? `All ${metrics.length} numbers are shown this way. ` : ""}You can change it, and add more, at any time.
         {count ? "" : " No number is in yet: the Dashboard fills in when the first one arrives."}
       </ScreenHeading>
-      <RadioGroup aria-label="How the number is shown" value={look} onValueChange={(v) => setLook(v as string)} className="gap-3">
+      <RadioGroup aria-label="How the Metric is shown" value={look} onValueChange={(v) => setLook(v as string)} className="gap-3">
         {LOOKS.map(([template, label]) => (
           <label key={template} className="block cursor-pointer rounded-[var(--radius-card)] border border-border p-3 has-[[data-checked]]:border-foreground">
             <span className="flex min-h-11 items-center gap-3 font-medium"><RadioGroupItem value={template} />{label}</span>
             {/* Read out with the choice, as the picture below is not. */}
-            {showsExample(template, count) && <span className="mb-1 block text-sm font-medium text-muted-foreground">Example, not your numbers</span>}
+            {showsExample(template, count) && <span className="mb-1 block text-sm font-medium text-muted-foreground">Example, not your values</span>}
             {/* A picture of the choice: nothing in it takes the pointer or the keyboard. */}
             <span inert className={cn("pointer-events-none flex h-40 min-w-0 flex-col overflow-hidden", showsExample(template, count) && "opacity-60 grayscale")} aria-hidden>
               <span className="@container min-h-0 flex-1"><WidgetBody widget={{ template, metric_ids: [metrics[0]], settings: {} }} data={showsExample(template, count) ? example : data} /></span>

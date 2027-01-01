@@ -32,9 +32,9 @@ export async function createRatingAction(input: RatingFormInput) {
     // means nobody, as for a Number; the form ticks the creator to start with.
     const submitters = Array.isArray(input.submitters) ? input.submitters.slice(0, 500).map(String) : [];
     const numberStyle = await getNumberStyle();
-    const made = await createWithPeople(actor, submitters, newPeopleFrom(input.newPeople), (ids) => createRating(actor, {
+    const made = await createWithPeople(actor, submitters, newPeopleFrom(input.newPeople), (ids, hold) => createRating(actor, {
       submitters: ids, askMe: input.askMe !== false, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
-      ...scaleChoice(input.scalePreset, input.steps), settings: parseNewMetricSettings(input.settings), numberStyle,
+      ...scaleChoice(input.scalePreset, input.steps), settings: hold(parseNewMetricSettings(input.settings)), numberStyle,
     } as never));
     revalidatePath("/", "layout");
     return made;

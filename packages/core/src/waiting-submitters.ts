@@ -1,12 +1,14 @@
 // Waiting Submitter (GLOSSARY): someone named as a Submitter in a Trial Workspace whom Ziffr has not yet invited or
 // asked. Colleagues at the company domain of the Owner's proven address are invited and asked at once; anyone else is
-// written down, gets nothing, and is invited once the Owner has recorded a first value (spec 0040, ADR 0015).
+// written down, gets nothing, and is invited once the Owner has recorded a first value (spec 0040, ADR 0015). Whoever is
+// named joins as a Member (a colleague) or a Guest (anyone else), in a trial and outside one.
 import { assertCan, can, Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
 import { inDemoVisit } from "./demo-visitor-words";
 import { inviteByEmail } from "./invitations";
 import type { MailTransport } from "./mail";
 import { addContact } from "./team";
+import type { NewMetricSettings } from "./new-metric-settings";
 import { addSubmitters, assertSubmittersIn, editableMetric, metricEffects, SUBMITTERS_PER_CHANGE, type MetricEffects } from "./metrics";
 import { cleanContact } from "./people";
 import { openRows } from "./sealed-columns";
@@ -14,6 +16,8 @@ import { peopleIn } from "./submissions";
 import { trialLimitsInEffect } from "./trial-limits-in-effect";
 import { trialPeople } from "./trial-usage";
 import { trialEndsAtRead, trialLimitMessage } from "./trials";
+import { personBlockedIn } from "./user-block";
+import { setStandIn } from "./workflows";
 
 /** One person to make a Submitter: somebody already in the Workspace, or a new name and address. */
 export type PersonToAdd = { personId: string } | { name: string; email: string };
@@ -22,8 +26,9 @@ export type PersonToAdd = { personId: string } | { name: string; email: string }
  * waiting for the trial to open; or added with nothing sent (no way to reach them, or they submitted already). */
 export type AddedPerson = { personId: string; name: string; outcome: "asked" | "invited_and_asked" | "invited" | "waiting" | "added" };
 
-/** Somebody who has not been asked yet: not yet invited ("waiting"), or invited and asked once they accept. */
-export type WaitingPerson = { personId: string; name: string; state: "waiting" | "invited" };
+/** Somebody who has not been asked yet: not yet invited ("waiting"), invited and asked once they accept ("invited"), or
+ * the same with an invitation whose email could not be sent ("unsent"). */
+export type WaitingPerson = { personId: string; name: string; state: "waiting" | "invited" | "unsent" };
 
 type ContactRow = { person_id: string; email: string | null; slack_handle: string | null; phone: string | null };
 type Standing = { companyDomain: string | null; open: boolean };
@@ -39,6 +44,11 @@ async function standing(workspaceId: string): Promise<Standing> {
 }
 
 const domainOf = (email: string) => (/^[^@]+@[^@]+$/.test(email) ? email.split("@")[1].toLowerCase() : "");
+
+/** What somebody named at the create step joins as: a colleague at the Owner's proven company domain (never free mail) as a
+ * Member, anyone else as a Guest. In a trial and outside one. */
+export type JoinRole = "member" | "guest";
+const joinRole = (email: string, companyDomain: string | null): JoinRole => (companyDomain !== null && domainOf(email) === companyDomain ? "member" : "guest");
 
 /** The Contacts among these people, with their details opened. */
 async function contactsAmong(workspaceId: string, ids: string[]): Promise<Map<string, ContactRow>> {
@@ -79,6 +89,8 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
   // Everything is checked before anybody is made.
   const known = await peopleIn(ws, { contactDetails: true });
   const ids = new Set<string>();
+  // Those given by name and address: they are invited outside a trial too.
+  const named = new Set<string>();
   const fresh = new Map<string, { name: string; email: string }>();
   for (const p of people as Record<string, unknown>[]) {
     const id = existingId(p);
@@ -88,7 +100,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
     if (!c.ok) throw new Refused(c.reason);
     if (!c.email) throw new Refused("Give each person a name and an email address.");
     const there = known.find((k) => k.email?.toLowerCase() === c.email);
-    if (there) ids.add(there.id);
+    if (there) { ids.add(there.id); named.add(there.id); }
     else fresh.set(c.email, { name: c.name, email: c.email });
   }
   if (fresh.size) assertCan(actor, "manage-members");
@@ -100,7 +112,11 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
   const before = await contactsAmong(ws, [...ids]);
   if (running) await assertRoomToWait(ws, [...before.keys()], fresh.size);
 
-  for (const p of fresh.values()) ids.add(await addContact(actor, p));
+  for (const p of fresh.values()) {
+    const id = await addContact(actor, p);
+    ids.add(id);
+    named.add(id);
+  }
   const all = [...ids];
   const contacts = await contactsAmong(ws, all);
 
@@ -113,7 +129,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
       if (!colleague && !rules.open) { plan.set(c.person_id, "waiting"); continue; }
       try {
         const there = await openInvitation(ws, c.person_id, c.email);
-        const emailed = there === "none" ? (await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: c.person_id }, transport)).emailed : there === "emailed";
+        const emailed = there === "none" ? (await inviteByEmail(actor, { email: c.email, role: joinRole(c.email, rules.companyDomain), contactPersonId: c.person_id }, transport)).emailed : there === "emailed";
         // Asking by email only: a typed Slack handle or number is nothing anyone proved. And only after the invitation
         // really went out: a stopped address or a failed send is asked once they accept.
         plan.set(c.person_id, colleague && emailed && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited");
@@ -146,6 +162,18 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
       return r;
     },
   });
+  // Outside a trial they are asked as always, and invited as well. A failed invitation does not undo that.
+  if (!ends && named.size && can(actor, "manage-members") && !inDemoVisit(actor)) {
+    const { companyDomain } = await standing(ws);
+    for (const c of (await contactsAmong(ws, [...named])).values()) {
+      if (!c.email) continue;
+      try {
+        if ((await openInvitation(ws, c.person_id, c.email)) === "none") await inviteByEmail(actor, { email: c.email, role: joinRole(c.email, companyDomain), contactPersonId: c.person_id }, transport);
+      } catch (e) {
+        console.error(`Waiting Submitters: an invitation could not be made (${e instanceof Error ? e.message : "error"}).`);
+      }
+    }
+  }
   const names = new Map((await peopleIn(ws)).map((p) => [p.id, p.name]));
   return all.map((id) => {
     const what = plan.get(id);
@@ -156,7 +184,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
 
 /** What New metric says will happen to a person, before saving. `contacts` covers the Contacts only (a Member is asked);
  * `companyDomain` goes only to who may add a new address, who is the only one told apart by it. */
-export type PeopleOutlook = { mayAddNew: boolean; trial: { open: boolean; companyDomain: string | null } | null; contacts: Record<string, AddedPerson["outcome"]> };
+export type PeopleOutlook = { mayAddNew: boolean; companyDomain: string | null; trial: { open: boolean } | null; contacts: Record<string, AddedPerson["outcome"]>; roles: Record<string, JoinRole> };
 
 /** What adding each Contact would do, and what a new address would meet. Says outcomes only, never an address. */
 export async function peopleOutlook(actor: Actor): Promise<PeopleOutlook> {
@@ -164,20 +192,23 @@ export async function peopleOutlook(actor: Actor): Promise<PeopleOutlook> {
   const ws = actor.workspaceId;
   const manages = can(actor, "manage-members") && !inDemoVisit(actor);
   const ends = await trialEndsAtRead(ws, true);
-  const rules = ends !== null && ends.getTime() > Date.now() ? await standing(ws) : null;
+  const now = await standing(ws);
+  const rules = ends !== null && ends.getTime() > Date.now() ? now : null;
   const { data, error } = await db().from("contacts").select("person_id").eq("workspace_id", ws);
   if (error) throw new Error("The people could not be read.");
   const contacts: PeopleOutlook["contacts"] = {};
+  const roles: PeopleOutlook["roles"] = {};
   for (const c of (await contactsAmong(ws, (data ?? []).map((r) => r.person_id as string))).values()) {
     const reachable = Boolean(c.email || c.slack_handle || c.phone);
     if (!rules) contacts[c.person_id] = !ends && reachable ? "asked" : "added";
     else if (!c.email || !manages) contacts[c.person_id] = "added";
     else {
       const colleague = rules.companyDomain !== null && domainOf(c.email) === rules.companyDomain;
+      roles[c.person_id] = joinRole(c.email, rules.companyDomain);
       contacts[c.person_id] = !colleague && !rules.open ? "waiting" : colleague && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited";
     }
   }
-  return { mayAddNew: manages, trial: rules ? { open: rules.open, companyDomain: manages ? rules.companyDomain : null } : null, contacts };
+  return { mayAddNew: manages, companyDomain: manages ? now.companyDomain : null, trial: rules ? { open: rules.open } : null, contacts, roles };
 }
 
 /** The new names and addresses a browser sent with New metric, checked before anything is made. */
@@ -196,10 +227,20 @@ function newPeopleSent(actor: Actor, input: unknown): { name: string; email: str
   });
 }
 
+/** What New metric could not do after the Metric was made. */
+export type LeftOut = { peopleLeftOut?: boolean; standInsLeftOut?: boolean };
+
+/** Takes the Stand-ins out of new-Metric settings for the people who are added only afterwards. */
+export type HoldStandIns = <S extends Pick<NewMetricSettings, "standIns"> | undefined>(settings: S) => S;
+
 /** Makes a Metric with the people New metric named. `create` makes it with those who may be asked as always; new people,
  * and in a running trial every Contact, are then added by addPeopleAsSubmitters, which says who is asked and who waits.
- * `peopleLeftOut` says the Metric is there but not everyone could be added. */
-export async function createWithPeople<T extends object>(actor: Actor, submitters: string[], newPeople: unknown, create: (submitters: string[]) => Promise<T>, effects: MetricEffects = metricEffects, transport?: MailTransport): Promise<T & { peopleLeftOut?: boolean }> {
+ * `peopleLeftOut` says the Metric is there but not everyone could be added.
+ *
+ * A Stand-in chosen for one of those added afterwards would be refused while the Metric is made, as that person is no
+ * Submitter yet: `create` passes its settings through `hold`, and the Stand-in is set once they are one.
+ * `standInsLeftOut` says it could not be (the Metric was handed to another Metric Owner in the same step, say). */
+export async function createWithPeople<T extends object>(actor: Actor, submitters: string[], newPeople: unknown, create: (submitters: string[], hold: HoldStandIns) => Promise<T>, effects: MetricEffects = metricEffects, transport?: MailTransport): Promise<T & LeftOut> {
   const fresh = newPeopleSent(actor, newPeople);
   const ids = [...new Set(submitters.map(String))];
   const ws = actor.workspaceId;
@@ -209,14 +250,28 @@ export async function createWithPeople<T extends object>(actor: Actor, submitter
   const later: PersonToAdd[] = [...contacts.map((personId) => ({ personId })), ...fresh];
   // Before the Metric is made, so that a full trial leaves nothing half done.
   if (running && later.length) await assertRoomToWait(ws, contacts, fresh.length);
-  const made = await create(ids.filter((id) => !contacts.includes(id)));
+  let held: [string, string][] = [];
+  const hold: HoldStandIns = (settings) => {
+    if (!settings?.standIns) return settings;
+    const chosen = Object.entries(settings.standIns).filter(([, to]) => to);
+    held = chosen.filter(([id]) => contacts.includes(id));
+    return { ...settings, standIns: Object.fromEntries(chosen.filter(([id]) => !contacts.includes(id))) };
+  };
+  const made = await create(ids.filter((id) => !contacts.includes(id)), hold);
   const metricId = (made as { id?: unknown } | null)?.id;
   if (typeof metricId !== "number" || !later.length) return made;
   try {
     for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), effects, transport);
   } catch (e) {
     console.error(`Waiting Submitters: not everyone could be added to a new Metric (${e instanceof Error ? e.message : "error"}).`);
-    return { ...made, peopleLeftOut: true };
+    // A Stand-in is set on a Submitter's Token, which may not be there.
+    return { ...made, peopleLeftOut: true, ...(held.length ? { standInsLeftOut: true } : {}) };
+  }
+  try {
+    for (const [submitter, standIn] of held) await setStandIn(actor, metricId, submitter, standIn);
+  } catch (e) {
+    console.error(`Waiting Submitters: a Stand-in could not be set on a new Metric (${e instanceof Error ? e.message : "error"}).`);
+    return { ...made, standInsLeftOut: true };
   }
   return made;
 }
@@ -241,7 +296,42 @@ export async function waitingSubmitters(actor: Actor, metricId: number): Promise
   if (!data?.length) return [];
   const submits = new Set((tokens ?? []).map((t) => t.submitter_id as string));
   const names = new Map((await peopleIn(actor.workspaceId)).map((p) => [p.id, p.name]));
-  return data.filter((r) => submits.has(r.person_id as string)).map((r) => ({ personId: r.person_id as string, name: names.get(r.person_id as string) ?? "", state: r.invited_at ? "invited" as const : "waiting" as const }));
+  const listed = data.filter((r) => submits.has(r.person_id as string));
+  // Invited people whose invitation never left: "has an invitation" would not be true of them.
+  const invited = await contactsAmong(actor.workspaceId, listed.filter((r) => r.invited_at).map((r) => r.person_id as string));
+  return Promise.all(listed.map(async (r) => {
+    const personId = r.person_id as string;
+    const email = invited.get(personId)?.email;
+    const state = !r.invited_at ? "waiting" as const : email && (await openInvitation(actor.workspaceId, personId, email)) !== "emailed" ? "unsent" as const : "invited" as const;
+    return { personId, name: names.get(personId) ?? "", state };
+  }));
+}
+
+/** Who of a Metric's Submitters joins the Workspace, and as what; `emailFailed` for an invitation that never left and is
+ * not already told by waitingSubmitters. For those who may invite: names and roles only, never an address. */
+export async function joiningSubmitters(actor: Actor, metricId: number): Promise<{ name: string; role: JoinRole; emailFailed: boolean }[]> {
+  await editableMetric(actor, metricId, "who submits");
+  if (!can(actor, "manage-members")) return [];
+  const ws = actor.workspaceId;
+  const [tokens, waiting, invites] = await Promise.all([
+    db().from("tokens").select("submitter_id").eq("metric_id", metricId),
+    db().from("waiting_submitters").select("person_id").eq("metric_id", metricId).eq("workspace_id", ws),
+    db().from("invitations").select("contact_person_id, role, email_sent_at, email_error").eq("workspace_id", ws).not("contact_person_id", "is", null)
+      .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
+  ]);
+  if (tokens.error || waiting.error || invites.error) throw new Error("Who joins could not be read.");
+  const ids = [...new Set((tokens.data ?? []).map((t) => t.submitter_id as string))];
+  const contacts = await contactsAmong(ws, ids);
+  if (!contacts.size) return [];
+  const held = new Set((waiting.data ?? []).map((r) => r.person_id as string));
+  const names = new Map((await peopleIn(ws)).map((p) => [p.id, p.name]));
+  const { companyDomain } = await standing(ws);
+  return [...contacts.values()].flatMap((c) => {
+    const invite = (invites.data ?? []).find((i) => i.contact_person_id === c.person_id);
+    const role = invite ? (invite.role as JoinRole) : held.has(c.person_id) && c.email ? joinRole(c.email, companyDomain) : null;
+    if (!role) return [];
+    return [{ name: names.get(c.person_id) ?? "", role, emailFailed: Boolean(invite && !held.has(c.person_id) && (!invite.email_sent_at || invite.email_error)) }];
+  });
 }
 
 type Row = { metric_id: number; person_id: string; added_by: string };
@@ -257,12 +347,31 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
     const ends = await trialEndsAtRead(workspaceId, true);
     if (ends && ends.getTime() <= Date.now()) return;
     // A Workspace that is no trial any more holds nobody back.
-    const rules = ends ? await standing(workspaceId) : null;
+    const now = await standing(workspaceId);
+    const rules = ends ? now : null;
     const contacts = await contactsAmong(workspaceId, rows.map((r) => r.person_id));
+    // Nothing is asked for an archived Metric. The row stays, so restoring the Metric brings the request back.
+    const { data: archived, error: unread } = await db().from("metrics").select("id").eq("workspace_id", workspaceId).in("id", [...new Set(rows.map((r) => r.metric_id))]).not("archived_at", "is", null);
+    if (unread) throw new Error("The Metrics could not be read.");
+    const shelved = new Set((archived ?? []).map((m) => Number(m.id)));
+    // Whoever named them must still be able to, trial or not: a Member with that right who is not blocked. Otherwise
+    // they stay waiting. A block that cannot be read counts as a block.
+    const namers = new Map<string, Actor | null>();
+    const namer = async (id: string) => {
+      if (!namers.has(id)) {
+        const { data: by } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", id).maybeSingle();
+        const actor = by ? ({ personId: id, workspaceId, role: by.role } as Actor) : null;
+        namers.set(id, actor && can(actor, "manage-members") && !(await personBlockedIn(id, workspaceId).catch(() => true)) ? actor : null);
+      }
+      return namers.get(id)!;
+    };
     for (const row of rows) {
+      if (shelved.has(Number(row.metric_id))) continue;
       const c = contacts.get(row.person_id);
       const colleague = Boolean(c?.email && rules?.companyDomain && domainOf(c.email) === rules.companyDomain);
       if (rules && (!c?.email || (!colleague && !rules.open))) continue;
+      const actor = await namer(row.added_by);
+      if (!actor) continue;
       const mine = () => db().from("waiting_submitters");
       const { data: claimed } = await mine().update({ invited_at: new Date().toISOString() }).eq("metric_id", row.metric_id).eq("person_id", row.person_id).is("invited_at", null).select("metric_id");
       if (!claimed?.length) continue;
@@ -274,11 +383,15 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
         if (!token?.length) { await gone(); continue; }
         let there = rules && c?.email ? await openInvitation(workspaceId, row.person_id, c.email) : "none";
         if (rules && c?.email && there === "none") {
-          const { data: by } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", row.added_by).maybeSingle();
-          const actor = by ? ({ personId: row.added_by, workspaceId, role: by.role } as Actor) : null;
-          // Whoever named them may no longer invite: they stay waiting for someone who may.
-          if (!actor || !can(actor, "manage-members")) { await back(); continue; }
-          there = (await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: row.person_id }, transport)).emailed ? "emailed" : "unsent";
+          there = (await inviteByEmail(actor, { email: c.email, role: joinRole(c.email, rules.companyDomain), contactPersonId: row.person_id }, transport)).emailed ? "emailed" : "unsent";
+        }
+        // No trial any more: they are asked below, and invited as anybody named is.
+        if (!rules && c?.email) {
+          try {
+            if ((await openInvitation(workspaceId, row.person_id, c.email)) === "none") await inviteByEmail(actor, { email: c.email, role: joinRole(c.email, now.companyDomain), contactPersonId: row.person_id }, transport);
+          } catch (e) {
+            console.error(`Waiting Submitters: an invitation could not be made (${e instanceof Error ? e.message : "error"}).`);
+          }
         }
         if (!rules || (colleague && there === "emailed" && !c?.slack_handle && !c?.phone)) {
           await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);

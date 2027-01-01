@@ -11,8 +11,9 @@ import { mailboxKey, sendDelivery, type MailTransport } from "./mail";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { resetTrialLimits, workspace } from "./test/db-fixtures";
 import { trialHoldsBack, TRIAL_HOLDS_BACK } from "./trials";
-import { addPeopleAsSubmitters, createWithPeople, peopleOutlook, releaseWaiting, waitingSubmitters } from "./waiting-submitters";
+import { addPeopleAsSubmitters, joiningSubmitters, createWithPeople, peopleOutlook, releaseWaiting, waitingSubmitters } from "./waiting-submitters";
 import { onValue } from "./workflow-engine";
+import { submitValue } from "./submissions";
 
 const SETTINGS = { ZIFFR_SECRETS_KEY: Buffer.alloc(32, 5).toString("base64"), ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
 const saved: Record<string, string | undefined> = {};
@@ -60,9 +61,12 @@ const deliveries = async (personId: string) => (await db().from("deliveries").se
 const invitations = async (t: Trial) => (await db().from("invitations").select("email").eq("workspace_id", t.id)).data ?? [];
 /** The Owner records a first value, and whoever waits is released with the test's mail. */
 async function open(t: Trial) {
+  await firstValue(t);
+  await releaseWaiting(t.id, transport);
+}
+async function firstValue(t: Trial) {
   const { error } = await db().from("observations").insert({ metric_id: t.metric.id, period_start: "2026-11-01", value: 3, submitter_id: t.owner, source: "web_form", workspace_id: t.id });
   if (error) throw new Error(error.message);
-  await releaseWaiting(t.id, transport);
 }
 
 describe("a colleague at the Owner's company domain", () => {
@@ -86,10 +90,10 @@ describe("a colleague at the Owner's company domain", () => {
 });
 
 describe("a colleague whose invitation did not go out", () => {
-  const notAsked = async (t: Trial, personId: string) => {
+  const notAsked = async (t: Trial, personId: string, state = "unsent") => {
     expect((await deliveries(personId)).filter((d) => d.mail_state !== "outbox")).toEqual([]);
     expect(await trialHoldsBack(t.id, personId, { asking: true })).toBe(TRIAL_HOLDS_BACK.contact);
-    expect(await waitingSubmitters(t.actor, t.metric.id)).toMatchObject([{ personId, state: "invited" }]);
+    expect(await waitingSubmitters(t.actor, t.metric.id)).toMatchObject([{ personId, state }]);
   };
   const stopAddress = async (email: string) => {
     const key = mailboxKey(email);
@@ -229,7 +233,7 @@ describe("New metric with people", () => {
     const t = await trial();
     const first = await add(t, `a-${tag()}@other.test`, "Outsider");
     const outlook = await peopleOutlook(t.actor);
-    expect(outlook.trial).toEqual({ open: false, companyDomain: t.domain });
+    expect([outlook.trial, outlook.companyDomain]).toEqual([{ open: false }, t.domain]);
     expect(outlook.contacts[first[0].personId]).toBe("waiting");
     let given: string[] = [];
     const made = await createWithPeople(t.actor, [t.owner, first[0].personId], [{ name: "Anna", email: `anna@${t.domain}` }], async (ids) => { given = ids; return { id: t.metric.id }; }, undefined, transport);
@@ -245,6 +249,104 @@ describe("New metric with people", () => {
     let made = false;
     await expect(createWithPeople(member, [], [{ name: "Anna", email: "anna@other.test" }], async () => { made = true; return { id: t.metric.id }; })).rejects.toThrow(Forbidden);
     expect(made).toBe(false);
-    expect((await peopleOutlook(member)).trial?.companyDomain).toBeNull();
+    expect((await peopleOutlook(member)).companyDomain).toBeNull();
+  });
+});
+
+describe("New metric with a Stand-in for somebody added afterwards", () => {
+  it("makes the Metric first and sets the Stand-in once they are a Submitter", async () => {
+    const t = await trial();
+    const standIn = await t.person("member");
+    const [first] = await add(t, `s-${tag()}@elsewhere.test`, "Outsider");
+    const metric = await t.newMetric(t.owner);
+    let settings: unknown;
+    const made = await createWithPeople(t.actor, [first.personId], [], async (_ids, hold) => { settings = hold({ standIns: { [first.personId]: standIn } }); return { id: metric.id }; }, undefined, transport);
+    expect(settings).toEqual({ standIns: {} });
+    expect(made.standInsLeftOut).toBeUndefined();
+    const { data } = await db().from("tokens").select("stand_in_id").eq("metric_id", metric.id).eq("submitter_id", first.personId).single();
+    expect(data?.stand_in_id).toBe(standIn);
+  });
+});
+
+describe("whoever waits is released only", () => {
+  /** Somebody written down by the Owner, in a trial that the first value would then open. */
+  const waiting = async () => {
+    const t = await trial();
+    const [r] = await add(t, `r-${tag()}@elsewhere.test`);
+    return { t, personId: r.personId };
+  };
+  const stays = async (t: Trial, personId: string) => {
+    expect(await invitations(t)).toEqual([]);
+    expect(await deliveries(personId)).toEqual([]);
+    expect((await db().from("waiting_submitters").select("invited_at").eq("metric_id", t.metric.id)).data).toEqual([{ invited_at: null }]);
+  };
+
+  it("on a Metric that is not archived, and again once it is restored", async () => {
+    const { t, personId } = await waiting();
+    await firstValue(t);
+    await t.patchMetric(t.metric.id, { archived_at: new Date().toISOString() });
+    await releaseWaiting(t.id, transport);
+    await stays(t, personId);
+    await t.patchMetric(t.metric.id, { archived_at: null });
+    await releaseWaiting(t.id, transport);
+    expect(await invitations(t)).toHaveLength(1);
+  });
+
+  for (const how of ["in a trial", "after the trial"] as const) {
+    const release = async (t: Trial) => { if (how === "in a trial") await open(t); else { await db().from("workspaces").update({ trial_ends_at: null }).eq("id", t.id).throwOnError(); await releaseWaiting(t.id, transport); } };
+
+    it(`while whoever named them still has the right, ${how}`, async () => {
+      const { t, personId } = await waiting();
+      // A Workspace keeps an Owner, so another one comes before this one steps down.
+      await t.person("owner");
+      await t.setRole(t.owner, "member");
+      await release(t);
+      await stays(t, personId);
+    });
+
+    it(`while whoever named them is not blocked, ${how}`, async () => {
+      const { t, personId } = await waiting();
+      const { data } = await db().from("workspaces").select("organisation_id").eq("id", t.id).single().throwOnError();
+      await db().from("organisation_blocks").insert({ organisation_id: data!.organisation_id, person_id: t.owner, blocked_by: "admin-test" }).throwOnError();
+      await release(t);
+      await stays(t, personId);
+    });
+  }
+});
+
+describe("what somebody named joins as", () => {
+  const roles = async (id: string) => (await db().from("invitations").select("email, role").eq("workspace_id", id).order("email")).data ?? [];
+
+  it("in a trial: a colleague as a Member, anyone else as a Guest once the trial opens", async () => {
+    const t = await trial();
+    await add(t, `anna@${t.domain}`, "Anna");
+    await add(t, "ben@elsewhere.test", "Ben");
+    expect(await joiningSubmitters(t.actor, t.metric.id)).toMatchObject([{ role: "member" }, { role: "guest" }]);
+    await open(t);
+    expect(await roles(t.id)).toEqual([{ email: `anna@${t.domain}`, role: "member" }, { email: "ben@elsewhere.test", role: "guest" }]);
+  });
+
+  it("outside a trial: invited with the same roles, asked at once, and a Guest can answer", async () => {
+    const t = await trial();
+    await db().from("workspaces").update({ trial_ends_at: null }).eq("id", t.id);
+    const email = `ben-${tag()}@elsewhere.test`;
+    const [anna] = await add(t, `anna@${t.domain}`, "Anna");
+    const [ben] = await add(t, email, "Ben");
+    expect([anna.outcome, ben.outcome]).toEqual(["asked", "asked"]);
+    expect(await roles(t.id)).toEqual([{ email: `anna@${t.domain}`, role: "member" }, { email, role: "guest" }]);
+
+    const joiner = `t-${randomUUID()}`;
+    cleanups.unshift(async () => { await db().from("profiles").delete().eq("id", joiner); });
+    await db().from("profiles").insert({ id: joiner, name: "Ben", role: "", color: "#000", email });
+    const { hashToken } = await import("./link-token");
+    await db().from("invitations").update({ token_hash: hashToken("g".repeat(43)) }).eq("workspace_id", t.id).eq("email", email);
+    await acceptInvitation({ personId: joiner, verifiedEmail: email }, "g".repeat(43));
+    const { data: m } = await db().from("memberships").select("role").eq("workspace_id", t.id).eq("user_id", joiner).single();
+    expect(m?.role).toBe("guest");
+    // The form link is theirs now, and what they send counts.
+    const { data: link } = await db().from("tokens").select("code").eq("metric_id", t.metric.id).eq("submitter_id", joiner).single();
+    expect(await submitValue({ source: "web_form", sender: link!.code as string, text: "7" })).toMatchObject({ ok: true });
+    const { data: values } = await db().from("observations").select("submitter_id").eq("metric_id", t.metric.id);
+    expect(values?.map((v) => v.submitter_id)).toEqual([joiner]);
   });
 });

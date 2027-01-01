@@ -29,8 +29,8 @@ If a colleague already uses Ziffr, ask them to invite you, so you join their Wor
 
 After you join a Workspace (by invitation, because colleagues at your company's domain let you in, or because someone added you), Ziffr says hello, names the Workspace and asks your name and what you do (a Guest is asked only the name). Then it takes you only as far as your role allows:
 
-1. **Your first number.** If numbers are asked of you, you can type them in right there (up to six; leave the rest empty). If none is asked and your role may create Metrics, you get the same **New metric** steps as the Owner.
-2. **Your first Dashboard.** If your role may create one, you choose how to see your number and Ziffr makes a Dashboard that is yours.
+1. **Your first value.** If values are asked of you, you can type them in right there (up to six; leave the rest empty). If none is asked and your role may create Metrics, you get the same **New metric** steps as the Owner.
+2. **Your first Dashboard.** If your role may create one, you choose how to see your Metric and Ziffr makes a Dashboard that is yours.
 
 Otherwise you can look at the Dashboards shared with you. **Later**, **Finish later** or **Go to Ziffr** ends it, and it is not shown again.
 
@@ -77,7 +77,7 @@ Under **Or start from a suggestion** the numbers and sets fit what you said unde
 
 In **Get numbers** you say where the values come from:
 
-- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's value** right there, so your Dashboard has something to show. Leave it empty to send it later. You can also add people who have no account yet, by name and email (Owners and Admins, **Add another person**): under each, a line says what happens to them when you save.
+- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's value** right there, so your Dashboard has something to show. Leave it empty to send it later. You can also add people who have no account yet, by name and email (Owners and Admins, **Add another person**): under each, a line says what happens to them when you save, and whether they [join as a Member or a Guest](10-metrics.md#who-joins-as-what).
 - **From a spreadsheet.** An Excel file or a live Google Sheet.
 - **From a system.** A Feed, with its key, a template or code, and a check that the first number arrives.
 

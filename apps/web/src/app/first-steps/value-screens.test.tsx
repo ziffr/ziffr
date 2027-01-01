@@ -66,7 +66,7 @@ describe("Now send your first value", () => {
     const h = value({ request, progress: { value: arrived, canInvite: true, reply: null } });
     expect(h).toContain("Your reply arrived");
     expect(h).toContain("42 for November 2026");
-    expect(h).toContain("Your dashboard shows its first number");
+    expect(h).toContain("Your dashboard shows its first value");
     expect(h).toContain("You can invite colleagues");
     expect(buttons(h)).toEqual(["Go on"]);
     const typed = value({ progress: { value: { ...arrived, byReply: false, waitsApproval: true }, canInvite: false, reply: null } });
@@ -100,7 +100,7 @@ const done = (over: Partial<FirstStepsDone> = {}) => clean(renderToStaticMarkup(
 describe("the finished state", () => {
   it("shows the first number, who is asked, the dashboard and the optional steps", () => {
     const h = done();
-    expect(h).toContain("Your first number is in");
+    expect(h).toContain("Your first value is in");
     for (const words of ["Signups", "42", "for November 2026", "Asked for values: You"]) expect(h).toContain(words);
     expect(buttons(h).join("|")).toMatch(/Next\|Invite your team.*\|Connect Slack or Telegram/);
   });
