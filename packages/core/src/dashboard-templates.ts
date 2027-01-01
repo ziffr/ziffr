@@ -153,6 +153,6 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
       throw e;
     }
   }
-  await recordVersion("dashboard", id, actor.personId, { message: leftOut.length ? `${message}. Left out, not in your plan: ${leftOut.join(", ")}`.slice(0, 500) : message });
+  await recordVersion("dashboard", id, actor.personId, { message: leftOut.length ? `${message}. ${leftOut.length} widget${leftOut.length === 1 ? "" : "s"} left out, not in your plan` : message });
   return id;
 }

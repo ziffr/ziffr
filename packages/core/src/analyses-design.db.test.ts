@@ -60,6 +60,9 @@ describe("widgets that ask an Analysis question", () => {
     ] };
     const board = await createDashboardFromBody(actor, { name: "T", slots: [{ label: "The number", multiple: false }], body: body as never }, "B", [[metric.id]], "made", undefined, leftOut);
     expect(leftOut).toEqual(["Ahead"]);
+    // A Version's message is stored in clear and titles are sealed, so it counts and never names.
+    const { data: versions } = await db().from("versions").select("message").eq("object_type", "dashboard").eq("object_id", board);
+    expect(versions!.map((v) => v.message)).toContain("made. 1 widget left out, not in your plan");
     const made = await rows(board);
     expect(made.map((x) => [x.template, !!x.settings.showForecast])).toEqual([["line", false]]);
   });
