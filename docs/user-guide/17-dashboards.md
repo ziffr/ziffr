@@ -51,7 +51,7 @@ A new Workspace starts with [First steps](02-getting-started.md#first-steps), no
 
 ### Your Main dashboard
 
-The first screen Ziffr opens is [Home](02-getting-started.md#home), not a dashboard. Home leads with your **Key numbers**, up to six that you can [pin yourself](10-metrics.md#pin-to-home), and shows what is **Worth a look**.
+The first screen Ziffr opens is [Home](02-getting-started.md#home), not a dashboard. Home leads with your **Key Metrics**, up to six that you can [pin yourself](10-metrics.md#pin-to-home), and shows what is **Worth a look**.
 
 To choose your Main dashboard:
 

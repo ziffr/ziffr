@@ -320,7 +320,7 @@ A row can be a **part** of another row of the same Breakdown, such as a city of 
 1. Open a Metric.
 2. Press **Pin to Home** (on a phone, in the **⋯** menu).
 
-The number joins your [Key numbers](02-getting-started.md#home) on Home. **Unpin from Home** takes it off.
+The Metric joins your [Key Metrics](02-getting-started.md#home) on Home. **Unpin from Home** takes it off.
 
 A pinned card on Home has its own **⋯** menu:
 

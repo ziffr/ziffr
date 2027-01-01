@@ -18,9 +18,9 @@ const GIVE_UP = 30 * 60_000;
 
 /** The words for each stage; only "sending" promises numbers. */
 function githubNoticeWords({ repository, stage }: GithubNotice): string {
-  if (stage === "sending") return `Your numbers from ${repository} are on their way. This takes a few minutes.`;
-  if (stage === "late") return `${repository} has run, but no numbers have arrived. Check the file on GitHub.`;
-  return `${repository} has not sent anything yet. One file still has to be added there. After that the numbers take a few minutes.`;
+  if (stage === "sending") return `Your values from ${repository} are on their way. This takes a few minutes.`;
+  if (stage === "late") return `${repository} has run, but no values have arrived. Check the file on GitHub.`;
+  return `${repository} has not sent anything yet. One file still has to be added there. After that the values take a few minutes.`;
 }
 
 /** The notice with its link to the connect page. */

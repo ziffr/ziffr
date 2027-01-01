@@ -1,4 +1,4 @@
-// Home (spec 0080; GLOSSARY: Home, Pinned Metric, Schedule): the page Ziffr opens on, for every Member. Key numbers come
+// Home (spec 0080; GLOSSARY: Home, Pinned Metric, Schedule): the page Ziffr opens on, for every Member. Key Metrics come
 // first: six large cards, the person's pins or else the Metrics they own. One line above them says how much waits and is
 // late and links to the Schedule; a wide screen also shows the three most urgent items with their actions in place. Below:
 // Stuck with others and Worth a look. An Owner with unfinished First Steps is led there once (spec 0067); an invited Member
@@ -19,7 +19,7 @@ import { homeRedirect } from "@/lib/home-redirect";
 import { currentActor } from "@/lib/viewer";
 import { PageHeader } from "@/components/page-header";
 import { Bone } from "@/components/skeleton";
-import { BillingOfferBlock, ChooseNumbers, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StatusLine, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
+import { BillingOfferBlock, DemoSection, KeyNumbersBlock, NextStepSection, SectionBones, StatusLine, StuckBlock, TipsBlock, TodayLine, WaitingBlock, WorthALookBlock } from "./home-parts/sections";
 
 /** The line saying a repository's numbers are still to come, where there is one. */
 async function GithubBlock({ actor }: { actor: Actor }) {
@@ -41,15 +41,11 @@ export default async function Home() {
   const waiting = waitingForYouOnce(actor);
   waiting.catch(() => undefined);
   const worth = worthALook(actor).catch(() => null);
-  // One read for the cards, the empty Home and whether there is anything to choose.
+  // One read for the cards and the empty Home.
   const numbers = keyNumbers(actor).catch(() => null);
-  // The demo keeps no pins; a Guest is redirected above.
-  const choose = !demo;
   return (
     <>
-      <PageHeader title="Home" keepOnPhone besideTitle={choose} sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>}>
-        {choose && <Suspense fallback={null}><ChooseNumbers numbers={numbers} /></Suspense>}
-      </PageHeader>
+      <PageHeader title="Home" keepOnPhone sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
       <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
         <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} numbers={numbers} /></Suspense>
         <Suspense fallback={null}><GithubBlock actor={actor} /></Suspense>
