@@ -9,7 +9,9 @@ import { deliverPrompt } from "./deliveries";
 import { INBOUND_PER_SENDER, newText, parseInbound, receiveEmail, senderFailed, senderVerified, type InboundEmail } from "./inbound-email";
 import { connectorsView } from "./page-data";
 import { ask, setActionStatus } from "./questions";
-import { noticeWrongSender, notRecordedLines } from "./reply-notices";
+import { answerWrongSender, noticeWrongSender, notRecordedLines } from "./reply-notices";
+import * as userBlock from "./user-block";
+import type { OutgoingMail } from "./mail";
 import type { SubmissionEffects } from "./submissions";
 import { valuesOf, workspace, opened } from "./test/db-fixtures";
 
@@ -33,9 +35,9 @@ const quiet = (): SubmissionEffects => ({ notifyCorrection: vi.fn(async () => {}
 const emailOf = async (person: string) => (await db().from("profiles").select("email").eq("id", person).single()).data!.email as string;
 
 /** A reply as a mail client writes it. */
-const reply = (o: { from: string; token: string; text: string; headers?: string; id?: string; unvouched?: boolean }) => [
+const reply = (o: { from: string; token: string; text: string; headers?: string; id?: string; unvouched?: boolean; date?: Date }) => [
   ...(o.unvouched ? [] : [`Authentication-Results: mx.provider.test; dmarc=pass header.from=${o.from.split("@")[1]}`]),
-  `From: Someone <${o.from}>`, `To: Ziffr <reply+${o.token}@${DOMAIN}>`, "Subject: Re: your question", `Message-ID: <${o.id ?? randomUUID()}@mail.example.test>`,
+  `From: Someone <${o.from}>`, `To: Ziffr <reply+${o.token}@${DOMAIN}>`, "Subject: Re: your question", `Date: ${(o.date ?? new Date()).toUTCString()}`, `Message-ID: <${o.id ?? randomUUID()}@mail.example.test>`,
   ...(o.headers ? [o.headers] : []), "Content-Type: text/plain; charset=utf-8", "", o.text,
 ].join("\r\n");
 
@@ -266,8 +268,12 @@ describe("replies by email", () => {
     };
     const unvouched = address("forger"); const failed = address("failed"); const other = address("other");
     const send = async (raw: string) => receiveEmail(await parseInbound(raw), { submission: quiet() });
-    expect(await send(reply({ from: unvouched, token: d.reply_token!, text: "99", unvouched: true }))).toBe("wrong_sender");
+    // Forged by the provider's own verdict: nobody is written to. The unvouched one after it is what tells the person.
+    expect(await found(annMail)).toHaveLength(0);
     expect(await send(reply({ from: failed, token: d.reply_token!, text: "99" }).replace("dmarc=pass", "dmarc=fail"))).toBe("wrong_sender");
+    expect(await found(annMail)).toHaveLength(0);
+    expect(await send(reply({ from: unvouched, token: d.reply_token!, text: "99", unvouched: true }))).toBe("wrong_sender");
+    expect(await found(annMail)).toHaveLength(1);
     expect(await send(reply({ from: other, token: d.reply_token!, text: "99 secret words" }))).toBe("wrong_sender");
     expect(await valuesOf(m.id)).toEqual([]);
     expect(await found(annMail)).toHaveLength(1);
@@ -283,6 +289,70 @@ describe("replies by email", () => {
     const late = address("late");
     expect(await send(reply({ from: late, token: d.reply_token!, text: "99" }))).toBe("wrong_sender");
     expect(await found(late)).toHaveLength(0);
+  });
+});
+
+describe("who hears of a reply from another address", () => {
+  it("answers the sender only for a new message to the reply address alone that no machine wrote", async () => {
+    const { d, annMail } = await promptFor();
+    const sent: OutgoingMail[] = [];
+    const transport = async (m: OutgoingMail) => { sent.push(m); return { messageId: randomUUID() }; };
+    const from = address("eve"); const token = d.reply_token!;
+    const send = async (raw: string) => receiveEmail(await parseInbound(raw), { transport });
+    const plain = reply({ from, token, text: "99" });
+    // A kept copy sent again, later or to others, and mail a machine wrote: the person is told, once, and no sender.
+    for (const raw of [
+      reply({ from, token, text: "99", date: new Date(Date.now() - 2 * 86_400_000) }),
+      plain.replace(/^Date: .*\r\n/m, ""),
+      reply({ from, token, text: "99", headers: `Cc: ${address("bob")}` }),
+      reply({ from, token, text: "99", headers: "To: bob@example.test" }),
+      plain.replace("To: Ziffr <", "To: bob@example.test, Ziffr <"),
+      ...["List-Id: <a.example.test>", "List-Unsubscribe: <mailto:a@example.test>", "X-Failed-Recipients: a@example.test", "Return-Path: <>", "X-Auto-Response-Suppress: All"].map((headers) => reply({ from, token, text: "99", headers })),
+      plain.replace("Content-Type: text/plain", "Content-Type: text/calendar"),
+      reply({ from: "no-reply@example.test", token, text: "99" }),
+    ]) expect(await send(raw), raw).toBe("wrong_sender");
+    expect(sent.map((m) => m.to)).toEqual([annMail]);
+    expect(await send(plain)).toBe("wrong_sender");
+    expect(sent.map((m) => m.to)).toEqual([annMail, from]);
+    // The person's own reply with a colleague in Cc is recorded all the same.
+    expect(await send(reply({ from: annMail, token, text: "5 visits", headers: `Cc: ${address("bob")}` }))).toBe("recorded");
+  });
+  it("sends neither mail for a person who has left or is blocked", async () => {
+    const { w, ann, d } = await promptFor();
+    const sent: OutgoingMail[] = [];
+    const transport = async (m: OutgoingMail) => { sent.push(m); return { messageId: randomUUID() }; };
+    const send = async () => receiveEmail(await parseInbound(reply({ from: address("eve"), token: d.reply_token!, text: "99" })), { transport });
+    const blocked = vi.spyOn(userBlock, "personBlockedIn").mockResolvedValue(true);
+    expect(await send()).toBe("wrong_sender");
+    blocked.mockRejectedValue(new Error("not now"));
+    expect(await send()).toBe("wrong_sender");
+    blocked.mockRestore();
+    await db().from("memberships").delete().eq("workspace_id", w.id).eq("user_id", ann);
+    expect(await send()).toBe("wrong_sender");
+    expect(sent).toEqual([]);
+  });
+  it("tells both about an approvals message answered from another address, and names no link it does not have", async () => {
+    const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
+    const m = await w.metric(sara);
+    await db().from("actions").insert({ metric_id: m.id, period_start: "2026-10-01", asker_id: sara, assignee_id: ben, kind: "task", purpose: "approval", question: "Approve October?", workspace_id: w.id });
+    const token = "b".repeat(32);
+    await db().from("deliveries").insert({ connector: "email", recipient_id: ben, sender_id: null, kind: "approvals", workspace_id: w.id, subject: "Approve", body: "x", mail_state: "sent", reply_token: token });
+    const sent: OutgoingMail[] = [];
+    const from = address("eve"); const benMail = await emailOf(ben);
+    expect(await receiveEmail(await parseInbound(reply({ from, token, text: "approve all" })), { transport: async (mail) => { sent.push(mail); return { messageId: randomUUID() }; } })).toBe("wrong_sender");
+    expect(sent.map((x) => x.to)).toEqual([benMail, from]);
+    expect(sent[0]!.text).toContain("or decide in Ziffr");
+    expect(sent[0]!.text).not.toContain("the link");
+  });
+  it("limits the answers to one sender domain before the Installation's", async () => {
+    const claimed: string[] = [];
+    const claim = async (what: string) => { claimed.push(what); return !what.startsWith("notice-back-domain:"); };
+    const { w, ann } = await promptFor();
+    const { data: row } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined").eq("workspace_id", w.id).eq("recipient_id", ann).single();
+    const from = address("eve");
+    expect(await answerWrongSender(row!, { from, verified: true, answerable: true }, claim)).toBe(false);
+    expect(claimed).toContain("notice-back-domain:example.test");
+    expect(claimed).not.toContain("notice-back-all");
   });
   it("puts a reply about a question into its Thread, and a Correction line as a proposed Correction", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });

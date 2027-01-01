@@ -49,6 +49,8 @@ export type UnaskedMail = {
   addressed: boolean;
   /** Written by a machine: an auto-reply, a bounce, a mailing list, a calendar notice. Never answered. */
   automatic: boolean;
+  /** Its sender may be answered (takesAnswer). */
+  answerable: boolean;
   forwarded: boolean;
   /** Whether it says it was written within the last CAPTURE_MAIL_HOURS. */
   fresh: boolean;
@@ -56,6 +58,44 @@ export type UnaskedMail = {
    * without a Message-ID or a date, and then it is not taken. Neither says yet whether the sender was vouched for. */
   marks: string[] | null;
 };
+
+type Header = { key: string; value: string };
+
+// Names trimmed as oneSender reads them: "To :" counts as a To header.
+const trimmed = (headers: Header[]) => headers.map((h) => ({ key: h.key.trim().toLowerCase(), value: h.value }));
+
+/** Whether a machine wrote the message: an auto-reply, a bounce, a mailing list, a calendar notice. */
+export function automaticMail(all: Header[]): boolean {
+  const headers = trimmed(all);
+  const has = (key: string) => headers.some((h) => h.key === key);
+  const header = (key: string) => (headers.find((h) => h.key === key)?.value ?? "").trim().toLowerCase();
+  return (header("auto-submitted") !== "" && header("auto-submitted") !== "no")
+    || /^(?:auto_reply|bulk|junk|list)$/.test(header("precedence"))
+    || ["x-autoreply", "x-autorespond", "list-id", "list-unsubscribe", "x-failed-recipients"].some(has)
+    || header("return-path") === "<>"
+    || /^(?:multipart\/report|text\/calendar)/.test(header("content-type"))
+    || /(?:^|<)(?:mailer-daemon|postmaster|no-?reply|donotreply)@/.test(header("from"));
+}
+
+/** Whether an address the message came from may be answered at all: written by a person, and not asking for silence. */
+export const takesAnswer = (headers: Header[]): boolean => !automaticMail(headers) && !trimmed(headers).some((h) => h.key === "x-auto-response-suppress");
+
+const flat = (list: ParsedMail["to"]) => (list ?? []).flatMap((a) => a.group ?? [a]).map((a) => (a.address ?? "").trim());
+
+/** The one address the message was written to: one To header holding one address, and no Cc. Otherwise null. The To
+ * header is what a signature of the sender's domain covers; an envelope address could be put on any signed message. */
+export function soleRecipient(email: Pick<ParsedMail, "headers" | "to">): string | null {
+  const headers = trimmed(email.headers);
+  const count = (key: string) => headers.filter((h) => h.key === key).length;
+  const to = flat(email.to);
+  return count("to") === 1 && count("cc") === 0 && to.length === 1 ? to[0]! : null;
+}
+
+/** Whether the message says it was written within the last CAPTURE_MAIL_HOURS: an older one may be sent again by whoever kept it. */
+export function freshDate(date: string | undefined, now: Date = new Date()): boolean {
+  const age = now.getTime() - Date.parse(date ?? "");
+  return Number.isFinite(age) && age <= CAPTURE_MAIL_HOURS * 3_600_000 && age >= -AHEAD_HOURS * 3_600_000;
+}
 
 const FORWARD_SUBJECT = /^\s*(?:\[[^\]]{0,30}\]\s*)?(?:fwd?|fw|wg|tr|rv|enc|vb|vs|doorst)\s*:/i;
 const FORWARD_LINE = /^\s*(?:-{2,}\s*(?:Forwarded message|Weitergeleitete Nachricht|Message transf[eé]r[eé]|Mensaje reenviado)|Begin forwarded message\s*:|Anfang der weitergeleiteten (?:Nachricht|E-?Mail))/im;
@@ -75,29 +115,18 @@ function ownLines(text: string): string {
 /** What this reads of a message, or null when none of its recipients is a Quick add address of this domain. */
 export function readUnaskedMail(email: ParsedMail, domain: string, now: Date = new Date()): UnaskedMail | null {
   if (!domain) return null;
-  const flat = (list: ParsedMail["to"]) => (list ?? []).flatMap((a) => a.group ?? [a]).map((a) => (a.address ?? "").trim().toLowerCase());
-  const to = flat(email.to);
+  const cc = flat(email.cc);
   const secretIn = (address: string) => {
-    const m = ADDRESSED.exec(address);
+    const m = ADDRESSED.exec(address.toLowerCase());
     return m && m[2] === domain.toLowerCase() ? m[1] : null;
   };
-  const secret = [...to, ...flat(email.cc), (email.deliveredTo ?? "").trim().toLowerCase()].map(secretIn).find((s) => s !== null);
+  const secret = [...flat(email.to), ...cc, (email.deliveredTo ?? "").trim()].map(secretIn).find((s) => s !== null);
   if (!secret) return null;
 
-  // Names trimmed as oneSender reads them: "To :" counts as a To header.
-  const headers = email.headers.map((h) => ({ key: h.key.trim(), value: h.value }));
-  const count = (key: string) => headers.filter((h) => h.key === key).length;
-  const header = (key: string) => (headers.find((h) => h.key === key)?.value ?? "").trim().toLowerCase();
-  // The To header is what a signature of the sender's domain covers: an address that only the envelope names could be
-  // put on any message the person ever signed.
-  const addressed = count("to") === 1 && count("cc") === 0 && oneSender(headers) && to.length === 1 && secretIn(to[0]!) === secret;
-
-  const automatic = (header("auto-submitted") !== "" && header("auto-submitted") !== "no")
-    || /^(?:auto_reply|bulk|junk|list)$/.test(header("precedence"))
-    || ["x-autoreply", "x-autorespond", "list-id", "list-unsubscribe", "x-failed-recipients"].some((k) => count(k) > 0)
-    || header("return-path") === "<>"
-    || /^(?:multipart\/report|text\/calendar)/.test(header("content-type"))
-    || /(?:^|<)(?:mailer-daemon|postmaster|no-?reply|donotreply)@/.test(header("from"));
+  const sole = soleRecipient(email);
+  const addressed = sole !== null && oneSender(trimmed(email.headers)) && secretIn(sole) === secret;
+  const automatic = automaticMail(email.headers);
+  const headers = trimmed(email.headers);
 
   const html = email.html ?? "";
   const whole = email.text ?? stripHtml(html);
@@ -108,13 +137,12 @@ export function readUnaskedMail(email: ParsedMail, domain: string, now: Date = n
   const text = ownLines(raw).replace(new RegExp(`(?:add\\+)?${secret}(?:@[a-z0-9-]+(?:\\.[a-z0-9-]+)*)?`, "gi"), "").trim();
 
   const written = Date.parse(email.date ?? "");
-  const age = now.getTime() - written;
-  const fresh = Number.isFinite(written) && age <= CAPTURE_MAIL_HOURS * 3_600_000 && age >= -AHEAD_HOURS * 3_600_000;
+  const fresh = freshDate(email.date, now);
   const messageId = (email.messageId ?? "").trim();
   const mark = (s: string) => createHash("sha256").update(s).digest("hex");
   const marks = messageId && Number.isFinite(written) ? [mark(`id:${messageId}`), mark(`body:${written}\n${whole}`)] : null;
 
-  return { secret, text, addressed, automatic, forwarded, fresh, marks };
+  return { secret, text, addressed, automatic, answerable: takesAnswer(email.headers), forwarded, fresh, marks };
 }
 
 /** The words to capture: greeting lines left out, and everything from a signature on. */
