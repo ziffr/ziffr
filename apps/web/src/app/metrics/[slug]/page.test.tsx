@@ -20,6 +20,7 @@ vi.mock("@ziffr/core/pinned-metrics", () => ({ isMetricPinned: async () => false
 // The pin actions also set a card's View, a Home module the page never calls.
 vi.mock("@ziffr/core/home-key-numbers", () => ({ setPinView: async () => {} }));
 vi.mock("server-only", () => ({}));
+vi.mock("@ziffr/core/analyses-plan", () => ({ analysesPlanOf: async () => ({ analysesPaid: true, analysesBasic: true }) }));
 // Modules the page's parts import make their database client as they load: an address nothing listens on, never called.
 vi.hoisted(() => Object.assign(process.env, { SUPABASE_URL: "http://localhost:1", SUPABASE_SERVICE_ROLE_KEY: "none" }));
 const getForecasts = vi.hoisted(() => vi.fn(async () => []));

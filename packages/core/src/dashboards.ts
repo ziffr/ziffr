@@ -384,6 +384,18 @@ async function assertQuestions(actor: Actor, questions: readonly string[]): Prom
   await assertQuestionsAllowed(actor, questions);
 }
 
+// A changed widget and the plan: a question it did not ask before (a new view, "Show forecast" switched on, another design) is checked,
+// so is every one of a new view; then the dated result of a Forecast or Correlation widget is set on the update.
+async function applyQuestions(actor: Actor, cur: { template: string; settings: WidgetSettings | null; metric_ids: number[] | null }, template: string, changedTo: string | undefined,
+  update: Record<string, unknown>, metricIdsNow: number[] | undefined, changed: boolean): Promise<void> {
+  const next = (update.settings as WidgetSettings | undefined) ?? cur.settings;
+  const asked = changedTo && changedTo !== cur.template ? [] : questionsOfWidget(cur.template, cur.settings);
+  await assertQuestions(actor, questionsOfWidget(template, next).filter((q) => !asked.includes(q)));
+  if (template === "analysis" || !changed) return;
+  const kept = await keptTemplateSettings(actor, template, metricIdsNow ?? cur.metric_ids ?? [], next ?? {}, cur.settings?.analysis);
+  if (update.settings || kept.analysis !== cur.settings?.analysis) update.settings = kept;
+}
+
 /** A Forecast or Correlation widget being saved keeps a dated result, as a pin does (readable after the plan lapses, sent only as a pin's
  * kept result is). Anything else under `settings.analysis` is dropped: a browser or a file never writes it. Call it after the sight check. */
 export async function keptTemplateSettings(actor: Actor, template: string, metricIds: number[], from: WidgetSettings, had?: unknown): Promise<WidgetSettings> {
@@ -589,14 +601,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
     if (patch.template === "story" && !newSettings?.panels) update.settings = { ...(update.settings as object), panels: [{ type: "period-bars", metricIds: cur.metric_ids ?? [], measure: "pct-yoy", periods: 6, highlight: "projection", projections: true }] };
   }
   // A question the widget did not ask before (a new view, "Show forecast" switched on, another design) needs the plan; so does every one of a new view.
-  const asks = questionsOfWidget(template, (update.settings as WidgetSettings | undefined) ?? cur.settings);
-  const asked = patch.template && patch.template !== cur.template ? [] : questionsOfWidget(cur.template, cur.settings);
-  await assertQuestions(actor, asks.filter((q) => !asked.includes(q)));
-  if (template !== "analysis" && (newSettings || patch.template || metricIdsNow)) {
-    const next = (update.settings as WidgetSettings | undefined) ?? cur.settings;
-    const kept = await keptTemplateSettings(actor, template, metricIdsNow ?? cur.metric_ids ?? [], next ?? {}, cur.settings?.analysis);
-    if (update.settings || kept.analysis !== cur.settings?.analysis) update.settings = kept;
-  }
+  await applyQuestions(actor, cur, template, patch.template, update, metricIdsNow, !!(newSettings || patch.template || metricIdsNow));
   await writeWidget(actor, cur, update);
 }
 

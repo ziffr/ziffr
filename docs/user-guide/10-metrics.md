@@ -268,7 +268,7 @@ Under the figures stands the newest [Value Note](#value-notes) of the latest val
 
 ### The chart
 
-The chart draws the values over time. A monthly or weekly Metric opens on the **last 12 months**, a daily one on the **last 90 days**; **All** shows every value, and **12 months** or **90 days** goes back. Quarterly and yearly Metrics show everything. The shaded band is the Target Range, a dashed grey line is Ziffr's forecast, a ringed point has a question or task, and [Planned values](#the-targets-tab) after the last value draw as their own dashed line (not judged against the target).
+The chart draws the values over time. A monthly or weekly Metric opens on the **last 12 months**, a daily one on the **last 90 days**; **All** shows every value, and **12 months** or **90 days** goes back. Quarterly and yearly Metrics show everything. The shaded band is the Target Range, a dashed grey line is Ziffr's forecast (drawn where your plan includes the forecast question), a ringed point has a question or task, and [Planned values](#the-targets-tab) after the last value draw as their own dashed line (not judged against the target).
 
 ### Ask someone about a value
 

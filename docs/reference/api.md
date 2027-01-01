@@ -4223,6 +4223,7 @@ Prepares a View Link (to an email address, ending within 90 days, with an option
 | `preview.provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
 | `preview.provisional[].metric` | string | yes |  |
 | `preview.provisional[].asOf` | string | yes |  |
+| `preview.left_out` | array of string | no | Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question. |
 | `confirm` | object or null | yes | When this Assistant Connection may confirm on the person's yes: read `readBack` to them and send `id` to POST /assistant/confirm. Null when only Ziffr can. |
 
 **Errors**
@@ -5226,6 +5227,7 @@ Creates an empty dashboard owned by the key's creator, with an introduction if g
 | `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
 | `provisional[].metric` | string | yes |  |
 | `provisional[].asOf` | string | yes |  |
+| `left_out` | array of string | no | Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question. |
 
 **Errors**
 
@@ -5299,6 +5301,7 @@ Makes a whole dashboard owned by the key's creator from a Dashboard Template, wi
 | `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
 | `provisional[].metric` | string | yes |  |
 | `provisional[].asOf` | string | yes |  |
+| `left_out` | array of string | no | Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question. |
 
 **Errors**
 
@@ -5365,6 +5368,7 @@ One dashboard with its introduction and its widgets (Findings with their words, 
 | `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
 | `provisional[].metric` | string | yes |  |
 | `provisional[].asOf` | string | yes |  |
+| `left_out` | array of string | no | Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question. |
 
 **Errors**
 
@@ -5440,6 +5444,7 @@ Changes its name, the introduction shown above it and first in its Read view, it
 | `provisional` | array of object | no | The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does. |
 | `provisional[].metric` | string | yes |  |
 | `provisional[].asOf` | string | yes |  |
+| `left_out` | array of string | no | Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question. |
 
 **Errors**
 

@@ -59,6 +59,7 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setViewLinkNames` (view-links.ts): the View links window; a program's View Links always show no names (ticket #590)
 - `setViewLinkNotes` (view-links.ts): the View links window; a program's View Links show no notes
 - `applyTemplate` (dashboards.ts): the dashboard canvas
+- `keptTemplateSettings` (dashboards.ts): the dated result a saved Forecast or Correlation widget keeps, called by the core while saving widgets; not an operation of its own
 - `visitorTemplateWidgets` (dashboards.ts): the demo's gate for the widgets a template makes, called by `createDashboardFromBody`; not an operation of its own
 - `fixTagLists` (tag-lists.ts): the View links window's Fix the list; a Tag source on a widget is not in the API yet (spec 0038)
 - `canvasAdd` (dashboards.ts): the dashboard canvas
