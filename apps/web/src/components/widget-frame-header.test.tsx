@@ -8,6 +8,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/viewer", () => ({}));
 vi.mock("@/lib/demo-visit-action", () => ({}));
 vi.mock("@/app/canvas-actions", () => ({}));
+vi.mock("@/app/picker-metric-actions", () => ({ mayMakeMetric: async () => false, makePickerMetric: async () => null, makeWidgetMetric: async () => null }));
 vi.mock("@/app/actions", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }), usePathname: () => "/", useSearchParams: () => new URLSearchParams() }));
 import { WidgetFrame } from "./widget-frame";
