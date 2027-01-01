@@ -20,6 +20,8 @@ import { StandInSelect } from "./stand-in-select";
 import { StoppedActions } from "./stopped-actions";
 import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
+import { WAITING_STATE } from "./waiting-words";
+import type { WaitingPerson } from "@ziffr/core/waiting-submitters";
 import { isPracticeOrShowcase } from "@ziffr/core/practice";
 import { can } from "@ziffr/core/actor";
 import { unreachableSources } from "@ziffr/core/what-works-here";
@@ -51,7 +53,9 @@ function StoppedRow({ metricId, person, code }: { metricId: number; person?: Sto
 }
 
 /** The box. Adding and removing people is not offered in the demo, whose people nobody may change. */
-export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn, asked }: {
+export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn, asked, waiting = [] }: {
+  /** Named and not asked yet; given only for the owner and Editors. */
+  waiting?: WaitingPerson[];
   /** The template and Feed the address asks to open, after the Metric was made with one. */
   asked?: { template?: string; feed?: string };
   /** Everyone who may be named a Stand-in, and the Guests already chosen as one, by the Submitter they cover. */
@@ -117,7 +121,13 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             {!t.stands_in_for && t.submitter_id !== actor.personId && <StoppedRow metricId={metric.id} person={stopped.find((p) => p.id === t.submitter_id)} code={webForm ? t.code : null} />}
           </li>
         ))}
-        {!tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
+        {waiting.map((w) => (
+          <li key={w.personId} className="flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>
+            <span className="text-xs text-muted-foreground">{WAITING_STATE[w.state]}</span>
+          </li>
+        ))}
+        {!waiting.length && !tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
       {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}

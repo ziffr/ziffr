@@ -950,6 +950,8 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `checkAlert` (alerts.ts): the checks of createAlert asked before a new Metric is shared; inside creation only
 - `newMetricWorkflows` (new-metric-settings.ts): feeds the Workflow choice on the new-Metric form only
 - `newMetricAskWays` (new-metric-settings.ts): says on the new-Metric form only how a request would reach the person creating
+- `peopleOutlook` (waiting-submitters.ts): the sentence under each person on the New metric page in the app; a program reads the people and proposes invitations
+- `createWithPeople` (waiting-submitters.ts): New metric in the app with the people named beside it; a program creates the Metric and sets Submitters with the operations it has
 - `addPeopleAsSubmitters` (waiting-submitters.ts): the new-Metric form's step for naming people in a trial; a program sets Submitters with the operations it has and proposes invitations
 - `waitingSubmitters` (waiting-submitters.ts): the Metric's screen shows who waits in a trial; screen only
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)

@@ -77,7 +77,7 @@ Under **Or start from a suggestion** the numbers and sets fit what you said unde
 
 In **Get numbers** you say where the values come from:
 
-- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's value** right there, so your Dashboard has something to show. Leave it empty to send it later.
+- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's value** right there, so your Dashboard has something to show. Leave it empty to send it later. You can also add people who have no account yet, by name and email (Owners and Admins, **Add another person**): under each, a line says what happens to them when you save.
 - **From a spreadsheet.** An Excel file or a live Google Sheet.
 - **From a system.** A Feed, with its key, a template or code, and a check that the first number arrives.
 
@@ -95,7 +95,7 @@ That finishes First Steps. Chat apps and email come afterwards, from the [Setup 
 
 However you finish First Steps, or leave them once there is a Workspace with one of their buttons, a last screen comes first. It says that you add new numbers under **Metrics** and new dashboards under **Dashboards**: in the menu on the left on a computer, in the bar at the bottom on a phone. Its button goes on to where you were heading.
 
-In a trial it is also the one place in First Steps that speaks of it: that you are on a free Business trial, how many days it lasts and the day it ends, how many Metrics, people and messages a day it holds, what is included (with [Release Lists](21-release-lists.md), if the trial has them), and what follows. You can continue on a paid Business plan and keep all features, or, where the Workspace is kept, on Free. Where it is not kept, the screen says until when you can download your numbers before it is deleted. **Compare plans** opens in a new tab: the plans inside Ziffr if you may buy one, else the plans shown on ziffr.net. The trial's line and the [Upgrade box](#the-upgrade-box) are not shown while you are in First Steps.
+In a trial it is also the one place in First Steps that speaks of it: that you are on a free Business trial, how many days it lasts and the day it ends, how many Metrics, people and messages a day it holds, what is included (with [Release Lists](21-release-lists.md), if the trial has them), and what follows. It also says that someone outside your company's email domain whom you name to send values is written down, and asked once you have sent one value of your own, so that trials are not used to send unwanted mail. You can continue on a paid Business plan and keep all features, or, where the Workspace is kept, on Free. Where it is not kept, the screen says until when you can download your numbers before it is deleted. **Compare plans** opens in a new tab: the plans inside Ziffr if you may buy one, else the plans shown on ziffr.net. The trial's line and the [Upgrade box](#the-upgrade-box) are not shown while you are in First Steps.
 
 Someone who [was invited](#if-you-were-invited) and may add numbers sees the screen too, without anything about a trial or plans.
 

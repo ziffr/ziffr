@@ -45,6 +45,8 @@ import { HandOver } from "./hand-over";
 import { OffersSection } from "./offers-section";
 import { offersOfMetricPage, settingsReads } from "./offers-read";
 import { canEditMetric } from "@ziffr/core/metrics";
+import { waitingSubmitters } from "@ziffr/core/waiting-submitters";
+import { waitingNote } from "./waiting-words";
 import { isMetricPinned } from "@ziffr/core/pinned-metrics";
 import { featureAccess } from "@ziffr/core/feature-access";
 import { readingOnce } from "@ziffr/core/sharing";
@@ -141,13 +143,18 @@ async function ConnectIt({ empty, actor, id, by, slug }: { empty: boolean; actor
   );
 }
 
+/** Who is named and not asked yet: names only, for the owner and Editors (the core refuses anyone else); nothing waits in
+ * the demo or for a calculation. */
+const waitingFor = (actor: Actor, metric: { id: number; formula?: unknown }, mayChange: boolean, demo: boolean) => (mayChange && !demo && !metric.formula ? waitingSubmitters(actor, metric.id) : Promise.resolve([]));
+
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
-function CreatedNote({ derived, total, note, demo, tagsLeftOut, partly }: { derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
+function CreatedNote({ derived, total, note, demo, tagsLeftOut, partly, waiting }: { waiting: string; derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
   return (
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
       {total ? "It adds up other Metrics, so nobody is asked for it: a period has a sum once every one counted in it has a value." : derived ? "It is calculated from other Metrics, so nobody is asked for it: it has a value in each period its inputs do." : <>It has no values yet. {note}</>}
       {demo && !derived && <>{" "}<PhoneAwareLink plain href="/connectors/coming-in/replies" className="font-medium underline">Go to Replies</PhoneAwareLink> to answer it.</>}
+      {waiting && <p className="mt-1">{waiting}</p>}
       {partly && <p className="mt-1">{NEW_METRIC_PARTLY}</p>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
@@ -314,6 +321,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const showOffers = offerList.length > 0 || (offersOn && (isOwner || actor.role === "owner"));
   // Its owner and its Editors change targets, description and Sources; deleting and sharing stay the owner's.
   const canEdit = await canEditP;
+  const waiting = await waitingFor(actor, metric, canEdit, demo);
   const pinned = await pinnedP;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
@@ -375,7 +383,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   return (
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
     <div className={WIDE_TABS.has(tab) ? undefined : "layout-reading"}>
-      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} />}
+      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} waiting={waitingNote(waiting, actor.role === "owner")} />}
       <ConnectIt empty={all.length === 0} actor={actor} id={metric.id} by={metric.connect_way} slug={slug} />
       <DetailPage {...header}>
 
@@ -455,7 +463,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
           {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} asked={{ template: sp.template, feed: sp.feed }} />}
+          {!metric.formula && <WhoSubmits waiting={waiting} actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} asked={{ template: sp.template, feed: sp.feed }} />}
           {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
           <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
         </div>
