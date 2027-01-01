@@ -29,7 +29,7 @@ type View =
   | { at: "questions"; more: boolean }
   | { at: "input"; q: OfferedQuestion }
   | { at: "answer"; q: OfferedQuestion | null; ids: number[]; request: Request; result: PickerRun }
-  | { at: "recipe"; design: WorkspaceDesign; data: Data }
+  | { at: "recipe"; design: WorkspaceDesign; ids: number[]; data: Data }
   | { at: "past" };
 
 /** The most Metrics any question takes: twelve side by side. */
@@ -135,13 +135,13 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
     const design = a.question.startsWith("recipe:") ? recipes.find((r) => `recipe:${r.id}` === a.question) : undefined;
     setWanted(null);
     setPicked(a.metricIds);
-    if (design) return start(async () => setView({ at: "recipe", design, data: await analyzeData(a.metricIds) }));
+    if (design) return start(async () => setView({ at: "recipe", design, ids: a.metricIds, data: await analyzeData(a.metricIds) }));
     if (a.question.startsWith("recipe:")) return setView({ at: "questions", more: true });
     run(null, { entry: a.question, slots: a.slots, settings: text(a.settings) }, a.metricIds);
   };
 
   const showRecipe = async (design: WorkspaceDesign, ids: number[]) => {
-    setView({ at: "recipe", design, data: await analyzeData(ids) });
+    setView({ at: "recipe", design, ids, data: await analyzeData(ids) });
     const a = { question: `recipe:${design.id}`, metricIds: ids, slots: {}, settings: {} };
     setEarlier((l) => withEarlier(l, { ...a, names: ids.map(nameOf) }));
     await analyzeRemember(a).catch(() => {});
@@ -247,11 +247,11 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
 
       {view.at === "recipe" && (
         <>
-          <p dir="auto" className="text-sm text-muted-foreground">{picked.map(nameOf).join(", ")}</p>
+          <p dir="auto" className="text-sm text-muted-foreground">{view.ids.map(nameOf).join(", ")}</p>
           <h1 className="text-2xl font-semibold break-words">{view.design.name}</h1>
           {view.design.body.description && <p dir="auto" className="text-muted-foreground break-words">{view.design.body.description}</p>}
           <div className="h-96 min-w-0">
-            <WidgetBody widget={{ id: 0, template: "design", metric_ids: picked, title: null, settings: { ...designTemplate(view.design.body).settings, design: { id: view.design.id, body: view.design.body } } } as unknown as React.ComponentProps<typeof WidgetBody>["widget"]} data={view.data} />
+            <WidgetBody widget={{ id: 0, template: "design", metric_ids: view.ids, title: null, settings: { ...designTemplate(view.design.body).settings, design: { id: view.design.id, body: view.design.body } } } as unknown as React.ComponentProps<typeof WidgetBody>["widget"]} data={view.data} />
           </div>
         </>
       )}
