@@ -2,7 +2,9 @@
 // Workspace. A row holds the question, the Metric ids and the settings, never a result. Visibility: a row is returned only while the
 // person sees EVERY Metric in it (own, or offered to this Workspace and kept by them); otherwise nothing of it is shown, not even that
 // it exists. Opening one runs the question again through runPicker, which checks everything anew.
-import type { Actor } from "./actor";
+import { Forbidden, type Actor } from "./actor";
+import { assertRecipesAllowed } from "./analyses-save";
+import { lockedAnalyses } from "./analyses-locked";
 import { db } from "./db";
 import { entryOf } from "./method-picker";
 import { offeredForPicker } from "./offered-canvas";
@@ -68,15 +70,20 @@ export async function rememberAnswer(actor: Actor, raw: unknown): Promise<void> 
   if (old?.length) await db().from("analysis_answers").delete().in("id", old.map((o) => o.id));
 }
 
-/** The person's earlier questions, newest first; one naming a Metric they no longer see is left out whole. */
+/** The person's earlier questions, newest first; one naming a Metric they no longer see is left out whole, and so is one the plan no
+ * longer includes (a locked question, or an Analysis Recipe where the plan has none). */
 export async function earlierAnswers(actor: Actor): Promise<EarlierAnswerView[]> {
   if (!keeps(actor)) return [];
   const { data, error } = await db().from("analysis_answers").select("question, metric_ids, slots, settings").eq("user_id", actor.personId).eq("workspace_id", actor.workspaceId).order("asked_at", { ascending: false }).limit(MOST_ANSWERS);
   if (error) throw new Error("The earlier answers could not be read.");
   if (!data?.length) return [];
-  const names = await seenNames(actor, [...new Set(data.flatMap((r) => r.metric_ids as number[]))]);
+  const [names, locked, recipes] = await Promise.all([
+    seenNames(actor, [...new Set(data.flatMap((r) => r.metric_ids as number[]))]),
+    lockedAnalyses(actor),
+    assertRecipesAllowed(actor).then(() => true, (e) => { if (e instanceof Forbidden) return false; throw e; }),
+  ]);
   return data.flatMap((r) => {
     const a = read({ question: r.question, metricIds: r.metric_ids, slots: r.slots, settings: r.settings });
-    return a && a.metricIds.every((i) => names.has(i)) ? [{ ...a, names: a.metricIds.map((i) => names.get(i)!) }] : [];
+    return a && !locked.has(a.question) && (recipes || !a.question.startsWith("recipe:")) && a.metricIds.every((i) => names.has(i)) ? [{ ...a, names: a.metricIds.map((i) => names.get(i)!) }] : [];
   });
 }

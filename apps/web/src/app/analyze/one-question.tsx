@@ -64,7 +64,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   const asked = useRef(0);
   const heading = useRef<HTMLDivElement>(null);
   const byId = new Map(numbers.map((n) => [n.id, n]));
-  const nameOf = (id: number) => byId.get(id)?.name ?? "a number";
+  const nameOf = (id: number) => byId.get(id)?.name ?? "a Metric";
   const others = [...new Set([...recent, ...numbers.filter((n) => !n.from).map((n) => n.id)])].filter((i) => !picked.includes(i)).slice(0, MOST);
   const key = picked.join(",");
 

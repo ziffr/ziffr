@@ -110,6 +110,28 @@ describe("downloadMyData", () => {
     expect(events).toEqual([{ kind: "person.data_downloaded", subject: me }]);
   });
 
+  it("names the Metrics of an Analyze question only while they see all of them", async () => {
+    const w = await workspace("Analyze Space");
+    made.push(w.cleanup);
+    const boss = await w.person("owner");
+    const me = await w.person("member");
+    await account(me);
+    const mine = await w.metric(me, { name: "My visits" });
+    const lost = await w.metric(boss, { name: "Hidden margin" });
+    await db().from("analysis_answers").insert([
+      { user_id: me, workspace_id: w.id, question: "correlation", metric_ids: [mine.id], slots: { first: [mine.id] }, settings: { value: 12 } },
+      { user_id: me, workspace_id: w.id, question: "matrix", metric_ids: [mine.id, lost.id], slots: {}, settings: { value: 987654 } },
+      { user_id: boss, workspace_id: w.id, question: "forecast", metric_ids: [lost.id], slots: {}, settings: {} },
+    ]).throwOnError();
+    const { file, json } = await get(me);
+    const asked = file.workspaces.find((x: { workspace: string }) => x.workspace === "Analyze Space").questionsOnAnalyze;
+    expect(asked).toEqual([
+      { date: expect.any(String), question: "Does A move with B?", metrics: ["My visits"], inputs: { first: ["My visits"], value: 12 } },
+      { date: expect.any(String), fact: "You asked a question on Analyze." },
+    ]);
+    for (const never of ["Hidden margin", "987654", "forecast"]) expect(json).not.toContain(never);
+  });
+
   it("holds their own Ask Ziffr questions and counts, and never another person's", async () => {
     const w = await workspace("Ask Space");
     made.push(w.cleanup);

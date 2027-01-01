@@ -12,6 +12,7 @@
 import { Forbidden, SCOPE_LABEL, type Scope } from "./actor";
 import { readableActions, visibleDashboards, visibleMetricIdsStrict } from "./access";
 import { db } from "./db";
+import { entryOf } from "./method-picker";
 import { personBlockedIn } from "./user-block";
 import { recordInstallationEventStrict } from "./installation-admins";
 import { openNames, openRows, UNREADABLE_NAME, type OpenedTable } from "./sealed-columns";
@@ -262,6 +263,15 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const groups = sight && groupIds.length ? (await rows(budget, "groups", () => db().from("groups").select("name").eq("workspace_id", ws).in("id", groupIds))).map((g) => g.name) : [];
 
   // Ask Ziffr (spec 0119, Privacy): the person's own questions still in the log, opened, and the counts of their days. Only their own rows.
+  // Earlier answers on the Analyze page: the question, its Metrics and settings only while they see every one of those Metrics today.
+  const analysed = await rows(budget, "questions on Analyze", mine("analysis_answers", "user_id", "id, question, metric_ids, slots, settings, asked_at"));
+  const analysedWords = (r: Row) => {
+    const ids = r.metric_ids as number[];
+    if (!ids.every((i) => metric(i) !== undefined)) return hidden(r.asked_at, "You asked a question on Analyze.");
+    const slots = Object.fromEntries(Object.entries(r.slots as Record<string, number[]>).map(([k, v]) => [k, v.map(metric).filter(Boolean)]));
+    return { date: r.asked_at, question: entryOf(r.question)?.name ?? "One of the Workspace's Analysis Recipes", metrics: ids.map(metric), inputs: { ...slots, ...(r.settings as object) } };
+  };
+
   const askRows = await rows(budget, "questions to Ask Ziffr", mine("ask_log"));
   const openAsk = new Map((sight && names.complete ? await opened("ask_log", ws, askRows) ?? [] : []).map((r) => [r.id, r]));
   // The person's own remembered conversation (spec 0128): the questions only, like the log; the answers may hold figures they can no longer see.
@@ -322,6 +332,7 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
       const o = openSent.get(r.id);
       return { date: r.created_at, channel: r.connector, kind: r.kind, ...(o ? { subject: scrub(o.subject), ...(OWN_TEXT_KINDS.has(r.kind as string) ? { text: scrub(o.body) } : {}) } : {}) };
     }),
+    questionsOnAnalyze: analysed.map(analysedWords),
     questionsToAskZiffr: askRows.map((r) => (openAsk.has(r.id) ? { date: r.asked_at, deletedAfter: r.delete_after, ...askWords(r.id) } : hidden(r.asked_at, "You asked Ask Ziffr a question."))),
     askZiffrForgotten: forgottenRows.map((r) => ({ app: r.app, date: r.forgotten_at })),
     askZiffrMemory: memoryRows.map((r) => (openMemory.has(r.id) ? { app: r.app, date: r.created_at, deletedAfter: r.delete_after, question: memoryQuestion(r.id) } : { app: r.app, date: r.created_at, hidden: true })),

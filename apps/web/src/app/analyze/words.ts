@@ -52,3 +52,9 @@ export function withEarlier<T extends { question: string; metricIds: number[] }>
   const key = (a: T) => `${a.question}:${a.metricIds.join(",")}`;
   return [next, ...list.filter((a) => key(a) !== key(next))].slice(0, 30);
 }
+
+/** The Metrics suggested first: those asked about lately, then those on the canvas; only ones the person may pick, since the ids go to the browser. */
+export function recentOf(earlier: { metricIds: number[] }[], canvasIds: number[], pickable: { id: number }[]): number[] {
+  const may = new Set(pickable.map((n) => n.id));
+  return [...new Set([...earlier.flatMap((a) => a.metricIds), ...canvasIds])].filter((i) => may.has(i));
+}

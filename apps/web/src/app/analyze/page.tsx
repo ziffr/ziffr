@@ -15,6 +15,7 @@ import { Forbidden } from "@ziffr/core/actor";
 import { HeadsUpsSection } from "./heads-ups";
 import { OfferedStrip } from "./offered-strip";
 import { OneQuestion, type Pickable } from "./one-question";
+import { recentOf } from "./words";
 
 export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string; panel?: string }> }) {
   const actor = await currentActor();
@@ -39,7 +40,8 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   const heads = sp.headsup ? await headsUpOnCanvas(actor, sp.headsup) : null;
   const wanted = heads?.ids ?? [adding ?? own.find((m) => m.slug === slug)?.id ?? null];
   const start = wanted.filter((id): id is number => numbers.some((n) => n.id === id)).slice(0, 12);
-  const recent = [...new Set([...earlier.flatMap((a) => a.metricIds), ...canvas.ids])];
+  // Only ids of Metrics listed above: the canvas may still name one the person has lost.
+  const recent = recentOf(earlier, canvas.ids, numbers);
   return (
     <OneQuestion
       // A link followed while the page is open starts afresh.
