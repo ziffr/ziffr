@@ -60,7 +60,7 @@ export function DashboardItems({ view, items, demo }: { view: DashboardsView; it
                 </div>
               </Link>
             )}
-            <PinButton compact dashboardId={d.id} name={d.name} pinned={d.pinned} demo={demo} className={list ? "absolute top-1/2 right-3 -translate-y-1/2 max-md:size-11 pointer-coarse:size-11" : "absolute right-4 bottom-3"} />
+            <PinButton compact dashboardId={d.id} name={d.name} pinned={d.pinned} demo={demo} className={list ? "absolute inset-y-0 right-3 my-auto max-md:size-11 pointer-coarse:size-11" : "absolute right-4 bottom-3"} />
           </li>
         );
       })}
