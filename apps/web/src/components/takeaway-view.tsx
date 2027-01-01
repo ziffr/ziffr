@@ -62,3 +62,9 @@ export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway:
     </div>
   );
 }
+
+/** The "How sure are we?" button of a Takeaway by itself, for a screen that draws its own headline. */
+export function HowSure({ takeaway }: { takeaway: Parameters<typeof judgementWords>[0] }) {
+  const words = judgementWords(takeaway);
+  return words ? <HowSureButton words={words} /> : null;
+}

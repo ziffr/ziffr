@@ -9,36 +9,31 @@ You need no statistics and no setup. Everyone in the Workspace can use Analyze w
 
 ## Ask a question
 
-Analyze has two layouts. The steps on this page are for the usual one, with a canvas. If yours has a sentence at the bottom that begins **Show me**, follow [The new layout](#the-new-layout).
+Analyze shows one thing at a time: pick a number, pick a question, read the answer.
 
 Example: Northwind wants to know where Revenue is heading.
 
 1. Choose **Analyze** in the sidebar.
-2. Choose **Add a Metric**, then press **+** on **Revenue**. Close the list if it covers the page.
-3. Choose **Pick a question**.
-4. Choose _Where is Revenue heading?_. It opens in place.
-5. Choose **Work it out**.
+2. Under **Which number are you curious about?**, choose **Revenue**.
+3. Choose **Where is it going?**.
 
-The answer appears under the canvas, under **Result**: a title, how sure Ziffr is, one or two sentences and a chart. With the Northwind example data it reads "Revenue is expected to be 126,604 € in February 2027 (likely between 120,389 € and 132,820 €)." and **Quite sure**. Your figures differ with your data and the date.
+The answer is a headline in one sentence, how strong it is and a chart. With the Northwind example data it reads "Revenue is expected to be 126,604 € in February 2027 (likely between 120,389 € and 132,820 €)." Your figures differ with your data and the date.
 
 The questions themselves, with everyday examples, are in [Ask your numbers a question](22-ask-your-numbers-a-question.md). How to read the answer is in [Reading a Takeaway](../guides/reading-a-takeaway.md).
 
 ## Keep an answer on a dashboard
 
-Results are gone when you leave the page, so keep the ones you want.
+1. Under the answer, choose **Keep on a Dashboard**.
+2. Type a name, or keep the one offered, and confirm.
+3. Open a dashboard, choose **Add widget** (on a dashboard that already has Widgets, choose **Edit** first) and place it from **My widgets**. See [Dashboards](17-dashboards.md#adding-a-widget).
 
-1. Under the result, choose **Save as widget**.
-2. In **Save to your widgets as:**, type a name, or keep the one offered, and confirm.
-3. Ziffr says **Saved to My Widgets**.
-4. Open a dashboard, choose **Add widget** (on a dashboard that already has Widgets, choose **Edit** first) and place it from **My widgets**. See [Dashboards](17-dashboards.md#adding-a-widget).
-
-A saved result stores the question and the Metrics, not the answer. It is worked out again from the latest values each time it is shown. Guests cannot save.
+A kept answer stores the question and the Metrics, not the answer. It is worked out again from the latest values each time it is shown. Guests cannot keep one.
 
 ## Act on Heads-ups
 
 A **Heads-up** is something Ziffr noticed in your Metrics without being asked.
 
-1. Under the title of Analyze, find **Heads-ups** with the number waiting for you.
+1. On the first step of Analyze, under the list of numbers, find **Heads-ups** with the number waiting for you.
 2. Choose **Look**. The list opens at the side.
 3. Under one Heads-up, choose **Look**, **Not useful** or **Mute** and the name of a Metric.
 
@@ -59,58 +54,47 @@ The design now stands under **The Workspace's View Designs** and can be chosen i
 
 ## The screen
 
-From the top:
+### Putting Metrics on the canvas
 
-- **Heads-ups**, with the number for you and **Look**. With none there is no block.
-- **Analysis canvas**, across the page, with your Metrics and their number. Each Metric's chip also says how often it is counted, such as "monthly".
-- **Add a Metric** and, once a Metric is on the canvas, **Pick a question**, the one way to run an analysis.
-- **Result**, the answers, newest first.
+The first step lists a few numbers you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another number** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
 
-On a phone a note says Analyze is easier on a larger screen; see [Screens made for a larger screen](02-getting-started.md#screens-made-for-a-larger-screen).
-
-## The empty canvas
-
-An empty canvas says "Ask about your numbers in everyday words. You need no statistics." and shows three steps: **Add a Metric**, **Pick a question**, **Read the answer**. When your Metrics have enough values, a small link **See an example** puts some of them on the canvas with one question open; choose **Work it out** for the answer.
-
-## Putting Metrics on the canvas
-
-**Add a Metric** opens the **Pool** at the side: the Metrics you can see, with **Filter** to narrow them by name. It holds only Metrics, no saved Widgets or Widget Templates. On a wide screen it stands beside the canvas, which you can keep using. Press **+**, drag a Metric onto the canvas (wide screens) or tap it (narrow screens). The list stays open so you can add several (**Pick a question** at its foot switches to the questions); a Metric on the canvas reads **Added**. **Esc** or the close button closes it.
-
-- Press **ⓘ** (**Preview**) on a Metric to see what it is first: description, period and unit, owner, where its values come from and the latest value with a small line of recent values. You are only told what you may see: a calculation that reads a Metric not shared with you only says it is calculated from other Metrics, and a Guest is told no names.
-- On a Metric's own page, **Analyze** opens this screen with that Metric already on the canvas, as the one to explain.
-- **×** next to a Metric takes it off. **Clear** empties the canvas and its results.
-- Your canvas is yours alone and stays as it is when you come back. In the demo nothing is saved.
-- Archived Metrics are not in the Pool.
-
-### The Metric to explain
-
-Some questions are about one Metric: what moves it, what it needs, what if it changes, did it work. With two or more Metrics on the canvas, one is marked **The one to explain** and the others read **Compared with**. Choose **Make this the one to explain** to move the mark. The order you added them in does not matter. The mark is never about a Target. If you remove the marked Metric, the mark moves to the next one.
+The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. Heads-ups and offered numbers stand quietly under the list on the first step.
 
 ### Offered Metrics
 
-Where Offers are on, Metrics offered by another Workspace of your Organisation can be on the canvas too, shown with their Workspace in brackets. Add one from **From another team** at the top, for example with **Add Revenue**; **Remove** takes it off again.
+Where Offers are on, Metrics offered by another Workspace of your Organisation can be picked too, shown with their Workspace. Add one under **From another team**, for example with **Add Revenue**; **Remove** takes it off again.
 
-- Only their latest 120 values are used, and the result says when older history was left out.
-- **What if A changes?** is greyed for them. Other questions work.
-- Guests, View Links and keys get no offered number, and see "Not available".
+- Only their latest 120 values are used, and the answer says when older history was left out.
+- **What if it changes?** is not offered for them. Other questions work.
+- Guests, View Links and keys get no offered number.
 - If a Metric stops being offered, a saved result works with the others ("3 of 4 inputs used") or says "Not available". It never names the one that is gone.
 - A result from offered numbers cannot be kept as a Finding.
 
 ## Pick a question
 
-**Pick a question** opens a list at the side, grouped by what you want to know: **Where is it heading?**, **What moves with what?**, **What would it take?**, **What would happen if?**, **What changed?**, **What is usual?**, **Where is it concentrated?** and **Where does each stand?**. Questions use your Metrics' names, such as "What moves Cost?". The ones that fit your canvas come first. With nothing on the canvas it says "Drop a Metric on the canvas first." On a wide screen the list stays open while you work; on a narrow one it closes when you ask. The address `/analyze?panel=methods` opens it directly, and `/analyze?panel=headsups` opens the Heads-ups.
+Only questions that fit the numbers you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own [Analysis Recipes](#analysis-recipes) and, for Owners and Admins, **Write your own question**. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
 
-Choose a question to open it. It shows **What it tells you**, **For example**, **Don't use it when**, **It can't tell you** and **It can be wrong**, then its fields and **Work it out**. One question is open at a time, and it fills in what you type, as in "What does Revenue need to reach 1.2m?". A question that cannot work now is greyed, with the reason, such as "Revenue has no Target Range, so there is nothing to reach." When only history is missing, the line says how much more is needed ("Revenue has 5 of 8 months. 3 more needed.") and, where Ziffr can be sure, by which day. **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric. **See an example** under a greyed question answers it on made-up Sample Data, shown only there.
+A question that needs something first, such as a value to reach, a day or other numbers to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
 
 | Question | Free in every plan |
 | --- | --- |
-| Where is it heading?, Will we reach the Target?, What is usual for it?, Does A move with B? | Yes |
+| Where is it going?, Will we reach the Target?, Is this normal?, Do they move together? | Yes |
 | The other twelve questions | Team, Business and the trial |
-| Where does each stand? | Up to 3 Metrics |
+| Where does each stand? (three or more numbers) | Up to 3 Metrics |
 
-Without the plan, a question reads **Included in Business**; an Owner or Admin sees **See the Business plan**, others are told to ask an Owner. Takeaways and Heads-ups are free in every plan.
+Takeaways and Heads-ups are free in every plan.
 
-Below the list, **Write your own method** opens the [Playground](#playground) (Owners and Admins), and **How Ziffr judges your numbers** explains the care Ziffr takes.
+## The answer
+
+- The headline is what Ziffr found. Where a result has a strength (**Strong**, **Moderate**, **Weak** or **No clear link**), three dots show it; choose **why?** to read what it was compared on. Otherwise a line says how much history it is from.
+- The chart draws the numbers the sentence is written from, so they cannot disagree. A period with no value is a gap, never a 0. Where nothing honest can be drawn, there is no chart.
+- **Show the numbers** opens them at the side (full screen on a phone).
+- **...** holds **Full screen**, **Open** the Metric and, with [Developer tools](28-your-settings.md) switched on, **Download as Analysis Recipe**.
+- **Ask something else about** your numbers, or **Start with another number**.
+
+Where Ziffr cannot tell, the headline says "We can't tell from these numbers yet." with what would help.
+
+**Earlier answers**, at the top, lists the questions you asked in this Workspace. Only the question, the Metrics and your inputs are kept, never the answer: opening one works it out again. One that names a Metric you no longer see is not listed. In the demo the list lasts only while the page is open.
 
 ## What each question sees, and where it does not help
 
@@ -292,20 +276,6 @@ A Widget on a dashboard has a **⋯** menu (right-click too). What it lists depe
 | **Open metric** | The Metric's page |
 
 While you edit the dashboard, the menu also has **Title…**, **Remove from dashboard** and, on a Forecast, **Show by**.
-
-## The new layout
-
-Where an Installation Admin has chosen **New Analyze layout** (see [Analyze](29-installation-settings.md#analyze)), one sentence at the bottom replaces the canvas. To ask where Revenue is heading:
-
-1. Choose **Analyze** in the sidebar.
-2. In **Show me … for …**, select **choose a Metric** (or the Metric named there).
-3. In the sheet that opens, choose **Add Revenue**, then **Done**.
-4. Select the question in the sentence, such as **what is usual**, and choose _Where is Revenue heading?_.
-5. Choose **Work it out**.
-
-The answer appears above the sentence, under **Result**. Newer results come first and older ones fold to a line. Under an answer you find **Save as widget**, where the answer can be kept, and, under **Ask next**, more questions. A chart has **Full screen**, and **Remove this Takeaway** can be undone for a few seconds. As in the usual layout, results are gone when you leave the page.
-
-In the sheet, a question for one Metric takes your new pick in place of the old; a question for several collects them ("Cost +3"). **Take all Metrics off** empties the choice. Until you have asked something, the page offers questions to start from, and **See an example** when your Metrics have enough values. Offered Metrics are added from **From another team** at the top. Heads-ups, saved widgets, plans and what everyone may see are the same in both layouts.
 
 ## Related
 

@@ -8,8 +8,7 @@ import { MoreHorizontal } from "lucide-react";
 import type { PickerRun } from "@ziffr/core/analysis-picker";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
-import { judgementWords } from "@ziffr/core/takeaways/judging-words";
-import { HowSureButton } from "@/components/judgement-row";
+import { HowSure } from "@/components/takeaway-view";
 import { FullScreenDialog } from "@/components/full-screen";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -40,7 +39,6 @@ export function Answer({ done, title, name, slug, developer, writing, children }
   const [pending, start] = useTransition();
   const refused = t.kind === "refusal";
   const strength = t.strengthText ? strengthWords(t.strengthText) : null;
-  const words = refused ? null : judgementWords(t);
   const chart = !!t.chart && t.chart.length > 0;
   const draw = <ResultCharts chart={t.chart} describedBy="answer-headline" style={writing.style} yearStart={writing.yearStart} />;
   const basis = t.basis ? `${t.basis[0].toUpperCase()}${t.basis.slice(1)}.` : null;
@@ -75,7 +73,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
       {children}
       <FullScreenDialog open={full} onOpenChange={setFull} name={title}>{draw}</FullScreenDialog>
       <Sheet open={panel !== null} onOpenChange={(o) => !o && setPanel(null)}>
-        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-sm">
+        <SheetContent side="right" className="w-full overflow-y-auto">
           <SheetHeader><SheetTitle>{panel === "sure" ? "How sure is this?" : "The numbers"}</SheetTitle></SheetHeader>
           <div className="space-y-3 px-4 pb-6 text-sm">
             {panel === "sure" ? (
@@ -83,7 +81,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
                 <p><strong>{t.strengthText}.</strong> {strength?.means}</p>
                 {basis && <p className="text-muted-foreground">{basis}</p>}
                 {[...t.assumptions, t.track, t.footer].filter(Boolean).map((line) => <p key={line} className="text-muted-foreground">{line}</p>)}
-                {words && <HowSureButton words={words} />}
+                {!refused && <HowSure takeaway={t} />}
               </>
             ) : (
               <>

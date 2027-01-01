@@ -358,7 +358,7 @@ The note offers up to two things:
 
 ### Why can't I open this on my phone?
 
-Some pages, such as building dashboards, Workflows, Starter Kits and Analyze, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
+Some pages, such as building dashboards, Workflows and Starter Kits, need room and a pointer, so on a phone Ziffr shows "This page needs a larger screen. Open it on a computer." instead of the page. Choose **Copy link** and open it on a computer; nothing is lost and nobody's rights change.
 
 This happens only where the person who runs this Ziffr has switched it on. Dashboards, Metrics, recording a value, the Schedule, Settings and the rest open on a phone as before, and a computer or a tablet never sees the notice.
 
