@@ -47,6 +47,8 @@ const IN_CORE = core([
   // Setting up a repository (connect, link, allow again) acts as the person in that Workspace: a person blocked there is refused.
   // A connected repository keeps sending, like every Feed; an Owner stops it by revoking the Feed Key.
   "github-connect",
+  // A reply from another address is told to the Delivery's recipient: nothing is sent where that person is blocked in the Workspace or that cannot be told.
+  "inbound-email",
   // A Closed Workspace: its Owners and Admins download it, and its Owners are mailed; a person blocked or paused there gets neither.
   "workspace-closed-download", "workspace-closing-mail",
 ]);
