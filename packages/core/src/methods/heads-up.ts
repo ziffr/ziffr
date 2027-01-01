@@ -33,7 +33,7 @@ type Common = { key: string; span: Span; through: string; rank: number; takeaway
 
 /** A Heads-up about two Metrics: its stable key (kind and the two Metrics, the lower id first), the Metrics, the period the pair was compared on
  * and the data runs to, the order it ranks in (stronger first) and its Takeaway: sentence, strength, basis, footer and the
- * numbers under Show the numbers. */
+ * numbers under Show the values. */
 export type PairHeadsUp = Common & { kind: PairKind; metrics: [number, number]; /** The Metric the link has moving first (the lower id where there is no delay). */ lead: number; /** By how many periods it comes first. */ lag: number };
 
 /** A Heads-up about one Metric: the same, with the one Metric, and the period its latest value is for (`through`). */

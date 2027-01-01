@@ -72,11 +72,11 @@ describe("a Screen Link", () => {
     for (const path of ["https://evil.example/analyze", "//evil.example", "/workflows?id=1&next=//evil.example", "/metrics", 7, undefined]) {
       await expect(sendScreenLink(w.actor(ann), path)).rejects.toThrow(Forbidden);
     }
-    await expect(sendScreenLink({ ...w.actor(ann), key: { id: "k", scopes: ["values:submit"] } } as unknown as Actor, "/analyze")).rejects.toThrow(Forbidden);
+    await expect(sendScreenLink({ ...w.actor(ann), key: { id: "k", scopes: ["values:submit"] } } as unknown as Actor, "/paste-values")).rejects.toThrow(Forbidden);
     // The role on the Actor is not trusted: the membership is read again.
-    await expect(sendScreenLink({ ...w.actor(guest), role: "owner" }, "/analyze")).rejects.toThrow(Forbidden);
-    await expect(sendScreenLink({ personId: "t-nobody", workspaceId: w.id, role: "member" }, "/analyze")).rejects.toThrow(Forbidden);
-    await expect(sendScreenLink({ personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" }, "/analyze")).rejects.toThrow(DemoReadOnly);
+    await expect(sendScreenLink({ ...w.actor(guest), role: "owner" }, "/paste-values")).rejects.toThrow(Forbidden);
+    await expect(sendScreenLink({ personId: "t-nobody", workspaceId: w.id, role: "member" }, "/paste-values")).rejects.toThrow(Forbidden);
+    await expect(sendScreenLink({ personId: "sara", workspaceId: DEMO_WORKSPACE_ID, role: "owner" }, "/paste-values")).rejects.toThrow(DemoReadOnly);
     expect(await deliveriesOf(w.id)).toEqual([]);
     expect((await db().from("test_message_sends").select("id").eq("workspace_id", w.id)).data).toEqual([]);
   });
@@ -84,7 +84,7 @@ describe("a Screen Link", () => {
   it("shares the limit of Test Messages by email, also when pressed at once, and sends nothing over it", async () => {
     const { w, ann, mail } = await setup();
     expect((await sendTestMessage(w.actor(ann), "email")).state).toBe("sent");
-    const results = await Promise.all(Array.from({ length: TEST_PER_WAY_PER_WINDOW + 2 }, () => sendScreenLink(w.actor(ann), "/analyze")));
+    const results = await Promise.all(Array.from({ length: TEST_PER_WAY_PER_WINDOW + 2 }, () => sendScreenLink(w.actor(ann), "/paste-values")));
     expect(results.filter((r) => r.state === "sent")).toHaveLength(TEST_PER_WAY_PER_WINDOW - 1);
     const over = results.find((r) => r.state === "limited")!;
     expect(over.words).toMatch(/^You asked for 3 emails to yourself in the last 10 minutes\. Try again in (9|10) minutes\.$/);
@@ -95,10 +95,10 @@ describe("a Screen Link", () => {
     const { w, ann, mail } = await setup();
     const was = process.env.ZIFFR_SMTP_URL; delete process.env.ZIFFR_SMTP_URL;
     try {
-      expect(await sendScreenLink(w.actor(ann), "/analyze")).toEqual({ state: "kept", words: `Not emailed. ${NO_WAY_HERE.mail}` });
+      expect(await sendScreenLink(w.actor(ann), "/paste-values")).toEqual({ state: "kept", words: `Not emailed. ${NO_WAY_HERE.mail}` });
     } finally { process.env.ZIFFR_SMTP_URL = was; }
     const noAddress = await w.person("member");
-    expect(await sendScreenLink(w.actor(noAddress), "/analyze")).toEqual({ state: "kept", words: `Not emailed. ${NO_WAY_HERE.address}` });
+    expect(await sendScreenLink(w.actor(noAddress), "/paste-values")).toEqual({ state: "kept", words: `Not emailed. ${NO_WAY_HERE.address}` });
     expect((await deliveriesOf(w.id)).map((d) => d.mail_state)).toEqual(["outbox", "outbox"]);
     expect(await inbox(mail)).toHaveLength(0);
   });

@@ -52,7 +52,7 @@ export type PeerRequest = { ids: number[]; on: string | null };
 // The one Slot of the standing, as `reduceSlots` takes it: 3 to 50 Metrics (spec 0097, decision 1).
 const PEERS_SLOT: SlotDef = { id: "peers", question: "Which Metrics measure the same thing?", many: { min: DEFAULT_PERIOD_PEERS, max: MOST_PEERS } };
 
-/** How many periods "Show the numbers" goes back, the chosen one included (spec 0097, ticket 5). */
+/** How many periods "Show the values" goes back, the chosen one included (spec 0097, ticket 5). */
 export const PERIODS_SHOWN = 4;
 
 /** What a standing needs of the peers: their values for one period, what they measure, and how this Workspace writes numbers. */

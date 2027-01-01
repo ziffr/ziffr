@@ -9,7 +9,7 @@ export type TourStep = { href: string; title: string; body: string };
 const MEMBER_STEPS: TourStep[] = [
   { href: "/dashboards", title: "Look at a dashboard", body: "Open the Monthly overview and click a number to see its history. Open a widget’s menu → Change view." },
   { href: "/dashboards", title: "See what others see", body: "Switch “Viewing as” to Anna, then to the Guest, and watch what each can open. Roles decide it." },
-  { href: "/analyze", title: "Analyze", body: "Run “What drives Cost?” and look at what it finds. Open a result’s menu → Add to dashboard." },
+  { href: "/analyze", title: "Analyze", body: "Pick Cost, then “What affects it?”, and look at what it finds. Keep the answer with “Keep on a Dashboard”." },
   { href: "/decks", title: "Open a deck", body: "Open the board update and click through its slides. Its numbers are live." },
   { href: "/connectors/coming-in/replies", title: "Capture a value", body: "Answer Anna’s Slack Prompt with a number. Send a second one and watch how the period's value is made." },
   { href: "/metrics/new", title: "Define a metric", body: "Pick “Customer satisfaction” from the examples and, in the last step, choose who reports it. The demo won’t save it: that is what a trial is for." },

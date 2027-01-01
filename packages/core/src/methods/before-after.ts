@@ -494,7 +494,7 @@ function lookAt(name: string, points: Point[], span: Span, date: string, unit: V
   if (shown) cautions.push(text("caution-ba-short", { name, since, cycle, pattern }));
   if (result.fits) cautions.push(text(yearly ? "caution-ba-fits-year" : "caution-ba-fits", { since }));
   if (result.carries) cautions.push(text("caution-carry-over", { name }));
-  // Show the numbers: every figure in the Metric's unit, with as many decimals as keep it from reading as 0.
+  // Show the values: every figure in the Metric's unit, with as many decimals as keep it from reading as 0.
   const written = (v: number) => plainValue(v, unit, unit.decimals, style);
   const span2 = (a: string, b: string) => `${a} \u2013 ${b}`;
   const row = (label: CaseKey, value: string): NumberRow => ({ label: main ? text(label) : `${name}: ${text(label)}`, text: value });

@@ -105,7 +105,7 @@ export type Named = Pick<Metric, "name" | "unit" | "unit_position" | "decimals">
 
 /** The Takeaway of "What moves B?": the drivers that moved with the target the most (up to three, none that can't be told from
  * chance), each one's share of what moved, strength and what its effect has been with the others held the same, the cautions
- * above, what was treated as one, the footer, and the numbers for Show the numbers. A refusal says what is missing. */
+ * above, what was treated as one, the footer, and the numbers for Show the values. A refusal says what is missing. */
 export function movesTakeaway(target: Named, drivers: Named[], f: Fit | Refused, ctx: TakeawayContext, extra: string[] = []): MovesTakeaway {
   const method = text("numbers-method-fit", ctx);
   // A refusal after a first pass still says who was left out (words, no number).

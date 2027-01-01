@@ -208,7 +208,6 @@ Set these where the app runs. `.env.example` lists them all with a comment each.
 | `ZIFFR_SHOWCASE_ONLY` | `1` makes this Ziffr hold Showcases and nothing else (spec 0101, ADR 0021): no sign-up, no trial, no Workspace the Showcase Runner did not make, no mail (every message stays in the Outbox), no Marketplace connection and no call to any outside address, not even a name lookup. Use it on a Showcase Installation of its own, never beside real Workspaces. The sign-in service must send no mail either: `docker/init.mjs` turns sign-up in Auth off (`GOTRUE_DISABLE_SIGNUP`) and stops with an error if `ZIFFR_SMTP_URL`, any `SUPABASE_AUTH_EXTERNAL_*` provider or the Usage Feed keys (`ZIFFR_USAGE_KEY`, `ZIFFR_USAGE_FEED_KEY`) are set. Server setting only |
 | `ZIFFR_FEEDBACK_PROMPT` | `true` asks signed-in people now and then whether they like Ziffr (with a link to the repository on GitHub); on for hosted Ziffr |
 | `ZIFFR_FEEDBACK_PER_DAY` | Central version (ziffr.net) only: the most feedback the whole Installation takes in 24 hours, 20 to 100,000 (`200` unless set) |
-| `ZIFFR_ANALYZE_LAYOUT` | `new` shows the new layout of the Analyze screen |
 | `ZIFFR_ORGANISATION_ADMIN` | `true` switches on the Organisation Admin screens. A License cannot switch it on |
 | `ZIFFR_BILLING_AT_ORGANISATION` | `true` lets the Organisation's Billing Owner pay for the Plan and tell the other Organisation Admins about problems |
 | `ZIFFR_TIPS` | `true` offers Tips by email to people who say yes |
@@ -609,12 +608,6 @@ Generated from the Installation Settings catalogue (`packages/core/src/installat
 | --- | --- | --- | --- |
 | `ZIFFR_ORGANISATION_ADMIN` | Organisation Admin screens | `true`, `false` | Meant for hosted Ziffr, and only for an Organisation that holds the feature. On: its Organisation Admins see who works in its Workspaces and can make or step down Admins. A License on a self-hosted Ziffr cannot switch it on. Empty: off. |
 | `ZIFFR_BILLING_AT_ORGANISATION` | Billing at the Organisation | `true`, `false` | Meant for hosted Ziffr. On: the Organisation's Billing Owner (the first Organisation Admin until someone is named) pays for the Plan, and the other Organisation Admins are told by email when something is wrong with it. Off: each Workspace's own Billing Owner pays, as before. Empty: off. |
-
-**Analyze**
-
-| Setting | On the page | Example or choices | What it does |
-| --- | --- | --- | --- |
-| `ZIFFR_ANALYZE_LAYOUT` | New Analyze layout | `new`, `old` | Meant for trying: the answer looks like the widget it becomes, you finish a sentence at the bottom, and answers stack as a timeline. Empty: the usual layout. |
 
 **Ask Ziffr**
 

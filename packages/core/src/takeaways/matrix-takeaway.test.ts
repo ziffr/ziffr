@@ -1,5 +1,5 @@
 // The Takeaway of the correlation matrix (ticket #988): every pair is the Correlation's own result, the sentence is the strongest pair's,
-// every pair is under Show the numbers, and a pair is said to move together only when it stands out among all the pairs looked at.
+// every pair is under Show the values, and a pair is said to move together only when it stands out among all the pairs looked at.
 import { describe, expect, it, vi } from "vitest";
 import { correlate } from "../correlation";
 import { resolverFrom } from "../compare";

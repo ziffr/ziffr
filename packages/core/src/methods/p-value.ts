@@ -1,6 +1,6 @@
 // The chance of a correlation by luck (GLOSSARY: Heads-up, Analysis; spec 0041, "Heads-ups"): how likely a correlation r
 // over n pairs this far from 0 is if the two series had nothing to do with each other (the two-sided p-value of Pearson's
-// r, which is only ever shown in Show the numbers, never in a sentence). Pure, in doubles.
+// r, which is only ever shown in Show the values, never in a sentence). Pure, in doubles.
 //
 // With df = n − 2 and t = r·√(df ÷ (1 − r²)) the chance is P(|T| ≥ |t|) for Student's t with df degrees of freedom, which
 // is the regularized incomplete beta function I_x(df/2, ½) at x = df ÷ (df + t²) = 1 − r². It is worked out from the

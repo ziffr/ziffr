@@ -61,7 +61,7 @@ export function valueText(v: number, unit: ValueUnit, decimals: number, style: N
   return writeNumber(v, decimals, style, { unit: unit.unit, side: unit.unit_position });
 }
 
-/** A number for Show the numbers: written with as many decimals as keep it from reading as 0 (from `base`), and, where even the most decimals would
+/** A number for Show the values: written with as many decimals as keep it from reading as 0 (from `base`), and, where even the most decimals would
  * show only zeros, in scientific form ("2.5e-25 €"), so that a number that is not zero never reads as zero. */
 export function plainValue(v: number, unit: ValueUnit, base: number, style: NumberStyle): string {
   const decimals = decimalsFor([v], base, style);

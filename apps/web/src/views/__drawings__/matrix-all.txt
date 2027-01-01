@@ -77,5 +77,5 @@
 <td>
 "1.00"
 "Compared by change, growth removed."
-"Show the numbers"
+"Show the values"
 "Two Metrics that both grow look related even when nothing links them, so by default growth is removed. Compare on the values as they are"

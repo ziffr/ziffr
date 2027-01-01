@@ -13,7 +13,7 @@
 <button data-base-ui-click-trigger= data-slot=sheet-trigger>
 "How sure are we?"
 "This shows what has gone together, not what caused what."
-"Show the numbers"
+"Show the values"
 "Revenuer 0,88, compared by change, growth removed, over 23 months"
 "Churn rater 0,87, compared by change, growth removed, over 23 months"
 "Two Metrics that both grow look related even when nothing links them, so by default growth is removed. Compare on the values as they are"

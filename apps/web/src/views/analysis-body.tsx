@@ -18,7 +18,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { YearStart } from "@ziffr/core/periods";
 
 /** The result of a pinned analysis as a Widget draws it: its chart, then its words, then (for Offered Metrics) who offered them. The Analysis Canvas draws its answers with this very part inside the same card, so a result looks like the Widget it becomes. `foot` goes at the end. */
-export function AnalysisResult({ takeaway, words, style, yearStart, sources = [], foot, picture }: { takeaway: Takeaway; words: string; style: NumberStyle; yearStart: YearStart; sources?: string[]; foot?: ReactNode; /** The chart, when the caller draws it itself; else the usual one. */ picture?: ReactNode }) {
+function AnalysisResult({ takeaway, words, style, yearStart, sources = [], foot, picture }: { takeaway: Takeaway; words: string; style: NumberStyle; yearStart: YearStart; sources?: string[]; foot?: ReactNode; /** The chart, when the caller draws it itself; else the usual one. */ picture?: ReactNode }) {
   return (
     <div className="h-full min-h-0 space-y-2 overflow-y-auto p-3">
       {picture ?? <div data-result-chart><ResultCharts chart={takeaway.chart} describedBy={words} style={style} yearStart={yearStart} /></div>}

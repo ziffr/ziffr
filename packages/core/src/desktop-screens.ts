@@ -25,7 +25,6 @@ export const DESKTOP_SCREENS: readonly DesktopScreen[] = [
   screen("/decks/own-powerpoint", "your own PowerPoint files", "The file you upload is usually on a computer."),
   screen(`/decks/own-powerpoint/${UUID}`, "where the figures of your PowerPoint go", "Each number of the file is matched to a Metric, which needs room."),
   screen(`/decks/own-powerpoint/${UUID}/check`, "the check of your filled PowerPoint", "Old and new figures are compared side by side, which needs room."),
-  screen("/analyze", "Analyze", "Metrics are dragged onto a canvas, which works best with a mouse or a trackpad."),
   screen(`/welcome/import(/${UUID})?`, "the import of a Workspace Export", "The file you downloaded from another Ziffr is usually on a computer."),
 ];
 

@@ -95,7 +95,7 @@ describe("DesignView Takeaway words", () => {
   it("leaves them out of a card that hides them, and of a card that opens them from its menu", () => {
     expect(drawIn(HIDDEN_TAKEAWAYS)).not.toContain("not a promise");
     expect(drawIn(panelHost)).not.toContain("not a promise");
-    expect(drawIn(HIDDEN_TAKEAWAYS)).not.toContain("Show the numbers");
+    expect(drawIn(HIDDEN_TAKEAWAYS)).not.toContain("Show the values");
   });
 });
 

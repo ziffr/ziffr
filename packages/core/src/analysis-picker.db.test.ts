@@ -3,7 +3,7 @@
 // named in a reason, not counted), an id for one gets the same words as an id that does not exist, and a Metric that stops being
 // shared drops off the list on the next call.
 import { afterEach, describe, expect, it } from "vitest";
-import { listPicker, readyFor, runPicker, NOT_AVAILABLE, MOST_PICKED } from "./analysis-picker";
+import { listPicker, questionsFor, readyFor, runPicker, NOT_AVAILABLE, MOST_PICKED } from "./analysis-picker";
 import { createMetric } from "./metrics";
 import { RATING_NOT_ANALYSED } from "./rating-scale";
 import { workspace } from "./test/db-fixtures";
@@ -135,6 +135,21 @@ describe("the method picker's list", () => {
     expect((await listPicker(t.as, ids(MOST_PICKED + 1))).groups).toEqual([]);
     for (const bad of ["x", null, {}, [0], [-1], [1.5], ["1"], [Number.MAX_SAFE_INTEGER + 2]]) expect((await listPicker(t.as, bad)).groups, JSON.stringify(bad)).toEqual([]);
     expect((await listPicker(t.as, [t.visits.id, t.visits.id])).canvas).toHaveLength(1);
+  });
+});
+
+describe("the questions for the picked numbers (spec 0153)", () => {
+  it("lists only questions that fit and are not locked, and never makes a hidden Metric a candidate", async () => {
+    const t = await setup();
+    const asked = await questionsFor(t.as, [t.visits.id], [t.revenue.id, t.secret.id]);
+    expect(asked.questions.length).toBeGreaterThan(0);
+    for (const q of asked.questions) expect(q.fit.ok && !q.locked).toBe(true);
+    expect(asked.questions.flatMap((q) => q.ask?.candidates ?? [])).not.toContain(t.secret.id);
+    expect(JSON.stringify(asked)).not.toContain("Secret payroll");
+  });
+  it("is empty for a Metric the person does not see", async () => {
+    const t = await setup();
+    expect(await questionsFor(t.as, [t.secret.id], [])).toEqual({ picked: [], questions: [] });
   });
 });
 

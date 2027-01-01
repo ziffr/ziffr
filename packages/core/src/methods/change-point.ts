@@ -288,7 +288,7 @@ function changePointTakeawayWithin(name: string, points: Point[], span: Span, un
   const step = text(result.step > 0 ? "cp-step-up" : result.step < 0 ? "cp-step-down" : "cp-step-none", { size: sizeText(result.step, unit, decimals, style) });
   const [before, after] = [moving(result.before, unit, decimals, ctx, span), moving(result.after, unit, decimals, ctx, span)];
   const written = (v: number) => plainValue(v, unit, unit.decimals, style);
-  // The slopes and the step in Show the numbers carry the digits of the sentence, so two that differ never read the same there either.
+  // The slopes and the step in Show the values carry the digits of the sentence, so two that differ never read the same there either.
   const signed = (v: number) => signedText(v, unit, decimals, style);
   return {
     ...answer,

@@ -46,7 +46,7 @@ Here you find where each task is explained. Use it when you know what you want t
 | Keep the state of a dashboard | [Snapshots](18-findings-and-sharing.md#snapshots) |
 | Write down what I found | [Findings](18-findings-and-sharing.md#findings) |
 | Ask what moves a number | [Ask your numbers a question](22-ask-your-numbers-a-question.md) |
-| Work with Metrics on one canvas | [Analyze](19-analyze.md#the-screen) |
+| Work with Metrics on one canvas | [Analyze](19-analyze.md#ask-a-question) |
 | Make slides | [Making a deck](20-decks-and-themes.md#making-a-deck) |
 
 ## Share

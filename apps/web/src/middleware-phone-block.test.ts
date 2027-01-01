@@ -12,7 +12,7 @@ afterEach(() => vi.unstubAllEnvs());
 describe("middleware: the phone block", () => {
   it("on: a phone at a Desktop-first page gets the notice by rewrite, private and varied", async () => {
     vi.stubEnv("ZIFFR_PHONE_BLOCK", "1");
-    const res = await ask("/analyze", IPHONE);
+    const res = await ask("/developer-tools/design", IPHONE);
     expect(res.headers.get("x-middleware-rewrite")).toBe("http://localhost:3000/phone-notice");
     expect(res.headers.get("cache-control")).toBe("private, no-store");
     expect(res.headers.get("vary")).toBe("User-Agent, Sec-CH-UA-Mobile");
@@ -22,8 +22,8 @@ describe("middleware: the phone block", () => {
   it("on: a computer after a phone gets the page, with Vary, and no rewrite", async () => {
     vi.stubEnv("ZIFFR_PHONE_BLOCK", "1");
     vi.stubEnv("ZIFFR_DEMO_ONLY", "1");
-    await ask("/analyze", IPHONE);
-    const res = await ask("/analyze", DESKTOP);
+    await ask("/developer-tools/design", IPHONE);
+    const res = await ask("/developer-tools/design", DESKTOP);
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.headers.get("vary")).toContain("User-Agent");
   });
@@ -31,7 +31,7 @@ describe("middleware: the phone block", () => {
   it("on: a phone's page that works on a phone, an API call and a POST are not touched", async () => {
     vi.stubEnv("ZIFFR_PHONE_BLOCK", "1");
     vi.stubEnv("ZIFFR_DEMO_ONLY", "1");
-    for (const [path, method] of [["/api/v1/metrics", "GET"], ["/mcp", "GET"], ["/v/open/abc", "GET"], ["/analyze", "POST"]] as const) {
+    for (const [path, method] of [["/api/v1/metrics", "GET"], ["/mcp", "GET"], ["/v/open/abc", "GET"], ["/developer-tools/design", "POST"]] as const) {
       const res = await ask(path, IPHONE, method);
       expect(res.headers.get("x-middleware-rewrite")).not.toBe("http://localhost:3000/phone-notice");
       expect(res.headers.get("vary")).toBeNull();
@@ -40,7 +40,7 @@ describe("middleware: the phone block", () => {
 
   it("off: nothing changes for a phone", async () => {
     vi.stubEnv("ZIFFR_DEMO_ONLY", "1");
-    const res = await ask("/analyze", IPHONE);
+    const res = await ask("/developer-tools/design", IPHONE);
     expect(res.headers.get("x-middleware-rewrite")).toBeNull();
     expect(res.headers.get("vary")).toBeNull();
   });

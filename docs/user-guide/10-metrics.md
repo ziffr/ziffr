@@ -791,7 +791,7 @@ The tile shows the title, Owner, latest Step with a coloured dot (green good end
 
 ## Analyzing a Metric
 
-**Analyze**, beside **Edit** and **Share** at the top of a Metric's page (on a phone, in the **...** menu), opens the Analysis Canvas with this Metric already on it as the one to explain. There you pick a question (where is it heading, what moves it, what would it take to reach a value, what if it changed) and the answer appears under the canvas with its chart and Takeaway; see [Analyze](19-analyze.md). A Metric you cannot see is ignored.
+**Analyze**, beside **Edit** and **Share** at the top of a Metric's page (on a phone, in the **...** menu), opens Analyze with this Metric already picked. There you pick a question (where is it heading, what moves it, what would it take to reach a value, what if it changed) and the answer appears under the canvas with its chart and Takeaway; see [Analyze](19-analyze.md). A Metric you cannot see is ignored.
 
 To keep an answer that has a widget of its own (the forecast and the link between two Metrics), use **Save as widget** on it: it goes to **My Widgets**, and **Add widget** on any Dashboard puts it there. An old link to the Analysis tab (`?tab=analysis`) opens the canvas in the same way.
 

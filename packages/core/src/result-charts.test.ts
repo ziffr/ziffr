@@ -383,7 +383,7 @@ describe("every picker result with a picture", () => {
     }
   });
 
-  it("the matrix: a cell for every pair with its r and its word, the numbers of Show the numbers", () => {
+  it("the matrix: a cell for every pair with its r and its word, the numbers of Show the values", () => {
     const t = run("matrix", { metrics: [V, R, P] });
     const g = part(t, "grid") as GridChart;
     expect(g.labels).toEqual(["Visits", "Revenue", "Price"]);

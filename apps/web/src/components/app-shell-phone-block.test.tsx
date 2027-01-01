@@ -42,7 +42,7 @@ describe("phone sees only phone pages", () => {
     const all = [...hrefs(document.querySelector('nav[aria-label="Main"]')!), ...hrefs(tabs()), ...hrefs(await openMore())];
     expect(all.length).toBeGreaterThan(3);
     for (const h of all) expect(tierOfPath(h.split(/[?#]/)[0]), h).not.toBe("desktop-first");
-    expect(all).not.toContain("/analyze");
+    expect(all).toContain("/analyze");
     expect(all).not.toContain("/workflows");
   });
   it("keeps the bottom bar to its five jobs", async () => {
