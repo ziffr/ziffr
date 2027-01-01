@@ -9,9 +9,10 @@
 // person confirms it (found by its own reply id) or 14 days pass. A message whose Message-ID another sender used is left untouched and never written down. A copy of a reply already taken or held is deleted before
 // receiveEmail sees it, so it counts against nobody's limit (it is told by sender, token and Message-ID together). A reply
 // answered "limited" is kept for up to 24 hours and tried again, never deleted at once, at most 5 per sender and 80 percent of the room; past a cap it is left untouched and the run moves on. If the Mailbox cannot be reached nothing is deleted or skipped. Security: a message
-// is untrusted: it is read only through parseInbound, its words are never logged, and a refusal is answered only to the
-// address the Workspace keeps for the person the token belongs to, so nobody can make Ziffr write to an address of their
-// choosing. Nothing here logs or stores a password, a user, an address or a message's words; failures are kept as plain words.
+// is untrusted: it is read only through parseInbound, its words are never logged, and a refusal is answered to the
+// address the Workspace keeps for the person the token belongs to. The one exception is receiveEmail's short answer, naming
+// nothing, to another sender the Mailbox's server vouched for, on a new message written to the reply address alone
+// (reply-notices.ts), so forged or kept mail cannot make Ziffr write to an address of somebody's choosing. Nothing here logs or stores a password, a user, an address or a message's words; failures are kept as plain words.
 import { createHash } from "node:crypto";
 import { db } from "./db";
 import { deliverEmailNotice } from "./deliveries";

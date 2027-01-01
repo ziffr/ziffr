@@ -10,7 +10,7 @@ A Move is a copy, never a backup. The format of one Workspace is in [Workspace E
 | --- | --- | --- |
 | Export one Workspace and import it | [Workspace Export format](workspace-export.md) | The Workspace's Owner downloads it |
 | Export an Organisation | [Settings, Workspace Export](https://app.ziffr.net/settings/export) | An Organisation Admin who is also an Owner of every Workspace |
-| Move your own settings | [Your profile](https://app.ziffr.net/settings/profile), **Move your settings** | You, for yourself |
+| Move your own settings | [Your settings](https://app.ziffr.net/settings/profile#data), **Download or move** | You, for yourself |
 | Import an Organisation archive | No page. It is an operation of the core. | See [Reading it back](#reading-it-back-organisation-import) |
 
 ## Download an Organisation Export
@@ -23,8 +23,8 @@ You get one tar archive: one Workspace Export for each Workspace, then `manifest
 
 ## Move your own settings
 
-1. On the old Installation, open [Your profile](https://app.ziffr.net/settings/profile). Under **Move your settings**, choose **Download my settings**.
-2. Sign in on the new Installation and open **Your profile** there.
+1. On the old Installation, open [Your settings](https://app.ziffr.net/settings/profile#data). Under **Take your settings to another Ziffr**, choose **Download my settings**.
+2. Sign in on the new Installation and open the same place there.
 3. Under **Read a file back here**, pick the file and choose **Check the file**. You see what would be read for each Workspace of the same name. Nothing has changed yet.
 4. Choose **Read it into my account**.
 

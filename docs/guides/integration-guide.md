@@ -308,7 +308,7 @@ metric,unit,period,period_start,value,status
 "Orders","orders",month,2026-12-01,440,final
 ```
 
-The address gives the newest 120 periods of each Metric, without notes or targets. Anyone who has it can read those numbers, so treat it like a password. Revoke it on [Your profile](https://app.ziffr.net/settings/profile). See [Use in a spreadsheet](../user-guide/10-metrics.md#use-in-a-spreadsheet).
+The address gives the newest 120 periods of each Metric, without notes or targets. Anyone who has it can read those numbers, so treat it like a password. Revoke it under [Spreadsheet connections](https://app.ziffr.net/settings/profile#spreadsheet-links). See [Use in a spreadsheet](../user-guide/10-metrics.md#use-in-a-spreadsheet).
 
 ### Calendar Link
 

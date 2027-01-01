@@ -128,7 +128,7 @@ A **Nordwind Workspace** is a private Workspace of your own to try things in bef
 Ziffr makes it at your first sign-in, in the background. To open it:
 
 1. Open your own menu at the bottom of the sidebar and choose **Your settings**.
-2. Choose **Profile** and find **Nordwind Workspace**.
+2. Choose **Profile**, then **Practice with example data**.
 3. Choose **Open it**. You land on its Home. You can also pick it in the Workspace switcher.
 
 If the section shows **Make a Nordwind Workspace** (you deleted yours, or none was made), choose it. **Start over** gives you a fresh copy, and **Delete** removes it. Both ask you to confirm.
@@ -351,7 +351,7 @@ After you sign in on a phone, a short hint titled **Add Ziffr to your home scree
 
 A phone is good for looking at numbers and for quick answers; building is easier with a larger screen. On a phone these screens show a note at the top that says "This is easier on a larger screen." and why: editing a dashboard, Workflows, **Who gets what** under Connections, Starter Kits, the Playground, Installation settings, Analyze and the import of a Workspace Export. Nothing is switched off: the screen is below the note and you may use it. From 640 pixels wide, such as on a laptop, the note is not shown.
 
-**Developer tools.** In your [profile](app:/settings/profile) you can tick **Developer tools**. **Developer** then appears above your name in the menu (on a phone, under **More**), with the pages for changing how widgets look, building Starter Kits, checking them before you try them in a new Workspace, and connecting Claude. It only shows or hides these pages and changes nobody's rights. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
+**Developer tools.** In [Your settings](app:/settings/profile), under **Tools for developers**, you can tick **Developer tools**. **Developer** then appears above your name in the menu (on a phone, under **More**), with the pages for changing how widgets look, building Starter Kits, checking them before you try them in a new Workspace, and connecting Claude. It only shows or hides these pages and changes nobody's rights. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
 
 The note offers up to two things:
 

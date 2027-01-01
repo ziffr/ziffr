@@ -1,11 +1,12 @@
 "use client";
-// "In this Workspace" on Your profile: the person says what part of the business they work in (GLOSSARY: Business
+// "Your job here" on Your settings: the person says what part of the business they work in (GLOSSARY: Business
 // Function). Only they and the Workspace's Owners and Admins can see it; the core checks the value against the list.
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { shown, unwrap } from "@/lib/action-error";
 import { SettingsSection } from "@/components/page-templates";
 import { Button } from "@/components/ui/button";
+import { SheetClose } from "@/components/ui/sheet";
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { setMyBusinessFunction } from "@/app/settings-actions";
@@ -25,14 +26,17 @@ export function BusinessFunctionForm({ value }: { value: BusinessFunction | null
   });
   return (
     <form onSubmit={(e) => { e.preventDefault(); save(); }}>
-      <SettingsSection title="In this Workspace" footer={<Button type="submit" disabled={pending || pick === (saved ?? "")}>Save</Button>}>
+      <SettingsSection title="In this Workspace" footer={<>
+        <Button type="submit" className="min-h-11" disabled={pending || pick === (saved ?? "")}>Save</Button>
+        <SheetClose render={<Button type="button" variant="outline" className="min-h-11" />}>Cancel</SheetClose>
+      </>}>
         <Field>
           <FieldLabel htmlFor="business-function">What do you do here?</FieldLabel>
           <NativeSelect id="business-function" value={pick} onChange={(e) => setPick(e.target.value)} disabled={pending} className="w-full">
             <NativeSelectOption value="">Not said</NativeSelectOption>
             {BUSINESS_FUNCTIONS.map((k) => <NativeSelectOption key={k} value={k}>{BUSINESS_FUNCTION_LABELS[k]}</NativeSelectOption>)}
           </NativeSelect>
-          <FieldDescription>So Ziffr can suggest what fits. Only you and this Workspace&apos;s Owners and Admins see it; it stays in this Workspace.</FieldDescription>
+          <FieldDescription>It stays in this Workspace.</FieldDescription>
         </Field>
       </SettingsSection>
     </form>

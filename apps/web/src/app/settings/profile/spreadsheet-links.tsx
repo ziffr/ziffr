@@ -18,7 +18,7 @@ export function MySpreadsheetLinks({ links }: { links: SpreadsheetLink[] }) {
     try { unwrap(await revokeSpreadsheetLink(l.id)); toast.success(`${l.name} revoked`); } catch (err) { toast.error("Not done", { description: shown(err) }); }
   });
   return (
-    <SettingsSection id="spreadsheet-links" title="Your Spreadsheet Links" description="Private addresses that give a spreadsheet your numbers in this Workspace. Anyone with an address sees what it shows, so revoke one that may have reached someone else.">
+    <SettingsSection id="spreadsheet-links" title="Your Spreadsheet Links" description="A Spreadsheet Link is a private address that gives a spreadsheet your numbers in this Workspace. Anyone with it sees what it shows.">
       {links.length === 0 ? (
         <p className="text-sm text-muted-foreground">You have none. Tick Metrics in the <Link href="/metrics" className="underline underline-offset-4">Metrics list</Link> and press Use in a spreadsheet.</p>
       ) : (

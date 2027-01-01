@@ -224,7 +224,7 @@ Owners and Admins can set five limits, within what the Installation allows. Unde
 | Limit | Range and default | What it does |
 | --- | --- | --- |
 | **Alerts per person** | 1 to the ceiling, normal 20 | Most Alerts one person may hold |
-| **Alert messages per person per day** | 1 to the ceiling, normal 20 | Beyond it, Alerts still fire into the list; messages wait. Each person may lower it ([Your limits](28-your-settings.md#your-limits)). |
+| **Alert messages per person per day** | 1 to the ceiling, normal 20 | Beyond it, Alerts still fire into the list; messages wait. Each person may lower it ([Messages and calendar](28-your-settings.md#your-limits)). |
 | Longest life of a View Link | 1 to 90 days, normal 90 | Furthest end date for a new View Link |
 | Share of the daily emails Alerts may use | 10 to 50 %, normal 40 | The rest is kept for requests and tasks |
 | Days after which a Metric counts as unused | 30 to 365, normal 90 | Used by the Usage page and its monthly email; only a suggestion |

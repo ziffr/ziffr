@@ -17,15 +17,16 @@ import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
 import { sendChannelTestThanks, takeChannelTestEmail } from "./channel-test";
 import { holdReply } from "./held-replies";
-import { noticeWrongSender } from "./reply-notices";
+import { answerWrongSender, noticeWrongSender } from "./reply-notices";
 import { newText, replyHtmlText } from "./reply-cleaning";
 import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
 import { insertSealed } from "./sealed-columns";
 import { repliesAllowed } from "./prompt-reply";
 import { isPracticeOrShowcase } from "./practice";
 import { takeUnaskedEmail } from "./mail-capture";
-import { CAPTURE_PARSE, readUnaskedMail, type UnaskedMail } from "./mail-capture-read";
+import { CAPTURE_PARSE, freshDate, readUnaskedMail, soleRecipient, takesAnswer, type UnaskedMail } from "./mail-capture-read";
 import { oneSender, unquoted } from "./mail-sender";
+import { personBlockedIn } from "./user-block";
 import { confirmedMailServerName, mailboxTokens, offerTagIn, replyPart } from "./mailbox";
 import type { Settings } from "./settings-in-effect";
 import { MAILBOX_AUTHSERV_FOR_SETTING, MAILBOX_AUTHSERV_SETTING } from "./installation-catalogue";
@@ -54,6 +55,9 @@ export type InboundEmail = { tokens: string[]; from: string | null; text: string
   offerTag?: string | null;
   /** The named provider said, in its own topmost Authentication-Results, that DMARC failed for the sender's domain: a positive sign of forgery (see senderFailed). */
   failed?: boolean;
+  /** Its sender may be answered: written now, to the reply address alone (no other To, no Cc), and by a person. It does not
+   * decide whether the reply is taken. Absent: no. */
+  answerable?: boolean;
   /** Counts and names of the message's parts, no words (reply-facts.ts): written to the intake log when the reply is refused. */
   facts?: ReplyFacts;
   /** What a message to a person's own Quick add address holds (mail-capture-read.ts). Never logged: it carries that address's secret. */
@@ -139,11 +143,12 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   if (email.deliveredTo) recipients.push(email.deliveredTo);
   // The token's letters keep their case (it is base64url); only the domain is compared without it.
   // Read from the Mailbox (spec 0083), the token is the text after the last plus of the mailbox's own address.
-  const tokens = mailboxAddress ? mailboxTokens(recipients, mailboxAddress) : [...new Set(recipients.flatMap((r) => {
+  const tokensIn = (list: string[]) => mailboxAddress ? mailboxTokens(list, mailboxAddress) : [...new Set(list.flatMap((r) => {
     const m = /^reply\+([^@\s]+)@([^@\s]+)$/.exec(r.trim());
     const held = m && m[2].toLowerCase() === domain ? replyPart(m[1]) : null;
     return held ? [held.token] : [];
   }))];
+  const tokens = tokensIn(recipients);
   const from = email.from && "address" in email.from && isAddress(email.from.address?.toLowerCase()) ? email.from.address!.toLowerCase() : null;
   const header = (name: string) => email.headers.find((h) => h.key === name)?.value?.toLowerCase() ?? "";
   // RFC 3834 and the usual markers of auto-replies: answering those would start a loop.
@@ -159,9 +164,12 @@ export async function parseInbound(raw: ArrayBuffer | Uint8Array | string, mailb
   const authserv = authservFor(settings, mailboxAddress);
   const verified = oneSender(parts) && senderVerified(parts, from, authserv);
   const failed = !verified && senderFailed(parts, from, authserv);
+  // Stricter than taking the reply: a kept copy of a real reply, sent again or to others too, gets no answer.
+  const sole = soleRecipient(email);
+  const answerable = sole !== null && tokens.length > 0 && tokensIn([sole])[0] === tokens[0] && takesAnswer(parts) && freshDate(email.date);
   // A message to a Quick add address is parsed again, its own way.
   const unasked = readUnaskedMail(email, domain) && readUnaskedMail(await PostalMime.parse(raw, CAPTURE_PARSE), domain);
-  return { tokens, offerTag: tokens[0] ? offerTagIn(recipients, tokens[0]) : null, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, facts, ...(unasked ? { unasked } : {}) };
+  return { tokens, offerTag: tokens[0] ? offerTagIn(recipients, tokens[0]) : null, from, text, messageId: email.messageId ? headerSafe(email.messageId).slice(0, 300) : null, automatic, verified, failed, answerable, facts, ...(unasked ? { unasked } : {}) };
 }
 
 /** Whether one more message may be counted against this key this hour, and counts it if so. A database that does not
@@ -188,7 +196,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const token = email.tokens[0];
   // No reply address: perhaps a person's own Quick add address (spec 0077), taken by its own rules.
   if (!token && email.unasked) {
-    return takeUnaskedEmail(email.unasked, email, effects, { total: () => claimInbound("total", INBOUND_TOTAL), sayLimited: (id) => claimInbound(`capture-slow:${id}`, 1) });
+    return takeUnaskedEmail(email.unasked, email, effects, { total: () => claimInbound("total", INBOUND_TOTAL), sayLimited: (id) => claimInbound(`capture-slow:${id}`, 1), any: claimInbound });
   }
   if (!token) return "unknown_token";
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, connector, created_at").eq("reply_token", token).maybeSingle();
@@ -204,7 +212,10 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
       if (address && (await claimInbound(`channel-test:${d.id}`, 1))) await sendChannelTestThanks(d.workspace_id, address, effects.transport);
       return "test";
     }
-    if (result === "wrong_sender") return "wrong_sender";
+    if (result === "wrong_sender") {
+      await tellWrongSender(d, await addressIn(d.workspace_id, d.recipient_id), email, effects.transport, true);
+      return "wrong_sender";
+    }
   }
   if (!d || d.connector !== "email" || d.workspace_id === DEMO_WORKSPACE_ID) return "unknown_token";
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
@@ -213,8 +224,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const address = await addressIn(d.workspace_id, d.recipient_id);
   if (!address || !email.from || email.from !== address.toLowerCase()) {
     const outcome = await log(d, "wrong_sender");
-    // The person is told at the address the Delivery went to, never the sender's: a forged mail must not write to a stranger.
-    if (address) await noticeWrongSender(d, address, claimInbound, effects.transport);
+    await tellWrongSender(d, address, email, effects.transport);
     return outcome;
   }
   // A From header can be forged by anyone holding the email (a forwarded copy). Approvals, which change what is
@@ -251,6 +261,15 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId, offerTag);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
+}
+
+// A reply from another address is told to the person at the address the Delivery went to, and, only where the provider
+// vouched for the sender, answered there too with words that name nothing (reply-notices.ts): forged mail writes to nobody new.
+// Nothing at all is sent for a forged message (DMARC failed), nor where the person has left or is blocked or that cannot be told.
+async function tellWrongSender(d: Parameters<typeof noticeWrongSender>[0], address: string | null, email: InboundEmail, transport?: MailTransport, stillWaiting = false): Promise<void> {
+  if (email.failed || !address || (await personBlockedIn(d.recipient_id, d.workspace_id).catch(() => true))) return;
+  await noticeWrongSender(d, address, claimInbound, transport, stillWaiting);
+  await answerWrongSender(d, email, claimInbound, transport, stillWaiting);
 }
 
 /** Records, in the Workspace's intake log, what a refused message was made of: counts and names, never its words. A failure here changes nothing. */
