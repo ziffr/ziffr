@@ -89,13 +89,15 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
   const webForm = metric.sources.includes("web_form");
   // Only the channels that are set up here are named.
   const notSetUp = changes ? await unreachableSources(actor) : null;
+  const listed = tokens.filter((t) => !t.feed && !t.stands_in_for);
+  const waits = (id: string) => waiting.find((w) => w.personId === id);
   return (
     <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
       <h2 className="mb-1 flex items-center gap-2 text-base leading-snug font-semibold"><KeyRound aria-hidden className="size-4" /> Who submits</h2>
       <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric: people, and Feeds (programs such as a CRM or an n8n flow).</p>
       <h3 className="mb-2 text-sm font-medium">People</h3>
       <ul className="space-y-2">
-        {tokens.filter((t) => !t.feed && !t.stands_in_for).map((t) => (
+        {listed.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="flex min-w-0 items-center gap-x-2">
               <Person p={people[t.submitter_id]} />
@@ -117,17 +119,20 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
               ) : <code className="fig text-xs text-muted-foreground [overflow-wrap:anywhere]">{t.code}</code>}
               {changes && !t.stands_in_for && <RemoveSubmitter metricId={metric.id} personId={t.submitter_id} name={people[t.submitter_id]?.name ?? "this person"} says={removingSays(t, tokens, people, metric.owner_id, editor)} />}
             </span>
-            {promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
+            {/* Someone not asked yet has no next request: their row says where they stand instead. */}
+            {waits(t.submitter_id)
+              ? <span className="w-full text-xs text-muted-foreground">{WAITING_STATE[waits(t.submitter_id)!.state]}</span>
+              : promptWays[t.submitter_id] && <NextPrompt view={promptWays[t.submitter_id]} />}
             {!t.stands_in_for && t.submitter_id !== actor.personId && <StoppedRow metricId={metric.id} person={stopped.find((p) => p.id === t.submitter_id)} code={webForm ? t.code : null} />}
           </li>
         ))}
-        {waiting.map((w) => (
+        {waiting.filter((w) => !listed.some((t) => t.submitter_id === w.personId)).map((w) => (
           <li key={w.personId} className="flex flex-wrap items-center justify-between gap-2">
             <span className="min-w-0 [overflow-wrap:anywhere]">{w.name}</span>
             <span className="text-xs text-muted-foreground">{WAITING_STATE[w.state]}</span>
           </li>
         ))}
-        {!waiting.length && !tokens.some((t) => !t.feed && !t.stands_in_for) && <li className="text-muted-foreground">Nobody yet.</li>}
+        {!waiting.length && !listed.length && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
       {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
