@@ -13,9 +13,9 @@ describe("PlanCard", () => {
   it("names the Analyses a plan includes, and that Takeaways and Heads-ups are always free", () => {
     const plan = (name: string): BoughtPlan => ({ name, scheduled: null, paymentProblem: null, pool: null, workspaces: null, people: null, guests: null });
     const html = (p: BoughtPlan | null, offer: UpgradeOffer | null = null) => renderToStaticMarkup(<PlanCard usage={null} plan={p} trial={null} offer={offer} />);
-    expect(html(plan("Founder"))).toContain("4 questions: heading, Target, usual, moves with");
-    expect(html(null, { kind: "free" } as UpgradeOffer)).toContain("4 questions: heading, Target, usual, moves with");
-    expect(html(plan("Team"))).toContain("All 16 questions");
+    expect(html(plan("Founder"))).toContain("Not included: analysis questions");
+    expect(html(null, { kind: "free" } as UpgradeOffer)).toContain("Not included: analysis questions");
+    expect(html(plan("Team"))).toContain("4 everyday questions: heading, Target, usual, moves with");
     expect(html(plan("Business"))).toContain("All 16 questions");
     expect(html(null, { kind: "trial", daysLeft: 5 } as UpgradeOffer)).toContain("All 16 questions");
     expect(html(plan("Team"))).toContain("Takeaways and Heads-ups are always free.");

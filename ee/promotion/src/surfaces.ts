@@ -1,6 +1,8 @@
 // Promotion (GLOSSARY: Promotion, Dashboard, Widget; spec 0136, ticket #3660): the rows a Promotion writes for
 // Dashboards and their Widgets. It follows what their own pages would refuse, and never widens who sees anything: new
 // parts get no Shares and no View Links.
+import { isRecipeOf, questionsOfWidget } from "@ziffr/core/analyses-design";
+import { assertQuestionsAllowed } from "@ziffr/core/analyses-gate";
 import { Forbidden, Refused, type Actor } from "@ziffr/core/actor";
 import { assertPinAllowed } from "@ziffr/core/analyses-save";
 import { db } from "@ziffr/core/db";
@@ -124,6 +126,9 @@ export async function checkWidget(plan: Plan, next: Record<string, unknown>, was
   if (settings.design && !coming) {
     settings.design = await allowedDesign(plan.target, settings.design as never, (was?.settings as { design?: never } | undefined)?.design);
   }
+  // A Widget that asks a question it did not ask before (its view, its design or "Show forecast") needs the plan, as on the page (spec 0116).
+  const asked = was ? questionsOfWidget(String(was.template), was.settings as never) : [];
+  await assertQuestionsAllowed(plan.target, questionsOfWidget(template, settings as never).filter((q) => !asked.includes(q)));
   const had = was?.template === "analysis" ? readRecipe((was.settings as { analysis?: never } | undefined)?.analysis as never) : null;
   if (template === "analysis" && (added.length || canonical(readRecipe(settings.analysis as never)) !== canonical(had))) {
     const recipe = readRecipe(settings.analysis as never);
@@ -203,7 +208,14 @@ export async function dashboardOps(plan: Plan, cells: Map<string, string>): Prom
       const widgetId = old ? old.id : widgetIdsFree.shift()!;
       const was = old ? (await openedWidget(ws, old)) : undefined;
       if (was && "settings" in columns) columns.settings = keepKept(columns.settings, was.settings);
-      const next = { metric_ids: [], settings: {}, ...was, ...columns };
+      const next: Record<string, unknown> = { metric_ids: [], settings: {}, ...was, ...columns };
+      // Metrics and settings are taken separately, and a recipe's Slots are drawn Metrics (they give sight, widget-metrics.ts).
+      // Outside a pinned analysis a recipe that no longer names the Widget's own Metrics is taken out.
+      const settled = next.settings as { analysis?: unknown } | null;
+      if (next.template !== "analysis" && settled?.analysis !== undefined && !isRecipeOf(readRecipe(settled.analysis), String(next.template), (next.metric_ids as number[] | null) ?? [])) {
+        const { analysis: _stale, ...rest } = settled;
+        columns.settings = next.settings = rest;
+      }
       added.push(...await checkWidget(plan, next, was, owner, name));
       if (!old) {
         const row = await sealRow("widgets", ws, { ...columns, id: widgetId });

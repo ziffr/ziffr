@@ -1,6 +1,10 @@
 // Dashboard Templates (spec 0014, GLOSSARY: Dashboard Template, Slot): listing them and making a dashboard from one.
 // Every function takes the Actor first. A dashboard made from a template is the actor's own, independent copy, and
 // every Metric that fills a Slot must be one the actor sees. Saving a dashboard as a template is in templates.ts.
+import { TEMPLATES } from "./widget-templates";
+import { missingQuestion, questionsOfWidget } from "./analyses-design";
+import { analysesPlanOf } from "./analyses-plan";
+import { keptTemplateSettings } from "./dashboards";
 import { assertNoRatingOnWidget } from "./rating-widget-guard";
 import { listable } from "./hidden-filter";
 import { inUse } from "./metric-row";
@@ -88,19 +92,20 @@ export async function metricChoices(actor: Pick<Actor, "workspaceId" | "personId
 
 /** Makes a dashboard owned by the actor from a Dashboard Template, with one list of Metrics per Slot. Every Slot must
  * be filled and every Metric seen by the actor; Guests create nothing. One Version names the template. */
-export async function createDashboardFromTemplate(actor: Actor, input: { template: number | string; name: string; fills: number[][]; tagFills?: (string | null)[] }): Promise<number> {
+export async function createDashboardFromTemplate(actor: Actor, input: { template: number | string; name: string; fills: number[][]; tagFills?: (string | null)[] }, leftOut: string[] = []): Promise<number> {
   assertCan(actor, "create");
   const t = await dashboardTemplate(actor, input.template);
   if (!t) throw new Forbidden();
   // A Slot may be filled by choosing a Tag, which makes a Tag widget (spec 0038): only for a Slot such widgets can use, and
   // only a Tag the actor sees, so a word nobody told them is no more a Tag than one that does not exist.
   const tagFills = await checkedTagFills(actor, t, input.tagFills);
-  return createDashboardFromBody(actor, t, input.name, input.fills, `Made from the template “${t.name}”`, tagFills);
+  return createDashboardFromBody(actor, t, input.name, input.fills, `Made from the template “${t.name}”`, tagFills, leftOut);
 }
 
 /** Makes a dashboard from a template's Slots and body that is not stored (a Workspace Export's dashboard): the same
  * checks as a stored template, so every Slot is filled and every Metric is one the actor sees. */
-export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTemplate, "name" | "slots" | "body">, name: string, fillsIn: unknown, message: string, tagFills?: Parameters<typeof fillsComplete>[2]): Promise<number> {
+export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTemplate, "name" | "slots" | "body">, name: string, fillsIn: unknown, message: string, tagFills?: Parameters<typeof fillsComplete>[2],
+  /** Filled with the names of the widgets left out because the plan lacks their Analysis question. */ leftOut: string[] = []): Promise<number> {
   assertCan(actor, "create");
   const fills = Array.isArray(fillsIn) ? fillsIn.map((f) => (Array.isArray(f) ? f.map(Number).filter(Number.isInteger).slice(0, 50) : [])) : [];
   if (!fillsComplete(t.slots, fills, tagFills)) throw new Forbidden();
@@ -116,6 +121,18 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
   // Made from a template, a Pack, an import or the API: a Rating fills no Slot until the Goal tile exists.
   // Each widget by its own kind: a Slot takes no Rating, and a Goal tile (which a template never keeps) takes exactly one.
   for (const w of widgets) await assertNoRatingOnWidget(actor.workspaceId, widgetMetricIds(w.metric_ids, w.settings), [], w.template);
+  // A widget that asks a question the plan lacks is left out and named (spec 0116); "Show forecast" goes off and the plain line stays.
+  // A Forecast or Correlation widget that is made keeps its dated result, as one dropped by hand does.
+  const plan = await analysesPlanOf(actor.workspaceId);
+  const placing: typeof widgets = [];
+  for (const w of widgets) {
+    const from = missingQuestion(["forecast"], plan) && w.settings?.showForecast ? { ...w.settings, showForecast: false } : (w.settings ?? {});
+    if (w.template !== "analysis" && missingQuestion(questionsOfWidget(w.template, from), plan)) {
+      leftOut.push(w.title ?? TEMPLATES[w.template]?.label ?? w.template);
+      continue;
+    }
+    placing.push({ ...w, settings: w.template === "analysis" ? from : await keptTemplateSettings(actor, w.template, w.metric_ids ?? [], from) });
+  }
   const id = await createDashboard(actor, String(name ?? "").trim() || t.name);
   // The template's Font Set, kept only when it is listed. It goes on before the widgets and the first Version.
   const fonts = fontSet(t.body.fontSet)?.key;
@@ -126,16 +143,16 @@ export async function createDashboardFromBody(actor: Actor, t: Pick<DashboardTem
       throw new Error("The dashboard could not be made from the template.");
     }
   }
-  if (widgets.length) {
+  if (placing.length) {
     try {
-      const placed = await insertSealed("widgets", actor.workspaceId, widgets.map((w) => ({ ...w, owner_id: actor.personId, dashboard_id: id, saved: false })));
-      if (placed.length !== widgets.length) throw new Error("The dashboard could not be made from the template.");
+      const placed = await insertSealed("widgets", actor.workspaceId, placing.map((w) => ({ ...w, owner_id: actor.personId, dashboard_id: id, saved: false })));
+      if (placed.length !== placing.length) throw new Error("The dashboard could not be made from the template.");
     } catch (e) {
       // The dashboard was made a moment ago: without its widgets it goes again, rather than staying behind empty.
       await db().from("dashboards").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
       throw e;
     }
   }
-  await recordVersion("dashboard", id, actor.personId, { message });
+  await recordVersion("dashboard", id, actor.personId, { message: leftOut.length ? `${message}. ${leftOut.length} widget${leftOut.length === 1 ? "" : "s"} left out, not in your plan` : message });
   return id;
 }

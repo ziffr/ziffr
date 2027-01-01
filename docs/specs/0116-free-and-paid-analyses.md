@@ -8,6 +8,8 @@ Numbers are free to keep and show; the reading of them is what a business pays f
 
 ## The rule
 
+**Changed 2027-01-01 (owner), replaces the plan split below.** Business and the Trial have all sixteen questions and Analysis Recipes; Team has only the four (new key `analyses_basic`; `analyses_paid` includes them); Free and Founder have no analysis, Recipes or "Where does each stand?" (which follows `analyses_paid`). It applies to existing payers too, and to self-hosted installations without a License once licensing is enforced. Takeaways and Heads-ups Ziffr sends on its own stay free, the demo keeps everything, and a result saved while the plan allowed it stays readable.
+
 - **Free (4), for everyone, always:** "Where is it heading?" (`forecast`), "Will we reach the Target?" (`reach-target`), "What is usual for it? Is this value unusual?" (`usual`), "Does A move with B?" (`correlation`).
 - **Paid (12), "Included in Business":** `change-point`, `after-date`, `bridge`, `top-share`, `pareto`, `matrix`, `rank`, `partial`, `lag`, `moves`, `needs`, `what-if`.
 - **Always free:** automatic Heads-ups and Takeaways, and the Methods guide.

@@ -111,14 +111,14 @@ export const SHARED_READ_TOOLS: readonly ReadToolDef[] = [
   },
   {
     name: "list_analyses",
-    description: "The analysis Methods (forecast, usual range, what moves a Metric, what-if and more) that fit the Metrics named, with the places (slots) each asks Metrics for. Call it before run_analysis. A Method marked plan \"Business\" is included in the Business plan only. Metrics the person asking does not see are refused as not found.",
+    description: "The analysis Methods (forecast, usual range, what moves a Metric, what-if and more) that fit the Metrics named, with the places (slots) each asks Metrics for. Call it before run_analysis. A Method marked plan \"Team\" needs Team, Business or the Trial, one marked \"Business\" Business or the Trial; Free and Founder include no analysis. Metrics the person asking does not see are refused as not found.",
     properties: { metrics: { type: "array", items: slug, maxItems: 50, description: "The slugs of the Metrics to fit the Methods to, from list_metrics." } },
     required: ["metrics"],
     mcp: { description: "Each has an id, its settings and the Metrics it starts on, grouped by what the user may want to know. Read only." },
   },
   {
     name: "run_analysis",
-    description: "Runs one Method from list_analyses on the Metrics chosen for its slots and answers its Takeaway, with how strong it is. Say the sentence as it is; do not add numbers of your own. Only when asked about. Nothing is saved or changed. Refused in words when the Metrics cannot be analysed, for instance too few values.",
+    description: "Runs one Method from list_analyses on the Metrics chosen for its slots and answers its Takeaway, with how strong it is. Say the sentence as it is; do not add numbers of your own. Only when asked about. Nothing is saved or changed. Refused in words when the plan does not include it (say those words), or when the Metrics cannot be analysed, for instance too few values.",
     properties: {
       method: { type: "string", minLength: 1, maxLength: 60, description: "The Method's id, from list_analyses." },
       slots: { type: "object", propertyNames: { maxLength: 60 }, additionalProperties: { type: "array", items: slug, maxItems: 50 }, description: "For each slot of the Method (by its id), the slugs of the Metrics to put in it." },

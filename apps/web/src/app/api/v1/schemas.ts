@@ -994,6 +994,7 @@ export const ApiDashboard = ApiDashboardSummary.extend({
   snapshot_wait_days: z.number().int(),
   widgets: z.array(ApiWidget),
   provisional: z.array(z.object({ metric: z.string(), asOf: z.string() })).optional().describe("The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does."),
+  left_out: z.array(z.string()).optional().describe("Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question."),
 });
 
 /** GET /dashboards answers this. */
@@ -1885,7 +1886,7 @@ const AnalysisMethod = z.object({
   slots: z.array(z.object({ id: z.string(), question: z.string(), many: z.object({ min: z.number(), max: z.number() }).optional(), optional: z.boolean().optional() })).describe("The places a Metric goes: send slugs for them."),
   settings: z.array(z.record(z.string(), z.unknown())).describe("The settings the Method takes, each with its question, kind and range."),
   defaults: z.record(z.string(), z.array(z.string())).describe("The Metrics (slugs) each Slot starts with where the Method fits."),
-  plan: z.literal("Business").optional().describe("\"Business\" where the question is included in the Business plan (POST /analyses/run then answers 403 on other plans); absent for the four free questions."),
+  plan: z.enum(["Team", "Business"]).describe("The smallest plan that includes the question: Team for the four everyday ones, Business for the other twelve. POST /analyses/run answers 403 where the Workspace's plan does not include it; the Trial includes all sixteen."),
   short: z.object({ words: z.string(), metric: AnalysisMetric }).optional().describe("Where too little history stops it: how close it is."),
 });
 

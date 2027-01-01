@@ -5,6 +5,7 @@
 // Approval in the source never counts; the gate counts offered peers like any. Written for CI; needs a local Supabase.
 import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { setCloudFeatureAccount } from "@ziffr/core/feature-access";
 import type { Actor } from "@ziffr/core/actor";
 import { canvasAdd, createDashboard, placeWidget } from "@ziffr/core/dashboards";
 import { takeSnapshot } from "@ziffr/core/snapshots";
@@ -172,7 +173,12 @@ describe("offered peers in a standing", () => {
     process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
     const s = await setup();
     const { own, a, b, c } = await fundWithPeers(s);
-    expect((await askStanding(s.mine, { peers: [own.id, a.id, b.id] })).ok).toBe(true);
+    // The standing follows the full analysis (spec 0116): the fund needs a Billing Owner whose account has it.
+    const payer = await s.colleague();
+    await must(db().from("memberships").update({ role: "owner" }).eq("workspace_id", s.fund).eq("user_id", payer));
+    await must(db().from("workspace_billing").upsert({ workspace_id: s.fund, billing_owner_id: payer }));
+    await setCloudFeatureAccount({ cloud: true }, { account: payer, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }] });
+    expect(await askStanding(s.mine, { peers: [own.id, a.id, b.id] })).toMatchObject({ ok: true });
     const four = await askStanding(s.mine, { peers: [own.id, a.id, b.id, c.id] });
     expect(four).toMatchObject({ ok: false, message: expect.stringContaining("3 peers") });
     expect(text(four)).not.toContain("Acme");

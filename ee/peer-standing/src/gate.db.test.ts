@@ -51,19 +51,29 @@ afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
   for (const c of cleanups.splice(0)) await c();
 });
+// The standing follows the full analysis: Business and the Trial (spec 0116).
+const full = (account: string) => setCloudFeatureAccount({ cloud: true }, { account, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }] });
 async function team() {
   const w = await workspace("Peer standing");
   cleanups.push(w.cleanup);
   const owner = await w.person("owner");
+  await full(owner);
   const member = await w.person("member");
   const guest = await w.person("guest");
   return { owner, actors: { owner: w.actor(owner), member: w.actor(member), guest: w.actor(guest) } };
 }
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `m${i}`);
 const grant = (account: string, value: number, endsAt: string | null = null) =>
-  setCloudFeatureAccount(caller, { account, size: null, overrides: [{ key: "peer_standing_peers", value, reason: "Test", endsAt }] });
+  setCloudFeatureAccount(caller, { account, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }, { key: "peer_standing_peers", value, reason: "Test", endsAt }] });
 
 describe("the gate against the database", () => {
+  it("is off without the full analysis, as on Team: nothing is allowed and the refusal names Business", async () => {
+    const { owner, actors } = await team();
+    await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [] });
+    expect(await peerStandingAllowance(actors.owner)).toBe(0);
+    await expect(gatePeerStanding(actors.owner, ids(3))).rejects.toThrow("Where does each stand? is included in the Business plan and in the Trial.");
+  });
+
   it("allows the free 3 with Ziffr Cloud and no grant, for an Owner, a Member and a Guest alike, and refuses 4 in words", async () => {
     const { actors } = await team();
     for (const actor of Object.values(actors)) {
@@ -94,7 +104,7 @@ describe("the gate against the database", () => {
     const { owner, actors } = await team();
     await grant(owner, 20, "2999-01-01T00:00:00Z");
     expect(await peerStandingAllowance(actors.owner)).toBe(20);
-    await db().from("feature_access_overrides").update({ ends_at: "2000-01-01T00:00:00Z" }).eq("person_id", owner);
+    await db().from("feature_access_overrides").update({ ends_at: "2000-01-01T00:00:00Z" }).eq("person_id", owner).eq("key", "peer_standing_peers");
     expect(await peerStandingAllowance(actors.owner)).toBe(3);
     await expect(gatePeerStanding(actors.owner, ids(4))).rejects.toBeInstanceOf(PeerStandingLimit);
     expect((await featureAccess(actors.owner, "peer_standing_peers")).value).toBe(3);

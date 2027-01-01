@@ -76,13 +76,13 @@ Only questions that fit the Metrics you picked and that your plan includes are l
 
 A question that needs something first, such as a value to reach, a day or other Metrics to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
 
-| Question | Free in every plan |
+| Question | Plans |
 | --- | --- |
-| Where is it going?, Will we reach the Target?, Is this normal?, Do they move together? | Yes |
-| The other twelve questions | Team, Business and the trial |
-| Where does each stand? (three or more numbers) | Up to 3 Metrics |
+| Where is it going?, Will we reach the Target?, Is this normal?, Do they move together? | Team, Business and the Trial |
+| The other twelve questions | Business and the Trial |
+| Where does each stand? (three or more numbers) | Business and the Trial |
 
-Takeaways and Heads-ups are free in every plan.
+On the Free and Founder plans Analyze has no questions; it says so and leads to the plan comparison. Takeaways and Heads-ups that Ziffr sends on its own are free in every plan. An answer you saved while your plan had the question stays readable.
 
 ## The answer
 
@@ -257,7 +257,7 @@ Everyone in the Workspace whose plan includes recipes finds the question on Anal
 
 An **Analysis Recipe** is an analysis written as steps of Ziffr's own functions, such as moving average, difference, growth, share, linear trend and slope, mean, standard deviation, z-score, seasonal index and correlation. Every number is computed by Ziffr's own checked functions. A View Design carries it under `analysis` and draws its results as a line, bars, a rule or a number. It works on the Metrics in the design's first Slots, as the Widget shows them. Newer recipes (`ziffr.analysis/2`) add rank, partial and lagged correlation, the usual range, percentiles and a fit, with **bridge** and **range** marks. The full format is in [Writing an Analysis Recipe](../guides/analysis-recipes.md).
 
-A Widget from a design goes onto dashboards, Snapshots, View Links, decks and the PowerPoint export (as a picture). Writing, adding and running recipes is part of Founder, Team, Business and the trial. On Free a recipe already in the Workspace can be read but does not run.
+A Widget from a design goes onto dashboards, Snapshots, View Links, decks and the PowerPoint export (as a picture). Writing, adding and running recipes is part of Business and the Trial. On other plans a recipe already in the Workspace can be read but does not run.
 
 ## Saving a result
 

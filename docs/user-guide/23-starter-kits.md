@@ -241,7 +241,7 @@ The Starter Kit is installed whole or not at all, and the Audit Log records it. 
 - A Starter Kit already installed is not installed again: [update it](#updating-a-starter-kit).
 - Two Starter Kits may describe the same Metric; the Metric Catalog lists each under its Starter Kit.
 - Where the Starter Kit says what it is made for, the preview says **Checked by the publisher on desktop and phone** (or one of them). Ziffr does not check this.
-- Analysis Recipes are part of the Founder, Team, Business and Trial plans. In other plans, installing leaves out the Recipes and what draws them.
+- Analysis Recipes are part of the Business plan and the Trial. In other plans, installing leaves out the Recipes and what draws them.
 - A calculated Metric may have a longer period than its inputs, such as a weekly average of a daily Mood. Each day is first combined into the week by its own Aggregation, then the formula is worked out, and a week has no value until it is over. The period may not be shorter, and an input with Aggregation none cannot be combined; Ziffr then refuses the file and says which entry, with **A Metric cannot be split into shorter periods**. The rules are those of the [new-Metric form](12-managing-metrics.md#calculated-from-other-metrics), and setting it up makes both Metrics. It counts as one Metric for the plan.
 
 ## The installed Starter Kits

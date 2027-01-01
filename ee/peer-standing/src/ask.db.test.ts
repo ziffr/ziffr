@@ -4,6 +4,7 @@
 // have to be combined, the gate counts what was picked, and nothing in the answer holds a Metric id or slug. Written for CI; needs a local Supabase.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@ziffr/core/db";
+import { setCloudFeatureAccount } from "@ziffr/core/feature-access";
 import { workspace } from "@ziffr/core/test/db-fixtures";
 import { createDerivedMetric } from "@ziffr/core/derived-metrics";
 import { RATING_NOT_ANALYSED } from "@ziffr/core/rating-scale";
@@ -24,6 +25,7 @@ async function setup() {
   const w = await workspace("Peer standing canvas");
   cleanups.push(w.cleanup);
   const owner = await w.person("owner");
+  await setCloudFeatureAccount({ cloud: true }, { account: owner, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }] });
   const member = await w.person("member");
   const guest = await w.person("guest");
   const mk = async (name: string, base: number, over: Record<string, unknown> = {}) => {

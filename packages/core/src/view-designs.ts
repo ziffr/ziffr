@@ -2,6 +2,7 @@
 // Workspace can choose like a built-in View. Only Owners and Admins add or remove one, and both are in the Audit Log.
 // Security: every design is checked (checkViewDesign: schema, limits, plain text only) before it is stored, and read
 // back through the same checks, so a row changed by hand still cannot reach the renderer unchecked.
+import { questionsOfDesign } from "./analyses-design";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { audit } from "./audit-log";
@@ -62,6 +63,7 @@ export async function addViewDesign(actor: Actor, text: string): Promise<AddResu
   if (!res.ok) return res;
   // A design that carries an Analysis Recipe is a Recipe added: it needs the plan's Recipes (spec 0116, decision 1). Nothing is stored otherwise.
   if (res.design.analysis) await (await import("./analyses-save")).assertRecipesAllowed(actor);
+  await (await import("./analyses-gate")).assertQuestionsAllowed(actor, questionsOfDesign(res.design));
   const { count } = await db().from("view_designs").select("id", { count: "exact", head: true }).eq("workspace_id", actor.workspaceId);
   if ((count ?? 0) >= MAX_WORKSPACE_DESIGNS) throw new Error(`A Workspace keeps at most ${MAX_WORKSPACE_DESIGNS} View Designs; remove one first.`);
   const { data, error } = await db().from("view_designs").insert({ workspace_id: actor.workspaceId, name: res.design.name, body: res.design, added_by: actor.personId }).select("id").single();
@@ -77,6 +79,7 @@ export async function changeViewDesign(actor: Actor, id: number, text: string): 
   const res = checkViewDesign(typeof text === "string" ? text : "");
   if (!res.ok) return res;
   if (res.design.analysis) await (await import("./analyses-save")).assertRecipesAllowed(actor);
+  await (await import("./analyses-gate")).assertQuestionsAllowed(actor, questionsOfDesign(res.design));
   const { data, error } = await db().from("view_designs").update({ name: res.design.name, body: res.design }).eq("id", id).eq("workspace_id", actor.workspaceId).select("id");
   if (error) throw new Error("The View Design could not be changed.");
   if (!data?.length) throw new Forbidden();

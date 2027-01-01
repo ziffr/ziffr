@@ -7,7 +7,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DashboardTemplateSummary } from "@ziffr/core/dashboard-templates";
 
-const calls = vi.hoisted(() => ({ offer: vi.fn(), draw: vi.fn(), empty: vi.fn(async () => 7), template: vi.fn(async () => 8), push: vi.fn() }));
+const calls = vi.hoisted(() => ({ offer: vi.fn(), draw: vi.fn(), empty: vi.fn(async () => 7), template: vi.fn(async () => ({ id: 8, leftOut: [] })), push: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: calls.push }), usePathname: () => "/dashboards" }));
 vi.mock("sonner", () => ({ toast: { error() {} } }));
 vi.mock("@/app/canvas-actions", () => ({ createDashboardNamed: calls.empty }));

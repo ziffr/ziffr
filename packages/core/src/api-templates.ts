@@ -2,6 +2,7 @@
 // Template, Workflow Template, Access Key): read one as its template file and write one from such a file, so it moves
 // from one Ziffr to another. A file holds no ids, names no Metric and no person. A Guest's key gets nothing; a write
 // needs the right to create, and changes only the key creator's own template of the same kind and name, as on the screens.
+import { questionsOfDesign } from "./analyses-design";
 import { assertRecipesAllowed } from "./analyses-save";
 import { assertCan, assertScope, creatorOf, Forbidden, Refused, type Actor, type KeyActor, type Scope } from "./actor";
 import { audit, auditedAsActor } from "./audit-log";
@@ -166,6 +167,9 @@ async function assertDesignsAllowed(actor: KeyActor, creator: Actor, file: unkno
   if (creator.role !== "owner" && creator.role !== "admin") throw new Forbidden("Only Owners and Admins bring a new View Design in with a template file. Use one of the Workspace's View Designs.");
   assertScope(actor, "workspace:write");
   if (added.some((d) => (d as { analysis?: unknown }).analysis)) await assertRecipesAllowed(creator);
+  // A design that does not pass its checks asks nothing here: the file is refused for it below.
+  const asked = added.flatMap((d) => { const res = checkViewDesignValue(d); return res.ok ? questionsOfDesign(res.design) : []; });
+  await (await import("./analyses-gate")).assertQuestionsAllowed(creator, asked);
   return true;
 }
 

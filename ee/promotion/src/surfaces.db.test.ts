@@ -46,6 +46,7 @@ async function promote(test: Actor, to: { targetWorkspaceId: string }, confirmRe
 }
 
 const boards = async (a: Actor) => (await db().from("dashboards").select("id, name, owner_id").eq("workspace_id", a.workspaceId).throwOnError()).data!;
+const settingsOf = async (a: Actor) => (await db().from("widgets").select("metric_ids, settings").eq("workspace_id", a.workspaceId).throwOnError()).data!;
 const widgets = async (a: Actor) => (await db().from("widgets").select("id, dashboard_id, metric_ids, w").eq("workspace_id", a.workspaceId).order("id").throwOnError()).data!;
 
 afterAll(async () => {
@@ -55,6 +56,25 @@ afterAll(async () => {
 });
 
 describe("Promotion of a Dashboard", () => {
+  it("drops a forecast's recipe that no longer names the Metrics the target Widget draws", async () => {
+    const { test, live, to } = await setup();
+    const a = await createMetric(test, { name: "Visitors" }, hooks);
+    const b = await createMetric(test, { name: "Orders" }, hooks);
+    const board = await createDashboard(test, "Shop");
+    const widget = await placeWidget(test, board, { type: "spec", template: "forecast", metricIds: [a.id] });
+    await promote(test, to);
+    const [there] = await settingsOf(live);
+    // The target keeps a recipe over Visitors, as a saved forecast does; then only the Metrics change in the source.
+    const recipe = { entry: "forecast", slots: { metric: there.metric_ids }, settings: {} };
+    await db().from("widgets").update({ settings: { ...(there.settings as object), analysis: recipe } }).eq("workspace_id", live.workspaceId).throwOnError();
+    await db().from("widgets").update({ metric_ids: [b.id] }).eq("id", widget).throwOnError();
+
+    await promote(test, to);
+    const [now] = await settingsOf(live);
+    expect(now.metric_ids).not.toEqual(there.metric_ids);
+    expect((now.settings as { analysis?: unknown }).analysis).toBeUndefined();
+  });
+
   it("makes it with its Widgets reading the target's Metrics, without Shares, and updates and takes it back", async () => {
     const { test, live, to, me } = await setup();
     const a = await createMetric(test, { name: "Visitors" }, hooks);

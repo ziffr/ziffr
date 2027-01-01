@@ -62,9 +62,18 @@ describe("saving and Pin", () => {
     await expect(placeWidget(actor, dash, pin(lag))).resolves.toBeTypeOf("number");
     expect(await widgets(w.id)).toBe(1);
   });
+  it("refuses a forecast Widget, added or changed into, without the plan", async () => {
+    const { owner, actor, dash, metric } = await owned();
+    const forecast = { type: "spec" as const, template: "forecast" as const, metricIds: [metric.id], settings: {} as never };
+    await expect(placeWidget(actor, dash, forecast)).rejects.toThrow(ANALYSIS_NOT_INCLUDED);
+    const chart = await placeWidget(actor, dash, { ...forecast, template: "line" });
+    await expect(updateWidget(actor, chart, { template: "forecast" })).rejects.toThrow(ANALYSIS_NOT_INCLUDED);
+    await onPlan(owner, { analyses_basic: true });
+    await expect(placeWidget(actor, dash, forecast)).resolves.toBeTypeOf("number");
+  });
   it("never refuses a free question", async () => {
     const { owner, actor, dash, metric } = await owned();
-    void owner;
+    await onPlan(owner, { analyses_basic: true });
     await expect(placeWidget(actor, dash, pin({ entry: "usual", slots: { metric: [metric.id] }, settings: {} }))).resolves.toBeTypeOf("number");
   });
   it("passes every Metric of every Slot: a hidden one in the second Slot says not available, before the plan", async () => {
@@ -84,11 +93,11 @@ describe("saving and Pin", () => {
   });
   it("re-checks a pinned analysis changed to a paid question, and keeps a saved one that is unchanged", async () => {
     const { owner, actor, dash, metric, other } = await owned();
+    await onPlan(owner, { analyses_basic: true });
     const free = { entry: "usual", slots: { metric: [metric.id] }, settings: {} };
     const id = await placeWidget(actor, dash, pin(free));
     await expect(updateWidget(actor, id, { settings: { analysis: { entry: "lag", slots: { first: [metric.id], second: [other.id] }, settings: {} } } as never })).rejects.toThrow(ANALYSIS_NOT_INCLUDED);
     await expect(updateWidget(actor, id, { title: "Renamed" })).resolves.not.toThrow();
-    void owner;
   });
 });
 
@@ -106,7 +115,7 @@ describe("Recipes", () => {
     const { owner, actor } = await owned();
     expect((await analysesPlanOf(actor.workspaceId)).recipes).toBe(false);
     await onPlan(owner, { analysis_recipes: true, analyses_paid: true });
-    expect(await analysesPlanOf(actor.workspaceId)).toEqual({ analysesPaid: true, recipes: true, goals: false });
+    expect(await analysesPlanOf(actor.workspaceId)).toEqual({ analysesPaid: true, analysesBasic: true, recipes: true, goals: false });
     const design = designWithRecipe(BUILT_IN_RECIPES["moving-average"]);
     const out = drawRecipe(design, [], { series: {}, today: "2026-01-01", plan: { analysesPaid: true, recipes: false } } as never, {} as never);
     expect(out.results).toBeNull();
@@ -118,7 +127,8 @@ describe("a saved result when the plan ends", () => {
   it("is shown as saved while not worked out again, and runs again with the grant", () => {
     expect(isKeptNow({ entry: "lag" }, { analysesPaid: false })).toBe(true);
     expect(isKeptNow({ entry: "lag" }, { analysesPaid: true })).toBe(false);
-    expect(isKeptNow({ entry: "usual" }, { analysesPaid: false })).toBe(false);
+    expect(isKeptNow({ entry: "usual" }, { analysesPaid: false, analysesBasic: true })).toBe(false);
+    expect(isKeptNow({ entry: "usual" }, { analysesPaid: false })).toBe(true);
     expect(isKeptNow({ entry: "lag" }, undefined)).toBe(false);
     expect(readKept({ kept: { on: "2026-12-01", takeaway: { text: "x" }, by: "p1" } })).toMatchObject({ on: "2026-12-01" });
     expect(readKept({ kept: { on: "yesterday", takeaway: {}, by: "p1" } })).toBeNull();
@@ -127,7 +137,8 @@ describe("a saved result when the plan ends", () => {
 
 describe("steps of a Workflow or a Recipe", () => {
   it("stops at the first paid step naming the question, keeping the earlier free results", async () => {
-    const { actor, metric } = await owned();
+    const { owner, actor, metric } = await owned();
+    await onPlan(owner, { analyses_basic: true });
     const run = await runAnalysisSteps(actor, [{ entry: "usual", metricIds: [metric.id] }, { entry: "lag", metricIds: [metric.id] }, { entry: "usual", metricIds: [metric.id] }], async (_s, i) => i);
     expect(run.results).toEqual([0]);
     expect(run.stopped).toMatchObject({ at: 1, message: ANALYSIS_NOT_INCLUDED });
@@ -255,7 +266,7 @@ describe("screens that build their own data carry the plan", () => {
 describe("a Rating in the steps of a Workflow or a Recipe (spec 0122)", () => {
   it("stops the run at the Rating step with its sentence instead of throwing", async () => {
     const { actor, owner, metric } = await owned();
-    await onPlan(owner, { goals_ratings: true });
+    await onPlan(owner, { goals_ratings: true, analyses_basic: true });
     const effects = { recordCreated: async () => undefined, promptSubmitter: async () => false as const };
     const rating = await createMetric(actor, { name: "Mood", kind: "rating", scalePreset: "1-5" } as never, effects);
     const run = await runAnalysisSteps(actor, [{ entry: "usual", metricIds: [metric.id] }, { entry: "usual", metricIds: [rating.id] }], async (_s, i) => i);

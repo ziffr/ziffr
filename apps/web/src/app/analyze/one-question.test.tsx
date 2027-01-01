@@ -50,7 +50,7 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   await act(async () => {
-    root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} recent={[]} earlier={[]} recipes={[]} developer={false} writes={false} writing={{ style: "plain" as never, yearStart: 1 as never }} />);
+    root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} recent={[]} earlier={[]} recipes={[]} developer={false} writes={false} full writing={{ style: "plain" as never, yearStart: 1 as never }} />);
   });
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); });
@@ -107,7 +107,7 @@ describe("a question of this Workspace", () => {
     act(() => root.unmount());
     root = createRoot(host);
     await act(async () => {
-      root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} own={own} recent={[]} earlier={[]} recipes={[recipe]} developer={false} writes={false} writing={{ style: "plain" as never, yearStart: 1 as never }} />);
+      root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} own={own} recent={[]} earlier={[]} recipes={[recipe]} developer={false} writes={false} full writing={{ style: "plain" as never, yearStart: 1 as never }} />);
     });
   };
 

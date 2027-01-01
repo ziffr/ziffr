@@ -11,7 +11,7 @@ function afterwards(t: TrialWelcome, ends: string | null | undefined): string {
   // The day, where known, is the truer one: a later Workspace joins a trial that is already running.
   const paid = `${ends ? `Your trial ends on ${ends}. After that` : `After ${days(t.days)}`}, continue on a paid Business plan and keep all features`;
   // "Free" is only true where the Installation keeps a Workspace whose trial has ended.
-  if (t.keeps) return `${paid}, or on Free: your Workspace stays and nothing is deleted, but its limits may then be smaller.`;
+  if (t.keeps) return `${paid}, or on Free: your Workspace stays and nothing is deleted, but its limits may then be smaller and it has no analyses.`;
   const gone = t.graceDays > 0
     ? `you then have ${days(t.graceDays)} to download your numbers before the Workspace is deleted`
     : "the Workspace is then deleted";
@@ -34,7 +34,7 @@ export function TrialFacts({ trial, ends }: { trial: TrialWelcome; ends?: string
           </li>
         ))}
       </ul>
-      <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}</p>
+      <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, all sixteen analyses, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}</p>
       <p className="mt-3 text-sm">{afterwards(trial, ends)}</p>
       <p className="mt-3 text-sm text-muted-foreground">Someone outside your company&apos;s email domain whom you name to send values is written down, and asked once you have sent one value of your own. This keeps trials from being used to send unwanted mail.</p>
       {trial.tips && (

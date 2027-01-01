@@ -43,7 +43,7 @@ const live = async () => {
   await s.offer();
   const size = `pinned ${crypto.randomUUID().slice(0, 8)}`;
   planSizes.push(size);
-  await setCloudFeatureSize({ cloud: true }, { size, values: { analyses_paid: true } });
+  await setCloudFeatureSize({ cloud: true }, { size, values: { analyses_basic: true, analyses_paid: true } });
   for (const account of new Set([s.person, s.maker, s.member, s.owner].filter((x): x is string => typeof x === "string"))) await setCloudFeatureAccount({ cloud: true }, { account, size, overrides: [] });
   return s;
 };
@@ -74,9 +74,12 @@ describe("pinning an analysis result", () => {
     for (const recipe of [{ entry: "usual", slots: { metric: [s.own.id] }, settings: {} }, { entry: "usual", slots: { metric: [s.metric.id] }, settings: {} }, mixed(s)]) {
       const w = await row(await placeWidget(s.mine, s.board, spec(recipe)));
       expect(w.template).toBe("analysis");
-      expect(w.settings.analysis).toEqual(recipe);
+      // The result kept for a plan that ends is the saver's alone; the recipe itself is stored without one.
+      const { kept, ...stored } = w.settings.analysis as Record<string, unknown>;
+      void kept;
+      expect(stored).toEqual(recipe);
       expect(widgetMetricIds(w.metric_ids, w.settings).sort()).toEqual([...new Set(Object.values(recipe.slots).flat())].sort());
-      expect(JSON.stringify(w.settings)).not.toMatch(/takeaway|notes|\d{3,}\.\d/);
+      expect(JSON.stringify({ ...w.settings, analysis: stored })).not.toMatch(/takeaway|notes|\d{3,}\.\d/);
     }
     await saveToPool(s.mine, spec(mixed(s)), "Mixed");
   });

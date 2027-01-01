@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { actorForSecret, createAccessKey } from "./access-keys";
 import { Forbidden, Refused, type KeyActor, type Scope } from "./actor";
 import { listAnalysesWithKey, listHeadsUpsWithKey, listTakeawaysWithKey, runAnalysisWithKey } from "./api-analysis";
-import { ANALYSIS_METRIC_NOT_AVAILABLE, ANALYSIS_NOT_INCLUDED, AnalysisNotIncluded, FREE_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
+import { ANALYSIS_METRIC_NOT_AVAILABLE, ANALYSIS_NOT_INCLUDED, AnalysisNotIncluded, EVERYDAY_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
 import { db } from "./db";
 import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { workspace } from "./test/db-fixtures";
@@ -82,7 +82,7 @@ describe("the paid Analyses over the API", () => {
   // Hosted Ziffr is what enforces plans: with a Cloud key and a pushed plan, the Workspace's Owner is on a plan with or without the key.
   const grant = async (owner: string, paid = true) => {
     process.env.ZIFFR_CLOUD_KEY = KEY;
-    await setCloudFeatureSize({ cloud: true }, { size, values: { analyses_paid: paid } });
+    await setCloudFeatureSize({ cloud: true }, { size, values: { analyses_basic: true, analyses_paid: paid } });
     await setCloudFeatureAccount({ cloud: true }, { account: owner, size, overrides: [] });
   };
   // Every Slot a question may take, filled with Metrics the creator sees, so only the gate can be what refuses.
@@ -102,7 +102,7 @@ describe("the paid Analyses over the API", () => {
   it("runs a free question with no grant, and a paid one once the plan has it", async () => {
     const t = await setup(); const key = await t.key();
     await grant(t.sara, false);
-    for (const id of FREE_ANALYSES) {
+    for (const id of EVERYDAY_ANALYSES) {
       const e = await runAnalysisWithKey(key, request(id, t.visits.slug, t.revenue.slug, t.visits.slug)).catch((x) => x);
       expect(e).not.toBeInstanceOf(AnalysisNotIncluded);
     }
@@ -128,8 +128,8 @@ describe("the paid Analyses over the API", () => {
   it("still names all sixteen in the list and marks the twelve", async () => {
     const t = await setup(); const key = await t.key();
     const methods = (await listAnalysesWithKey(key, [t.visits.slug, t.revenue.slug])).groups.flatMap((g) => g.methods);
-    expect(methods.map((m) => m.id).sort()).toEqual([...FREE_ANALYSES, ...PAID_ANALYSES].sort());
-    for (const m of methods) expect(m.plan).toBe((PAID_ANALYSES as readonly string[]).includes(m.id) ? "Business" : undefined);
+    expect(methods.map((m) => m.id).sort()).toEqual([...EVERYDAY_ANALYSES, ...PAID_ANALYSES].sort());
+    for (const m of methods) expect(m.plan).toBe((PAID_ANALYSES as readonly string[]).includes(m.id) ? "Business" : "Team");
     expect(ANALYSIS_METRIC_NOT_AVAILABLE).toBeTruthy();
   });
 });

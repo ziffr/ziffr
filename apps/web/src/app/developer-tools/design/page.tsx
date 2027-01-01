@@ -5,6 +5,8 @@ import { redirect } from "next/navigation";
 import { currentActor } from "@/lib/viewer";
 import { isDemo } from "@/lib/auth";
 import { getCanvasData } from "@/lib/access";
+import { assertRecipesAllowed } from "@ziffr/core/analyses-save";
+import { Forbidden } from "@ziffr/core/actor";
 import { DeveloperHeader } from "../header";
 import { ViewDesignGuideLink } from "@/components/view-design-guide-link";
 import { PlaygroundScreen } from "./screen";
@@ -16,7 +18,8 @@ export default async function PlaygroundPage({ searchParams }: { searchParams?: 
   if (actor.role === "guest") redirect("/metrics");
   const [data, demo] = await Promise.all([getCanvasData(actor.personId, []), isDemo()]);
   const manages = !demo && (actor.role === "owner" || actor.role === "admin");
-  const question = (await searchParams)?.question === "1";
+  // Writing a question for Analyze only where the plan includes own questions; otherwise the plain Playground.
+  const question = (await searchParams)?.question === "1" && (await assertRecipesAllowed(actor).then(() => true, (e) => { if (e instanceof Forbidden) return false; throw e; }));
   return (
     <>
       <DeveloperHeader at="design"><ViewDesignGuideLink /></DeveloperHeader>

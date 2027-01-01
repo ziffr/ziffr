@@ -116,6 +116,7 @@ Every tool is one call to Ziffr's API, so the scope it needs is the API's. The l
 | `list_decks`, `get_deck` | Read decks | The decks Ziffr made that the key's creator may open, and one with the words and current numbers of its slides |
 | `get_deck_file` | Read decks | One deck as a PowerPoint or PDF file, with the numbers of now. `format` has no default: the assistant asks the person which they want; `pdf` works only where the Installation has the PDF service. The file holds what the person may see and can be passed on; Reading sends nothing |
 | `create_deck`, `get_deck_definition`, `change_deck`, `delete_deck` | Build and delete decks | Make a deck (yours alone), read its slides, change or delete it. Not a deck other people can see |
+| `list_analyses`, `run_analysis` | Read metrics | What fits some Metrics, and one answer. The plan decides which run: Team the four everyday questions, Business and the Trial all sixteen, Free and Founder none (the answer says so) |
 | `list_saved_analyses` | Read metrics | Your saved analyses |
 | `save_analysis`, `change_saved_analysis`, `delete_saved_analysis` | Save and delete analyses | Your own saved analyses |
 | `list_analysis_recipes`, `save_analysis_recipe` | Read dashboards; Save and delete analyses | The Workspace's Analysis Recipes; an Owner's or Admin's assistant only adds one |

@@ -1,6 +1,8 @@
 "use client";
 // Draws a Widget (GLOSSARY: Widget, View): the Views for Metrics and Analyses are View Designs drawn by one renderer
 // (design-view.tsx); Findings, the Note Widget and the free layout are drawn by their own code.
+import { isRecipeOf, missingQuestion } from "@ziffr/core/analyses-design";
+import { readRecipe } from "@ziffr/core/pinned-analysis";
 import { BUILT_IN_DESIGNS, isDesignedView } from "@ziffr/core/built-in-designs";
 import { inputsProblem, targetProblem } from "@ziffr/core/formula";
 import type { CanvasData, Metric, Widget } from "@ziffr/core/types";
@@ -21,6 +23,7 @@ import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
+import { ANALYSIS_NOT_INCLUDED, TEMPLATE_QUESTION } from "@ziffr/core/analyses-list";
 import { isCalmNumber } from "./calm-number";
 import { DesignBoundary } from "./design-boundary";
 import { GoalsHeatmap } from "./goals-heatmap";
@@ -158,7 +161,13 @@ function Body({ widget, data: live, onPointContext, onRowContext, lazy, forPerso
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
-  // A pinned analysis works its own result out, own and offered inputs alike (spec 0100 ticket 7b).
+  // Forecast, correlation, drivers and matrix work their question out on every read: only where the Workspace's plan includes it (spec 0116).
+  const question = TEMPLATE_QUESTION[widget.template];
+  // Where the plan lacks the question, a result this widget kept for this person is shown as saved; else the plan sentence.
+  if (question && missingQuestion([question], data.plan)) {
+    if (isRecipeOf(readRecipe(widget.settings.analysis), widget.template, widget.metric_ids)) return later(<AnalysisBody widget={widget} data={data} forPerson={forPerson} />);
+    return <p className="flex h-full items-center justify-center p-4 text-center widget-text-xs text-muted-foreground">{ANALYSIS_NOT_INCLUDED}</p>;
+  }
   if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} forPerson={forPerson} />);
   // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this
   // Widget only (spec 0100 decision 3), so the Metric list, search and every other reader still see nothing offered.

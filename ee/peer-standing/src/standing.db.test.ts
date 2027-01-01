@@ -14,10 +14,13 @@ afterEach(async () => {
   delete process.env.ZIFFR_CLOUD_KEY;
   for (const c of cleanups.splice(0)) await c();
 });
+// The standing follows the full analysis: Business and the Trial (spec 0116).
+const full = (account: string) => setCloudFeatureAccount({ cloud: true }, { account, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }] });
 async function team() {
   const w = await workspace("Peer standing Method");
   cleanups.push(w.cleanup);
   const owner = await w.person("owner");
+  await full(owner);
   const guest = await w.person("guest");
   return { owner, actors: { owner: w.actor(owner), guest: w.actor(guest) } };
 }
@@ -44,7 +47,7 @@ describe("the Method behind the gate", () => {
 
   it("gives more with a grant, and the standing is the same whoever asks", async () => {
     const { owner, actors } = await team();
-    await setCloudFeatureAccount({ cloud: true }, { account: owner, size: null, overrides: [{ key: "peer_standing_peers", value: 8, reason: "Test", endsAt: null }] });
+    await setCloudFeatureAccount({ cloud: true }, { account: owner, size: null, overrides: [{ key: "analyses_paid", value: true, reason: "Test", endsAt: null }, { key: "peer_standing_peers", value: 8, reason: "Test", endsAt: null }] });
     const eight = peers([10, 20, 30, 40, 50, 60, 70, 80]);
     expect(await peerStanding(actors.guest, eight)).toEqual(await peerStanding(actors.owner, eight));
     expect(await peerStanding(actors.owner, eight)).toMatchObject({ kind: "standing", middle: 45, quartiles: { q1: 27.5, q3: 62.5 } });

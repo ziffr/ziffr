@@ -96,7 +96,9 @@ function NewDashboardForm({ onOpenChange, templates, metrics, tags = [], viewer 
     if (way === "pack") return window.location.assign(pack!.href);
     start(async () => {
       try {
-        const id = unwrap(way === "template" ? await createFromDashboardTemplate(t!.id, name, fills, tagFills) : await createDashboardNamed(name));
+        const made = way === "template" ? unwrap(await createFromDashboardTemplate(t!.id, name, fills, tagFills)) : { id: unwrap(await createDashboardNamed(name)), leftOut: [] };
+        const id = made.id;
+        if (made.leftOut.length) toast.info("Left out, not in your plan", { description: made.leftOut.join(", ") });
         onOpenChange(false);
         router.push(`/dashboards/${id}`);
       } catch (e) {

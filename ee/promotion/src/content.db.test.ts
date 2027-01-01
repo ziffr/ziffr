@@ -1,6 +1,8 @@
 // Promotion (GLOSSARY: Promotion, Deck, Template, Theme, View Design, saved analysis; spec 0136, ticket #3660): each goes
 // across, is changed there and comes back.
 import type { Actor } from "@ziffr/core/actor";
+import { ANALYSIS_NOT_INCLUDED } from "@ziffr/core/analyses-gate";
+import { setCloudFeatureAccount, setCloudFeatureSize } from "@ziffr/core/feature-access";
 import { createDashboard, placeWidget } from "@ziffr/core/dashboards";
 import { db } from "@ziffr/core/db";
 import { makeDeckFromDashboard } from "@ziffr/core/deck-write";
@@ -8,7 +10,7 @@ import { createMetric } from "@ziffr/core/metrics";
 import { makeOffer } from "@ziffr/core/offers";
 import { saveDashboardTemplate, saveTemplate } from "@ziffr/core/templates";
 import { getMetrics } from "@ziffr/core/workspace-data";
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
 import { applyPromotion } from "./apply";
 import { previewPromotion, undoPromotion, type PartRef } from "./index";
 
@@ -194,6 +196,26 @@ describe("Promotion of Themes, View Designs and saved analyses", () => {
     const result = await undoPromotion(live, first.id);
     expect(result.skipped).toEqual([]);
     for (const table of ["themes", "view_designs", "widgets"] as const) expect(await rows(live, table)).toEqual([]);
+  });
+});
+
+describe("Promotion of a View Design that asks a question the target's plan lacks", () => {
+  const size = `plan ${crypto.randomUUID().slice(0, 8)}`;
+  afterEach(async () => {
+    delete process.env.ZIFFR_CLOUD_KEY;
+    await db().from("feature_access_sizes").delete().eq("size", size);
+  });
+
+  it("refuses a forecast mark without an analysis block", async () => {
+    const { test, live, to, me } = await shop();
+    const body = { format: "ziffr.view/1", name: "Ahead", kind: "analysis", slots: [{ label: "Metric", metrics: "one" }], size: { w: 6, h: 7 }, options: {}, parts: [{ mark: "text", style: "body", content: [{ show: "forecast.value" }] }] };
+    await db().from("view_designs").insert({ workspace_id: test.workspaceId, name: "Ahead", body, added_by: me }).throwOnError();
+    // A plan as Ziffr Cloud pushes it, without analyses.
+    process.env.ZIFFR_CLOUD_KEY = "k".repeat(40);
+    await setCloudFeatureSize({ cloud: true }, { size, values: { promotion: true, analyses_basic: false, analyses_paid: false } });
+    await setCloudFeatureAccount({ cloud: true }, { account: me, size, overrides: [] });
+    await expect(promote(test, to)).rejects.toThrow(ANALYSIS_NOT_INCLUDED);
+    expect(await rows(live, "view_designs")).toEqual([]);
   });
 });
 

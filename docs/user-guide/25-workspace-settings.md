@@ -443,7 +443,7 @@ The fields open within half a minute, or at once when you close **Record a value
 
 **Current plan** shows the Plan (such as "Small"), **Free trial** with days left and end day, **Free** or **No plan**. No price or renewal date is shown. Under it:
 
-- **Analyses**: which questions are included ("4 questions: heading, Target, usual, moves with" on Free and Founder, "All 16 questions" on Team, Business and in the trial). Takeaways and Heads-ups are always free ([Analyze](19-analyze.md#pick-a-question)).
+- **Analyses**: which questions are included ("All 16 questions" on Business and in the trial, "4 everyday questions: heading, Target, usual, moves with" on Team, "Not included" on Free and Founder). Takeaways and Heads-ups are always free ([Analyze](19-analyze.md#pick-a-question)).
 - **Ask Ziffr with your own key**: included or not.
 - **Metrics in this Workspace**, archived ones not counted: a bar such as "38 of 50 Metrics" with a limit, a booked change ("Changes to Team on 1 December 2026", or "Changes to yearly payment on …" / "Changes to Team, paid monthly, on …"), "7 of 25 in the trial" and what Free holds afterwards. If a payment failed while an end is booked later, one line names both days.
 - **Download your values**: the Metrics you see as CSV (UTF-8, with a **Note** column, `period_end`, `condensed_from` and `state` **final** or **not approved yet**; for a trial's Owner next to **Try it**). The warning before an unused Workspace is deleted links here.

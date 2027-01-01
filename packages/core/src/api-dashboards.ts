@@ -75,7 +75,8 @@ export const noteOf = (w: Pick<Widget, "template" | "settings">): { note?: ApiNo
   (w.template === "note" ? { note: { text: String(w.settings?.note ?? ""), highlighted: w.settings?.noteHighlight === true } } : {});
 
 /** A dashboard with its introduction and its widgets, in reading order. */
-export type ApiDashboard = ApiDashboardSummary & DashboardLook & { intro: string; widgets: ApiWidget[]; provisional?: { metric: string; asOf: string }[] };
+export type ApiDashboard = ApiDashboardSummary & DashboardLook & { intro: string; widgets: ApiWidget[]; provisional?: { metric: string; asOf: string }[];
+  /** Only after making one from a Dashboard Template: widgets left out because the plan lacks their Analysis question. */ left_out?: string[] };
 
 /** A template as a program sees it: a built-in view, a team Widget Template or a Dashboard Template, with its Slots
  * and the Metrics suggested for each (only those the creator sees). */
@@ -328,6 +329,7 @@ export async function createDashboardWithKey(actor: KeyActor, input: { name: str
 /** Makes a dashboard owned by the key's creator from a Dashboard Template, with Metrics by slug per Slot (scope
  * dashboards:write). */
 export async function createDashboardFromTemplateWithKey(actor: KeyActor, input: { template: string | number; name?: string; fills: string[][] }): Promise<ApiDashboard> {
+  const leftOut: string[] = [];
   const id = await asKey(actor, async (creator) => {
     const { bySlug } = await seenMetrics(creator);
     const fills = (Array.isArray(input.fills) ? input.fills.slice(0, 50) : []).map((f) => idsFor(bySlug, f));
@@ -337,11 +339,11 @@ export async function createDashboardFromTemplateWithKey(actor: KeyActor, input:
     if (t.slots.length !== fills.length || t.slots.some((s, i) => !fills[i].length || (!s.multiple && fills[i].length !== 1))) {
       throw new Unusable(`Fill each of the template's ${t.slots.length} Slots in order: ${t.slots.map((s) => `${s.label} (${s.multiple ? "one or more" : "one"})`).join(", ")}.`);
     }
-    const made = await createDashboardFromTemplate(creator, { template: t.id, name: input.name ?? "", fills });
+    const made = await createDashboardFromTemplate(creator, { template: t.id, name: input.name ?? "", fills }, leftOut);
     await audit(creator, { kind: "dashboard.created", object: { type: "dashboard", id: made, name: String(input.name || t.name).slice(0, 120) }, accessKeyId: Number(actor.key.id), details: { via: "api", kind: "dashboard", template: t.name } });
     return made;
   });
-  return asSeen(actor, id);
+  return { ...(await asSeen(actor, id)), ...(leftOut.length ? { left_out: leftOut } : {}) };
 }
 
 /** What a key adds to a dashboard: a built-in view with Metrics, or a team Widget Template with its Slots filled. */

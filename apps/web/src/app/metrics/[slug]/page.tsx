@@ -1,5 +1,7 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { missingQuestion } from "@ziffr/core/analyses-design";
+import { analysesPlanOf } from "@ziffr/core/analyses-plan";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { metricConnection } from "@ziffr/core/metric-connect";
@@ -205,6 +207,14 @@ const opensAbout = (sp: { created?: string; template?: string }) => Boolean(sp.c
 /** The points the page draws: a daily Metric's latest ones only. */
 const drawnPoints = <T,>(period: string, all: T[]) => (period === "day" ? all.slice(-DAILY_WINDOW) : all);
 
+// The Metric page's own forecast is the forecast question (spec 0116): without it in the plan there is no band and no note about one.
+async function ownForecast(actor: Actor, points: Parameters<typeof bestForecast>[0], period: Parameters<typeof bestForecast>[1]) {
+  if (missingQuestion(["forecast"], await analysesPlanOf(actor.workspaceId))) return { fc: null, forecastNote: null };
+  const fc = bestForecast(points, period, SEASON_LENGTH[period]);
+  const forecastNote = !fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${period}s of values`) : null;
+  return { fc, forecastNote };
+}
+
 export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; left?: string; standin?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string; ask?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
@@ -233,7 +243,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   const all = series[slug] ?? [];
   const points = drawnPoints(metric.period, all);
-  const fc = bestForecast(points, metric.period, SEASON_LENGTH[metric.period]);
+  const { fc, forecastNote } = await ownForecast(actor, points, metric.period);
   // The band drawn on the chart is the range the forecast Takeaway writes for the same period: one range, in the picture and in the words.
   const fcBand = fc ? withTakeawayBand(fc.points) : null;
   const last = all[all.length - 1];
@@ -404,7 +414,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace provisional={provisional} numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace provisional={provisional} numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={forecastNote} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}

@@ -5,6 +5,9 @@ import { canvasState } from "@ziffr/core/dashboards";
 import { getCanvasData } from "@/lib/access";
 import { isDemo } from "@/lib/auth";
 import { Suspense } from "react";
+import Link from "next/link";
+import { lockedAnalyses, planHelpFor } from "@ziffr/core/analyses-locked";
+import { EVERYDAY_ANALYSES, PAID_ANALYSES } from "@ziffr/core/analyses-list";
 import { offeredCanvasView } from "@ziffr/core/offered-canvas";
 import { headsUpOnCanvas } from "@ziffr/core/heads-up-canvas";
 import { earlierAnswers } from "@ziffr/core/earlier-answers";
@@ -21,15 +24,42 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   const actor = await currentActor();
   const sp = await searchParams;
   const demo = await isDemo();
-  const [canvas, offered, earlier, tools, designs] = await Promise.all([
+  const [canvas, offered, earlier, tools, designs, locked] = await Promise.all([
     canvasState(actor),
     // Empty while Offers are off and for anyone but a person for themselves (the core decides).
     demo ? null : offeredCanvasView(actor),
     demo ? [] : earlierAnswers(actor),
     actor.role === "guest" ? false : myDeveloperTools(actor),
     // The Workspace's own questions, only where the plan includes them: nothing locked is ever listed here.
-    assertRecipesAllowed(actor).then(() => listViewDesigns(actor), (e) => { if (e instanceof Forbidden) return []; throw e; }),
+    assertRecipesAllowed(actor).then(() => listViewDesigns(actor), (e) => { if (e instanceof Forbidden) return null; throw e; }),
+    lockedAnalyses(actor),
   ]);
+  // What Ziffr found goes on top, the note on Heads-ups and Offered Metrics quietly below; Heads-ups are in every plan.
+  const found = (
+    <Suspense fallback={null}>
+      <HeadsUpsSection actor={actor} demo={demo} place="found" />
+    </Suspense>
+  );
+  const quiet = (
+    <>
+      <Suspense fallback={null}>
+        <HeadsUpsSection actor={actor} demo={demo} place="quiet" />
+      </Suspense>
+      {offered && <OfferedStrip view={offered} />}
+    </>
+  );
+  // A plan with no analysis at all: one sentence and one way on, never a list of questions that all refuse. Heads-ups stay (spec 0116).
+  if (locked.size === EVERYDAY_ANALYSES.length + PAID_ANALYSES.length) {
+    return (
+      <div className="layout-reading space-y-5">
+        {found}
+        <h1 className="text-2xl font-semibold text-balance">Analyze</h1>
+        <p className="text-muted-foreground">Questions about your Metrics come with the Team and Business plans.{planHelpFor(actor) === "ask" && " Ask an Owner of this Workspace about the plan."}</p>
+        {planHelpFor(actor) === "link" && <Link href="/settings/plan?view=plans" className="inline-flex min-h-11 items-center underline">Compare plans</Link>}
+        {quiet}
+      </div>
+    );
+  }
   const data = await getCanvasData(actor.personId, canvas.ids);
   const own: Pickable[] = data.metrics.filter((m) => !m.archived_at).map((m) => ({ id: m.id, name: m.name, slug: m.slug }));
   const numbers: Pickable[] = [...own, ...(offered?.onCanvas ?? []).flatMap((m) => (m.state === "available" && !own.some((o) => o.id === m.id) ? [{ id: m.id, name: m.name, slug: null, from: m.source }] : []))];
@@ -52,23 +82,13 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       own={sp.own && /^\d{1,12}$/.test(sp.own) ? Number(sp.own) : null}
       recent={recent}
       earlier={earlier}
-      recipes={designs.filter((d) => d.body.analysis)}
+      recipes={(designs ?? []).filter((d) => d.body.analysis)}
       developer={tools}
-      writes={actor.role === "owner" || actor.role === "admin"}
+      writes={designs !== null && (actor.role === "owner" || actor.role === "admin")}
+      full={locked.size === 0}
       writing={{ style: data.numberStyle, yearStart: data.yearStart }}
-      found={
-        <Suspense fallback={null}>
-          <HeadsUpsSection actor={actor} demo={demo} place="found" />
-        </Suspense>
-      }
-      quiet={
-        <>
-          <Suspense fallback={null}>
-            <HeadsUpsSection actor={actor} demo={demo} place="quiet" />
-          </Suspense>
-          {offered && <OfferedStrip view={offered} />}
-        </>
-      }
+      found={found}
+      quiet={quiet}
     />
   );
 }

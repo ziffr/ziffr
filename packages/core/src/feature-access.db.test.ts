@@ -130,7 +130,7 @@ describe("feature access", () => {
     cleanups.push(async () => { await db().from("profiles").delete().eq("id", admin); });
     await setCloudFeatureAccount(caller, { account: owner, size: null, overrides: [{ key: "release_lists", value: true, reason: "Pilot", endsAt: null }] });
     const rows = await featureAccessOverview({ personId: admin });
-    expect(rows.map((r) => r.key).sort()).toEqual(["analyses_paid", "analysis_recipes", "ask_with_own_key", "goals_ratings", "guests", "hierarchies", "kit_tools", "metric_pool", "organisation_admin", "own_powerpoint", "peer_standing_peers", "people", "promotion", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
+    expect(rows.map((r) => r.key).sort()).toEqual(["analyses_basic", "analyses_paid", "analysis_recipes", "ask_with_own_key", "goals_ratings", "guests", "hierarchies", "kit_tools", "metric_pool", "organisation_admin", "own_powerpoint", "peer_standing_peers", "people", "promotion", "release_list_recipients", "release_lists", "workspace_metrics", "workspaces"]);
     expect(rows.find((r) => r.key === "release_lists")).toMatchObject({ source: "cloud", overrides: [{ value: true, reason: "Pilot", ended: false }] });
     delete process.env.ZIFFR_CLOUD_KEY;
     expect((await featureAccessOverview({ personId: admin })).every((r) => r.source === "installation" && r.overrides.length === 0)).toBe(true);

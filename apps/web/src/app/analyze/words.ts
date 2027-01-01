@@ -1,22 +1,24 @@
 // The Analyze page's plain words (GLOSSARY: Analyze, Method; spec 0153): each question as a button's title and one line, which are the
 // common ones and which sit behind "More questions", and what a strength means. Pure, so it is tested without a browser.
 
+import { EVERYDAY_TITLES } from "@ziffr/core/analyses-list";
+
 /** A question button: its title and the line under it. `x` is the Metric's name. */
 export type Words = { title: string; line: string; more?: boolean };
 
 const WORDS: Record<string, Words> = {
-  usual: { title: "Is this normal?", line: "Is the latest value unusual?" },
-  forecast: { title: "Where is it going?", line: "The next few periods." },
+  usual: { title: EVERYDAY_TITLES.usual, line: "Is the latest value unusual?" },
+  forecast: { title: EVERYDAY_TITLES.forecast, line: "The next few periods." },
   moves: { title: "What affects it?", line: "Which other Metrics move it." },
   needs: { title: "What would it take to reach a value?", line: "You name the value.", more: true },
-  "reach-target": { title: "Will we reach the Target?", line: "Yes or no, and how sure.", more: true },
+  "reach-target": { title: EVERYDAY_TITLES["reach-target"], line: "Yes or no, and how sure.", more: true },
   bridge: { title: "Why did it change?", line: "What is behind the latest change.", more: true },
   "change-point": { title: "When did it change?", line: "The point where it started to behave differently.", more: true },
   "after-date": { title: "Did it work?", line: "What happened after a day, against where it was heading.", more: true },
   "what-if": { title: "What if it changes?", line: "Change it on paper and see what usually went with it.", more: true },
   "top-share": { title: "How much do the biggest rows make up?", line: "The largest rows of the latest Breakdown.", more: true },
   pareto: { title: "Which rows matter most?", line: "The rows that make up most of it.", more: true },
-  correlation: { title: "Do they move together?", line: "When one goes up, what does the other do?" },
+  correlation: { title: EVERYDAY_TITLES.correlation, line: "When one goes up, what does the other do?" },
   lag: { title: "Which one moves first?", line: "And how long before the other." },
   rank: { title: "Do they rise and fall in step?", line: "Even if one is much bigger than the other." },
   matrix: { title: "How do they move together?", line: "All of them, side by side." },

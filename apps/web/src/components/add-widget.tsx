@@ -159,7 +159,7 @@ function Offered({ data, ensure, saved, metricId, onPick, onAdd, onDrag, dashboa
     return {
       note: match(TEMPLATES.note.label, TEMPLATES.note.blurb, "text", "words"),
       section: match(TEMPLATES.section.label, TEMPLATES.section.blurb, "group", "divider"),
-      styles: TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates().filter((x) => x.kind === g.kind && match(x.label, x.blurb)) })).filter((g) => g.items.length),
+      styles: TEMPLATE_GROUPS.map((g) => ({ ...g, items: builtinTemplates(data.plan).filter((x) => x.kind === g.kind && match(x.label, x.blurb)) })).filter((g) => g.items.length),
       metrics: choices.filter((m) => match(m.name)),
       widgets: saved.filter((w) => !gone.includes(`w${w.id}`) && w.template !== "canvas" && match(w.title ?? "", templateOf(w).label)),
       templates: widgetTemplatesByPack(templates),
