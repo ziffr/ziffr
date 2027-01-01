@@ -118,7 +118,7 @@ export function SlotFills({ slots, metrics, fills, onChange, original, tags = []
             ))}
           </NativeSelect>
         )}
-        {newMetric && !tagFills[i] && <NewMetricHere offer={newMetric} slot={slot.label} prominent={!metrics.length && !slotChoices(i).length} onCreated={(m) => take(i, m)} />}
+        {newMetric && !tagFills[i] && <NewMetricHere offer={newMetric} slot={slot.label} onCreated={(m) => take(i, m)} />}
         {refusal && i === 0 && <p role="status" className="text-xs text-muted-foreground">{refusal}</p>}
         {offered?.refusals?.[i] && <p role="status" className="text-xs text-muted-foreground">{offered.refusals[i]}</p>}
         {slotChoices(i).length > 0 && !slot.multiple && (() => { const why = slotChoices(i).map((c) => whyNot(i, c)).find(Boolean); return why ? <p role="status" className="text-xs text-muted-foreground">{why}</p> : null; })()}

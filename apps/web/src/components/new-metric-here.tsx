@@ -15,8 +15,8 @@ export type NewMetricOffer<M extends { id: number; name: string } = { id: number
   onCreated: (made: M) => boolean | void;
 };
 
-/** The button and, once pressed, the name field. `prominent` when there is nothing else to choose. */
-export function NewMetricHere({ offer, slot, prominent, onCreated }: { offer: NewMetricOffer; slot: string; prominent: boolean; onCreated: (made: { id: number; name: string }) => void }) {
+/** The button and, once pressed, the name field. */
+export function NewMetricHere({ offer, slot, onCreated }: { offer: NewMetricOffer; slot: string; onCreated: (made: { id: number; name: string }) => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export function NewMetricHere({ offer, slot, prominent, onCreated }: { offer: Ne
   };
   if (!open) {
     return (
-      <Button type="button" variant={prominent ? "default" : "outline"} className="justify-self-start self-start max-md:min-h-11" aria-label={`New Metric for ${slot}`} onClick={() => setOpen(true)}>
+      <Button type="button" variant="outline" className="justify-self-start self-start max-md:min-h-11" aria-label={`New Metric for ${slot}`} onClick={() => setOpen(true)}>
         <Plus aria-hidden /> New Metric
       </Button>
     );

@@ -2,7 +2,7 @@
 // to choose. Only a name is asked; the rest is what `createMetric` gives a new Metric. No Submitter is named, so nobody is
 // asked for a value until the person says who on the Metric. Rights, limits and the Audit Log are `createMetric`'s.
 import { Refused, type Actor } from "./actor";
-import { metricSet, MAX_METRIC_SET, saveMetricSet } from "./dashboard-metric-set";
+import { addToMetricSet, metricSet, MAX_METRIC_SET } from "./dashboard-metric-set";
 import { editableWidget } from "./dashboards";
 import { refuseInDemo } from "./demo";
 import { createMetric, type MetricEffects } from "./metrics";
@@ -27,9 +27,9 @@ export async function createPickerMetricForWidget(actor: Actor, widgetId: number
   // Refuses a widget that takes no list, or one with numbers this person may not change.
   await widgetMetricChoice(actor, widgetId);
   if (widget.dashboard_id === null || holdsRating(widget.template)) throw new Refused("This widget takes no new Metric.");
-  const set = (await metricSet(actor, widget.dashboard_id)).metrics.map((m) => m.id);
+  const set = (await metricSet(actor, widget.dashboard_id)).metrics;
   if (set.length >= MAX_METRIC_SET) throw new Refused(`This Dashboard's Metric Set is full (${MAX_METRIC_SET} Metrics). Take one out first.`);
   const made = await createPickerMetric(actor, name, effects);
-  await saveMetricSet(actor, widget.dashboard_id, [...set, made.id]);
+  await addToMetricSet(actor, widget.dashboard_id, made.id);
   return { ...made, choice: await widgetMetricChoice(actor, widgetId) };
 }
