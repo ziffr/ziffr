@@ -45,11 +45,13 @@ async function calculatedWords(actor: Actor, m: Metric, seen: Metric[]): Promise
 
 /** Who is asked for it and which system sends it, by the names this person may see. */
 async function sentWords(actor: Actor, m: Metric): Promise<string> {
-  const parties = await submittersSeen(actor, m);
+  const named = await submittersSeen(actor, m);
+  const parties = named.filter((p) => !p.waits);
   const asked = [...parties.filter((p) => !p.system && p.self).map(() => "you"), ...parties.filter((p) => !p.system && !p.self).map((p) => p.name)];
   const systems = parties.filter((p) => p.system).map((p) => p.name);
   const words = [asked.length ? `Asked of ${some(asked)}.` : "", systems.length ? `Sent by a system: ${some(systems)}.` : ""].filter(Boolean).join(" ");
   if (words) return words;
+  if (named.length) return "Nobody is asked yet.";
   // A Guest may not be told whether someone else sends it, so they are told neither way.
   return actor.role === "guest" ? "Sent in by a person or a system." : "Nobody is asked for it and no system sends it.";
 }

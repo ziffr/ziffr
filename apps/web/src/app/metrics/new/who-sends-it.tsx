@@ -2,25 +2,29 @@
 // Who sends the values, in step 3 of "New metric" (GLOSSARY: Submitter, Feed): people, or a Feed from a system. People are
 // chips with a searchable picker (works with 5 or 500); a Feed is chosen from the Workspace's own, or (Owners and
 // Admins) named anew, with an optional Automation Template to download once the Metric exists. Posts one `submitters`
-// field per chosen person, `feeds` for a chosen Feed or `new_feed` for a new one, and `template`; the core checks all again.
-import { useState } from "react";
+// field per chosen person, `new_people` for those named by name and address, `feeds` for a chosen Feed or `new_feed` for a new one, and `template`; the core checks all again.
+import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MetricsSidePanel } from "@/components/metrics-side-panel";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { askMeWords, type AskMe } from "./ask-me-words";
 import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } from "@/components/template-picker";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
 import { useFormPeriod } from "./period";
+import { newPersonOutcome, newPersonRole, personWords } from "./person-words";
+import type { PeopleOutlook } from "@ziffr/core/waiting-submitters";
 
 /** A person who may be a Submitter: name, role and colour only. */
 export type Sender = { id: string; name: string; role: string; color: string };
 
 /** The people picker (`mode` "people") or the Feed choice ("feed"), with the hidden fields for the form; what was chosen
  * stays when the mode changes, and only the Feed mode posts a Feed. `demo` connects no system. */
-export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeeds, templates = [], demo = false }: { mode: "people" | "feed"; people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; demo?: boolean }) {
+export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeeds, templates = [], demo = false, askMe, outlook, onSends }: { mode: "people" | "feed"; people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; demo?: boolean; /** What "Ask me now" says; left out, the choice is not offered. */ askMe?: AskMe; /** What saving does for each person, and whether a new name and address may be added. */ outlook?: PeopleOutlook; /** Told whether saving sends a request to anyone. */ onSends?: (sends: boolean) => void }) {
   const [chosen, setChosen] = useState<string[]>(initial);
   const [feed, setFeed] = useState("");
   const [newName, setNewName] = useState("");
@@ -29,6 +33,28 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const [set, setSet] = useState<Period | null>(null);
   const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(true);
+  const mine = Boolean(askMe) && chosen.includes(viewer);
+  const [added, setAdded] = useState<{ key: number; name: string; email: string }[]>([]);
+  const nextKey = useRef(0);
+  const change = (key: number, part: Partial<{ name: string; email: string }>) => setAdded((rows) => rows.map((r) => (r.key === key ? { ...r, ...part } : r)));
+  const outcomeOf = (id: string) => outlook?.contacts[id] ?? "asked";
+  const others = chosen.filter((id) => id !== viewer);
+  const newOnes = added.filter((r) => r.name.trim() && r.email.includes("@")).map((r) => ({ ...r, outcome: newPersonOutcome(r.email, outlook), role: newPersonRole(r.email, outlook) }));
+  const reaches = (o: string) => o !== "waiting" && o !== "added";
+  // With "From a system" chosen, people picked or typed before stay on screen state but are not posted or asked.
+  const posted = mode === "people" ? chosen : chosen.filter((id) => id === viewer);
+  const sends = (mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)))) || (chosen.includes(viewer) && now);
+  useEffect(() => { onSends?.(sends); }, [sends, onSends]);
+  // The Workflow is chosen further down the same form (More options); its next day is said beside the choice.
+  const root = useRef<HTMLDivElement>(null);
+  const [workflow, setWorkflow] = useState(askMe?.workflowId ?? "");
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    const read = (e: Event) => { const t = e.target as HTMLSelectElement; if (t.matches("[data-workflow-select]")) setWorkflow(t.value); };
+    form?.addEventListener("change", read);
+    return () => form?.removeEventListener("change", read);
+  }, []);
   const byId = new Map(people.map((p) => [p.id, p]));
   const label = (p: Sender) => (p.id === viewer ? "You" : p.name);
   const isNew = feed === "new" && mayCreateFeeds;
@@ -46,8 +72,10 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   };
 
   return (
-    <div className="grid gap-4">
-        {chosen.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
+    <div ref={root} className="grid gap-4">
+        {mine && !now && <input type="hidden" name="ask_me" value="0" />}
+        {posted.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
+        {mode === "people" && added.length > 0 && <input type="hidden" name="new_people" value={JSON.stringify(added.map(({ name, email }) => ({ name, email })))} />}
         {mode === "feed" && !demo && feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
         {mode === "feed" && !demo && isNew && newName.trim() && <input type="hidden" name="new_feed" value={newName.trim()} />}
         {mode === "feed" && !demo && template && !misfit && feedName && <input type="hidden" name="template" value={template} />}
@@ -68,7 +96,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
                 </span>
               );
             })}
-            {!chosen.length && <span className="text-sm text-muted-foreground">Nobody yet</span>}
+            {!chosen.length && !added.length && <span className="text-sm text-muted-foreground">Nobody yet</span>}
             <Button type="button" variant="outline" size="sm" className="max-sm:min-h-11" disabled={!left.length} onClick={() => setOpen(true)}>
               <Plus className="size-4" aria-hidden /> Add people
             </Button>
@@ -79,7 +107,44 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
               onPick={(id) => setChosen((c) => (c.includes(id) ? c : [...c, id]))}
             />
           </div>
-          <p className="text-xs text-muted-foreground">Each gets a form link for this metric, and a first request for the value by chat or mail.</p>
+          {mine && askMe && (
+            <label className="flex min-h-11 items-start gap-3 rounded-[var(--radius-card)] border border-border p-3">
+              <NativeCheckbox className="mt-0.5 size-5 sm:size-4" checked={now} onChange={(e) => setNow(e.target.checked)} />
+              <span className="grid gap-1 text-sm">
+                <span className="font-medium">Ask me now, when I save</span>
+                <span className="text-muted-foreground [overflow-wrap:anywhere]">{askMeWords(askMe, now, workflow)}</span>
+              </span>
+            </label>
+          )}
+          {others.length > 0 && (
+            <ul className="grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+              {others.map((id) => byId.get(id) && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id), outlook?.roles[id])}</li>)}
+            </ul>
+          )}
+          {added.map((r, i) => {
+            const known = newOnes.find((n) => n.key === r.key);
+            return (
+              <div key={r.key} role="group" aria-label={`New person ${i + 1}`} className="grid gap-2 rounded-[var(--radius-card)] border border-border p-3">
+                <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
+                  <label className="grid gap-1 text-sm">Name
+                    <Input value={r.name} onChange={(e) => change(r.key, { name: e.target.value })} maxLength={80} required={mode === "people"} autoComplete="off" className="h-11 text-base md:h-9 md:text-sm" />
+                  </label>
+                  <label className="grid gap-1 text-sm">Email
+                    <Input type="email" value={r.email} onChange={(e) => change(r.key, { email: e.target.value })} maxLength={200} required={mode === "people"} autoComplete="off" className="h-11 text-base md:h-9 md:text-sm" />
+                  </label>
+                  <Button type="button" variant="ghost" size="icon" className="max-sm:size-11 max-sm:justify-self-end" aria-label={`Remove new person ${i + 1}`} onClick={() => setAdded((rows) => rows.filter((x) => x.key !== r.key))}>
+                    <X className="size-4" aria-hidden />
+                  </Button>
+                </div>
+                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role)}</p>}
+              </div>
+            );
+          })}
+          {outlook?.mayAddNew && added.length < 20 && (
+            <Button type="button" variant="outline" size="sm" className="justify-self-start max-sm:min-h-11" onClick={() => setAdded((rows) => [...rows, { key: nextKey.current++, name: "", email: "" }])}>
+              <Plus className="size-4" aria-hidden /> Add another person
+            </Button>
+          )}
         </div>
 
         <div hidden={mode !== "feed"} className="grid gap-2">

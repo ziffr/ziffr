@@ -18,9 +18,9 @@ const GIVE_UP = 30 * 60_000;
 
 /** The words for each stage; only "sending" promises numbers. */
 function githubNoticeWords({ repository, stage }: GithubNotice): string {
-  if (stage === "sending") return `Your numbers from ${repository} are on their way. This takes a few minutes.`;
-  if (stage === "late") return `No numbers from ${repository} have arrived yet.`;
-  return `No numbers from ${repository} yet. If you have not added the file on GitHub, add it first. After that they take a few minutes.`;
+  if (stage === "sending") return `Your values from ${repository} are on their way. This takes a few minutes.`;
+  if (stage === "late") return `${repository} has run, but no values have arrived. Check the file on GitHub.`;
+  return `${repository} has not sent anything yet. One file still has to be added there. After that the values take a few minutes.`;
 }
 
 /** The notice with its link to the connect page. */
@@ -45,8 +45,8 @@ export function GithubNumbersNotice({ notice: first }: { notice: GithubNotice })
   return (
     <Alert role="status" data-no-print className="mb-4">
       <AlertDescription className="flex flex-col items-start gap-x-3 sm:flex-row sm:items-center sm:justify-between">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{githubNoticeWords(notice)}</span>
-        <Link href="/connect-github" className="inline-flex min-h-11 shrink-0 items-center underline underline-offset-2">Connect your repository</Link>
+        <span className="min-w-0 [overflow-wrap:anywhere]"><strong className="block font-medium text-foreground">Waiting for GitHub</strong>{githubNoticeWords(notice)}</span>
+        <Link href="/connect-github" className="inline-flex min-h-11 shrink-0 items-center underline underline-offset-2">Show me how</Link>
       </AlertDescription>
     </Alert>
   );

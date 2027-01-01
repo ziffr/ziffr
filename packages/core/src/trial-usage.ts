@@ -9,8 +9,8 @@ import { trialLimitsInEffect } from "./trial-limits-in-effect";
 
 const DAY = 86_400_000;
 
-// Members and invitations still open, as the database counts them for the limit (trial_people).
-async function trialPeople(workspaceId: string): Promise<number> {
+/** Members and invitations still open, as the database counts them for the limit (trial_people). */
+export async function trialPeople(workspaceId: string): Promise<number> {
   const { data } = await db().rpc("trial_people", { p_workspace: workspaceId });
   return typeof data === "number" ? data : 0;
 }

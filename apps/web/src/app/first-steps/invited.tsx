@@ -111,8 +111,8 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
           <>{dashboard}{later}</>
         ) : ready && invited.asked.length > 0 ? (
           <form onSubmit={(e) => { e.preventDefault(); void send(); }}>
-            <ScreenHeading key="numbers" title={hello ? `Your first number, ${hello}?` : "Your first number?"}>
-              You are asked for {invited.asked.length === 1 ? "1 number" : `${invited.asked.length} numbers`} in {invited.workspaceName}. Send what you have; leave the rest empty.
+            <ScreenHeading key="numbers" title={hello ? `Your first value, ${hello}?` : "Your first value?"}>
+              You are asked for {invited.asked.length === 1 ? "1 value" : `${invited.asked.length} values`} in {invited.workspaceName}. Send what you have; leave the rest empty.
             </ScreenHeading>
             <div className="space-y-3">
               {invited.asked.slice(0, 6).map((m) => (
@@ -128,7 +128,7 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
           </form>
         ) : ready && invited.mayCreate ? (
           <>
-            <ScreenHeading key="metric" title="Add your first number?">A number you follow over time is a metric.</ScreenHeading>
+            <ScreenHeading key="metric" title="Add your first Metric?">A Metric is something you follow over time.</ScreenHeading>
             {wizard}
             {later}
           </>

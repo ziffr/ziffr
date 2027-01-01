@@ -41,7 +41,7 @@ export type KeyNumber = {
 };
 
 /** Home's Key numbers: "pinned" are the person's pins, "mine" are Metrics the person owns, "recent" the most recently updated ones they may see. `data` is what the Widgets draw from. */
-export type KeyNumbers = { heading: "pinned" | "mine" | "recent"; rows: KeyNumber[]; data: CanvasData };
+export type KeyNumbers = { heading: "pinned" | "mine" | "recent"; rows: KeyNumber[]; data: CanvasData; empty: boolean };
 
 /** The View that fits a Metric: a Rating's Goal tile, bars for values that add up, a gauge for a percentage with a Target, else
  * the control chart (the line with its usual range) where there are enough values for one, else the plain line. */
@@ -111,7 +111,8 @@ export async function byRecency(ws: string, metrics: Metric[]): Promise<Metric[]
 }
 
 /** The person's Key numbers: their pinned Metrics in pin order; else up to six Metrics in use that they own and may see,
- * newest update first; else the six most recently updated Metrics they may see. A Feed Key is nobody and has none. */
+ * newest update first; else the six most recently updated Metrics they may see. `empty` says they see no Metric in use at all.
+ * A Feed Key is nobody and has none. */
 export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
   if ((actor as { feed?: boolean }).feed || typeof actor.personId !== "string") throw new Forbidden();
   const ws = actor.workspaceId;
@@ -168,5 +169,5 @@ export async function keyNumbers(actor: Actor): Promise<KeyNumbers> {
       ...(views.length ? { show: { chosen: picked, views: views.map((id) => ({ id, label: TEMPLATES[id].label })) } } : {}),
     };
   });
-  return { heading: pins.length ? "pinned" : mine.length ? "mine" : "recent", rows, data };
+  return { heading: pins.length ? "pinned" : mine.length ? "mine" : "recent", rows, data, empty: !inUse.length };
 }

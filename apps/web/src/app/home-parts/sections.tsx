@@ -1,6 +1,6 @@
 // Home's sections (spec 0080; GLOSSARY: Home): each one reads for itself and sits in its own Suspense boundary on the page,
 // so Home paints at once and every section fills in when its read finishes. A section whose read fails hides only itself
-// (Key numbers, Worth a look and the next step), as before; Waiting for you, as before, fails the page. Each draws only
+// (Key Metrics, Worth a look and the next step), as before; Waiting for you, as before, fails the page. Each draws only
 // what the core returned for this person.
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
@@ -8,13 +8,16 @@ import { can, type Actor } from "@ziffr/core/actor";
 import { billingOffersFor } from "@ziffr/core/organisation-billing";
 import { openFirstSteps } from "@ziffr/core/first-steps";
 import type { WaitingForYou } from "@ziffr/core/waiting-for-you";
-import { keyNumbers } from "@ziffr/core/home-key-numbers";
+import type { KeyNumbers } from "@ziffr/core/home-key-numbers";
 import { stuckWithOthers } from "@ziffr/core/home-stuck";
 import type { worthALook } from "@ziffr/core/home-worth-a-look";
 import { tipsQuestionDue } from "@ziffr/core/tips";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { Card } from "@/components/ui/card";
+import { buttonVariants } from "@/components/ui/button";
+import { mayAddPack } from "@ziffr/core/packs";
+import { PACKS_PAGE } from "@/app/use-pack/paths";
 import { Bone } from "@/components/skeleton";
 import { AnswerOfferButtons } from "@/app/organisation/billing/buttons";
 import { codesFor } from "./form-codes";
@@ -41,8 +44,10 @@ export async function DemoSection({ actor }: { actor: Actor }) {
   return <DemoTourCard guest={!can(actor, "create")} changes={changes} />;
 }
 
-/** The one next step while getting started: an Owner's open First Steps step. */
-export async function NextStepSection({ actor }: { actor: Actor }) {
+/** The one next step while getting started: an Owner's open First Steps step. With no Metric at all, the empty Home
+ * offers the step, so the card does not say it twice. */
+export async function NextStepSection({ actor, numbers }: { actor: Actor; numbers: Promise<KeyNumbers | null> }) {
+  if ((await numbers)?.empty) return null;
   const first = await openFirstSteps(actor).catch(() => null);
   return first && !first.hidden ? <NextStepCard next={first.next} invitesClosed={first.invitesClosed} /> : null;
 }
@@ -57,8 +62,10 @@ const HOME_ROWS = 3;
 
 /** The line above the numbers: how much waits and how much of it is late, linking to the Schedule, and how many things
  * are worth a look. On a phone it is all Home says about what waits. */
-export async function StatusLine({ waiting: read, worth }: { waiting: Promise<WaitingForYou>; worth: Promise<WorthALook | null> }) {
-  const [waiting, looked] = await Promise.all([read, worth]);
+export async function StatusLine({ waiting: read, worth, numbers }: { waiting: Promise<WaitingForYou>; worth: Promise<WorthALook | null>; numbers: Promise<KeyNumbers | null> }) {
+  const [waiting, looked, own] = await Promise.all([read, worth, numbers]);
+  // With no Metric and nothing waiting, the Schedule has nothing to show either.
+  if (own?.empty && waiting.count === 0 && !looked?.items.length) return null;
   const late = waiting.rows.filter((r) => r.overdue).reduce((n, r) => n + r.items, 0);
   const link = "inline-flex min-h-11 items-center font-medium underline underline-offset-4 decoration-[var(--input)] sm:min-h-0";
   return (
@@ -84,10 +91,26 @@ export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<
   return <WaitingSection waiting={waiting} codes={codes} most={HOME_ROWS} className="max-sm:hidden" />;
 }
 
-/** Key numbers; nothing when the read fails or there is nothing to show. */
-export async function KeyNumbersBlock({ actor, readOnly }: { actor: Actor; readOnly: boolean }) {
-  const numbers = await keyNumbers(actor).catch(() => null);
-  return numbers ? <KeyNumbersSection numbers={numbers} readOnly={readOnly} /> : null;
+/** Key Metrics; nothing when the read fails or there is nothing to show. With no Metric at all it says so and offers
+ * the one next step. */
+export async function KeyNumbersBlock({ actor, numbers: read, readOnly }: { actor: Actor; numbers: Promise<KeyNumbers | null>; readOnly: boolean }) {
+  const numbers = await read;
+  if (!numbers) return null;
+  if (numbers.empty && !readOnly && can(actor, "create")) return <NoNumbers kit={mayAddPack(actor)} />;
+  return <KeyNumbersSection numbers={numbers} readOnly={readOnly} />;
+}
+
+/** Home before there is any Metric: what to do now, and a ready-made set for who may add a Starter Kit. */
+function NoNumbers({ kit }: { kit: boolean }) {
+  return (
+    <section aria-labelledby="no-numbers-heading" className="space-y-4">
+      <h2 id="no-numbers-heading" className="max-w-[46ch] text-base">No Metrics yet. A Metric is something you follow over time, like Revenue or open tickets. Each week or month it gets a new value.</h2>
+      <div className="flex flex-wrap items-center gap-2">
+        <Link href="/metrics/new" className={buttonVariants({ className: "max-sm:h-11" })}>Add your first Metric</Link>
+        {kit && <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Take a ready-made set</Link>}
+      </div>
+    </section>
+  );
 }
 
 /** Stuck with others; nothing when the read fails or the person is no Owner or Admin with a late number. */

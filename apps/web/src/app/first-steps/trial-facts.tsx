@@ -36,6 +36,7 @@ export function TrialFacts({ trial, ends }: { trial: TrialWelcome; ends?: string
       </ul>
       <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}</p>
       <p className="mt-3 text-sm">{afterwards(trial, ends)}</p>
+      <p className="mt-3 text-sm text-muted-foreground">Someone outside your company&apos;s email domain whom you name to send values is written down, and asked once you have sent one value of your own. This keeps trials from being used to send unwanted mail.</p>
       {trial.tips && (
         <p className="mt-3 text-sm text-muted-foreground">
           While you try Ziffr, and on a paid plan afterwards, we send you short tips by email about what it can do, unless you turned them off or stopped Ziffr&apos;s other emails. You can stop them at any time.

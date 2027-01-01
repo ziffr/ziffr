@@ -14,8 +14,8 @@ import { isActionError } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 
 const NEXT: Record<OpenFirstSteps["next"], { title: string; body: string }> = {
-  start: { title: "Choose what to track", body: "Pick the numbers you care about. Ziffr asks for them from then on." },
-  dashboard: { title: "Make your first Dashboard", body: "See your numbers in one place." },
+  start: { title: "Choose what to track", body: "Pick the Metrics you care about. Ziffr asks for their values from then on." },
+  dashboard: { title: "Make your first Dashboard", body: "See your Metrics in one place." },
 };
 
 /** The card: Continue opens First Steps at that step; Hide puts the card away for this person. */

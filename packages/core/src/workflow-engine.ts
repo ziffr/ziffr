@@ -725,6 +725,8 @@ type ValueOpts = { imported?: boolean; selfChecked?: number; withoutDetails?: bo
  * published or locked before (spec 0077). It goes on at once with `finish` (Close the period, a Self-check round), and
  * where the period was sent back or a Correction of a final total was just accepted. */
 export async function onValue(metricId: number, period: string, submitterId: string, opts: ValueOpts = {}): Promise<string[]> {
+  // A value may be the one that opens a trial: whoever waits for it is invited now (GLOSSARY: Waiting Submitter).
+  if (!opts.imported && !opts.retry) await releaseForMetric(metricId);
   const done = await workflowStep(metricId, period, submitterId, opts);
   // A retry that moved nothing (no Approver, an Undo underway) would otherwise tell the same thing on every run.
   if (opts.retry && (await getState(metricId, period))?.state === "submitted") return done;
@@ -739,6 +741,12 @@ export async function onValue(metricId: number, period: string, submitterId: str
   // The Workflow's own Tell steps look at the same value, for the people the Workflow's owner chose.
   await checkTells(metricId, { imported: opts.imported, period });
   return done;
+}
+
+/** Releases who waits in a Metric's Workspace. Never throws. */
+async function releaseForMetric(metricId: number): Promise<void> {
+  const { data } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
+  if (data) await (await import("./waiting-submitters")).releaseWaiting(data.workspace_id as string);
 }
 
 /** Tells the Personal Webhooks that picked this Metric (spec 0037) that a value counts: not while it waits for Approval or

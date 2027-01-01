@@ -18,7 +18,7 @@ export function SenderScreen({ context, go }: ScreenProps) {
   if (!data) {
     return (
       <>
-        <ScreenHeading title="Who provides your numbers from now on?" />
+        <ScreenHeading title="Who provides your values from now on?" />
         <Reading failed={failed} onRetry={() => void reload()} />
       </>
     );
@@ -100,7 +100,7 @@ export function Providers({ ws, view, go }: { ws: string; view: FirstSenderView;
               <label htmlFor="fs-colleague" className="block text-sm font-medium">Their email address</label>
               <Input id="fs-colleague" type="email" autoComplete="off" autoFocus required maxLength={254} placeholder="name@company.com" value={email} className="h-11 md:h-9" onChange={(e) => setEmail(e.target.value)} />
               <p className="text-sm text-muted-foreground">
-                {view.trial ? "Someone new here gets one invitation to join as a Guest, and is asked once they accept." : view.mailReal ? "Nobody is invited. Ziffr asks them for the number by email." : "Nobody is invited. Without email the request is kept in Ziffr (the Outbox) instead of being sent."}
+                {view.trial ? "Someone new here gets one invitation to join as a Guest, and is asked once they accept." : view.mailReal ? "Nobody is invited. Ziffr asks them for the value by email." : "Nobody is invited. Without email the request is kept in Ziffr (the Outbox) instead of being sent."}
               </p>
             </div>
             <Button type="submit" className={MAIN_BUTTON} disabled={busy || !email.trim()}>{busy ? "Saving…" : "Continue"}</Button>

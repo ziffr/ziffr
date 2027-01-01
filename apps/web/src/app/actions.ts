@@ -1,5 +1,7 @@
 "use server";
 
+import { createWithPeople } from "@ziffr/core/waiting-submitters";
+import { newPeopleFrom } from "./metrics/new/new-people";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -42,20 +44,22 @@ export async function setViewer(id: string) {
 }
 
 /** The work of both ways to create from the form: the Metric, made once per form, and the new Feed it named. */
-async function metricFromForm(form: FormData): Promise<ActionError | { id: number; slug: string; partly: boolean; feedId: string }> {
+async function metricFromForm(form: FormData): Promise<ActionError | { id: number; slug: string; partly: boolean; left: string; feedId: string }> {
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
   const actor = await currentActor();
   // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
-  const run = form.get("settings") ? attemptAsVisitor : asVisitor;
-  const made = await once(actor, form, () => run("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
-    settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
+  const run = form.get("settings") || form.get("new_people") ? attemptAsVisitor : asVisitor;
+  // People named by name and address, and in a trial those who wait, are added once the Metric exists; the core says who is asked.
+  const made = await once(actor, form, () => run("actions:createMetric", async () => createWithPeople(actor, form.getAll("submitters").map(String).slice(0, 1000), newPeopleFrom(form.get("new_people")), async (submitters, hold) => coreCreateMetric(await currentActor(), {
+    settings: hold(parseNewMetricSettings(form.get("settings"))), numberStyle: await getNumberStyle(),
     name: String(form.get("name") ?? ""), description: String(form.get("description") ?? ""), calculationNote: String(form.get("calculation_note") ?? ""), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: String(form.get("unit") ?? ""), unitPosition: String(form.get("unit_position") ?? ""),
     format: String(form.get("format") ?? ""), decimals: Number(form.get("decimals") ?? 0), period: String(form.get("period") ?? ""),
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
     targetMin: num("target_min"), targetMax: num("target_max"), attainmentMethod: String(form.get("attainment_method") ?? ""), askNote: String(form.get("ask_note") ?? ""), fromCatalogId: num("from_catalog_id"),
     workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), connectWay: String(form.get("connect_way") ?? ""), hidden: form.get("hidden") === "1",
-    sources: form.getAll("sources").map(String), submitters: form.getAll("submitters").map(String).slice(0, 1000), feeds: form.getAll("feeds").map(String).slice(0, 21),
-  }).catch((e) => {
+    sources: form.getAll("sources").map(String), submitters, feeds: form.getAll("feeds").map(String).slice(0, 21),
+    askMe: form.get("ask_me") !== "0",
+  })).catch((e) => {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;
     throw e;
@@ -70,6 +74,8 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
   const newFeed = String(form.get("new_feed") ?? "").trim();
   let feedId = String(form.get("feeds") ?? "");
   let partly = "warning" in made && Boolean(made.warning);
+  // What of the people named could not be done: each has its own words on the Metric's page.
+  const left = `${"peopleLeftOut" in made && made.peopleLeftOut ? "&left=1" : ""}${"standInsLeftOut" in made && made.standInsLeftOut ? "&standin=1" : ""}`;
   if (newFeed && "id" in made) {
     try {
       const by = await currentActor();
@@ -81,7 +87,7 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
     }
   }
   revalidatePath("/", "layout");
-  return { id: made.id, slug: made.slug, partly, feedId };
+  return { id: made.id, slug: made.slug, partly, left, feedId };
 }
 
 /** Creates a Metric from the form and opens its page; the core checks the role and every field. */
@@ -90,7 +96,7 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
   if (isActionError(made)) return made;
   const template = String(form.get("template") ?? "");
   const open = template && made.feedId ? `&tab=settings&template=${encodeURIComponent(template)}&feed=${encodeURIComponent(made.feedId)}` : "";
-  redirect(`/metrics/${made.slug}?created=1${made.partly ? "&partly=1" : ""}${open}`);
+  redirect(`/metrics/${made.slug}?created=1${made.partly ? "&partly=1" : ""}${made.left}${open}`);
 }
 
 /** Creates the Metric like createMetric and stays on the page: the last step then connects it. A new Feed named in the
@@ -99,7 +105,7 @@ export async function createMetricToConnect(form: FormData): Promise<ActionError
   form.delete("new_feed");
   const made = await metricFromForm(form);
   if (isActionError(made)) return made;
-  return { id: made.id, partly: made.partly };
+  return { id: made.id, partly: made.partly || Boolean(made.left) };
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words

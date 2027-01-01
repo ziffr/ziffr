@@ -9,7 +9,7 @@ import { UnlockForm } from "./unlock-form";
 
 /** The state of a kit in a few plain words. */
 function stateWords({ state, daysLeft }: KitStanding): string {
-  if (state === "locked") return "Locked. Your numbers are kept and can be exported.";
+  if (state === "locked") return "Locked. Your values are kept and can be exported.";
   const left = daysLeft === null ? "" : daysLeft === 1 ? "last day today" : `${daysLeft} days left`;
   if (state === "trial") return `Trial: ${left}.`;
   return left ? `Unlocked: ${left}.` : "Unlocked.";

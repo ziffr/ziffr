@@ -176,6 +176,8 @@ export async function runDueWorkspaces(now: Date = new Date(), only?: string[]):
     else if (outcome === "failed") failed++;
     // Whatever goes wrong in one workspace never stops the next.
     const asking = await runAskingWorkflowsIfDue(clock, now, run).catch(() => ({ ran: 0, failed: 1 }));
+    // Who still waits to be invited (a transfer of ownership or an earlier failure): tried again here.
+    await (await import("./waiting-submitters")).releaseWaiting(w.id);
     // Send Snapshot steps with a set weekday and hour (GLOSSARY: Send Snapshot), at that hour.
     await sendDueSnapshots(clock, now).catch(() => console.error("The Snapshots due at a set hour could not be sent; the Workflow's daily run tries again."));
     askingRan += asking.ran;

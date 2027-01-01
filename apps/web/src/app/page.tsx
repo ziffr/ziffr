@@ -1,17 +1,15 @@
-// Home (spec 0080; GLOSSARY: Home, Pinned Metric, Schedule): the page Ziffr opens on, for every Member. Key numbers come
+// Home (spec 0080; GLOSSARY: Home, Pinned Metric, Schedule): the page Ziffr opens on, for every Member. Key Metrics come
 // first: six large cards, the person's pins or else the Metrics they own. One line above them says how much waits and is
 // late and links to the Schedule; a wide screen also shows the three most urgent items with their actions in place. Below:
 // Stuck with others and Worth a look. An Owner with unfinished First Steps is led there once (spec 0067); an invited Member
 // lands here and is not sent to the Setup Guide (spec 0080 ticket 14). Once, after a person's first value, a card asks
 // whether they want Tips (spec 0091), where Tips are switched on.
 import { Suspense } from "react";
-import Link from "next/link";
 import type { Actor } from "@ziffr/core/actor";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { Pin } from "lucide-react";
 import { worthALook } from "@ziffr/core/home-worth-a-look";
-import { buttonVariants } from "@/components/ui/button";
+import { keyNumbers } from "@ziffr/core/home-key-numbers";
 import { leadToFirstSteps } from "@ziffr/core/first-steps";
 import { leadToShortStart } from "@ziffr/core/onboarding";
 import { githubNoticeOnce, waitingForYouOnce } from "@/lib/request-reads";
@@ -43,22 +41,18 @@ export default async function Home() {
   const waiting = waitingForYouOnce(actor);
   waiting.catch(() => undefined);
   const worth = worthALook(actor).catch(() => null);
-  // The demo keeps no pins; a Guest is redirected above.
-  const choose = !demo;
+  // One read for the cards and the empty Home.
+  const numbers = keyNumbers(actor).catch(() => null);
   return (
     <>
-      <PageHeader title="Home" keepOnPhone besideTitle={choose} sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>}>
-        {choose && (
-          <Link href="/metrics" className={buttonVariants({ variant: "outline", className: "max-sm:h-11 max-sm:border-0 max-sm:bg-transparent max-sm:px-0 max-sm:underline max-sm:shadow-none" })}><Pin aria-hidden className="max-sm:hidden" /> Choose numbers</Link>
-        )}
-      </PageHeader>
+      <PageHeader title="Home" keepOnPhone sub={<Suspense fallback={<Bone className="mt-1 h-5 w-40" />}><TodayLine waiting={waiting} /></Suspense>} />
       <div className="flex min-w-0 flex-col gap-4 sm:gap-6">
-        <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} /></Suspense>
+        <Suspense fallback={<Bone className="h-6 w-56" />}><StatusLine waiting={waiting} worth={worth} numbers={numbers} /></Suspense>
         <Suspense fallback={null}><GithubBlock actor={actor} /></Suspense>
         {demo && <Suspense fallback={null}><DemoSection actor={actor} /></Suspense>}
-        {!demo && <Suspense fallback={null}><NextStepSection actor={actor} /></Suspense>}
+        {!demo && <Suspense fallback={null}><NextStepSection actor={actor} numbers={numbers} /></Suspense>}
         {!demo && <Suspense fallback={null}><BillingOfferBlock actor={actor} /></Suspense>}
-        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} readOnly={demo} /></Suspense>
+        <Suspense fallback={<SectionBones rows={4} />}><KeyNumbersBlock actor={actor} numbers={numbers} readOnly={demo} /></Suspense>
         <Suspense fallback={null}><WaitingBlock waiting={waiting} actor={actor} /></Suspense>
         {!demo && <Suspense fallback={null}><TipsBlock actor={actor} /></Suspense>}
         <Suspense fallback={null}><StuckBlock actor={actor} readOnly={demo} /></Suspense>

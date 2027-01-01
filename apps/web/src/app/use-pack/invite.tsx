@@ -218,7 +218,7 @@ export function InvitePanel({ actions, providersHref, alone, onRecorded }: Props
   if (!sent && !confirmed && !list && !closed && !data.checks.length && !alone) return null;
   return (
     <div className="space-y-4">
-      {sent && !confirmed && <Panel role="status"><p className="font-medium">Your number is on record.</p><p>{sent}</p></Panel>}
+      {sent && !confirmed && <Panel role="status"><p className="font-medium">Your value is on record.</p><p>{sent}</p></Panel>}
       {confirmed && <Panel role="status"><p>{confirmed}</p></Panel>}
       <Checks checks={data.checks} confirm={actions.confirm} onDone={async (words) => { setConfirmed(words); await reload(); }} />
       {closed && <p className={NOTE}>{closed}</p>}

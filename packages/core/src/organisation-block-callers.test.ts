@@ -51,6 +51,8 @@ const IN_CORE = core([
   "inbound-email",
   // A Closed Workspace: its Owners and Admins download it, and its Owners are mailed; a person blocked or paused there gets neither.
   "workspace-closed-download", "workspace-closing-mail",
+  // Whoever named a waiting colleague must not be blocked when Ziffr invites or asks in their name.
+  "waiting-submitters",
 ]);
 const IN_WORKSPACE = [...IN_CORE, "ee/promotion/src/access.ts", "ee/promotion/src/apply.ts", "ee/promotion/src/targets.ts", "ee/promotion/src/undo.ts", "ee/hierarchies/src/hierarchies.ts", "ee/hierarchies/src/sums.ts", "ee/hierarchies/src/table.ts"].sort();
 /** Files that ask only the account-wide answer, each with why no Workspace is in hand. */

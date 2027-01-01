@@ -25,7 +25,7 @@ export type ExtraChoices = {
   viewer: string;
   members: { id: string; name: string; role: string }[];
   groups: { id: number; name: string }[];
-  workflows: { id: number; name: string }[];
+  workflows: { id: number; name: string; asks?: string | null }[];
   offerTargets: { id: string; name: string }[];
   dashboards: { id: number; name: string }[];
   feeds: { id: string; name: string }[];
@@ -170,7 +170,7 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
       {takesValues && !copiedWorkflow && choices.workflows.length > 0 && (
         <div className="sm:col-span-2">
           <Label htmlFor={`${id}-wf`} className="mb-1.5 block">Workflow</Label>
-          <NativeSelect id={`${id}-wf`} className="w-full" value={v.workflowId} onChange={(e) => set({ workflowId: e.target.value })}>
+          <NativeSelect data-workflow-select="" id={`${id}-wf`} className="w-full" value={v.workflowId} onChange={(e) => set({ workflowId: e.target.value })}>
             <option value="">None: values publish as they come</option>
             {choices.workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </NativeSelect>

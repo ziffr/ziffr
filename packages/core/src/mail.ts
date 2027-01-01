@@ -384,7 +384,7 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   if (archived) return never(archived);
   // Settings may have gone, or the Delivery may be the demo's: nothing leaves then, and it does not try again.
   // A trial reaches only people who accepted, never a Contact, whatever is set up (ADR 0015); nothing reaches a Blocked User.
-  const held = await sendingHeldBack(claimed.workspace_id, claimed.recipient_id);
+  const held = await sendingHeldBack(claimed.workspace_id, claimed.recipient_id, { asking: Boolean(found.prompt_id || found.combined) });
   if (held) return keepInOutbox(id, held);
   // A Practice Workspace sends nothing, whether email is set up or not: its message is shown in the Inbox (spec 0129).
   if (await isPracticeWorkspace(claimed.workspace_id)) return keepInOutbox(id, PRACTICE_HELD);

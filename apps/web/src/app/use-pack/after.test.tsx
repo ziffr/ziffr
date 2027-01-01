@@ -51,7 +51,7 @@ describe("the first number and the invitations", () => {
     await type(host.querySelector("input")!, "5");
     await press("Record value");
     expect(actions.send).toHaveBeenCalledWith(4, "5", null);
-    expect(text()).toContain("Your number is on record.");
+    expect(text()).toContain("Your value is on record.");
     expect(actions.invite).not.toHaveBeenCalled();
     // Only as many are ticked as there are places, whoever needs a role first.
     expect(boxes().map((b) => b.checked)).toEqual([true, true, false]);

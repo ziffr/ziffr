@@ -23,7 +23,7 @@ export function FirstScreen({ context, leave }: ScreenProps) {
   }
   return (
     <>
-      <ScreenHeading title={`${context.workspace?.answers.name} is ready${hello ? `, ${hello}` : ""}. Add your first number?`}>A number you follow over time is a metric.</ScreenHeading>
+      <ScreenHeading title={`${context.workspace?.answers.name} is ready${hello ? `, ${hello}` : ""}. Add your first Metric?`}>A Metric is something you follow over time.</ScreenHeading>
       {context.unsaved && <Unsaved />}
       {context.wizard}
     </>

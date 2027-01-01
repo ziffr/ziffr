@@ -3,6 +3,8 @@
 // workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
+import { mailboxKey } from "./mail";
+import { openRows } from "./sealed-columns";
 import { installationIsHosted, organisationOfWorkspaceId, organisationsAdministeredBy } from "./organisations";
 import { freeDefault } from "./free-allowances";
 import { organisationHasPaidPlan } from "./paid-plan";
@@ -203,7 +205,7 @@ export async function trialEndsAt(workspaceId: string): Promise<Date | null> {
 }
 
 /** trialEndsAt, but a failed read throws instead of reading as "not a trial": for what must fail closed. */
-async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Date | null> {
+export async function trialEndsAtRead(workspaceId: string, strict: boolean): Promise<Date | null> {
   const { data, error } = await db().from("workspaces").select("trial_ends_at, closed_because").eq("id", workspaceId).maybeSingle();
   if (error && strict) throw new Error("The trial could not be read.");
   const ends = data?.trial_ends_at ? new Date(data.trial_ends_at as string) : null;
@@ -267,9 +269,9 @@ export const TRIAL_HOLDS_BACK = {
  * trial). A trial reaches the people who accepted: its Owner and every Member, Admin and Guest, whose address they
  * proved by signing in (ADR 0015, which replaces ADR 0010's "only its Owner"). It never reaches a Contact, whose
  * details someone only typed, nor anyone without a membership (an invitation that is still open), nor anybody once it
- * has ended. Checked when a Delivery is made and again by each Connector right before it sends, so one queued by any
+ * has ended. One exception, only when `asking` (the email that asks for a value): a colleague (spec 0040). Checked when a Delivery is made and again by each Connector right before it sends, so one queued by any
  * other path is still held back. */
-export async function trialHoldsBack(workspaceId: string, recipientId: string): Promise<string | null> {
+export async function trialHoldsBack(workspaceId: string, recipientId: string, { asking = false } = {}): Promise<string | null> {
   // Fails closed: if the Workspace cannot be read, nothing is sent (it stays in the Outbox).
   let ends: Date | null;
   try {
@@ -283,8 +285,26 @@ export async function trialHoldsBack(workspaceId: string, recipientId: string): 
     db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", recipientId).maybeSingle(),
   ]);
   // A Contact row wins: the address Ziffr would use is then the typed one, even for someone who is also a member.
-  if (contact) return TRIAL_HOLDS_BACK.contact;
+  if (contact) return asking && !member && (await askableColleague(workspaceId, recipientId)) ? null : TRIAL_HOLDS_BACK.contact;
   return member ? null : TRIAL_HOLDS_BACK.notAccepted;
+}
+
+/** Whether a Contact in a trial may be asked by email before they accept: their only detail is an address at the exact
+ * company domain of the Owner's proven address, and an invitation to that address is still open. Fails closed. */
+async function askableColleague(workspaceId: string, personId: string): Promise<boolean> {
+  const [{ data: rows }, { data: domain }, { data: open }] = await Promise.all([
+    db().from("contacts").select("person_id, email, slack_handle, phone").eq("workspace_id", workspaceId).eq("person_id", personId),
+    db().rpc("trial_company_domain", { p_workspace: workspaceId }),
+    db().from("invitations").select("email").eq("workspace_id", workspaceId).eq("contact_person_id", personId).not("email_sent_at", "is", null).is("email_error", null).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
+  ]);
+  if (!domain || !rows?.length || !open?.length) return false;
+  const [contact] = await openRows("contacts", workspaceId, rows as { person_id: string; email: string | null; slack_handle: string | null; phone: string | null }[]);
+  const email = contact.email?.toLowerCase() ?? "";
+  if (!email || contact.slack_handle || contact.phone || !/^[^@]+@[^@]+$/.test(email) || email.split("@")[1] !== domain) return false;
+  if (!open.some((i) => String(i.email ?? "").toLowerCase() === email)) return false;
+  // Somebody who said "do not invite me again" is asked nothing either. A list that cannot be read holds it back.
+  const stop = await db().from("invitation_stops").select("address_key", { count: "exact", head: true }).eq("address_key", mailboxKey(email));
+  return !stop.error && stop.count === 0;
 }
 
 /** The last day (UTC, "YYYY-MM-DD") a View Link made now may end on: the trial's last day, or null outside a trial. A trial

@@ -32,7 +32,7 @@ async function mount(initial: Partial<WizardInitial> = {}, name = "") {
       <MetricWizard
         once="x" initial={{ rating: false, source: "someone", way: "formula", ...initial }}
         start={{ name, description: "", calculationNote: "", unit: "", unitPosition: "after", format: "number", decimals: 0, period: "month", polarity: "higher", targetMin: null, targetMax: null, fromCatalogId: null, duplicateOf: null }}
-        data={{ people: [], submitters: ["u1"], viewer: "u1", feeds: [{ id: "f1", name: "n8n" }], mayCreateFeeds: true, templates: [], demo: false, formulas: [], totals: [], yearStart: { month: 1, day: 1 } as never, today: "2026-12-31", choices, workflow: null, isCopy: false, hidden: false }}
+        data={{ people: [{ id: "u1", name: "Ada", role: "owner", color: "#000" }], submitters: ["u1"], viewer: "u1", feeds: [{ id: "f1", name: "n8n" }], mayCreateFeeds: true, templates: [], demo: false, askMe: { email: "ada@example.com", ways: ["email"], workflowId: "", workflows: [] }, formulas: [], totals: [], yearStart: { month: 1, day: 1 } as never, today: "2026-12-31", choices, workflow: null, isCopy: false, hidden: false }}
         ratingsAvailable ownerName="Ada" money={{ unit: "€", unit_position: "after" }} numberStyle={"en" as never}
         catalog={[]} own={[]} packs={[]} fit={null} fromFile={false} moreOptions={null}
       />,
@@ -66,7 +66,7 @@ describe("New metric in three steps", () => {
     await type("#new-name", "Deals");
     await press("Next");
     await press("Next");
-    expect(shown()).toBe("How do you get the number?");
+    expect(shown()).toBe("How do you get the value?");
     await press("Back");
     await press("Back");
     expect(host.querySelector<HTMLInputElement>("#new-name")!.value).toBe("Deals");
@@ -77,12 +77,24 @@ describe("New metric in three steps", () => {
     await mount({}, "Deals");
     await press("Next");
     await press("Next");
-    await press("Create metric");
+    await press("Save and send");
     const posted = actions.createMetric.mock.calls[0]![0] as FormData;
     expect(posted.get("name")).toBe("Deals");
     expect(posted.getAll("submitters")).toEqual(["u1"]);
     expect(posted.has("feeds")).toBe(false);
     expect(posted.has("formula")).toBe(false);
+    expect(posted.has("ask_me")).toBe(false);
+  });
+
+  it("asks nothing of the person when Ask me now is unticked, and the button says Save", async () => {
+    await mount({}, "Deals");
+    await press("Next");
+    await press("Next");
+    expect(host.textContent).toContain("A request goes to you by email (your address: ada@example.com).");
+    await act(async () => { host.querySelector<HTMLElement>('label input[type="checkbox"]')!.click(); });
+    expect(host.textContent).toContain("This Metric has no Workflow");
+    await press("Save");
+    expect((actions.createMetric.mock.calls[0]![0] as FormData).get("ask_me")).toBe("0");
   });
 
   it("says Create and connect for a spreadsheet and a system, and posts the Feed only for a system", async () => {
@@ -108,7 +120,7 @@ describe("New metric in three steps", () => {
     await press("Next");
     await press("Next");
     expect([...host.querySelectorAll('input[name="get_by"]')].map((i) => (i as HTMLInputElement).value)).toEqual(["someone"]);
-    await press("Create rating");
+    await press("Save and send");
     expect(actions.createRatingAction).toHaveBeenCalledWith(expect.objectContaining({ name: "Mood", period: "week", polarity: "higher", submitters: ["u1"], scalePreset: "1-5" }));
   });
 

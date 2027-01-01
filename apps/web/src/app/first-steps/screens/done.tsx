@@ -37,7 +37,7 @@ export function Closing({ data, leave }: { data: FirstStepsDone } & Pick<ScreenP
   const board = data.dashboard === null ? null : `/dashboards/${data.dashboard}`;
   return (
     <div className="space-y-4">
-      <ScreenHeading title="Your first number is in" />
+      <ScreenHeading title="Your first value is in" />
       {data.value && (
         <Panel>
           <p className="break-words text-muted-foreground">{data.value.metric}</p>

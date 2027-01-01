@@ -32,7 +32,7 @@ The **Metric Catalog** is a list of ready-made Metric descriptions, grouped by a
 1. Open [Metrics](app:/metrics) and choose **New metric**.
 2. Type a name, or choose **an example** under "Start from:".
 3. Pick an entry, for example "Monthly recurring revenue".
-4. Change anything you like, press **Next** twice and choose **Create metric**.
+4. Change anything you like, press **Next** twice and choose **Save and send**.
 
 The new Metric is yours and has no link back to the catalog. Ziffr uses your **Workspace Profile** (industry, who you sell to) to offer the entries written for your kind of business.
 

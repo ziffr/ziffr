@@ -77,6 +77,7 @@ The **Submitters** of a Metric are the people and Feeds that send its values. On
 
 - **People** show **Open form link** or the code of their link, and a line such as **Next request: By email**. The owner and Editors see it for everyone; you also see your own line. If none of the Metric's ways reaches a person, it says so, with a link to fix it (**Link Slack**, **Connect Telegram** or **Add an email address**). A request that cannot be delivered waits in the **Outbox** and the owner gets one message.
 - A Stand-in who has been asked to step in is listed too.
+- A person who was named and is not asked yet is listed for the owner and Editors: **Waiting, not asked yet** (in a [trial](25-workspace-settings.md#on-a-ziffr-that-offers-trials), until the Owner's first value is there) **Invited, asked after accepting** or **Invitation email not sent** (send it again under **Members and Groups**). Nothing is asked for an archived Metric, and a person stays waiting if whoever named them may no longer add people or is blocked. What they [join as](10-metrics.md#who-joins-as-what) depends on their address.
 - **Feeds** are programs, such as a CRM or an n8n flow.
 
 ### Adding and removing a person
