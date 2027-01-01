@@ -42,11 +42,12 @@ import { refuseInDemo } from "./demo";
 import { recordPersonalWebhookEnds } from "./personal-webhooks";
 import { applyImportPlan } from "./workspace-import-people";
 import { assertGuestMayHold } from "./derived-offered";
+import { askJoined, takeWaiting } from "./waiting-submitters";
 
 const ROLES: WorkspaceRoleName[] = ["owner", "admin", "member", "guest"];
 const DAY = 86_400_000;
-/** Mail providers anyone can sign up with: their domain says nothing about a company. */
-const PUBLIC_DOMAINS = new Set([
+/** Mail providers anyone may register at: never a company domain (the database's public_mail_domains holds the same list). */
+export const PUBLIC_DOMAINS = new Set([
   "gmail.com", "googlemail.com", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.com", "msn.com", "yahoo.com", "yahoo.de", "ymail.com",
   "icloud.com", "me.com", "mac.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "freenet.de", "posteo.de", "mailbox.org", "proton.me",
   "protonmail.com", "pm.me", "aol.com", "mail.com", "t-online.de", "yandex.com", "yandex.ru", "mail.ru", "qq.com", "163.com", "zoho.com",
@@ -499,6 +500,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   }
   // What an imported file said of this person (Groups, Shares, Metrics): applied once, now that they are in.
   if (inv.import_plan) await applyImportPlan(inv.workspace_id as string, who.personId, existing ? (existing.role as string) : (inv.role as string), inv.import_plan);
+  const waited = inv.contact_person_id ? await takeWaiting(inv.workspace_id as string, inv.contact_person_id as string) : [];
   if (inv.contact_person_id && inv.contact_person_id !== who.personId) {
     const { error } = await db().rpc("merge_contact", { ws: inv.workspace_id, contact: inv.contact_person_id, person: who.personId });
     if (error) throw new Error("Joining worked, but the contact's history could not be moved.");
@@ -509,6 +511,7 @@ export async function acceptInvitation(who: SignedIn, t: string): Promise<string
   if (!existing) track({ personId: who.personId, workspaceId: inv.workspace_id as string }, "invitation_accepted", { role: inv.role });
   // Only an invitation by email: its address was proven above.
   if (inv.email) await sendWhatWaited(inv as never, who.personId);
+  await askJoined(waited, who.personId);
   return inv.workspace_id as string;
 }
 

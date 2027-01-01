@@ -32,7 +32,7 @@ export const BLOCKED_HOLDS_BACK = {
 
 /** Why a Delivery to this recipient may not leave for real, or null when it may: they are blocked, or the Workspace
  * is a trial that holds it back. Asked when a Delivery is made and by each Connector right before it sends. */
-export async function sendingHeldBack(workspaceId: string, recipientId: string): Promise<string | null> {
+export async function sendingHeldBack(workspaceId: string, recipientId: string, opts: { asking?: boolean } = {}): Promise<string | null> {
   try {
     if (await personBlocked(recipientId)) return BLOCKED_HOLDS_BACK.blocked;
     if (await personBlockedIn(recipientId, workspaceId)) return BLOCKED_HOLDS_BACK.organisationBlocked;
@@ -45,5 +45,5 @@ export async function sendingHeldBack(workspaceId: string, recipientId: string):
   } catch {
     return BLOCKED_HOLDS_BACK.unreadable;
   }
-  return trialHoldsBack(workspaceId, recipientId);
+  return trialHoldsBack(workspaceId, recipientId, opts);
 }
