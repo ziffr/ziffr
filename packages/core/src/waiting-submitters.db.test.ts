@@ -206,7 +206,9 @@ describe("who may", () => {
     const known = `known-${tag()}@elsewhere.test`;
     await add(t, known);
     for (const email of [known, `new-${tag()}@elsewhere.test`]) {
-      await expect(addPeopleAsSubmitters(t.actorOf(member, "member"), metric.id, [{ name: "X", email }])).rejects.toThrow(Forbidden);
+      for (const entry of [{ name: "X", email }, { personId: "x".repeat(65), name: "X", email }]) {
+        await expect(addPeopleAsSubmitters(t.actorOf(member, "member"), metric.id, [entry])).rejects.toThrow(Forbidden);
+      }
     }
   });
 

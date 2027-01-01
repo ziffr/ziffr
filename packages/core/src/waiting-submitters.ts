@@ -58,6 +58,12 @@ async function openInvitation(workspaceId: string, personId: string, email: stri
   return open.some((i) => i.email_sent_at && !i.email_error) ? "emailed" : "unsent";
 }
 
+/** The id of a person already here, or null for one given by name and address. The one test for both. */
+const existingId = (p: unknown): string | null => {
+  const id = (p as { personId?: unknown } | null)?.personId;
+  return typeof id === "string" && id && id.length <= 64 ? id : null;
+};
+
 /** Makes people Submitters of a Metric, for its owner and its Editors, and says for each what happens. A new name and
  * address becomes a Contact (Owner and Admins only). Outside a trial everyone is asked as always. In a trial, a colleague
  * at the Owner's company domain is invited and asked at once; anyone else is written down, sent nothing, and invited
@@ -68,13 +74,14 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
   const ws = actor.workspaceId;
   if (!Array.isArray(people) || !people.length || people.length > SUBMITTERS_PER_CHANGE) throw new Refused(`Name 1 to ${SUBMITTERS_PER_CHANGE} people.`);
   // A new name and address is for Owner and Admins: asked before any address is read, so nobody else learns which are known.
-  if ((people as Record<string, unknown>[]).some((p) => !(typeof p?.personId === "string" && p.personId))) assertCan(actor, "manage-members");
+  if ((people as unknown[]).some((p) => existingId(p) === null)) assertCan(actor, "manage-members");
   // Everything is checked before anybody is made.
   const known = await peopleIn(ws, { contactDetails: true });
   const ids = new Set<string>();
   const fresh = new Map<string, { name: string; email: string }>();
   for (const p of people as Record<string, unknown>[]) {
-    if (typeof p?.personId === "string" && p.personId && p.personId.length <= 64) { ids.add(p.personId); continue; }
+    const id = existingId(p);
+    if (id) { ids.add(id); continue; }
     if (typeof p?.name !== "string" || typeof p?.email !== "string") throw new Refused("Give each person a name and an email address.");
     const c = cleanContact({ name: p.name, email: p.email });
     if (!c.ok) throw new Refused(c.reason);
@@ -83,6 +90,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
     if (there) ids.add(there.id);
     else fresh.set(c.email, { name: c.name, email: c.email });
   }
+  if (fresh.size) assertCan(actor, "manage-members");
   await assertSubmittersIn(actor, [...ids]);
 
   const ends = await trialEndsAtRead(ws, true);
