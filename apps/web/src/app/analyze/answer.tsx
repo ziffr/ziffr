@@ -51,16 +51,16 @@ export function Answer({ done, title, name, slug, developer, writing, children }
       <h1 id="answer-headline" dir="auto" className="text-2xl font-semibold text-balance break-words">{refused ? "We can't tell from these values yet." : t.sentence}</h1>
       {refused && <p className="text-muted-foreground">{t.refusal}</p>}
       {strength ? (
-        <Button type="button" variant="outline" onClick={() => setPanel("sure")} className="min-h-11 gap-2 rounded-full">
+        <Button type="button" variant="outline" onClick={() => setPanel("sure")} className="h-auto min-h-11 max-w-full justify-start gap-2 rounded-full py-2 text-left whitespace-normal">
           <span aria-hidden className="tracking-widest">{"●".repeat(strength.dots)}{"○".repeat(3 - strength.dots)}</span>
-          {t.strengthText} <span className="text-muted-foreground">· why?</span>
+          <span>{t.strengthText} <span className="whitespace-nowrap text-muted-foreground">· why?</span></span>
         </Button>
       ) : !refused && (done.history ?? basis) && <p className="text-sm text-muted-foreground">{done.history ?? basis}</p>}
       {[t.sees, t.help, ...t.notes, ...t.cautions].filter(Boolean).map((line) => <p key={line} className="text-sm text-muted-foreground">{line}</p>)}
       {chart && <div data-result-chart className="min-w-0">{draw}</div>}
-      <div className="flex flex-wrap items-center gap-2">
-        {done.widget && <Button type="button" disabled={pending} onClick={keep} className="min-h-11">Keep on a Dashboard</Button>}
-        {!refused && <Button type="button" variant="outline" onClick={() => setPanel("numbers")} className="min-h-11">Show the values</Button>}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {done.widget && <Button type="button" disabled={pending} onClick={keep} className="min-h-11 px-2.5">Keep on a Dashboard</Button>}
+        {!refused && <Button type="button" variant="outline" onClick={() => setPanel("numbers")} className="min-h-11 px-2.5">Show the values</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button type="button" variant="outline" aria-label="More" className="size-11" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -78,7 +78,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
           <div className="space-y-3 px-4 pb-6 text-sm">
             {panel === "sure" ? (
               <>
-                <p><strong>{t.strengthText}.</strong> {strength?.means}</p>
+                <p><strong className="inline-block first-letter:uppercase">{t.strengthText}.</strong> {strength?.means}</p>
                 {basis && <p className="text-muted-foreground">{basis}</p>}
                 {[...t.assumptions, t.track, t.footer].filter(Boolean).map((line) => <p key={line} className="text-muted-foreground">{line}</p>)}
                 {!refused && <HowSure takeaway={t} />}

@@ -3,6 +3,7 @@
 // question, give what the question needs, read the answer. Which questions exist for a pick, and every check, are the core's.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 import type { OfferedQuestion, PickerRun } from "@ziffr/core/analysis-picker";
 import type { EarlierAnswerView } from "@ziffr/core/earlier-answers";
 import type { WorkspaceDesign } from "@ziffr/core/view-designs";
@@ -151,7 +152,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        {view.at === "pick" && !picked.length ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11">Back</Button>}
+        {view.at === "pick" && !picked.length ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11 gap-1.5"><ArrowLeft aria-hidden />Back</Button>}
         {view.at !== "past" && earlier.length > 0 && <Button type="button" variant="ghost" onClick={() => setView({ at: "past" })} className="min-h-11">Earlier answers</Button>}
       </div>
       <div ref={heading} tabIndex={-1} className="outline-none" />
