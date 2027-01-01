@@ -4,6 +4,7 @@
 // bullet row and a progress row never say different things about the same Metric), the forecast from bestForecast.
 // Pure: it reads the data it is given. It never invents a Target Range, a value or a forecast: where one is missing the
 // row says so in words ("No Target Range", "No value yet", "No forecast: needs at least 4 values").
+import { missingQuestion } from "./analyses-design";
 import { targetFor } from "./compare";
 import { latestOfEach } from "./display-periods";
 import { formatValue } from "./format";
@@ -32,7 +33,7 @@ export type BulletRow = Omit<ProgressRow, "tick"> & {
 export type BulletModel = { ok: true; rows: BulletRow[]; alt: string } | { ok: false; reason: string };
 
 /** The part of a canvas's data the rows are made from. */
-export type BulletData = ProgressData & Pick<CanvasData, "yearStart">;
+export type BulletData = ProgressData & Pick<CanvasData, "yearStart" | "plan">;
 
 /** Where `x` sits on the scale from `lo` to `hi`, from 0 to 1. */
 const place = (x: number, lo: number, hi: number): number => (x - lo) / (hi - lo);
@@ -53,10 +54,12 @@ function row(m: Metric, data: BulletData): BulletRow {
   const max = t.max === null ? null : Number(t.max);
   const bounds = [min, max].filter((x): x is number => x !== null && Number.isFinite(x));
   // The forecast starts from the Metric's own history, as the Forecast View does; a Metric with too few values has none.
-  const proj = series.length >= FORECAST_MIN_POINTS ? bestForecast(series, m.period, SEASON_LENGTH[m.period]) : null;
+  // The marker is the forecast question (spec 0116): without it in the plan the row says nothing about a forecast.
+  const may = !missingQuestion(["forecast"], data.plan);
+  const proj = may && series.length >= FORECAST_MIN_POINTS ? bestForecast(series, m.period, SEASON_LENGTH[m.period]) : null;
   const end = proj?.points.at(-1) ?? null;
   const endValue = end && Number.isFinite(end.value) ? end.value : null;
-  const forecastWords = endValue !== null && end ? `Forecast ${periodLabel(end.period, m.period, data.yearStart, true)}: ${formatValue(m, endValue, data.numberStyle)}` : series.length < FORECAST_MIN_POINTS ? `No forecast: needs at least ${FORECAST_MIN_POINTS} values, has ${series.length}` : "No forecast";
+  const forecastWords = !may ? "" : endValue !== null && end ? `Forecast ${periodLabel(end.period, m.period, data.yearStart, true)}: ${formatValue(m, endValue, data.numberStyle)}` : series.length < FORECAST_MIN_POINTS ? `No forecast: needs at least ${FORECAST_MIN_POINTS} values, has ${series.length}` : "No forecast";
   // The scale starts at 0 (or lower) and ends a little past the highest of everything drawn, so nothing sits on the edge.
   const all = [value, ...bounds, ...(endValue === null ? [] : [endValue])];
   const lo = Math.min(0, ...all);
@@ -79,6 +82,6 @@ export function bulletModel(metrics: Metric[], data: BulletData): BulletModel {
   if (metrics.length > BULLET_ROWS.max) return { ok: false, reason: `Against the Target shows up to ${BULLET_ROWS.max} Metrics and this has ${metrics.length}. More cannot be read: pick fewer.` };
   const rows = metrics.map((m) => row(m, data));
   const said = (r: BulletRow) => `${r.name}: ${r.value ?? "no value"}${r.target ? `, target ${r.target}` : ""}, ${r.words}${r.forecastWords ? `, ${r.forecastWords}` : ""}`;
-  const rule = "Each bar starts at 0 and has its own scale; the lighter band or the short line is the Target Range, the diamond is the end of the forecast, and green or red says only whether the value is on target.";
+  const rule = `Each bar starts at 0 and has its own scale; the lighter band or the short line is the Target Range, ${missingQuestion(["forecast"], data.plan) ? "" : "the diamond is the end of the forecast, "}and green or red says only whether the value is on target.`;
   return { ok: true, rows, alt: `Latest value against the Target Range for ${rows.length} Metrics. ${rule} ${rows.map(said).join("; ")}.` };
 }

@@ -44,6 +44,12 @@ export async function assertAnalysisAllowed(actor: Actor, entryId: string, metri
   throw new AnalysisNotIncluded(everyday ? "analyses_basic" : "analyses_paid");
 }
 
+/** Checks that the plan includes every one of these questions (what a View Design or a Widget asks when drawn, analyses-design.ts).
+ * Call it after the sight check. */
+export async function assertQuestionsAllowed(actor: Actor, questions: readonly string[]): Promise<void> {
+  for (const q of questions) await assertAnalysisAllowed(actor, q);
+}
+
 // Whether the plan has a flag key; any failure other than the plan's own refusal is thrown on.
 async function has(actor: Actor, key: "analyses_paid" | "analyses_basic"): Promise<boolean> {
   try {

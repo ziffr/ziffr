@@ -1,4 +1,5 @@
 "use client";
+import { missingQuestion } from "@ziffr/core/analyses-design";
 import { ActionThreadRow } from "@/components/action-thread-row";
 import { VARIANCE_COLUMNS } from "@ziffr/core/variance-table";
 import { approvalQuestionForWeb } from "@ziffr/core/approval-question";
@@ -299,7 +300,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
                 <>
                   <K.Separator />
                   <K.CheckboxItem onPointerEnter={() => setLook(null)} checked={widget.settings.showTarget !== false} onCheckedChange={() => toggle("showTarget")}>Show target band</K.CheckboxItem>
-                  {widget.template === "line" && <K.CheckboxItem onPointerEnter={() => setLook(null)} checked={!!widget.settings.showForecast} onCheckedChange={() => toggle("showForecast")}>Show forecast</K.CheckboxItem>}
+                  {widget.template === "line" && !missingQuestion(["forecast"], data.plan) && <K.CheckboxItem onPointerEnter={() => setLook(null)} checked={!!widget.settings.showForecast} onCheckedChange={() => toggle("showForecast")}>Show forecast</K.CheckboxItem>}
                   <K.Separator />
                   {/* Plain items, as for Change view: a radio group does not fire inside this nested submenu. */}
                   {([["On hover", undefined], ["On the chart", "chart"], ["Off", "off"]] as const).map(([text, mode]) => (

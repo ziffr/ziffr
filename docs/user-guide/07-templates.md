@@ -178,7 +178,7 @@ A template never contains your numbers.
 
 A **Recipe**, or Analysis Recipe, is an analysis that a person writes or adds to the Workspace and then runs. The ready-made questions on the Analyze screen, such as "What moves Revenue?", are analyses, not Recipes. Recipes are kept under [Workspace, Library](app:/settings/library). Owners and Admins write them in the Playground there.
 
-Writing, adding, running and importing Recipes, and saving or pinning one of the twelve further questions as a widget, needs the Business plan or the Trial; the four everyday questions and their forecast, correlation, drivers and matrix Widgets need the Team or Business plan, or the Trial (the matrix and drivers: Business or the Trial). After a plan ends, a Recipe or saved result stays readable (a saved result with its date) and runs again when the plan returns. See [Analyze](19-analyze.md#analysis-recipes).
+Writing, adding, running and importing Recipes, and saving or pinning one of the twelve further questions as a widget, needs the Business plan or the Trial. Forecast and correlation Widgets need the Team or Business plan, or the Trial; drivers and matrix Widgets need Business or the Trial. After a plan ends, a Recipe or saved result stays readable (a saved result with its date) and runs again when the plan returns. See [Analyze](19-analyze.md#analysis-recipes).
 
 ## Looks
 

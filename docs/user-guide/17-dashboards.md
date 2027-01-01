@@ -136,7 +136,7 @@ A **Widget** is one tile: a number, a chart, a table or your own words.
 | **My widgets** | Widgets you [saved](#saving-a-widget), with your own values. The bin deletes one from the list without asking; placed copies stay. |
 | **Your words** | The [Note widget](#note-widget) and the [Section](#sections). |
 | **Views** | Ways to draw one Metric. |
-| **Analyses** | Forecast, correlation, comparisons of several Metrics. Forecast and correlation need the Team or Business plan or the Trial, drivers and the matrix Business or the Trial; other plans do not list them. |
+| **Analyses** | Forecast, correlation, comparisons of several Metrics. Forecast and correlation need the Team or Business plan or the Trial, drivers and the matrix Business or the Trial; other plans do not list them. A dashboard made from a template or a Starter Kit leaves out what your plan lacks and says which. A forecast or correlation you already have keeps its last result, with its date, if your plan ends. |
 | **Findings** | [Ready-made stories](18-findings-and-sharing.md#findings) about one Metric. |
 | **Goals** | Widgets about [Ratings](#goals-widgets) (paid plans). |
 | **Metrics** | Every Metric you can see, except Archived Metrics, then the [widgets about many Metrics](#widgets-about-many-metrics). A derived Metric has a Σ mark. **ⓘ** describes it: unit, owner, where values come from, latest value and a small trend. With none, the panel links to **Describe your first one**. |
@@ -355,7 +355,7 @@ A [target-reading formula](12-managing-metrics.md#reading-a-target) may stay emp
 In edit mode, open a Widget's **⋯** menu and choose **Change view**. A tick marks the current choice; pointing at one previews it with your Metric. It offers the Views, the Findings (ranked bars, part of the whole and 7 in 10 only with a **Breakdown**) and team templates (with "…", they ask for Slots).
 
 - For **Line chart** and **Bars per period**: **Show target band** (on by default) draws the **Target Range**; **Show notes** marks [Value Notes](10-metrics.md#value-notes): **On hover** (default), **On the chart** or **Off**. View Links, Snapshots and decks carry no marks.
-- For **Line chart** only: **Show forecast** adds the projection with its uncertainty band.
+- For **Line chart** only: **Show forecast** adds the projection with its uncertainty band (Team or Business plan, or the Trial; otherwise the entry is not offered).
 - For **Number + sparkline** only, the **Look**: **With trend** (default: value, period, status and a small trend line) or **Calm**, the value and one line. With a Target that line names it, such as "✓ Target 95 %", in the on-target or off-target colour with a tick or a cross. Without one it shows the change since the period before, such as "▲ 60", coloured where the Metric says whether higher or lower is better; with no earlier value there is no line. Notes such as "not approved yet" or "2 of 3 months" stay, and the Comparison strip is not shown.
 - Periods shown are fixed by the template: last 12 for Number + sparkline, Line chart and Bars per period, last 6 for History table.
 

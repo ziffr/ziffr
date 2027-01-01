@@ -8,12 +8,13 @@ import { attemptAsVisitor } from "@/lib/demo-write";
 import { createDashboardFromTemplate } from "@ziffr/core/dashboard-templates";
 import { dashboardTemplateDraft, saveDashboardTemplate } from "@ziffr/core/templates";
 
-/** Makes a dashboard of the viewer's from a template, with one list of Metric ids per Slot; returns its id. */
+/** Makes a dashboard of the viewer's from a template, with one list of Metric ids per Slot; returns its id and the widgets the plan left out. */
 export async function createFromDashboardTemplate(template: number | string, name: string, fills: number[][], tagFills: (string | null)[] = []) {
   return attemptAsVisitor("dashboard-template-actions:createFromDashboardTemplate", async () => {
-    const id = await createDashboardFromTemplate(await currentActor(), { template: typeof template === "number" ? template : String(template), name: String(name ?? ""), fills, tagFills });
+    const leftOut: string[] = [];
+    const id = await createDashboardFromTemplate(await currentActor(), { template: typeof template === "number" ? template : String(template), name: String(name ?? ""), fills, tagFills }, leftOut);
     revalidatePath("/", "layout");
-    return id;
+    return { id, leftOut };
   });
 }
 

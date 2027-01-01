@@ -4,6 +4,8 @@
 // Style), worked out once in `designValues`; the design only says which of them each mark shows and how it looks.
 // Security: a design is data. Its words are drawn as React text, never as markup, and it reaches no Metric outside
 // the widget's own.
+import { marksOfDesign, missingQuestion, questionsOfDesign } from "@ziffr/core/analyses-design";
+import { ANALYSIS_NOT_INCLUDED } from "@ziffr/core/analyses-list";
 import { noValuesWords } from "@ziffr/core/total-rules";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { SlideOverWindow } from "@/components/slide-over-window";
@@ -144,16 +146,8 @@ function designValues(design: ViewDesign, widget: Pick<Widget, "settings">, metr
 
 /** Which of the core's results a design needs, so a number widget never runs a correlation. */
 function usage(d: ViewDesign) {
-  const shows = new Set<string>();
-  const whens: { show: string; when?: Flag[] }[] = [];
-  const walk = (parts: Part[]) =>
-    parts.forEach((p) => {
-      if (p.mark === "group") walk(p.parts);
-      else if (p.mark === "plot") p.marks.forEach((k) => (shows.add(k.show), whens.push({ show: k.show, when: [...(p.when ?? []), ...(k.when ?? [])] })));
-      else if (p.mark === "text") p.content.forEach((c) => typeof c !== "string" && (shows.add(c.show), whens.push({ show: c.show, when: p.when })));
-      else shows.add(p.show);
-    });
-  walk(d.parts);
+  const whens = marksOfDesign(d);
+  const shows = new Set(whens.map((w) => w.show));
   const has = (prefix: string) => [...shows].some((x) => x === prefix || x.startsWith(`${prefix}.`));
   return {
     // The forecast is worked out only when a mark that shows it is drawn: a line with its forecast switched off
@@ -189,10 +183,14 @@ export function DesignView({ design, widget, metrics, data, onPointContext }: Pr
     const page = budget ?? newRecipeBudget();
     return chargedOnce(page, `correlation:${key}:${basis}`, () => correlationWork(design, metrics, data, basis, page));
   }, [design, metrics, data, basis, budget, key]);
-  const v: DesignValues = { ...designValues(design, widget, metrics, data, basis, recipe, work), figures: drawn.figures, setBasis, roomy, behind: host !== null, widgetIds: widget.metric_ids };
+  // "Show forecast" is the forecast question: where the plan lacks it the line stays as it is, without the forecast.
+  const settings = missingQuestion(["forecast"], data.plan) ? { ...widget.settings, showForecast: false } : widget.settings;
+  const v: DesignValues = { ...designValues(design, { settings }, metrics, data, basis, recipe, work), figures: drawn.figures, setBasis, roomy, behind: host !== null, widgetIds: widget.metric_ids };
   const { m } = v;
   // The page has spent its share of work on recipes: the words say so and no number is shown.
   if (drawn.refusal) return <Empty>{drawn.refusal}</Empty>;
+  // A design that asks a question the plan lacks says the plan sentence, whether or not it names an Analysis Recipe.
+  if (missingQuestion(questionsOfDesign(design, settings), data.plan)) return <Empty>{ANALYSIS_NOT_INCLUDED}</Empty>;
   // What the design needs and does not have says why, in the core's words where it has them.
   if (v.matrix && metrics.length < 2) return <Empty>{design.empty ?? "Needs at least two Metrics."}</Empty>;
   if (usage(design).pairs && !metrics[1]) return <Empty>{design.empty ?? "Needs two Metrics."}</Empty>;

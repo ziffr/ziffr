@@ -1,5 +1,7 @@
 // A Metric's page (GLOSSARY: Metric, Comparison, Target Series, Observation, Action, Workflow): its numbers first,
 // then one tab each for analyses, targets, history and how values arrive, instead of one long scroll.
+import { missingQuestion } from "@ziffr/core/analyses-design";
+import { analysesPlanOf } from "@ziffr/core/analyses-plan";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { metricConnection } from "@ziffr/core/metric-connect";
@@ -233,7 +235,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
   const all = series[slug] ?? [];
   const points = drawnPoints(metric.period, all);
-  const fc = bestForecast(points, metric.period, SEASON_LENGTH[metric.period]);
+  // The Metric page's own forecast is the forecast question (spec 0116): without it in the plan there is no band and no note about one.
+  const mayForecast = !missingQuestion(["forecast"], await analysesPlanOf(actor.workspaceId));
+  const fc = mayForecast ? bestForecast(points, metric.period, SEASON_LENGTH[metric.period]) : null;
   // The band drawn on the chart is the range the forecast Takeaway writes for the same period: one range, in the picture and in the words.
   const fcBand = fc ? withTakeawayBand(fc.points) : null;
   const last = all[all.length - 1];
@@ -404,7 +408,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
           ) : (
-            <div className="keep-card"><MetricWorkspace provisional={provisional} numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={!fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
+            <div className="keep-card"><MetricWorkspace provisional={provisional} numberStyle={numberStyle} metric={shown} targets={kind.targets} points={chart.points} title={chart.title} range={chart.recent && <SegmentLinks label="Chart range" items={[{ label: chart.recent, href: view({ range: null }), on: sp.range !== "all" }, { label: "All", href: view({ range: "all" }), on: sp.range === "all" }]} />} forecast={fcBand} planned={pSeries} given={given} forecastNote={mayForecast && !fc && points.length > 0 ? (forecastTooWide(points) ? NO_FORECAST_WIDE : `Forecast once there are ${FORECAST_MIN_POINTS} ${metric.period}s of values`) : null} markers={markers} notes={chartNoteMap} people={people.filter((p) => askableIds.has(p.id))} viewer={viewer} yearStart={yearStart} /></div>
           )}
           <OpenQuestions metric={shown} open={open} people={peopleById} yearStart={yearStart} className="" />
           {kind.total && <TotalPanel metric={shown} data={kind.total} values={all} yearStart={yearStart} numberStyle={numberStyle} periods={periodChoices(metric.period, yearStart, today)} />}

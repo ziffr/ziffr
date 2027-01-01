@@ -11,6 +11,7 @@
 // only with members). A Share is made only when ticked, and nobody, the actor included, is sent a Prompt unless
 // sending the first requests was chosen. A Derived Metric's formula is checked like any other. A Total is made and
 // added to as by hand, never opened. Everything asked for is checked before anything is made.
+import { ANALYSIS_NOT_INCLUDED } from "./analyses-list";
 import { totalParts } from "@ziffr/pack";
 import { db } from "./db";
 import { openRows } from "./sealed-columns";
@@ -182,6 +183,8 @@ export type Progress = {
   widgets: number;
   /** Widgets left as they are because the new Metrics would show to people who cannot see them (#2949); said on the page. */
   widgetsKept: number;
+  /** Widgets of the Pack's dashboards left out because the plan lacks their Analysis question, by name. */
+  planLeftOut: string[];
   totals: number;
   messages: number;
   tagsLeftOut: PackSetupResult["tagsLeftOut"];
@@ -303,7 +306,7 @@ async function makeDashboards(actor: Actor, b: Blueprint, theme: number | null, 
     await record.beat?.();
     const fills = d.fills.map((f) => f.map((x) => (x < 0 ? done.metrics.get(x)!.id : x)));
     // Without the plan's Goals the template to make is not the stored one, so it is made from what is left of it (the same checks).
-    const id = b.goalsLeftOut ? await createDashboardFromBody(actor, d.template as never, d.name, fills, `Made from the template “${d.template.name}”`) : await createDashboardFromTemplate(actor, { template: d.template.id, name: d.name, fills });
+    const id = b.goalsLeftOut ? await createDashboardFromBody(actor, d.template as never, d.name, fills, `Made from the template “${d.template.name}”`, undefined, done.planLeftOut) : await createDashboardFromTemplate(actor, { template: d.template.id, name: d.name, fills }, done.planLeftOut);
     done.dashboards.set(d.plan, { id, name: d.name });
     await record.made({ kind: "dashboard", key: d.key, line: d.line, id });
     // Only here, on the dashboard just made. Looks only: a Theme removed since, or refused, leaves the team default.
@@ -413,7 +416,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   let record: SetupRecord | null = resumed?.record ?? null;
   // Made in order: Workflows, then Metric by Metric (inputs first) with their Submitters and Stand-ins, then
   // dashboards, Shares and the Send Snapshot step. All of it was checked; only what changed meanwhile can still refuse.
-  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
+  const done: Progress = { workflows: new Map(), metrics: new Map(), dashboards: new Map(), shares: 0, widgets: 0, widgetsKept: 0, planLeftOut: [], totals: 0, messages: resumed?.messages ?? 0, tagsLeftOut: [], otherNamesLeftOut: [] };
   let b: Blueprint;
   let reused: Reused = [];
   let hierarchies: Awaited<ReturnType<typeof makeHierarchies>> = { made: [], byHand: [] };
@@ -470,7 +473,7 @@ export async function setUpStep(actor: Actor, installId: number, input: PackSetu
   const known = await db().from("pack_installs").select("pack_id, signed, source").eq("id", p.install.id).eq("workspace_id", actor.workspaceId).maybeSingle().then((r) => r.data, () => null);
   track(actor, "pack_set_up", { pack: packWord(known?.pack_id, known?.signed, known?.source), steps_done: metrics.length });
   const stoppedNote = await unsubscribedNote(actor, b);
-  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, hierarchies: hierarchies.made, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...hierarchies.byHand, ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
+  return { done: true, result: { stoppedNote, metrics, dashboardId: dashboards[0]?.id ?? null, workflowId: workflows[0]?.id ?? null, dashboards, workflows, hierarchies: hierarchies.made, shares: done.shares, messages: done.messages, later: askedLater(actor, b, input?.askNow === true, done), widgets: done.widgets, totals: done.totals, byHand: [...b.additions.byHand, ...hierarchies.byHand, ...(done.planLeftOut.length ? [`Left off the dashboard, not in your plan: ${done.planLeftOut.join(", ")}. ${ANALYSIS_NOT_INCLUDED}`] : []), ...(done.widgetsKept ? [`${done.widgetsKept} widget${done.widgetsKept === 1 ? " was" : "s were"} left as ${done.widgetsKept === 1 ? "it is" : "they are"}: adding the new Metrics would show them to people who cannot see them yet. Add them by hand; that asks you first.`] : [])], targetsToSet: targetsToSet(p.entries.values(), metrics), tagsLeftOut: done.tagsLeftOut, otherNamesLeftOut: done.otherNamesLeftOut } };
 }
 
 /** Sets up from one of the Workspace's installed Packs (Owners and Admins) in one go: the picked entries as Metrics, a

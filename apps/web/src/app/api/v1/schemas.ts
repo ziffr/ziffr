@@ -994,6 +994,7 @@ export const ApiDashboard = ApiDashboardSummary.extend({
   snapshot_wait_days: z.number().int(),
   widgets: z.array(ApiWidget),
   provisional: z.array(z.object({ metric: z.string(), asOf: z.string() })).optional().describe("The Metrics on it that show a Provisional value now, by slug, each with the day it was stated as of. Absent when none does."),
+  left_out: z.array(z.string()).optional().describe("Only after making one from a Dashboard Template: the widgets left out because the plan does not include their Analysis question."),
 });
 
 /** GET /dashboards answers this. */
