@@ -55,10 +55,15 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       developer={tools}
       writes={actor.role === "owner" || actor.role === "admin"}
       writing={{ style: data.numberStyle, yearStart: data.yearStart }}
+      found={
+        <Suspense fallback={null}>
+          <HeadsUpsSection actor={actor} demo={demo} place="found" />
+        </Suspense>
+      }
       quiet={
         <>
           <Suspense fallback={null}>
-            <HeadsUpsSection actor={actor} demo={demo} />
+            <HeadsUpsSection actor={actor} demo={demo} place="quiet" />
           </Suspense>
           {offered && <OfferedStrip view={offered} />}
         </>

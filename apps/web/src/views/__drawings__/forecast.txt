@@ -111,9 +111,9 @@
 <text fill=var(--muted-foreground) font-family=var(--font-mono) font-size=12 height=198 orientation=left stroke=none text-anchor=end width=68 x=68 y=12>
 <tspan dy=0.355em x=68>
 "160k €"
+"Revenue is expected to be 150,461 € in September 2026 (likely between 145,071 € and 155,852 €)."
 <p data-testid=judgement-row>
 "●○○Not very sure, one of threeNot very sure"
-"Revenue is expected to be 150,461 € in September 2026 (likely between 145,071 € and 155,852 €)."
 "Too few months to check the yearly pattern against a plain trend, so a plain trend is used."
 "Worked out with a plain trend, over 24 months."
 "This assumes the pattern of the past carries on."

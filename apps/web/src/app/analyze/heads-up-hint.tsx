@@ -1,11 +1,10 @@
 "use client";
-// The Heads-ups block under the title of Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2026-11-27): a bordered block
-// with the heading "Heads-ups", how many there are for the person and a button that opens the list in the side panel (`?panel=headsups`
-// opens it from a link). With none there is no block. The list itself is built on the server from what the person may see and handed in
-// as `children`; this component draws a block and a panel around it and holds no data of its own.
+// What Ziffr found, above the search on Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2027-01-01): the strongest
+// Heads-ups written out, each a link to its answer, and "See all" opens the whole list in the side panel (`?panel=headsups` opens it
+// from a link). With none there is no block. The rows and the list are built on the server from what the person may see and handed in;
+// this component draws a block and a panel around them and holds no data of its own.
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
-import { Bell } from "lucide-react";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { Button } from "@/components/ui/button";
@@ -13,8 +12,8 @@ import { Button } from "@/components/ui/button";
 /** What the block says: how many Heads-ups there are, or why there is no count. */
 export type HintState = { kind: "count"; count: number } | { kind: "off" } | { kind: "unread" };
 
-/** The block. `children` is the list of Heads-ups, shown in the side panel. */
-export function HeadsUpsHint({ state, children }: { state: HintState; children?: ReactNode }) {
+/** The block. `top` are the rows written out on the page, `children` the whole list, shown in the side panel. */
+export function HeadsUpsHint({ state, top, children }: { state: HintState; top?: ReactNode; children?: ReactNode }) {
   const panel = useSlideOver();
   const asked = useOpenPanel() === "headsups";
   const handled = useRef(false);
@@ -30,15 +29,18 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
     // eslint-disable-next-line react-hooks/exhaustive-deps -- opens once per request
   }, [asked]);
   if (state.kind === "count" && !look) return null;
+  if (state.kind !== "count") {
+    return (
+      <p role={state.kind === "unread" ? "status" : undefined} className="text-sm text-muted-foreground">
+        {state.kind === "unread" ? "Heads-ups could not be read just now." : <>You turned Heads-ups off for yourself. Turn them on under <Link href="/settings/emails" className="underline underline-offset-4">Emails</Link>.</>}
+      </p>
+    );
+  }
   return (
-    <section aria-labelledby="heads-ups-heading" className="mb-5 flex min-h-14 flex-wrap items-center gap-x-4 gap-y-1 rounded-[var(--radius-card)] border border-[var(--border)] px-4 py-1.5 text-sm">
-      <h2 id="heads-ups-heading" className="flex items-center gap-2 text-sm font-semibold">
-        <Bell aria-hidden className="size-3.5" /> Heads-ups{" "}
-        {state.kind === "count" && <span className="fig font-normal text-muted-foreground">{state.count}</span>}
-      </h2>
-      {state.kind === "unread" && <p role="status" className="text-muted-foreground">Heads-ups could not be read just now.</p>}
-      {state.kind === "off" && <p className="py-2 text-muted-foreground">You turned Heads-ups off for yourself. Turn them on under <Link href="/settings/emails" className="underline underline-offset-4">Emails</Link>.</p>}
-      {look && <Button type="button" variant="outline" size="sm" onClick={show} aria-haspopup="dialog" className="ml-auto">Look</Button>}
+    <section data-found aria-labelledby="heads-ups-heading" className="space-y-2">
+      <h2 id="heads-ups-heading" className="text-2xl font-semibold text-balance">What we found for you</h2>
+      {top}
+      <Button type="button" variant="link" onClick={show} aria-haspopup="dialog" className="min-h-11 px-0">{state.count > 2 ? `See all ${state.count}` : "More on these"}</Button>
     </section>
   );
 }

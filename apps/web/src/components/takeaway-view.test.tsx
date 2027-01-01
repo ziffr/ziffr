@@ -12,7 +12,7 @@ const takeaway = { kind: "answer", method: "Pearson", sentence: "Support tickets
 describe("TakeawayView", () => {
   it("with a picture, reads the answer and its caution first, then the picture, then the rest, and a refusal in the same place", () => {
     const html = renderToStaticMarkup(<TakeawayView id="w" takeaway={{ ...takeaway, state: "found", sureness: 2 }} picture={<figure />} />);
-    const at = ["Yes, they move together", takeaway.sentence!, "pulled by 1 month", "<figure", "Rank correlation was used", "How sure are we?", "Show the values"].map((t) => html.indexOf(t));
+    const at = [takeaway.sentence!, "Yes, they move together", "pulled by 1 month", "<figure", "Rank correlation was used", "How sure are we?", "Show the values"].map((t) => html.indexOf(t));
     expect(at.every((i) => i >= 0)).toBe(true);
     expect(at).toEqual([...at].sort((x, y) => x - y));
     expect(html.indexOf('id="w"')).toBeLessThan(at[0]);
@@ -33,8 +33,8 @@ describe("TakeawayView", () => {
     const html = renderToStaticMarkup(<TakeawayView takeaway={judged} />);
     expect(w.plain).toBe("Yes, they move together \u00b7 \u25cf\u25cf\u25cb Fairly sure");
     for (const part of [w.state!, w.dots, w.sure, w.aria, w.sheet.title]) expect(html).toContain(part);
-    expect(html.indexOf(w.state!)).toBeLessThan(html.indexOf(judged.sentence!));
-    expect(headsUpMessage({ takeaway: judged }, ["A", "B"])!.text.startsWith(w.plain)).toBe(true);
+    expect(html.indexOf(judged.sentence!)).toBeLessThan(html.indexOf(w.state!));
+    expect(headsUpMessage({ takeaway: judged }, ["A", "B"])!.text.startsWith(`${judged.sentence}\n${w.plain}`)).toBe(true);
   });
   it("draws no row where the Method makes no claim", () => {
     expect(renderToStaticMarkup(<TakeawayView takeaway={takeaway} />)).not.toContain("judgement-row");

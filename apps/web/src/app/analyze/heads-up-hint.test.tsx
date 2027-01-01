@@ -28,38 +28,39 @@ const item = (key: string, sentence: string) => ({ key, named: [{ id: 1, name: "
 const panel = () => document.querySelector("[data-slide-over]");
 
 describe("the block on the page", () => {
-  it("has the heading, the count and a Look button; the list is in the panel only once it is asked for, and the page holds no list", async () => {
-    heads = { on: true, items: [item("a", "Cost and Visits have started moving together."), item("b", "Signups turned around.")] } as MyHeadsUps;
-    await show(await HeadsUpsSection({ actor: {} as never, demo: false }));
-    expect(host.querySelector("section h2")!.textContent!.trim()).toBe("Heads-ups 2");
-    // No list and none of the words of a Heads-up on the page.
-    expect(host.querySelector("ul")).toBeNull();
-    expect(host.textContent).not.toContain("started moving together");
+  it("writes out the two strongest on the page and keeps the whole list for the panel behind See all", async () => {
+    heads = { on: true, items: [item("a", "Cost and Visits have started moving together."), item("b", "Signups turned around."), item("c", "Refunds follow tickets.")] } as MyHeadsUps;
+    await show(await HeadsUpsSection({ actor: {} as never, demo: false, place: "found" }));
+    expect(host.querySelector("section h2")!.textContent!.trim()).toBe("What we found for you");
+    expect(host.textContent).toContain("Cost and Visits have started moving together.");
+    expect(host.textContent).toContain("Signups turned around.");
+    expect(host.textContent).not.toContain("Refunds follow tickets.");
+    expect([...host.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/analyze?headsup=a", "/analyze?headsup=b"]);
     expect(panel()).toBeNull();
-    const look = [...host.querySelectorAll("button")].find((b) => b.textContent === "Look")!;
-    await act(async () => { look.click(); });
-    expect(panel()!.textContent).toContain("Heads-ups");
-    expect(panel()!.textContent).toContain("Cost and Visits have started moving together.");
-    expect(panel()!.textContent).toContain("Signups turned around.");
-    expect(panel()!.textContent).toContain("Mute Cost");
+    const all = [...host.querySelectorAll("button")].find((b) => b.textContent === "See all 3")!;
+    await act(async () => { all.click(); });
+    expect(panel()!.textContent).toContain("Refunds follow tickets.");
+    // Not useful and Mute wait behind "…".
+    expect(panel()!.textContent).not.toContain("Mute Cost");
+    expect(panel()!.querySelectorAll('button[aria-label="More for Cost"]')).toHaveLength(3);
   });
 
   it("shows nothing when there are none", async () => {
     heads = { on: true, items: [] } as MyHeadsUps;
-    await show(await HeadsUpsSection({ actor: {} as never, demo: false }));
+    await show(await HeadsUpsSection({ actor: {} as never, demo: false, place: "found" }));
     expect(host.textContent).toBe("");
   });
 
   it("says they are off for the person and where to turn them on, and does not guess why when they could not be read", async () => {
     heads = { on: false, items: [] } as unknown as MyHeadsUps;
-    await show(await HeadsUpsSection({ actor: {} as never, demo: false }));
+    await show(await HeadsUpsSection({ actor: {} as never, demo: false, place: "quiet" }));
     expect(host.textContent).toContain("You turned Heads-ups off for yourself.");
     expect(host.querySelector("a")!.getAttribute("href")).toBe("/settings/emails");
     act(() => root.unmount()); host.remove();
     heads = null;
-    await show(await HeadsUpsSection({ actor: {} as never, demo: false }));
+    await show(await HeadsUpsSection({ actor: {} as never, demo: false, place: "quiet" }));
     expect(host.textContent).toContain("could not be read just now");
-    expect(host.textContent!.trim()).toBe("Heads-ups Heads-ups could not be read just now.");
+    expect(host.textContent!.trim()).toBe("Heads-ups could not be read just now.");
   });
 
   it("opens the list when the address says ?panel=headsups", async () => {

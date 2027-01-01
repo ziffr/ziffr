@@ -57,7 +57,7 @@ afterEach(() => { act(() => root.unmount()); host.remove(); });
 
 describe("Analyze, one question at a time", () => {
   it("goes from a Metric to its answer and remembers the question, not the result", async () => {
-    expect(heading()).toBe("Which Metric are you curious about?");
+    expect(heading()).toContain("Which Metric are you curious about?");
     await click("Churn");
     expect(heading()).toBe("What do you want to know about Churn?");
     expect(find("What would it take")).toBeFalsy();
