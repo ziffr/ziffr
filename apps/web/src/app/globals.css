@@ -225,3 +225,6 @@
   .phone-fields label > :is(select, textarea, input:not([type="checkbox"], [type="radio"], [type="hidden"])) { display: block; }
   .phone-fields label:has(> input[type="checkbox"]) { width: 100%; min-height: 44px; }
 }
+
+/* A drawn line appearing once (the empty Home's example): the path has pathLength 1 and starts hidden by its own dash. */
+@keyframes draw-line { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }

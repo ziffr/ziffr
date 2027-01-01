@@ -44,6 +44,7 @@ import { RULE_LABEL } from "@ziffr/core/format";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { ExtraSettings } from "./extra-settings";
+import { nameFromAddress } from "./name-from-address";
 import { AggregationSelect } from "./aggregation-field";
 import { FOLDING_NOTE, PERIOD_VALUE_HELP, PERIOD_VALUE_LABEL, PERIODS_ADD_UP_HELP, PERIODS_ADD_UP_LABEL } from "@/lib/period-words";
 import { featureAccess } from "@ziffr/core/feature-access";
@@ -138,10 +139,10 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
       {/* Keyed by where it starts from, so choosing an example starts the fields afresh from it. */}
       <MetricWizard
         onboarding={onboarding}
-        key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? `blank-${initial.rating}-${initial.source}-${initial.way}`}
+        key={copy ? `copy-${copy.duplicateOf}` : picked?.id ?? `blank-${initial.rating}-${initial.source}-${initial.way}-${nameFromAddress(sp.name)}`}
         once={randomUUID()}
         initial={initial}
-        start={{ name: d.name || (initial.rating ? String(sp.name ?? "").slice(0, 120) : ""), description: d.description, calculationNote: d.calculation_note ?? "", unit: d.unit, unitPosition: d.unit_position, format: d.format, decimals: d.decimals, period: d.period, polarity: d.polarity, targetMin: d.target_min ?? null, targetMax: d.target_max ?? null, fromCatalogId: copy ? null : picked?.id ?? null, duplicateOf: copy?.duplicateOf ?? null }}
+        start={{ name: d.name || nameFromAddress(sp.name), description: d.description, calculationNote: d.calculation_note ?? "", unit: d.unit, unitPosition: d.unit_position, format: d.format, decimals: d.decimals, period: d.period, polarity: d.polarity, targetMin: d.target_min ?? null, targetMax: d.target_max ?? null, fromCatalogId: copy ? null : picked?.id ?? null, duplicateOf: copy?.duplicateOf ?? null }}
         data={{
           people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color })),
           submitters: people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id),
