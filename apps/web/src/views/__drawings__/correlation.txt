@@ -82,9 +82,9 @@
 "Orders"
 <p data-dot-note=true>
 "Each dot is the change in one month."
+"Revenue and Orders tend to move together over 23 months (strong)."
 <p data-testid=judgement-row>
 "Yes, they move together●●●Quite sure, three of threeQuite sure"
-"Revenue and Orders tend to move together over 23 months (strong)."
 "Compared by change, growth removed, over 23 months."
 <button data-base-ui-click-trigger= data-slot=sheet-trigger>
 "How sure are we?"

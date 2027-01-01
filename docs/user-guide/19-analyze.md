@@ -33,9 +33,9 @@ A kept answer stores the question and the Metrics, not the answer. It is worked 
 
 A **Heads-up** is something Ziffr noticed in your Metrics without being asked.
 
-1. On the first step of Analyze, under the list of numbers, find **Heads-ups** with the number waiting for you.
-2. Choose **Look**. The list opens at the side.
-3. Under one Heads-up, choose **Look**, **Not useful** or **Mute** and the name of a Metric.
+1. On the first step of Analyze, choose the line with the bulb, **Ziffr found … things worth a look**. The list opens at the side.
+2. In the list, choose **Look** to see the answer.
+3. **why?** says how sure Ziffr is and shows the values; **…** holds **Not useful** and **Mute**.
 
 For example, Northwind shows "Revenue and Orders have started moving together (strong, over 41 months)." See [Heads-ups](#heads-ups) for what each button does.
 
@@ -58,7 +58,7 @@ The design now stands under **The Workspace's View Designs** and can be chosen i
 
 The first step lists a few Metrics you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another Metric** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
 
-The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. Heads-ups and Offered Metrics stand quietly under the list on the first step.
+The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. The line about what Ziffr found stands at the top of the first step, Offered Metrics quietly under the list.
 
 ### Offered Metrics
 
@@ -167,7 +167,7 @@ Ziffr looks every few hours at the Metrics you can see and lists what stands out
 | A Target looks out of reach | "New customers is unlikely to reach 450 or more in February 2027 (under 1 in 20)." |
 | A value is unusual for the time of year | "Visits's 116 in October 2026 is high for this time of year: it is usually between 77 and 83." (needs several years) |
 
-Each has a line saying what it can show, and **Show the values**. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
+Each starts with what was found, then how sure Ziffr is; **why?** opens what it can show, the values and how Ziffr judges. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
 
 | Button | Effect |
 | --- | --- |

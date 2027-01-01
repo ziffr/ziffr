@@ -38,7 +38,7 @@ const MOST = 12;
 const text = (s: Record<string, number | string>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)]));
 
 /** The whole flow of the Analyze page, on one column. */
-export function OneQuestion({ numbers, start: first, openMore, own = null, recent, earlier: kept, recipes, developer, writes, writing, quiet }: {
+export function OneQuestion({ numbers, start: first, openMore, own = null, recent, earlier: kept, recipes, developer, writes, writing, found, quiet }: {
   numbers: Pickable[];
   /** The Metrics a link came with. */
   start: number[];
@@ -54,7 +54,9 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
   /** Whether the person may write a question of their own (Owner or Admin). */
   writes: boolean;
   writing: Writing;
-  /** Heads-ups and Offered Metrics, quietly under the search. */
+  /** The line about what Ziffr found, at the top of the first step. */
+  found?: React.ReactNode;
+  /** Offered Metrics and the note on Heads-ups, quietly under the search. */
   quiet?: React.ReactNode;
 }) {
   const [picked, setPicked] = useState<number[]>(first);
@@ -165,14 +167,16 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5">
-      <div className="flex min-h-11 items-center justify-between gap-2">
+      {/* Only where it holds a button: an empty row would push the page down. */}
+      {(view.at !== "pick" || picked.length > 0 || earlier.length > 0) && <div className="flex min-h-11 items-center justify-between gap-2">
         {view.at === "pick" && !picked.length && !wanted ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11 gap-1.5"><ArrowLeft aria-hidden />Back</Button>}
         {view.at !== "past" && earlier.length > 0 && <Button type="button" variant="ghost" onClick={() => setView({ at: "past" })} className="min-h-11">Earlier answers</Button>}
-      </div>
-      <div ref={heading} tabIndex={-1} className="outline-none" />
+      </div>}
+      <div ref={heading} tabIndex={-1} className="sr-only" />
 
       {view.at === "pick" && (
-        <>
+        <div className="space-y-5">
+          {!picked.length && !wanted && found}
           <div className="space-y-1">
             <h1 dir="auto" className="text-2xl font-semibold text-balance break-words">{wanted ? wanted.name : picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : "Which Metric are you curious about?"}</h1>
             {wanted && <p dir="auto" className="text-muted-foreground">{wanted.body.description} {needed(wanted) === 1 ? "Pick a Metric." : `Pick ${needed(wanted)} Metrics${picked.length ? `, ${needed(wanted) - picked.length} to go` : ""}.`}</p>}
@@ -188,7 +192,7 @@ export function OneQuestion({ numbers, start: first, openMore, own = null, recen
             </section>
           )}
           {!picked.length && !wanted && quiet}
-        </>
+        </div>
       )}
 
       {view.at === "questions" && (

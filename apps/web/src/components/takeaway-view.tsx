@@ -1,4 +1,4 @@
-// A Takeaway as a person reads it (GLOSSARY: Takeaway): the sentence first, then what was done differently, what it is based on,
+// A Takeaway as a person reads it (GLOSSARY: Takeaway): the sentence first, then how sure, then what was done differently, what it is based on,
 // the cautions and assumptions, the one footer line (the order of spec 0041, "The Takeaway format"), and Show the values for the numbers behind it. The words are the core's (takeaways/); this only lays them
 // out, so a Metric page and a dashboard widget say the same thing. A refusal shows its words and nothing else.
 // With a `picture` (the Analysis Canvas, ticket #2839) the answer is read first: the state, the sentence and its cautions, or the
@@ -19,8 +19,9 @@ export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway:
   const words = judgementWords(t);
   const answer = (
     <>
+      {/* What was found leads; how sure we are follows it. */}
+      <p className={first ? "text-base font-medium text-foreground" : "text-base font-medium text-foreground widget-text-sm"}>{t.sentence}</p>
       {words && <JudgementRow words={words} />}
-      <p className={first ? "text-base text-foreground" : "text-foreground"}>{t.sentence}</p>
       {/* What the check can see and what would help (spec 0109): the core's own lines. */}
       {t.sees && <p className="widget-text-xs">{t.sees}</p>}
       {t.help && <p className="widget-text-xs">{t.help}</p>}
@@ -67,4 +68,30 @@ export function TakeawayView({ takeaway: t, children, id, picture }: { takeaway:
 export function HowSure({ takeaway }: { takeaway: Parameters<typeof judgementWords>[0] }) {
   const words = judgementWords(takeaway);
   return words ? <HowSureButton words={words} /> : null;
+}
+
+/** A Takeaway in a list, such as a Heads-up: what was found and one line of how sure. Everything it rests on (basis, cautions,
+ * values) waits behind that line, with the link to how Ziffr judges. */
+export function TakeawayBrief({ takeaway: t }: { takeaway: Takeaway }) {
+  if (t.kind === "refusal") return <p>{t.refusal}</p>;
+  const words = judgementWords(t);
+  const more = [t.basis && `${t.basis[0].toUpperCase()}${t.basis.slice(1)}.`, t.sees, t.help, ...t.notes, ...t.cautions, ...t.assumptions, t.track, t.footer].filter((l): l is string => Boolean(l));
+  return (
+    <div>
+      <p className="text-base font-medium text-foreground">{t.sentence}</p>
+      {words && (
+        <HowSureButton words={words} trigger={<span><span aria-hidden className="tracking-widest">{words.dots}</span> <span className="sr-only">{words.aria}</span><span aria-hidden>{words.sure}</span> · why?</span>}>
+          {more.map((l) => <p key={l} className="text-sm text-muted-foreground">{l}</p>)}
+          <dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,auto)] gap-x-3 gap-y-1 text-sm">
+            {t.numbers.map((n) => (
+              <div key={n.label} className="contents">
+                <dt className="break-words">{n.label}</dt>
+                <dd className="fig break-words text-right">{n.text}</dd>
+              </div>
+            ))}
+          </dl>
+        </HowSureButton>
+      )}
+    </div>
+  );
 }
