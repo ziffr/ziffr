@@ -15,9 +15,12 @@ import { tipsQuestionDue } from "@ziffr/core/tips";
 import { demoChangesInEffect } from "@ziffr/core/demo-reset-decision";
 import { settingsInEffect } from "@ziffr/core/settings-in-effect";
 import { Card } from "@/components/ui/card";
-import { buttonVariants } from "@/components/ui/button";
 import { mayAddPack } from "@ziffr/core/packs";
-import { PACKS_PAGE } from "@/app/use-pack/paths";
+import { firstName, usableName } from "@ziffr/core/first-steps-screens";
+import { signedIn } from "@/lib/auth";
+import { getProfiles } from "@/lib/data";
+import { myWorkspaces } from "@/lib/viewer";
+import { EmptyHome } from "./empty-home";
 import { Bone } from "@/components/skeleton";
 import { AnswerOfferButtons } from "@/app/organisation/billing/buttons";
 import { codesFor } from "./form-codes";
@@ -91,26 +94,23 @@ export async function WaitingBlock({ waiting: read, actor }: { waiting: Promise<
   return <WaitingSection waiting={waiting} codes={codes} most={HOME_ROWS} className="max-sm:hidden" />;
 }
 
-/** Key Metrics; nothing when the read fails or there is nothing to show. With no Metric at all it says so and offers
- * the one next step. */
+/** Key Metrics; nothing when the read fails or there is nothing to show. A person who sees no Metric at all gets the
+ * empty Home instead, except in the read-only demo. */
 export async function KeyNumbersBlock({ actor, numbers: read, readOnly }: { actor: Actor; numbers: Promise<KeyNumbers | null>; readOnly: boolean }) {
   const numbers = await read;
   if (!numbers) return null;
-  if (numbers.empty && !readOnly && can(actor, "create")) return <NoNumbers kit={mayAddPack(actor)} />;
+  if (numbers.empty && !readOnly) {
+    // The person's own name and the Workspace they are in, nothing about anyone else. The greeting is not worth failing Home for.
+    const [people, mine, account] = await Promise.all([
+      getProfiles().catch(() => []),
+      myWorkspaces(actor.personId).catch(() => []),
+      signedIn().catch(() => null),
+    ]);
+    const name = firstName(usableName(people.find((p) => p.id === actor.personId)?.name, account?.verifiedEmail));
+    const mayCreate = can(actor, "create");
+    return <EmptyHome name={name} workspace={mine.find((w) => w.id === actor.workspaceId)?.name ?? ""} mayCreate={mayCreate} kit={mayCreate && mayAddPack(actor)} />;
+  }
   return <KeyNumbersSection numbers={numbers} readOnly={readOnly} />;
-}
-
-/** Home before there is any Metric: what to do now, and a ready-made set for who may add a Starter Kit. */
-function NoNumbers({ kit }: { kit: boolean }) {
-  return (
-    <section aria-labelledby="no-numbers-heading" className="space-y-4">
-      <h2 id="no-numbers-heading" className="max-w-[46ch] text-base">No Metrics yet. A Metric is something you follow over time, like Revenue or open tickets. Each week or month it gets a new value.</h2>
-      <div className="flex flex-wrap items-center gap-2">
-        <Link href="/metrics/new" className={buttonVariants({ className: "max-sm:h-11" })}>Add your first Metric</Link>
-        {kit && <Link href={PACKS_PAGE} className={buttonVariants({ variant: "outline", className: "max-sm:h-11" })}>Take a ready-made set</Link>}
-      </div>
-    </section>
-  );
 }
 
 /** Stuck with others; nothing when the read fails or the person is no Owner or Admin with a late number. */
