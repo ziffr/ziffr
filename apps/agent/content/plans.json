@@ -14,8 +14,7 @@
       "limits": [
         "1 Workspace",
         "10 numbers",
-        "3 people",
-        "The 4 everyday analyses"
+        "3 people"
       ],
       "note": "Price includes VAT."
     },
@@ -27,9 +26,7 @@
       "limits": [
         "3 Workspaces",
         "50 numbers",
-        "5 people",
-        "The 4 everyday analyses",
-        "Write your own analyses"
+        "5 people"
       ],
       "note": "Price includes VAT."
     },
@@ -42,8 +39,7 @@
         "10 Workspaces",
         "No limit on numbers or people",
         "Release Lists, 25 recipients",
-        "All 16 analyses",
-        "Write your own analyses"
+        "The 4 everyday analyses"
       ],
       "note": "Price on request: use the contact form at https://ziffr.net/pricing#contact."
     },
@@ -69,7 +65,7 @@
     },
     {
       "question": "Which analyses are free, and which are not?",
-      "answer": "Every plan includes four everyday analyses: Where is it heading? Will we reach the Target? What is usual for it, and is this value unusual? Does A move with B? Team and Business add twelve more: Did something change, and when? Did it work? Why did it change from last period? How much do the biggest rows make up? Which few rows make up most of it? How do these Metrics move together? Do A and B rise and fall in step, whatever their size? Do A and B still move together when C is held the same? Does A come before B, and by how long? What moves B? What does B need to reach a value? What if A changes? Founder, Team and Business can also write their own analyses. The Takeaways and Heads-ups Ziffr sends on its own are free for everyone."
+      "answer": "Free and Founder have no analyses. Team has the four everyday ones: Where is it going? Will we reach the Target? Is this normal? Do they move together? Business has all sixteen, adding: Did something change, and when? Did it work? Why did it change from last period? How much do the biggest rows make up? Which few rows make up most of it? How do these Metrics move together? Do A and B rise and fall in step, whatever their size? Do A and B still move together when C is held the same? Does A come before B, and by how long? What moves B? What does B need to reach a value? What if A changes? Only Business can write its own analyses. The Takeaways and Heads-ups Ziffr sends on its own are free for everyone."
     },
     {
       "question": "Do I need a plan to start?",
