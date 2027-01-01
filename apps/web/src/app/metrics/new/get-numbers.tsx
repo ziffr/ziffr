@@ -1,5 +1,5 @@
 "use client";
-// Step 3 of "New metric", "How do you get the number?" (GLOSSARY: Submitter, Feed, Derived Metric, Total): four ways,
+// Step 3 of "New metric", "How do you get the value?" (GLOSSARY: Submitter, Feed, Derived Metric, Total): four ways,
 // each with its own fields. A way that is not chosen is a disabled fieldset, so it posts and requires nothing while what
 // was chosen in it stays. Only the choices a Rating supports are offered for one: the core takes it no Feed and no
 // calculation.

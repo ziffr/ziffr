@@ -179,7 +179,7 @@ The **Setup Guide** is one short list of steps for an Owner, Admin or Member (no
 
 | Step | What you do | Who |
 | --- | --- | --- |
-| **Your first numbers** | [First Steps](#first-steps). It cannot be skipped. | The Owner of a new Workspace |
+| **Your first Metrics** | [First Steps](#first-steps). It cannot be skipped. | The Owner of a new Workspace |
 | **About you** | See what the Workspace says about the business, and answer **What do you do here?** | Everyone listed |
 | **Ways in and out** | See how numbers reach Ziffr and choose how you are asked. | Everyone listed |
 | **Connect a chat app** | Link Slack, Teams, WhatsApp or Telegram. Optional. | Everyone listed |

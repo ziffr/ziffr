@@ -175,7 +175,7 @@ export function ConnectSheet({ tool, workspaceId, feedId, state, automationUrl, 
             ) : connected ? (
               <p>Waiting for your first numbers. This page changes by itself when they arrive.</p>
             ) : (
-              <p className="text-muted-foreground">Your first numbers show here once n8n has sent them.</p>
+              <p className="text-muted-foreground">Your first values show here once n8n has sent them.</p>
             )}
           </div>
         </CardContent>
