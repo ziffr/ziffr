@@ -11,7 +11,7 @@ import { mailboxKey, sendDelivery, type MailTransport } from "./mail";
 import { forgetStoredSettings } from "./settings-in-effect";
 import { resetTrialLimits, workspace } from "./test/db-fixtures";
 import { trialHoldsBack, TRIAL_HOLDS_BACK } from "./trials";
-import { addPeopleAsSubmitters, releaseWaiting, waitingSubmitters } from "./waiting-submitters";
+import { addPeopleAsSubmitters, createWithPeople, peopleOutlook, releaseWaiting, waitingSubmitters } from "./waiting-submitters";
 import { onValue } from "./workflow-engine";
 
 const SETTINGS = { ZIFFR_SECRETS_KEY: Buffer.alloc(32, 5).toString("base64"), ZIFFR_SMTP_URL: "smtp://127.0.0.1:1", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
@@ -221,5 +221,30 @@ describe("who may", () => {
   it("keeps the database's free-mail list equal to the core's", async () => {
     const { data } = await db().rpc("public_mail_domains");
     expect([...(data as string[])].sort()).toEqual([...PUBLIC_DOMAINS].sort());
+  });
+});
+
+describe("New metric with people", () => {
+  it("says what would happen to each Contact, and makes the Metric with those who wait not asked", async () => {
+    const t = await trial();
+    const first = await add(t, `a-${tag()}@other.test`, "Outsider");
+    const outlook = await peopleOutlook(t.actor);
+    expect(outlook.trial).toEqual({ open: false, companyDomain: t.domain });
+    expect(outlook.contacts[first[0].personId]).toBe("waiting");
+    let given: string[] = [];
+    const made = await createWithPeople(t.actor, [t.owner, first[0].personId], [{ name: "Anna", email: `anna@${t.domain}` }], async (ids) => { given = ids; return { id: t.metric.id }; }, undefined, transport);
+    expect(given).toEqual([t.owner]);
+    expect(made.peopleLeftOut).toBeUndefined();
+    expect((await waitingSubmitters(t.actor, t.metric.id)).map((w) => w.state)).toEqual(["waiting"]);
+    expect((await invitations(t)).map((i) => i.email)).toEqual([`anna@${t.domain}`]);
+  });
+
+  it("refuses a Member a new name and address, before anything is made", async () => {
+    const t = await trial();
+    const member = t.actorOf(await t.person("member"), "member");
+    let made = false;
+    await expect(createWithPeople(member, [], [{ name: "Anna", email: "anna@other.test" }], async () => { made = true; return { id: t.metric.id }; })).rejects.toThrow(Forbidden);
+    expect(made).toBe(false);
+    expect((await peopleOutlook(member)).trial?.companyDomain).toBeNull();
   });
 });

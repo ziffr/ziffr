@@ -3,6 +3,7 @@
 // written down, gets nothing, and is invited once the Owner has recorded a first value (spec 0040, ADR 0015).
 import { assertCan, can, Forbidden, Refused, type Actor } from "./actor";
 import { db } from "./db";
+import { inDemoVisit } from "./demo-visitor-words";
 import { inviteByEmail } from "./invitations";
 import type { MailTransport } from "./mail";
 import { addContact } from "./team";
@@ -151,6 +152,73 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
     const outcome = what === "invited_and_asked" ? (asked.has(id) ? what : "invited") : what ?? (asked.has(id) ? "asked" : "added");
     return { personId: id, name: names.get(id) ?? "", outcome };
   });
+}
+
+/** What New metric says will happen to a person, before saving. `contacts` covers the Contacts only (a Member is asked);
+ * `companyDomain` goes only to who may add a new address, who is the only one told apart by it. */
+export type PeopleOutlook = { mayAddNew: boolean; trial: { open: boolean; companyDomain: string | null } | null; contacts: Record<string, AddedPerson["outcome"]> };
+
+/** What adding each Contact would do, and what a new address would meet. Says outcomes only, never an address. */
+export async function peopleOutlook(actor: Actor): Promise<PeopleOutlook> {
+  assertCan(actor, "create");
+  const ws = actor.workspaceId;
+  const manages = can(actor, "manage-members") && !inDemoVisit(actor);
+  const ends = await trialEndsAtRead(ws, true);
+  const rules = ends !== null && ends.getTime() > Date.now() ? await standing(ws) : null;
+  const { data, error } = await db().from("contacts").select("person_id").eq("workspace_id", ws);
+  if (error) throw new Error("The people could not be read.");
+  const contacts: PeopleOutlook["contacts"] = {};
+  for (const c of (await contactsAmong(ws, (data ?? []).map((r) => r.person_id as string))).values()) {
+    const reachable = Boolean(c.email || c.slack_handle || c.phone);
+    if (!rules) contacts[c.person_id] = !ends && reachable ? "asked" : "added";
+    else if (!c.email || !manages) contacts[c.person_id] = "added";
+    else {
+      const colleague = rules.companyDomain !== null && domainOf(c.email) === rules.companyDomain;
+      contacts[c.person_id] = !colleague && !rules.open ? "waiting" : colleague && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited";
+    }
+  }
+  return { mayAddNew: manages, trial: rules ? { open: rules.open, companyDomain: manages ? rules.companyDomain : null } : null, contacts };
+}
+
+/** The new names and addresses a browser sent with New metric, checked before anything is made. */
+function newPeopleSent(actor: Actor, input: unknown): { name: string; email: string }[] {
+  if (!Array.isArray(input) || !input.length) return [];
+  // A new name and address is for Owner and Admins, and never in a visit of the demo.
+  assertCan(actor, "manage-members");
+  if (inDemoVisit(actor)) throw new Forbidden();
+  if (input.length > SUBMITTERS_PER_CHANGE) throw new Refused(`Name 1 to ${SUBMITTERS_PER_CHANGE} new people.`);
+  return (input as Record<string, unknown>[]).map((p) => {
+    if (typeof p?.name !== "string" || typeof p?.email !== "string") throw new Refused("Give each person a name and an email address.");
+    const c = cleanContact({ name: p.name, email: p.email });
+    if (!c.ok) throw new Refused(c.reason);
+    if (!c.email) throw new Refused("Give each person a name and an email address.");
+    return { name: c.name, email: c.email };
+  });
+}
+
+/** Makes a Metric with the people New metric named. `create` makes it with those who may be asked as always; new people,
+ * and in a running trial every Contact, are then added by addPeopleAsSubmitters, which says who is asked and who waits.
+ * `peopleLeftOut` says the Metric is there but not everyone could be added. */
+export async function createWithPeople<T extends object>(actor: Actor, submitters: string[], newPeople: unknown, create: (submitters: string[]) => Promise<T>, effects: MetricEffects = metricEffects, transport?: MailTransport): Promise<T & { peopleLeftOut?: boolean }> {
+  const fresh = newPeopleSent(actor, newPeople);
+  const ids = [...new Set(submitters.map(String))];
+  const ws = actor.workspaceId;
+  const ends = await trialEndsAtRead(ws, true);
+  const running = ends !== null && ends.getTime() > Date.now();
+  const contacts = running && ids.length ? [...(await contactsAmong(ws, ids.filter((id) => id.length <= 64))).keys()] : [];
+  const later: PersonToAdd[] = [...contacts.map((personId) => ({ personId })), ...fresh];
+  // Before the Metric is made, so that a full trial leaves nothing half done.
+  if (running && later.length) await assertRoomToWait(ws, contacts, fresh.length);
+  const made = await create(ids.filter((id) => !contacts.includes(id)));
+  const metricId = (made as { id?: unknown } | null)?.id;
+  if (typeof metricId !== "number" || !later.length) return made;
+  try {
+    for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), effects, transport);
+  } catch (e) {
+    console.error(`Waiting Submitters: not everyone could be added to a new Metric (${e instanceof Error ? e.message : "error"}).`);
+    return { ...made, peopleLeftOut: true };
+  }
+  return made;
 }
 
 /** Refuses more people than the trial can ever hold: those in it or invited, those who wait already and the new ones. */
