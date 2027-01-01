@@ -16,8 +16,9 @@ A **Method** is one calculation in Ziffr's library, such as a correlation or a f
 
 | Plan | Questions on Analyze |
 | --- | --- |
-| Every plan, Free included | **Where is it heading?**, **Will we reach the Target?**, **What is usual for it?**, **Does A move with B?** |
-| Team, Business and the trial | All sixteen |
+| Team | **Where is it heading?**, **Will we reach the Target?**, **What is usual for it?**, **Does A move with B?** |
+| Business and the Trial | All sixteen |
+| Free and Founder | None |
 
 ## Find a Method
 

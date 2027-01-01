@@ -3,7 +3,7 @@
 // the plans as Ziffr Cloud pushes them, the Trial and the demo Workspace, and "not available" before any plan sentence.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
-import { ANALYSIS_METRIC_NOT_AVAILABLE, ANALYSIS_NOT_INCLUDED, AnalysisNotIncluded, FREE_ANALYSES, PAID_ANALYSES, assertAnalysisAllowed } from "./analyses-gate";
+import { ANALYSIS_METRIC_NOT_AVAILABLE, ANALYSIS_NOT_INCLUDED, AnalysisNotIncluded, EVERYDAY_ANALYSES, PAID_ANALYSES, assertAnalysisAllowed } from "./analyses-gate";
 import { db } from "./db";
 import { FeatureUnavailable, featureAccess, setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
 import { DEMO_WORKSPACE_ID } from "./team";
@@ -38,15 +38,23 @@ describe("assertAnalysisAllowed", () => {
       expect(e).toBeInstanceOf(AnalysisNotIncluded);
       expect(e).toBeInstanceOf(FeatureUnavailable);
       expect(e).toBeInstanceOf(Forbidden);
-      expect(e.message).toBe("This question is included in the Business plan. Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B? are free.");
+      expect(e.message).toBe("Your plan does not include this analysis. Team has Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B?; Business and the Trial have all 16 questions.");
       expect(e.message).toBe(ANALYSIS_NOT_INCLUDED);
     }
     await onPlan(owner, { analyses_paid: true });
     for (const id of PAID_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).resolves.toBeUndefined();
   });
-  it("always allows the four free questions", async () => {
-    const { actor } = await owned();
-    for (const id of FREE_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).resolves.toBeUndefined();
+  it("includes nothing without a grant, the four everyday questions with analyses_basic, and no more", async () => {
+    const { owner, actor } = await owned();
+    for (const id of EVERYDAY_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).rejects.toBeInstanceOf(AnalysisNotIncluded);
+    await onPlan(owner, { analyses_basic: true });
+    for (const id of EVERYDAY_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).resolves.toBeUndefined();
+    for (const id of PAID_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).rejects.toBeInstanceOf(AnalysisNotIncluded);
+  });
+  it("includes the four everyday questions with analyses_paid alone, before analyses_basic is pushed", async () => {
+    const { owner, actor } = await owned();
+    await onPlan(owner, { analyses_paid: true });
+    for (const id of EVERYDAY_ANALYSES) await expect(assertAnalysisAllowed(actor, id)).resolves.toBeUndefined();
   });
   it("refuses an id that is no entry", async () => {
     const { actor } = await owned();
@@ -56,7 +64,8 @@ describe("assertAnalysisAllowed", () => {
     const { w, owner, actor } = await owned();
     const hidden = await w.metric(owner, { name: "Private" });
     const member = w.actor(await w.person("member"));
-    // No grant: a paid question on a Metric the member may not see is "not available", the same words for a free one and for a Metric that does not exist.
+    await onPlan(owner, { analyses_basic: true });
+    // Team: a Business question on a Metric the member may not see is "not available", the same words for a free one and for a Metric that does not exist.
     for (const id of ["lag", "forecast"]) {
       await expect(assertAnalysisAllowed(member, id, [hidden.id])).rejects.toThrow(ANALYSIS_METRIC_NOT_AVAILABLE);
       await expect(assertAnalysisAllowed(member, id, [999_999_999])).rejects.toThrow(ANALYSIS_METRIC_NOT_AVAILABLE);
@@ -68,16 +77,17 @@ describe("assertAnalysisAllowed", () => {
 });
 
 describe("plans", () => {
-  const table: [string, Record<string, boolean>, boolean, boolean][] = [
-    ["Free", { analyses_paid: false, analysis_recipes: false }, false, false],
-    ["Founder", { analyses_paid: false, analysis_recipes: true }, false, true],
-    ["Team", { analyses_paid: true, analysis_recipes: true }, true, true],
-    ["Business", { analyses_paid: true, analysis_recipes: true }, true, true],
+  const table: [string, Record<string, boolean>, boolean, boolean, boolean][] = [
+    ["Free", { analyses_basic: false, analyses_paid: false, analysis_recipes: false }, false, false, false],
+    ["Founder", { analyses_basic: false, analyses_paid: false, analysis_recipes: false }, false, false, false],
+    ["Team", { analyses_basic: true, analyses_paid: false, analysis_recipes: false }, true, false, false],
+    ["Business", { analyses_basic: true, analyses_paid: true, analysis_recipes: true }, true, true, true],
   ];
-  for (const [name, values, paid, recipes] of table) {
-    it(`resolves ${name}: analyses ${paid ? "on" : "off"}, recipes ${recipes ? "on" : "off"}`, async () => {
+  for (const [name, values, basic, paid, recipes] of table) {
+    it(`resolves ${name}: everyday ${basic ? "on" : "off"}, all ${paid ? "on" : "off"}, recipes ${recipes ? "on" : "off"}`, async () => {
       const { owner, actor } = await owned();
       await onPlan(owner, values);
+      expect((await featureAccess(actor, "analyses_basic")).value).toBe(basic);
       expect((await featureAccess(actor, "analyses_paid")).value).toBe(paid);
       expect((await featureAccess(actor, "analysis_recipes")).value).toBe(recipes);
     });
@@ -88,9 +98,11 @@ describe("plans", () => {
     expect(await featureAccess(actor, "analyses_paid")).toMatchObject({ value: true, source: "trial" });
     expect(await featureAccess(actor, "analysis_recipes")).toMatchObject({ value: true, source: "trial" });
     await expect(assertAnalysisAllowed(actor, "what-if")).resolves.toBeUndefined();
+    expect(await featureAccess(actor, "analyses_basic")).toMatchObject({ value: true, source: "trial" });
     await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", w.id);
     expect(await featureAccess(actor, "analyses_paid")).toMatchObject({ value: false, source: "trial" });
     await expect(assertAnalysisAllowed(actor, "what-if")).rejects.toBeInstanceOf(AnalysisNotIncluded);
+    await expect(assertAnalysisAllowed(actor, "forecast")).rejects.toBeInstanceOf(AnalysisNotIncluded);
   });
   it("has both on in the demo Workspace, whatever the plan", async () => {
     const { actor } = await owned();

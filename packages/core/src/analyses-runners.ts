@@ -6,7 +6,7 @@ import type { Takeaway } from "./takeaways/takeaway";
 import type { Picked, PickWorld } from "./method-picker-run";
 
 /** What a person is told when a paid question is not in their plan: the same words on every surface (API, MCP, Workflow, picker). */
-export const ANALYSIS_NOT_INCLUDED = "This question is included in the Business plan. Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B? are free.";
+export const ANALYSIS_NOT_INCLUDED = "Your plan does not include this analysis. Team has Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B?; Business and the Trial have all 16 questions.";
 
 /** The run code of one question: the function that writes its Takeaway for the Metrics and settings a person picked. */
 export type AnalysisRunner = (w: PickWorld, p: Picked) => Takeaway;

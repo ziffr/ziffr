@@ -23,8 +23,8 @@ export type AnalysisMetric = { slug: string; name: string };
 export type ApiMethod = Pick<EntryView, "id" | "name" | "sentence" | "needs" | "fit" | "slots" | "settings"> & {
   /** The Metrics each Slot starts with (slugs) where the Method fits; a Slot a program may fill otherwise. */
   defaults: Record<string, string[]>;
-  /** "Business" where the question is included in the Business plan; absent for the four free ones. The list still names all sixteen. */
-  plan?: "Business";
+  /** The smallest plan that includes the question. The list still names all sixteen. */
+  plan: "Team" | "Business";
   /** Where too little history stops it: how close it is, in words. */
   short?: { words: string; metric: AnalysisMetric };
 };
@@ -68,7 +68,7 @@ export async function listAnalysesWithKey(actor: KeyActor, slugs: unknown): Prom
       methods: g.entries.map((e) => ({
         id: e.id, name: e.name, sentence: e.sentence, needs: e.needs, fit: e.fit, slots: e.slots, settings: e.settings,
         defaults: Object.fromEntries(Object.entries(e.defaults).map(([k, ids]) => [k, ids.map((i) => metric(i).slug)])),
-        ...(isPaidAnalysis(e.id) ? { plan: "Business" as const } : {}),
+        plan: isPaidAnalysis(e.id) ? ("Business" as const) : ("Team" as const),
         // The short Metric is one the creator sees (the picker takes it from the canvas), so naming it tells nothing more.
         ...(e.short ? { short: { words: e.short.words, metric: { slug: e.short.metric.slug, name: e.short.metric.name } } } : {}),
       })),

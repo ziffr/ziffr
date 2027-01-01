@@ -11,7 +11,7 @@ A recipe travels inside a **View Design**, the file that says how a widget is dr
 | Who | What |
 | --- | --- |
 | Owners and Admins | Add a recipe to the Workspace. |
-| Plan at ziffr.net | Founder, Team, Business and the Trial include Analysis Recipes. Without one, a recipe stays in the Workspace and runs again when the plan includes it. |
+| Plan at ziffr.net | Business and the Trial include Analysis Recipes. Without one, a recipe stays in the Workspace and runs again when the plan includes it. |
 
 ## Add a ready-made recipe
 

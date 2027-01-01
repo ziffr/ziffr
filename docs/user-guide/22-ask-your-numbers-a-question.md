@@ -41,7 +41,7 @@ If you use Ziffr at ziffr.net:
 | Questions | Plan |
 | --- | --- |
 | Where is it heading?, Will we reach the Target?, What is usual for it?, Does A move with B? | Free |
-| Where does each stand? | Free for up to 3 Metrics; more need Feature Access |
+| Where does each stand? | Business and the Trial; more than 3 Metrics need Feature Access |
 | All the other questions | Business |
 
 ## Ziffr helps you judge. It does not judge for you

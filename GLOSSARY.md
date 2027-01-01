@@ -541,7 +541,7 @@ The questions a person asked on the Analyze page, kept per person and Workspace:
 _Avoid_: history, saved analyses (a Saved Analysis is something else), log
 
 **Analysis**:
-A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes. Four questions are free in every plan (**Where is it heading?**, **Will we reach the Target?**, **What is usual for it?** and **Does A move with B?**); the other twelve are **Included in Business** (the words on a locked line) and also come with Team and the Trial, and the Plan page says so in a row "Analyses". Takeaways and Heads-ups are always free.
+A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes. Which questions a person can ask follows the plan (spec 0116): Business and the Trial have all sixteen and Analysis Recipes; Team has the four everyday ones (**Where is it heading?**, **Will we reach the Target?**, **What is usual for it?** and **Does A move with B?**); Free and Founder have no analysis. The forecast, correlation, drivers and matrix Widgets are those questions too. Takeaways and Heads-ups that Ziffr sends on its own are free in every plan, the demo has everything, and a result saved while the plan allowed it stays readable.
 _Avoid_: Stats, model, insight
 
 **Method**:
@@ -647,7 +647,7 @@ The period two Metrics are compared on in an Analysis: the longer of their own p
 _Avoid_: Shared grain, joint period
 
 **Recipe**:
-Screens, the user guide and the Library use "Recipe" for an Analysis Recipe: an analysis a person writes or adds to the Workspace and runs, which is a paid feature (Founder, Team, Business and the Trial). The built-in questions of the Method picker, such as "What moves Revenue?", are Analyses, not Recipes; the older sense of a ready-made one-click setup is no longer used.
+Screens, the user guide and the Library use "Recipe" for an Analysis Recipe: an analysis a person writes or adds to the Workspace and runs, which is a paid feature (Business and the Trial). The built-in questions of the Method picker, such as "What moves Revenue?", are Analyses, not Recipes; the older sense of a ready-made one-click setup is no longer used.
 _Avoid_: Preset analysis, template
 
 ### Decks
@@ -956,7 +956,7 @@ The most Metrics a Workspace may hold, Archived Metrics not counted, set for it 
 _Avoid_: Quota, cap (for the number of Workspaces or people say Workspace Allowance or People Allowance)
 
 **Plan**:
-What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: such as Team or Business, or larger on request, and the **Founder** Plan, which holds 3 Workspaces and has Analysis Recipes but not the twelve paid questions (spec 0116). There is no Free Plan: what an Organisation without a paid plan may hold is the Installation's own setting, not a Plan. Screens say **Free** for a Workspace on hosted Ziffr that has no Plan, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Plan has any number of members and every feature, except those Feature Access names. In Ziffr itself a Plan is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
+What a Workspace on hosted Ziffr is booked for, named by how many Metrics it may hold: such as Team or Business, or larger on request, and the **Founder** Plan, which holds 3 Workspaces and has no analysis (spec 0116). There is no Free Plan: what an Organisation without a paid plan may hold is the Installation's own setting, not a Plan. Screens say **Free** for a Workspace on hosted Ziffr that has no Plan, is not a Trial Workspace and is held to the Installation's default Workspace Limit. Every Plan has any number of members and every feature, except those Feature Access names. In Ziffr itself a Plan is a Workspace Limit with a name; its price is known only to Ziffr Cloud.
 _Avoid_: Size (the word screens used before; code, the Cloud API and the database still say `size`), tier, package, edition, subscription
 
 **Billing Owner**:
@@ -1025,7 +1025,7 @@ The stretch of values in which the middle half of the Peers lie, from the first 
 _Avoid_: interquartile range, quartiles
 
 **Peer standing**:
-The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Free for up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. It can be kept as a **saved widget** (an analysis widget whose recipe is the peers and an optional day, never the result), worked out on the server for the signed-in person only; links, decks, slides and Snapshots show "Not available", and one with offered peers marks its Snapshot "includes offered numbers" and is never kept as a Finding. Not a benchmark across other customers: only Metrics the person may already see.
+The paid Analysis "Where does each stand?" (spec 0097): it compares the same Metric of several units (the peers) in one period and says where each stands, the middle and the middle half. It is worked out on each read from what the person may see and stores nothing. Part of the full analysis (Business and the Trial): up to 3 peers, more with Feature Access (`peer_standing_peers`, up to 50); it is the read that is gated, so a saved widget with more peers shows "Needs more" when a grant ends. It can be kept as a **saved widget** (an analysis widget whose recipe is the peers and an optional day, never the result), worked out on the server for the signed-in person only; links, decks, slides and Snapshots show "Not available", and one with offered peers marks its Snapshot "includes offered numbers" and is never kept as a Finding. Not a benchmark across other customers: only Metrics the person may already see.
 _Avoid_: benchmark, percentile rank, league table, leaderboard
 
 **Release List**:

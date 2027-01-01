@@ -345,13 +345,15 @@ export async function readyFor(actor: Actor, metricId: unknown): Promise<ReadyCa
   // A Rating is not analysed (spec 0122): its Steps are labels, not amounts.
   if (m.kind === "rating") return [];
   const fact = factOf(world, m, [m]);
+  // The Takeaway is free; keeping it as a Widget works the question out again, which needs the plan.
+  const locked = await lockedAnalyses(actor);
   const cards: ReadyCard[] = [];
   for (const id of READY) {
     const entry = entryOf(id)!;
     if (id === "reach-target" && !fact.hasTarget) continue;
     const takeaway = runEntry(entry, world, { slots: { metric: [m] }, settings: {} });
     if (takeaway.kind !== "answer") continue;
-    cards.push({ entry: id, title: questionFor(id, { metric: m.name }, entry.name), takeaway, widget: entry.widget ? { template: entry.widget, metricIds: [m.id], showTarget: id === "reach-target" } : null });
+    cards.push({ entry: id, title: questionFor(id, { metric: m.name }, entry.name), takeaway, widget: entry.widget && !locked.has(id) ? { template: entry.widget, metricIds: [m.id], showTarget: id === "reach-target" } : null });
   }
   return cards;
 }

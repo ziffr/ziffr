@@ -21,6 +21,7 @@ import { dataAsOf } from "@ziffr/core/snapshot-periods";
 import { useEffect, useState, type ComponentProps } from "react";
 import { WhenSeen } from "@/components/when-seen";
 import { DesignView } from "./design-view";
+import { ANALYSIS_NOT_INCLUDED, TEMPLATE_QUESTION, planIncludesAnalysis } from "@ziffr/core/analyses-list";
 import { isCalmNumber } from "./calm-number";
 import { DesignBoundary } from "./design-boundary";
 import { GoalsHeatmap } from "./goals-heatmap";
@@ -158,6 +159,9 @@ function Body({ widget, data: live, onPointContext, onRowContext, lazy, forPerso
   if (widget.template === "canvas") return <p className="p-3 text-sm text-muted-foreground">Ziffr no longer draws free layouts. This one is kept as it is.</p>;
   // A Slide Element draws on a slide only (decks/elements); nothing else places one.
   if (widget.template === "slide") return null;
+  // Forecast, correlation, drivers and matrix work their question out on every read: only where the Workspace's plan includes it (spec 0116).
+  const question = TEMPLATE_QUESTION[widget.template];
+  if (question && data.plan && !planIncludesAnalysis(question, data.plan)) return <p className="p-3 text-sm text-muted-foreground">{ANALYSIS_NOT_INCLUDED}</p>;
   // A pinned analysis works its own result out, own and offered inputs alike (spec 0100 ticket 7b).
   if (widget.template === "analysis") return later(<AnalysisBody widget={widget} data={data} forPerson={forPerson} />);
   // An Offered Metric has its own block of data (never the Workspace's Metrics). It is laid over a copy of the data scoped to this

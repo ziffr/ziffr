@@ -60,7 +60,7 @@ export function Pool({ data, saved, onAdd, hint, metricsOnly, inPanel }: { data:
   const widgets = saved.filter((w) => w.template !== "canvas" && match(w.title ?? ""));
   // Slide layouts live under + Slide in decks; the Pool holds templates for single widgets.
   const templates = data.templates.filter((t): t is WidgetTemplate => t.kind === "widget" && match(t.name));
-  const builtins = builtinTemplates().filter((t) => match(t.label) || match(t.blurb));
+  const builtins = builtinTemplates(data.plan).filter((t) => match(t.label) || match(t.blurb));
 
   // Pointing at a Metric starts fetching its series, so it is usually there by the time it is dropped (ticket #125).
   const ensure = useEnsure();

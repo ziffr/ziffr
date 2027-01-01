@@ -4,6 +4,8 @@
 
 Written after a question from the owner (2026-12-09): how would a private equity fund compare the same KPI (NRR, GRR, ...) across its portfolio companies in Ziffr. It builds on spec 0088 (Offered Metrics, built; on the Installation next.ziffr.net the switch `ZIFFR_OFFERS` is on, on app.ziffr.net and the demo it is off, checked 2026-12-09) and spec 0041 (Analysis in plain words, the Method and Takeaway rules). Spec 0042 (Extensions) is not needed: this is one of Ziffr's own Methods, written like `quantiles` and `concentration`, but kept in `ee/` and sold (see Licensing below).
 
+**Changed 2027-01-01 (owner):** peer standing is part of the full analysis (Business and the Trial, spec 0116); the free allowance of 3 peers applies only there.
+
 ## Problem
 
 Ziffr compares a Metric with its own past (a **Comparison**: QoQ, YoY) and runs Analyses on how Metrics move together. It does not answer the question that comes first when several units report the same number: **where does each one stand against the others, right now?** "Which company is weakest on GRR this quarter, how far from the middle, and has that changed?"

@@ -24,7 +24,7 @@ import { withoutRound } from "./approval-takers";
 import { openNames, openOne, openRows } from "./sealed-columns";
 import { Forbidden, type Actor } from "./actor";
 import { forecastApprovalThreads, readableActions, provisionalFor, systemTextFor, threadReader, getGroups, visibleDashboards, visibleDecks, visibleMetricIds, withoutHeldFigures, type DashboardAccess, HIDDEN_CORRECTION } from "./access";
-import { readRecipe, recipeMetricIds } from "./pinned-analysis";
+import { readRecipe, recipeMetricIds, isKeptNow } from "./pinned-analysis";
 import { LAST_NOTE_MAX } from "./value-notes";
 import { firstSentence } from "./goal-tile";
 import { isPast, noteEntries, noteThreads } from "./value-note-store";
@@ -334,12 +334,14 @@ export async function savedWidgets(actor: Actor): Promise<Widget[]> {
  * the saver then gets the plan sentence like anyone else; spec 0116 decision 4). */
 async function withoutOutsideFor(actor: Actor, widgets: Widget[]): Promise<Widget[]> {
   const holdsKept = (w: Widget) => (w.settings as { analysis?: object } | null | undefined)?.analysis !== undefined && "kept" in ((w.settings as { analysis: object }).analysis);
-  const lapsed = widgets.some(holdsKept) && !(await analysesPlanOf(actor.workspaceId)).analysesPaid;
+  const plan = widgets.some(holdsKept) ? await analysesPlanOf(actor.workspaceId) : null;
+  const recipeOf = (w: Widget) => readRecipe((w.settings as { analysis?: unknown } | null | undefined)?.analysis);
+  const lapsed = !!plan && widgets.some((w) => { const r = holdsKept(w) ? recipeOf(w) : null; return !!r && isKeptNow(r, plan); });
   let seen: Set<number> | null = null;
   if (lapsed) { const all = await getMetrics(actor.workspaceId); seen = await visibleMetricIds(actor.workspaceId, actor.personId, all); }
   return widgets.map((w) => {
-    const recipe = seen ? readRecipe((w.settings as { analysis?: unknown } | null | undefined)?.analysis) : null;
-    const sees = !!recipe && !!seen && recipeMetricIds(recipe).every((id) => seen.has(id));
+    const recipe = seen ? recipeOf(w) : null;
+    const sees = !!recipe && !!seen && !!plan && isKeptNow(recipe, plan) && recipeMetricIds(recipe).every((id) => seen.has(id));
     return widgetWithoutOutside(w, sees ? actor.personId : undefined);
   });
 }

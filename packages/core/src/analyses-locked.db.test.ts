@@ -2,7 +2,7 @@
 // paid questions come back locked for a Workspace without the grant and unlocked with it, the four free ones never, and a locked run is
 // refused in the plan sentence before anything is read.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { ANALYSIS_NOT_INCLUDED, FREE_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
+import { ANALYSIS_NOT_INCLUDED, EVERYDAY_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
 import { listPicker, runPicker } from "./analysis-picker";
 import { db } from "./db";
 import { setCloudFeatureAccount, setCloudFeatureSize } from "./feature-access";
@@ -25,7 +25,7 @@ async function owned() {
   return { w, owner, actor: w.actor(owner) };
 }
 const onPlan = async (owner: string, analyses: boolean) => {
-  await setCloudFeatureSize(caller, { size, values: { analyses_paid: analyses } });
+  await setCloudFeatureSize(caller, { size, values: { analyses_basic: true, analyses_paid: analyses } });
   await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
 };
 const lockedIds = async (actor: Parameters<typeof listPicker>[0], ids: number[] = []) => {
@@ -35,16 +35,22 @@ const lockedIds = async (actor: Parameters<typeof listPicker>[0], ids: number[] 
 };
 
 describe("listPicker locked flags", () => {
-  it("lists all sixteen and locks exactly the twelve without the grant (Free and Founder)", async () => {
+  it("lists all sixteen and locks exactly the twelve with only analyses_basic (Team)", async () => {
     const { owner, actor } = await owned();
     await onPlan(owner, false);
     const { all, locked, list } = await lockedIds(actor);
     expect(all).toHaveLength(16);
     expect(locked).toEqual([...PAID_ANALYSES].sort());
-    for (const id of FREE_ANALYSES) expect(all.find((e) => e.id === id)!.locked).toBeUndefined();
+    for (const id of EVERYDAY_ANALYSES) expect(all.find((e) => e.id === id)!.locked).toBeUndefined();
     expect(list.planHelp).toBe("link");
   });
-  it("locks nothing with the grant (Team, Business) and says nothing of a plan", async () => {
+  it("locks all sixteen with neither grant (Free and Founder)", async () => {
+    const { owner, actor } = await owned();
+    await setCloudFeatureSize(caller, { size, values: { analyses_basic: false, analyses_paid: false } });
+    await setCloudFeatureAccount(caller, { account: owner, size, overrides: [] });
+    expect((await lockedIds(actor)).locked).toEqual([...EVERYDAY_ANALYSES, ...PAID_ANALYSES].sort());
+  });
+  it("locks nothing with the grant (Business) and says nothing of a plan", async () => {
     const { owner, actor } = await owned();
     await onPlan(owner, true);
     const { all, locked, list } = await lockedIds(actor);
@@ -52,12 +58,12 @@ describe("listPicker locked flags", () => {
     expect(locked).toEqual([]);
     expect(list.planHelp).toBeUndefined();
   });
-  it("locks nothing while a Trial Workspace runs and all twelve once it has ended", async () => {
+  it("locks nothing while a Trial Workspace runs and all sixteen once it has ended", async () => {
     const { w, actor } = await owned();
     await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() + 86_400_000).toISOString() }).eq("id", w.id);
     expect((await lockedIds(actor)).locked).toEqual([]);
     await db().from("workspaces").update({ trial_ends_at: new Date(Date.now() - 1000).toISOString() }).eq("id", w.id);
-    expect((await lockedIds(actor)).locked).toHaveLength(12);
+    expect((await lockedIds(actor)).locked).toHaveLength(16);
   });
   it("sends a member to ask rather than to the Plan page", async () => {
     const { w, owner } = await owned();

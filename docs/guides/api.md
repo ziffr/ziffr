@@ -524,7 +524,7 @@ A key with **Read metrics** reads **Analyze** for the Metrics you see ([spec 004
 | `GET /api/v1/metrics/{slug}/takeaways` | What Ziffr already works out for one Metric |
 | `GET /api/v1/heads-ups` | The Heads-ups, as on the Analyze page |
 
-A Metric you may not see is not found; a Method that cannot run is 422 in words. Twelve questions are included in the Business plan: the list marks them `plan: "Business"`, and on another plan running one is 403 with that sentence, before anything is worked out. Running saves nothing.
+A Metric you may not see is not found; a Method that cannot run is 422 in words. Each question names the plan it needs: `plan: "Team"` for the four everyday ones, `plan: "Business"` for the other twelve. On a plan without it, running one is 403 with a sentence that says so, before anything is worked out. Running saves nothing.
 
 **Save and delete analyses** (`analyses:write`, never ticked at first) keeps your own saved analyses and, for Owners and Admins, Analysis Recipes, which everyone in the Workspace uses.
 

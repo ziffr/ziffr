@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { ANALYSIS_NOT_INCLUDED as FROM_GATE } from "./analyses-gate";
 import { ANALYSIS_NOT_INCLUDED, registerAnalysisRunners, registeredRunner, unregisterAnalysisRunners } from "./analyses-runners";
-import { FREE_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
+import { EVERYDAY_ANALYSES, PAID_ANALYSES } from "./analyses-gate";
 import { registerPaidAnalyses } from "../../../ee/analyses/src/index";
 import { ENTRIES } from "./method-picker";
 import { exampleRun } from "./method-picker-example";
@@ -20,7 +20,7 @@ describe("without ee/analyses", () => {
     expect(ENTRIES).toHaveLength(16);
   });
   it("runs the four free questions", () => {
-    for (const id of FREE_ANALYSES) {
+    for (const id of EVERYDAY_ANALYSES) {
       const { takeaway } = exampleRun(id, "month", "1,234.5");
       expect(takeaway.refusal ?? "", id).not.toBe(ANALYSIS_NOT_INCLUDED);
       expect(takeaway.sentence || takeaway.refusal, id).toBeTruthy();
@@ -41,7 +41,7 @@ describe("the twelve", () => {
     expect([...MOVED].sort()).toEqual([...PAID_ANALYSES].sort());
     registerPaidAnalyses();
     for (const id of PAID_ANALYSES) expect(registeredRunner(id), id).toBeDefined();
-    for (const id of FREE_ANALYSES) expect(registeredRunner(id), id).toBeUndefined();
+    for (const id of EVERYDAY_ANALYSES) expect(registeredRunner(id), id).toBeUndefined();
   });
 });
 

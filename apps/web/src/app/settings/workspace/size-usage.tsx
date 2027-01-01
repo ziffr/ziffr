@@ -27,10 +27,12 @@ function askWords(name: string, inTrial: boolean): string {
   return inTrial || name === "Team" || name === "Business" ? "Included: open questions in your chat app, answered with your own Model Key" : "Not included: your own assistant over MCP can answer open questions";
 }
 
-/** What the plan includes of Analyses (GLOSSARY: Analysis; spec 0116): the four free questions, or all sixteen on Team, Business and in a trial. */
-// By plan NAME for now; ticket #3124's `analyses_paid` key replaces this once merged.
-function analysesWords(name: string, inTrial: boolean): string {
-  return inTrial || name === "Team" || name === "Business" ? "All 16 questions" : "4 questions: heading, Target, usual, moves with";
+/** What the plan includes of Analyses (GLOSSARY: Analysis; spec 0116): all on Business and in a trial, four questions on Team, none otherwise. Null on a plan name Ziffr does not know. */
+// By plan NAME, like the lines below; the keys `analyses_paid` and `analyses_basic` are what the server checks.
+function analysesWords(name: string, inTrial: boolean): string | null {
+  if (inTrial || name === "Business") return "All 16 questions and your own Analysis Recipes";
+  if (name === "Team") return "4 everyday questions: heading, Target, usual, moves with";
+  return name === "Free" || name === "Founder" ? "Not included: analysis questions come with the Team and Business plans" : null;
 }
 
 /** What the plan includes of Promotion (GLOSSARY: Promotion; spec 0136): Business and the trial. Null on a plan name Ziffr does not know, such as a self-hosted Ziffr's, where it is always there. */
@@ -120,7 +122,7 @@ export function PlanCard({ usage: u, plan = null, trial: running, owner = false,
         </div>
         <div className={PART}>
           <h3 className={LABEL}>Analyses</h3>
-          <p className="mt-1 break-words">{analysesWords(name, days !== null)}</p>
+          <p className="mt-1 break-words">{analysesWords(name, days !== null) ?? "All 16 questions and your own Analysis Recipes"}</p>
           <p className={`mt-1 ${LABEL}`}>Takeaways and Heads-ups are always free.</p>
         </div>
         <div className={PART}>

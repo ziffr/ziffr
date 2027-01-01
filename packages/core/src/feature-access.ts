@@ -50,9 +50,10 @@ export const FEATURES = {
   // Ask Ziffr answering open questions in a chat app with the Workspace's own Model Key (spec 0119, ee/ask-ziffr). Team, Business and the Trial
   // carry it, not Free or Founder (Ziffr Cloud's data, as for the Analyses). The Round-up and the fixed answers are free and need no key.
   ask_with_own_key: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Ask Ziffr with your own Model Key: open questions answered in a chat app." },
-  // The Analyses of spec 0116: the twelve paid questions of the Method picker (analyses-gate.ts) and writing and running Analysis Recipes.
-  // Founder has Recipes but not the twelve; the demo Workspace has both on (see featureAccess); the plan values are Ziffr Cloud's data.
-  analyses_paid: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: the twelve questions of the Method picker that are included in Business." },
+  // The Analyses of spec 0116: the questions of the Method picker (analyses-gate.ts) and writing and running Analysis Recipes. Team has the four
+  // everyday questions, Business all sixteen and Recipes, Free and Founder none; the demo Workspace has all on (see featureAccess); the plan values are Ziffr Cloud's data.
+  analyses_basic: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: the four everyday questions of the Method picker." },
+  analyses_paid: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analyses: all sixteen questions of the Method picker and Where does each stand?." },
   analysis_recipes: { kind: "flag", combine: "override_replaces_size", tier: "paid", default: false, description: "Analysis Recipes: writing your own analyses and running them." },
   // Ratings and Goals (spec 0122): creating a Rating Metric and its Scale, the check-in, the Goal tile (ee/goals). Reading what exists never needs it.
   // Every paid plan from Founder onward carries it (Ziffr Cloud's data); the demo and Practice Workspaces have it on (see featureAccess).
@@ -273,10 +274,10 @@ export async function organisationFeatureAccess(organisationId: string, key: str
  * person's data. */
 export async function featureAccess(actor: Actor, key: string, now = new Date()): Promise<FeatureAccess> {
   featureDefinition(key);
-  // The demo Workspace shows the whole product (spec 0116, decision 5): both Analyses keys on, whatever the plan. A Practice Workspace follows its plan for those.
+  // The demo Workspace shows the whole product (spec 0116, decision 5): the Analyses keys on, whatever the plan. A Practice Workspace follows its plan for those.
   // Ratings and Goals are on in a Practice Workspace too (spec 0063): it starts as a copy of the demo, Goals and Ratings included, for any person on any
   // plan, and only the database says which Workspace that is (set when it is made, never changed), so no real Workspace gets it.
-  if ((actor.workspaceId === DEMO_WORKSPACE_ID && (key === "analyses_paid" || key === "analysis_recipes" || key === "goals_ratings")) || (key === "goals_ratings" && (await practiceFor(actor.workspaceId)))) return { key, kind: "flag", value: true, source: "default", endsAt: null, lapsed: false };
+  if ((actor.workspaceId === DEMO_WORKSPACE_ID && (key === "analyses_paid" || key === "analyses_basic" || key === "analysis_recipes" || key === "goals_ratings")) || (key === "goals_ratings" && (await practiceFor(actor.workspaceId)))) return { key, kind: "flag", value: true, source: "default", endsAt: null, lapsed: false };
   // A Trial Workspace answers for Release Lists itself: few Recipients while it runs, nothing once it has ended.
   // Trials exist only on hosted Ziffr, so elsewhere nothing is read.
   const trial = cloudEnabled() ? await trialReleaseListAccess(actor.workspaceId, key, now) : null;

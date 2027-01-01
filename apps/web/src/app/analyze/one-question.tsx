@@ -38,7 +38,7 @@ const MOST = 12;
 const text = (s: Record<string, number | string>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)]));
 
 /** The whole flow of the Analyze page, on one column. */
-export function OneQuestion({ numbers, start: first, openMore, recent, earlier: kept, recipes, developer, writes, writing, quiet }: {
+export function OneQuestion({ numbers, start: first, openMore, recent, earlier: kept, recipes, developer, writes, full, writing, quiet }: {
   numbers: Pickable[];
   /** The Metrics a link came with. */
   start: number[];
@@ -51,6 +51,8 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   developer: boolean;
   /** Whether the person may write a question of their own (Owner or Admin). */
   writes: boolean;
+  /** Whether the plan includes all sixteen questions (Where does each stand? follows them). */
+  full: boolean;
   writing: Writing;
   /** Heads-ups and Offered Metrics, quietly under the search. */
   quiet?: React.ReactNode;
@@ -183,7 +185,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
           {!failed && !list && <p className="text-muted-foreground">Looking at the Metrics…</p>}
           {list && (() => {
             const { main, more } = split(list.questions);
-            const standing = picked.length >= 3 && list.picked.length > 0;
+            const standing = full && picked.length >= 3 && list.picked.length > 0;
             const hasMore = more.length > 0 || mine.length > 0 || standing || writes;
             const show = view.more ? [...main, ...more] : main;
             return (

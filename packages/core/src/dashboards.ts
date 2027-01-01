@@ -3,6 +3,7 @@
 // a dashboard, saved widgets are their owner's, and every Metric a widget draws must be one the actor sees. A Note
 // Widget draws none: it keeps only its words, checked here. A Free Layout is made or changed only where the slide
 // editor that draws it has its key.
+import { TEMPLATE_QUESTION } from "./analyses-list";
 import { currentForecasts } from "./forecast-values";
 import { assertNoRatingAdded, assertNoRatingOnWidget, ratingIdsAmong, readsAllRatings } from "./rating-widget-guard";
 import { assertRevealConfirmed } from "./reveal-consent";
@@ -270,6 +271,11 @@ export async function specFrom(actor: Actor, source: DropSource, dashboardId: nu
   return spec;
 }
 
+/** A change to another view names one a dashboard has. */
+function assertDashboardView(template: string | undefined): void {
+  if (template && !isDashboardView(template)) throw new Forbidden();
+}
+
 /** Whether a Metric has final values for at least two periods, as this person may read them: decides only which View a dropped
  * Metric starts with. A period waiting for Approval or sent back does not count (it would tell that a history exists), and an
  * Offered Metric of another Workspace is judged by what its Offer carries. Any failure answers false: the plain Number. */
@@ -311,6 +317,7 @@ async function droppedSpec(actor: Actor, source: DropSource, dashboardId: number
       return { template: w.template, metric_ids: [], settings: await sectionSettings(actor, dashboardId, { ...s, sectionMetrics: seen }), title: w.title, ...TEMPLATES.section.size };
     }
     await assertSeesMetricsOrOffered(actor, widgetMetricIds(w.metric_ids ?? [], s));
+    await assertTemplatePlan(actor, w.template);
     // A copy of a pinned analysis is a new save: the plan and sight are checked like a pin, and it keeps a result of the copier's own run, never the saver's.
     if (w.template === "analysis") {
       const recipe = readRecipe(s.analysis);
@@ -354,13 +361,23 @@ async function droppedSpec(actor: Actor, source: DropSource, dashboardId: number
     s = analysisOnly(s);
   } else delete s.analysis;
   await assertSeesMetricsOrOffered(actor, widgetMetricIds(metricIds, s));
+  await assertTemplatePlan(actor, source.template);
   const t = templateOf({ template: source.template, settings: s });
   // A new Goals overview is called by its own name unless a person typed one: it has no single Metric whose name could stand for it.
   const typed = title(visitorOptionalText(actor, source.title, "name")) ?? (holdsManyRatings(source.template) ? TEMPLATES[source.template].label : null);
   return { template: source.template, metric_ids: metricIds, settings: s, title: await analysisTitle(actor, source.template, metricIds, s, typed), w: t.size.w, h: t.size.h };
 }
 
-// The result kept with a pin of a paid question over own Metrics (analyses-save.ts): `{ kept }` or nothing; never over an Offered Metric.
+// A Widget that works out an Analysis on every read (forecast, correlation, drivers, matrix) is made only where the plan includes its
+// question. Called after the sight check, so the plan sentence never shows that a Metric exists.
+async function assertTemplatePlan(actor: Actor, template: string): Promise<void> {
+  const question = TEMPLATE_QUESTION[template];
+  if (!question) return;
+  const { assertAnalysisAllowed } = await import("./analyses-gate"); // lazy: avoids a load cycle through Feature Access
+  await assertAnalysisAllowed(actor, question);
+}
+
+// The result kept with a pin of a question over own Metrics (analyses-save.ts): `{ kept }` or nothing; never over an Offered Metric.
 async function keptWith(actor: Actor, recipe: NonNullable<ReturnType<typeof readRecipe>>, metricIds: number[]): Promise<{ kept?: KeptResult }> {
   const { keptResult } = await import("./analyses-save");
   const kept = await keptResult(actor, recipe, (await notOwn(actor.workspaceId, metricIds)).length > 0);
@@ -492,7 +509,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   /** A Section's picks were sent anew: each is checked, none is dropped as a stored one. */ strictPicks?: boolean }, opts: { confirmReveal?: boolean; expectedCount?: number;
   /** Set only by the core (`setWidgetMetrics`), never from a browser: Metrics already on the widget need no sight of the actor's to stay. */ keepUnseen?: boolean } = {}) {
   const cur = await editableWidget(actor, id);
-  if (patch.template && !isDashboardView(patch.template)) throw new Forbidden();
+  assertDashboardView(patch.template);
   // Where a Free Layout cannot be drawn it is kept as it is: not changed, and not turned into another view.
   if (cur.template === "canvas" || patch.template === "canvas") refuseFreeLayout();
   const own = ownUpdate(cur.template, patch.template);
@@ -530,6 +547,7 @@ export async function updateWidget(actor: Actor, id: number, patch: { template?:
   if (newSettings) await assertVisitorRoom(actor, cur.dashboard_id, newSettings, id);
   // A Rating already on the widget stays; none is added (rating-widget-guard.ts).
   await assertNoRatingAdded(actor.workspaceId, cur, { metricIds: metricIdsNow, settings: newSettings, template: patch.template });
+  if (patch.template && patch.template !== cur.template) await assertTemplatePlan(actor, patch.template);
   const update: Record<string, unknown> = {};
   if (patch.title !== undefined) update.title = title(visitorOptionalText(actor, patch.title, "name"));
   // A pinned analysis's title is looked at again whenever its title or its recipe changes (see analysisTitle).
