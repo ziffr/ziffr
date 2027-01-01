@@ -319,7 +319,9 @@ describe("the asked numbers for a new period", () => {
     const next = shiftPeriod(quarter, "quarter", 1);
     expect([...after.keys()].filter((p) => p > periodEnd(quarter, "quarter") && p <= periodEnd(next, "quarter")).length).toBeGreaterThanOrEqual(12);
     await setPackNumbers(t.by, id, { span: "this", numbers: [{ id: sam.id, value: 300 }] });
-    const current = periodStart(new Date(), "week", 1);
+    // The first week that begins in this quarter: early in a quarter the running week began in the one before, and is left alone.
+    const week = periodStart(new Date(), "week", 1);
+    const current = week < quarter ? shiftPeriod(week, "week", 1) : week;
     expect((await series()).get(current)).not.toBe(before.get(current));
   });
 
