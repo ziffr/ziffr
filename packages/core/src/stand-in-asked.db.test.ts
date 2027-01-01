@@ -56,6 +56,7 @@ const byLink = async (ws: string, code: string, text: string, promptId?: number)
   return submitValue({ source: "web_form", sender: code, text, promptId, workspaceId: ws }, quiet());
 };
 
+afterEach(() => { vi.useRealTimers(); });
 describe("asking a Stand-in (ticket #3652)", () => {
   it("asks a Stand-in who holds nothing else, and their answer is the absent person's", async () => {
     const { w, sara, tom, m } = await setup();
@@ -152,7 +153,11 @@ describe("asking a Stand-in (ticket #3652)", () => {
     await w.share(visits.id, tom);
     await w.token(visits.id, tom);
     await w.patchMetric(visits.id, { workflow_id: wf, created_at: new Date(Date.now() - 200 * 86_400_000).toISOString() });
-    const log = await runWorkflows(w.id, shiftPeriod(thisMonth(), "day", 25), mia, { queue: true });
+    // The run's day and the day Tom fills in are the same one, past the Due Date: a Stand-in may not fill in before it.
+    const runDay = shiftPeriod(thisMonth(), "day", 25);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${runDay}T12:00:00Z`));
+    const log = await runWorkflows(w.id, runDay, mia, { queue: true });
     expect(log.join("\n")).toMatch(/asked the stand-in/);
     expect((await promptsOf(m.id)).filter((p) => p.submitter_id === tom && p.stands_in_for === sara)).toHaveLength(1);
     // The run asks Tom for everything in one Combined Prompt, each figure with its own Token.

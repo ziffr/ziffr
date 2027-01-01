@@ -1,7 +1,7 @@
 // The Sections of a Dashboard on a deck Ziffr makes, against the database (GLOSSARY: Section, Deck, Snapshot Part, View Link): what is stored, what each reader's line says, that somebody
 // who sees only a part gets nothing that was worded about the whole, and that a deck too long is refused before anything is made.
 import type { DeckDescription, SlideDescription } from "@ziffr/pack/deck-description";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { createDashboard, placeWidget, saveLayout, updateWidget } from "./dashboards";
 import { db } from "./db";
@@ -99,6 +99,10 @@ describe("a deck of a Dashboard with Sections", () => {
 });
 
 describe("a deck with a late value, for people outside", () => {
+  // A Schedule reaches only so far back: on a later day the months before the Snapshot's would no longer count as late.
+  beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-11-20T12:00:00Z")); });
+  afterEach(() => { vi.useRealTimers(); });
+
   /** Revenue is asked from Ben and long overdue. */
   async function overdue() {
     const t = await setUp();

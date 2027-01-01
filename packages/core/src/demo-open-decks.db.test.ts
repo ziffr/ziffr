@@ -183,8 +183,11 @@ describe("a visitor's own Snapshots", () => {
     await asVisit(async () => {
       const id = await dash.createDashboard(sara, "Doomed board");
       await dash.placeWidget(sara, id, { type: "metric", id: metric });
-      await withSnapshotTurn(sara, who, (turn) => snapshots.takeSnapshot(sara, id, { kind: "month", start: lastMonth() }, { turn: turn ?? undefined }));
-      await expect(snapshots.assertSnapshotRoom(sara, id, { kind: "month", start: lastMonth() })).rejects.toThrow(/already/);
+      // The month before last: it is closed on any day, while last month's Snapshot is an interim one until its closing day, and that one may be taken again.
+      const n = new Date();
+      const closed = { kind: "month", start: new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth() - 2, 1)).toISOString().slice(0, 10) };
+      await withSnapshotTurn(sara, who, (turn) => snapshots.takeSnapshot(sara, id, closed, { turn: turn ?? undefined }));
+      await expect(snapshots.assertSnapshotRoom(sara, id, closed)).rejects.toThrow(/already/);
       // The seed's Snapshots were made before the seed was done: they are not counted against the visitors' 20.
       const seeded = (await db().from("dashboard_snapshots").select("created_at").eq("workspace_id", DEMO_WORKSPACE_ID).order("created_at").limit(1).single()).data;
       expect(seeded).toBeDefined();

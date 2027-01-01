@@ -14,6 +14,13 @@ import { listHeadsUps, resetHeadsUpBudget, scanWorkspace } from "./heads-ups";
 import { holdFor } from "./quiet-hours";
 import { workspace, opened, rowsOf } from "./test/db-fixtures";
 
+// The day the Workspace is on where a list is worked out again (a capped Workspace); every other test keeps its own.
+const clock = vi.hoisted(() => ({ today: null as string | null }));
+vi.mock("./workspace-clock", async (original) => {
+  const real = await original<typeof import("./workspace-clock")>();
+  return { ...real, workspaceToday: async (ws: string, now?: Date) => clock.today ?? real.workspaceToday(ws, now) };
+});
+
 // A way to make the one send fail, to see that what was counted for it is given back.
 const failing = { on: false };
 vi.mock("./deliveries", async (original) => {
@@ -554,6 +561,10 @@ describe("the tables are the core's alone", () => {
 });
 
 describe("the list over a Workspace that is over the cap", () => {
+  // Here the list is scanned again as it is read, and the values end in mid 2026.
+  beforeEach(() => { clock.today = TODAY; });
+  afterEach(() => { clock.today = null; });
+
   it("keeps a person's own scan for a few minutes, never for another set of Metrics, and fails closed over the budget", async () => {
     const { w, ben, ids, actor, shareAll, scan } = await setup(["p0a", "p0b", "p1a", "p1b"]);
     await shareAll(ben, ["p0a", "p0b"]);
