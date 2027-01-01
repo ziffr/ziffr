@@ -85,11 +85,12 @@ export function Answer({ done, title, name, slug, developer, writing, children }
               </>
             ) : (
               <>
-                <dl className="grid grid-cols-[minmax(0,1fr)_max-content] gap-x-4 gap-y-1.5">
+                <dl className="space-y-1.5">
                   {t.numbers.map((n) => (
-                    <div key={n.label} className="contents">
-                      <dt className="break-words">{n.label}</dt>
-                      <dd className="fig text-right">{n.text}</dd>
+                    // A value too long to sit beside its label drops under it; neither is squeezed.
+                    <div key={n.label} className="flex flex-wrap items-baseline justify-between gap-x-4">
+                      <dt className="min-w-0 break-words">{n.label}</dt>
+                      <dd className="fig ml-auto min-w-0 max-w-full text-right break-words whitespace-normal">{n.text}</dd>
                     </div>
                   ))}
                 </dl>
