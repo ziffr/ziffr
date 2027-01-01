@@ -90,8 +90,8 @@ describe("a value sent to a person's own address", () => {
 
   it("records nothing and says nothing to anyone who has only the address", async () => {
     const s = await setup();
-    // Another sender, also one the provider vouches for.
-    expect(await s.send({ from: address("eve") })).toBe("wrong_sender");
+    // Another sender nobody vouches for.
+    expect(await s.send({ from: address("eve"), auth: "none" })).toBe("wrong_sender");
     // The person's address forged, and the provider saying so.
     expect(await s.send({ auth: "fail" })).toBe("unverified");
     // An address nobody has.
@@ -103,6 +103,20 @@ describe("a value sent to a person's own address", () => {
     expect(await s.values()).toEqual([]);
     expect(s.outbox).toEqual([]);
     expect(await rowsOf("held_replies", { workspace_id: s.w.id })).toEqual([]);
+  });
+
+  it("tells a vouched-for other sender once that nothing was recorded, without naming anything, and tells the person", async () => {
+    const s = await setup();
+    const other = address("eve");
+    expect(await s.send({ from: other })).toBe("wrong_sender");
+    expect(await s.send({ from: other })).toBe("wrong_sender");
+    expect(await s.values()).toEqual([]);
+    expect(s.outbox.map((m) => m.to)).toEqual([other, s.mail]);
+    expect(s.outbox[0]).toMatchObject({ subject: "Your reply was not recorded" });
+    expect(s.outbox[0]!.replyTo).toBeUndefined();
+    expect(JSON.stringify(s.outbox[0])).not.toContain(s.mail);
+    expect(JSON.stringify(s.outbox[0])).not.toContain("Calories");
+    expect(JSON.stringify(s.outbox)).not.toContain(s.to.slice(4, 36));
   });
 
   it("records nothing from a forwarded message, an attached one, quoted words or the subject, and tells only the person", async () => {

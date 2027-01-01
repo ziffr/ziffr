@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { takeReplyTest } from "./installation-replies";
 import { sendChannelTestThanks, takeChannelTestEmail } from "./channel-test";
 import { holdReply } from "./held-replies";
-import { noticeWrongSender } from "./reply-notices";
+import { answerWrongSender, noticeWrongSender } from "./reply-notices";
 import { newText, replyHtmlText } from "./reply-cleaning";
 import { replyFacts, replyFactsLine, type ReplyFacts } from "./reply-facts";
 import { insertSealed } from "./sealed-columns";
@@ -188,7 +188,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const token = email.tokens[0];
   // No reply address: perhaps a person's own Quick add address (spec 0077), taken by its own rules.
   if (!token && email.unasked) {
-    return takeUnaskedEmail(email.unasked, email, effects, { total: () => claimInbound("total", INBOUND_TOTAL), sayLimited: (id) => claimInbound(`capture-slow:${id}`, 1) });
+    return takeUnaskedEmail(email.unasked, email, effects, { total: () => claimInbound("total", INBOUND_TOTAL), sayLimited: (id) => claimInbound(`capture-slow:${id}`, 1), any: claimInbound });
   }
   if (!token) return "unknown_token";
   const { data: d } = await db().from("deliveries").select("id, workspace_id, recipient_id, kind, action_id, prompt_id, combined, connector, created_at").eq("reply_token", token).maybeSingle();
@@ -204,7 +204,10 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
       if (address && (await claimInbound(`channel-test:${d.id}`, 1))) await sendChannelTestThanks(d.workspace_id, address, effects.transport);
       return "test";
     }
-    if (result === "wrong_sender") return "wrong_sender";
+    if (result === "wrong_sender") {
+      await tellWrongSender(d, await addressIn(d.workspace_id, d.recipient_id), email, effects.transport, true);
+      return "wrong_sender";
+    }
   }
   if (!d || d.connector !== "email" || d.workspace_id === DEMO_WORKSPACE_ID) return "unknown_token";
   // An ended trial takes no reply and answers none, as if the message were too old (spec 0021).
@@ -213,8 +216,7 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const address = await addressIn(d.workspace_id, d.recipient_id);
   if (!address || !email.from || email.from !== address.toLowerCase()) {
     const outcome = await log(d, "wrong_sender");
-    // The person is told at the address the Delivery went to, never the sender's: a forged mail must not write to a stranger.
-    if (address) await noticeWrongSender(d, address, claimInbound, effects.transport);
+    await tellWrongSender(d, address, email, effects.transport);
     return outcome;
   }
   // A From header can be forged by anyone holding the email (a forwarded copy). Approvals, which change what is
@@ -251,6 +253,13 @@ export async function receiveEmail(email: InboundEmail, effects: { submission?: 
   const outcome = await holdReply(d, email.text, address, async () => {}, effects.heldReplyId, offerTag);
   await db().from("inbound_emails").update({ outcome: outcome === "held" ? "held" : "unverified" }).eq("id", claim.id);
   return outcome;
+}
+
+// A reply from another address is told to the person at the address the Delivery went to, and, only where the provider
+// vouched for the sender, answered there too with words that name nothing (reply-notices.ts): forged mail writes to nobody new.
+async function tellWrongSender(d: Parameters<typeof noticeWrongSender>[0], address: string | null, email: InboundEmail, transport?: MailTransport, stillWaiting = false): Promise<void> {
+  if (address) await noticeWrongSender(d, address, claimInbound, transport, stillWaiting);
+  await answerWrongSender(d, email, claimInbound, transport, stillWaiting);
 }
 
 /** Records, in the Workspace's intake log, what a refused message was made of: counts and names, never its words. A failure here changes nothing. */

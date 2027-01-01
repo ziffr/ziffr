@@ -202,7 +202,8 @@ describe("replies by email", () => {
     expect(told).toHaveLength(1);
     expect(told[0].Snippet).not.toMatch(/Yes it is right/);
     expect(JSON.stringify(told)).not.toContain(stranger);
-    expect(await mails(stranger, "")).toHaveLength(0);
+    // The vouched-for sender is answered once, with words that name nobody and nothing.
+    expect(await mails(stranger, "Your reply was not recorded")).toHaveLength(1);
     // A second wrong-sender reply the same day sends no second mail.
     expect(await receiveEmail(await parseInbound(reply({ from: stranger, token: d!.reply_token!, text: "Again." })))).toBe("wrong_sender");
     expect(await mails(benMail, "Your reply was not recorded")).toHaveLength(1);
@@ -246,7 +247,7 @@ describe("replies by email", () => {
     await setActionStatus(w.actor(sara), closed, "closed");
     expect(await wrong(closedToken)).toBe("wrong_sender");
     expect(await mails()).toBe(0);
-    // A figure request (no Action): nothing here, the First Steps line stays.
+    // A figure request that is not there: nothing is awaited.
     expect(await noticeWrongSender({ id: 999999, workspace_id: w.id, recipient_id: ben, action_id: null }, benMail, async () => true)).toBe(false);
     // The open one is told once; further questions of the same inbox are told up to the daily limit, then no more.
     expect(await wrong(await tokenOf(open))).toBe("wrong_sender");
@@ -256,6 +257,32 @@ describe("replies by email", () => {
       await wrong(await tokenOf(id));
     }
     expect(await mails()).toBe(3);
+  });
+  it("tells both about a request for a value answered from another address, and only the person when nobody vouches", async () => {
+    const { w, m, d, annMail } = await promptFor();
+    const found = async (to: string) => {
+      const { messages } = (await (await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:"${to}" subject:"Your reply was not recorded"`)}`)).json()) as { messages: { ID: string }[] };
+      return Promise.all(messages.map(async ({ ID }) => (await (await fetch(`${MAILPIT}/api/v1/message/${ID}`)).json()) as { Text: string; HTML: string; ReplyTo: unknown[] }));
+    };
+    const unvouched = address("forger"); const failed = address("failed"); const other = address("other");
+    const send = async (raw: string) => receiveEmail(await parseInbound(raw), { submission: quiet() });
+    expect(await send(reply({ from: unvouched, token: d.reply_token!, text: "99", unvouched: true }))).toBe("wrong_sender");
+    expect(await send(reply({ from: failed, token: d.reply_token!, text: "99" }).replace("dmarc=pass", "dmarc=fail"))).toBe("wrong_sender");
+    expect(await send(reply({ from: other, token: d.reply_token!, text: "99 secret words" }))).toBe("wrong_sender");
+    expect(await valuesOf(m.id)).toEqual([]);
+    expect(await found(annMail)).toHaveLength(1);
+    expect(await found(unvouched)).toHaveLength(0);
+    expect(await found(failed)).toHaveLength(0);
+    const [answer] = await found(other);
+    expect(answer!.Text).toContain("nothing was recorded");
+    expect(answer!.ReplyTo).toEqual([]);
+    const all = `${answer!.Text}${answer!.HTML}`;
+    for (const private_ of [annMail, "Field visits", "secret words", d.reply_token!, w.id, "/submit/", "/actions/"]) expect(all).not.toContain(private_);
+    // Once the value is in, nothing is awaited and nobody is written to.
+    expect(await send(reply({ from: annMail, token: d.reply_token!, text: "5 visits" }))).toBe("recorded");
+    const late = address("late");
+    expect(await send(reply({ from: late, token: d.reply_token!, text: "99" }))).toBe("wrong_sender");
+    expect(await found(late)).toHaveLength(0);
   });
   it("puts a reply about a question into its Thread, and a Correction line as a proposed Correction", async () => {
     const w = await ws(); const sara = await w.person("owner", { email: address("sara") }); const ben = await w.person("member", { email: address("ben") });
