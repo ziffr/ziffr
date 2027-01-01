@@ -70,8 +70,11 @@ const READS: readonly string[] = [
   "paste-actions:pasteTemplateFile",
   "paste-actions:pasteReasonsFor",
   "paste-actions:previewPaste",
+  "picker-actions:analyzeData",
+  "picker-actions:analyzeQuestions",
+  // Keeps a person's own question; the action returns before writing in the demo, which keeps it in the page only.
+  "picker-actions:analyzeRemember",
   "picker-actions:pickerExample",
-  "picker-actions:pickerList",
   "picker-actions:pickerRun",
   "picker-actions:standingRun",
   "picker-actions:standingState",

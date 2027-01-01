@@ -521,7 +521,7 @@ A Dashboard a person keeps in the sidebar under Dashboards, for the ones they op
 _Avoid_: Favorite, bookmark, starred
 
 **Analysis Canvas**:
-The Metrics a person has set up to ask questions of, on the **Analyze** page. The page shows one thing at a time: pick a number, pick a question, read the answer (a headline, how strong it is where the result says so, and a chart of the very numbers behind it). It offers only the questions that fit the picked Metrics and that the plan includes. An Offered Metric a person takes in is kept on their Analysis Canvas. Not a Target Range: that word is only for the range a Metric aims for.
+The Metrics a person has set up to ask questions of, on the **Analyze** page. The page shows one thing at a time: pick a Metric, pick a question, read the answer (a headline, how strong it is where the result says so, and a chart of the very values behind it). It offers only the questions that fit the picked Metrics and that the plan includes. An Offered Metric a person takes in is kept on their Analysis Canvas. Not a Target Range: that word is only for the range a Metric aims for.
 _Avoid_: Workbench, lab
 
 **Developer tools**:
@@ -533,7 +533,7 @@ The page under **Developer → Design** where a View Design or an Analysis Recip
 _Avoid_: Editor, sandbox, studio
 
 **Earlier answers**:
-The questions a person asked on the Analyze page, kept per person and Workspace: the question, the Metrics and the inputs, never the answer. Opening one works the answer out again with the numbers of today and the same checks; one that names a Metric the person no longer sees is not shown at all. Leaving the Workspace or erasing the account removes them; the demo keeps them only while the page is open.
+The questions a person asked on the Analyze page, kept per person and Workspace: the question, the Metrics and the inputs, never the answer. Opening one works the answer out again with the values of today and the same checks; one that names a Metric the person no longer sees is not shown at all. Leaving the Workspace or erasing the account removes them; the demo keeps them only while the page is open.
 _Avoid_: history, saved analyses (a Saved Analysis is something else), log
 
 **Analysis**:

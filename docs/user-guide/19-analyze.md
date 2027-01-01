@@ -9,12 +9,12 @@ You need no statistics and no setup. Everyone in the Workspace can use Analyze w
 
 ## Ask a question
 
-Analyze shows one thing at a time: pick a number, pick a question, read the answer.
+Analyze shows one thing at a time: pick a Metric, pick a question, read the answer.
 
 Example: Northwind wants to know where Revenue is heading.
 
 1. Choose **Analyze** in the sidebar.
-2. Under **Which number are you curious about?**, choose **Revenue**.
+2. Under **Which Metric are you curious about?**, choose **Revenue**.
 3. Choose **Where is it going?**.
 
 The answer is a headline in one sentence, how strong it is and a chart. With the Northwind example data it reads "Revenue is expected to be 126,604 € in February 2027 (likely between 120,389 € and 132,820 €)." Your figures differ with your data and the date.
@@ -56,9 +56,9 @@ The design now stands under **The Workspace's View Designs** and can be chosen i
 
 ### Putting Metrics on the canvas
 
-The first step lists a few numbers you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another number** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
+The first step lists a few Metrics you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another Metric** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
 
-The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. Heads-ups and offered numbers stand quietly under the list on the first step.
+The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. Heads-ups and Offered Metrics stand quietly under the list on the first step.
 
 ### Offered Metrics
 
@@ -66,15 +66,15 @@ Where Offers are on, Metrics offered by another Workspace of your Organisation c
 
 - Only their latest 120 values are used, and the answer says when older history was left out.
 - **What if it changes?** is not offered for them. Other questions work.
-- Guests, View Links and keys get no offered number.
+- Guests, View Links and keys get no Offered Metric.
 - If a Metric stops being offered, a saved result works with the others ("3 of 4 inputs used") or says "Not available". It never names the one that is gone.
-- A result from offered numbers cannot be kept as a Finding.
+- A result from Offered Metrics cannot be kept as a Finding.
 
 ## Pick a question
 
-Only questions that fit the numbers you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own [Analysis Recipes](#analysis-recipes) and, for Owners and Admins, **Write your own question**. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
+Only questions that fit the Metrics you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own [Analysis Recipes](#analysis-recipes) and, for Owners and Admins, **Write your own question**. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
 
-A question that needs something first, such as a value to reach, a day or other numbers to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
+A question that needs something first, such as a value to reach, a day or other Metrics to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
 
 | Question | Free in every plan |
 | --- | --- |
@@ -87,12 +87,12 @@ Takeaways and Heads-ups are free in every plan.
 ## The answer
 
 - The headline is what Ziffr found. Where a result has a strength (**Strong**, **Moderate**, **Weak** or **No clear link**), three dots show it; choose **why?** to read what it was compared on. Otherwise a line says how much history it is from.
-- The chart draws the numbers the sentence is written from, so they cannot disagree. A period with no value is a gap, never a 0. Where nothing honest can be drawn, there is no chart.
-- **Show the numbers** opens them at the side (full screen on a phone).
+- The chart draws the values the sentence is written from, so they cannot disagree. A period with no value is a gap, never a 0. Where nothing honest can be drawn, there is no chart.
+- **Show the values** opens them at the side (full screen on a phone).
 - **...** holds **Full screen**, **Open** the Metric and, with [Developer tools](28-your-settings.md) switched on, **Download as Analysis Recipe**.
-- **Ask something else about** your numbers, or **Start with another number**.
+- **Ask something else about** your Metrics, or **Start with another Metric**.
 
-Where Ziffr cannot tell, the headline says "We can't tell from these numbers yet." with what would help.
+Where Ziffr cannot tell, the headline says "We can't tell from these values yet." with what would help.
 
 **Earlier answers**, at the top, lists the questions you asked in this Workspace. Only the question, the Metrics and your inputs are kept, never the answer: opening one works it out again. One that names a Metric you no longer see is not listed. In the demo the list lasts only while the page is open.
 
@@ -100,56 +100,47 @@ Where Ziffr cannot tell, the headline says "We can't tell from these numbers yet
 
 | Question | It can | It cannot |
 | --- | --- | --- |
-| Where is it heading? | Show where the number is going if things go on | Know your plans, or promise |
+| Where is it going? | Show where the number is going if things go on | Know your plans, or promise |
 | Will we reach the Target? | Give the odds at this pace | Say whether you will |
-| Does A move with B? | Show whether two numbers went up and down together | Say one caused the other |
-| How do these Metrics move together? | Compare every pair | Say for sure that a linked pair is really linked |
-| Do A and B rise and fall in step? | Compare order only, so a few huge values do not rule it | Say how big a change is |
-| Still together when C is held the same? | Take the named Metrics out of the link | Allow for things you do not record |
-| Does A come before B? | Look for a delay | Prove that one leads to the other |
-| What moves B? | List places to look | Rule out a hidden cause |
-| What does B need to reach a value? | Say what each linked Metric would need to be | Promise that getting there brings B |
-| What if A changes? | Say what usually went with such a change | Say what will happen if you do it |
+| Do they move together? | Show whether two numbers went up and down together | Say one caused the other |
+| How do they move together? | Compare every pair | Say for sure that a linked pair is really linked |
+| Do they rise and fall in step? | Compare order only, so a few huge values do not rule it | Say how big a change is |
+| Is the link real, or is it the third? | Take the named Metrics out of the link | Allow for things you do not record |
+| Which one moves first? | Look for a delay | Prove that one leads to the other |
+| What affects it? | List places to look | Rule out a hidden cause |
+| What would it take to reach a value? | Say what each linked Metric would need to be | Promise that getting there brings B |
+| What if it changes? | Say what usually went with such a change | Say what will happen if you do it |
 | Did it work? | Compare the numbers with their earlier direction | Say your change made the difference |
-| Did something change, and when? | Find the likeliest day | Say what made the change |
-| Why did it change from last period? | Show what each row added or took away | Say why a row moved |
-| What is usual for it? | Give the usual range | Say why a value is high or low |
-| Biggest rows / few rows that make up most | Add up shares of the latest Breakdown | Say whether depending on a few is good or bad |
+| When did it change? | Find the likeliest day | Say what made the change |
+| Why did it change? | Show what each row added or took away | Say why a row moved |
+| Is this normal? | Give the usual range | Say why a value is high or low |
+| How much do the biggest rows make up?, Which rows matter most? | Add up shares of the latest Breakdown | Say whether depending on a few is good or bad |
 | Where does each stand? | Show which of your units is ahead | Say why, or allow for size |
 
-## The results
+## What the charts show
 
-The answer sits under the canvas, so you read your Metrics and what Ziffr says together. Above an answer that came from a Heads-up stands "Your Heads-up:" and its sentence. Each result has:
-
-- the question as title, with the names of the Metrics ("About Revenue")
-- what Ziffr found and how sure it is, then the sentence and any caution
-- a chart, the basis of the comparison, **How sure are we?** and **Show the numbers**
-- **Save as widget**, and for some questions **Download as Analysis Recipe**
-
-The page keeps the last three answers; click a title to fold one away. Taking a Metric off the canvas does not remove its answers; **Clear** or leaving the page does. A Method that cannot answer says why in plain words in the same place.
-
-The chart draws the numbers the sentence is written from, so they cannot disagree. A period with no value is a gap, never a 0. Where nothing honest can be drawn, there is no chart. The sentence is also its text alternative, and you can reach a chart with the keyboard. Lines in different units get their own axes. A very long daily history is thinned for drawing only.
+The sentence is also the chart's text alternative, and you can reach a chart with the keyboard. Lines in different units get their own axes. A very long daily history is thinned for drawing only.
 
 | Question | The chart shows |
 | --- | --- |
-| Where is it heading?, Will we reach the Target? | Values so far, the dashed forecast with its range and, for the Target, the Target Range |
-| Does A move with B?, Do they rise and fall in step? | Both over time, and a dot for each period they share |
-| Still together when C is held the same? | Both over time, no dots |
-| Does A come before B? | A bar for each delay, the "best delay" solid |
-| What moves B?, What does B need? | B as it was and as the fit expects it (dashed), with each Metric's share or the value to reach |
-| What if A changes? | One row for your change and one for each Metric it reaches, each on its own scale |
+| Where is it going?, Will we reach the Target? | Values so far, the dashed forecast with its range and, for the Target, the Target Range |
+| Do they move together?, Do they rise and fall in step? | Both over time, and a dot for each period they share |
+| Is the link real, or is it the third? | Both over time, no dots |
+| Which one moves first? | A bar for each delay, the "best delay" solid |
+| What affects it?, What would it take to reach a value? | B as it was and as the fit expects it (dashed), with each Metric's share or the value to reach |
+| What if it changes? | One row for your change and one for each Metric it reaches, each on its own scale |
 | Did it work? | The day marked, with where the trend pointed and where the Metric was, on average |
-| Did something change, and when? | The date marked with the line before and after it, or only the values |
+| When did it change? | The date marked with the line before and after it, or only the values |
 | Why did it change? | What each row added or took away (down is hatched), and the total |
-| What is usual? | The usual range as a band, the middle value and your value. A range from fewer than 12 values reads "Too early to tell" for a value inside it |
-| Biggest rows, few rows that make up most | Each row's share, largest first, with a running total |
-| How do these Metrics move together? | A grid of pairs with the link number and strength word. It cannot be saved as a widget from here |
+| Is this normal? | The usual range as a band, the middle value and your value. A range from fewer than 12 values reads "Too early to tell" for a value inside it |
+| How much do the biggest rows make up?, Which rows matter most? | Each row's share, largest first, with a running total |
+| How do they move together? | A grid of pairs with the link number and strength word. It cannot be kept on a dashboard from here |
 
 **Download as Analysis Recipe** saves the method as a file with its Metrics left open (rank, partial and lagged correlation, the usual range and What moves B?). It is the recipe only; to use it, put it under `analysis` in a View Design. A View Design added to the Workspace can go into a [Starter Kit](23-starter-kits.md#export-as-starter-kit). See [Writing an Analysis Recipe](../guides/analysis-recipes.md#from-the-method-picker).
 
 ### Did it work?
 
-Ask it from **What changed?**. Give **Which day did it start?** (required) and, if you like, **A Metric it should not have touched**. If you have no day, ask **Did something change, and when?** instead: it looks for the day itself.
+It is under **More questions**. Give **Which day did it start?** (required) and, if you like, **A Metric it should not have touched**. If you have no day, ask **When did it change?** instead: it looks for the day itself.
 
 Ziffr needs at least 6 periods before the day. Without a day, it needs at least 8 periods. The answer is a range, not a verdict, for example "After 1 Jun 2026, Revenue ran about 924 € below where its change from a year before pointed (likely between −4,030 € and +2,181 €). These numbers can't tell a change from its usual ups and downs, so no change is claimed." The range is built to hold the real difference about 4 times in 5, and the result ends: "This compares what happened with where the earlier trend pointed; it does not show what made the difference."
 
@@ -180,7 +171,7 @@ Each has a line saying what it can show, and **Show the numbers**. A link can al
 
 | Button | Effect |
 | --- | --- |
-| **Look** | Puts its Metrics first on the canvas and answers the question that fits. It looks at all your values, so it can read differently. On a phone, **Look** on a one-Metric Heads-up opens the Metric's page. |
+| **Look** | Opens Analyze with its Metrics picked and answers the question that fits. It looks at all your values, so it can read differently. |
 | **Not useful** | Hides that Heads-up for you, for good. |
 | **Mute** and a Metric | Hides every Heads-up about that Metric, in the list and by message. To undo, open [Emails](app:/settings/emails), find **Metrics you muted** and choose **Hear about it again**. |
 

@@ -7,11 +7,11 @@ On [Analyze](app:/analyze) you ask a plain question about your numbers and get a
 
 ## Ask a question
 
-1. Choose **Analyze**, then the number you are curious about. **+ Add another number** adds one to compare with; the first is the one the question is about.
-2. Choose your question. Only questions that fit your numbers and your plan are listed; **More questions** has the less common ones.
+1. Choose **Analyze**, then the Metric you are curious about. **+ Add another Metric** adds one to compare with; the first is the one the question is about.
+2. Choose your question. Only questions that fit your Metrics and your plan are listed; **More questions** has the less common ones.
 3. Fill in what it asks for, if it asks, and choose **Show me**.
 
-You see the answer, a **Takeaway**: a headline, how strong it is where the result says so (choose **why?**) and a chart. **Show the numbers** opens the numbers behind it. **Keep on a Dashboard** keeps the question.
+You see the answer, a **Takeaway**: a headline, how strong it is where the result says so (choose **why?**) and a chart. **Show the values** opens the values behind it. **Keep on a Dashboard** keeps the question.
 
 For example, pick Northwind's Revenue and Cost and choose **Do they move together?** The answer is "Yes, they move together", "Revenue and Cost tend to move together over 41 months (strong)." A chart shows the change in each month.
 

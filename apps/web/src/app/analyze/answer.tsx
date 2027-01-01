@@ -1,6 +1,6 @@
 "use client";
 // The answer to one question on the Analyze page (GLOSSARY: Analyze, Takeaway; spec 0153): the headline, how strong it is where the
-// result says so, the picture, and what can be done with it. The numbers and "why?" open a panel at the side (the whole screen on a
+// result says so, the picture, and what can be done with it. The values and "why?" open a panel at the side (the whole screen on a
 // phone). Only what the core returned to this person is shown.
 import { useState, useTransition } from "react";
 import Link from "next/link";
@@ -48,7 +48,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
   };
   return (
     <div className="space-y-4">
-      <h1 id="answer-headline" dir="auto" className="text-2xl font-semibold text-balance break-words">{refused ? "We can't tell from these numbers yet." : t.sentence}</h1>
+      <h1 id="answer-headline" dir="auto" className="text-2xl font-semibold text-balance break-words">{refused ? "We can't tell from these values yet." : t.sentence}</h1>
       {refused && <p className="text-muted-foreground">{t.refusal}</p>}
       {strength ? (
         <Button type="button" variant="outline" onClick={() => setPanel("sure")} className="min-h-11 gap-2 rounded-full">
@@ -60,7 +60,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
       {chart && <div data-result-chart className="min-w-0">{draw}</div>}
       <div className="flex flex-wrap items-center gap-2">
         {done.widget && <Button type="button" disabled={pending} onClick={keep} className="min-h-11">Keep on a Dashboard</Button>}
-        {!refused && <Button type="button" variant="outline" onClick={() => setPanel("numbers")} className="min-h-11">Show the numbers</Button>}
+        {!refused && <Button type="button" variant="outline" onClick={() => setPanel("numbers")} className="min-h-11">Show the values</Button>}
         <DropdownMenu>
           <DropdownMenuTrigger render={<Button type="button" variant="outline" aria-label="More" className="size-11" />}><MoreHorizontal aria-hidden /></DropdownMenuTrigger>
           <DropdownMenuContent align="start">
@@ -74,7 +74,7 @@ export function Answer({ done, title, name, slug, developer, writing, children }
       <FullScreenDialog open={full} onOpenChange={setFull} name={title}>{draw}</FullScreenDialog>
       <Sheet open={panel !== null} onOpenChange={(o) => !o && setPanel(null)}>
         <SheetContent side="right" className="w-full overflow-y-auto">
-          <SheetHeader><SheetTitle>{panel === "sure" ? "How sure is this?" : "The numbers"}</SheetTitle></SheetHeader>
+          <SheetHeader><SheetTitle>{panel === "sure" ? "How sure is this?" : "The values"}</SheetTitle></SheetHeader>
           <div className="space-y-3 px-4 pb-6 text-sm">
             {panel === "sure" ? (
               <>

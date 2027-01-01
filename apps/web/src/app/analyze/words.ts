@@ -1,13 +1,13 @@
 // The Analyze page's plain words (GLOSSARY: Analyze, Method; spec 0153): each question as a button's title and one line, which are the
 // common ones and which sit behind "More questions", and what a strength means. Pure, so it is tested without a browser.
 
-/** A question button: its title and the line under it. `x` is the number's name. */
+/** A question button: its title and the line under it. `x` is the Metric's name. */
 export type Words = { title: string; line: string; more?: boolean };
 
 const WORDS: Record<string, Words> = {
   usual: { title: "Is this normal?", line: "Is the latest value unusual?" },
   forecast: { title: "Where is it going?", line: "The next few periods." },
-  moves: { title: "What affects it?", line: "Which other numbers move it." },
+  moves: { title: "What affects it?", line: "Which other Metrics move it." },
   needs: { title: "What would it take to reach a value?", line: "You name the value.", more: true },
   "reach-target": { title: "Will we reach the Target?", line: "Yes or no, and how sure.", more: true },
   bridge: { title: "Why did it change?", line: "What is behind the latest change.", more: true },
@@ -47,7 +47,7 @@ export function strengthWords(text: string): { dots: number; means: string } {
   return { dots: 0, means: "There is too little, or too uneven, history to say." };
 }
 
-/** Earlier questions, newest first, each question about the same numbers once. */
+/** Earlier questions, newest first, each question about the same Metrics once. */
 export function withEarlier<T extends { question: string; metricIds: number[] }>(list: T[], next: T): T[] {
   const key = (a: T) => `${a.question}:${a.metricIds.join(",")}`;
   return [next, ...list.filter((a) => key(a) !== key(next))].slice(0, 30);

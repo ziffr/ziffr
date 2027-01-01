@@ -459,7 +459,7 @@ In a read-only demo you can open the pages and try the forms. Where something wo
 
 ### The guided tour
 
-A **Guided tour** card on Home shows the next step, with **Open**, **Done, next step** and **All steps** (**Hide the steps** closes the list, and the circle beside a step marks it done or not done). The six steps are Look at a dashboard, See what others see, Analyze, Open a deck, Capture a value and Define a metric. The card goes when all are done. Your browser remembers where you are.
+A **Guided tour** card on Home shows the next step, with **Open**, **Done, next step** and **All steps** (**Hide the steps** closes the list, and the circle beside a step marks it done or not done). The six steps are Look at a dashboard, See what others see, Analyze (pick **Cost**, then **What affects it?**, and keep the answer), Open a deck, Capture a value and Define a metric. The card goes when all are done. Your browser remembers where you are.
 
 ## The sidebar
 

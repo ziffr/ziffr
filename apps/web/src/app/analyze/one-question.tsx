@@ -1,5 +1,5 @@
 "use client";
-// The Analyze page (GLOSSARY: Analyze, Method, Earlier answers; spec 0153): one thing on the screen at a time. Pick a number, pick a
+// The Analyze page (GLOSSARY: Analyze, Method, Earlier answers; spec 0153): one thing on the screen at a time. Pick a Metric, pick a
 // question, give what the question needs, read the answer. Which questions exist for a pick, and every check, are the core's.
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
@@ -19,7 +19,7 @@ import { ShortHelp } from "./short-help";
 import { StandingEntry } from "./standing-entry";
 import { askFirst, split, withEarlier, wordsFor } from "./words";
 
-/** A number that can be picked: `from` names the other team of an Offered Metric, which may first have to be put on the canvas. */
+/** A Metric that can be picked: `from` names the other team of an Offered Metric, which may first have to be put on the canvas. */
 export type Pickable = { id: number; name: string; slug: string | null; from?: string };
 
 type Request = { entry: string; slots: Record<string, number[]>; settings: Record<string, string> };
@@ -31,7 +31,7 @@ type View =
   | { at: "recipe"; design: WorkspaceDesign; data: Data }
   | { at: "past" };
 
-/** The most numbers any question takes: twelve side by side. */
+/** The most Metrics any question takes: twelve side by side. */
 const MOST = 12;
 
 const text = (s: Record<string, number | string>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)]));
@@ -39,7 +39,7 @@ const text = (s: Record<string, number | string>) => Object.fromEntries(Object.e
 /** The whole flow of the Analyze page, on one column. */
 export function OneQuestion({ numbers, start: first, openMore, recent, earlier: kept, recipes, developer, writes, writing, quiet }: {
   numbers: Pickable[];
-  /** The numbers a link came with. */
+  /** The Metrics a link came with. */
   start: number[];
   openMore: boolean;
   /** Suggested first: used lately. */
@@ -159,27 +159,27 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
       {view.at === "pick" && (
         <>
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold text-balance">{picked.length ? `Which number should we put next to ${nameOf(picked[0])}?` : "Which number are you curious about?"}</h1>
+            <h1 className="text-2xl font-semibold text-balance">{picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : "Which Metric are you curious about?"}</h1>
             {!picked.length && <p className="text-muted-foreground">Pick one, then ask about it.</p>}
           </div>
           <Input type="search" aria-label="Type a name" placeholder="Type a name" value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 text-base" />
           <ul className="space-y-2">{shown.map((n) => button(n.name, n.from ? `From ${n.from}` : "", () => pick(n), String(n.id)))}</ul>
-          {shown.length === 0 && <p className="text-muted-foreground">{numbers.length ? "Nothing by that name." : "There are no numbers here yet."}</p>}
+          {shown.length === 0 && <p className="text-muted-foreground">{numbers.length ? "Nothing by that name." : "There are no Metrics here yet."}</p>}
           {!picked.length && quiet}
         </>
       )}
 
       {view.at === "questions" && (
         <>
-          <ul aria-label="Picked numbers" className="flex flex-wrap gap-2">
+          <ul aria-label="Picked Metrics" className="flex flex-wrap gap-2">
             {picked.map((id) => (
               <li key={id}><Button type="button" variant="secondary" onClick={() => drop(id)} aria-label={`Remove ${nameOf(id)}`} className="min-h-11 max-w-full rounded-full"><span dir="auto" className="truncate">{nameOf(id)}</span> <span aria-hidden>✕</span></Button></li>
             ))}
-            {picked.length < MOST && <li><Button type="button" variant="ghost" onClick={() => setView({ at: "pick" })} className="min-h-11">+ Add another number</Button></li>}
+            {picked.length < MOST && <li><Button type="button" variant="ghost" onClick={() => setView({ at: "pick" })} className="min-h-11">+ Add another Metric</Button></li>}
           </ul>
           <h1 className="text-2xl font-semibold text-balance break-words">What do you want to know about {about}?</h1>
           {failed && <p role="alert" className="text-muted-foreground">The questions could not be loaded. Reload the page to try again.</p>}
-          {!failed && !list && <p className="text-muted-foreground">Looking at the numbers…</p>}
+          {!failed && !list && <p className="text-muted-foreground">Looking at the Metrics…</p>}
           {list && (() => {
             const { main, more } = split(list.questions);
             const standing = picked.length >= 3 && list.picked.length > 0;
@@ -190,7 +190,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
                 <ul className="space-y-2">{show.map((q) => button(wordsFor(q.id, q.name).title, wordsFor(q.id).line, () => ask(q), q.id))}</ul>
                 {list.questions.length === 0 && (
                   <div className="space-y-2 text-muted-foreground">
-                    <p>{list.short?.short ? list.short.short.words : "No question fits these numbers yet. More periods with a value for each number would help."}</p>
+                    <p>{list.short?.short ? list.short.short.words : "No question fits these Metrics yet. More periods with a value for each Metric would help."}</p>
                     {list.short && <ShortHelp entry={list.short} />}
                   </div>
                 )}
@@ -236,7 +236,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
       {(view.at === "answer" || view.at === "recipe") && (
         <div className="flex flex-col items-start gap-1">
           <Button type="button" variant="link" onClick={() => setView({ at: "questions", more: false })} className="min-h-11 px-0 whitespace-normal">Ask something else about {about}</Button>
-          <Button type="button" variant="link" onClick={reset} className="min-h-11 px-0">Start with another number</Button>
+          <Button type="button" variant="link" onClick={reset} className="min-h-11 px-0">Start with another Metric</Button>
         </div>
       )}
 
@@ -252,7 +252,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   );
 }
 
-// What a question needs before it can run, on one small screen: further numbers (ticked to begin with) and the values it must have.
+// What a question needs before it can run, on one small screen: further Metrics (ticked to begin with) and the values it must have.
 function Inputs({ q, name, first, nameOf, pending, onRun }: { q: OfferedQuestion; name: string; first: number; nameOf: (id: number) => string; pending: boolean; onRun: (slots: Record<string, number[]>, settings: Record<string, string>) => void }) {
   const needed = askFirst(q.id, q.settings);
   const [chosen, setChosen] = useState<number[]>(q.ask ? q.ask.candidates.slice(0, q.ask.many.max) : []);
@@ -278,7 +278,7 @@ function Inputs({ q, name, first, nameOf, pending, onRun }: { q: OfferedQuestion
       {latest && needed.some((s) => s.kind === "number") && <p className="text-sm text-muted-foreground">The latest is {latest}.</p>}
       {q.ask && (
         <fieldset>
-          <legend className="mb-1 text-sm text-muted-foreground">Which numbers should we look at?</legend>
+          <legend className="mb-1 text-sm text-muted-foreground">Which Metrics should we look at?</legend>
           {q.ask.candidates.map((id) => (
             <label key={id} className="flex min-h-11 items-center gap-2">
               <NativeCheckbox checked={chosen.includes(id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, id] : chosen.filter((i) => i !== id))} />
