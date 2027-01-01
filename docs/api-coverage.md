@@ -367,6 +367,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `previewAddToEvery` (dashboard-metric-set.ts): the question asked on screen before "Add to every widget"
 - `createPickerMetric` (picker-metric.ts): "New Metric" inside a picker on screen; a program creates a Metric through the API's Metric endpoint
 - `createPickerMetricForWidget` (picker-metric.ts): the same from a Widget's tick list; a program creates a Metric and changes the Widget through the API
+- `addToMetricSet` (dashboard-metric-set.ts): the write behind "New Metric" in a Widget's tick list, which checks edit rights and sight
 - `addToEveryWidget` (dashboard-metric-set.ts): one step on the dashboard's screen; a program changes each widget's Metrics itself
 - `setMySettableLimit` (limits.ts): Your profile, Your limits (#518)
 - `mySettableLimits` (limits.ts): Your profile, Your limits (#518)
