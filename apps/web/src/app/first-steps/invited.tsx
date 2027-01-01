@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { firstName, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
+import { finishPath, finishTo, finishUrl, firstName, FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
 import type { InvitedStart } from "@ziffr/core/onboarding";
 import { FRAME_TAP as TAP } from "@/components/guided-frame";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { AboutFields } from "./about-fields";
 import { NameScreen } from "./name-screen";
 import { sendFirstNumber } from "./dashboard-actions";
+import { FinishStep } from "./finish-step";
 import { finishInvited, saveInvited } from "./actions";
 import { ScreenHeading } from "./parts";
 import { Progress } from "./progress";
@@ -32,7 +33,8 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
   const [area, setArea] = useState<string>(invited.area?.value ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const step = useSearchParams().get("step");
+  const query = useSearchParams();
+  const step = query.get("step");
   const atDashboard = step === "dashboard" && invited.mayCreate;
   const ready = step === "done" || atDashboard;
   const [values, setValues] = useState<Record<number, string>>({});
@@ -59,6 +61,13 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
     setBusy(false);
   }
 
+  // Who may add numbers sees the last screen before leaving; for anyone else it would not be true.
+  function out(url: string) {
+    const to = invited.mayCreate ? finishTo(url) : null;
+    if (to) window.history.pushState(null, "", finishUrl(to));
+    else leaveFor(workspaceId, url);
+  }
+
   const dashboardUrl = `${FIRST_STEPS_PATH}?step=dashboard`;
   const goOn = () => window.location.assign(dashboardUrl);
 
@@ -78,14 +87,19 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
         }
       }
       if (invited.mayCreate) return goOn();
-      leaveFor(workspaceId, "/");
+      out("/");
     } catch {
       setError(UNEXPECTED);
       setBusy(false);
     }
   }
 
-  const later = <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => leaveFor(workspaceId, "/")}>{invited.mayCreate ? "Finish later" : "Go to Ziffr"}</Button>;
+  const later = <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => out("/")}>{invited.mayCreate ? "Finish later" : "Go to Ziffr"}</Button>;
+
+  if (step === "finish" && invited.mayCreate) {
+    const to = query.get("to");
+    return <Column><FinishStep to={to} onGo={() => leaveFor(workspaceId, finishPath(to))} /></Column>;
+  }
 
   if (!ready && asksName && !name) return <Column><NameScreen onNamed={setName} />{later}</Column>;
 
@@ -122,8 +136,8 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
           <>
             <ScreenHeading key="ready" title={hello ? `You're all set, ${hello}.` : "You're all set."}>{invited.workspaceName} is yours to look around. You see what is shared with you.</ScreenHeading>
             <div className="flex flex-col gap-2">
-              {invited.hasDashboards && <Button type="button" className="h-11 w-full md:h-10" onClick={() => leaveFor(workspaceId, "/dashboards")}>Look at the Dashboards</Button>}
-              <Link href="/" className={cn(buttonVariants({ variant: invited.hasDashboards ? "ghost" : "default" }), TAP)} onClick={(e) => { e.preventDefault(); leaveFor(workspaceId, "/"); }}>Go to Ziffr</Link>
+              {invited.hasDashboards && <Button type="button" className="h-11 w-full md:h-10" onClick={() => out("/dashboards")}>Look at the Dashboards</Button>}
+              <Link href="/" className={cn(buttonVariants({ variant: invited.hasDashboards ? "ghost" : "default" }), TAP)} onClick={(e) => { e.preventDefault(); out("/"); }}>Go to Ziffr</Link>
             </div>
           </>
         ) : (
@@ -132,7 +146,7 @@ export function InvitedFlow({ workspaceId, invited, wizard, dashboard }: { works
             <AboutFields name={name} onName={asksName ? undefined : setName} area={invited.area ? { value: area, onChange: setArea } : undefined} />
             <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
             <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !name.trim()}>{busy ? "Saving…" : "Next"}</Button>
-            <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => leaveFor(workspaceId, "/")}>Later</Button>
+            <Button type="button" variant="ghost" className={cn("mt-2 w-full", TAP)} onClick={() => out("/")}>Later</Button>
           </form>
         )}
       </div>

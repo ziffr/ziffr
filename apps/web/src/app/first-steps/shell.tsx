@@ -1,7 +1,7 @@
 // What stands around a First Steps screen inside the app frame (specs 0093 and 0151; GLOSSARY: First Steps): the four
-// chapters as a bar, the open screen under it, the trial's facts while the first two chapters are open, and the way out.
+// chapters as a bar, the open screen under it, and the way out.
 // The sidebar and tab bar are the app's own (app-shell.tsx, and start-frame.tsx before a Workspace exists). The plan
-// screen has no bar and no way out of its own.
+// screen before them and the last screen after them have no bar and no way out of their own.
 import { ArrowLeft } from "lucide-react";
 import { chapterOf, FIRST_STEPS_CHAPTERS, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { FRAME_TAP as TAP, FullLoadLink } from "@/components/guided-frame";
@@ -32,15 +32,13 @@ type ShellProps = {
   onChange: (screen: FirstStepsScreen) => void;
   /** Leaves First Steps on purpose for a page of the app. */
   onLeave: (url: string) => void;
-  /** The trial's facts, drawn under the screen in the first two chapters. */
-  facts?: React.ReactNode;
   children: React.ReactNode;
 };
 
 /** The chapters around the open screen, with "Not now" or "Finish later" or "Back to Home" under them. */
-export function Shell({ screen, made, home = false, hasMetric = false, onBack, onChange, onLeave, facts, children }: ShellProps) {
+export function Shell({ screen, made, home = false, hasMetric = false, onBack, onChange, onLeave, children }: ShellProps) {
   const open = chapterOf(screen);
-  if (open === null) return <Column>{children}{facts && <div className="mt-6">{facts}</div>}</Column>;
+  if (open === null) return <Column>{children}</Column>;
   // "Not now" opens Metrics, where one can be added any day.
   const out = made && !hasMetric ? { words: "Not now", url: "/metrics" } : { words: "Finish later", url: "/" };
   const skipsAbout = home && !made;
@@ -69,7 +67,6 @@ export function Shell({ screen, made, home = false, hasMetric = false, onBack, o
           )}
         </div>
       )}
-      {open < 2 && facts && <div className="mt-6">{facts}</div>}
     </Column>
   );
 }

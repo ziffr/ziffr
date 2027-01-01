@@ -46,7 +46,7 @@ export function Closing({ data, leave }: { data: FirstStepsDone } & Pick<ScreenP
         </Panel>
       )}
       <p className="break-words text-sm">Asked for values: {data.asked}</p>
-      <Button type="button" className={MAIN_BUTTON} onClick={() => leave(board ?? "/")}>{board ? "Open dashboard" : "Open Ziffr"}</Button>
+      <Button type="button" className={MAIN_BUTTON} onClick={() => leave(board ?? "/")}>Next</Button>
       <section aria-labelledby="fs-next" className="space-y-2 pt-2">
         <h2 id="fs-next" className="text-sm font-medium">Optional next steps</h2>
         <Choices>

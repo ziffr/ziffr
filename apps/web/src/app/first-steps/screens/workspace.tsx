@@ -122,7 +122,8 @@ export function WorkspaceScreen({ context, answers, update, about, leave }: Scre
         </div>
       )}
       {!made && context.partnerCode && <p className="mt-4 break-words text-sm">{partnerWords(context.partnerCode)}</p>}
-      {!made && context.offer?.words && <p className="mt-4 text-sm">{context.offer.words}</p>}
+      {/* Only why no Workspace can be made: the trial is told on the last screen. */}
+      {!made && context.offer?.refused && context.offer.words && <p className="mt-4 text-sm">{context.offer.words}</p>}
       <p role="alert" className="mt-4 text-sm text-destructive empty:mt-0">{error}</p>
       <Button type="submit" className="mt-4 h-11 w-full md:h-10" disabled={busy || !answers.name.trim()}>
         {made ? (busy ? "Saving…" : "Save") : busy ? "Creating…" : "Create Workspace"}

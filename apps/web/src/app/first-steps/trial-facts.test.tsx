@@ -9,9 +9,11 @@ const html = (t: typeof trial) => renderToStaticMarkup(<TrialFacts trial={t} />)
 describe("TrialFacts", () => {
   it("says the trial's numbers and that it is deleted after the grace days", () => {
     const page = html(trial);
-    expect(page).toContain("Your free trial: 21 days");
+    expect(page).toContain("You are on a free 21-day Business trial, no card needed");
     for (const n of [12, 4, 60]) expect(page).toContain(`>${n}</span>`);
     expect(page).toContain("5 days to download your numbers");
+    expect(page).toContain("continue on a paid Business plan and keep all features.");
+    expect(page).not.toContain("on Free");
   });
 
   it("names Release Lists with their number, and not at all when a trial has none", () => {
@@ -22,5 +24,6 @@ describe("TrialFacts", () => {
   it("says a kept trial is kept", () => {
     expect(html({ ...trial, keeps: true })).toContain("your Workspace stays and nothing is deleted");
     expect(html({ ...trial, keeps: true })).not.toContain("before the Workspace is deleted");
+    expect(html({ ...trial, keeps: true })).toContain("keep all features, or on Free:");
   });
 });

@@ -3,7 +3,7 @@
 // and each step as an entry in the browser's history, so that a reload and the browser's Back both work.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useSearchParams } from "next/navigation";
-import { FIRST_STEPS_PATH, NO_ANSWERS, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { FIRST_STEPS_PATH, finishTo, NO_ANSWERS, screenBefore, screenFor, type FirstStepsAnswers, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { setNewWorkspaceName } from "@/lib/new-workspace-name";
 import { browserDefaults } from "./browser";
 import { leaveFirstSteps } from "./actions";
@@ -14,7 +14,6 @@ import { Refusal } from "./refusal";
 import { SCREENS } from "./screens/registry";
 import type { FirstStepsContext } from "./screens/types";
 import { Column, Shell } from "./shell";
-import { TrialFacts } from "./trial-facts";
 
 const never = () => () => {};
 
@@ -111,8 +110,11 @@ function Flow({ context }: { context: FirstStepsContext }) {
     window.history.replaceState({ firstSteps: 0 }, "", urlOf(screenBefore(screen)));
   }
   // Leaving on purpose is noted first, so that Home does not lead the Owner back; the way out never waits on its success.
+  // Where that ends First Steps, the last screen comes first and its button goes on to the page asked for.
   function away(url: string) {
     const noted = made ? leaveFirstSteps(made.id).catch(() => {}) : Promise.resolve();
+    const to = made && screen !== "finish" ? finishTo(url) : null;
+    if (to) return go("finish", { to });
     void noted.finally(() => window.location.assign(url));
   }
   function leave(url: string) {
@@ -131,7 +133,6 @@ function Flow({ context }: { context: FirstStepsContext }) {
     <Shell
       screen={screen} made={made !== null} home={context.hasWorkspace} hasMetric={made !== null && made.resume !== "start"}
       onBack={inner ? back : null} onChange={(to) => go(to)} onLeave={away}
-      facts={context.trial ? <TrialFacts trial={context.trial} /> : null}
     >
       <Screen key={screen} context={context} answers={answers} update={update} about={about} updateAbout={updateAbout} go={go} leave={leave} />
     </Shell>

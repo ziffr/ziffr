@@ -3,6 +3,7 @@ import type { ComponentType } from "react";
 import type { FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { AboutScreen } from "./about";
 import { DoneScreen } from "./done";
+import { FinishScreen } from "./finish";
 import { FirstScreen } from "./first";
 import { DashboardScreen } from "./dashboard";
 import { PlanScreen } from "./plan";
@@ -15,5 +16,5 @@ import { WorkspaceScreen } from "./workspace";
 
 /** Every screen, by the name `?step=` takes. */
 export const SCREENS: Record<FirstStepsScreen, ComponentType<ScreenProps>> = {
-  plan: PlanScreen, about: AboutScreen, workspace: WorkspaceScreen, sets: SetsScreen, set: SetScreen, first: FirstScreen, own: FirstScreen, value: ValueScreen, sender: SenderScreen, dashboard: DashboardScreen, done: DoneScreen,
+  plan: PlanScreen, about: AboutScreen, workspace: WorkspaceScreen, sets: SetsScreen, set: SetScreen, first: FirstScreen, own: FirstScreen, value: ValueScreen, sender: SenderScreen, dashboard: DashboardScreen, done: DoneScreen, finish: FinishScreen,
 };
