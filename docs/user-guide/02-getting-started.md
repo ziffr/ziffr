@@ -59,7 +59,7 @@ If you signed up without a name (with an email address only), one screen asks fi
 | 3 **Your first Metric** | Create it, choose where its numbers come from, and send the first one if that is you |
 | 4 **Your first Dashboard** | Choose how to see your number and get your Dashboard |
 
-In a trial, the lines under the first two chapters say how many days it lasts, how many Metrics, people and messages a day it holds, what happens at its end, and, if the trial has [Release Lists](21-release-lists.md), how many people outside your Workspace they can send to. Someone who starts one more Workspace begins at chapter 2.
+Someone who starts one more Workspace begins at chapter 2.
 
 Before the Workspace exists, your answers are kept in this browser only. Reloading brings them back; another device starts again. What you answer stays in your Workspace and is sent to nobody else.
 
@@ -91,9 +91,17 @@ If you send the Metric yourself, **Add earlier months** (or weeks, quarters, yea
 
 That finishes First Steps. Chat apps and email come afterwards, from the [Setup Guide](#the-setup-guide).
 
+### From here on
+
+However you finish First Steps, or leave them once there is a Workspace with one of their buttons, a last screen comes first. It says that you add new numbers under **Metrics** and new dashboards under **Dashboards**: in the menu on the left on a computer, in the bar at the bottom on a phone. Its button goes on to where you were heading.
+
+In a trial it is also the one place in First Steps that speaks of it: that you are on a free Business trial, how many days it lasts and the day it ends, how many Metrics, people and messages a day it holds, what is included (with [Release Lists](21-release-lists.md), if the trial has them), and what follows. You can continue on a paid Business plan and keep all features, or, where the Workspace is kept, on Free. Where it is not kept, the screen says until when you can download your numbers before it is deleted. **Compare plans** opens in a new tab: the plans inside Ziffr if you may buy one, else the plans shown on ziffr.net. The trial's line and the [Upgrade box](#the-upgrade-box) are not shown while you are in First Steps.
+
+Someone who [was invited](#if-you-were-invited) and may add numbers sees the screen too, without anything about a trial or plans.
+
 ### Leaving and coming back
 
-- **Not now**, while there is no Metric yet, and **Finish later** afterwards open Ziffr. So does choosing a place in the sidebar or the bar at the bottom.
+- **Not now**, while there is no Metric yet, and **Finish later** afterwards show the last screen ([From here on](#from-here-on)) and then open Ziffr. Choosing a place in the sidebar or the bar at the bottom opens it directly.
 - If you closed First Steps without doing either, Home leads you to it once.
 - While it is open, Home shows it in the **Next step** card, with **Continue**, and a small button that hides the card. No other page repeats it.
 - Coming back once there is a Metric opens **Your first Dashboard**; before that, the step you were on.

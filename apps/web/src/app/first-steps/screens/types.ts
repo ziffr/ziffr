@@ -27,6 +27,11 @@ export type FirstStepsContext = {
   offer: NewWorkspaceOffer | null;
   /** The numbers of the trial this Workspace is or the new one will be; null where it is none. */
   trial?: TrialWelcome | null;
+  /** Where "Compare plans" on the last screen leads: the plans in Ziffr for who may buy here, else the public page of plans;
+   * null where there is no trial or nothing to buy. */
+  compare?: string | null;
+  /** The day this Workspace's trial ends, in words; null before the Workspace is made. */
+  trialEnds?: string | null;
   /** Which Organisation the new Workspace joins, hosted only; null once the Workspace exists. */
   placement: NewWorkspacePlacement | null;
   /** The sign-up link's Partner Code, only where a new Organisation will carry it. */

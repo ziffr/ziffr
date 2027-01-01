@@ -26,6 +26,8 @@ export const FIRST_STEPS_SETS = "/first-steps?step=sets";
 /** The screen that follows a set-up that began in First Steps, once the first number is in: the closing screen. The
  * number is asked on the set-up's own last screen, not a second time. */
 export const FIRST_STEPS_DONE = "/first-steps?step=done";
+/** The last screen of First Steps, for who leaves the number for later. */
+export const FIRST_STEPS_FINISH = "/first-steps?step=finish&to=home";
 
 const SLUG = /^([a-z0-9]+(?:-[a-z0-9]+)*)--([a-z0-9]+(?:-[a-z0-9]+)*)$/;
 

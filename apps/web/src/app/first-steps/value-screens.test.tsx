@@ -102,7 +102,7 @@ describe("the finished state", () => {
     const h = done();
     expect(h).toContain("Your first number is in");
     for (const words of ["Signups", "42", "for November 2026", "Asked for values: You"]) expect(h).toContain(words);
-    expect(buttons(h).join("|")).toMatch(/Open dashboard\|Invite your team.*\|Connect Slack or Telegram/);
+    expect(buttons(h).join("|")).toMatch(/Next\|Invite your team.*\|Connect Slack or Telegram/);
   });
   it("shows invitations locked, with the reason", () => {
     const h = done({ invitesLocked: true });

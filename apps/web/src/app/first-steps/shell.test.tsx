@@ -3,14 +3,14 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("./actions", () => ({ saveName: async () => ({}) }));
-import { screenBefore, screenFor, usableName, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
+import { finishPath, finishTo, screenBefore, screenFor, usableName, type FirstStepsScreen } from "@ziffr/core/first-steps-screens";
 import { NameScreen } from "./name-screen";
 import { Progress } from "./progress";
 import { readAbout } from "./draft";
 import { Shell } from "./shell";
 
 const page = (screen: FirstStepsScreen, made: boolean, home: boolean, hasMetric = false) => renderToStaticMarkup(
-  <Shell screen={screen} made={made} home={home} hasMetric={hasMetric} onBack={null} onChange={() => {}} onLeave={() => {}} facts="FACTS">SCREEN</Shell>,
+  <Shell screen={screen} made={made} home={home} hasMetric={hasMetric} onBack={null} onChange={() => {}} onLeave={() => {}}>SCREEN</Shell>,
 );
 
 describe("the four chapters", () => {
@@ -19,12 +19,12 @@ describe("the four chapters", () => {
     expect(page("plan", false, false)).not.toMatch(/Back to Home|Finish later|Not now/);
   });
 
-  it("mark the open one, with the trial's facts on the first two", () => {
-    expect(page("about", false, false)).toContain("FACTS");
-    expect(page("workspace", false, false)).toContain("FACTS");
-    const third = page("value", true, true, true);
-    expect(third).toContain('aria-current="step"');
-    expect(third).not.toContain("FACTS");
+  it("mark the open one", () => {
+    expect(page("value", true, true, true)).toContain('aria-current="step"');
+  });
+
+  it("are not drawn on the last screen, which has no way out but its own button", () => {
+    expect(page("finish", true, true, true)).toBe(page("plan", false, false));
   });
 
   it("let only the first two be gone back to", () => {
@@ -82,6 +82,22 @@ describe("which screen opens", () => {
     expect(screenFor(null, "start")).toBe("first");
     expect(screenFor("about", "dashboard")).toBe("about");
     expect(screenFor("who", "dashboard")).toBe("workspace");
+  });
+});
+
+describe("the last screen's address", () => {
+  it("opens only the pages named here and a Dashboard by its number", () => {
+    expect(finishPath("team")).toBe("/team");
+    expect(finishPath("42")).toBe("/dashboards/42");
+    for (const to of [null, "", "toString", "//evil.test", "https://evil.test", "4/../../team", "0"]) expect(finishPath(to)).toBe("/");
+  });
+
+  it("is what every way out goes through, and a set-up that returns is not one", () => {
+    for (const url of ["/", "/metrics", "/team", "/connectors", "/dashboards/7"]) expect(finishPath(finishTo(url))).toBe(url);
+    expect(finishTo("/first-steps?step=dashboard")).toBeNull();
+    expect(finishTo("/use-pack/a")).toBeNull();
+    expect(screenFor("finish", "finished")).toBe("finish");
+    expect(screenBefore("finish")).toBe("done");
   });
 });
 

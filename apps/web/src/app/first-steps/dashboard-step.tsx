@@ -1,7 +1,8 @@
 "use client";
 // The chapter "Your first Dashboard" (spec 0151; GLOSSARY: First Steps, Dashboard, Widget): the person's own number drawn
-// three ways by the real Widgets, the pick, and one press that makes the Dashboard and opens it.
+// three ways by the real Widgets, the pick, and one press that makes the Dashboard; the last screen then opens it.
 import { useState } from "react";
+import { finishUrl } from "@ziffr/core/first-steps-screens";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
@@ -25,7 +26,7 @@ export function DashboardStep({ workspaceId, firstName, metrics, data, addUrl, e
     return (
       <>
         <ScreenHeading title="Your Dashboard needs a number first.">A Dashboard shows the numbers you follow.</ScreenHeading>
-        <Button type="button" className="h-11 w-full md:h-10" onClick={() => window.location.assign(addUrl ?? "/")}>{addUrl ? "Add a number" : "Go to Ziffr"}</Button>
+        <Button type="button" className="h-11 w-full md:h-10" onClick={() => window.location.assign(addUrl ?? finishUrl("home"))}>{addUrl ? "Add a number" : "Go to Ziffr"}</Button>
       </>
     );
   }
@@ -39,7 +40,7 @@ export function DashboardStep({ workspaceId, firstName, metrics, data, addUrl, e
     try {
       const r = await makeFirstDashboard(workspaceId, look);
       if (isActionError(r)) setError(r.error);
-      else return window.location.assign(`/dashboards/${r.id}`);
+      else return window.location.assign(finishUrl(String(r.id)));
     } catch {
       setError(UNEXPECTED);
     }

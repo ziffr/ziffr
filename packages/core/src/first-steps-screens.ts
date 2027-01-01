@@ -6,7 +6,7 @@ import type { Polarity } from "./types";
 export const FIRST_STEPS_PATH = "/first-steps";
 
 /** The screens, by the name `?step=` takes. */
-export const FIRST_STEPS_SCREENS = ["plan", "about", "workspace", "sets", "set", "first", "own", "value", "sender", "dashboard", "done"] as const;
+export const FIRST_STEPS_SCREENS = ["plan", "about", "workspace", "sets", "set", "first", "own", "value", "sender", "dashboard", "done", "finish"] as const;
 /** One screen. */
 export type FirstStepsScreen = (typeof FIRST_STEPS_SCREENS)[number];
 
@@ -82,16 +82,17 @@ export function screenBefore(screen: FirstStepsScreen): FirstStepsScreen {
   if (screen === "sets" || screen === "own" || screen === "value" || screen === "dashboard") return "first";
   if (screen === "sender") return "value";
   if (screen === "done") return "sender";
+  if (screen === "finish") return "done";
   return screen === "workspace" ? "about" : screen === "about" || screen === "plan" ? "plan" : "workspace";
 }
 
 /** The four chapters of First Steps, in order (spec 0151). */
 export const FIRST_STEPS_CHAPTERS = ["About you", "Your Workspace", "Your first Metric", "Your first Dashboard"] as const;
 
-/** The chapter a screen belongs to (0 to 3), or null for the plan screen before the first. Part 2 of spec 0151 replaces
+/** The chapter a screen belongs to (0 to 3), or null for the plan screen before the first and the last screen after them. Part 2 of spec 0151 replaces
  * the screens of the last two chapters; this is where they are placed. */
 export function chapterOf(screen: FirstStepsScreen): number | null {
-  if (screen === "plan") return null;
+  if (screen === "plan" || screen === "finish") return null;
   if (screen === "about") return 0;
   if (screen === "workspace") return 1;
   return screen === "done" || screen === "dashboard" ? 3 : 2;
@@ -109,3 +110,23 @@ export function usableName(name: string | null | undefined, email?: string | nul
 export function firstName(name: string | null | undefined): string {
   return String(name ?? "").trim().split(/\s+/)[0] ?? "";
 }
+
+/** The pages the last screen's button may open, by what its address says. */
+const FINISH_TO: Record<string, string> = { home: "/", metrics: "/metrics", team: "/team", connectors: "/connectors" };
+
+/** Where the last screen's button goes for `?to=`: one of the pages above or a Dashboard by its number, else Home. The
+ * address comes from the browser and is untrusted, so it is never used as a path. */
+export function finishPath(to: string | null | undefined): string {
+  if (to && Object.hasOwn(FINISH_TO, to)) return FINISH_TO[to]!;
+  return /^[1-9]\d{0,14}$/.test(to ?? "") ? `/dashboards/${to}` : "/";
+}
+
+/** The `?to=` of a page First Steps is left for, which the last screen comes before; null for a page that is not the end
+ * of First Steps (a set-up that returns, or First Steps itself). */
+export function finishTo(url: string): string | null {
+  const board = /^\/dashboards\/([1-9]\d{0,14})$/.exec(url);
+  return board ? board[1]! : Object.keys(FINISH_TO).find((k) => FINISH_TO[k] === url) ?? null;
+}
+
+/** The last screen's address. */
+export const finishUrl = (to: string) => `${FIRST_STEPS_PATH}?step=finish&to=${to}`;

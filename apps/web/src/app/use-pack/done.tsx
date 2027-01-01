@@ -19,7 +19,7 @@ import { NextSteps, type StepActions } from "./next-steps";
 import { InvitePanel, type InviteActions } from "./invite";
 import { Lines, NOTE } from "./parts";
 import { namesWords } from "./providers";
-import { afterHref, FIRST_STEPS_DONE } from "./paths";
+import { afterHref, FIRST_STEPS_DONE, FIRST_STEPS_FINISH } from "./paths";
 
 type Props = {
   result: PackStartResult;
@@ -91,7 +91,7 @@ export function DoneScreen({ result, declarations, feeds, addedPeople, invites, 
   const main = first && !firstSteps ? ALSO : OPEN;
   const leaveNow = async () => {
     await later?.().catch(() => {});
-    window.location.assign("/");
+    window.location.assign(firstSteps ? FIRST_STEPS_FINISH : "/");
   };
   const subtitle = asked === "pending" ? "Asking now…" : asked ? "" : result.asked.length ? "Nothing was sent just now." : "Nothing asks anyone yet.";
   return (

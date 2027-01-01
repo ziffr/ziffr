@@ -34,6 +34,7 @@ import { hasServerSection } from "@ziffr/core/server-section";
 import { trialStatus } from "@ziffr/core/trial-end";
 import { upgradeOffer } from "@ziffr/core/upgrade-offer";
 import { planInMenu } from "@ziffr/core/plan-status";
+import { OutsideFirstSteps } from "@/components/outside-first-steps";
 import { TrialBar, TrialBarForMembers, TrialEnded, TrialEndedForMembers } from "@/components/trial-bar";
 import { reachedWords, trialUsage, usageLine } from "@ziffr/core/trial-usage";
 import { setupLine } from "@ziffr/core/setup-guide";
@@ -267,9 +268,9 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <>
       {showcase && <ShowcaseBar showcase={showcase.name} person={profiles.find((p) => p.id === viewer)?.name ?? ""} partner={showcase.partner} talkTo={showcase.talkTo} />}
       {/* Owners and Admins get the bar with counts and links; everyone else the plain words (spec 0040). */}
-      {trial && !trial.ended && (role === "owner" || role === "admin"
+      {trial && !trial.ended && <OutsideFirstSteps>{role === "owner" || role === "admin"
         ? <TrialBar daysLeft={trial.daysLeft} endsAt={trial.endsAt} isOwner={role === "owner"} keeps={trial.keeps} usage={usage} boxed={upgrade?.kind === "trial"} />
-        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} keeps={trial.keeps} />)}
+        : <TrialBarForMembers owner={trial.ownerName} endsAt={trial.endsAt} keeps={trial.keeps} />}</OutsideFirstSteps>}
       {/* Under the trial bar (spec 0052). */}
       {setup.shown && <SetupLine done={setup.done} total={setup.total} next={setup.next} remindedOnHome={Boolean(reminder)} />}
       <SetupReminder reminder={reminder} />

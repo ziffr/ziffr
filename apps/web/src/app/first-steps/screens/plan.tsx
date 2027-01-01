@@ -18,7 +18,7 @@ const PLAN = [
 ];
 
 /** The greeting and the four chapters. */
-export function PlanScreen({ context, about, go }: ScreenProps) {
+export function PlanScreen({ context, about, go, leave }: ScreenProps) {
   const [pending, start] = useTransition();
   const name = firstName(about.name || context.personName);
   return (
@@ -37,7 +37,9 @@ export function PlanScreen({ context, about, go }: ScreenProps) {
       </ol>
       <div className="mt-5 flex flex-col gap-2">
         <Button type="button" className="h-11 w-full md:h-10" onClick={() => go("about")}>Let&apos;s start</Button>
-        {context.hasWorkspace ? (
+        {context.workspace ? (
+          <Button type="button" variant="ghost" className={TAP} onClick={() => leave("/")}>Later</Button>
+        ) : context.hasWorkspace ? (
           <FullLoadLink href="/" className={cn(buttonVariants({ variant: "ghost" }), TAP)}>Later</FullLoadLink>
         ) : (
           // Without a Workspace there is no page to go to yet, so Later signs out, and the words below say so.
