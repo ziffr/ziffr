@@ -251,7 +251,8 @@ export async function createWithPeople<T extends object>(actor: Actor, submitter
   const fresh = newPeopleSent(actor, newPeople);
   const ids = [...new Set(submitters.map(String))];
   const ws = actor.workspaceId;
-  const ends = await trialEndsAtRead(ws, true);
+  // With nobody named there is nothing to hold back, so the trial is not looked up.
+  const ends = ids.length || fresh.length ? await trialEndsAtRead(ws, true) : null;
   const running = ends !== null && ends.getTime() > Date.now();
   const contacts = running && ids.length ? [...(await contactsAmong(ws, ids.filter((id) => id.length <= 64))).keys()] : [];
   const later: PersonToAdd[] = [...contacts.map((personId) => ({ personId })), ...fresh];
