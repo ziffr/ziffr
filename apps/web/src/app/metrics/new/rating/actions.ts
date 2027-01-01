@@ -1,6 +1,8 @@
 "use server";
 // Ratings (spec 0122, GLOSSARY: Rating, Scale, Step): thin calls into ee/goals. The core reads the Scale in full, checks the plan
 // (`goals_ratings`) and who may create or copy; what a browser sends is only a name, a preset id or a list of labelled Steps.
+import { createWithPeople } from "@ziffr/core/waiting-submitters";
+import { newPeopleFrom } from "../new-people";
 import { revalidatePath } from "next/cache";
 import { currentActor } from "@/lib/viewer";
 import { attemptAsVisitor } from "@/lib/demo-write";
@@ -10,7 +12,7 @@ import { parseNewMetricSettings } from "@ziffr/core/new-metric-settings";
 import { getNumberStyle } from "@/lib/data";
 import { isScalePreset } from "@ziffr/core/rating-scale";
 
-export type RatingFormInput = { name: string; description: string; period: string; polarity: string; submitters?: string[]; askMe?: boolean; scalePreset: string; steps: { label: string; value: number | null }[]; settings?: string };
+export type RatingFormInput = { name: string; description: string; period: string; polarity: string; submitters?: string[]; askMe?: boolean; newPeople?: string; scalePreset: string; steps: { label: string; value: number | null }[]; settings?: string };
 
 /** One choice of Scale from a browser: a preset id or "custom" with a short list of Steps; the core validates the rest. */
 function scaleChoice(preset: unknown, steps: unknown): { scalePreset?: string; scale?: unknown } {
@@ -29,10 +31,11 @@ export async function createRatingAction(input: RatingFormInput) {
     // What the browser sends is a list of ids; the core checks they are members or Contacts of this Workspace (assertSubmittersIn). No ticked box
     // means nobody, as for a Number; the form ticks the creator to start with.
     const submitters = Array.isArray(input.submitters) ? input.submitters.slice(0, 500).map(String) : [];
-    const made = await createRating(actor, {
-      submitters, askMe: input.askMe !== false, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
-      ...scaleChoice(input.scalePreset, input.steps), settings: parseNewMetricSettings(input.settings), numberStyle: await getNumberStyle(),
-    } as never);
+    const numberStyle = await getNumberStyle();
+    const made = await createWithPeople(actor, submitters, newPeopleFrom(input.newPeople), (ids) => createRating(actor, {
+      submitters: ids, askMe: input.askMe !== false, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
+      ...scaleChoice(input.scalePreset, input.steps), settings: parseNewMetricSettings(input.settings), numberStyle,
+    } as never));
     revalidatePath("/", "layout");
     return made;
   });

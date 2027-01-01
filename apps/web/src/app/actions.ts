@@ -1,5 +1,7 @@
 "use server";
 
+import { createWithPeople } from "@ziffr/core/waiting-submitters";
+import { newPeopleFrom } from "./metrics/new/new-people";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -46,17 +48,18 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
   const actor = await currentActor();
   // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
-  const run = form.get("settings") ? attemptAsVisitor : asVisitor;
-  const made = await once(actor, form, () => run("actions:createMetric", async () => coreCreateMetric(await currentActor(), {
+  const run = form.get("settings") || form.get("new_people") ? attemptAsVisitor : asVisitor;
+  // People named by name and address, and in a trial those who wait, are added once the Metric exists; the core says who is asked.
+  const made = await once(actor, form, () => run("actions:createMetric", async () => createWithPeople(actor, form.getAll("submitters").map(String).slice(0, 1000), newPeopleFrom(form.get("new_people")), async (submitters) => coreCreateMetric(await currentActor(), {
     settings: parseNewMetricSettings(form.get("settings")), numberStyle: await getNumberStyle(),
     name: String(form.get("name") ?? ""), description: String(form.get("description") ?? ""), calculationNote: String(form.get("calculation_note") ?? ""), otherNames: otherNamesFromLines(String(form.get("other_names") ?? "")), unit: String(form.get("unit") ?? ""), unitPosition: String(form.get("unit_position") ?? ""),
     format: String(form.get("format") ?? ""), decimals: Number(form.get("decimals") ?? 0), period: String(form.get("period") ?? ""),
     submissionRule: String(form.get("submission_rule") ?? ""), polarity: String(form.get("polarity") ?? ""), aggregation: String(form.get("aggregation") ?? ""),
     targetMin: num("target_min"), targetMax: num("target_max"), attainmentMethod: String(form.get("attainment_method") ?? ""), askNote: String(form.get("ask_note") ?? ""), fromCatalogId: num("from_catalog_id"),
     workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), connectWay: String(form.get("connect_way") ?? ""), hidden: form.get("hidden") === "1",
-    sources: form.getAll("sources").map(String), submitters: form.getAll("submitters").map(String).slice(0, 1000), feeds: form.getAll("feeds").map(String).slice(0, 21),
+    sources: form.getAll("sources").map(String), submitters, feeds: form.getAll("feeds").map(String).slice(0, 21),
     askMe: form.get("ask_me") !== "0",
-  }).catch((e) => {
+  })).catch((e) => {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;
     throw e;
@@ -70,7 +73,7 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
   // and the Metric's page opens the template's download. A failure leaves the Metric, and says it is only partly set up.
   const newFeed = String(form.get("new_feed") ?? "").trim();
   let feedId = String(form.get("feeds") ?? "");
-  let partly = "warning" in made && Boolean(made.warning);
+  let partly = ("warning" in made && Boolean(made.warning)) || Boolean("peopleLeftOut" in made && made.peopleLeftOut);
   if (newFeed && "id" in made) {
     try {
       const by = await currentActor();

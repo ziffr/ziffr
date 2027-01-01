@@ -33,6 +33,7 @@ import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { AskNoteField } from "../ask-note-field";
 import { ASK_NOTE_DEFAULT } from "@ziffr/core/ask-note";
 import { totalChoices } from "@ziffr/core/total-page";
+import { peopleOutlook } from "@ziffr/core/waiting-submitters";
 import { formulaChoices } from "@ziffr/core/derived-metrics";
 import { workspaceProfile } from "@ziffr/core/workspace-settings";
 import { INDUSTRY_LABEL } from "@ziffr/core/workspace-profile";
@@ -109,7 +110,7 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
   // A new Metric takes values every way Ziffr knows (web form, email, Slack), so each submitter can use what suits
   // them; a duplicate keeps its original's. The owner can narrow it here or later on the Metric's Description tab.
   const actor = await currentActor();
-  const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal, allMetrics, feeds, formulas, totals, yearStart, today, ratings, choices] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(actor), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(actor), getMetrics(), feedChoices(actor), formulaChoices(actor), totalChoices(actor), getYearStart(), getToday(), featureAccess(actor, "goals_ratings"), extraChoices(actor)]);
+  const [people, viewer, demo, profile, numberStyle, attainmentMethod, refusal, allMetrics, feeds, formulas, totals, yearStart, today, ratings, choices, outlook] = await Promise.all([getProfiles(), viewerId(), isDemo(), workspaceProfile(actor), getNumberStyle(), getAttainmentMethod(), newMetricRefusal(actor), getMetrics(), feedChoices(actor), formulaChoices(actor), totalChoices(actor), getYearStart(), getToday(), featureAccess(actor, "goals_ratings"), extraChoices(actor), peopleOutlook(actor)]);
   // The suggestions while typing: Metrics the person sees (the same visibility as their Metrics list), the entries of
   // Packs added to the Workspace (only for those who may add a Pack; the core decides again) and the catalog. Only
   // names, slugs and the few fields a suggestion shows go to the browser.
@@ -144,7 +145,7 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
         data={{
           people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color })),
           submitters: people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id),
-          viewer, askMe, feeds: demo ? [] : feeds, mayCreateFeeds, demo,
+          viewer, askMe, outlook, feeds: demo ? [] : feeds, mayCreateFeeds, demo,
           templates: mayCreateFeeds ? feedTemplates().map(({ id, label, reads, needs, group, period, figures }) => ({ id, label, reads, needs, group, period, figures })) : [],
           formulas, totals, yearStart, today, choices,
           workflow: copy?.workflow ?? null, isCopy: Boolean(copy), hidden,

@@ -19,6 +19,7 @@ import type { ExtraChoices } from "./extra-settings";
 import { TotalFields } from "./total-fields";
 import { WhoSendsIt, type Sender } from "./who-sends-it";
 import type { AskMe } from "./ask-me-words";
+import type { PeopleOutlook } from "@ziffr/core/waiting-submitters";
 
 /** How the number arrives. */
 export type Source = "someone" | "spreadsheet" | "system" | "calculated";
@@ -43,6 +44,8 @@ export type GetNumbersData = {
   demo: boolean;
   /** What "Ask me now, when I save" says. */
   askMe?: AskMe;
+  /** What saving does for each person, and whether a new one may be named. */
+  outlook?: PeopleOutlook;
   formulas: FormulaChoice[];
   totals: TotalChoice[];
   yearStart: YearStart;
@@ -93,7 +96,7 @@ export function GetNumbers({ data, rating, source, onSource, way, onWay, formula
 
       <fieldset disabled={source !== "someone" && source !== "system"} hidden={source !== "someone" && source !== "system"} className="stock min-w-0 rounded-[var(--radius-card)] p-5">
         <WhoSendsIt
-          askMe={data.askMe} onSends={onSends}
+          askMe={data.askMe} outlook={data.outlook} onSends={onSends}
           mode={source === "system" ? "feed" : "people"}
           people={data.people} initial={data.submitters} viewer={data.viewer}
           feeds={data.feeds} mayCreateFeeds={data.mayCreateFeeds} templates={data.templates} demo={data.demo}

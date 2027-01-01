@@ -149,7 +149,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
         calculationNote: text("calculation_note").trim() || undefined,
         otherNames: otherNamesFromLines(text("other_names")).length ? otherNamesFromLines(text("other_names")) : undefined,
       });
-      const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), askMe: f.get("ask_me") !== "0", scalePreset: scale.preset, steps, settings });
+      const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), askMe: f.get("ask_me") !== "0", newPeople: String(f.get("new_people") ?? ""), scalePreset: scale.preset, steps, settings });
       if (isActionError(made)) return made;
       if (onboarding) return window.location.assign(onboarding.next);
       router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}`);
