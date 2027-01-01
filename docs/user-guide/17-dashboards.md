@@ -39,6 +39,8 @@ To jump to another dashboard, press the dashboard's name. The switcher has:
 
 The list has two groups. **Mine** holds the dashboards you made ("Yours"). **Shared with me** holds those a colleague shared, with who it is from and whether you "can edit it" or "can look at it".
 
+Two buttons above the list switch between **Cards** (the usual view) and **List**, which shows one compact row per dashboard. A row says the same as a card and has the same pin button; only the picture is left out, and the introduction is cut to one line. Your browser remembers the choice on that device.
+
 Each card shows a small picture of the layout (one block per Widget, coloured by what it shows, no numbers or names), the first lines of the introduction and the number of Widgets, such as "6 widgets". A long dashboard is shown only as far as its first rows. Your Main dashboard carries a **Main dashboard** mark. Each card has a button to pin it to the sidebar.
 
 Below the list, **Browse the Gallery** opens the [Gallery](#gallery).
@@ -65,7 +67,7 @@ A trial's example dashboard, **Your coffee**, says what it is on a line above it
 
 Pin the dashboards you open every day.
 
-1. Open the dashboard's **⋯** menu and choose **Pin to sidebar**, or press the pin on its card in the list.
+1. Open the dashboard's **⋯** menu and choose **Pin to sidebar**, or press the pin on its card or row in the list.
 2. It appears in the sidebar under **Dashboards**, in the order you pinned them.
 3. To unpin, choose the same entry again, or **Unpin** on the pin's row.
 
