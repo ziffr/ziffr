@@ -331,7 +331,7 @@ export async function joiningSubmitters(actor: Actor, metricId: number): Promise
     const role = invite ? (invite.role as JoinRole) : held.has(c.person_id) && c.email ? joinRole(c.email, companyDomain) : null;
     if (!role) return [];
     return [{ name: names.get(c.person_id) ?? "", role, emailFailed: Boolean(invite && !held.has(c.person_id) && (!invite.email_sent_at || invite.email_error)) }];
-  });
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 type Row = { metric_id: number; person_id: string; added_by: string };

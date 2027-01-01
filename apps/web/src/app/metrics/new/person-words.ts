@@ -15,7 +15,7 @@ export function newPersonRole(email: string, outlook: PeopleOutlook | undefined)
 }
 
 /** "a Member" or "a Guest". */
-export const roleWords = (role: JoinRole) => (role === "member" ? "a Member" : "a Guest");
+const roleWords = (role: JoinRole) => (role === "member" ? "a Member" : "a Guest");
 
 /** The sentence for one person. No address in it. */
 export function personWords(name: string, outcome: AddedPerson["outcome"], role?: JoinRole): string {
