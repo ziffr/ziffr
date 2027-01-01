@@ -40,14 +40,14 @@ export function HeadsUpsHint({ state, children }: { state: HintState; children?:
   // Not a card like the ones below: a warm pill as wide as its words, with a lit bulb that blinks three times.
   return (
     <div className="flex">
-      <button type="button" data-found onClick={show} aria-haspopup="dialog" className="group inline-flex min-h-12 max-w-full items-center gap-3 rounded-full bg-[var(--warn-ground)] py-1.5 pr-4 pl-1.5 text-left text-sm font-semibold text-foreground shadow-[0_6px_24px_-8px_var(--warn)] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0">
-        <span aria-hidden className="relative flex size-9 shrink-0 items-center justify-center">
+      <Button type="button" variant="ghost" data-found onClick={show} aria-haspopup="dialog" className="group relative inline-flex h-auto justify-start border-0 whitespace-normal hover:bg-[var(--warn-ground)] max-w-full items-center gap-2 rounded-full bg-[var(--warn-ground)] py-1 pr-3 pl-1 text-left text-xs font-medium after:absolute after:inset-x-0 after:-inset-y-2 text-foreground shadow-[0_3px_12px_-6px_var(--warn)] transition-transform hover:-translate-y-0.5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+        <span aria-hidden className="relative flex size-6 shrink-0 items-center justify-center">
           <span className="absolute inset-0 rounded-full bg-[var(--warn)] opacity-40 motion-safe:animate-[ping_1.6s_ease-out_3] motion-reduce:hidden" />
-          <span className="relative flex size-9 items-center justify-center rounded-full bg-[var(--warn)] text-background"><Lightbulb className="size-5" /></span>
+          <span className="relative flex size-6 items-center justify-center rounded-full bg-[var(--warn)] text-background"><Lightbulb className="size-3.5" /></span>
         </span>
         <span className="min-w-0">Ziffr found {state.count === 1 ? "1 thing" : `${state.count} things`} worth a look</span>
-        <ArrowRight aria-hidden className="size-4 shrink-0 transition-transform group-hover:translate-x-0.5" />
-      </button>
+        <ArrowRight aria-hidden className="size-3.5 shrink-0 transition-transform group-hover:translate-x-0.5" />
+      </Button>
     </div>
   );
 }
