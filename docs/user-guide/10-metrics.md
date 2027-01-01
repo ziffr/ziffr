@@ -341,7 +341,7 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 ### Create a Metric
 
 1. Open [Metrics](app:/metrics) and press **New metric**.
-2. **1 Measure.** Type the **Name**. Choose **Format**, **Unit**, **How often**, **Which way is good** and, if you like, a target. Press **Next**.
+2. **1 Measure.** Type the **Name** (when you came from one of the examples on an empty Home, it is already filled in). Choose **Format**, **Unit**, **How often**, **Which way is good** and, if you like, a target. Press **Next**.
 3. **2 Describe.** Say what the number is and how it is counted, if you like. Press **Next**.
 4. **3 Get numbers.** Keep **Someone sends it** (you are chosen to start with) or choose another of the four ways. Open **More options** only if you need them.
 5. Press **Save and send** (or **Save** when nothing is to be sent) for **Someone sends it**, or **Create and connect** for a spreadsheet or a system. When you are one of the senders, **Ask me now, when I save** is ticked and says where the request goes. Untick it and you are not asked at creation; the text then says when the first request comes (the next day of the Workflow chosen under **More options**), or that a Metric without a Workflow is not asked for by itself. Other people you picked are still asked when you save.
