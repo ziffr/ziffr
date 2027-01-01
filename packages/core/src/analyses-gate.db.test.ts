@@ -38,7 +38,7 @@ describe("assertAnalysisAllowed", () => {
       expect(e).toBeInstanceOf(AnalysisNotIncluded);
       expect(e).toBeInstanceOf(FeatureUnavailable);
       expect(e).toBeInstanceOf(Forbidden);
-      expect(e.message).toBe("Your plan does not include this analysis. Team has Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B?; Business and the Trial have all 16 questions.");
+      expect(e.message).toBe("Your plan does not include this analysis. Team has Where is it going?, Will we reach the Target?, Is this normal? and Do they move together?; Business and the Trial have all 16 questions.");
       expect(e.message).toBe(ANALYSIS_NOT_INCLUDED);
     }
     await onPlan(owner, { analyses_paid: true });

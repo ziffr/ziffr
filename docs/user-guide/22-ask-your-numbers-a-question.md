@@ -40,7 +40,7 @@ If you use Ziffr at ziffr.net:
 
 | Questions | Plan |
 | --- | --- |
-| Where is it heading?, Will we reach the Target?, What is usual for it?, Does A move with B? | Free |
+| Where is it going?, Will we reach the Target?, Is this normal?, Do they move together? | Free |
 | Where does each stand? | Business and the Trial; more than 3 Metrics need Feature Access |
 | All the other questions | Business |
 

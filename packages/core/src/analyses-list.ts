@@ -26,7 +26,7 @@ export const planIncludesAnalysis = (entryId: unknown, plan: { analysesPaid: boo
 export const TEMPLATE_QUESTION: Readonly<Record<string, string>> = { forecast: "forecast", correlation: "correlation", drivers: "moves", matrix: "matrix" };
 
 // The plan sentence lives with the seam (analyses-runners.ts: types only, no server code, so a browser view may read it too).
-export { ANALYSIS_NOT_INCLUDED } from "./analyses-runners";
+export { ANALYSIS_NOT_INCLUDED, EVERYDAY_TITLES } from "./analyses-runners";
 
 /** What a person is told when their plan has no Analysis Recipes: a Recipe cannot be added, run or brought in by a Starter Kit. */
 export const RECIPES_NOT_INCLUDED = "Analysis Recipes are included in the Business plan and in the Trial.";

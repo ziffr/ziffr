@@ -3,6 +3,8 @@
 // templates, Themes, View Designs and saved analyses. It follows what each part's own page would refuse and never widens
 // who sees anything: a new part gets no Shares, a hidden slide and an offered mark stay.
 import { assertCan, Refused } from "@ziffr/core/actor";
+import { questionsOfDesign } from "@ziffr/core/analyses-design";
+import { assertQuestionsAllowed } from "@ziffr/core/analyses-gate";
 import { assertRecipesAllowed } from "@ziffr/core/analyses-save";
 import { db } from "@ziffr/core/db";
 import { describedDeck, describedMetricIds } from "@ziffr/core/deck-form";
@@ -12,6 +14,7 @@ import { reserveIds, sealedPatch, sealRow } from "@ziffr/core/sealed-columns";
 import { assertOffersReachBeyond, offeredIdsOf } from "@ziffr/core/template-offered";
 import { ensureBaseline } from "@ziffr/core/versions";
 import { MAX_WORKSPACE_DESIGNS } from "@ziffr/core/view-designs";
+import { checkViewDesignValue } from "@ziffr/core/view-design";
 import { allDeckMetricIds } from "@ziffr/core/visibility";
 import { MAX_WORKSPACE_THEMES } from "@ziffr/core/workspace-themes";
 import type { Plan, Writing } from "./apply";
@@ -65,6 +68,10 @@ export async function lookOps(plan: Plan): Promise<void> {
     const values = taken(plan, w, ["name", "body"]);
     // As adding the file does: a design that runs analyses needs them.
     if ((values.body as { analysis?: unknown } | undefined)?.analysis) await assertRecipesAllowed(plan.target);
+    // A design also asks what its marks draw (a forecast, a correlation), with or without an analysis block (view-designs.ts).
+    // A body the check refuses is never read back (listViewDesigns), so it asks nothing.
+    const design = values.body ? checkViewDesignValue(values.body) : null;
+    if (design?.ok) await assertQuestionsAllowed(plan.target, questionsOfDesign(design.design));
     if (!w.onto) plan.ops.push({ part, table: "view_designs", op: "insert", values: { ...values, id, lineage_id: w.from.lineage, added_by: w.owner } });
     else plan.ops.push({ part, table: "view_designs", op: "update", key: { id }, values, expect: held(await stored(ws, "view_designs", id), Object.keys(values)) });
   }

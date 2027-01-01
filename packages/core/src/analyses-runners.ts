@@ -5,8 +5,11 @@
 import type { Takeaway } from "./takeaways/takeaway";
 import type { Picked, PickWorld } from "./method-picker-run";
 
+/** The everyday questions by the names on the Analyze buttons; the Analyze page and the plan sentence both read them here. */
+export const EVERYDAY_TITLES = { usual: "Is this normal?", forecast: "Where is it going?", "reach-target": "Will we reach the Target?", correlation: "Do they move together?" } as const;
+
 /** What a person is told when a paid question is not in their plan: the same words on every surface (API, MCP, Workflow, picker). */
-export const ANALYSIS_NOT_INCLUDED = "Your plan does not include this analysis. Team has Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B?; Business and the Trial have all 16 questions.";
+export const ANALYSIS_NOT_INCLUDED = `Your plan does not include this analysis. Team has ${EVERYDAY_TITLES.forecast}, ${EVERYDAY_TITLES["reach-target"]}, ${EVERYDAY_TITLES.usual} and ${EVERYDAY_TITLES.correlation}; Business and the Trial have all 16 questions.`;
 
 /** The run code of one question: the function that writes its Takeaway for the Metrics and settings a person picked. */
 export type AnalysisRunner = (w: PickWorld, p: Picked) => Takeaway;

@@ -9,7 +9,7 @@ import { createServer } from "../src/server.js";
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 
-const SENTENCE = "This question is included in the Business plan. Where is it heading?, Will we reach the Target?, What is usual for it? and Does A move with B? are free.";
+const SENTENCE = "Your plan does not include this analysis. Team has Where is it going?, Will we reach the Target?, Is this normal? and Do they move together?; Business and the Trial have all 16 questions.";
 
 async function connect(answer: (url: URL) => Response) {
   const sdk = new Ziffr({ url: "http://ziffr.test", accessKey: "zk_test", maxRetries: 0, fetch: async (input) => answer(new URL(String(input))) });
@@ -44,7 +44,7 @@ describe("run_analysis on a plan without the paid questions", () => {
 describe("list_analyses", () => {
   it("passes the Business mark on, for the twelve only", async () => {
     const methods = [
-      { id: "forecast", name: "Where is it heading?", defaults: {} },
+      { id: "forecast", name: "Where is it going?", defaults: {} },
       { id: "lag", name: "Does A lead B?", defaults: {}, plan: "Business" },
     ];
     const call = await connect(() => Response.json({ metrics: [], groups: [{ want: "w", question: "q", methods }] }));
