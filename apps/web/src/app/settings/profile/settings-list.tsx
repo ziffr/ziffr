@@ -92,7 +92,7 @@ export function SettingsList({ groups, remove, demo }: { groups: { title: string
               return (
                 <li key={r.id}>
                   {r.panel ? (
-                    <button type="button" id={`row-${r.id}`} aria-haspopup="dialog" aria-expanded={row?.id === r.id} onClick={() => show(r.id)} className={cn(line, "hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-expanded:bg-muted")}>{body}</button>
+                    <Button type="button" variant="ghost" id={`row-${r.id}`} aria-haspopup="dialog" aria-expanded={row?.id === r.id} onClick={() => show(r.id)} className={cn(line, "h-auto justify-start rounded-none font-normal whitespace-normal focus-visible:ring-inset")}>{body}</Button>
                   ) : (
                     <div className={line}>{body}</div>
                   )}
