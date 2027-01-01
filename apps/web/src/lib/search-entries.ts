@@ -42,7 +42,7 @@ const PAGES: Entry[] = [
   page("/audit", "Audit log", "Workspace settings", "security who did history export"),
   page("/settings/profile#spreadsheet-links", "Your Spreadsheet Links", "Your settings", "spreadsheet link google sheets excel importdata revoke"),
   page("/settings/schedule", "My schedule", "Your settings", "schedule calendar due away week month"),
-  page("/settings/profile", "Your profile", "Your settings", "settings profile name email account language"),
+  page("/settings/profile", "Profile", "Your settings", "settings profile name colour email sign-in account job limits practice"),
   page("/settings/deliveries", "Your channels", "Your settings", "your deliveries channels preferences email slack telegram teams whatsapp quiet hours away how to be asked"),
   page("/settings/emails", "Emails", "Your settings", "email preferences unsubscribe stop mail notifications tips heads-ups digest privacy gdpr"),
   page("/settings/alerts", "Your Alerts", "Your settings", "alerts alert notify threshold"),

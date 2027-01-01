@@ -1,5 +1,5 @@
 // Download my data (GLOSSARY: Personal Data Download): one sentence and a form that posts to the download. Used on Your
-// profile and on its own page.
+// settings and on its own page.
 import { Button } from "@/components/ui/button";
 
 /** The download button. */

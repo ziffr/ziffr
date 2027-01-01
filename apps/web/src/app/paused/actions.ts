@@ -23,7 +23,7 @@ export async function askToLookAgain(organisationId: string) {
 async function self(action: string) {
   refuseInDemo({ workspaceId: (await isDemo()) ? DEMO_WORKSPACE_ID : "" }, `paused:${action}`);
   const actor = await pausedPerson();
-  if (!actor) throw new Forbidden("Open Your profile to delete your account.");
+  if (!actor) throw new Forbidden("Open your settings to delete your account.");
   return actor;
 }
 

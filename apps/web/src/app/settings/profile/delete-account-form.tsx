@@ -1,5 +1,5 @@
 "use client";
-// "Delete your account" on Your profile (spec 0071; GLOSSARY: Deleted person). The page shows the core's plan first: each
+// "Delete your account", in its panel on Your settings (spec 0071; GLOSSARY: Deleted person). The page shows the core's plan first: each
 // Workspace and what happens to it, what is erased and what stays, and the day. A person who owns a Workspace is told to
 // hand it over or delete it first; there is no automatic succession. Then Ziffr emails a code, and typing it confirms.
 import { useState, useTransition } from "react";
@@ -15,7 +15,7 @@ import type { AccountDeletionPlan } from "@ziffr/core/account-deletion";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
-/** The card: the plan, then the code, then the confirmation. `waiting` is the day an already confirmed deletion runs ("now" when at once). */
+/** The panel's content: the plan, then the code, then the confirmation. `waiting` is the day an already confirmed deletion runs ("now" when at once). */
 export function DeleteAccountForm({ plan, waiting }: { plan: AccountDeletionPlan; waiting: string | null }) {
   const [pending, start] = useTransition();
   const [open, setOpen] = useState(false);
@@ -32,7 +32,7 @@ export function DeleteAccountForm({ plan, waiting }: { plan: AccountDeletionPlan
     } catch (err) { toast.error("Not confirmed", { description: shown(err) }); }
   });
   return (
-    <SettingsSection title="Delete your account" description="Your sign-in and your details. Workspaces are not deleted with it, except those you are alone in.">
+    <SettingsSection title="Delete your account">
       {done ? (
         <p role="status" className="text-sm">{done === "now" ? "Your account is being deleted." : `Your account will be deleted on ${done}. You can keep it until then with Keep my account at the top of any page.`}</p>
       ) : (

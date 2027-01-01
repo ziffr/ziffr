@@ -19,7 +19,7 @@ const copy = (text: string, done: string) => {
   if (!navigator.clipboard) failed();
   else navigator.clipboard.writeText(text).then(() => toast.success(done), failed);
 };
-const YOURS = <Link href="/settings/profile#spreadsheet-links" className="underline underline-offset-4">Your profile</Link>;
+const YOURS = <Link href="/settings/profile#spreadsheet-links" className="underline underline-offset-4">Your settings</Link>;
 
 /** What a person should know before the address leaves Ziffr with their spreadsheet. */
 function Warnings() {

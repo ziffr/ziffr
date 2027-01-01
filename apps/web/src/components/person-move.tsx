@@ -1,5 +1,5 @@
 "use client";
-// Person Move on Your profile (GLOSSARY: Person Move): download your own settings as one small file, or read one back after
+// Person Move on Your settings (GLOSSARY: Person Move): download your own settings as one small file, or read one back after
 // signing in here. Reading is two steps, a report first and then a confirm; nothing is sent and Alerts arrive paused.
 import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
