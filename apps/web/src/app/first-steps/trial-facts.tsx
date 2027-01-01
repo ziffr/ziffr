@@ -7,8 +7,9 @@ const CARD = "rounded-[var(--radius-card)] border border-border bg-card p-4 text
 
 const days = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 
-function afterwards(t: TrialWelcome): string {
-  const paid = `After ${days(t.days)}, continue on a paid Business plan and keep all features`;
+function afterwards(t: TrialWelcome, ends: string | null | undefined): string {
+  // The day, where known, is the truer one: a later Workspace joins a trial that is already running.
+  const paid = `${ends ? `Your trial ends on ${ends}. After that` : `After ${days(t.days)}`}, continue on a paid Business plan and keep all features`;
   // "Free" is only true where the Installation keeps a Workspace whose trial has ended.
   if (t.keeps) return `${paid}, or on Free: your Workspace stays and nothing is deleted, but its limits may then be smaller.`;
   const gone = t.graceDays > 0
@@ -34,7 +35,7 @@ export function TrialFacts({ trial, ends }: { trial: TrialWelcome; ends?: string
         ))}
       </ul>
       <p className="mt-3 text-sm text-muted-foreground">Dashboards, decks, shared view links and a connected AI assistant are included. {releaseWords(trial.releaseRecipients)}</p>
-      <p className="mt-3 text-sm">{ends && <>Your trial ends on {ends}. </>}{afterwards(trial)}</p>
+      <p className="mt-3 text-sm">{afterwards(trial, ends)}</p>
       {trial.tips && (
         <p className="mt-3 text-sm text-muted-foreground">
           While you try Ziffr, and on a paid plan afterwards, we send you short tips by email about what it can do, unless you turned them off or stopped Ziffr&apos;s other emails. You can stop them at any time.

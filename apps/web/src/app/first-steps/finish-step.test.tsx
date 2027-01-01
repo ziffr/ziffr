@@ -19,7 +19,8 @@ describe("the last screen", () => {
   it("says the trial, its last day, the Tips notice, and opens Compare plans in a new tab", () => {
     const page = html({ trial, ends: "15 January 2027", compare: "/settings/plan?view=plans" });
     expect(page).toContain("14-day Business trial");
-    expect(page).toContain("Your trial ends on 15 January 2027.");
+    expect(page).toContain("Your trial ends on 15 January 2027. After that, continue");
+    expect(html({ trial })).toContain("After 14 days, continue");
     expect(page).toContain('href="/privacy"');
     expect(page).toMatch(/<a href="\/settings\/plan\?view=plans" target="_blank"[^>]*>Compare plans/);
     expect(html({ trial })).not.toContain("Compare plans");
