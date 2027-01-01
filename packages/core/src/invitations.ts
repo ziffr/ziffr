@@ -48,11 +48,26 @@ const ROLES: WorkspaceRoleName[] = ["owner", "admin", "member", "guest"];
 const DAY = 86_400_000;
 /** Mail providers anyone may register at: never a company domain (the database's public_mail_domains holds the same list). */
 export const PUBLIC_DOMAINS = new Set([
-  "gmail.com", "googlemail.com", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.com", "msn.com", "yahoo.com", "yahoo.de", "ymail.com",
-  "icloud.com", "me.com", "mac.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "freenet.de", "posteo.de", "mailbox.org", "proton.me",
-  "protonmail.com", "pm.me", "aol.com", "mail.com", "t-online.de", "yandex.com", "yandex.ru", "mail.ru", "qq.com", "163.com", "zoho.com",
-  "fastmail.com", "tutanota.com", "tuta.io", "hey.com", "bluewin.ch", "orange.fr", "free.fr", "libero.it", "seznam.cz", "wp.pl", "o2.pl",
+  "gmail.com", "googlemail.com", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.com", "msn.com", "yahoo.com", "yahoo.de",
+  "ymail.com", "icloud.com", "me.com", "mac.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "freenet.de",
+  "posteo.de", "mailbox.org", "proton.me", "protonmail.com", "pm.me", "aol.com", "mail.com", "t-online.de", "yandex.com", "yandex.ru",
+  "mail.ru", "qq.com", "163.com", "zoho.com", "fastmail.com", "tutanota.com", "tuta.io", "hey.com", "bluewin.ch", "orange.fr",
+  "free.fr", "libero.it", "seznam.cz", "wp.pl", "o2.pl", "rocketmail.com", "comcast.net", "verizon.net", "att.net", "sbcglobal.net",
+  "bellsouth.net", "cox.net", "charter.net", "earthlink.net", "btinternet.com", "sky.com", "virginmedia.com", "talktalk.net", "ntlworld.com", "blueyonder.co.uk",
+  "wanadoo.fr", "sfr.fr", "laposte.net", "neuf.fr", "bbox.fr", "alice.it", "virgilio.it", "tin.it", "tiscali.it", "fastwebnet.it",
+  "arcor.de", "vodafone.de", "online.de", "kabelmail.de", "ewetel.net", "email.de", "mail.de", "telenet.be", "skynet.be", "ziggo.nl",
+  "kpnmail.nl", "planet.nl", "home.nl", "xs4all.nl", "telia.com", "bigpond.com", "bigpond.net.au", "optusnet.com.au", "shaw.ca", "rogers.com",
+  "sympatico.ca", "videotron.ca", "uol.com.br", "bol.com.br", "terra.com.br", "rediffmail.com", "naver.com", "daum.net", "hanmail.net", "126.com",
+  "sina.com", "sohu.com", "yeah.net", "foxmail.com", "bk.ru", "list.ru", "inbox.ru", "ya.ru", "rambler.ru", "ukr.net",
+  "interia.pl", "onet.pl", "centrum.cz", "email.cz", "abv.bg", "sunrise.ch", "aon.at", "a1.net", "chello.at", "inbox.com",
+  "tutanota.de", "tutamail.com", "keemail.me", "duck.com", "privaterelay.appleid.com", "startmail.com", "runbox.com", "hushmail.com",
 ]);
+
+/** Providers with a domain per country (hotmail.fr, yahoo.co.uk). The same pattern as in the SQL is_public_mail_domain(). */
+const PUBLIC_FAMILIES = /^(hotmail|live|outlook|yahoo|ymail|gmx|msn|aol|yandex)\.([a-z]{2,3}|(co|com)\.[a-z]{2})$/;
+
+/** Whether this is a free-mail or internet provider's domain, so never a company's. */
+export const isPublicDomain = (domain: string) => PUBLIC_DOMAINS.has(domain) || PUBLIC_FAMILIES.test(domain);
 
 /** A person who has signed in, with their proven address: confirmed through a way of signing in that proves it
  * (the email link, Google), null otherwise. Callers must never pass an address merely claimed by a provider. */
@@ -639,7 +654,7 @@ async function tellOwnershipTransfer(actor: Actor, to: string, transport?: MailT
  * missing or its domain is a public mail provider. The same test `setJoinDomain` applies, so a screen never offers what is refused. */
 export function joinDomainOffer(verifiedEmail: string | null | undefined): string | null {
   const domain = verifiedEmail ? domainOf(verifiedEmail) : "";
-  return domain && !PUBLIC_DOMAINS.has(domain) ? domain : null;
+  return domain && !isPublicDomain(domain) ? domain : null;
 }
 
 /** Switches domain joining on for the domain of the Owner's own verified address, or off with null. */
@@ -652,7 +667,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
   if (on) {
     domain = ownerEmail ? domainOf(ownerEmail) : "";
     if (!domain) throw new Error("Your address needs to be verified first.");
-    if (PUBLIC_DOMAINS.has(domain)) throw new Error(`${domain} is a public mail provider, not a company domain.`);
+    if (isPublicDomain(domain)) throw new Error(`${domain} is a public mail provider, not a company domain.`);
   }
   if (actor.checkOnly) return;
   const { data: before } = await db().from("workspaces").select("join_domain").eq("id", actor.workspaceId).single();
@@ -666,7 +681,7 @@ export async function setJoinDomain(actor: Actor, ownerEmail: string | null, on:
 export async function joinableWorkspaces(who: SignedIn) {
   if (!who.verifiedEmail) return [];
   const domain = domainOf(who.verifiedEmail);
-  if (!domain || PUBLIC_DOMAINS.has(domain)) return [];
+  if (!domain || isPublicDomain(domain)) return [];
   const [{ data: spaces }, { data: mine }, { data: asked }] = await Promise.all([
     db().from("workspaces").select("id, name").eq("join_domain", domain).neq("id", DEMO_WORKSPACE_ID).is("trial_ends_at", null),
     db().from("memberships").select("workspace_id").eq("user_id", who.personId),

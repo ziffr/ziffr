@@ -48,12 +48,14 @@ async function contactsAmong(workspaceId: string, ids: string[]): Promise<Map<st
   return new Map(rows.map((r) => [r.person_id, r]));
 }
 
-/** Whether an invitation for this Contact is still open. */
-async function invitationOpen(workspaceId: string, personId: string, email: string): Promise<boolean> {
-  const { data, error } = await db().from("invitations").select("email, contact_person_id").eq("workspace_id", workspaceId)
+/** This Contact's open invitation: none, made but never emailed, or emailed. */
+async function openInvitation(workspaceId: string, personId: string, email: string): Promise<"none" | "unsent" | "emailed"> {
+  const { data, error } = await db().from("invitations").select("email, contact_person_id, email_sent_at, email_error").eq("workspace_id", workspaceId)
     .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString());
   if (error) throw new Error("The invitations could not be read.");
-  return (data ?? []).some((i) => i.contact_person_id === personId || String(i.email ?? "").toLowerCase() === email.toLowerCase());
+  const open = (data ?? []).filter((i) => i.contact_person_id === personId || String(i.email ?? "").toLowerCase() === email.toLowerCase());
+  if (!open.length) return "none";
+  return open.some((i) => i.email_sent_at && !i.email_error) ? "emailed" : "unsent";
 }
 
 /** Makes people Submitters of a Metric, for its owner and its Editors, and says for each what happens. A new name and
@@ -65,6 +67,8 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
   if (metric.formula) throw new Refused("A calculated Metric has no Submitters.");
   const ws = actor.workspaceId;
   if (!Array.isArray(people) || !people.length || people.length > SUBMITTERS_PER_CHANGE) throw new Refused(`Name 1 to ${SUBMITTERS_PER_CHANGE} people.`);
+  // A new name and address is for Owner and Admins: asked before any address is read, so nobody else learns which are known.
+  if ((people as Record<string, unknown>[]).some((p) => !(typeof p?.personId === "string" && p.personId))) assertCan(actor, "manage-members");
   // Everything is checked before anybody is made.
   const known = await peopleIn(ws, { contactDetails: true });
   const ids = new Set<string>();
@@ -80,7 +84,6 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
     else fresh.set(c.email, { name: c.name, email: c.email });
   }
   await assertSubmittersIn(actor, [...ids]);
-  if (fresh.size) assertCan(actor, "manage-members");
 
   const ends = await trialEndsAtRead(ws, true);
   const running = ends !== null && ends.getTime() > Date.now();
@@ -99,11 +102,12 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
       if (!c.email || !can(actor, "manage-members")) { plan.set(c.person_id, "added"); continue; }
       const colleague = rules.companyDomain !== null && domainOf(c.email) === rules.companyDomain;
       if (!colleague && !rules.open) { plan.set(c.person_id, "waiting"); continue; }
-      // Asking by email only: a typed Slack handle or number is nothing anyone proved.
-      const outcome = colleague && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited";
       try {
-        if (!(await invitationOpen(ws, c.person_id, c.email))) await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: c.person_id }, transport);
-        plan.set(c.person_id, outcome);
+        const there = await openInvitation(ws, c.person_id, c.email);
+        const emailed = there === "none" ? (await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: c.person_id }, transport)).emailed : there === "emailed";
+        // Asking by email only: a typed Slack handle or number is nothing anyone proved. And only after the invitation
+        // really went out: a stopped address or a failed send is asked once they accept.
+        plan.set(c.person_id, colleague && emailed && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited");
       } catch (e) {
         // A Trial Limit for the day, say: they wait and are invited by a later run.
         console.error(`Waiting Submitters: an invitation could not be made (${e instanceof Error ? e.message : "error"}).`);
@@ -192,14 +196,15 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
         const { data: token } = await db().from("tokens").select("id").eq("metric_id", row.metric_id).eq("submitter_id", row.person_id).limit(1);
         // No longer a Submitter: nothing is owed to them.
         if (!token?.length) { await gone(); continue; }
-        if (rules && c?.email && !(await invitationOpen(workspaceId, row.person_id, c.email))) {
+        let there = rules && c?.email ? await openInvitation(workspaceId, row.person_id, c.email) : "none";
+        if (rules && c?.email && there === "none") {
           const { data: by } = await db().from("memberships").select("role").eq("workspace_id", workspaceId).eq("user_id", row.added_by).maybeSingle();
           const actor = by ? ({ personId: row.added_by, workspaceId, role: by.role } as Actor) : null;
           // Whoever named them may no longer invite: they stay waiting for someone who may.
           if (!actor || !can(actor, "manage-members")) { await back(); continue; }
-          await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: row.person_id }, transport);
+          there = (await inviteByEmail(actor, { email: c.email, role: "member", contactPersonId: row.person_id }, transport)).emailed ? "emailed" : "unsent";
         }
-        if (!rules || (colleague && !c?.slack_handle && !c?.phone)) {
+        if (!rules || (colleague && there === "emailed" && !c?.slack_handle && !c?.phone)) {
           await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);
           await gone();
         }

@@ -4,8 +4,14 @@
 
 -- Mail providers anyone may register at: never a company domain. Kept equal to PUBLIC_DOMAINS in packages/core/src/invitations.ts (a test checks it).
 create function public_mail_domains() returns text[] language sql immutable as $$
-  select array['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.de', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'gmx.de', 'gmx.net', 'gmx.at', 'gmx.ch', 'web.de', 'freenet.de', 'posteo.de', 'mailbox.org', 'proton.me', 'protonmail.com', 'pm.me', 'aol.com', 'mail.com', 't-online.de', 'yandex.com', 'yandex.ru', 'mail.ru', 'qq.com', '163.com', 'zoho.com', 'fastmail.com', 'tutanota.com', 'tuta.io', 'hey.com', 'bluewin.ch', 'orange.fr', 'free.fr', 'libero.it', 'seznam.cz', 'wp.pl', 'o2.pl']::text[]
+  select array['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'live.com', 'msn.com', 'yahoo.com', 'yahoo.de', 'ymail.com', 'icloud.com', 'me.com', 'mac.com', 'gmx.de', 'gmx.net', 'gmx.at', 'gmx.ch', 'web.de', 'freenet.de', 'posteo.de', 'mailbox.org', 'proton.me', 'protonmail.com', 'pm.me', 'aol.com', 'mail.com', 't-online.de', 'yandex.com', 'yandex.ru', 'mail.ru', 'qq.com', '163.com', 'zoho.com', 'fastmail.com', 'tutanota.com', 'tuta.io', 'hey.com', 'bluewin.ch', 'orange.fr', 'free.fr', 'libero.it', 'seznam.cz', 'wp.pl', 'o2.pl', 'rocketmail.com', 'comcast.net', 'verizon.net', 'att.net', 'sbcglobal.net', 'bellsouth.net', 'cox.net', 'charter.net', 'earthlink.net', 'btinternet.com', 'sky.com', 'virginmedia.com', 'talktalk.net', 'ntlworld.com', 'blueyonder.co.uk', 'wanadoo.fr', 'sfr.fr', 'laposte.net', 'neuf.fr', 'bbox.fr', 'alice.it', 'virgilio.it', 'tin.it', 'tiscali.it', 'fastwebnet.it', 'arcor.de', 'vodafone.de', 'online.de', 'kabelmail.de', 'ewetel.net', 'email.de', 'mail.de', 'telenet.be', 'skynet.be', 'ziggo.nl', 'kpnmail.nl', 'planet.nl', 'home.nl', 'xs4all.nl', 'telia.com', 'bigpond.com', 'bigpond.net.au', 'optusnet.com.au', 'shaw.ca', 'rogers.com', 'sympatico.ca', 'videotron.ca', 'uol.com.br', 'bol.com.br', 'terra.com.br', 'rediffmail.com', 'naver.com', 'daum.net', 'hanmail.net', '126.com', 'sina.com', 'sohu.com', 'yeah.net', 'foxmail.com', 'bk.ru', 'list.ru', 'inbox.ru', 'ya.ru', 'rambler.ru', 'ukr.net', 'interia.pl', 'onet.pl', 'centrum.cz', 'email.cz', 'abv.bg', 'sunrise.ch', 'aon.at', 'a1.net', 'chello.at', 'inbox.com', 'tutanota.de', 'tutamail.com', 'keemail.me', 'duck.com', 'privaterelay.appleid.com', 'startmail.com', 'runbox.com', 'hushmail.com']::text[]
 $$;
+
+-- The list, and the providers with a domain per country: the same rule as isPublicDomain() in invitations.ts.
+create function is_public_mail_domain(p text) returns boolean language sql immutable as $fn$
+  select p = any (public_mail_domains()) or p ~ '^(hotmail|live|outlook|yahoo|ymail|gmx|msn|aol|yandex)\.([a-z]{2,3}|(co|com)\.[a-z]{2})$'
+$fn$;
+grant execute on function is_public_mail_domain(text) to service_role;
 
 -- The company domain of a Workspace's Owner: of an address they proved by signing in (an emailed link or Google), never one only typed; null for a free-mail address.
 create function trial_company_domain(p_workspace uuid) returns text language sql stable security definer set search_path = public as $$
@@ -14,7 +20,7 @@ create function trial_company_domain(p_workspace uuid) returns text language sql
     join auth.users u on u.id::text = p.auth_user_id::text
   where m.workspace_id = p_workspace and m.role = 'owner' and u.email_confirmed_at is not null
     and u.raw_app_meta_data->>'provider' in ('email', 'google') and u.email like '%_@_%'
-    and not (lower(split_part(u.email, '@', 2)) = any (public_mail_domains()))
+    and not is_public_mail_domain(lower(split_part(u.email, '@', 2)))
   order by m.user_id limit 1
 $$;
 revoke execute on function trial_company_domain(uuid) from public, anon, authenticated;

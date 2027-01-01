@@ -3,6 +3,7 @@
 // workspace made on it is one, so nothing here asks a person whether they want a trial. One trial holds up to three
 // Workspaces that end together (spec 0072); that and the cap are checked in one locked database step
 // (create_trial_workspace).
+import { mailboxKey } from "./mail";
 import { openRows } from "./sealed-columns";
 import { installationIsHosted, organisationOfWorkspaceId, organisationsAdministeredBy } from "./organisations";
 import { freeDefault } from "./free-allowances";
@@ -292,15 +293,18 @@ export async function trialHoldsBack(workspaceId: string, recipientId: string, {
  * company domain of the Owner's proven address, and an invitation to that address is still open. Fails closed. */
 async function askableColleague(workspaceId: string, personId: string): Promise<boolean> {
   const [{ data: rows }, { data: domain }, { data: open }] = await Promise.all([
-    db().from("contacts").select("email, slack_handle, phone").eq("workspace_id", workspaceId).eq("person_id", personId),
+    db().from("contacts").select("person_id, email, slack_handle, phone").eq("workspace_id", workspaceId).eq("person_id", personId),
     db().rpc("trial_company_domain", { p_workspace: workspaceId }),
-    db().from("invitations").select("email").eq("workspace_id", workspaceId).eq("contact_person_id", personId).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
+    db().from("invitations").select("email").eq("workspace_id", workspaceId).eq("contact_person_id", personId).not("email_sent_at", "is", null).is("email_error", null).is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString()),
   ]);
   if (!domain || !rows?.length || !open?.length) return false;
-  const [contact] = await openRows("contacts", workspaceId, rows as { email: string | null; slack_handle: string | null; phone: string | null }[]);
+  const [contact] = await openRows("contacts", workspaceId, rows as { person_id: string; email: string | null; slack_handle: string | null; phone: string | null }[]);
   const email = contact.email?.toLowerCase() ?? "";
   if (!email || contact.slack_handle || contact.phone || !/^[^@]+@[^@]+$/.test(email) || email.split("@")[1] !== domain) return false;
-  return open.some((i) => String(i.email ?? "").toLowerCase() === email);
+  if (!open.some((i) => String(i.email ?? "").toLowerCase() === email)) return false;
+  // Somebody who said "do not invite me again" is asked nothing either. A list that cannot be read holds it back.
+  const stop = await db().from("invitation_stops").select("address_key", { count: "exact", head: true }).eq("address_key", mailboxKey(email));
+  return !stop.error && stop.count === 0;
 }
 
 /** The last day (UTC, "YYYY-MM-DD") a View Link made now may end on: the trial's last day, or null outside a trial. A trial
