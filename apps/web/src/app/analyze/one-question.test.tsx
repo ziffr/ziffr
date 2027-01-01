@@ -100,3 +100,31 @@ describe("Analyze, one question at a time", () => {
     expect(find("Do they move together?")?.textContent).toContain("Churn");
   });
 });
+
+describe("a question of this Workspace", () => {
+  const recipe = { id: 7, name: "Is it above its average?", body: { description: "Compares with the last three.", analysis: { slots: [{ label: "A" }, { label: "B" }] } } } as never;
+  const render = async (own: number | null) => {
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => {
+      root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} own={own} recent={[]} earlier={[]} recipes={[recipe]} developer={false} writes={false} writing={{ style: "plain" as never, yearStart: 1 as never }} />);
+    });
+  };
+
+  it("is listed before any Metric is picked, says what it needs, and runs once it has them", async () => {
+    await render(null);
+    expect(find("Is it above its average?")?.textContent).toContain("Compares with the last three. Needs 2 Metrics.");
+    await click("Is it above its average?");
+    expect(heading()).toBe("Is it above its average?");
+    await click("Churn");
+    expect(host.textContent).toContain("1 to go");
+    await click("Revenue");
+    expect(host.textContent).toContain("Compares with the last three.");
+    expect(calls.remember).toEqual([{ question: "recipe:7", metricIds: [1, 2], slots: {}, settings: {} }]);
+  });
+
+  it("is chosen already when a link names it", async () => {
+    await render(7);
+    expect(heading()).toBe("Is it above its average?");
+  });
+});

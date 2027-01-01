@@ -239,7 +239,7 @@ Everyone who sends in a Metric has a form link for it. The link is the permissio
 
 ## Library
 
-**[Workspace → Settings → Library](app:/settings/library)** keeps **View Designs** (your own and built-in ones with Sample Data), **Analysis Recipes** and the **Playground** where you write and check a design or recipe. Everyone but Guests sees what they may see. Only Owners and Admins add and remove designs and get **Open the Playground** (and **Write your own method** under **Pick a question** on Analyze). You place a design on a dashboard from the widget picker, under **The Workspace's View Designs**. On a phone the Playground says it is easier on a larger screen. See [View Designs](19-analyze.md#view-designs). Colors and fonts are on the **App Content** page; ready-made designs, recipes and templates come in [Starter Kits](#starter-kits).
+**[Workspace → Settings → Library](app:/settings/library)** keeps **View Designs** (your own and built-in ones with Sample Data), **Analysis Recipes** and the **Playground** where you write and check a design or recipe. Everyone but Guests sees what they may see. Only Owners and Admins add and remove designs and get **Open the Playground** (and **Write your own question** under **More questions** on Analyze). You place a design on a dashboard from the widget picker, under **The Workspace's View Designs**. On a phone the Playground says it is easier on a larger screen. See [View Designs](19-analyze.md#view-designs). Colors and fonts are on the **App Content** page; ready-made designs, recipes and templates come in [Starter Kits](#starter-kits).
 
 ## Starter Kits
 

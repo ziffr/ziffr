@@ -72,7 +72,7 @@ Where Offers are on, Metrics offered by another Workspace of your Organisation c
 
 ## Pick a question
 
-Only questions that fit the Metrics you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own [Analysis Recipes](#analysis-recipes) and, for Owners and Admins, **Write your own question**. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
+Only questions that fit the Metrics you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own questions (its [Analysis Recipes](#analysis-recipes)) and, for Owners and Admins, **[Write your own question](#write-your-own-question)**. The Workspace's own questions are also listed on the first screen under **Questions of this Workspace**, each with its line and how many Metrics it needs: choose one, then pick its Metrics. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
 
 A question that needs something first, such as a value to reach, a day or other Metrics to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
 
@@ -234,7 +234,7 @@ A View Design says which Metrics it takes, what it draws and which Theme colours
 
 The Playground is where you try out a View Design, the small file that says how a widget draws your numbers. Trying changes nothing for anyone: nothing is saved until you download the file or an Owner or Admin adds it to the Workspace.
 
-Owners and Admins open it with **Open the Playground** in the Library, under **Developer → Design** (with Developer tools switched on), or **Write your own method** below the questions.
+Owners and Admins open it with **Open the Playground** in the Library or under **Developer → Design** (with Developer tools switched on).
 
 1. In **Start from**, choose a built-in View or Analysis Recipe (moving average, growth, linear trend, seasonality, unusual periods, correlation, share of a total), or **Upload** a file, or paste one.
 2. Edit the file on the left; the drawing on the right follows. Each mistake is listed with its line; choose one to go to it. Until the file passes, the drawing keeps the last good version.
@@ -242,6 +242,16 @@ Owners and Admins open it with **Open the Playground** in the Library, under **D
 4. Choose **Download with Sample Data** to save the files, or **Add to the Workspace**.
 
 The editor offers the allowed fields and values (Ctrl+Space) and explains a field when you rest the pointer on it. Tab moves to the next control. If the editor cannot load, the file is a plain text box. **My Metrics** offers only Metrics you can see and use. Nothing is kept unless you add it.
+
+### Write your own question
+
+Under **More questions** on Analyze, Owners and Admins choose **Write your own question**. The Playground opens with a working file that compares a Metric with its moving average.
+
+1. Fill in **Your question** (the title people choose) and **One line about it**. They are the file's `name` and `description`, and stay in step with it both ways.
+2. To change what is worked out, choose another recipe in **Start from** or edit the file under `analysis`.
+3. Choose **Add to the Workspace**, then **Ask it on Analyze**.
+
+Everyone in the Workspace whose plan includes recipes finds the question on Analyze: under **Questions of this Workspace** on the first screen, or after picking as many Metrics as it needs, under **More questions**. A file without `analysis` is not a question, so it cannot be added from here.
 
 ### Analysis Recipes
 

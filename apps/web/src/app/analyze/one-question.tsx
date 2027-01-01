@@ -38,11 +38,13 @@ const MOST = 12;
 const text = (s: Record<string, number | string>) => Object.fromEntries(Object.entries(s).map(([k, v]) => [k, String(v)]));
 
 /** The whole flow of the Analyze page, on one column. */
-export function OneQuestion({ numbers, start: first, openMore, recent, earlier: kept, recipes, developer, writes, writing, quiet }: {
+export function OneQuestion({ numbers, start: first, openMore, own = null, recent, earlier: kept, recipes, developer, writes, writing, quiet }: {
   numbers: Pickable[];
   /** The Metrics a link came with. */
   start: number[];
   openMore: boolean;
+  /** A question of this Workspace a link came with. */
+  own?: number | null;
   /** Suggested first: used lately. */
   recent: number[];
   earlier: EarlierAnswerView[];
@@ -58,6 +60,8 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   const [picked, setPicked] = useState<number[]>(first);
   const [view, setView] = useState<View>(first.length ? { at: "questions", more: openMore } : { at: "pick" });
   const [query, setQuery] = useState("");
+  // A question of this Workspace chosen before its Metrics.
+  const [wanted, setWanted] = useState<WorkspaceDesign | null>(() => (first.length ? null : recipes.find((r) => r.id === own) ?? null));
   const [earlier, setEarlier] = useState(kept);
   const [list, setList] = useState<Awaited<ReturnType<typeof analyzeQuestions>> | null>(null);
   const [failed, setFailed] = useState(false);
@@ -101,6 +105,12 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
     if (n.from) await canvasAdd([n.id]);
     setPicked((p) => (p.includes(n.id) ? p : [...p, n.id]));
     setQuery("");
+    if (wanted) {
+      const ids = picked.includes(n.id) ? picked : [...picked, n.id];
+      if (ids.length < needed(wanted)) return;
+      setWanted(null);
+      return showRecipe(wanted, ids);
+    }
     setView({ at: "questions", more: false });
   });
 
@@ -111,29 +121,33 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   };
 
   const back = () => {
+    if (wanted) { setWanted(null); return setPicked([]); }
     if (view.at === "past") return setView(picked.length ? { at: "questions", more: false } : { at: "pick" });
     if (view.at === "pick" && picked.length) return setView({ at: "questions", more: false });
     if (view.at === "questions") return view.more ? setView({ at: "questions", more: false }) : drop(picked[picked.length - 1]);
     setView({ at: "questions", more: false });
   };
 
-  const reset = () => { setPicked([]); setList(null); setView({ at: "pick" }); };
+  const reset = () => { setWanted(null); setPicked([]); setList(null); setView({ at: "pick" }); };
   const about = picked.length === 1 ? nameOf(picked[0]) : "these";
 
   const openPast = (a: EarlierAnswerView) => {
     const design = a.question.startsWith("recipe:") ? recipes.find((r) => `recipe:${r.id}` === a.question) : undefined;
+    setWanted(null);
     setPicked(a.metricIds);
     if (design) return start(async () => setView({ at: "recipe", design, data: await analyzeData(a.metricIds) }));
     if (a.question.startsWith("recipe:")) return setView({ at: "questions", more: true });
     run(null, { entry: a.question, slots: a.slots, settings: text(a.settings) }, a.metricIds);
   };
 
-  const runRecipe = (design: WorkspaceDesign) => start(async () => {
-    setView({ at: "recipe", design, data: await analyzeData(picked) });
-    const a = { question: `recipe:${design.id}`, metricIds: picked, slots: {}, settings: {} };
-    setEarlier((l) => withEarlier(l, { ...a, names: picked.map(nameOf) }));
+  const showRecipe = async (design: WorkspaceDesign, ids: number[]) => {
+    setView({ at: "recipe", design, data: await analyzeData(ids) });
+    const a = { question: `recipe:${design.id}`, metricIds: ids, slots: {}, settings: {} };
+    setEarlier((l) => withEarlier(l, { ...a, names: ids.map(nameOf) }));
     await analyzeRemember(a).catch(() => {});
-  });
+  };
+  const runRecipe = (design: WorkspaceDesign) => start(() => showRecipe(design, picked));
+  const needed = (r: WorkspaceDesign) => r.body.analysis?.slots.length ?? 1;
 
   const needle = query.trim().toLowerCase();
   const suggested = [...new Set([...recent, ...numbers.map((n) => n.id)])].flatMap((i) => byId.get(i) ?? []).filter((n) => !picked.includes(n.id));
@@ -152,7 +166,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5">
       <div className="flex min-h-11 items-center justify-between gap-2">
-        {view.at === "pick" && !picked.length ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11 gap-1.5"><ArrowLeft aria-hidden />Back</Button>}
+        {view.at === "pick" && !picked.length && !wanted ? <span /> : <Button type="button" variant="ghost" onClick={back} className="min-h-11 gap-1.5"><ArrowLeft aria-hidden />Back</Button>}
         {view.at !== "past" && earlier.length > 0 && <Button type="button" variant="ghost" onClick={() => setView({ at: "past" })} className="min-h-11">Earlier answers</Button>}
       </div>
       <div ref={heading} tabIndex={-1} className="outline-none" />
@@ -160,13 +174,20 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
       {view.at === "pick" && (
         <>
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold text-balance">{picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : "Which Metric are you curious about?"}</h1>
-            {!picked.length && <p className="text-muted-foreground">Pick one, then ask about it.</p>}
+            <h1 dir="auto" className="text-2xl font-semibold text-balance break-words">{wanted ? wanted.name : picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : "Which Metric are you curious about?"}</h1>
+            {wanted && <p dir="auto" className="text-muted-foreground">{wanted.body.description} {needed(wanted) === 1 ? "Pick a Metric." : `Pick ${needed(wanted)} Metrics${picked.length ? `, ${needed(wanted) - picked.length} to go` : ""}.`}</p>}
+            {!picked.length && !wanted && <p className="text-muted-foreground">Pick one, then ask about it.</p>}
           </div>
           <Input type="search" aria-label="Type a name" placeholder="Type a name" value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 text-base" />
           <ul className="space-y-2">{shown.map((n) => button(n.name, n.from ? `From ${n.from}` : "", () => pick(n), String(n.id)))}</ul>
           {shown.length === 0 && <p className="text-muted-foreground">{numbers.length ? "Nothing by that name." : "There are no Metrics here yet."}</p>}
-          {!picked.length && quiet}
+          {!picked.length && !wanted && recipes.length > 0 && (
+            <section aria-labelledby="own-questions" className="space-y-2 pt-2">
+              <h2 id="own-questions" className="text-lg font-semibold">Questions of this Workspace</h2>
+              <ul className="space-y-2">{recipes.map((r) => button(r.name, [r.body.description, `Needs ${needed(r)} ${needed(r) === 1 ? "Metric" : "Metrics"}.`].filter(Boolean).join(" "), () => setWanted(r), `own:${r.id}`))}</ul>
+            </section>
+          )}
+          {!picked.length && !wanted && quiet}
         </>
       )}
 
@@ -197,9 +218,9 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
                 )}
                 {view.more && (
                   <>
-                    <ul className="space-y-2">{mine.map((r) => button(r.name, "A question of this Workspace.", () => runRecipe(r), `recipe:${r.id}`))}</ul>
+                    <ul className="space-y-2">{mine.map((r) => button(r.name, r.body.description ?? "A question of this Workspace.", () => runRecipe(r), `recipe:${r.id}`))}</ul>
                     {standing && <StandingEntry key={key} canvas={list.picked} />}
-                    {writes && <Button nativeButton={false} render={<Link href="/developer-tools/design" />} variant="link" className="min-h-11 px-0">Write your own question</Button>}
+                    {writes && <Button nativeButton={false} render={<Link href="/developer-tools/design?question=1" />} variant="link" className="min-h-11 px-0">Write your own question</Button>}
                   </>
                 )}
                 {!view.more && hasMore && <Button type="button" variant="ghost" onClick={() => setView({ at: "questions", more: true })} className="min-h-11">More questions</Button>}
@@ -228,6 +249,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
         <>
           <p dir="auto" className="text-sm text-muted-foreground">{picked.map(nameOf).join(", ")}</p>
           <h1 className="text-2xl font-semibold break-words">{view.design.name}</h1>
+          {view.design.body.description && <p dir="auto" className="text-muted-foreground break-words">{view.design.body.description}</p>}
           <div className="h-96 min-w-0">
             <WidgetBody widget={{ id: 0, template: "design", metric_ids: picked, title: null, settings: { ...designTemplate(view.design.body).settings, design: { id: view.design.id, body: view.design.body } } } as unknown as React.ComponentProps<typeof WidgetBody>["widget"]} data={view.data} />
           </div>

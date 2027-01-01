@@ -17,7 +17,7 @@ import { OfferedStrip } from "./offered-strip";
 import { OneQuestion, type Pickable } from "./one-question";
 import { recentOf } from "./words";
 
-export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string; panel?: string }> }) {
+export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string; panel?: string; own?: string }> }) {
   const actor = await currentActor();
   const sp = await searchParams;
   const demo = await isDemo();
@@ -49,6 +49,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       numbers={numbers}
       start={start}
       openMore={sp.panel === "methods"}
+      own={sp.own && /^\d{1,12}$/.test(sp.own) ? Number(sp.own) : null}
       recent={recent}
       earlier={earlier}
       recipes={designs.filter((d) => d.body.analysis)}
