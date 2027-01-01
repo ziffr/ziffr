@@ -2,7 +2,7 @@
 // Owner, Prompt): only an Owner or Admin sees it and only on Metrics they own; a Member and a Guest get nothing; Ask again
 // takes only a pair the actor is shown, rests ten minutes (also for two presses at once) and sends through the usual way.
 import { randomUUID } from "node:crypto";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { optOutOfEmail } from "./email-opt-out";
@@ -14,6 +14,9 @@ const saved: Record<string, string | undefined> = {};
 beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) { saved[k] = process.env[k]; process.env[k] = v; } });
 afterAll(() => { for (const [k, v] of Object.entries(saved)) if (v === undefined) delete process.env[k]; else process.env[k] = v; });
 const cleanups: (() => Promise<void>)[] = [];
+// A Wednesday in the middle of a month: on a first of the month the value for the month just ended is only due, or not yet.
+beforeEach(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-06-17T12:00:00Z")); });
+afterEach(() => { vi.useRealTimers(); });
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 const address = () => `p-${randomUUID().slice(0, 8)}@example.test`;
