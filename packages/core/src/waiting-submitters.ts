@@ -48,6 +48,8 @@ const domainOf = (email: string) => (/^[^@]+@[^@]+$/.test(email) ? email.split("
 /** What somebody named at the create step joins as: a colleague at the Owner's proven company domain (never free mail) as a
  * Member, anyone else as a Guest. In a trial and outside one. */
 export type JoinRole = "member" | "guest";
+/** The role an open invitation may already carry, which can be higher than what this file gives. */
+export type InvitedRole = JoinRole | "admin" | "owner";
 const joinRole = (email: string, companyDomain: string | null): JoinRole => (companyDomain !== null && domainOf(email) === companyDomain ? "member" : "guest");
 
 /** The Contacts among these people, with their details opened. */
@@ -184,7 +186,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
 
 /** What New metric says will happen to a person, before saving. `contacts` covers the Contacts only (a Member is asked);
  * `companyDomain` goes only to who may add a new address, who is the only one told apart by it. */
-export type PeopleOutlook = { mayAddNew: boolean; companyDomain: string | null; trial: { open: boolean } | null; contacts: Record<string, AddedPerson["outcome"]>; roles: Record<string, JoinRole> };
+export type PeopleOutlook = { mayAddNew: boolean; companyDomain: string | null; trial: { open: boolean } | null; contacts: Record<string, AddedPerson["outcome"]>; roles: Record<string, InvitedRole> };
 
 /** What adding each Contact would do, and what a new address would meet. Says outcomes only, never an address. */
 export async function peopleOutlook(actor: Actor): Promise<PeopleOutlook> {
@@ -198,13 +200,18 @@ export async function peopleOutlook(actor: Actor): Promise<PeopleOutlook> {
   if (error) throw new Error("The people could not be read.");
   const contacts: PeopleOutlook["contacts"] = {};
   const roles: PeopleOutlook["roles"] = {};
+  // An invitation already open keeps its role, so that is what the person joins as.
+  const open = await db().from("invitations").select("contact_person_id, role").eq("workspace_id", ws).not("contact_person_id", "is", null)
+    .is("accepted_at", null).is("revoked_at", null).gt("expires_at", new Date().toISOString());
+  if (open.error) throw new Error("The invitations could not be read.");
+  const invitedAs = new Map((open.data ?? []).map((i) => [i.contact_person_id as string, i.role as InvitedRole]));
   for (const c of (await contactsAmong(ws, (data ?? []).map((r) => r.person_id as string))).values()) {
     const reachable = Boolean(c.email || c.slack_handle || c.phone);
     if (!rules) contacts[c.person_id] = !ends && reachable ? "asked" : "added";
     else if (!c.email || !manages) contacts[c.person_id] = "added";
     else {
       const colleague = rules.companyDomain !== null && domainOf(c.email) === rules.companyDomain;
-      roles[c.person_id] = joinRole(c.email, rules.companyDomain);
+      roles[c.person_id] = invitedAs.get(c.person_id) ?? joinRole(c.email, rules.companyDomain);
       contacts[c.person_id] = !colleague && !rules.open ? "waiting" : colleague && !c.slack_handle && !c.phone ? "invited_and_asked" : "invited";
     }
   }
@@ -309,7 +316,7 @@ export async function waitingSubmitters(actor: Actor, metricId: number): Promise
 
 /** Who of a Metric's Submitters joins the Workspace, and as what; `emailFailed` for an invitation that never left and is
  * not already told by waitingSubmitters. For those who may invite: names and roles only, never an address. */
-export async function joiningSubmitters(actor: Actor, metricId: number): Promise<{ name: string; role: JoinRole; emailFailed: boolean }[]> {
+export async function joiningSubmitters(actor: Actor, metricId: number): Promise<{ name: string; role: InvitedRole; emailFailed: boolean }[]> {
   await editableMetric(actor, metricId, "who submits");
   if (!can(actor, "manage-members")) return [];
   const ws = actor.workspaceId;
@@ -328,7 +335,7 @@ export async function joiningSubmitters(actor: Actor, metricId: number): Promise
   const { companyDomain } = await standing(ws);
   return [...contacts.values()].flatMap((c) => {
     const invite = (invites.data ?? []).find((i) => i.contact_person_id === c.person_id);
-    const role = invite ? (invite.role as JoinRole) : held.has(c.person_id) && c.email ? joinRole(c.email, companyDomain) : null;
+    const role = invite ? (invite.role as InvitedRole) : held.has(c.person_id) && c.email ? joinRole(c.email, companyDomain) : null;
     if (!role) return [];
     return [{ name: names.get(c.person_id) ?? "", role, emailFailed: Boolean(invite && !held.has(c.person_id) && (!invite.email_sent_at || invite.email_error)) }];
   }).sort((a, b) => a.name.localeCompare(b.name));

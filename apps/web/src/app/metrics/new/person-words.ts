@@ -1,5 +1,5 @@
 // What New metric says about each person named as a Submitter (GLOSSARY: Submitter, Contact, Waiting Submitter).
-import type { AddedPerson, JoinRole, PeopleOutlook } from "@ziffr/core/waiting-submitters";
+import type { AddedPerson, InvitedRole, JoinRole, PeopleOutlook } from "@ziffr/core/waiting-submitters";
 
 /** What saving will do for a new name and address. */
 export function newPersonOutcome(email: string, outlook: PeopleOutlook | undefined): AddedPerson["outcome"] {
@@ -15,10 +15,10 @@ export function newPersonRole(email: string, outlook: PeopleOutlook | undefined)
 }
 
 /** "a Member" or "a Guest". */
-const roleWords = (role: JoinRole) => (role === "member" ? "a Member" : "a Guest");
+const roleWords = (role: InvitedRole) => ({ member: "a Member", guest: "a Guest", admin: "an Admin", owner: "an Owner" })[role];
 
 /** The sentence for one person. No address in it. */
-export function personWords(name: string, outcome: AddedPerson["outcome"], role?: JoinRole): string {
+export function personWords(name: string, outcome: AddedPerson["outcome"], role?: InvitedRole): string {
   const joins = role ? `${name} will join as ${roleWords(role)}. ` : "";
   return joins + outcomeWords(name, outcome);
 }

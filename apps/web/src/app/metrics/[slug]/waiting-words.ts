@@ -20,9 +20,9 @@ export function waitingNote(waiting: WaitingPerson[], owner: boolean): string {
 export const WAITING_STATE: Record<WaitingPerson["state"], string> = { waiting: "Waiting, not asked yet", invited: "Invited, asked after accepting", unsent: "Invitation email not sent" };
 
 /** On the confirmation: what each person named joins as, and whose invitation could not be emailed. */
-export function joiningNote(people: { name: string; role: "member" | "guest"; emailFailed: boolean }[]): string {
+export function joiningNote(people: { name: string; role: "member" | "guest" | "admin" | "owner"; emailFailed: boolean }[]): string {
   return people.map((p) => {
-    const joins = `${p.name} will join as ${p.role === "member" ? "a Member" : "a Guest"}`;
+    const joins = `${p.name} will join as ${{ member: "a Member", guest: "a Guest", admin: "an Admin", owner: "an Owner" }[p.role]}`;
     return p.emailFailed ? `${joins}, but the invitation could not be emailed. An Owner or Admin can send it again under Members and Groups.` : `${joins}.`;
   }).join(" ");
 }
