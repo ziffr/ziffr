@@ -21,6 +21,6 @@ export function headsUpMessage(h: Pick<HeadsUp, "takeaway">, names: readonly str
   const subject = `Heads-up: ${names.join(" and ")}`;
   return {
     subject: [...subject].length > SUBJECT_MAX ? `${[...subject].slice(0, SUBJECT_MAX - 1).join("")}…` : subject,
-    text: [judgementWords(t)?.plain, t.sentence, t.sees, t.help, basis, t.footer, JUDGEMENT_LINE, `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`].filter(Boolean).join("\n"),
+    text: [t.sentence, judgementWords(t)?.plain, t.sees, t.help, basis, t.footer, JUDGEMENT_LINE, `At most ${WEEKLY_CAP} Heads-ups a week reach you by message; the rest wait under Analyze. You can turn these messages off under Emails in your settings.`].filter(Boolean).join("\n"),
   };
 }

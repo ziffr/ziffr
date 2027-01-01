@@ -20,7 +20,7 @@ import { OfferedStrip } from "./offered-strip";
 import { OneQuestion, type Pickable } from "./one-question";
 import { recentOf } from "./words";
 
-export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string; panel?: string }> }) {
+export default async function AnalyzePage({ searchParams }: { searchParams: Promise<{ add?: string; metric?: string; headsup?: string; panel?: string; own?: string }> }) {
   const actor = await currentActor();
   const sp = await searchParams;
   const demo = await isDemo();
@@ -34,10 +34,16 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
     assertRecipesAllowed(actor).then(() => listViewDesigns(actor), (e) => { if (e instanceof Forbidden) return null; throw e; }),
     lockedAnalyses(actor),
   ]);
+  // What Ziffr found goes on top, the note on Heads-ups and Offered Metrics quietly below; Heads-ups are in every plan.
+  const found = (
+    <Suspense fallback={null}>
+      <HeadsUpsSection actor={actor} demo={demo} place="found" />
+    </Suspense>
+  );
   const quiet = (
     <>
       <Suspense fallback={null}>
-        <HeadsUpsSection actor={actor} demo={demo} />
+        <HeadsUpsSection actor={actor} demo={demo} place="quiet" />
       </Suspense>
       {offered && <OfferedStrip view={offered} />}
     </>
@@ -46,6 +52,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
   if (locked.size === EVERYDAY_ANALYSES.length + PAID_ANALYSES.length) {
     return (
       <div className="layout-reading space-y-5">
+        {found}
         <h1 className="text-2xl font-semibold text-balance">Analyze</h1>
         <p className="text-muted-foreground">Questions about your Metrics come with the Team and Business plans.{planHelpFor(actor) === "ask" && " Ask an Owner of this Workspace about the plan."}</p>
         {planHelpFor(actor) === "link" && <Link href="/settings/plan?view=plans" className="inline-flex min-h-11 items-center underline">Compare plans</Link>}
@@ -72,6 +79,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       numbers={numbers}
       start={start}
       openMore={sp.panel === "methods"}
+      own={sp.own && /^\d{1,12}$/.test(sp.own) ? Number(sp.own) : null}
       recent={recent}
       earlier={earlier}
       recipes={(designs ?? []).filter((d) => d.body.analysis)}
@@ -79,6 +87,7 @@ export default async function AnalyzePage({ searchParams }: { searchParams: Prom
       writes={designs !== null && (actor.role === "owner" || actor.role === "admin")}
       full={locked.size === 0}
       writing={{ style: data.numberStyle, yearStart: data.yearStart }}
+      found={found}
       quiet={quiet}
     />
   );

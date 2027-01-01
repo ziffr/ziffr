@@ -6,7 +6,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const calls = vi.hoisted(() => ({ run: [] as unknown[], remember: [] as unknown[], questions: [] as number[][], strength: null as string | null }));
+const calls = vi.hoisted(() => ({ run: [] as unknown[], remember: [] as unknown[], questions: [] as number[][], drawn: [] as number[][], strength: null as string | null }));
 const question = vi.hoisted(() => (id: string, settings: unknown[] = []) => ({ id, name: id, settings, defaults: { x: [1] } }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/picker-actions", () => ({
@@ -27,7 +27,7 @@ vi.mock("@/app/picker-actions", () => ({
 }));
 vi.mock("../canvas-actions", () => ({ canvasAdd: async () => {} }));
 vi.mock("./save-widget", () => ({ keepAsWidget: async () => {} }));
-vi.mock("@/views/widget-body", () => ({ WidgetBody: () => null }));
+vi.mock("@/views/widget-body", () => ({ WidgetBody: ({ widget }: { widget: { metric_ids: number[] } }) => { calls.drawn.push(widget.metric_ids); return null; } }));
 vi.mock("@/views/templates", () => ({ designTemplate: () => ({ settings: {} }) }));
 vi.mock("@/views/result", () => ({ ResultCharts: () => null }));
 vi.mock("@/components/takeaway-view", () => ({ HowSure: () => null }));
@@ -44,7 +44,7 @@ const click = async (text: string) => { const b = find(text); expect(b, text).to
 const heading = () => host.querySelector("h1")?.textContent;
 
 beforeEach(async () => {
-  calls.run.length = calls.remember.length = calls.questions.length = 0;
+  calls.run.length = calls.remember.length = calls.questions.length = calls.drawn.length = 0;
   calls.strength = null;
   host = document.createElement("div");
   document.body.append(host);
@@ -98,5 +98,35 @@ describe("Analyze, one question at a time", () => {
     await click("Do they move together?");
     await click("Earlier answers");
     expect(find("Do they move together?")?.textContent).toContain("Churn");
+  });
+});
+
+describe("a question of this Workspace", () => {
+  const recipe = { id: 7, name: "Is it above its average?", body: { description: "Compares with the last three.", analysis: { slots: [{ label: "A" }, { label: "B" }] } } } as never;
+  const render = async (own: number | null) => {
+    act(() => root.unmount());
+    root = createRoot(host);
+    await act(async () => {
+      root.render(<OneQuestion numbers={metrics} start={[]} openMore={false} own={own} recent={[]} earlier={[]} recipes={[recipe]} developer={false} writes={false} full writing={{ style: "plain" as never, yearStart: 1 as never }} />);
+    });
+  };
+
+  it("is listed before any Metric is picked, says what it needs, and runs once it has them", async () => {
+    await render(null);
+    expect(find("Is it above its average?")?.textContent).toContain("Compares with the last three. Needs 2 Metrics.");
+    await click("Is it above its average?");
+    expect(heading()).toBe("Is it above its average?");
+    await click("Churn");
+    expect(host.textContent).toContain("1 to go");
+    await click("Revenue");
+    expect(host.textContent).toContain("Compares with the last three.");
+    expect(calls.remember).toEqual([{ question: "recipe:7", metricIds: [1, 2], slots: {}, settings: {} }]);
+    // Drawn with its Metrics from the first render: a drawing without them breaks the screen.
+    expect(new Set(calls.drawn.map(String))).toEqual(new Set(["1,2"]));
+  });
+
+  it("is chosen already when a link names it", async () => {
+    await render(7);
+    expect(heading()).toBe("Is it above its average?");
   });
 });

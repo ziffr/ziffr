@@ -524,7 +524,7 @@ You do not have to ask. Ziffr looks through your Metrics by itself and lists a *
 
 The range in such a sentence comes from only a few earlier years, three in this example, so it can be very narrow. Look at the numbers before you act on it.
 
-A Heads-up message starts with a line saying how sure Ziffr is, and says: "A help for your judgement, not a fact. Check before you decide."
+A Heads-up message starts with what was found, then how sure Ziffr is, and says: "A help for your judgement, not a fact. Check before you decide."
 
 A Heads-up is a tap on the shoulder. Look at the chart, think about what you know that Ziffr does not, and then decide.
 

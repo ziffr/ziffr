@@ -33,9 +33,9 @@ A kept answer stores the question and the Metrics, not the answer. It is worked 
 
 A **Heads-up** is something Ziffr noticed in your Metrics without being asked.
 
-1. On the first step of Analyze, under the list of numbers, find **Heads-ups** with the number waiting for you.
-2. Choose **Look**. The list opens at the side.
-3. Under one Heads-up, choose **Look**, **Not useful** or **Mute** and the name of a Metric.
+1. On the first step of Analyze, choose the line with the bulb, **Ziffr found … things worth a look**. The list opens at the side.
+2. In the list, choose **Look** to see the answer.
+3. **why?** says how sure Ziffr is and shows the values; **…** holds **Not useful** and **Mute**.
 
 For example, Northwind shows "Revenue and Orders have started moving together (strong, over 41 months)." See [Heads-ups](#heads-ups) for what each button does.
 
@@ -58,7 +58,7 @@ The design now stands under **The Workspace's View Designs** and can be chosen i
 
 The first step lists a few Metrics you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another Metric** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
 
-The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. Heads-ups and Offered Metrics stand quietly under the list on the first step.
+The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. The line about what Ziffr found stands at the top of the first step, Offered Metrics quietly under the list.
 
 ### Offered Metrics
 
@@ -72,7 +72,7 @@ Where Offers are on, Metrics offered by another Workspace of your Organisation c
 
 ## Pick a question
 
-Only questions that fit the Metrics you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own [Analysis Recipes](#analysis-recipes) and, for Owners and Admins, **Write your own question**. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
+Only questions that fit the Metrics you picked and that your plan includes are listed, each with one line. The less common ones are behind **More questions**, together with the Workspace's own questions (its [Analysis Recipes](#analysis-recipes)) and, for Owners and Admins, **[Write your own question](#write-your-own-question)**. The Workspace's own questions are also listed on the first screen under **Questions of this Workspace**, each with its line and how many Metrics it needs: choose one, then pick its Metrics. Where no question fits yet, Ziffr says what is missing; **Add earlier values** opens [Fill past periods](11-adding-values.md) if you may paste values for that Metric, and **See an example** answers on made-up Sample Data.
 
 A question that needs something first, such as a value to reach, a day or other Metrics to look at, asks for it on one small screen. Inputs it can do without sit under the answer.
 
@@ -167,7 +167,7 @@ Ziffr looks every few hours at the Metrics you can see and lists what stands out
 | A Target looks out of reach | "New customers is unlikely to reach 450 or more in February 2027 (under 1 in 20)." |
 | A value is unusual for the time of year | "Visits's 116 in October 2026 is high for this time of year: it is usually between 77 and 83." (needs several years) |
 
-Each has a line saying what it can show, and **Show the values**. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
+Each starts with what was found, then how sure Ziffr is; **why?** opens what it can show, the values and how Ziffr judges. A link can also name a delay, such as "when Visits rises, Orders follows one month later". The list ends "Ziffr looks again every few hours and says nothing when there is nothing to say." A Heads-up is shown only if you can see its Metrics. It never changes a value or asks anyone to approve anything.
 
 | Button | Effect |
 | --- | --- |
@@ -234,7 +234,7 @@ A View Design says which Metrics it takes, what it draws and which Theme colours
 
 The Playground is where you try out a View Design, the small file that says how a widget draws your numbers. Trying changes nothing for anyone: nothing is saved until you download the file or an Owner or Admin adds it to the Workspace.
 
-Owners and Admins open it with **Open the Playground** in the Library, under **Developer → Design** (with Developer tools switched on), or **Write your own method** below the questions.
+Owners and Admins open it with **Open the Playground** in the Library or under **Developer → Design** (with Developer tools switched on).
 
 1. In **Start from**, choose a built-in View or Analysis Recipe (moving average, growth, linear trend, seasonality, unusual periods, correlation, share of a total), or **Upload** a file, or paste one.
 2. Edit the file on the left; the drawing on the right follows. Each mistake is listed with its line; choose one to go to it. Until the file passes, the drawing keeps the last good version.
@@ -242,6 +242,16 @@ Owners and Admins open it with **Open the Playground** in the Library, under **D
 4. Choose **Download with Sample Data** to save the files, or **Add to the Workspace**.
 
 The editor offers the allowed fields and values (Ctrl+Space) and explains a field when you rest the pointer on it. Tab moves to the next control. If the editor cannot load, the file is a plain text box. **My Metrics** offers only Metrics you can see and use. Nothing is kept unless you add it.
+
+### Write your own question
+
+Under **More questions** on Analyze, Owners and Admins choose **Write your own question**. The Playground opens with a working file that compares a Metric with its moving average.
+
+1. Fill in **Your question** (the title people choose) and **One line about it**. They are the file's `name` and `description`, and stay in step with it both ways.
+2. To change what is worked out, choose another recipe in **Start from** or edit the file under `analysis`.
+3. Choose **Add to the Workspace**, then **Ask it on Analyze**.
+
+Everyone in the Workspace whose plan includes recipes finds the question on Analyze: under **Questions of this Workspace** on the first screen, or after picking as many Metrics as it needs, under **More questions**. A file without `analysis` is not a question, so it cannot be added from here.
 
 ### Analysis Recipes
 
