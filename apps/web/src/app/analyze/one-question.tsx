@@ -52,7 +52,7 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
   /** Whether the person may write a question of their own (Owner or Admin). */
   writes: boolean;
   writing: Writing;
-  /** What Ziffr found, above the search on the first step. */
+  /** The line about what Ziffr found, at the top of the first step. */
   found?: React.ReactNode;
   /** Offered Metrics and the note on Heads-ups, quietly under the search. */
   quiet?: React.ReactNode;
@@ -160,10 +160,10 @@ export function OneQuestion({ numbers, start: first, openMore, recent, earlier: 
       <div ref={heading} tabIndex={-1} className="outline-none" />
 
       {view.at === "pick" && (
-        <div className="group/pick space-y-5">
+        <div className="space-y-5">
           {!picked.length && found}
           <div className="space-y-1">
-            <h1 className="text-2xl font-semibold text-balance group-has-[[data-found]]/pick:text-lg">{picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : <><span className="group-has-[[data-found]]/pick:hidden">Which Metric are you curious about?</span><span className="hidden group-has-[[data-found]]/pick:inline">Or ask about a Metric</span></>}</h1>
+            <h1 className="text-2xl font-semibold text-balance">{picked.length ? `Which Metric should we put next to ${nameOf(picked[0])}?` : "Which Metric are you curious about?"}</h1>
             {!picked.length && <p className="text-muted-foreground">Pick one, then ask about it.</p>}
           </div>
           <Input type="search" aria-label="Type a name" placeholder="Type a name" value={query} onChange={(e) => setQuery(e.target.value)} className="h-11 text-base" />

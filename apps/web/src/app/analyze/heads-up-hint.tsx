@@ -1,10 +1,11 @@
 "use client";
-// What Ziffr found, above the search on Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2027-01-01): the strongest
-// Heads-ups written out, each a link to its answer, and "See all" opens the whole list in the side panel (`?panel=headsups` opens it
-// from a link). With none there is no block. The rows and the list are built on the server from what the person may see and handed in;
-// this component draws a block and a panel around them and holds no data of its own.
+// What Ziffr found, at the top of Analyze (GLOSSARY: Heads-up, Slide-over; the owner's words of 2027-01-01): one line with a bulb
+// that says how many things are worth a look and opens the list in the side panel (`?panel=headsups` opens it from a link). With none
+// there is no line. The list is built on the server from what the person may see and handed in as `children`; this component draws the
+// line and a panel around the list and holds no data of its own.
 import { useEffect, useRef, type ReactNode } from "react";
 import Link from "next/link";
+import { ChevronRight, Lightbulb } from "lucide-react";
 import { useSlideOver } from "@/components/slide-over-host";
 import { useOpenPanel, writePanel } from "@/lib/panel-param";
 import { Button } from "@/components/ui/button";
@@ -12,8 +13,8 @@ import { Button } from "@/components/ui/button";
 /** What the block says: how many Heads-ups there are, or why there is no count. */
 export type HintState = { kind: "count"; count: number } | { kind: "off" } | { kind: "unread" };
 
-/** The block. `top` are the rows written out on the page, `children` the whole list, shown in the side panel. */
-export function HeadsUpsHint({ state, top, children }: { state: HintState; top?: ReactNode; children?: ReactNode }) {
+/** The line. `children` is the list of Heads-ups, shown in the side panel. */
+export function HeadsUpsHint({ state, children }: { state: HintState; children?: ReactNode }) {
   const panel = useSlideOver();
   const asked = useOpenPanel() === "headsups";
   const handled = useRef(false);
@@ -37,10 +38,10 @@ export function HeadsUpsHint({ state, top, children }: { state: HintState; top?:
     );
   }
   return (
-    <section data-found aria-labelledby="heads-ups-heading" className="space-y-2">
-      <h2 id="heads-ups-heading" className="text-2xl font-semibold text-balance">What we found for you</h2>
-      {top}
-      <Button type="button" variant="link" onClick={show} aria-haspopup="dialog" className="min-h-11 px-0">{state.count > 2 ? `See all ${state.count}` : "More on these"}</Button>
-    </section>
+    <Button type="button" variant="outline" data-found onClick={show} aria-haspopup="dialog" className="h-auto min-h-14 w-full justify-start gap-3 px-4 py-3 text-left text-base whitespace-normal">
+      <Lightbulb aria-hidden className="size-6 shrink-0 text-[var(--color-warn,currentColor)]" />
+      <span className="min-w-0 flex-1 font-semibold">Ziffr found {state.count === 1 ? "1 thing" : `${state.count} things`} worth a look</span>
+      <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+    </Button>
   );
 }

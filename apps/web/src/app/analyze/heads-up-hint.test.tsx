@@ -28,17 +28,13 @@ const item = (key: string, sentence: string) => ({ key, named: [{ id: 1, name: "
 const panel = () => document.querySelector("[data-slide-over]");
 
 describe("the block on the page", () => {
-  it("writes out the two strongest on the page and keeps the whole list for the panel behind See all", async () => {
+  it("says on one line how many there are and keeps the words for the panel it opens", async () => {
     heads = { on: true, items: [item("a", "Cost and Visits have started moving together."), item("b", "Signups turned around."), item("c", "Refunds follow tickets.")] } as MyHeadsUps;
     await show(await HeadsUpsSection({ actor: {} as never, demo: false, place: "found" }));
-    expect(host.querySelector("section h2")!.textContent!.trim()).toBe("What we found for you");
-    expect(host.textContent).toContain("Cost and Visits have started moving together.");
-    expect(host.textContent).toContain("Signups turned around.");
-    expect(host.textContent).not.toContain("Refunds follow tickets.");
-    expect([...host.querySelectorAll("li a")].map((a) => a.getAttribute("href"))).toEqual(["/analyze?headsup=a", "/analyze?headsup=b"]);
+    expect(host.textContent).toContain("Ziffr found 3 things worth a look");
+    expect(host.textContent).not.toContain("Cost and Visits");
     expect(panel()).toBeNull();
-    const all = [...host.querySelectorAll("button")].find((b) => b.textContent === "See all 3")!;
-    await act(async () => { all.click(); });
+    await act(async () => { host.querySelector("button")!.click(); });
     expect(panel()!.textContent).toContain("Refunds follow tickets.");
     // Not useful and Mute wait behind "…".
     expect(panel()!.textContent).not.toContain("Mute Cost");

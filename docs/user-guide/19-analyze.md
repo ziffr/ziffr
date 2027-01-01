@@ -33,7 +33,7 @@ A kept answer stores the question and the Metrics, not the answer. It is worked 
 
 A **Heads-up** is something Ziffr noticed in your Metrics without being asked.
 
-1. On the first step of Analyze, **What we found for you** shows the two strongest Heads-ups. Choose one to see the answer, or **See all** for the whole list.
+1. On the first step of Analyze, choose the line with the bulb, **Ziffr found … things worth a look**. The list opens at the side.
 2. In the list, choose **Look** to see the answer.
 3. **why?** says how sure Ziffr is and shows the values; **…** holds **Not useful** and **Mute**.
 
@@ -58,7 +58,7 @@ The design now stands under **The Workspace's View Designs** and can be chosen i
 
 The first step lists a few Metrics you used lately; **Type a name** finds any Metric you can see. Your picks stand as chips above the questions: choose a chip to take it off, **+ Add another Metric** to add one. **Back** goes one step back. On a Metric's own page, **Analyze** opens this screen with that Metric already picked.
 
-The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. What we found for you stands above the search on the first step, Offered Metrics quietly under the list.
+The Metrics picked are your **Analysis Canvas**. The first one is the one a question is about. Archived Metrics are not listed. The line about what Ziffr found stands at the top of the first step, Offered Metrics quietly under the list.
 
 ### Offered Metrics
 
