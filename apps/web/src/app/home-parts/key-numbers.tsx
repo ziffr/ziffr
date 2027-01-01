@@ -34,14 +34,16 @@ function KeyCard({ r, data, readOnly }: { r: KeyNumber; data: CanvasData; readOn
   );
 }
 
-/** The cards. Nothing is drawn when there is no number to show; a pinned Metric shows even before its first value. */
+/** The cards. Nothing is drawn when there is no number to show; a Metric shows even before its first value. */
 export function KeyNumbersSection({ numbers, readOnly = false }: { numbers: KeyNumbers; readOnly?: boolean }) {
-  // Without a pin, a Metric with no value yet says nothing a Next step card has not said.
-  const rows = numbers.heading === "pinned" ? numbers.rows : numbers.rows.filter((r) => r.hasValue);
+  const { rows } = numbers;
+  // "Recently updated" would not be true of numbers that have no value yet.
+  const recent = numbers.heading === "recent" && rows.some((r) => r.hasValue);
+  const title = recent ? "Recently updated" : numbers.heading === "recent" ? "Your numbers" : "Key numbers";
   if (!rows.length) return null;
   return (
     <section aria-labelledby="key-numbers-heading" className="space-y-2">
-      <h2 id="key-numbers-heading" className={numbers.heading === "recent" ? "text-sm font-semibold text-muted-foreground" : "sr-only"}>{numbers.heading === "recent" ? "Recently updated" : "Key numbers"}</h2>
+      <h2 id="key-numbers-heading" className={numbers.heading === "recent" ? "text-sm font-semibold text-muted-foreground" : "sr-only"}>{title}</h2>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 lg:gap-5">
         {rows.map((r) => <KeyCard key={r.slug} r={r} data={numbers.data} readOnly={readOnly} />)}
       </ul>
