@@ -70,7 +70,7 @@ export type WizardProps = {
 export type WizardOnboarding = { workspaceId: string; next: string; startFrom?: React.ReactNode };
 
 const STEPS = ["Measure", "Describe", "Get numbers"];
-const QUESTIONS = ["What do you want to measure?", "How would you describe what you measure?", "How do you get the number?"];
+const QUESTIONS = ["What do you want to measure?", "How would you describe what you measure?", "How do you get the value?"];
 
 /** The three steps. */
 export function MetricWizard(props: WizardProps) {
@@ -106,6 +106,8 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const [formula, setFormula] = useState("");
   const [picked, setPicked] = useState<number[]>([]);
   const [targets, setTargets] = useState("own");
+  // Whether saving sends anyone a request, for the button of step 3 (WhoSendsIt reports it).
+  const [sends, setSends] = useState(data.submitters.length > 0);
   const [error, setError] = useState<string | null>(null);
   // Set once the Metric is saved and is to be connected: the steps give way, so nothing can be sent or changed again.
   const [made, setMade] = useState<Made | null>(null);
@@ -147,7 +149,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
         calculationNote: text("calculation_note").trim() || undefined,
         otherNames: otherNamesFromLines(text("other_names")).length ? otherNamesFromLines(text("other_names")) : undefined,
       });
-      const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), scalePreset: scale.preset, steps, settings });
+      const made = await createRatingAction({ name: text("name"), description: text("description"), period: text("period"), polarity: text("polarity"), submitters: f.getAll("submitters").map(String), askMe: f.get("ask_me") !== "0", scalePreset: scale.preset, steps, settings });
       if (isActionError(made)) return made;
       if (onboarding) return window.location.assign(onboarding.next);
       router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}`);
@@ -218,7 +220,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   };
 
   const blocked = step === 3 && (rating ? !ratingsAvailable : chosen === "calculated" && (way === "formula" ? data.formulas.length === 0 : picked.length === 0));
-  const label = step < 3 ? "Next" : rating ? "Create rating" : chosen === "spreadsheet" || system ? "Create and connect" : data.isCopy ? "Create duplicate" : "Create metric";
+  const label = step < 3 ? "Next" : chosen === "spreadsheet" || system ? "Create and connect" : chosen === "someone" ? (sends ? "Save and send" : "Save") : data.isCopy ? "Create duplicate" : "Create metric";
 
   if (refused && onboarding) {
     return (
@@ -313,7 +315,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       </div>
 
       <div data-step="3" hidden={step !== 3}>
-        <GetNumbers data={data} rating={rating} source={chosen} onSource={setSource} way={way} onWay={setWay} formula={formula} onFormula={setFormula} picked={picked} onPicked={setPicked} targets={targets} onTargets={setTargets} moreOptions={moreOptions} noCalculation={Boolean(onboarding)} firstNumber={Boolean(onboarding)} />
+        <GetNumbers data={data} rating={rating} source={chosen} onSource={setSource} way={way} onWay={setWay} formula={formula} onFormula={setFormula} picked={picked} onPicked={setPicked} targets={targets} onTargets={setTargets} moreOptions={moreOptions} onSends={setSends} noCalculation={Boolean(onboarding)} firstNumber={Boolean(onboarding)} />
       </div>
 
       {step === 3 && <p className="text-sm text-muted-foreground">Owner: you ({ownerName}). The owner keeps the description up to date and accepts corrections to its values.</p>}

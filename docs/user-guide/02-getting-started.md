@@ -77,7 +77,7 @@ Under **Or start from a suggestion** the numbers and sets fit what you said unde
 
 In **Get numbers** you say where the values come from:
 
-- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's number** right there, so your Dashboard has something to show. Leave it empty to send it later.
+- **Someone sends it.** Pick who is asked. If that is you, you can type **This period's value** right there, so your Dashboard has something to show. Leave it empty to send it later.
 - **From a spreadsheet.** An Excel file or a live Google Sheet.
 - **From a system.** A Feed, with its key, a template or code, and a check that the first number arrives.
 

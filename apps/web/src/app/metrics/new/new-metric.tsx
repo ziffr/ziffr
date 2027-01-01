@@ -27,7 +27,9 @@ import { PageHeader } from "@/components/page-header";
 import type { CatalogMetric, MetricDescription, PeriodChoice, SourceId } from "@ziffr/core/types";
 import { PERIOD_CHOICES } from "@ziffr/core/metric-choices";
 import { SOURCES } from "@/sources";
-import { isDemo } from "@/lib/auth";
+import { isDemo, signedIn } from "@/lib/auth";
+import { newMetricAskWays } from "@ziffr/core/new-metric-settings";
+import { CONNECTORS } from "@ziffr/core/connectors/index";
 import { AskNoteField } from "../ask-note-field";
 import { ASK_NOTE_DEFAULT } from "@ziffr/core/ask-note";
 import { totalChoices } from "@ziffr/core/total-page";
@@ -114,6 +116,8 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
   const seen = await visibleMetricIds(viewer, allMetrics);
   const own = allMetrics.filter((m) => !isArchived(m) && seen.has(m.id)).slice(0, 2000).map((m) => ({ slug: m.slug, name: m.name }));
   const packs = mayAddPack(actor) ? (await packMetricChoices(actor).catch(() => [])).flatMap((p) => p.entries.filter((e) => e.onePer === null).map((e) => ({ installId: p.installId, pack: p.name, key: e.key, name: e.name, period: e.period, unit: e.unit }))) : [];
+  const [account, ways] = await Promise.all([signedIn(), newMetricAskWays(actor)]);
+  const askMe = { email: account?.verifiedEmail ?? null, ways: ways.map((c) => CONNECTORS[c].label), workflowId: copy?.workflow ? String(copy.workflow.id) : "", workflows: choices.workflows };
   const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);
@@ -140,7 +144,7 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
         data={{
           people: people.map((p) => ({ id: p.id, name: p.name, role: p.role, color: p.color })),
           submitters: people.filter((p) => (copy ? copy.submitters.includes(p.id) : p.id === viewer)).map((p) => p.id),
-          viewer, feeds: demo ? [] : feeds, mayCreateFeeds, demo,
+          viewer, askMe, feeds: demo ? [] : feeds, mayCreateFeeds, demo,
           templates: mayCreateFeeds ? feedTemplates().map(({ id, label, reads, needs, group, period, figures }) => ({ id, label, reads, needs, group, period, figures })) : [],
           formulas, totals, yearStart, today, choices,
           workflow: copy?.workflow ?? null, isCopy: Boolean(copy), hidden,

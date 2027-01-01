@@ -3,13 +3,15 @@
 // chips with a searchable picker (works with 5 or 500); a Feed is chosen from the Workspace's own, or (Owners and
 // Admins) named anew, with an optional Automation Template to download once the Metric exists. Posts one `submitters`
 // field per chosen person, `feeds` for a chosen Feed or `new_feed` for a new one, and `template`; the core checks all again.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MetricsSidePanel } from "@/components/metrics-side-panel";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
+import { NativeCheckbox } from "@/components/ui/native-checkbox";
+import { askMeWords, type AskMe } from "./ask-me-words";
 import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } from "@/components/template-picker";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
@@ -20,7 +22,7 @@ export type Sender = { id: string; name: string; role: string; color: string };
 
 /** The people picker (`mode` "people") or the Feed choice ("feed"), with the hidden fields for the form; what was chosen
  * stays when the mode changes, and only the Feed mode posts a Feed. `demo` connects no system. */
-export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeeds, templates = [], demo = false }: { mode: "people" | "feed"; people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; demo?: boolean }) {
+export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeeds, templates = [], demo = false, askMe, onSends }: { mode: "people" | "feed"; people: Sender[]; initial: string[]; viewer: string; feeds: { id: string; name: string }[]; mayCreateFeeds: boolean; templates?: PickerTemplate[]; demo?: boolean; /** What "Ask me now" says; left out, the choice is not offered. */ askMe?: AskMe; /** Told whether saving sends a request to anyone. */ onSends?: (sends: boolean) => void }) {
   const [chosen, setChosen] = useState<string[]>(initial);
   const [feed, setFeed] = useState("");
   const [newName, setNewName] = useState("");
@@ -29,6 +31,19 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const [set, setSet] = useState<Period | null>(null);
   const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
+  const [now, setNow] = useState(true);
+  const mine = Boolean(askMe) && chosen.includes(viewer);
+  const sends = chosen.some((id) => id !== viewer) || (chosen.includes(viewer) && now);
+  useEffect(() => { onSends?.(sends); }, [sends, onSends]);
+  // The Workflow is chosen further down the same form (More options); its next day is said beside the choice.
+  const root = useRef<HTMLDivElement>(null);
+  const [workflow, setWorkflow] = useState(askMe?.workflowId ?? "");
+  useEffect(() => {
+    const form = root.current?.closest("form");
+    const read = (e: Event) => { const t = e.target as HTMLSelectElement; if (t.matches("[data-workflow-select]")) setWorkflow(t.value); };
+    form?.addEventListener("change", read);
+    return () => form?.removeEventListener("change", read);
+  }, []);
   const byId = new Map(people.map((p) => [p.id, p]));
   const label = (p: Sender) => (p.id === viewer ? "You" : p.name);
   const isNew = feed === "new" && mayCreateFeeds;
@@ -46,7 +61,8 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   };
 
   return (
-    <div className="grid gap-4">
+    <div ref={root} className="grid gap-4">
+        {mine && !now && <input type="hidden" name="ask_me" value="0" />}
         {chosen.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
         {mode === "feed" && !demo && feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
         {mode === "feed" && !demo && isNew && newName.trim() && <input type="hidden" name="new_feed" value={newName.trim()} />}
@@ -79,7 +95,16 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
               onPick={(id) => setChosen((c) => (c.includes(id) ? c : [...c, id]))}
             />
           </div>
-          <p className="text-xs text-muted-foreground">Each gets a form link for this metric, and a first request for the value by chat or mail.</p>
+          {mine && askMe && (
+            <label className="flex min-h-11 items-start gap-3 rounded-[var(--radius-card)] border border-border p-3">
+              <NativeCheckbox className="mt-0.5 size-5 sm:size-4" checked={now} onChange={(e) => setNow(e.target.checked)} />
+              <span className="grid gap-1 text-sm">
+                <span className="font-medium">Ask me now, when I save</span>
+                <span className="text-muted-foreground [overflow-wrap:anywhere]">{askMeWords(askMe, now, workflow)}</span>
+              </span>
+            </label>
+          )}
+          <p className="text-xs text-muted-foreground">{chosen.some((id) => id !== viewer) ? "Everyone else named here gets a form link and a first request for the value when you save." : "Whoever is named here is asked for the value by chat or mail."}</p>
         </div>
 
         <div hidden={mode !== "feed"} className="grid gap-2">

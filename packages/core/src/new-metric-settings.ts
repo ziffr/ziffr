@@ -17,7 +17,9 @@ import { withheldDerived } from "./derived-owner";
 import { addFeedToMetric, setFeedFigure } from "./feeds";
 import { yearStartOf } from "./fiscal-year";
 import { setMetricHidden } from "./hidden-metrics";
-import { deliverNotice } from "./deliveries";
+import { deliverNotice, waysFor } from "./deliveries";
+import { nextAskingRun } from "./asking-schedule";
+import { localTime, workspaceClock } from "./workspace-clock";
 import { deleteMetric, saveSeriesRows, setMetricSources, updateMetricDetails } from "./metrics";
 import { handOverMetric } from "./metric-owner";
 import type { NumberStyle } from "./number-style";
@@ -30,7 +32,8 @@ import { changeMetricTags } from "./tags";
 import { openOne } from "./sealed-columns";
 import { openWorkflowRows } from "./workflow-rows";
 import { getMetrics } from "./workspace-data";
-import type { Period, ShareRole } from "./types";
+import type { ConnectorId } from "./connectors/index";
+import type { Period, ShareRole, WorkflowConfig } from "./types";
 import { setMetricWorkflow, setStandIn } from "./workflows";
 
 /** The settings sent with a new Metric. Everything is optional; what is left out stays as a new Metric starts. */
@@ -252,10 +255,19 @@ async function apply(actor: Actor, m: { id: number; period: Period }, s: NewMetr
 }
 
 /** The Workspace's Workflows by id and name, for the choice on the new-Metric form; nothing for a Guest. */
-export async function newMetricWorkflows(actor: Actor): Promise<{ id: number; name: string }[]> {
+export async function newMetricWorkflows(actor: Actor): Promise<{ id: number; name: string; asks: string | null }[]> {
   if (!can(actor, "create") || inDemoVisit(actor)) return [];
   const { data } = await db().from("workflows").select("*").eq("workspace_id", actor.workspaceId).order("id");
-  return (await openWorkflowRows(actor.workspaceId, data)).map((w) => ({ id: Number(w.id), name: String(w.name) }));
+  const { timeZone, runHour } = await workspaceClock(actor);
+  const local = localTime(new Date(), timeZone);
+  // `asks` is the next day the Workflow asks; one without an Asking Schedule of its own asks with the daily run.
+  return (await openWorkflowRows(actor.workspaceId, data)).map((w) => ({ id: Number(w.id), name: String(w.name), asks: nextAskingRun((w.config as WorkflowConfig).asking ?? { hour: null, days: { kind: "every_day" } }, runHour, local) }));
+}
+
+/** The ways a request for a value would reach the acting person, for the words beside "Ask me now"; empty when nothing was chosen. */
+export async function newMetricAskWays(actor: Actor): Promise<ConnectorId[]> {
+  if (!can(actor, "create")) return [];
+  return waysFor(actor.workspaceId, actor.personId, "prompt");
 }
 
 /** Said when the Metric was handed over and something after that failed. */

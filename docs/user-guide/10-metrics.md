@@ -344,7 +344,7 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 2. **1 Measure.** Type the **Name**. Choose **Format**, **Unit**, **How often**, **Which way is good** and, if you like, a target. Press **Next**.
 3. **2 Describe.** Say what the number is and how it is counted, if you like. Press **Next**.
 4. **3 Get numbers.** Keep **Someone sends it** (you are chosen to start with) or choose another of the four ways. Open **More options** only if you need them.
-5. Press **Create metric**, or **Create and connect** for a spreadsheet or a system.
+5. Press **Save and send** (or **Save** when nothing is to be sent) for **Someone sends it**, or **Create and connect** for a spreadsheet or a system. When you are one of the senders, **Ask me now, when I save** is ticked and says where the request goes. Untick it and you are not asked at creation; the text then says when the first request comes (the next day of the Workflow chosen under **More options**), or that a Metric without a Workflow is not asked for by itself. Other people you picked are still asked when you save.
 
 **Back** keeps everything you typed. Nothing is saved until you press the button in step 3. If a required field is missing, Ziffr takes you to its step.
 
@@ -367,7 +367,7 @@ After **Create and connect** you stay on the page: it says that your Metric is c
 
 The Metric's page opens with "Metric created. It has no values yet." and one sentence saying what happened: who got a form link and a first request and how, that nobody submits it yet, or that nothing was sent because this Ziffr sends no email. In the demo the note ends with **Go to Replies**.
 
-Example: Northwind wants to count complaints. Sara types the name "Complaints", keeps **Number**, chooses **Lower is better**, sets **Target to** to 5, presses **Next** twice and then **Create metric**.
+Example: Northwind wants to count complaints. Sara types the name "Complaints", keeps **Number**, chooses **Lower is better**, sets **Target to** to 5, presses **Next** twice and then **Save and send**.
 
 You can change everything afterwards, except the period once there are values or targets.
 
@@ -375,7 +375,7 @@ You can change everything afterwards, except the period once there are values or
 
 1. In step 1 of **New metric**, press **an example** under **Start from:**.
 2. Search, pick a category or the **Business** or **Personal** tab, then click a card.
-3. Check the filled-in steps and press **Create metric** in the last one.
+3. Check the filled-in steps and press **Save and send** (or **Save**) in the last one.
 
 The Metric is yours and does not follow later changes to the catalog.
 
@@ -418,7 +418,7 @@ The page has three steps, shown at the top: **1 Measure** (name, format, unit, h
 | Field | What it does |
 | --- | --- |
 | **How often** (the Period) | **Daily**, **Weekly**, **Monthly**, **Quarterly** or **Yearly**: one value per period. Quarters and years start from the Workspace's fiscal year (**Workspace → General**), so with a year that starts in April, Q1 is April to June. The period cannot change once the Metric has values, or targets or projections on its Targets tab. |
-| **Who submits** | In step 3, choose **Someone sends it** or **From a system**. Under **Someone sends it**, the people who send in its values, members and Contacts alike, show as small chips with a cross to remove them; **Add people** opens a search field over everyone else, so it works with five people or five hundred. Each one gets a personal form link for this Metric and a first request for the value. You are chosen to start with; a copy starts with the original's Submitters. Under **From a system**, choose one of the Workspace's [Feeds](12-managing-metrics.md#who-submits): it sends through the API, which this turns on, and is never asked for a value. With no Feed yet, the card says so and, for an Owner or Admin, links to Connections → Coming in → Feeds; others are told an Owner or Admin must set one up. The n8n and Zapier files need the Metric to exist first. |
+| **Who submits** | In step 3, choose **Someone sends it** or **From a system**. Under **Someone sends it**, the people who send in its values, members and Contacts alike, show as small chips with a cross to remove them; **Add people** opens a search field over everyone else, so it works with five people or five hundred. Each one gets a personal form link for this Metric and a first request for the value (you only with **Ask me now, when I save** ticked). You are chosen to start with; a copy starts with the original's Submitters. Under **From a system**, choose one of the Workspace's [Feeds](12-managing-metrics.md#who-submits): it sends through the API, which this turns on, and is never asked for a value. With no Feed yet, the card says so and, for an Owner or Admin, links to Connections → Coming in → Feeds; others are told an Owner or Admin must set one up. The n8n and Zapier files need the Metric to exist first. |
 
 **Which way is good and the target** (step 1)
 

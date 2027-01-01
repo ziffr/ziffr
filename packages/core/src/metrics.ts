@@ -68,6 +68,8 @@ export type MetricInput = {
   otherNames?: string[];
   unit?: string; unitPosition?: string; format?: string; decimals?: number; period?: string; submissionRule?: string;
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null; sources?: string[]; submitters?: string[];
+  /** False leaves the person creating it out of the first Prompts ("Ask me now, when I save" unticked); others are still asked. */
+  askMe?: boolean;
   /** Feeds of the Workspace that submit to it (GLOSSARY: Feed), at most FEEDS_PER_NEW_METRIC; the same checks as adding one to a Metric: signed-in person, the Workspace's own live Feed. */
   feeds?: string[];
   fromCatalogId?: number | null;
@@ -291,6 +293,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   if (submitters.length) {
     // Every submitter gets a first Prompt, so the loop can continue right away.
     for (const s of submitters) {
+      if (s === actor.personId && input.askMe === false) continue;
       const r = await effects.promptSubmitter(metric.id, s, actor.personId);
       if (r) outcomes.push({ personId: s, ...r });
     }

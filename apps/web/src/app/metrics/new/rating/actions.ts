@@ -10,7 +10,7 @@ import { parseNewMetricSettings } from "@ziffr/core/new-metric-settings";
 import { getNumberStyle } from "@/lib/data";
 import { isScalePreset } from "@ziffr/core/rating-scale";
 
-export type RatingFormInput = { name: string; description: string; period: string; polarity: string; submitters?: string[]; scalePreset: string; steps: { label: string; value: number | null }[]; settings?: string };
+export type RatingFormInput = { name: string; description: string; period: string; polarity: string; submitters?: string[]; askMe?: boolean; scalePreset: string; steps: { label: string; value: number | null }[]; settings?: string };
 
 /** One choice of Scale from a browser: a preset id or "custom" with a short list of Steps; the core validates the rest. */
 function scaleChoice(preset: unknown, steps: unknown): { scalePreset?: string; scale?: unknown } {
@@ -30,7 +30,7 @@ export async function createRatingAction(input: RatingFormInput) {
     // means nobody, as for a Number; the form ticks the creator to start with.
     const submitters = Array.isArray(input.submitters) ? input.submitters.slice(0, 500).map(String) : [];
     const made = await createRating(actor, {
-      submitters, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
+      submitters, askMe: input.askMe !== false, name: String(input.name ?? ""), description: String(input.description ?? ""), period: String(input.period ?? "month"), polarity: String(input.polarity ?? "higher"),
       ...scaleChoice(input.scalePreset, input.steps), settings: parseNewMetricSettings(input.settings), numberStyle: await getNumberStyle(),
     } as never);
     revalidatePath("/", "layout");
