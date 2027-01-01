@@ -220,7 +220,7 @@ Nothing acts as a Blocked User: replies by email, Slack and Telegram and form li
 
 **Delete account** (type their email address to confirm; cannot be undone) is refused while they belong to any Workspace. If they are the only Owner, ownership is transferred or the Workspace closed first; otherwise an Owner or Admin removes them, which hands over their work. You cannot delete your own account here or an Installation Admin's. The last Organisation Admin of an Organisation that still has Workspaces cannot be deleted, by any of these buttons, until the Organisation has another (a blocked Admin does not count). They name one themselves. Where they cannot, because they are blocked (block them first if they have lost their sign-in), do it for them: on their page, under **Organisations they administer**, choose **Name another Organisation Admin** and pick a person, never yourself. You see names only (an email address where two names are the same), the choice is offered only where no other Admin can act, and it is written to the audit log. At most 10 an hour.
 
-**Delete account only** is on the page that **Delete account and its Workspaces** opens. It waits seven days (nobody can shorten it). The person is emailed at once and the day before and can choose **Keep my account** in their profile. It is refused for an Installation Admin, yourself, someone who owns a Workspace, or when email cannot reach them. On the day, Ziffr checks again. At most 10 requests an hour. The Changes list records the request, a Keep and the deletion by the person's id only.
+**Delete account only** is on the page that **Delete account and its Workspaces** opens. It waits seven days (nobody can shorten it). The person is emailed at once and the day before and can choose **Keep my account** at the top of any page. It is refused for an Installation Admin, yourself, someone who owns a Workspace, or when email cannot reach them. On the day, Ziffr checks again. At most 10 requests an hour. The Changes list records the request, a Keep and the deletion by the person's id only.
 
 ### Delete an account and its Workspaces
 
@@ -529,7 +529,7 @@ Whoever runs the server can give these pages an **Admin Address**, such as `http
 
 A **Nordwind Workspace** is a private copy of the demo company, **Nordwind Demo**, to try everything without touching real numbers or reaching real people. Everyone gets one at first sign-in; a Guest does not. A demo-only Installation offers none.
 
-1. Open **Your settings**, **Profile**, find **Nordwind Workspace** and choose **Open** (or **Make a Nordwind Workspace**). Installation Admins find the same section here under **Nordwind Workspace**.
+1. Open **Your settings**, **Profile**, then **Practice with example data**, and choose **Open** (or **Make a Nordwind Workspace**). Installation Admins find the same section here under **Nordwind Workspace**.
 2. It takes up to a minute and opens by itself. Meanwhile it shows "Being set up, a few moments"; then **Open it**, **Start over** and **Delete** appear. After 15 minutes you can start it over.
 
 It is listed last in the Workspace switcher and may be renamed. One made or started over at the Admin Address opens on the app's address: choose it in the switcher.

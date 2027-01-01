@@ -30,13 +30,13 @@ Your Ziffr shows only the ways in that are set up for it:
 - Where this Ziffr has an **Admin Address**, Installation Admins sign in there, not here.
 - On hosted Ziffr a panel beside the form shows what Ziffr does (below it on a phone). At an [Admin Address](29-installation-settings.md) the page is headed **Admin sign-in**, "For the people who run this Ziffr.", and has no words about new accounts, tips or the demo. Where a short Cloudflare check against bots is set up, the sign-in works once it has passed; if it fails, no link is sent and a new check appears. Where trials are offered, one line says a new address gets an account from the same link (see [trials](25-workspace-settings.md#on-a-ziffr-that-offers-trials)). The page follows your Appearance. A demo-only Ziffr shows **Try Ziffr** with no sign-in, only **Try the demo** and a link to run Ziffr yourself; where visitors may change it, everyone sees the changes and they go when it starts fresh, 15 minutes after a change.
 
-**Sign out** is in the menu with your name, and on your [profile](app:/settings/profile).
+**Sign out** is in the menu with your name, and at the foot of [Your settings](app:/settings/profile).
 
 ## Your settings
 
 | Tab | What you do there |
 | --- | --- |
-| [Profile](app:/settings/profile) | Your name, colour, Business Function, limits, your data |
+| [Profile](app:/settings/profile) | Your name and colour, your job here, how much Ziffr sends you, your data |
 | [Channels](app:/settings/deliveries) | How and when Ziffr reaches you, Away |
 | [Emails](app:/settings/emails) | Every kind of email, and which you can stop |
 | [Alerts](app:/settings/alerts) | Your Alerts |
@@ -191,7 +191,7 @@ The Alert shows as "waiting". It tells only you, only while you can see the Metr
 | --- | --- |
 | Alerts per Workspace | 20 |
 | Alerts per Metric | 5 |
-| Alert messages a day | 20, lower under [Your limits](#your-limits) |
+| Alert messages a day | 20, lower under [Messages and calendar](#your-limits) |
 
 A held Alert says why: "you cannot see this Metric now", "the Metric is archived", "the Metric has no target now" or "the Metric has no Workflow now". The page also lists **Workflows that tell you**: those that name you directly or through a Group (Tell steps and checklist items; checklist items wait out quiet hours), with **Stop telling me** and **Tell me again**.
 
@@ -208,22 +208,31 @@ Your pick is saved for each Workspace on its own. Picking the team default follo
 
 ## Your profile
 
-On [Profile](app:/settings/profile):
+[Your settings](app:/settings/profile) (the entry **Profile**) is one short list of what is only yours. Each row shows what it is set to; choose it and it opens in a panel beside the list (the whole screen on a phone). Close the panel with the cross, Escape or your browser's Back.
+
+| Group | Rows |
+| --- | --- |
+| **About you** | **Name and colour**, **Your job here**, **Sign-in address** |
+| **How much Ziffr sends and shows you** | **Messages and calendar** |
+| **Your data** | **Spreadsheet connections**, **Download or move** |
+| **More** | **Practice with example data**, **Tools for developers** |
+
+Below them are **Sign out** and **Delete my account**. A row you do not have is not shown.
 
 1. Under **Name and colour**, type your **Name** (up to 80 characters), pick one of six colours for your initial, and choose **Save**. It shows in every Workspace.
-2. Your **Email** is the address you signed in with. It cannot be changed here; if your way of signing in does not prove an address, it says so.
+2. **Sign-in address** is the address you signed in with. It cannot be changed here; if your way of signing in does not prove an address, it says so.
 
-In the demo, names are fixed and the last button is **Leave the demo**.
+In the demo, names are fixed and the button under the list is **Leave the demo**.
 
-The **Nordwind Workspace** card has **Open it**, **Start over** and **Delete**. It is a private copy of the demo company with made-up data; nobody else joins it, and its messages come to your Inbox there. It can take a short while to be made (up to 15 minutes), and the switcher says **Being set up, a few moments**. See [Getting started](02-getting-started.md). It has no Access Keys.
+**Practice with example data** holds the **Nordwind Workspace**, with **Open it**, **Start over** and **Delete**. It is a private copy of the demo company with made-up data; nobody else joins it, and its messages come to your Inbox there. It can take a short while to be made (up to 15 minutes), and the switcher says **Being set up, a few moments**. See [Getting started](02-getting-started.md). It has no Access Keys.
 
 ### In this Workspace
 
-Under **What do you do here?** choose your Business Function, for example **Sales**, and **Save**. It helps Ziffr suggest what fits. Only you and this Workspace's Owners and Admins see it; it stays in this Workspace, is not in exports, and changes are in the Audit Log. Guests are not asked.
+Open **Your job here** and under **What do you do here?** choose your Business Function, for example **Sales**, and **Save**. It helps Ziffr suggest what fits. Only you and this Workspace's Owners and Admins see it; it stays in this Workspace, is not in exports, and changes are in the Audit Log. Guests are not asked.
 
 ### Your limits
 
-You can only go lower than what the Workspace allows. Leave a field empty to follow the Workspace. Type a number and choose **Save**.
+Open **Messages and calendar** to turn these down. You can only go lower than what the Workspace allows. Leave a field empty to follow the Workspace. Type a number and choose **Save**.
 
 | Field | Range | Normally |
 | --- | --- | --- |
@@ -234,17 +243,17 @@ You can only go lower than what the Workspace allows. Leave a field empty to fol
 
 ### Your Spreadsheet Links
 
-Guests have them too; the section is missing where an Owner switched them off. Private addresses that give your spreadsheet the values of chosen Metrics. Make one by ticking Metrics in the [Metrics list](app:/metrics) and choosing **Use in a spreadsheet** (see [Spreadsheet Links](27-connections-and-data.md#spreadsheet-links)). Anyone with an address sees what it shows, so revoke one that may have reached someone else.
+They are under **Spreadsheet connections**. Guests have them too; the row is missing where an Owner switched them off. Private addresses that give your spreadsheet the values of chosen Metrics. Make one by ticking Metrics in the [Metrics list](app:/metrics) and choosing **Use in a spreadsheet** (see [Spreadsheet Links](27-connections-and-data.md#spreadsheet-links)). Anyone with an address sees what it shows, so choose **Revoke** for one that may have reached someone else.
 
 ### Download my data
 
-Choose **Download my data** to get one JSON file with what this Ziffr keeps about you in every Workspace: profile, contact details, roles and Groups, settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.
+Open **Download or move** and choose **Download my data** to get one JSON file with what this Ziffr keeps about you in every Workspace: profile, contact details, roles and Groups, settings, the values, notes, questions and replies you wrote, the messages Ziffr sent you, your Access Keys, connected assistants and Webhooks (never their secrets), and what you did.
 
 It holds nothing about others. What you cannot see now appears only as a date and what you did, and the file says what it leaves out. It can be made three times an hour. Only you can get it. Without a Workspace, or after a trial ended, use the button on the screen you see (in First Steps it is in your own menu, on a phone under **More**). Keep the file private.
 
 ### Move your settings
 
-This carries your own settings to another Ziffr, in a small file.
+This carries your own settings to another Ziffr, in a small file (a Person Move). It is under **Download or move**, headed **Take your settings to another Ziffr**.
 
 1. Choose **Download my settings**. It holds delivery choices, Alerts, the names of your Personal Webhooks and Starter Kit Drafts, your Favourite Starter Kits, and your Roles. No sign-in method, secret, address or value.
 2. On the other Ziffr, under **Read a file back here**, pick the file and choose **Check the file**. It tells you what would change; nothing changes yet.
@@ -254,17 +263,17 @@ Only Workspaces of the same name that you are already in are read, and only the 
 
 ### Delete your account
 
-This removes your sign-in and details, never a Workspace others share. The card **Delete your account** lists each Workspace and what happens to it.
+This removes your sign-in and details, never a Workspace others share. Choose **Delete my account** under the list; the panel **Delete your account** lists each Workspace and what happens to it.
 
 - If you own a Workspace, you must first make another Member an Owner (Transfer ownership, in the members list) or delete it.
 - A Workspace with no other Owner, Admin or Member goes with you. One where you are only a Guest you just leave.
-- If you are the only Organisation Admin of an Organisation that still has Workspaces, the card asks you to name another first. A blocked Admin does not count. Choose **Name another Organisation Admin**, pick someone who is an Owner, Admin or Member of one of its Workspaces and choose **Make them an Admin**. They get an email. An email address is shown only where two people have the same name. If you no longer belong to any Workspace, do the same on **Download my data**, which the first page you see then links to.
+- If you are the only Organisation Admin of an Organisation that still has Workspaces, the panel asks you to name another first. A blocked Admin does not count. Choose **Name another Organisation Admin**, pick someone who is an Owner, Admin or Member of one of its Workspaces and choose **Make them an Admin**. They get an email. An email address is shown only where two people have the same name. If you no longer belong to any Workspace, do the same on **Download my data**, which the first page you see then links to.
 - To start, choose **Delete my account**, then **Email me a code**. Type the six digit code (valid 30 minutes, five tries) and choose **Delete my account** again. Only you can ask: no Admin, no key.
 - If nothing is shared, it happens at once. Otherwise after 7 days, with the day and **Keep my account** on every page until then. Once it runs, **Keep my account** no longer works.
 
 **Erased:** name, address, phone number, chat handles, sign-in, keys and connections. If an Organisation had blocked you, it keeps your name and a scrambled form of your email address and of your sign-in account's id (neither of them itself), so the block still applies if you sign up again. **Stays:** your values, comments and approvals as "Deleted person"; your name in the Audit Log for 730 days; text that copied your name, such as Snapshots and sent messages. If you said no to Tips or stopped other optional emails, a hash of your mailbox is kept so Tips are not switched on again.
 
-You get an email when you confirm, a reminder the day before, a note if it could not go ahead because you own a Workspace or are the only Organisation Admin, and a last note afterwards (your address is kept sealed for that note and removed once sent, or after 7 days). A Ziffr without email sends none. The only Installation Admin of an Installation others use must name another first. The demo has no such card. If an Organisation has paused your access and you have no Workspace left to open, the **Your access is paused** page has **Delete my account** (the same code by email) and, while it waits, **Keep my account**. A Workspace you own cannot be handed over while you are paused: ask the Admins named there.
+You get an email when you confirm, a reminder the day before, a note if it could not go ahead because you own a Workspace or are the only Organisation Admin, and a last note afterwards (your address is kept sealed for that note and removed once sent, or after 7 days). A Ziffr without email sends none. The only Installation Admin of an Installation others use must name another first. The demo does not offer it. If an Organisation has paused your access and you have no Workspace left to open, the **Your access is paused** page has **Delete my account** (the same code by email) and, while it waits, **Keep my account**. A Workspace you own cannot be handed over while you are paused: ask the Admins named there.
 
 If an Installation Admin asked to delete the only Owner of a Workspace you are in, you get an email and a notice. **Download what you own** (also `/my-data/owned`) gives your Metrics with history and notes, dashboards and decks, as one file or one CSV per Metric; a Guest gets only their own values. It can be made three times an hour.
 
@@ -523,4 +532,4 @@ Where it is turned on, a card may ask whether you like Ziffr. **Yes** offers a l
 
 ## Developer tools
 
-In your [profile](app:/settings/profile), tick **Developer tools** to add **Developer** to your menu, above your name (on a phone, under **More**). It opens on **Connect your assistant**: connect Claude or another assistant, say what you want in your own words, and check the result. It can create Metrics and their schedules, record values, build dashboards and set Alerts, within what you allow; it cannot delete a Metric or approve a value. The other tabs hold the Playground, your Starter Kit drafts (only where drafts are switched on) and a check for Starter Kit files with the way to try one in a new Workspace. It is off unless you tick it, only you see the change, and it changes nobody's rights. Guests do not have it. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).
+On [Your settings](app:/settings/profile), open **Tools for developers** and tick **Developer tools** to add **Developer** to your menu, above your name (on a phone, under **More**). It opens on **Connect your assistant**: connect Claude or another assistant, say what you want in your own words, and check the result. It can create Metrics and their schedules, record values, build dashboards and set Alerts, within what you allow; it cannot delete a Metric or approve a value. The other tabs hold the Playground, your Starter Kit drafts (only where drafts are switched on) and a check for Starter Kit files with the way to try one in a new Workspace. It is off unless you tick it, only you see the change, and it changes nobody's rights. Guests do not have it. See the [Developer guide](https://docs.ziffr.net/packs-and-themes/test-your-pack/).

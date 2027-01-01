@@ -127,9 +127,10 @@ In all of them: what the reader came for stands first, what belongs to it stands
 
 ### A settings form
 
-Your profile (`apps/web/src/app/settings/profile`), on `FormPage` and `SettingsSection`.
+A page of several matters uses `FormPage` and `SettingsSection`.
 
 - One card for each matter, in the order a person looks for them. Read-only facts are a section too, with what cannot be changed said in its `description`.
+- Where that makes a long column, as Your settings would (`apps/web/src/app/settings/profile`, spec 0152), the page is instead one list of rows that show each matter's value, and a row opens its `SettingsSection` in a `Sheet`.
 - A section that saves has the `<form>` around it and its own **Save** in `footer`, its `default` button, off until something changed. Where nothing may be changed, the footer says why in muted words instead.
 - A field is a `Field` with a `FieldLabel` and, where help is needed, a `FieldDescription`; a group is a `FieldSet` with a `FieldLegend`. A `NativeSelect` fills the row (`className="w-full"`).
 - A list of small settings saved one by one (`limits-form`) keeps an `outline` **Save** on each row.
