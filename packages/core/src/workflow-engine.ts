@@ -2,7 +2,6 @@
 // Lock, Feed).
 // Entry points that take an id from outside look it up in one Workspace only. Time-based steps run once a day by the
 // clock (scheduled-runs.ts, spec 0005), or as of a pretended day in the demo.
-import { releaseWaiting } from "./waiting-submitters";
 import { runCallWebhooks } from "./call-webhook";
 import { mailName } from "./mail-links";
 import { assertKitOpen, lockedKitThings } from "./kit-lock";
@@ -747,7 +746,7 @@ export async function onValue(metricId: number, period: string, submitterId: str
 /** Releases who waits in a Metric's Workspace. Never throws. */
 async function releaseForMetric(metricId: number): Promise<void> {
   const { data } = await db().from("metrics").select("workspace_id").eq("id", metricId).maybeSingle();
-  if (data) await releaseWaiting(data.workspace_id as string);
+  if (data) await (await import("./waiting-submitters")).releaseWaiting(data.workspace_id as string);
 }
 
 /** Tells the Personal Webhooks that picked this Metric (spec 0037) that a value counts: not while it waits for Approval or
