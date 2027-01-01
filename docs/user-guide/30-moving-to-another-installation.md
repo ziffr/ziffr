@@ -76,8 +76,8 @@ Run both side by side for a short time, then stop collecting on the old one. Whe
 
 The Workspace Export does not copy your personal settings. Each person can move them.
 
-1. In the old Installation, open **Your profile** and choose **Download my settings**. The file also holds your Favourite Starter Kits, which the new Installation marks for you.
-2. In the new one, open **Your profile** and choose the file under **Read a file back here**, then choose **Check the file**.
+1. In the old Installation, open **Your settings**, **Download or move**, and choose **Download my settings**. The file also holds your Favourite Starter Kits, which the new Installation marks for you.
+2. In the new one, open the same place and choose the file under **Read a file back here**, then choose **Check the file**.
 3. Read what would be added, then choose **Read it into my account**. Alerts arrive paused.
 
 This **Person Move** holds your delivery choices, Alerts, the names of Personal Webhooks, Starter Kit Drafts and Roles. It holds no sign-in method, secret or address.

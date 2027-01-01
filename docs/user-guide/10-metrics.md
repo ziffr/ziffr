@@ -124,7 +124,7 @@ Each line has the Metric, its unit, the period, the period's first day, the valu
 | Access | The address only reads, and shows what you may see at that moment |
 | Care | Anyone who can open your spreadsheet may read the address and the numbers, and the values pass through Google or Microsoft |
 | Limit | 5 addresses per Workspace. The Metrics of an address cannot be changed; make a new one instead |
-| End | Revoke it on [Your profile](28-your-settings.md#your-spreadsheet-links). One nobody read for 180 days ends by itself |
+| End | Revoke it under [Spreadsheet connections](28-your-settings.md#your-spreadsheet-links). One nobody read for 180 days ends by itself |
 | Not available | In the demo, or where an Owner [switched it off](27-connections-and-data.md#spreadsheet-links) |
 
 ### What each row shows

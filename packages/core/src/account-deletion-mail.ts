@@ -64,8 +64,8 @@ export async function mailDeletionCancelledByAdmin(personId: string, transport?:
     if (!to || !(await mailOn())) return false;
     await send(to, "Your Ziffr account will not be deleted", [
       "An Installation Admin cancelled your request to delete your Ziffr account. Your account stays and nothing was deleted.",
-      "You can ask again at any time on your profile page.",
-    ], { label: "Open your profile", url: `${await site()}/settings/profile` }, transport);
+      "You can ask again at any time in your settings.",
+    ], { label: "Open your settings", url: `${await site()}/settings/profile` }, transport);
     return true;
   } catch {
     console.error("Account deletion: the cancellation email was not sent"); // never the error text: it may hold the address
@@ -108,7 +108,7 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
     const what = why === "owns_workspace"
       ? "You own a Workspace. Hand it over to another Owner, or delete it, and then ask again."
       : why === "organisation_admin"
-        ? "You are the only Organisation Admin of an Organisation that still has Workspaces. Make someone else an Organisation Admin on Your profile (without a Workspace: on the Download my data page), and then ask again."
+        ? "You are the only Organisation Admin of an Organisation that still has Workspaces. Make someone else an Organisation Admin in your settings (without a Workspace: on the Download my data page), and then ask again."
       : byAdmin
         ? "You are an Installation Admin of this Ziffr, so your account cannot be deleted at another Installation Admin's request."
         : "You are the only Installation Admin and other people use this Installation. Add another Installation Admin, and then ask again.";
@@ -120,7 +120,7 @@ export async function mailDeletionRefused(personId: string, why: "owns_workspace
       done && (done.removedFrom > 0 || done.signedOut)
         ? `Before it stopped, ${done.signedOut ? "you were signed out" : ""}${done.signedOut && done.removedFrom > 0 ? " and " : ""}${done.removedFrom > 0 ? `you were removed from ${done.removedFrom} Workspace${done.removedFrom === 1 ? "" : "s"}` : ""}. Sign in again; ask an Owner to add you back where you were removed.`
         : done?.deleted ? "" : "Nothing was removed and you can keep using Ziffr as before.",
-    ], { label: "Open your profile", url: `${await site()}/settings/profile` }, transport);
+    ], { label: "Open your settings", url: `${await site()}/settings/profile` }, transport);
   } catch {
     console.error("Account deletion: the refusal email was not sent"); // never the error text: it may hold the address
   }
