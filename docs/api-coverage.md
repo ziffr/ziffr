@@ -949,6 +949,7 @@ Plumbing the core's other operations use, jobs the schedule runs, and the demo.
 - `applyNewMetricSettings` (new-metric-settings.ts): the settings of the new-Metric form, a person at the screen; a program sets them one by one with the operations it has
 - `checkAlert` (alerts.ts): the checks of createAlert asked before a new Metric is shared; inside creation only
 - `newMetricWorkflows` (new-metric-settings.ts): feeds the Workflow choice on the new-Metric form only
+- `newMetricAskWays` (new-metric-settings.ts): says on the new-Metric form only how a request would reach the person creating
 - `setRetention` (retention-setting.ts): a Metric's Retention is set on its page, never by a program (spec 0033)
 - `announceRetentions` (retention-setting.ts): the one notice per person after a bulk Retention change; a program never sets a Retention (spec 0033)
 - `announceDefaultRetention` (retention-setting.ts): records and tells the default Retention copied into a new Metric, inside Metric creation (spec 0033)
