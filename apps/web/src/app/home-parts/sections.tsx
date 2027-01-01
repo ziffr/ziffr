@@ -101,7 +101,7 @@ export async function KeyNumbersBlock({ actor, numbers: read, readOnly }: { acto
 }
 
 /** Home before there is any Metric: what to do now, and a ready-made set for who may add a Starter Kit. */
-export function NoNumbers({ kit }: { kit: boolean }) {
+function NoNumbers({ kit }: { kit: boolean }) {
   return (
     <section aria-labelledby="no-numbers-heading" className="space-y-4">
       <h2 id="no-numbers-heading" className="max-w-[46ch] text-base">No Metrics yet. A Metric is something you follow over time, like Revenue or open tickets. Each week or month it gets a new value.</h2>
