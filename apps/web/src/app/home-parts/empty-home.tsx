@@ -10,7 +10,7 @@ import { PACKS_PAGE } from "@/app/use-pack/paths";
 import { cn } from "@/lib/utils";
 
 /** Names people often start with, each with its icon and colour; choosing one opens the New metric form with it filled in. */
-export const EXAMPLE_METRICS: { name: string; icon: LucideIcon; tone: string }[] = [
+const EXAMPLE_METRICS: { name: string; icon: LucideIcon; tone: string }[] = [
   { name: "Revenue", icon: Banknote, tone: "var(--chart-1)" },
   { name: "New customers", icon: UserPlus, tone: "var(--chart-5)" },
   { name: "Open tickets", icon: Ticket, tone: "var(--chart-3)" },
