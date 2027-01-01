@@ -30,7 +30,8 @@ export async function peerStandingAllowance(actor: Actor): Promise<number> {
  * before working out any standing, from whatever route; a count below the Analysis's own minimum is the Method's refusal. */
 export async function gatePeerStanding(actor: Actor, peers: readonly string[]): Promise<{ allowed: number; peers: string[] }> {
   const allowed = await peerStandingAllowance(actor);
-  if ((await featureAccess(actor, "analyses_paid")).value === false) throw new PeerStandingLimit("Where does each stand? is included in the Business plan and in the Trial.", 0);
+  // 0 is only the off state: with the full analysis the allowance is at least the free 3.
+  if (allowed === 0) throw new PeerStandingLimit("Where does each stand? is included in the Business plan and in the Trial.", 0);
   if (!Array.isArray(peers) || peers.some((p) => typeof p !== "string" || p === "")) throw new PeerStandingLimit("Pick the Metrics to compare.", allowed);
   const distinct = [...new Set(peers)];
   const words = peerLimitWords(allowed, distinct.length);

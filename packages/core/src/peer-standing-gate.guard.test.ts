@@ -36,11 +36,11 @@ describe("the gate in ee/peer-standing", () => {
       expect(/installation_settings|installationSetting|searchParams|headers\(|cookies\(/.test(text), `${f} reads a setting or a request`).toBe(false);
     }
   });
-  it("holds a gate that takes the Actor first and refuses, and has one function that calls the key", () => {
+  it("holds a gate that takes the Actor first and refuses, and reads two keys: the full analysis and the peer count", () => {
     const gate = read("gate.ts");
     expect(gate).toContain("export async function gatePeerStanding(actor: Actor, peers: readonly string[])");
     expect(gate).toContain("throw new PeerStandingLimit(");
-    expect(gate.match(/featureAccess\(/g)?.length).toBe(1);
+    expect(gate.match(/featureAccess\(/g)?.length).toBe(2);
   });
 
   it("nothing outside ee/peer-standing imports the calculation without the gate: the app gets peerStanding only", () => {

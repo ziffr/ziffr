@@ -136,7 +136,7 @@ A **Widget** is one tile: a number, a chart, a table or your own words.
 | **My widgets** | Widgets you [saved](#saving-a-widget), with your own values. The bin deletes one from the list without asking; placed copies stay. |
 | **Your words** | The [Note widget](#note-widget) and the [Section](#sections). |
 | **Views** | Ways to draw one Metric. |
-| **Analyses** | Forecast, correlation, comparisons of several Metrics. |
+| **Analyses** | Forecast, correlation, comparisons of several Metrics. Forecast and correlation need the Team or Business plan or the Trial, drivers and the matrix Business or the Trial; other plans do not list them. |
 | **Findings** | [Ready-made stories](18-findings-and-sharing.md#findings) about one Metric. |
 | **Goals** | Widgets about [Ratings](#goals-widgets) (paid plans). |
 | **Metrics** | Every Metric you can see, except Archived Metrics, then the [widgets about many Metrics](#widgets-about-many-metrics). A derived Metric has a Σ mark. **ⓘ** describes it: unit, owner, where values come from, latest value and a small trend. With none, the panel links to **Describe your first one**. |
