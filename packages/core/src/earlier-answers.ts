@@ -47,8 +47,9 @@ async function seenNames(actor: Actor, ids: number[]): Promise<Map<number, strin
   return names;
 }
 
-// Only a person for themselves keeps answers: never a Key, never a Stand-in acting as someone else.
-const keeps = (actor: Actor) => Boolean(actor.personId) && !actor.key;
+// Only a person for themselves keeps answers: never an Access Key, nor an Actor made from one (`viaKey`). Guests do: unlike
+// `forThemselves` of offered Metrics, Analyze is theirs too for what was shared with them.
+const keeps = (actor: Actor) => Boolean(actor.personId) && actor.key === undefined && actor.viaKey === undefined;
 
 /** Keeps a question the person asked. Anything malformed, or naming a Metric they do not see, is not kept and nothing is said. */
 export async function rememberAnswer(actor: Actor, raw: unknown): Promise<void> {

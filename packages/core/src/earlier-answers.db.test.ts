@@ -1,7 +1,7 @@
 // Earlier answers against the real database (spec 0153; GLOSSARY: Earlier answers): a person gets back only their own questions, never
 // one naming a Metric they no longer see, no result is stored, and junk is not kept. Each refusal is paired with a call that succeeds.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Actor } from "./actor";
+import { creatorOf, type Actor } from "./actor";
 import { db } from "./db";
 import { earlierAnswers, MOST_ANSWERS, rememberAnswer } from "./earlier-answers";
 import { workspace } from "./test/db-fixtures";
@@ -29,6 +29,15 @@ describe("earlier answers", () => {
     await rememberAnswer(owner, ask(metric.id));
     expect(await earlierAnswers(owner)).toEqual([{ ...ask(metric.id), names: ["Churn"] }]);
     expect(await earlierAnswers(member)).toEqual([]);
+  });
+
+  it("gives an Actor made from a key nothing and keeps nothing for it", async () => {
+    const { owner, metric, w } = await setup();
+    await rememberAnswer(creatorOf(owner), ask(metric.id));
+    expect((await db().from("analysis_answers").select("id").eq("workspace_id", w.id)).data).toEqual([]);
+    await rememberAnswer(owner, ask(metric.id));
+    expect(await earlierAnswers(owner)).toHaveLength(1);
+    expect(await earlierAnswers(creatorOf(owner))).toEqual([]);
   });
 
   it("shows nothing of a question once one of its Metrics is gone from the person's sight", async () => {
