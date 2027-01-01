@@ -521,7 +521,7 @@ A Dashboard a person keeps in the sidebar under Dashboards, for the ones they op
 _Avoid_: Favorite, bookmark, starred
 
 **Analysis Canvas**:
-A workspace where a user drops one or more metrics and runs analyses on them. One of them is marked as **the one to explain**: the Metric that Drivers, What moves B?, What does B need?, What if A changes? and Did it work? are about, kept with the canvas and independent of the order of the Metrics; the others are compared with it. The answer of a Method appears under the canvas with a chart above its Takeaway: the numbers of the Takeaway drawn (the values over time, the fit, the delays, the rows), so the words and the picture never disagree; a Method that has nothing honest to draw shows no chart. Not a Target Range: that word is only for the range a Metric aims for.
+The Metrics a person has set up to ask questions of, on the **Analyze** page. The page shows one thing at a time: pick a number, pick a question, read the answer (a headline, how strong it is where the result says so, and a chart of the very numbers behind it). It offers only the questions that fit the picked Metrics and that the plan includes. An Offered Metric a person takes in is kept on their Analysis Canvas. Not a Target Range: that word is only for the range a Metric aims for.
 _Avoid_: Workbench, lab
 
 **Developer tools**:
@@ -532,9 +532,9 @@ _Avoid_: Developer mode, developer role
 The page under **Developer → Design** where a View Design or an Analysis Recipe is pasted or uploaded, checked as it is typed, with every mistake named by its line, and drawn at once with Sample Data or with the person's own Metrics. Nothing typed there is kept unless an Owner or Admin adds it to the Workspace. Not the Analysis Canvas, where Metrics are analysed.
 _Avoid_: Editor, sandbox, studio
 
-**Analyze layout**:
-Which Analyze screen an Installation shows, chosen by an Installation Admin with the Installation Setting `ZIFFR_ANALYZE_LAYOUT` (**New Analyze layout**; off by default, so the **usual layout** shows). The new layout draws each answer as the widget it can become, takes one sentence at the bottom of the page to ask a question (**Show me** a question **for** a Metric) and collects the answers above it as a timeline, newest first, with **Remove this answer** and **Undo**. What it can do, the plans and what each person may see are the same in both. Not a Period Timeline, which is about a Workflow.
-_Avoid_: Analyze v2, beta layout
+**Earlier answers**:
+The questions a person asked on the Analyze page, kept per person and Workspace: the question, the Metrics and the inputs, never the answer. Opening one works the answer out again with the numbers of today and the same checks; one that names a Metric the person no longer sees is not shown at all. Leaving the Workspace or erasing the account removes them; the demo keeps them only while the page is open.
+_Avoid_: history, saved analyses (a Saved Analysis is something else), log
 
 **Analysis**:
 A statistical method run on one or more metrics, such as forecast, correlation, drivers or which periods look alike. Its result can be saved as a widget. Ziffr ships its own Analyses; more can be written as Analysis Recipes. Four questions are free in every plan (**Where is it heading?**, **Will we reach the Target?**, **What is usual for it?** and **Does A move with B?**); the other twelve are **Included in Business** (the words on a locked line) and also come with Team and the Trial, and the Plan page says so in a row "Analyses". Takeaways and Heads-ups are always free.

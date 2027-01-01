@@ -563,10 +563,6 @@ These are set on the server; they have no field on these pages.
 | `ZIFFR_ORGANISATION_ADMIN` | For hosted Ziffr. On: Organisation Admins of an Organisation that holds the feature see who works in its Workspaces and can make or step down Organisation Admins (see [Organisation](25-workspace-settings.md#organisation)). Counts only. A License cannot switch it on |
 | `ZIFFR_BILLING_AT_ORGANISATION` | For hosted Ziffr. On: the Organisation's Billing Owner pays for its Plan (the first Organisation Admin until one is named); other Organisation Admins get an email on payment trouble, a planned change or the end. Off: each Workspace's own Billing Owner pays |
 
-### Analyze
-
-`ZIFFR_ANALYZE_LAYOUT` picks the Analyze screen for everyone: the usual layout (default) or the new one, which shows each answer as the widget it can become, takes one sentence to ask and collects answers as a timeline (see [The new layout](19-analyze.md#the-new-layout)). Data and access stay the same.
-
 ### Ask Ziffr
 
 `ZIFFR_ASK_ZIFFR` is on unless set off for the whole Installation. Off, no Workspace gets answers to open questions in chat apps and they give their usual reply. Keys, limits and recent questions stay. Use it if a provider or bill goes wrong.

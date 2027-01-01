@@ -351,3 +351,47 @@ export async function readyFor(actor: Actor, metricId: unknown): Promise<ReadyCa
   }
   return cards;
 }
+
+/** A question the selection can be asked: the entry, and where it needs other numbers the person has not picked, which could serve. */
+export type OfferedQuestion = EntryView & { ask?: { slot: string; many: { min: number; max: number }; candidates: number[] } };
+
+/**
+ * The questions for the numbers a person picked (spec 0153): only those that fit and that the plan includes. A question that needs
+ * further numbers (what affects it, the third one held) is listed when some of `others` could serve, and names them to be chosen.
+ * Visibility: `others` go through the same load as the picked ones, so an id the person does not see is never a candidate.
+ */
+export async function questionsFor(actor: Actor, picked: unknown, others: unknown): Promise<{ picked: PickerList["canvas"]; questions: OfferedQuestion[]; short?: EntryView }> {
+  const list = await listPicker(actor, picked);
+  const on = list.canvas.map((m) => m.id);
+  if (!on.length) return { picked: [], questions: [] };
+  const more = (readIds(others) ?? []).filter((i) => !on.includes(i));
+  const { world, visible } = await load(actor, [...on, ...more]);
+  const canvas = on.flatMap((i) => visible.get(i) ?? []);
+  const questions: OfferedQuestion[] = [];
+  let short: EntryView | undefined;
+  for (const e of list.groups.flatMap((g) => g.entries)) {
+    if (e.locked) continue;
+    if (e.fit.ok) {
+      // A question that leaves one of the picked numbers out is not about this selection.
+      const used = new Set(Object.values(e.defaults).flat());
+      if (on.every((i) => used.has(i))) questions.push(e);
+      continue;
+    }
+    if (e.short) short ??= e;
+    const slot = e.slots.find((s) => s.many && !s.optional && ["drivers", "others", "held"].includes(s.id));
+    if (!slot?.many) continue;
+    const candidates = more.filter((id) => {
+      const m = visible.get(id);
+      if (!m) return false;
+      const both = [...canvas, m];
+      return fitList(both.map((x) => factOf(world, x, both))).some((f) => f.entry === e.id && f.ok);
+    });
+    if (!candidates.length) continue;
+    const m = visible.get(candidates[0])!;
+    const both = [...canvas, m];
+    const fit = fitList(both.map((x) => factOf(world, x, both))).find((f) => f.entry === e.id)!;
+    const defaults = defaultsOf(entryOf(e.id)!, both.map((x) => x.id), fit);
+    questions.push({ ...e, fit, defaults, ask: { slot: slot.id, many: slot.many, candidates } });
+  }
+  return { picked: list.canvas, questions, ...(questions.length ? {} : { short }) };
+}
