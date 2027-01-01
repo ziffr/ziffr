@@ -675,9 +675,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "metric-pin-actions:setPinView",
     "metric-pin-actions:unpinMetric",
     "canvas-actions:canvasAdd",
-    "canvas-actions:canvasExplain",
     "canvas-actions:canvasRemove",
-    "canvas-actions:canvasSet",
   ],
   // The everyday work spec 0051's inventory recommends opening; each later ticket (8 to 11) moves its actions to `OPEN` or `LIMITED`. Ticket 11
   // leaves two of its own here on purpose: deleting a Metric and handing one over (the hand-over rewrites Shares and open Questions of
