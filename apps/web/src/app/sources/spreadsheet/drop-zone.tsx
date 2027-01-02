@@ -19,8 +19,8 @@ const REFUSALS: Record<ReadRefusal, string> = {
 };
 
 /** The drop area, with the ways out of New metric or back to the Metric's page below it. */
-export function DropZone({ busy, refusal, onChoose, onDrop, draft, slug, onLeave }: {
-  busy: boolean; refusal: ReadRefusal | null; onChoose: () => void; onDrop: (files: File[]) => void; draft?: DraftMetric; slug?: string; onLeave: () => void;
+export function DropZone({ busy, refusal, onChoose, onDrop, draft, created, slug, onLeave }: {
+  busy: boolean; refusal: ReadRefusal | null; onChoose: () => void; onDrop: (files: File[]) => void; draft?: DraftMetric; created: { slug: string; partly?: boolean } | null; slug?: string; onLeave: () => void;
 }) {
   const [over, setOver] = useState(false);
   return (
@@ -40,8 +40,8 @@ export function DropZone({ busy, refusal, onChoose, onDrop, draft, slug, onLeave
       {(draft || slug) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {draft ? <Button type="button" variant="outline" className="h-11" onClick={onLeave}>Back</Button> : <Link href={`/metrics/${slug}`} className={cn(buttonVariants({ variant: "outline" }), "h-11")}>Back</Link>}
-          {draft && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={draft.later}>No file yet? Save the metric and add the file later</Button>}
-          {draft?.google && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={draft.google}>Use a live Google Sheet instead</Button>}
+          {draft && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={() => draft.later(created)}>{created ? "Go to the metric and add the file later" : "No file yet? Save the metric and add the file later"}</Button>}
+          {draft?.google && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={() => draft.google?.(created)}>Use a live Google Sheet instead</Button>}
         </div>
       )}
     </>

@@ -238,7 +238,8 @@ async function fedBy(actor: Actor, metric: { id: number; slug: string; unit?: st
     ...(byFile ? { note: `If your next file has a different number for the same ${span}, Ziffr shows you both before anything is replaced.` } : {}),
   } } : null;
   const upload = byFile ? `/metrics/${metric.slug}/upload` : null;
-  return { mine, ownOffer: fed ? null : recordOffer, byFile, byHand, upload, senders: bySystem.length > 0 ? senders : "", span };
+  // A Rating is checked in on by a person, whatever else sends to it: its "Check in" stays.
+  return { mine, ownOffer: fed && !recordOffer?.checkIn ? null : recordOffer, byFile, byHand, upload, senders: bySystem.length > 0 ? senders : "", span };
 }
 
 /** The line above a fed Metric: the file last used and when the next value is due, or who sends the values. */

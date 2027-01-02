@@ -209,23 +209,25 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
     return createMetricToConnect(f);
   };
 
-  /** Saves the Metric without values and goes on to its page, or to its connection step. */
-  const saveWithoutFile = (to: "page" | "connect") => file && begin(async () => {
-    const answer = await createFromFile(file.posted);
-    if (isActionError(answer)) { setFile(null); return setError(answer.error); }
-    if (onboarding) window.location.assign(onboarding.next);
-    else router.push(to === "connect" ? `/metrics/${answer.slug}/connect` : `/metrics/${answer.slug}?created=1${answer.partly ? "&partly=1" : ""}`);
+  /** Saves the Metric without values and goes on to its page, or to its connection step. `made` is the Metric where it
+   * was created already (its values could not be saved): it is gone to, never created again. */
+  const saveWithoutFile = (to: "page" | "connect", made: { slug: string; partly?: boolean } | null) => file && begin(async () => {
+    const answer = made ?? await createFromFile(file.posted);
+    if ("error" in answer) { setFile(null); return setError(answer.error); }
+    if (onboarding) return window.location.assign(onboarding.next);
+    const partly = answer.partly ? "partly=1" : "";
+    router.push(to === "connect" ? `/metrics/${answer.slug}/connect${partly && `?${partly}`}` : `/metrics/${answer.slug}?created=1${partly && `&${partly}`}`);
   });
 
   const draft: DraftMetric | undefined = file ? {
     create: async () => {
       const answer = await createFromFile(file.posted);
-      return isActionError(answer) ? { error: answer.error } : { id: answer.id, slug: answer.slug };
+      return isActionError(answer) ? { error: answer.error } : { id: answer.id, slug: answer.slug, partly: answer.partly };
     },
     leave: () => { setFile(null); setError(null); },
-    later: () => saveWithoutFile("page"),
+    later: (made) => saveWithoutFile("page", made),
     // Owners and Admins may have the numbers come from a live Google Sheet instead, set up on the Metric's own page.
-    google: data.mayCreateFeeds && !onboarding ? () => saveWithoutFile("connect") : undefined,
+    google: data.mayCreateFeeds && !onboarding ? (made: { slug: string; partly?: boolean } | null) => saveWithoutFile("connect", made) : undefined,
     next: onboarding?.next,
     heading: (
       <p className="[overflow-wrap:anywhere]">

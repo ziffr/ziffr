@@ -31,10 +31,12 @@ type Target = "value" | "dateCell";
 
 /** A Metric that New metric has not saved yet (`id` is DRAFT_ID), and how to save it, leave, or add the file later. */
 export type DraftMetric = {
-  create: () => Promise<{ id: number; slug: string } | { error: string }>;
+  /** `partly`: not everything chosen for it (people named, settings) could be saved. */
+  create: () => Promise<{ id: number; slug: string; partly?: boolean } | { error: string }>;
   leave: () => void;
-  later: () => void;
-  google?: () => void;
+  /** `made` is the Metric where `create` already made it: it is gone to, not made again. */
+  later: (made: { slug: string; partly?: boolean } | null) => void;
+  google?: (made: { slug: string; partly?: boolean } | null) => void;
   /** Shown above the steps: which Metric this is about. */
   heading: React.ReactNode;
   /** Where First Steps goes on to; without it the last screen leads to the Metric. */
@@ -195,9 +197,9 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
   const [ticked, setTicked] = useState<string[]>([]);
   const [notKnown, setNotKnown] = useState(false);
   const [sent, setSent] = useState<{ recorded: number; results: SpreadsheetRecordResult[] } | null>(null);
-  const [created, setCreated] = useState<{ id: number; slug: string } | null>(null);
+  const [created, setCreated] = useState<{ id: number; slug: string; partly?: boolean } | null>(null);
   const [last, setLast] = useState<LastSent | null>(null);
-  const createdRef = useRef<{ id: number; slug: string } | null>(null);
+  const createdRef = useRef<{ id: number; slug: string; partly?: boolean } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Saves run one after the other, so that a second one adds to the Source the first one created.
   const saved = useRef<Promise<unknown>>(Promise.resolve());
@@ -410,8 +412,8 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
 
   const reading = loaded && stage === "check" ? readingOf(loaded, { id: sourceId ?? 0, places, names: pairings }, context, ticked) : null;
 
-  /** New metric's last button: the Metric, then where its number is, then the values. What succeeded is kept, so that
-   * pressing again makes nothing twice. */
+  /** New metric's last button: the Metric, then where its number is, then the values. What the screen was told succeeded is kept, so
+   * that pressing again does not repeat it. A create whose answer was lost is caught only for a short while (lib/once). */
   async function saveDraft(values: Parameters<typeof sendValuesAction>[1], extra: Parameters<typeof sendValuesAction>[2], make: DraftMetric["create"]) {
     if (!createdRef.current) {
       const made = await make();
@@ -506,7 +508,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       {/* The input stays on the page, so that a file chosen before the page is ready is not lost. */}
       <input ref={input} type="file" multiple tabIndex={-1} aria-hidden className="sr-only" data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
       {!loaded && metrics.length > 0 && (
-        <DropZone busy={busy} refusal={refusal} onChoose={() => input.current?.click()} onDrop={(files) => void drop(files)} draft={draft} slug={slug} onLeave={leave} />
+        <DropZone busy={busy} refusal={refusal} onChoose={() => input.current?.click()} onDrop={(files) => void drop(files)} draft={draft} created={created} slug={slug} onLeave={leave} />
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
 
@@ -553,7 +555,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       {loaded && stage === "map" && single && !editing?.pick && <Button type="button" variant="outline" className="h-11 self-start" onClick={restart}>Back</Button>}
 
       {stage === "sent" && sent && (
-        <DoneScreen sent={sent} last={last} one={single} metrics={metrics} numberStyle={numberStyle} draft={draft} usedPage={usedPage} sourceId={sourceId} />
+        <DoneScreen sent={sent} last={last} one={single} metrics={metrics} numberStyle={numberStyle} draft={draft} usedPage={usedPage} sourceId={sourceId} partly={created?.partly} />
       )}
     </div>
   );

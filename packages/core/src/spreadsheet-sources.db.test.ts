@@ -114,6 +114,18 @@ describe("Spreadsheet Sources", () => {
     expect(await spreadsheetSourceFor(me(), secret.id)).toBeNull();
   });
 
+  it("reports a value that fails by itself and still sends the others", async () => {
+    let calls = 0;
+    const failing = { ...submissionEffects, afterValue: (async (...args) => {
+      if (calls++ === 0) throw new Error("side write failed");
+      return submissionEffects.afterValue(...args);
+    }) as typeof submissionEffects.afterValue };
+    const got = await recordSpreadsheetValues(me(), sourceId, { values: [{ metricId: sales.id, period: "2026-01-01", value: 1 }, { metricId: sales.id, period: "2026-02-01", value: 2 }] }, failing);
+    expect(got.ok && got.results.map((r) => [r.period, r.ok])).toEqual([["2026-01-01", false], ["2026-02-01", true]]);
+    // The later tests count the periods Sales has.
+    await db().from("observations").delete().eq("metric_id", sales.id).in("period_start", ["2026-01-01", "2026-02-01"]);
+  });
+
   it("records like a typed value, never adds up, and never reaches another Metric", async () => {
     const send1 = (metricId: number, value: number, period = "2026-05-01") => ({ metricId, period, value });
     const first = await recordSpreadsheetValues(me(), sourceId, { values: [send1(sales.id, 10), send1(sums.id, 3), send1(one.id, 7), send1(secret.id, 1)] });
@@ -299,6 +311,9 @@ describe("Spreadsheet Sources", () => {
   it("forgets what the person may no longer submit, and ends the key of someone who left", async () => {
     const { secret: key } = await createSpreadsheetKey(me(), sourceId);
     await db().from("tokens").delete().eq("metric_id", sales.id).eq("submitter_id", ben);
+    // The saved Place is still there, and the file is no longer offered for the Metric.
+    expect((await db().from("spreadsheet_places").select("id").eq("metric_id", sales.id)).data).toHaveLength(1);
+    expect(await spreadsheetSourceFor(me(), sales.id)).toBeNull();
     const got = await getSpreadsheetSource(me(), sourceId);
     expect(got.places.map((p) => p.metricId)).not.toContain(sales.id);
     expect(got.names).toEqual([]);
