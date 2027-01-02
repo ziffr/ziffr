@@ -893,7 +893,7 @@ The Metric's values for the periods from `from` to `to` (first days, both includ
 | `items[].submitter` | string or null | yes | The id of the person who submitted it (see /people); null for a Derived Metric or an import. |
 | `items[].submitter_name` | string or null | yes | Their name; null with the submitter. |
 | `items[].submitted_at` | string or null | yes | When it was submitted, an ISO 8601 time; null for a Derived Metric. |
-| `items[].source` | string or null | yes | The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric. |
+| `items[].source` | string or null | yes | The Source it arrived through, such as web_form, mail, slack, telegram or api, or spreadsheet for a value read from a spreadsheet file; null for a Derived Metric. |
 | `items[].entered_by` | string or null | no | Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API. |
 | `items[].entered_by_name` | string or null | no | Their name; null with `entered_by`. |
 | `items[].forecast` | boolean | no | Only on a forecast: given before its period began, and not yet replaced by an actual value, also once the period is over. It is no actual and is not judged against the target. |
@@ -1044,7 +1044,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | --- | --- | --- | --- |
 | `nodes` | array of object | yes |  |
 | `nodes[].id` | string | yes |  |
-| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
+| `nodes[].kind` | `"metric"`, `"asked"`, `"connection"`, `"spreadsheet"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `nodes[].column` | integer, 1 to 5 | yes |  |
 | `nodes[].step` | integer | no |  |
 | `nodes[].count` | integer | yes |  |
@@ -1064,7 +1064,7 @@ Where the Metric's numbers come from and everything that uses it, as its Where u
 | `more` | integer | yes |  |
 | `left` | array of object | yes |  |
 | `left[].id` | string | yes |  |
-| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
+| `left[].kind` | `"metric"`, `"asked"`, `"connection"`, `"spreadsheet"`, `"feed"`, `"import"`, `"access-key"`, `"workflow"`, `"dashboard"`, `"analysis"`, `"analysis-canvas"`, `"alert"`, `"heads-up"`, `"deck"`, `"offer"`, `"hierarchy"`, `"added-up"`, `"item-below"` | yes |  |
 | `left[].column` | integer, 1 to 5 | yes |  |
 | `left[].step` | integer | no |  |
 | `left[].count` | integer | yes |  |
