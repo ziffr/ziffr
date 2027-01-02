@@ -5,6 +5,8 @@ import { db } from "./db";
 import { isFedMetric } from "./feed-people";
 import { askingStops, nextPromptWays } from "./prompt-preview";
 import { createAlert } from "./alerts";
+import { createFeed } from "./feeds";
+import { createWebhook } from "./webhooks";
 import { addSubmitters, createMetric, metricEffects, type MetricInput } from "./metrics";
 import { askingFor, putOnRhythm, rhythmChoices, rhythmPreview, separateMetricWorkflow, setMetricApproval } from "./schedule-rhythm";
 import { submissionEffects, submitValue } from "./submissions";
@@ -368,6 +370,64 @@ describe("what choosing an Approver may not do", () => {
     expect((await setMetricApproval(w.actor(sara), m.id, null)).confirm).toEqual(["All 2 Approvers are removed."]);
     expect((await setMetricApproval(w.actor(sara), m.id, ben)).confirm).toHaveLength(1);
     expect((await configOf(m.id)).steps[0]).toMatchObject({ approvers: [ben, cara] });
+  });
+
+  it("starts a step that named nobody as an approval of every value", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin");
+    const m = await w.metric(sara, { workflow_id: await flow(w.id, sara, { dueWorkingDays: 2, steps: [{ type: "approve", approvers: [], nobodyElse: "count" }, publish] }) });
+    await setMetricApproval(w.actor(sara), m.id, ben);
+    expect((await configOf(m.id)).steps[0]).toMatchObject({ approvers: [ben], values: "every", nobodyElse: "self-check" });
+  });
+
+  it("refuses a Feed as Approver", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara);
+    const { id } = await createFeed(w.actor(sara), "CRM");
+    await expect(setMetricApproval(w.actor(sara), m.id, id)).rejects.toThrow("of this Workspace");
+    expect(await flowsOf(w.id)).toEqual([]);
+  });
+
+  it("ignores holds nobody can decide, and a range hold when removing", async () => {
+    const { w, sara, ben, m } = await waitingValue();
+    const held = () => db().from("period_states").select("approval_action_id").eq("metric_id", m.id).single();
+    const task = (await held()).data!.approval_action_id;
+    await db().from("period_states").update({ held_for_range: true }).eq("metric_id", m.id);
+    await expect(setMetricApproval(w.actor(sara), m.id, sara, { confirmed: true })).rejects.toThrow("waiting for approval");
+    await setMetricApproval(w.actor(sara), m.id, null, { confirmed: true });
+    expect((await configOf(m.id)).steps.map((s) => s.type)).not.toContain("approve");
+    await db().from("period_states").update({ held_for_range: false, approval_action_id: null }).eq("metric_id", m.id);
+    expect(task).toBeTruthy();
+    await setMetricApproval(w.actor(sara), m.id, ben, { confirmed: true });
+    await deleteWorkflow(w.actor(sara), (await workflowOf(m.id))!);
+  });
+
+  it("says it is another owner's Metric when the waiting value is one the person cannot see", async () => {
+    const { w, ben, m } = await waitingValue();
+    const mia = await w.person("member");
+    const flowId = (await workflowOf(m.id))!;
+    await db().from("workflows").update({ owner_id: mia }).eq("id", flowId);
+    await expect(deleteWorkflow(w.actor(mia, "member"), flowId)).rejects.toThrow("another owner's Metric");
+    expect(ben).toBeTruthy();
+  });
+
+  it("keeps people stopped on a copy, and names the webhooks that will call twice or no longer start it", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin");
+    const hook = (await createWebhook(w.actor(sara), { name: "Out", url: "https://example.com/hook/1", events: ["action.done"] })).id;
+    const id = await flow(w.id, sara, { dueWorkingDays: 2, steps: [{ type: "call_webhook", id: "step-webhook", webhookId: hook, when: "published" }, publish] });
+    const a = await w.metric(sara, { name: "A", workflow_id: id }); const b = await w.metric(sara, { name: "B", workflow_id: id });
+    await w.metric(sara, { name: "C", workflow_id: id });
+    await db().from("tell_stops").insert({ workspace_id: w.id, workflow_id: id, person_id: ben });
+    await db().from("workflow_webhook_starts").insert({ workspace_id: w.id, workflow_id: id, webhook_id: hook });
+    const got = (await separateMetricWorkflow(w.actor(sara), a.id, id)).confirm.join(" ");
+    expect(got).toContain("both Workflows then call");
+    expect(got).toContain("can start the current Workflow");
+    const stoppedOn = async (metricId: number) => (await db().from("tell_stops").select("person_id").eq("workflow_id", (await workflowOf(metricId))!)).data;
+    await separateMetricWorkflow(w.actor(sara), a.id, id, true);
+    expect(await workflowOf(a.id)).not.toBe(id);
+    expect(await stoppedOn(a.id)).toEqual([{ person_id: ben }]);
+    await setMetricApproval(w.actor(sara), b.id, ben, { confirmed: true });
+    expect(await workflowOf(b.id)).not.toBe(id);
+    expect(await stoppedOn(b.id)).toEqual([{ person_id: ben }]);
   });
 
   it("names what a copy drops or doubles before making it", async () => {

@@ -432,7 +432,7 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   // Read first: deleting the Workflow takes it off its Metrics.
   const { data: used, error } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
   if (error) throw new Error("The Workflow could not be deleted.", { cause: error });
-  await refuseWhileWaiting(actor.workspaceId, (used ?? []).map((m) => Number(m.id)));
+  await refuseWhileWaiting(actor.workspaceId, (used ?? []).map((m) => Number(m.id)), actor.personId);
   let q = db().from("workflows").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
   // For a key: not if the Workflow gained an Approve step since it was read.
   if (seen) q = q.eq("updated_at", seen);
@@ -447,12 +447,20 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
 /** What is said when a change would leave a value that waits for approval with nobody to decide it. */
 export const WAITING_FOR_APPROVAL = "A number of this Metric is waiting for approval. Approve it or send it back first.";
 
-// Without a Workflow the Approval task can no longer be decided, so the value would wait for ever.
-async function refuseWhileWaiting(ws: string, metricIds: number[]): Promise<void> {
+// Without a Workflow the Approval task can no longer be decided, so the value would wait for ever. A range hold is the
+// Metric's own and a hold without a task has nothing to decide: neither counts. `personId`: who deletes a Workflow that
+// others' Metrics follow too, told when the waiting value is not one of theirs to see.
+async function refuseWhileWaiting(ws: string, metricIds: number[], personId?: string): Promise<void> {
   if (!metricIds.length) return;
-  const { data, error } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).in("metric_id", metricIds).eq("state", "approval").limit(1);
+  const { data, error } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).in("metric_id", metricIds).eq("state", "approval").eq("held_for_range", false).not("approval_action_id", "is", null);
   if (error) throw new Error("Ziffr could not check for values that wait for approval.", { cause: error });
-  if (data?.length) throw new WorkflowRefused(WAITING_FOR_APPROVAL);
+  if (!data?.length) return;
+  if (personId) {
+    // Says only that there is one, never which Metric or whose.
+    const seen = await visibleMetricIdsStrict(ws, personId, await getMetrics(ws));
+    if (!data.some((r) => seen.has(Number(r.metric_id)))) throw new WorkflowRefused("A number of another owner's Metric on this Workflow is waiting for approval. It has to be approved or sent back first.");
+  }
+  throw new WorkflowRefused(WAITING_FOR_APPROVAL);
 }
 
 /** A Hierarchy cell takes no Workflow whose named Approvers cannot see it: the Approval task would show them its value
