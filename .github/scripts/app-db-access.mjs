@@ -8,8 +8,8 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = "apps/web/src";
-// middleware.ts refreshes the sign-in session with the Supabase client; it reads no data.
-const ALLOWED = new Set(["lib/db.ts", "lib/auth.ts", "lib/viewer.ts", "app/actions.ts", "middleware.ts", "middleware.test.ts"]);
+// middleware.ts refreshes the sign-in session with the Supabase client; it reads no data; nor does held-cookies.test.ts, which only asks a made-up auth service.
+const ALLOWED = new Set(["lib/db.ts", "lib/auth.ts", "lib/viewer.ts", "app/actions.ts", "middleware.ts", "middleware.test.ts", "lib/held-cookies.test.ts"]);
 const RULES = [
   [/["'](?:[^"']*\/)?lib\/db(?:\.[jt]s)?["']/, "imports the app's database module"],
   [/["']@ziffr\/core\/(?:src\/)?db(?:\.[jt]s)?["']/, "imports the core's database module"],

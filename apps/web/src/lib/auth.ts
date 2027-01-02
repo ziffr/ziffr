@@ -6,7 +6,8 @@ import { applyRememberedBlocks, type SignInIdentity } from "@ziffr/core/organisa
 import { provenEmail } from "@ziffr/core/proven-email";
 import { cache } from "react";
 import { trackAccountCreated } from "@ziffr/core/analytics";
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { heldCookies } from "./held-cookies";
 import { authSettings } from "./auth-settings";
 import { adminAddress, requestSide } from "@ziffr/core/admin-address";
 import { adminSessionAllows } from "@ziffr/core/admin-session";
@@ -56,6 +57,13 @@ export async function authClient() {
       },
     },
   });
+}
+
+/** The client for asking for a sign-in link: its cookies are written only on `keep` (lib/held-cookies.ts). */
+export async function linkClient() {
+  const { cookies: methods, keep } = heldCookies<CookieOptions>(await cookies());
+  const { url, anonKey } = authSettings();
+  return { auth: createServerClient(url, anonKey, { cookies: methods }).auth, keep };
 }
 
 /** The signed-in person and the address Supabase verified for them, or null when nobody is signed in. */
