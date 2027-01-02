@@ -245,11 +245,11 @@ async function fedBy(actor: Actor, metric: { id: number; slug: string; unit?: st
 
 /** The line above a fed Metric: the file last used and when the next value is due, or who sends the values. */
 function FedLine({ byFile, senders, mine, last, metric, yearStart, span }: {
-  byFile: boolean; senders: string; mine: { id: number; usedAt: string } | null; last?: string; metric: { period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
+  byFile: boolean; senders: string; mine: { id: number; usedAt: string; remind: boolean } | null; last?: string; metric: { id: number; period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
 }) {
   if (!byFile) return senders ? <p className="text-sm text-muted-foreground">Values are sent by {senders}.</p> : null;
   return (
-    <FileLine period={last ? periodLabel(last, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
+    <FileLine reminder={mine ? { metricId: metric.id, on: mine.remind } : undefined} period={last ? periodLabel(last, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
       next={last ? `Next value due: ${periodLabel(shiftPeriod(last, metric.period, 1), metric.period, yearStart)}, after the ${span} ends.` : null} />
   );
 }

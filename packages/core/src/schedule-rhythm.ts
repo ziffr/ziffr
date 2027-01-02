@@ -28,7 +28,7 @@ import { saveWorkflow, setMetricWorkflow } from "./workflows";
 
 /** Where a fed Metric's values come from: such a Metric is never asked for, so it gets no button. `mine`: the actor is a
  * Submitter, so the next file is theirs to upload. */
-export type FedBy = { kind: "spreadsheet"; mine: boolean } | { kind: "system" } | { kind: "feed"; name: string };
+export type FedBy = { kind: "spreadsheet"; mine: boolean; /** The actor's own spreadsheet fills it, so they can be reminded to upload it. */ own: boolean; /** The actor's Upload Reminder is on. */ reminds: boolean } | { kind: "system" } | { kind: "feed"; name: string };
 
 /** One Metric without a Workflow. `sends` are the first names of who submits it, "you" for the actor. */
 export type RhythmRow = { id: number; slug: string; name: string; period: Period; fed: FedBy | null; sends: string[] };
@@ -90,16 +90,20 @@ const CHUNK = 200;
 async function comingIn(ws: string, ids: number[]) {
   const tokens: { metric_id: number; submitter_id: string }[] = [];
   const placed = new Map<number, Set<string>>();
+  /** Who has their Upload Reminder on, as "person:metric". */
+  const reminding = new Set<string>();
   for (let i = 0; i < ids.length; i += CHUNK) {
     const part = ids.slice(i, i + CHUNK);
     const [t, p] = await Promise.all([
       allRows((from, to) => mustRead(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", part).is("stands_in_for", null).order("id").range(from, to), UNREAD)),
-      allRows((from, to) => mustRead(db().from("spreadsheet_places").select("metric_id, spreadsheet_sources(person_id)").eq("workspace_id", ws).in("metric_id", part).order("id").range(from, to), UNREAD)),
+      allRows((from, to) => mustRead(db().from("spreadsheet_places").select("metric_id, remind, spreadsheet_sources(person_id)").eq("workspace_id", ws).in("metric_id", part).order("id").range(from, to), UNREAD)),
     ]);
     tokens.push(...(t as { metric_id: number; submitter_id: string }[]));
     for (const row of p) {
       const id = Number((row as { metric_id: number }).metric_id);
-      placed.set(id, new Set([...(placed.get(id) ?? []), ...fillersIn([row])]));
+      const fillers = fillersIn([row]);
+      placed.set(id, new Set([...(placed.get(id) ?? []), ...fillers]));
+      if ((row as { remind?: boolean }).remind) for (const person of fillers) reminding.add(`${person}:${id}`);
     }
   }
   const people = [...new Set(tokens.map((t) => t.submitter_id))];
@@ -119,7 +123,7 @@ async function comingIn(ws: string, ids: number[]) {
     const feedId = of(m.id).find((id) => feeds.has(id));
     return feedId ? { kind: "feed", feedId } : null;
   };
-  return { of, toAsk, fedBy };
+  return { of, toAsk, fedBy, reminding, placed };
 }
 
 const askingOf = (config: WorkflowConfig): AskingSchedule => config.asking ?? { hour: null, days: { kind: "every_day" } };
@@ -184,7 +188,7 @@ async function ownMetrics(actor: Actor) {
 export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promise<RhythmChoices | null> {
   if (!mayAsk(actor)) return null;
   const own = await ownMetrics(actor);
-  const { of, toAsk, fedBy } = await comingIn(actor.workspaceId, own.map((m) => m.id));
+  const { of, toAsk, fedBy, reminding, placed } = await comingIn(actor.workspaceId, own.map((m) => m.id));
   const without = own.filter((m) => !m.workflow_id);
   if (!without.length) return { total: own.length, rows: [], next: null };
   const people = new Map((await peopleIn(actor.workspaceId)).map((p) => [p.id, p.name]));
@@ -192,7 +196,7 @@ export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promi
     const fed = fedBy(m, actor.personId);
     return {
       id: m.id, slug: m.slug, name: m.name, period: m.period,
-      fed: !fed ? null : fed.kind === "feed" ? { kind: "feed", name: people.get(fed.feedId!) ?? "a Feed" } : fed.kind === "spreadsheet" ? { kind: fed.kind, mine: of(m.id).includes(actor.personId) } : { kind: fed.kind },
+      fed: !fed ? null : fed.kind === "feed" ? { kind: "feed", name: people.get(fed.feedId!) ?? "a Feed" } : fed.kind === "spreadsheet" ? { kind: fed.kind, mine: of(m.id).includes(actor.personId), own: Boolean(placed.get(m.id)?.has(actor.personId)), reminds: reminding.has(`${actor.personId}:${m.id}`) } : { kind: fed.kind },
       sends: fed ? [] : toAsk(m.id).map((id) => (id === actor.personId ? "you" : (people.get(id) ?? "someone").split(" ")[0])),
     };
   });

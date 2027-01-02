@@ -28,6 +28,7 @@ export type DemoClass =
 const READS: readonly string[] = [
   "feed-actions:metricFeedRuns",
   "sources/spreadsheet/actions:readingContextAction",
+  "sources/spreadsheet/reminder-actions:reminderNextAction",
   "settings-actions:loadAdminSuccessors",
   "connector-actions:channelTestStatus",
   // Writes a line in the Organisation Log when it answers, and it never answers in the demo.
@@ -264,6 +265,7 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "sources/spreadsheet/actions:renameSourceAction",
     "sources/spreadsheet/actions:savePlacesAction",
     "sources/spreadsheet/actions:sendValuesAction",
+    "sources/spreadsheet/reminder-actions:setReminderAction",
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
     "settings/release-lists/actions:revokeAccess",

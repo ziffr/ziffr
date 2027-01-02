@@ -83,6 +83,7 @@ const KEEPS_AND_ASKS = [
   // Loaders that hand the observations to buildSeries (and to nothing that calculates on its own).
   "packages/core/src/provisional.ts", // asks whether a period has a value; a provisional number of a derived Metric is worked out by buildSeries
   "packages/core/src/workspace-data.ts",
+  "packages/core/src/upload-reminders.ts", // asks only whether a period has a value, so that nobody is reminded of one
   // Files that refuse or guard a Rating but also read: workflow-engine reads the value to compare (guarded, see UNUSUAL_CHECK_GUARDS).
   "packages/core/src/workflow-engine.ts",
 ];
