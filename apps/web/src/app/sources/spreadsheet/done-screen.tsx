@@ -8,6 +8,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { Place } from "@ziffr/core/spreadsheet-source";
 import type { SpreadsheetRecordResult } from "@ziffr/core/spreadsheet-sources";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { shown, unwrap } from "@/lib/action-error";
 import { cn } from "@/lib/utils";
 import { reminderNextAction, setReminderAction } from "./reminder-actions";
@@ -70,15 +71,14 @@ export function DoneScreen({ sent, last, one, metrics, numberStyle, draft, usedP
       </ul>
       {next ? (
         <>
-          <fieldset className="flex w-full flex-col gap-2">
-            <legend className="sr-only">How the next number should arrive</legend>
+          <RadioGroup aria-label="How the next number should arrive" value={choice} onValueChange={(v) => setChoice(v as typeof choice)} className="gap-2">
             {choices.map((c) => (
-              <label key={c.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3 has-[:checked]:border-primary">
-                <input type="radio" name="arrive" className="mt-1 size-4 shrink-0" checked={choice === c.id} onChange={() => setChoice(c.id)} />
+              <label key={c.id} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-[var(--radius-card)] border border-border p-3 has-[[data-checked]]:border-primary">
+                <RadioGroupItem value={c.id} className="mt-1 shrink-0" />
                 <span className="min-w-0 [overflow-wrap:anywhere]"><span className="block font-medium">{c.title}</span>{c.note && <span className="block text-sm text-muted-foreground">{c.note}</span>}</span>
               </label>
             ))}
-          </fieldset>
+          </RadioGroup>
           {failed && <p role="alert" className="text-sm text-destructive">{failed}</p>}
           <Button type="button" className="h-11 max-sm:w-full" disabled={busy} onClick={done}>Done</Button>
         </>

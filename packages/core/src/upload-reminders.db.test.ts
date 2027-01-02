@@ -3,7 +3,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
 import { setUploadReminder, sendUploadReminders, uploadReminderNext } from "./upload-reminders";
-import { insertRow, rowsOf, workspace } from "./test/db-fixtures";
+import { insertRow, opened, rowsOf, workspace } from "./test/db-fixtures";
 
 describe("the Upload Reminder", () => {
   let w: Awaited<ReturnType<typeof workspace>>;
@@ -11,7 +11,7 @@ describe("the Upload Reminder", () => {
   let other: string;
   let metric: number;
   const now = new Date("2027-01-15T12:00:00Z");
-  const notices = async () => (await rowsOf("deliveries", { workspace_id: w.id, kind: "notice" })) as { recipient_id: string; subject: string; body: string }[];
+  const notices = async () => (await opened("deliveries", w.id, await rowsOf("deliveries", { workspace_id: w.id, kind: "notice" }))) as unknown as { recipient_id: string; subject: string; body: string }[];
 
   beforeAll(async () => {
     w = await workspace();
