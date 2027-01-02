@@ -422,7 +422,7 @@ export async function deliverNotice(ws: string, input: { recipientId: string; se
 /** An Upload Reminder's or a Late Notice's message (GLOSSARY: Upload Reminder, Late Notice). It goes as a reminder, so every sender holds it back from
  * someone who stopped reminders and gives it the stop link or button, and it names its Metrics as a Figures Message does,
  * so sight of each is asked again as it leaves. It has no Action and no Prompt. Queued, and waits for Quiet Hours. */
-export async function deliverUploadReminder(ws: string, input: { recipientId: string; via: ConnectorId; subject: string; text: string; link: string; metricIds: number[] }): Promise<void> {
+export async function deliverUploadReminder(ws: string, input: { recipientId: string; via: ConnectorId; subject: string; text: string; link: string; metricIds: number[]; /** What kind of notice it is (the external reference). */ ref?: string }): Promise<void> {
   await deliverPlain(ws, "reminder", { ...input, senderId: null, quiet: true, queue: true, figuresMetrics: input.metricIds });
 }
 

@@ -252,7 +252,7 @@ What changes:
 - The Metric stays on its Workflow, which stays with the Workflow's owner. The new owner can choose another Workflow, or ask that owner to hand theirs over.
 - The Audit Log records who handed which Metric from whom to whom.
 
-A Metric that a [Feed](06-connecting.md#feeds-numbers-from-other-systems) sends to also has **Expected by** and **Tell me if it is late** on its Settings; see [Add a Feed](12-managing-metrics.md#add-a-feed).
+A Metric that a [Feed](06-connecting.md#feeds-numbers-from-other-systems) sends to also has **Expected within** and **Tell me if it is late** on its Settings; see [Add a Feed](12-managing-metrics.md#add-a-feed).
 
 ## The Overview tab
 

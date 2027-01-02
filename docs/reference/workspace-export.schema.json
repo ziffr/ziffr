@@ -24,9 +24,10 @@
             "ziffr.workspace-export/8",
             "ziffr.workspace-export/9",
             "ziffr.workspace-export/10",
-            "ziffr.workspace-export/11"
+            "ziffr.workspace-export/11",
+            "ziffr.workspace-export/12"
           ],
-          "description": "The format and its version: version 11 for a file with a `provisional` value, else version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
+          "description": "The format and its version: version 12 for a file with `expectedDays`, else version 11 for a file with a `provisional` value, else version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1."
         },
         "ziffr": {
           "type": "string",
@@ -480,6 +481,12 @@
         "acceptsFuture": {
           "type": "boolean",
           "description": "The Metric takes values for periods not yet begun (its forecasts). Left out when it does not."
+        },
+        "expectedDays": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 90,
+          "description": "Within how many days after a period ends the Metric's number is expected from a Feed (Expected By). Left out when it has the default of 3; a Derived Metric has none."
         }
       },
       "required": [

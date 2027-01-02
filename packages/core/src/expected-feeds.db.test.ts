@@ -1,17 +1,19 @@
 // Expected By and the Late Notice (GLOSSARY) against the database.
 import { describe, expect, it, vi } from "vitest";
 import { expectedNumbers, expectedSetting, expectedWords, sendLateFeedNotices, setExpectedDays, setLateTell } from "./expected-feeds";
+import { removeMember } from "./handover";
+import { archivedMetricHolds } from "./internal/delivery-send";
 import { insertRow, rowsOf, workspace } from "./test/db-fixtures";
 
 const NOW = new Date("2027-01-06T09:00:00Z");
 const DAY = "2027-01-06";
 
-/** A monthly Metric with a Feed added well before the periods looked at. */
-async function fed() {
+/** A Metric (monthly unless told otherwise) with a Feed added well before the periods looked at. */
+async function fed(over: Record<string, unknown> = {}) {
   const w = await workspace();
   const owner = await w.person("owner");
   const other = await w.person("member");
-  const metric = await w.metric(owner);
+  const metric = await w.metric(owner, over);
   const feed = `feed-${crypto.randomUUID()}`;
   await insertRow("profiles", { id: feed, name: "CRM", role: "Feed", color: "#000" });
   await insertRow("feeds", { workspace_id: w.id, person_id: feed, name: "CRM", created_by: owner });
@@ -57,5 +59,66 @@ describe("expected numbers", () => {
     expect(await queued(w.id)).toHaveLength(1);
     await setLateTell(owner, metric.id, false, NOW);
     expect(await sendLateFeedNotices(w.id, "2027-03-05")).toBe(0);
+  });
+
+  it("is late for a daily and a weekly Metric, whatever the days are", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://localhost:2525");
+    for (const [period, days, first, next] of [["day", 3, "2027-01-02", "2027-01-07"], ["week", 21, "2026-12-07", "2027-01-11"]] as const) {
+      const { w, owner, metric } = await fed({ period });
+      await setExpectedDays(owner, metric.id, days);
+      const late = (await expectedNumbers(owner, NOW)).filter((n) => !n.arrived && n.day < DAY);
+      expect(late).toHaveLength(3);
+      expect(late[0].period).toBe(first);
+      await setLateTell(owner, metric.id, true, NOW);
+      expect(await sendLateFeedNotices(w.id, next)).toBe(1);
+    }
+  });
+
+  it("waits while the person is away and tells the next day", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://localhost:2525");
+    const { w, owner, metric } = await fed({ period: "day" });
+    await setExpectedDays(owner, metric.id, 2);
+    await setLateTell(owner, metric.id, true, NOW);
+    await insertRow("away", { user_id: owner.personId, starts: "2027-01-07", ends: "2027-01-07", set_by: owner.personId });
+    expect(await sendLateFeedNotices(w.id, "2027-01-07")).toBe(0);
+    expect(await sendLateFeedNotices(w.id, "2027-01-08")).toBe(1);
+  });
+
+  it("counts a running total as arrived once its period ended", async () => {
+    const { w, owner, metric } = await fed();
+    for (const [period, at] of [["2026-12-01", "2026-12-20T10:00:00Z"], ["2027-01-01", "2027-01-05T10:00:00Z"]]) {
+      await insertRow("observations", { workspace_id: w.id, metric_id: metric.id, period_start: period, value: 4, submitter_id: owner.personId, source: "api", created_at: at });
+      await insertRow("period_states", { workspace_id: w.id, metric_id: metric.id, period_start: period, state: "submitted", so_far: true });
+    }
+    const by = Object.fromEntries((await expectedNumbers(owner, NOW)).map((n) => [n.period, n.arrived]));
+    expect(by["2026-12-01"]).toBe("2026-12-20");
+    expect(by["2027-01-01"]).toBeNull();
+  });
+
+  it("holds a queued late mail once it is switched off or the number came", async () => {
+    vi.stubEnv("ZIFFR_SMTP_URL", "smtp://localhost:2525");
+    const { w, owner, metric } = await fed();
+    await setLateTell(owner, metric.id, true, NOW);
+    expect(await sendLateFeedNotices(w.id, "2027-02-04")).toBe(1);
+    const [mail] = (await queued(w.id)) as unknown as Parameters<typeof archivedMetricHolds>[0][];
+    expect(await archivedMetricHolds(mail)).toBeNull();
+    await insertRow("observations", { workspace_id: w.id, metric_id: metric.id, period_start: "2027-01-01", value: 4, submitter_id: owner.personId, source: "api" });
+    expect(await archivedMetricHolds(mail)).toBe("Not sent.");
+    const again = await fed();
+    await setLateTell(again.owner, again.metric.id, true, NOW);
+    expect(await sendLateFeedNotices(again.w.id, "2027-02-04")).toBe(1);
+    const [second] = (await queued(again.w.id)) as unknown as Parameters<typeof archivedMetricHolds>[0][];
+    await setLateTell(again.owner, again.metric.id, false, NOW);
+    expect(await archivedMetricHolds(second)).toBe("Not sent.");
+  });
+
+  it("forgets the choice of a removed member", async () => {
+    const { w, owner } = await fed();
+    const admin = await w.person("admin");
+    const leaver = await w.person("member");
+    const metric = await w.metric(leaver);
+    await insertRow("feed_late_tells", { workspace_id: w.id, metric_id: metric.id, person_id: leaver });
+    await removeMember(owner, leaver, admin);
+    expect(await rowsOf("feed_late_tells", { workspace_id: w.id })).toEqual([]);
   });
 });

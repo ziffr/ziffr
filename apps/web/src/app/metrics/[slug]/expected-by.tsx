@@ -10,7 +10,7 @@ import { setExpectedDaysAction, setLateTellAction } from "./expected-actions";
 
 const words = (days: number) => (days === 0 ? "the day the period ends" : `${days} ${days === 1 ? "day" : "days"} after the period ends`);
 
-/** "Expected by 3 days after the period ends · Change", and the switch. Without `canChange` there is no Change; without
+/** "Expected within 3 days after the period ends · Change", and the switch. Without `canChange` there is no Change; without
  * `canTell` (the Demo) no switch. */
 export function ExpectedBy({ metricId, days, tell, canChange, canTell }: { metricId: number; days: number; tell: boolean; canChange: boolean; canTell: boolean }) {
   const [current, setCurrent] = useState(days);
@@ -50,7 +50,7 @@ export function ExpectedBy({ metricId, days, tell, canChange, canTell }: { metri
   return (
     <div className="mt-3 flex flex-col">
       <p className="flex min-h-11 flex-wrap items-center gap-x-2">
-        <span>Expected by {words(current)}</span>
+        <span>Expected {current === 0 ? "by" : "within"} {words(current)}</span>
         {canChange && !editing && <Button type="button" variant="link" className="h-11 min-w-11 px-1 underline" onClick={() => { setDraft(String(current)); setEditing(true); }}>Change</Button>}
       </p>
       {editing && (

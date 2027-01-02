@@ -86,7 +86,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
     const right = askedName ? `You asked ${askedName}` : r.feed ? r.note ?? "" : (r.note ?? "").split(" · ")[0];
     return {
       id: r.id, when: dayName(r.day), text: r.text, needsMe: r.group === "needs", right,
-      detail: [askedName ? `You asked ${askedName}.` : null, r.note ? `${r.note}.` : null, r.tone === "attention" ? "It needs attention." : null].filter(Boolean).join(" ") || null,
+      detail: [askedName ? `You asked ${askedName}.` : null, r.note ? `${r.note}.` : null, r.tone === "attention" && !r.feed ? "It needs attention." : null].filter(Boolean).join(" ") || null,
       open: r.path ? withBack(r.path, address, r.id) : null,
       openLabel: r.asked?.kind === "question" ? "Open the question" : r.asked ? "Open the task" : "Open",
       checkFeed: r.feed?.path ?? null,

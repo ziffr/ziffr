@@ -25,8 +25,10 @@ import { allRows, getMetrics, mustRead } from "./workspace-data";
 export const DEFAULT_EXPECTED_DAYS = 3;
 /** The most days a Metric may give a Feed. */
 export const MAX_EXPECTED_DAYS = 90;
-/** How many ended periods are listed, beside the running one. */
-const ENDED = 3;
+/** How many periods past their expected day are listed, beside the running one and the ended ones still within their days. */
+const PAST_EXPECTED = 3;
+/** What marks a queued Delivery as a late notice, followed by its period (its external reference). */
+const LATE_REF = "late-feed:";
 /** The most ids one query filters by. */
 const CHUNK = 200;
 const UNREAD = "Ziffr could not read the numbers your Feeds send. Try again in a moment.";
@@ -67,19 +69,29 @@ async function fedMetrics(ws: string, timeZone: string, ids?: number[]): Promise
   return fed.map((metric) => ({ metric, days: days.get(metric.id) ?? DEFAULT_EXPECTED_DAYS, since: since.get(metric.id)! }));
 }
 
-/** The running period and the ended ones listed with it, newest first, that a Feed is expected to send. */
+/** The periods listed for a Metric, newest first: the running one, then ended ones back to the third whose expected day
+ * has passed, so a late one is listed whatever the days are. None that ended before the Feed was added. */
 async function periodsOf(ws: string, fed: Fed, today: string) {
   const span: Period = fed.metric.period;
   const yearStart = await yearStartFor(ws, span);
   const current = periodStart(today, span, yearStart);
-  return Array.from({ length: ENDED + 1 }, (_, n) => shiftPeriod(current, span, -n))
-    .filter((period) => periodEnd(period, span) >= fed.since)
-    .map((period) => ({ period, label: periodLabel(period, span, yearStart), expected: isoDay(addDays(parseISO(periodEnd(period, span)), fed.days)) }));
+  const listed: { period: string; label: string; expected: string }[] = [];
+  for (let n = 0, past = 0; past < PAST_EXPECTED; n++) {
+    const period = shiftPeriod(current, span, -n);
+    const end = periodEnd(period, span);
+    if (end < fed.since) break;
+    const expected = isoDay(addDays(parseISO(end), fed.days));
+    if (expected < today) past++;
+    listed.push({ period, label: periodLabel(period, span, yearStart), expected });
+  }
+  return listed;
 }
 
-/** When each of these periods' numbers arrived, keyed "metric:period"; no entry: not in yet. A value only so far, sent
- * back or rejected is not in. Reads no number. */
-async function arrivals(ws: string, metricIds: number[], periods: string[], timeZone: string): Promise<Map<string, string>> {
+/** When each of these periods' numbers arrived, keyed "metric:period"; no entry: not in yet. A value sent back or rejected
+ * is not in, nor one only so far while its period runs; once the period ended a running total counts as in, because a
+ * Workflow keeps it so far until its Due Date. Reads no number. */
+async function arrivals(ws: string, spans: Map<number, Period>, periods: string[], timeZone: string, today: string): Promise<Map<string, string>> {
+  const metricIds = [...spans.keys()];
   const first = new Map<string, string>();
   const not = new Set<string>();
   for (const part of chunks(metricIds)) {
@@ -93,7 +105,7 @@ async function arrivals(ws: string, metricIds: number[], periods: string[], time
       if (!first.has(key)) first.set(key, localTime(new Date(v.created_at), timeZone).day);
     }
     for (const s of (await openRows("period_states", ws, states as { row_key: string }[])) as unknown as (NonNullable<PeriodRead["state"]> & { metric_id: number; period_start: string })[]) {
-      if (s.so_far || askedAgain(s)) not.add(`${s.metric_id}:${s.period_start}`);
+      if ((s.so_far && periodEnd(s.period_start, spans.get(Number(s.metric_id))!) >= today) || askedAgain(s)) not.add(`${s.metric_id}:${s.period_start}`);
     }
   }
   for (const key of not) first.delete(key);
@@ -103,7 +115,7 @@ async function arrivals(ws: string, metricIds: number[], periods: string[], time
 /** The numbers Feeds send to these Metrics, per period. Who may see them is the caller's question. */
 async function numbersOf(ws: string, fed: Fed[], timeZone: string, today: string, linkFeeds: boolean): Promise<ExpectedNumber[]> {
   const listed = await Promise.all(fed.map(async (f) => ({ f, periods: await periodsOf(ws, f, today) })));
-  const came = await arrivals(ws, fed.map((f) => f.metric.id), [...new Set(listed.flatMap((l) => l.periods.map((p) => p.period)))], timeZone);
+  const came = await arrivals(ws, new Map(fed.map((f) => [f.metric.id, f.metric.period])), [...new Set(listed.flatMap((l) => l.periods.map((p) => p.period)))], timeZone, today);
   return listed.flatMap(({ f, periods }) => periods.map((p) => {
     const arrived = came.get(`${f.metric.id}:${p.period}`) ?? null;
     return {
@@ -225,6 +237,23 @@ export async function sendLateFeedNotices(ws: string, day: string): Promise<numb
   return sent;
 }
 
+/** Whether a queued late notice may still leave: its person's switch is still on and the number is still missing. Any
+ * other Delivery: yes. Checks no Actor: only a sender calls it, as the message leaves. */
+export async function lateNoticeStands(ws: string, delivery: number, person: string, metricId: number): Promise<boolean> {
+  const { data } = await mustRead(db().from("deliveries").select("external_ref").eq("workspace_id", ws).eq("id", delivery), UNREAD);
+  const ref = (data as { external_ref: string | null }[] | null)?.[0]?.external_ref;
+  if (!ref?.startsWith(LATE_REF)) return true;
+  const period = ref.slice(LATE_REF.length);
+  const { data: on } = await mustRead(db().from("feed_late_tells").select("person_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("person_id", person), UNREAD);
+  if (!(on as unknown[] | null)?.length) return false;
+  const timeZone = ((await workspaceSettingsOf(ws))?.time_zone as string | undefined) ?? "UTC";
+  const [fed] = await fedMetrics(ws, timeZone, [metricId]);
+  if (!fed) return false;
+  // A late notice is only made for a period that has ended.
+  const came = await arrivals(ws, new Map([[metricId, fed.metric.period]]), [period], timeZone, "9999-12-31");
+  return !came.has(`${metricId}:${period}`);
+}
+
 /** One mail about one Metric and period. Says whether it went. */
 async function tell(ws: string, person: string, n: ExpectedNumber, before: string | null): Promise<boolean> {
   const row = () => db().from("feed_late_tells");
@@ -234,7 +263,7 @@ async function tell(ws: string, person: string, n: ExpectedNumber, before: strin
   if (!data?.length) return false;
   try {
     await deliverUploadReminder(ws, {
-      recipientId: person, via: "email", metricIds: [n.metricId], link: `/metrics/${n.slug}`,
+      recipientId: person, via: "email", metricIds: [n.metricId], link: `/metrics/${n.slug}`, ref: `${LATE_REF}${n.period}`,
       subject: "A number is late",
       text: `Hello! The number for "${n.name}" for ${n.label} has not arrived from its Feed. It was expected by ${format(parseISO(n.day), "d MMMM")}. Please check the Feed. You can switch this notice off on the Metric's page.`,
     });
