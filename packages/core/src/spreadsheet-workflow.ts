@@ -1,10 +1,12 @@
 // The download for fetching a Spreadsheet Source's file by itself (GLOSSARY: Spreadsheet Source, Automation Template;
-// spec 0147): a ready n8n workflow with the folder, this Ziffr's address and a new key already in it, so that nothing
-// is copied by hand (as in spec 0145). The workflow only transports files; Ziffr reads them.
+// spec 0147): a ready n8n workflow with the folder or file, this Ziffr's address and a new key already in it, so that nothing
+// is copied by hand (as in spec 0145). The workflow only transports files; Ziffr reads them. It looks shortly after
+// each period of the quickest Metric the Source fills has ended, and again for some days.
 //
 // Visibility: only the Source's own person gets the file (createSpreadsheetKey checks), and it holds no Metric, name or
 // figure. Security: the pasted link is untrusted. It is checked here and only goes into the file as a share token
-// (base64url) or a folder id of a fixed alphabet, so it can never be an n8n expression. The key is in the file and
+// (base64url) or a Google id of a fixed alphabet, so it can never be an n8n expression, and it never chooses the host
+// the workflow asks: that is always Microsoft Graph or Google. The key is in the file and
 // nowhere else.
 import { flowName, flowTags } from "@ziffr/pack/flow-name";
 import googleFrom from "../../../docs/automations/spreadsheet-google-drive-folder.json";
@@ -13,12 +15,13 @@ import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-fol
 import { Refused, type Actor } from "./actor";
 import { fillFlowStart, flowStartText } from "./flow-start";
 import { pastedLink } from "./pasted-link";
-import { createSpreadsheetKey } from "./spreadsheet-sources";
+import { createSpreadsheetKey, getSpreadsheetSource, listSpreadsheetMetrics } from "./spreadsheet-sources";
+import type { Period } from "./types";
 import { workspaceName } from "./workspace-settings";
 
-/** Where a folder can be. */
+/** Where a folder or file can be. */
 export const FOLDER_PLACES = ["onedrive", "sharepoint", "google-drive"] as const;
-/** One of the places a folder can be. */
+/** One of the places a folder or file can be. */
 export type FolderPlace = (typeof FOLDER_PLACES)[number];
 
 const TEMPLATES: Record<FolderPlace, unknown> = { onedrive: oneDriveFrom, sharepoint: sharePointFrom, "google-drive": googleFrom };
@@ -30,23 +33,63 @@ const HOSTS: Record<"onedrive" | "sharepoint", RegExp> = {
 };
 
 const WRONG: Record<FolderPlace, string> = {
-  onedrive: "Paste the folder’s link from OneDrive: choose Share or Copy link on the folder. It starts with https://.",
-  sharepoint: "Paste the folder’s link from SharePoint or Teams: choose Copy link on the folder. It starts with https://.",
-  "google-drive": "Paste the folder’s link from Google Drive. It starts with https://drive.google.com/drive/folders/.",
+  onedrive: "Paste the link of your folder or file from OneDrive: choose Share or Copy link on it. It starts with https://.",
+  sharepoint: "Paste the link of your folder or file from SharePoint or Teams: choose Copy link on it. It starts with https://.",
+  "google-drive": "Paste the address of your folder, file or Google Sheet from Google Drive. It starts with https://drive.google.com/ or https://docs.google.com/spreadsheets/.",
 };
 
-/** What the workflow's Settings say about where the folder is (Microsoft's share token of the link, or Google's folder
- * id). Refuses anything that is not such a link. */
-export function folderLocation(place: FolderPlace, typed: unknown): string {
+/** What a pasted link names: a folder to take the newest file from, or exactly one file. */
+export type FetchTarget = { kind: "folder" | "file"; id: string };
+
+const GOOGLE_ID = "([A-Za-z0-9_-]{10,200})";
+const DRIVE_FOLDER = new RegExp(`^/drive/(?:u/\\d{1,3}/)?folders/${GOOGLE_ID}/?$`);
+const DRIVE_FILE = new RegExp(`^/file/(?:u/\\d{1,3}/)?d/${GOOGLE_ID}(?:/(?:view|edit|preview))?/?$`);
+const SHEET = new RegExp(`^/spreadsheets/(?:u/\\d{1,3}/)?d/${GOOGLE_ID}(?:/(?:edit|view|preview))?/?$`);
+
+// Microsoft says in a shared link what it points to: ":x:" (or "/x/" on 1drv.ms) a workbook, ":f:" a folder.
+const MS_FILE = /^\/(?::[xtu]:|[xtu])\//;
+const MS_OTHER_DOCUMENT = /^\/(?::[wpbivo]:|[wpbivo])\//;
+
+/** Whether a Microsoft link names one file. Anything not recognisably a file is taken as a folder, as before. */
+function namesFile(url: URL, refused: () => Error): boolean {
+  const short = url.hostname === "1drv.ms";
+  const marked = short || url.pathname.startsWith("/:");
+  if (marked && MS_OTHER_DOCUMENT.test(url.pathname)) throw refused();
+  if (marked && MS_FILE.test(url.pathname)) return true;
+  // The address of an open workbook, or of the file itself (what the Teams app hands out).
+  const name = /\/_layouts\/15\/doc2?\.aspx$/i.test(url.pathname) ? (url.searchParams.get("file") ?? "") : url.pathname;
+  return /\.(xlsx|xlsm|xls|ods|csv)$/i.test(name);
+}
+
+/** What the workflow's Settings say about the pasted link (Microsoft's share token of it, or Google's id) and whether it
+ * is a folder or one file. Refuses anything that is not such a link. */
+export function fetchTarget(place: FolderPlace, typed: unknown): FetchTarget {
   const refused = () => new Refused(WRONG[place]);
   const url = pastedLink(typeof typed === "string" ? typed.trim() : null, refused);
   if (place === "google-drive") {
-    const id = url.hostname === "drive.google.com" ? /^\/drive\/(?:u\/\d{1,3}\/)?folders\/([A-Za-z0-9_-]{10,200})\/?$/.exec(url.pathname)?.[1] : undefined;
-    if (!id) throw refused();
-    return id;
+    const folder = url.hostname === "drive.google.com" ? DRIVE_FOLDER.exec(url.pathname)?.[1] : undefined;
+    if (folder) return { kind: "folder", id: folder };
+    const file = url.hostname === "drive.google.com" ? DRIVE_FILE.exec(url.pathname)?.[1] : url.hostname === "docs.google.com" ? SHEET.exec(url.pathname)?.[1] : undefined;
+    if (!file) throw refused();
+    return { kind: "file", id: file };
   }
   if (!HOSTS[place].test(url.hostname)) throw refused();
-  return `u!${Buffer.from(url.href, "utf8").toString("base64url")}`;
+  return { kind: namesFile(url, refused) ? "file" : "folder", id: `u!${Buffer.from(url.href, "utf8").toString("base64url")}` };
+}
+
+// A period has just ended on these days (UTC). The later days take a file that came late; it is handed over only once.
+const SCHEDULE: Record<Period, { cron: string; says: string }> = {
+  day: { cron: "0 9 * * *", says: "every day" },
+  week: { cron: "0 9 * * 1-5", says: "every week from Monday to Friday" },
+  month: { cron: "0 9 1-7 * *", says: "on the first 7 days of every month" },
+  quarter: { cron: "0 9 1-10 1,4,7,10 *", says: "on the first 10 days of every quarter" },
+  year: { cron: "0 9 1-14 1 *", says: "on the first 14 days of every year" },
+};
+const QUICKEST_FIRST: Period[] = ["day", "week", "month", "quarter", "year"];
+
+/** The most frequent of the Metrics' periods; daily when there is none, so that nothing is ever missed. */
+export function fetchCadence(periods: Period[]): Period {
+  return QUICKEST_FIRST.find((p) => periods.includes(p)) ?? "day";
 }
 
 type Node = {
@@ -55,25 +98,69 @@ type Node = {
 };
 type Flow = { name: string; nodes: Node[]; connections: unknown; tags?: unknown };
 
-function startHere(place: FolderPlace): string {
+function startHere(place: FolderPlace, kind: FetchTarget["kind"], says: string): string {
   return [
     "## Start here",
-    "Ziffr filled in its address, your folder and your key.",
+    `Ziffr filled in its address, your ${kind} and your key.`,
     "",
-    `1. Double-click the box List the folder and sign in with ${SIGN_IN[place]}. Do the same in the box Download.`,
+    `1. Double-click the box ${FIRST_BOX[kind]} and sign in with ${SIGN_IN[place]}. Do the same in the box Download.`,
     "2. Press Execute workflow.",
-    "3. Press Publish at the top right. It then looks every day at 9 (UTC).",
+    `3. Press Publish at the top right. It then looks ${says} at 9 (UTC).`,
     "",
-    "It only carries your newest spreadsheet files from that folder to Ziffr, which does not keep them.",
+    kind === "file" ? "It only carries that one spreadsheet to Ziffr, after it changed. Ziffr does not keep it." : "It only carries your newest spreadsheet files from that folder to Ziffr, which does not keep them.",
     "This file holds your Ziffr key: keep it to yourself. In Ziffr you can cancel the key at any time.",
   ].join("\n");
 }
 
-/** The template with the folder, address and key filled in. Pure; `secret` is the Source's key. */
-export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { location: string; ziffrUrl: string; secret: string; workspace: string }): string {
+const FIRST_BOX = { folder: "List the folder", file: "Find the file" } as const;
+
+/** Renames a node and everything that names it in the wiring. */
+function rename(flow: Flow, from: string, to: string): Node {
+  const node = flow.nodes.find((n) => n.name === from)!;
+  node.name = to;
+  const connections = flow.connections as Record<string, { main: { node: string }[][] }>;
+  connections[to] = connections[from];
+  delete connections[from];
+  for (const c of Object.values(connections)) for (const out of c.main) for (const link of out) if (link.node === from) link.node = to;
+  return node;
+}
+
+/** Turns the folder template's listing into a look at exactly one file, which has the same fields as a listed one. */
+function onlyOneFile(flow: Flow, place: FolderPlace) {
+  const find = rename(flow, "List the folder", FIRST_BOX.file);
+  const id = "{{ encodeURIComponent($('Settings').first().json.fileId) }}";
+  if (place === "google-drive") {
+    find.type = "n8n-nodes-base.httpRequest";
+    find.typeVersion = 4.2;
+    find.parameters = {
+      method: "GET",
+      url: `=https://www.googleapis.com/drive/v3/files/${id}?fields=id,name,mimeType,modifiedTime&supportsAllDrives=true`,
+      authentication: "predefinedCredentialType",
+      nodeCredentialType: "googleDriveOAuth2Api",
+      options: {},
+    };
+    return;
+  }
+  find.parameters.url = `=https://graph.microsoft.com/v1.0/shares/${id}/driveItem?$select=id,name,lastModifiedDateTime,file,parentReference`;
+  // Graph answers one file, not a list, so there is nothing to split.
+  const connections = flow.connections as Record<string, unknown>;
+  connections[FIRST_BOX.file] = connections["One per file"];
+  delete connections["One per file"];
+  flow.nodes = flow.nodes.filter((n) => n.name !== "One per file");
+}
+
+/** The template with the folder or file, schedule, address and key filled in. Pure; `secret` is the Source's key. */
+export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { target: FetchTarget; period: Period; ziffrUrl: string; secret: string; workspace: string }): string {
   const flow = structuredClone(TEMPLATES[place]) as Flow;
+  const { kind, id } = filled.target;
+  const { cron, says } = SCHEDULE[filled.period];
   const settings = flow.nodes.find((n) => n.name === "Settings")!.parameters.assignments!.assignments;
-  for (const a of settings) a.value = a.name === "ziffrUrl" ? filled.ziffrUrl.replace(/\/+$/, "") : filled.location;
+  for (const a of settings) {
+    if (a.name === "ziffrUrl") a.value = filled.ziffrUrl.replace(/\/+$/, "");
+    else Object.assign(a, { name: kind === "file" ? "fileId" : a.name, value: id });
+  }
+  rename(flow, "Every day at 9", "When to look").parameters = { rule: { interval: [{ field: "cronExpression", expression: cron }] } };
+  if (kind === "file") onlyOneFile(flow, place);
   for (const node of flow.nodes) {
     if (node.name !== "Send to Ziffr" && node.name !== "Send both to Ziffr") continue;
     delete node.credentials;
@@ -87,20 +174,27 @@ export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { location: 
   // Its own start key and address, so that a call can start it (spec 0149); only this download holds them.
   fillFlowStart(flow.nodes);
   const note = flow.nodes.find((n) => n.name === "Note")!;
-  note.parameters = { content: [startHere(place), flowStartText(flow.nodes)].filter(Boolean).join("\n\n"), height: 480, width: 520, color: 4 };
+  note.parameters = { content: [startHere(place, kind, says), flowStartText(flow.nodes)].filter(Boolean).join("\n\n"), height: 480, width: 520, color: 4 };
   flow.name = flowName(flow.name, { workspace: filled.workspace });
   flow.tags = flowTags("Feed", filled.workspace);
   return JSON.stringify(flow, null, 2) + "\n";
 }
 
 /** Makes the download for one of the person's Sources: checks the link first, so that a wrong one makes nothing, then
- * makes a new key (ending the one before) and writes it into the file. The caller hands the file over once and keeps it
- * nowhere. */
-export async function spreadsheetWorkflow(actor: Actor, sourceId: number, place: unknown, link: unknown, ziffrUrl: string): Promise<{ fileName: string; workflow: string }> {
-  if (!FOLDER_PLACES.includes(place as FolderPlace)) throw new Refused("Choose where your folder is.");
+ * makes a new key (ending the one before) and writes it into the file. The schedule follows the Metrics the Source has a
+ * Place for and the person may submit. The caller hands the file over once and keeps it nowhere. */
+export async function spreadsheetWorkflow(actor: Actor, sourceId: number, place: unknown, link: unknown, ziffrUrl: string) {
+  if (!FOLDER_PLACES.includes(place as FolderPlace)) throw new Refused("Choose where your folder or file is.");
   const where = place as FolderPlace;
-  const location = folderLocation(where, link);
-  const workspace = await workspaceName(actor);
+  const target = fetchTarget(where, link);
+  const [workspace, source, metrics] = await Promise.all([workspaceName(actor), getSpreadsheetSource(actor, sourceId), listSpreadsheetMetrics(actor)]);
+  const filledBy = new Set(source.places.map((p) => p.metricId));
+  const period = fetchCadence(metrics.filter((m) => filledBy.has(m.id)).map((m) => m.period));
   const { secret } = await createSpreadsheetKey(actor, sourceId);
-  return { fileName: `spreadsheet-${where}-to-ziffr.json`, workflow: fillSpreadsheetWorkflow(where, { location, ziffrUrl, secret, workspace }) };
+  return {
+    fileName: `spreadsheet-${where}-to-ziffr.json`,
+    workflow: fillSpreadsheetWorkflow(where, { target, period, ziffrUrl, secret, workspace }),
+    firstBox: FIRST_BOX[target.kind] as string,
+    looks: SCHEDULE[period].says,
+  };
 }
