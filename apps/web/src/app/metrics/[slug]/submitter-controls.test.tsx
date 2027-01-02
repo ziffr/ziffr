@@ -22,7 +22,7 @@ afterEach(() => { act(() => root.unmount()); document.body.replaceChildren(); vi
 
 const button = (words: string) => [...document.querySelectorAll("button")].find((b) => b.textContent === words)!;
 const press = async (el: HTMLElement) => { await act(async () => { el.click(); }); await act(async () => { await new Promise((r) => setTimeout(r, 5)); }); };
-const metric = { id: 7, webForm: true, ways: ["Web form"], workflow: false, archived: false };
+const metric = { id: 7, webForm: true, ways: ["Web form"], workflow: false, archived: false, fed: false };
 const choices = [{ id: "mia", name: "Mia Contact", kind: "contact" as const }];
 
 async function pick(id: string) {

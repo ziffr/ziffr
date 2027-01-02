@@ -5,7 +5,7 @@ import { metricRow } from "./workspace-data";
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { editableMetric } from "./metrics";
-import { feedIdsAmong } from "./feed-people";
+import { feedIdsAmong, isFedMetric } from "./feed-people";
 import { waysFor } from "./deliveries";
 import { mailRepliesReturn, openWays, reachOf, stoppedWays } from "./prompt-reach";
 import { allowedWays, describeWithStops, PROMPT_WAYS, routePrompts, type PromptWay, type RouteView } from "./prompt-route";
@@ -21,7 +21,7 @@ import { offeredWays, teamsOffered } from "./teams-api";
 export async function nextPromptWays(actor: Actor, metricId: number): Promise<Record<string, RouteView>> {
   if (actor.key || !Number.isInteger(metricId)) return {};
   const { data: m } = await metricRow(actor.workspaceId, metricId);
-  if (!m || m.formula || m.archived_at) return {};
+  if (!m || m.formula || m.archived_at || (await isFedMetric(metricId))) return {};
   // A Guest never sees other people's choices or links, even as the owner of a Metric they were given earlier.
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(actor.workspaceId)).filter((t) => t.metric_id === metricId && !t.stands_in_for);
@@ -55,7 +55,7 @@ export async function askingStops(actor: Actor, metricId: number): Promise<Askin
   if (actor.key || !Number.isInteger(metricId)) return none;
   const ws = actor.workspaceId;
   const { data: m } = await metricRow(ws, metricId);
-  if (!m || m.formula || m.archived_at || !(await assertSeesMetrics(actor, [metricId]).then(() => true, () => false))) return none;
+  if (!m || m.formula || m.archived_at || !(await assertSeesMetrics(actor, [metricId]).then(() => true, () => false)) || (await isFedMetric(metricId))) return none;
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(ws)).filter((t) => t.metric_id === metricId);
   const mailReplies = await mailRepliesReturn(ws);

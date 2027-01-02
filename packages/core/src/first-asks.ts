@@ -1,6 +1,7 @@
 // The first requests of a new Metric (GLOSSARY: Prompt, Submitter, Outbox), read from the Deliveries the core made, so
 // the sentence on the new Metric's page matches the Outbox. Only the Metric's owner, whose requests they are, may read it.
 import { db } from "./db";
+import { isFedMetric } from "./feed-people";
 import { Forbidden, type Actor } from "./actor";
 import { CONNECTORS, type ConnectorId } from "./connectors/index";
 import { editableMetric } from "./metrics";
@@ -41,5 +42,5 @@ export async function firstAsksFor(actor: Actor, metricId: number): Promise<stri
   }
   const people = first.size ? await openNames(actor.workspaceId, (await db().from("profiles").select("id, name").in("id", [...first.keys()])).data) : [];
   const asked = [...first].map(([personId, f]) => ({ personId, name: String(people.find((p) => p.id === personId)?.name ?? "Someone"), connector: f.connector, label: CONNECTORS[f.connector].label, state: f.state, stopped: f.stopped }));
-  return firstAsksMessage({ submitters, asked });
+  return firstAsksMessage({ submitters, asked, fed: !asked.length && (await isFedMetric(metricId)) });
 }

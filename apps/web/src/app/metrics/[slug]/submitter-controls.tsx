@@ -28,7 +28,7 @@ type Choice = { id: string; name: string; kind: "member" | "guest" | "contact" }
 const KIND = { member: "", guest: " (Guest)", contact: " (Contact)" } as const;
 
 /** What the Metric says about asking someone for it. */
-type About = { id: number; webForm: boolean; ways: string[]; workflow: boolean; archived: boolean };
+type About = { id: number; webForm: boolean; ways: string[]; workflow: boolean; archived: boolean; /** Takes its numbers from a spreadsheet or a system: nobody is asked for it. */ fed: boolean };
 
 /** A select of the people not yet submitting to this Metric, and a confirmation that says what they get. */
 export function AddSubmitter({ metric, choices, invite = "ask" }: { metric: About; choices: Choice[]; invite?: StartKind }) {
@@ -76,7 +76,7 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
   const add = () => start(async () => {
     try {
       // An Archived Metric asks nobody, so none is asked for.
-      const r = await addSubmitter(metric.id, person.id, askNow && !metric.archived);
+      const r = await addSubmitter(metric.id, person.id, askNow && !metric.archived && !metric.fed);
       if (isActionError(r)) { toast.error("Not added", { description: r.error }); return; }
       toast.success(`${person.name} added`, { description: r });
       onClose(true);
@@ -93,6 +93,8 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
           {addingWords({ name: person.name, contact, webForm: metric.webForm, ways: metric.ways }).map((line) => <p key={line}>{line}</p>)}
           {metric.archived ? (
             <p className="text-muted-foreground">This Metric is archived, so nobody is asked for it until it is brought back.</p>
+          ) : metric.fed ? (
+            <p className="text-muted-foreground">Nobody is asked for this Metric: its values come from a spreadsheet or a system.</p>
           ) : (
             <div>
               <label className="flex min-h-11 items-center gap-2 font-medium sm:min-h-0">

@@ -11,3 +11,15 @@ export async function feedIdsAmong(ids: readonly string[]): Promise<Set<string>>
   const { data } = await db().from("feeds").select("person_id").in("person_id", wanted);
   return new Set((data ?? []).map((f) => f.person_id as string));
 }
+
+/** Whether a Metric is fed: made to take its numbers from a spreadsheet or a system, or with a Feed among its
+ * Submitters. Ziffr never asks anyone on its own for a value of such a Metric (GLOSSARY: Feed, Prompt). */
+export async function isFedMetric(metricId: number): Promise<boolean> {
+  const [{ data: metric }, { data: tokens, error }] = await Promise.all([
+    db().from("metrics").select("connect_way").eq("id", metricId).maybeSingle(),
+    db().from("tokens").select("submitter_id").eq("metric_id", metricId).is("stands_in_for", null),
+  ]);
+  if (error) throw new Error("The Metric's Submitters could not be read.");
+  if (metric?.connect_way === "spreadsheet" || metric?.connect_way === "system") return true;
+  return (await feedIdsAmong((tokens ?? []).map((t) => t.submitter_id as string))).size > 0;
+}

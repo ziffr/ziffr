@@ -1,6 +1,7 @@
 // Who submits, on a Metric's page (GLOSSARY: Submitter, Prompt, Contact, Guest): whom the Metric's owner and Editors
 // may add, and adding one person with a sentence that says what really happened. Adding and removing themselves are
 // addSubmitters and removeSubmitters in metrics.ts, which hold the rules; nothing is decided a second time here.
+import { isFedMetric } from "./feed-people";
 import { db } from "./db";
 import { Forbidden, type Actor } from "./actor";
 import { peopleFor } from "./access";
@@ -61,6 +62,7 @@ export async function addSubmitterWithAnswer(actor: Actor, metricId: number, per
   });
   if (!added.length) return "They submit it already.";
   if (!askNow) return "Nothing was sent to them now.";
+  if (!asks.length && (await isFedMetric(metricId))) return "No request was sent: this Metric takes its values from a spreadsheet or a system.";
   if (heldBack) return "They were asked for this Metric in the last day, so no new request was made.";
   const [ask] = asks;
   if (!ask) return "No request was sent to them.";

@@ -9,7 +9,7 @@ import { getOrdinaryMetrics } from "./workspace-data";
 import { CHECK_IN_QUESTION, scaleOf, stepsInWords } from "./rating-scale";
 import type { Actor } from "./actor";
 import { featureAccess } from "./feature-access";
-import { feedIdsAmong } from "./feed-people";
+import { feedIdsAmong, isFedMetric } from "./feed-people";
 import { nameHider } from "./hide-names";
 import { peopleToHide } from "./submissions";
 import { randomBytes } from "node:crypto";
@@ -268,11 +268,13 @@ async function absentName(ws: string, recipient: string, absent: string): Promis
 }
 
 /** Asks a submitter for a value through their reminder Connection (GLOSSARY: Prompt). Returns false if nobody was asked
- * (no Token, a Feed, a Derived or Archived Metric), else what became of the Prompt, read back after sending.
+ * (no Token, a Feed, a Derived or Archived Metric, or a fed Metric nobody pressed for), else what became of the Prompt, read back after sending.
  * With `queue`, an email is only queued, for the deliveries job to send. */
-export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean; /** With `into`: a figure that cannot be combined is not sent by itself; this hears of it instead. */ onlyCombined?: () => void; /** Takes the owner's "was not asked" notice instead of sending it. */ tellNotSent?: (notice: Parameters<typeof deliverNotice>[1]) => unknown; /** The Update Request this ask belongs to (spec 0149). */ updateRequestId?: number }): Promise<false | PromptOutcome> {
+export async function deliverPrompt(input: { metricId: number; submitterId: string; senderId?: string | null; via?: ConnectorId | null; period?: string; note?: string; /** Ziffr asks `submitterId` in this person's place: the Prompt is a Stand-in's, whatever other Tokens they hold (spec 0046). */ standingInFor?: string; queue?: boolean; /** A reminder goes only by the first of the person's ways, so several ways never ping three times. */ reminder?: boolean; /** Takes the figure to be sent with others of the same run, instead of sending it now (GLOSSARY: Combined Prompt). One no way reaches is still kept as "Not sent" at once. */ into?: (asking: Asking) => void; /** A figure only added to a reminder: when no way reaches the person, nothing is kept or told again. */ quietly?: boolean; /** With `into`: a figure that cannot be combined is not sent by itself; this hears of it instead. */ onlyCombined?: () => void; /** Takes the owner's "was not asked" notice instead of sending it. */ tellNotSent?: (notice: Parameters<typeof deliverNotice>[1]) => unknown; /** The Update Request this ask belongs to (spec 0149). */ updateRequestId?: number; /** A person pressed for this ask (Ask me now, an Update Request). Without it a fed Metric asks nobody. */ requested?: boolean }): Promise<false | PromptOutcome> {
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
+  // Here, before any Stand-in Token is made, so every automatic way to ask meets the one check.
+  if (!input.requested && (await isFedMetric(input.metricId))) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
     db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale, added_from_paste").eq("id", input.metricId).single(),
     // A Contact is reached by the details this workspace keeps for them; a member by their own.

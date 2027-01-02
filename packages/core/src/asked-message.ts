@@ -18,8 +18,9 @@ export function stoppedAskWords(name: string, way: "email" | "slack" | "teams" |
 
 /** The sentence under a created Metric. With no Submitters it says so; otherwise it names who got a form link and
  * how, who is still waiting for the mail job, and who was not reached because that way sends nothing here. */
-export function firstAsksMessage(input: { submitters: number; asked: FirstAsk[] }): string {
+export function firstAsksMessage(input: { submitters: number; asked: FirstAsk[]; /** The Metric is fed: nobody is asked for it on Ziffr's own. */ fed?: boolean }): string {
   if (!input.submitters) return "Nobody submits it yet: add Submitters under Who submits on its Description tab.";
+  if (!input.asked.length && input.fed) return "Nobody was asked: its values come from a spreadsheet or a system.";
   if (!input.asked.length) return "Nobody was asked: its Submitters are programs, which send values themselves.";
   const parts: string[] = [];
   for (const a of input.asked.filter((x) => x.stopped)) parts.push(stoppedAskWords(a.name, a.connector as "email" | "slack" | "teams" | "telegram" | "whatsapp", false));

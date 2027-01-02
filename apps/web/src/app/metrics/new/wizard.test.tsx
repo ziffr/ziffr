@@ -111,6 +111,9 @@ describe("New metric in three steps", () => {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(form().get("feeds")).toBe("f1");
+    // A fed Metric asks nobody: no "Ask me now", and no button that sends.
+    expect(host.textContent).not.toContain("Ask me now");
+    expect(button("Save and send")).toBeUndefined();
     await pick("someone");
     expect(form().has("feeds")).toBe(false);
   });
@@ -136,6 +139,7 @@ describe("New metric in three steps", () => {
     await mount({ source: "spreadsheet" }, "Deals");
     await press("Next");
     await press("Next");
+    expect(host.textContent).toContain("Nobody is asked");
     await press("Create and connect");
     expect(actions.createMetricToConnect).toHaveBeenCalledTimes(1);
     const posted = (actions.createMetricToConnect.mock.calls[0] as unknown as [FormData])[0];
