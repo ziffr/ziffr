@@ -6,7 +6,8 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { SeparateWorkflow } from "@/app/metrics/[slug]/settings-controls";
+import { SeparateWorkflow, useConfirmed } from "@/app/metrics/[slug]/settings-controls";
+import { approvalOf } from "@/lib/approval-of";
 import { askOnRhythm } from "@/app/schedule/actions";
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
 import { setMetricApproval, setMetricWorkflow } from "@/app/workflow-actions";
@@ -66,34 +67,46 @@ export function ArrivalChoice({ metric, workflowId, workflows, period, state, is
   const router = useRouter();
   const { hides } = usePhoneMenu();
   const wf = workflows.find((w) => w.id === workflowId);
-  const step = wf?.config.steps.find((s) => s.type === "approve");
-  const approvers = step?.type === "approve" ? step.approvers : [];
+  const { scope, approvers } = approvalOf(wf?.config);
   const [wants, setWants] = useState(false);
+  const approval = useConfirmed();
+  const choice = wants ? "approve" : scope === "every" ? "approve" : scope === "unusual" ? "unusual" : "publish";
   const approving = approvers.length > 0 || wants;
-  const locked = !isOwner || demo || pending;
+  const locked = !isOwner || demo || pending || approval.pending;
+  const name = (approver: string, every: boolean) => approval.go((confirmed) => setMetricApproval(metric.id, approver, { every, confirmed }), "Approval set");
   const choose = (v: string) => {
-    if (v === "approve") { setWants(true); return; }
+    if (v === "unusual") return;
+    if (v === "approve") {
+      // Choosing this over "only unusual numbers" is the explicit switch to every number.
+      if (scope === "unusual") name(approvers[0]!, true);
+      else if (!approvers.length) setWants(true);
+      return;
+    }
     setWants(false);
-    if (approvers.length) run(() => setMetricApproval(metric.id, null), "Published straight away from now on");
+    if (approvers.length) approval.go((confirmed) => setMetricApproval(metric.id, null, { confirmed }), "Published straight away from now on");
   };
+  const options = [["publish", "It is published straight away", "Everyone who may see this Metric sees it at once."], ["approve", "Someone approves it first", "It is shown to others only after the yes."]];
+  if (scope === "unusual") options.push(["unusual", "Only unusual numbers wait for approval", "Every other number is published at once."]);
   const several = approvers.length > 1 ? approvers.map((id) => people.find((p) => p.id === id)?.name ?? "someone").join(", ") : null;
   return (
     <div className="space-y-3">
-      <RadioGroup aria-label="What happens when a number arrives" value={approving ? "approve" : "publish"} onValueChange={(v) => choose(String(v))} disabled={locked}>
-        {[["publish", "It is published straight away", "Everyone who may see this Metric sees it at once."], ["approve", "Someone approves it first", "It is shown to others only after the yes."]].map(([value, name, help]) => (
+      <RadioGroup aria-label="What happens when a number arrives" value={choice} onValueChange={(v) => choose(String(v))} disabled={locked}>
+        {options.map(([value, label, help]) => (
           <label key={value} className="flex min-h-11 cursor-pointer items-start gap-3">
             <RadioGroupItem value={value!} className="mt-0.5" />
-            <span><span className="block">{name}</span><span className="block text-muted-foreground">{help}</span></span>
+            <span><span className="block">{label}</span><span className="block text-muted-foreground">{help}</span></span>
           </label>
         ))}
       </RadioGroup>
       {approving && (
-        <NativeSelect aria-label="Who approves" disabled={locked} className="w-full" value={several ? "several" : approvers[0] ?? ""} onChange={(e) => e.target.value && e.target.value !== "several" && run(() => setMetricApproval(metric.id, e.target.value), "Approval set")}>
+        <NativeSelect aria-label="Who approves" disabled={locked} className="w-full" value={several ? "several" : approvers[0] ?? ""} onChange={(e) => e.target.value && e.target.value !== "several" && name(e.target.value, false)}>
           <NativeSelectOption value="">Who approves: choose…</NativeSelectOption>
           {several && <NativeSelectOption value="several">Who approves: {several}</NativeSelectOption>}
           {people.map((p) => <NativeSelectOption key={p.id} value={p.id}>Who approves: {p.name}</NativeSelectOption>)}
         </NativeSelect>
       )}
+      {approving && <p className="text-xs text-muted-foreground">The Approver will see the numbers they approve.</p>}
+      {approval.box}
       {wf && (
         <div className="text-xs text-muted-foreground">
           <p>Workflow: <span className="font-semibold text-foreground">{wf.name}</span>{alsoUsedBy > 0 ? `, also used by ${alsoUsedBy === 1 ? "1 other Metric" : `${alsoUsedBy} other Metrics`}. Editing it changes theirs too.` : ", used by no other Metric you see."} <PhoneAwareLink instead={null} href={`/workflows?id=${wf.id}`} className="underline">Edit</PhoneAwareLink></p>

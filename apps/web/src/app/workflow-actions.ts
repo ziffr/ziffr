@@ -185,19 +185,19 @@ export async function remindMissing(workflowId: number, period: string) {
 
 /** "Use a separate one" on a Metric's Settings tab: copies the shared Workflow and moves this Metric to the copy. The
  * core checks that the person may do both. */
-export async function separateWorkflow(metricId: number, workflowId: number) {
+export async function separateWorkflow(metricId: number, workflowId: number, confirmed = false) {
   return attempt(async () => {
-    const actor = await currentActor();
-    const copy = await wf.duplicateWorkflow(actor, Number(workflowId));
-    await wf.setMetricWorkflow(actor, Number(metricId), copy, { from: Number(workflowId) });
-    done();
+    const result = await rhythm.separateMetricWorkflow(await currentActor(), Number(metricId), Number(workflowId), confirmed === true);
+    if (!result.confirm.length) done();
+    return result;
   });
 }
 
 /** "Someone approves it first" (an Approver) or "published straight away" (null) for one Metric; the core checks who may. */
-export async function setMetricApproval(metricId: number, approver: string | null) {
+export async function setMetricApproval(metricId: number, approver: string | null, opts: { every?: boolean; confirmed?: boolean } = {}) {
   return attempt(async () => {
-    await rhythm.setMetricApproval(await currentActor(), Number(metricId), approver);
-    done();
+    const result = await rhythm.setMetricApproval(await currentActor(), Number(metricId), approver, { every: opts?.every === true, confirmed: opts?.confirmed === true });
+    if (!result.confirm.length) done();
+    return result;
   });
 }

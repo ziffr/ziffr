@@ -14,7 +14,8 @@ import { formulaInputs } from "@ziffr/core/formula";
 import { choiceOf } from "@ziffr/core/metric-choices";
 import { handOverChoices } from "@ziffr/core/metric-owner";
 import { PERIOD_LABEL, periodLabel, shiftPeriod, type YearStart } from "@ziffr/core/periods";
-import { askingFor } from "@ziffr/core/schedule-rhythm";
+import { askingFor, fitsPlainAsk } from "@ziffr/core/schedule-rhythm";
+import { approvalOf } from "@/lib/approval-of";
 import { uploadReminderNext } from "@ziffr/core/upload-reminders";
 import { ratingTargetStep, ratingTargetWords } from "@ziffr/core/rating-target";
 import type { Metric, Profile, SourceId, Workflow } from "@ziffr/core/types";
@@ -118,6 +119,8 @@ function WhenTheyArrive({ p, source, span, workflow, approval, next, waitingFor,
 }) {
   const { metric, demo, canEdit, yearStart } = p;
   const calculated = source === "calculated";
+  // Unticking takes the whole Workflow away, so it is offered only where that loses nothing but the asking.
+  const plain = !p.workflowId || Boolean(workflow && fitsPlainAsk(workflow.config, p.metric.period));
   return (
     <Question n={2} title="When do they arrive?">
       {calculated && (
@@ -128,7 +131,7 @@ function WhenTheyArrive({ p, source, span, workflow, approval, next, waitingFor,
       )}
       {source === "people" && (
         <>
-          <AskEvery metricId={metric.id} span={span} on={Boolean(workflow)} says={asked} disabled={!p.isOwner || demo || approval || Boolean(metric.archived_at)} why={approval && p.isOwner ? "The approval in 3 asks for it. Choose “published straight away” there to stop asking." : null} />
+          <AskEvery metricId={metric.id} span={span} on={Boolean(p.workflowId)} says={asked} disabled={!p.isOwner || demo || !plain || Boolean(metric.archived_at)} why={!p.isOwner || plain ? null : approval ? "The approval in 3 asks for it. Choose “published straight away” there to stop asking." : "Its Workflow does more than ask. Change or remove it on the Workflows page."} />
           {workflow && <p><PhoneAwareLink href={`/workflows?id=${workflow.id}`} className={LINK}>Change day, time or reminders</PhoneAwareLink></p>}
         </>
       )}
@@ -182,7 +185,7 @@ export async function SettingsTab(p: SettingsTabProps) {
   const source = calculation ? "calculated" : sourceKind(metric, { fed, byFile: p.byFile });
   const calculated = source === "calculated";
   const workflow = p.workflows.find((w) => w.id === p.workflowId);
-  const approval = Boolean(workflow?.config.steps.some((s) => s.type === "approve"));
+  const approval = approvalOf(workflow?.config).scope !== null;
   const edit = (part: "rule" | "forecasts" | "note" | "range", label: string) => (canEdit ? <EditDetails {...p.edit} part={part} label={label} link /> : undefined);
   const [expected, asking, reminder, choicesAll] = await Promise.all([
     !calculated && fed ? expectedSetting(actor, metric.id).catch(() => null) : null,

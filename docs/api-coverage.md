@@ -396,6 +396,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `spreadsheetSourceFor` (spreadsheet-sources.ts): the Metric page's "Add from your file", for the person's own Spreadsheet Source; a signed-in person only
 - `askingFor` (schedule-rhythm.ts): what the Metric page's Settings tab says under “Ask every month”; a signed-in person only
 - `setMetricApproval` (schedule-rhythm.ts): the Settings tab's “published straight away” or “someone approves it first”; programs set a Metric's Workflow through the Workflow routes
+- `separateMetricWorkflow` (schedule-rhythm.ts): the Settings tab's “use a separate one for this Metric”; programs copy and set a Workflow through the Workflow routes
 - `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
 - `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only
 - `spreadsheetReadingContext` (spreadsheet-sources.ts): what the reader compares a dropped file with, at the screen

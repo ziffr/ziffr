@@ -1,6 +1,8 @@
 "use client";
 // The buttons of the Settings tab that open something (GLOSSARY: Source, Derived Metric, Workflow): "Change source",
 // "Edit formula", "Use a separate one" and "Correct a value". Each only asks; the core decides who may.
+import type { Confirmation } from "@ziffr/core/schedule-rhythm";
+import type { ActionError } from "@/lib/action-error";
 import { useEffect, useState, useTransition } from "react";
 import { fileNameKey } from "@/app/sources/spreadsheet/shared";
 import { useRouter } from "next/navigation";
@@ -112,20 +114,43 @@ export function EditFormula({ metricId, formula, choices }: { metricId: number; 
   );
 }
 
-/** "Use a separate one for this Metric": a copy of the shared Workflow for this Metric alone. */
-export function SeparateWorkflow({ metricId, workflowId }: { metricId: number; workflowId: number }) {
+/** Runs a change that may first need a yes: the server says what to confirm, and `box` shows it. */
+export function useConfirmed() {
   const [pending, start] = useTransition();
   const router = useRouter();
+  const [asked, setAsked] = useState<{ lines: string[]; yes: () => void } | null>(null);
+  const go = (change: (confirmed: boolean) => Promise<Confirmation | ActionError>, ok: string, confirmed = false) => start(async () => {
+    try {
+      const { confirm } = unwrap(await change(confirmed));
+      if (confirm.length) { setAsked({ lines: confirm, yes: () => go(change, ok, true) }); return; }
+      setAsked(null);
+      toast.success(ok);
+      router.refresh();
+    } catch (err) {
+      setAsked(null);
+      toast.error("Not done", { description: shown(err) });
+    }
+  });
+  const box = asked && (
+    <div role="alert" className="space-y-2 rounded-md border p-3">
+      {asked.lines.map((line) => <p key={line}>{line}</p>)}
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" size="sm" className={TAP} disabled={pending} onClick={asked.yes}>Change it</Button>
+        <Button type="button" variant="outline" size="sm" className={TAP} disabled={pending} onClick={() => setAsked(null)}>Cancel</Button>
+      </div>
+    </div>
+  );
+  return { pending, go, box };
+}
+
+/** "Use a separate one for this Metric": a copy of the shared Workflow for this Metric alone. */
+export function SeparateWorkflow({ metricId, workflowId }: { metricId: number; workflowId: number }) {
+  const { pending, go, box } = useConfirmed();
   return (
-    <Button type="button" variant="outline" size="sm" className={TAP} disabled={pending} onClick={() => start(async () => {
-      try {
-        unwrap(await separateWorkflow(metricId, workflowId));
-        toast.success("This Metric has its own Workflow now");
-        router.refresh();
-      } catch (err) {
-        toast.error("Not done", { description: shown(err) });
-      }
-    })}>Use a separate one for this Metric</Button>
+    <div className="space-y-2">
+      <Button type="button" variant="outline" size="sm" className={TAP} disabled={pending} onClick={() => go((confirmed) => separateWorkflow(metricId, workflowId, confirmed), "This Metric has its own Workflow now")}>Use a separate one for this Metric</Button>
+      {box}
+    </div>
   );
 }
 

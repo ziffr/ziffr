@@ -432,6 +432,7 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   // Read first: deleting the Workflow takes it off its Metrics.
   const { data: used, error } = await db().from("metrics").select("id").eq("workspace_id", actor.workspaceId).eq("workflow_id", id);
   if (error) throw new Error("The Workflow could not be deleted.", { cause: error });
+  await refuseWhileWaiting(actor.workspaceId, (used ?? []).map((m) => Number(m.id)));
   let q = db().from("workflows").delete().eq("id", id).eq("workspace_id", actor.workspaceId);
   // For a key: not if the Workflow gained an Approve step since it was read.
   if (seen) q = q.eq("updated_at", seen);
@@ -441,6 +442,17 @@ export async function deleteWorkflow(actor: Actor, id: number, opts: { keepPeopl
   const ids = (used ?? []).map((m) => Number(m.id));
   await stopWaiting(ids);
   await releaseRunningTotals(ids);
+}
+
+/** What is said when a change would leave a value that waits for approval with nobody to decide it. */
+export const WAITING_FOR_APPROVAL = "A number of this Metric is waiting for approval. Approve it or send it back first.";
+
+// Without a Workflow the Approval task can no longer be decided, so the value would wait for ever.
+async function refuseWhileWaiting(ws: string, metricIds: number[]): Promise<void> {
+  if (!metricIds.length) return;
+  const { data, error } = await db().from("period_states").select("metric_id").eq("workspace_id", ws).in("metric_id", metricIds).eq("state", "approval").limit(1);
+  if (error) throw new Error("Ziffr could not check for values that wait for approval.", { cause: error });
+  if (data?.length) throw new WorkflowRefused(WAITING_FOR_APPROVAL);
 }
 
 /** A Hierarchy cell takes no Workflow whose named Approvers cannot see it: the Approval task would show them its value
@@ -473,6 +485,7 @@ export async function setMetricWorkflow(actor: Actor, metricId: number, workflow
   // Every check is done: a preview (metric-bulk) stops here and writes nothing.
   if (opts.dryRun) return;
   const had = (m.workflow_id as number | null) ?? null;
+  if (workflowId === null && had !== null) await refuseWhileWaiting(actor.workspaceId, [metricId]);
   // A period that waits for its Lock never passes to another Workflow. Before the write, so a failure locks nothing.
   if (had !== workflowId && (opts.from === undefined || opts.from === had)) await stopWaiting([metricId]);
   // `from`: a key checked who approves for the Workflow the Metric had then, so it is written only if it still has it.
