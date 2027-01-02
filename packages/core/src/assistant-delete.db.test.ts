@@ -75,7 +75,7 @@ describe("deleting a Metric with an assistant's sign-in", () => {
 });
 
 describe("what creating a Metric says about the first message", () => {
-  it("says sent, waiting, not sent, the daily limit, a Feed and nobody", async () => {
+  it("says sent, waiting, not sent, the daily limit, a fed Metric and nobody", async () => {
     const w = await ws(); const ben = await w.person("owner"); const lee = await w.person("member");
     const [sara, ann, kim] = [await w.person("member"), await w.person("member"), await w.person("member")];
     const { id: feed } = await createFeed(w.actor(ben, "owner"), "Sync");
@@ -89,19 +89,24 @@ describe("what creating a Metric says about the first message", () => {
     };
     const fx: MetricEffects = { ...metricEffects, promptSubmitter: vi.fn(async (_m: number, who: string) => outcomes[who]) };
 
-    const made = await createMetricWithKey(key, { name: "Calls", submit: true, submitters: [lee, sara, ann, kim, feed] }, fx);
+    const made = await createMetricWithKey(key, { name: "Calls", submit: true, submitters: [lee, sara, ann, kim] }, fx);
     const said = Object.fromEntries((made.first_messages ?? []).map((m) => [m.person_id, [m.state, m.words]]));
     expect(said[lee]).toEqual(["sent", "A first message was sent by email. Whether it arrived is not known."]);
     expect(said[ben]?.[0]).toBe("not_sent");
     expect(said[sara]).toEqual(["waiting", "A first message by email is waiting to be sent: it has not gone out yet."]);
     expect(said[ann]).toEqual(["not_sent", "No message was sent: it waits in Ziffr's Outbox. Not sent: why."]);
     expect(said[kim]).toEqual(["not_sent", "No message was sent: they unsubscribed from requests by email."]);
-    expect(said[feed]?.[0]).toBe("feed");
 
     // The sixth first message a day to one person is held back, and the answer says so.
     for (let n = 2; n <= 5; n++) await createMetricWithKey(key, { name: `Calls ${n}`, submitters: [lee] }, fx);
     const sixth = await createMetricWithKey(key, { name: "Calls 6", submitters: [lee] }, fx);
     expect(sixth.first_messages).toEqual([{ person_id: lee, state: "limit", words: expect.stringMatching(/^No first message was sent: the limit of 5/) }]);
+
+    // A Feed among the Submitters makes the Metric fed: nobody is asked, and the answer says why.
+    const synced = await createMetricWithKey(key, { name: "Synced", submitters: [sara, feed] }, fx);
+    const why = Object.fromEntries((synced.first_messages ?? []).map((m) => [m.person_id, [m.state, m.words]]));
+    expect(why[sara]).toEqual(["not_sent", "No first message was sent: this Metric takes its values from a spreadsheet or a system."]);
+    expect(why[feed]?.[0]).toBe("feed");
 
     expect((await createMetricWithKey(key, { name: "Nobody" }, fx)).first_messages).toEqual([]);
   });
