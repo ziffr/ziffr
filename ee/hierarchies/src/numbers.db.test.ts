@@ -291,6 +291,10 @@ describe("what a cell gives away", () => {
     expect(said).toContain("approval asked");
     expect(said).not.toContain("from ");
     expect((await task()).asker_id).not.toBe(submitter);
+    // A waiting value keeps its Workflow; decide it before taking the Workflow off.
+    await expect(setMetricWorkflow(owner, cell, null)).rejects.toThrow("waiting for approval");
+    const waiting = await task();
+    await sendBack(ws.id, waiting.id, waiting.assignee_id!, "check");
     await setMetricWorkflow(owner, cell, null);
   });
 });

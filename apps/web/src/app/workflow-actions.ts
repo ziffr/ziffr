@@ -6,6 +6,7 @@ import { attempt } from "@/lib/action-result";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import * as wf from "@ziffr/core/workflows";
+import { refuseInDemo } from "@ziffr/core/demo";
 import * as rhythm from "@ziffr/core/schedule-rhythm";
 import * as webhookStart from "@ziffr/core/workflow-webhook-start";
 import * as questions from "@ziffr/core/questions";
@@ -44,7 +45,10 @@ export async function duplicateWorkflow(id: number) {
 /** Deletes a Workflow. */
 export async function deleteWorkflow(id: number) {
   return attempt(async () => {
-    await wf.deleteWorkflow(await currentActor(), Number(id));
+    const actor = await currentActor();
+    // Asked here so the demo's own sentence wins over the core's "a number is waiting".
+    refuseInDemo(actor);
+    await wf.deleteWorkflow(actor, Number(id));
     done();
   });
 }
@@ -52,7 +56,9 @@ export async function deleteWorkflow(id: number) {
 /** A metric's owner decides which workflow its values take. */
 export async function setMetricWorkflow(metricId: number, workflowId: number | null) {
   return attempt(async () => {
-    await wf.setMetricWorkflow(await currentActor(), Number(metricId), workflowId === null ? null : Number(workflowId));
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    await wf.setMetricWorkflow(actor, Number(metricId), workflowId === null ? null : Number(workflowId));
     done();
   });
 }
@@ -187,7 +193,10 @@ export async function remindMissing(workflowId: number, period: string) {
  * core checks that the person may do both. */
 export async function separateWorkflow(metricId: number, workflowId: number, confirmed = false) {
   return attempt(async () => {
-    const result = await rhythm.separateMetricWorkflow(await currentActor(), Number(metricId), Number(workflowId), confirmed === true);
+    const actor = await currentActor();
+    // Before the core, which may answer with a confirmation without writing anything.
+    refuseInDemo(actor);
+    const result = await rhythm.separateMetricWorkflow(actor, Number(metricId), Number(workflowId), confirmed === true);
     if (!result.confirm.length) done();
     return result;
   });
