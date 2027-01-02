@@ -60,13 +60,16 @@ export function fitsPlainAsk(config: WorkflowConfig, period: Period): boolean {
   return DAYS_THAT_FIT[period].includes(days.kind);
 }
 
-/** The Workflow of the Workspace a Metric of this period would join: the actor's own first, then the oldest. */
+/** The actor's own oldest Workflow a Metric of this period would join. Never another's: a Workflow's owner may later
+ * add Approvers, who would then see the values of every Metric on it. */
 async function fittingWorkflow(actor: Actor, period: Period): Promise<{ id: number; config: WorkflowConfig } | null> {
   const ws = actor.workspaceId;
-  const [{ data }, locked] = await Promise.all([db().from("workflows").select("id, owner_id, config").eq("workspace_id", ws).order("id"), lockedKitThings(ws)]);
-  const rows = (await openWorkflowRows(ws, data)) as unknown as { id: number; owner_id: string; config: WorkflowConfig }[];
-  const fits = rows.filter((w) => !locked.workflow.has(w.id) && fitsPlainAsk(w.config, period));
-  return fits.find((w) => w.owner_id === actor.personId) ?? fits[0] ?? null;
+  const [{ data }, locked] = await Promise.all([
+    db().from("workflows").select("id, config").eq("workspace_id", ws).eq("owner_id", actor.personId).order("id"),
+    lockedKitThings(ws),
+  ]);
+  const rows = (await openWorkflowRows(ws, data)) as unknown as { id: number; config: WorkflowConfig }[];
+  return rows.find((w) => !locked.workflow.has(w.id) && fitsPlainAsk(w.config, period)) ?? null;
 }
 
 /** The run day the first request goes on, as the run decides it (workflow-engine): a period that already has a value or
@@ -152,8 +155,8 @@ export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promi
 
 const EVERY: Record<Period, string> = { day: "daily", week: "weekly", month: "monthly", quarter: "quarterly", year: "yearly" };
 
-/** Puts one of the actor's Metrics on a rhythm: it joins a fitting ask-only Workflow of the Workspace, or a new one
- * with no Approval. A Metric nobody submits yet gets the actor as Submitter. Nothing is sent now: the Workflow's run
+/** Puts one of the actor's Metrics on a rhythm: it joins a fitting ask-only Workflow the actor owns, or a new one
+ * of theirs with no Approval. A Metric nobody submits yet gets the actor as Submitter. Nothing is sent now: the Workflow's run
  * asks. `metricId` comes from a browser. */
 export async function putOnRhythm(actor: Actor, metricId: unknown, now: Date = new Date()): Promise<FirstRequest & { workflowId: number }> {
   if (!mayAsk(actor) || typeof metricId !== "number" || !Number.isInteger(metricId)) throw new Forbidden();

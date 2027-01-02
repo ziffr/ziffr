@@ -761,6 +761,7 @@ const CASES: Record<string, Case> = {
   "setup/actions:hideSetup": { blocked: () => [] },
   "setup/reminder-actions:setupReminderShown": { nothing: "the reminder is never shown in the demo, and the core refuses a demo actor", blocked: () => [] },
   "setup/reminder-actions:stopSetupReminders": { blocked: () => [] },
+  "schedule/actions:askOnRhythm": { blocked: () => [1] },
   "scheduled-export-actions:confirmExportHostKey": { blocked: () => ["00000000-0000-4000-8000-000000000001", "SHA256:visitor"] },
   "scheduled-export-actions:createScheduledExport": { blocked: () => [{ name: "Visitor export", metricIds: [], tagIds: [], format: "csv", frequency: "day", at: "06:00", timeZone: "UTC" }] },
   "scheduled-export-actions:deleteScheduledExport": { blocked: () => ["00000000-0000-4000-8000-000000000001"] },

@@ -149,7 +149,7 @@ A value due leaves the list as soon as the value is in. While a colleague is Awa
 
 A Metric is on a rhythm when it has a [Workflow](13-workflows.md), which says when its value is asked for. When nothing is scheduled and you own Metrics without one, the Schedule lists them instead, and says under each who sends it.
 
-- **Ask me every month** (or **Ask Ben every week**, by the Metric's period) puts the Metric on a Workflow that only asks, with no Approval. Ziffr uses a fitting one of the Workspace if there is one, and otherwise makes one, such as "Just ask, monthly". If nobody sends the Metric yet, you are added to it. Nothing is sent when you press the button: the row says when the first request goes and how, and **Change day and time** opens the Workflow.
+- **Ask me every month** (or **Ask Ben every week**, by the Metric's period) puts the Metric on a Workflow that only asks, with no Approval. Ziffr uses a fitting one that you own if there is one, and otherwise makes one, such as "Just ask, monthly". If nobody sends the Metric yet, you are added to it. Nothing is sent when you press the button: the row says when the first request goes and how, and **Change day and time** opens the Workflow.
 - A Metric whose values come from a spreadsheet, a system or a Feed is not asked for. It offers **Upload a new file** or **See where it comes from**.
 - **Next would be** under the list says what pressing the first button would mean.
 

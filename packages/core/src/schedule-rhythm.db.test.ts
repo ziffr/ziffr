@@ -60,6 +60,17 @@ describe("putting a Metric on a rhythm", () => {
     await putOnRhythm(w.actor(sara), m.id, NOW);
     expect(await flowsOf(w.id)).toHaveLength(2);
   });
+  it("does not join a colleague's fitting Workflow, but makes one of the actor's own", async () => {
+    const w = await ws(); const ann = await w.person("admin"); const sara = await w.person("member");
+    await db().from("workflows").insert({ workspace_id: w.id, name: "Ann's", owner_id: ann, config: { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] } });
+    const m = await w.metric(sara);
+    expect((await rhythmChoices(w.actor(sara, "member"), NOW))!.next!.workflowId).toBeNull();
+    const got = await putOnRhythm(w.actor(sara, "member"), m.id, NOW);
+    const flow = (await db().from("workflows").select("owner_id").eq("id", got.workflowId).single()).data!;
+    expect(flow.owner_id).toBe(sara);
+    expect(await flowsOf(w.id)).toHaveLength(2);
+    expect(await workflowOf(m.id)).toBe(got.workflowId);
+  });
   it("is refused on another's Metric, another Workspace's, a fed one and a made-up id, and leaves nothing behind", async () => {
     const w = await ws(); const sara = await w.person("owner"); const ann = await w.person("admin");
     const other = await ws(); const eve = await other.person("owner");
