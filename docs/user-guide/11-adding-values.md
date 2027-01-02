@@ -201,7 +201,7 @@ Keep your figures in your own spreadsheet and hand Ziffr the file as it is: no t
 1. **Choose the file.** It is read on your device and stays there. Only the values you check are sent, together with the words next to them that say where they are (a row's label, a column's heading), so that Ziffr finds them again.
 2. **Show where each number is.** For numbers Ziffr thinks it has found, press **Look**; for the others press **Show where** and tap the number or the label of its row. You see the values as Ziffr would record them. Under **Something looks wrong?** you can choose **thousands** or **millions**, flip the sign or read a percent, and set how numbers are written or which year they belong to where the file needs it.
 3. **Say which figures are actual**, if Ziffr asks: it does when the file also holds periods that are not over, or marks Actual and Plan.
-4. **Check** and press **Send these values**. A changed earlier figure is a correction and goes the usual way.
+4. **Check** and press **Save** (the button says how many values). A changed earlier figure is a correction and goes the usual way.
 
 A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please look** with the reason, for example a renamed row, or a single figure without a date that has not changed. **Show where it is now** fixes a place, and you can tick a figure to send it anyway where that is offered.
 
