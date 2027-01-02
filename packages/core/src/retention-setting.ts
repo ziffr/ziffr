@@ -654,17 +654,17 @@ export async function retentionValuesCsv(actor: Actor, metricId: number, rawSett
   const sorted = [...periods].sort();
   const [first, last] = [sorted[0], sorted[sorted.length - 1]];
   const [valuesRead, earlierRead, targetsRead] = await Promise.all([
-    allRows<{ id: number; period_start: string; value: unknown; source: string | null; created_at: string }>((a, b) => db().from("observations").select("id, period_start, value, value_sealed, source, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gte("period_start", first).lte("period_start", last).order("period_start").order("created_at").order("id").range(a, b)),
-    allRows<{ observation_id: number; period_start: string; value: unknown; source: string | null; recorded_at: string }>((a, b) => db().from("observation_history").select("id, observation_id, period_start, value, value_sealed, source, recorded_at").eq("workspace_id", ws).eq("metric_id", m.id).gte("period_start", first).lte("period_start", last).order("period_start").order("id").range(a, b)),
+    allRows<{ id: number; period_start: string; value: unknown; source: string | null; value_source: string | null; created_at: string }>((a, b) => db().from("observations").select("id, period_start, value, value_sealed, source, value_source, created_at").eq("workspace_id", ws).eq("metric_id", m.id).gte("period_start", first).lte("period_start", last).order("period_start").order("created_at").order("id").range(a, b)),
+    allRows<{ observation_id: number; period_start: string; value: unknown; source: string | null; value_source: string | null; recorded_at: string }>((a, b) => db().from("observation_history").select("id, observation_id, period_start, value, value_sealed, source, value_source, recorded_at").eq("workspace_id", ws).eq("metric_id", m.id).gte("period_start", first).lte("period_start", last).order("period_start").order("id").range(a, b)),
     allRows<{ period_start: string; value: unknown }>((a, b) => db().from("series_values").select("metric_id, kind, period_start, value, value_sealed").eq("workspace_id", ws).eq("metric_id", m.id).eq("kind", "target").gte("period_start", first).lte("period_start", last).order("period_start").order("id").range(a, b)),
   ]);
   // Values are sealed with the Workspace Key (spec 0028): opened here; one that does not open is left out of the copy.
   const [values, earlier, targets] = await Promise.all([openRows("observations", ws, valuesRead, "complete"), openRows("observation_history", ws, earlierRead, "complete"), openRows("series_values", ws, targetsRead, "complete")]) as unknown as [
-    { id: number; period_start: string; value: unknown; source: string | null; created_at: string }[], { observation_id: number; period_start: string; value: unknown; source: string | null; recorded_at: string }[], { period_start: string; value: unknown }[]];
+    { id: number; period_start: string; value: unknown; source: string | null; value_source: string | null; created_at: string }[], { observation_id: number; period_start: string; value: unknown; source: string | null; value_source: string | null; recorded_at: string }[], { period_start: string; value: unknown }[]];
   const inPeriods = <T extends { period_start: string; value: unknown }>(rows: T[]) => rows.filter((x) => periods.has(x.period_start) && typeof x.value === "number");
   const lines: unknown[][] = [];
-  for (const v of inPeriods(values)) lines.push([v.period_start, "value", v.value, "", String(v.created_at).slice(0, 10), v.source]);
-  for (const v of inPeriods(earlier)) lines.push([v.period_start, "earlier value", v.value, "", String(v.recorded_at).slice(0, 10), v.source]);
+  for (const v of inPeriods(values)) lines.push([v.period_start, "value", v.value, "", String(v.created_at).slice(0, 10), v.value_source ?? v.source]);
+  for (const v of inPeriods(earlier)) lines.push([v.period_start, "earlier value", v.value, "", String(v.recorded_at).slice(0, 10), v.value_source ?? v.source]);
   // Every Breakdown row of every value that goes (also of the earlier values), not only the latest: the job deletes them all.
   const periodOf = new Map<number, string>([...inPeriods(values).map((v) => [v.id, v.period_start] as const), ...inPeriods(earlier).map((v) => [v.observation_id, v.period_start] as const)]);
   const ids = [...periodOf.keys()];

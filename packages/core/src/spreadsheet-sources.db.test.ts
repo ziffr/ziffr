@@ -3,6 +3,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { db } from "./db";
+import { loopOf } from "./first-metric-loop";
 import { createMetric } from "./metrics";
 import { metricFlow } from "./metric-flow";
 import { getLastValues } from "./workspace-data";
@@ -157,6 +158,8 @@ describe("Spreadsheet Sources", () => {
     const sources = async () => (await getLastValues(t.id, costs.id, 5)).map((o) => o.source);
     expect(await sources()).toEqual(["spreadsheet"]);
     expect(await boxes()).toEqual(["spreadsheet"]);
+    // A file's value answers the First Metric step, as a typed one does.
+    expect((await loopOf(t.id, ben, costs.id, "2026-01-01T00:00:00Z")).valueIn).toBe(true);
     // As every value from a file was stored before: by the web form's word, before the migration ran.
     const made = (await db().from("spreadsheet_sources").select("created_at").eq("id", sourceId).single()).data!.created_at as string;
     await db().from("spreadsheet_sources").update({ created_at: "2026-01-01T00:00:00Z" }).eq("id", sourceId);
@@ -166,6 +169,7 @@ describe("Spreadsheet Sources", () => {
     // Typed before the person had a Source: still the web form's.
     await db().from("observations").update({ created_at: "2025-06-01T00:00:00Z" }).eq("metric_id", costs.id);
     expect(await sources()).toEqual(["web_form"]);
+    expect(await boxes()).toContain("connection");
     await db().from("spreadsheet_sources").update({ created_at: made }).eq("id", sourceId);
     await removeSpreadsheetPlace(me(), sourceId, costs.id);
   });

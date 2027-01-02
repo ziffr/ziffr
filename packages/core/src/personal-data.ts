@@ -155,22 +155,23 @@ async function workspaceData(budget: Budget, ws: string, personId: string, label
   const sight = await sightIn(ws, personId);
   const scrub = scrubber(names.others, own);
   const mine = (table: string, column = "person_id", select = "*") => () => db().from(table).select(select).eq("workspace_id", ws).eq(column, personId);
-  const either = async (what: string, table: string, a: string, b: string) => {
-    const first = await rows(budget, what, mine(table, a));
+  const either = async (what: string, table: string, a: string, b: string, select = "*") => {
+    const first = await rows(budget, what, mine(table, a, select));
     const seen = new Set(first.map((r) => r.id));
-    return [...first, ...(await rows(budget, what, mine(table, b))).filter((r) => !seen.has(r.id))];
+    return [...first, ...(await rows(budget, what, mine(table, b, select))).filter((r) => !seen.has(r.id))];
   };
   /** The Metric's name when they see it today, else undefined. */
   const metric = (id: unknown) => (typeof id === "number" ? sight?.metricNames.get(id) : undefined);
   const hidden = (date: unknown, fact: string) => ({ date, fact });
 
   const values = async (table: "observations" | "observation_history" | "forecasts", at: string, fact: string) => {
-    const raw = await either("values", table, "submitter_id", "entered_by");
+    // value_source names a file's value as History does; forecasts have no such field.
+    const raw = await either("values", table, "submitter_id", "entered_by", table === "forecasts" ? "*" : "*, value_source");
     const seen = raw.filter((r) => metric(r.metric_id) !== undefined);
     const open = new Map((await opened(table, ws, seen) ?? []).map((r) => [r.id, r]));
     return raw.map((r) => {
       const o = open.get(r.id);
-      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else", ...(table === "forecasts" ? { forecast: true, ...(o.note && (r.entered_by ?? r.submitter_id) === personId ? { note: o.note } : {}) } : {}) }
+      return o ? { date: r[at], metric: metric(r.metric_id), period: r.period_start, value: o.value, source: r.value_source ?? r.source, yourPart: r.submitter_id === personId ? "submitted by you" : "entered by you for someone else", ...(table === "forecasts" ? { forecast: true, ...(o.note && (r.entered_by ?? r.submitter_id) === personId ? { note: o.note } : {}) } : {}) }
         : hidden(r[at], fact);
     });
   };

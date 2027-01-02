@@ -148,93 +148,14 @@ language sql stable security definer set search_path = public, pg_temp as $$
   group by 1, 2
 $$;
 
-create or replace function usage_rollup_day(p_day date, p_exclude uuid, p_states boolean) returns jsonb
-language plpgsql security definer set search_path = public, pg_temp as $$
+-- The Installation's usage totals count it with the web form too. Patched in place, as 20270208090000 did to leave
+-- Practice Workspaces out: a fresh copy of an older definition would drop that.
+do $$
 declare
-  demo constant uuid := 'd3e00000-0000-4000-8000-000000000001';
-  d_from timestamptz := p_day::timestamp at time zone 'utc';
-  d_to timestamptz := (p_day + 1)::timestamp at time zone 'utc';
-  f jsonb := '{}'::jsonb;
+  body text;
+  was constant text := 'when ''web_form'' then ''web'' when ''mail'' then ''email''';
 begin
-  create temporary table if not exists _usage_ws (id uuid primary key) on commit drop;
-  truncate _usage_ws;
-  insert into _usage_ws select w.id from workspaces w where w.id <> demo and w.id is distinct from p_exclude;
-
-  -- A day's values with their way in: Source, and for a program the kind of key it used.
-  create temporary table if not exists _usage_values (workspace_id uuid, way text) on commit drop;
-  truncate _usage_values;
-  insert into _usage_values
-    select o.workspace_id,
-      case o.source when 'web_form' then 'web' when 'spreadsheet' then 'web' when 'mail' then 'email' when 'slack' then 'slack' when 'telegram' then 'telegram'
-        when 'api' then case when k.feed_id is not null then 'feed' when k.kind = 'assistant' then 'mcp' else 'api' end
-        else null end
-    from observations o join _usage_ws u on u.id = o.workspace_id left join access_keys k on k.id = o.access_key_id
-    where o.created_at >= d_from and o.created_at < d_to;
-
-  f := f || jsonb_build_object(
-    'workspaces_created', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.created_at >= d_from and w.created_at < d_to),
-    'trials_started', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.trial_started_at >= d_from and w.trial_started_at < d_to),
-    'trials_kept', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.trial_kept_at >= d_from and w.trial_kept_at < d_to),
-    'trials_closed', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.trial_closed_at >= d_from and w.trial_closed_at < d_to),
-    'sizes_booked', (select count(*) from usage_events e where e.kind = 'sizes_booked' and e.at >= d_from and e.at < d_to and not e.excluded),
-    'workspaces_deleted', (select count(*) from usage_events e where e.kind = 'workspaces_deleted' and e.at >= d_from and e.at < d_to and not e.excluded),
-    -- People who made an account that day and belong to a Workspace in the figures.
-    'signups', (select count(distinct p.id) from profiles p join auth.users a on a.id = p.auth_user_id join memberships m on m.user_id = p.id join _usage_ws u on u.id = m.workspace_id where a.created_at >= d_from and a.created_at < d_to),
-    'emails_sent', (select count(*) from deliveries x join _usage_ws u on u.id = x.workspace_id where x.connector = 'email' and x.mail_state = 'sent' and x.sent_at >= d_from and x.sent_at < d_to),
-    'api_calls', coalesce((select sum(c.n) from usage_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.kind = 'api_calls'), 0),
-    'feed_calls', coalesce((select sum(c.n) from usage_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.kind = 'feed_calls'), 0),
-    'mcp_calls', coalesce((select sum(c.n) from usage_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.kind = 'mcp_calls'), 0),
-    -- Calls by a Feed or by a connected assistant split the API's calls by kind: like values by Source they rest on the
-    -- number of Workspaces that made one (never returned).
-    'feed_calls_ws', (select count(distinct c.workspace_id) from usage_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.kind = 'feed_calls' and c.n > 0),
-    'mcp_calls_ws', (select count(distinct c.workspace_id) from usage_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.kind = 'mcp_calls' and c.n > 0),
-    'views_dashboards', coalesce((select sum(c.n_app + c.n_link) from view_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.subject_kind = 'dashboard'), 0),
-    'views_decks', coalesce((select sum(c.n_app + c.n_link) from view_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.subject_kind = 'deck'), 0),
-    'views_metrics', coalesce((select sum(c.n_app + c.n_link) from view_counts c join _usage_ws u on u.id = c.workspace_id where c.day = p_day and c.subject_kind = 'metric'), 0)
-  );
-  -- Values by way in, and beside each the number of Workspaces behind it (the small-number rule; never returned).
-  f := f || (select coalesce(jsonb_object_agg('values_' || w.way, coalesce(t.n, 0)) || jsonb_object_agg('values_' || w.way || '_ws', coalesce(t.ws, 0)), '{}'::jsonb)
-    from (values ('web'), ('email'), ('slack'), ('telegram'), ('api'), ('feed'), ('mcp')) as w(way)
-    left join (select way, count(*) n, count(distinct workspace_id) ws from _usage_values group by way) t on t.way = w.way);
-
-  if p_states then
-    f := f || jsonb_build_object(
-      'workspaces', (select count(*) from _usage_ws),
-      'workspaces_trial', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.trial_ends_at is not null and w.trial_kept_at is null),
-      'workspaces_paid', (select count(*) from workspaces w join _usage_ws u on u.id = w.id join workspace_limits l on l.workspace_id = w.id where not (w.trial_ends_at is not null and w.trial_kept_at is null)),
-      'people', (select count(distinct m.user_id) from memberships m join _usage_ws u on u.id = m.workspace_id join profiles p on p.id = m.user_id where p.auth_user_id is not null),
-      -- As the job reads them: the last sign-in of an account, and the last use of a Workspace (spec 0029's record).
-      'people_active_7d', (select count(distinct m.user_id) from memberships m join _usage_ws u on u.id = m.workspace_id join profiles p on p.id = m.user_id join auth.users a on a.id = p.auth_user_id where a.last_sign_in_at >= d_to - interval '7 days'),
-      'workspaces_active_7d', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.last_used_at >= d_to - interval '7 days'),
-      'metrics', (select count(*) from metrics m join _usage_ws u on u.id = m.workspace_id where m.archived_at is null),
-      'metrics_archived', (select count(*) from metrics m join _usage_ws u on u.id = m.workspace_id where m.archived_at is not null),
-      'dashboards', (select count(*) from dashboards x join _usage_ws u on u.id = x.workspace_id),
-      'widgets', (select count(*) from widgets x join _usage_ws u on u.id = x.workspace_id where x.dashboard_id is not null),
-      'decks', (select count(*) from decks x join _usage_ws u on u.id = x.workspace_id),
-      'workflows', (select count(*) from workflows x join _usage_ws u on u.id = x.workspace_id),
-      'feeds', (select count(*) from feeds x join _usage_ws u on u.id = x.workspace_id where x.deleted_at is null),
-      'packs_installed', (select count(*) from pack_installs x join _usage_ws u on u.id = x.workspace_id)
-    );
-    f := f || jsonb_build_object('workspaces_free', (f->>'workspaces')::int - (f->>'workspaces_trial')::int - (f->>'workspaces_paid')::int);
-    f := f || jsonb_build_object('packs', coalesce((
-      select jsonb_agg(jsonb_build_object('id', t.pack_id, 'installs', t.n) order by t.pack_id)
-      from (select x.pack_id, count(distinct x.workspace_id) n from pack_installs x join _usage_ws u on u.id = x.workspace_id where x.source = 'marketplace' group by x.pack_id having count(distinct x.workspace_id) >= 3) t
-    ), '[]'::jsonb));
-  else
-    -- A day the job missed: what a creation date can rebuild, as of the end of that day. What has been deleted since is
-    -- not counted, so such a day may be a little low. Kinds of Workspace, Workflows, Packs and the 7-day figures have no
-    -- date to rebuild from and are left out.
-    f := f || jsonb_build_object(
-      'workspaces', (select count(*) from workspaces w join _usage_ws u on u.id = w.id where w.created_at < d_to),
-      'people', (select count(distinct m.user_id) from memberships m join _usage_ws u on u.id = m.workspace_id join profiles p on p.id = m.user_id where p.auth_user_id is not null and m.created_at < d_to),
-      'metrics', (select count(*) from metrics m join _usage_ws u on u.id = m.workspace_id where m.created_at < d_to and (m.archived_at is null or m.archived_at >= d_to)),
-      'metrics_archived', (select count(*) from metrics m join _usage_ws u on u.id = m.workspace_id where m.created_at < d_to and m.archived_at < d_to),
-      'dashboards', (select count(*) from dashboards x join _usage_ws u on u.id = x.workspace_id where x.created_at < d_to),
-      'widgets', (select count(*) from widgets x join _usage_ws u on u.id = x.workspace_id where x.dashboard_id is not null and x.created_at < d_to),
-      'decks', (select count(*) from decks x join _usage_ws u on u.id = x.workspace_id where x.created_at < d_to),
-      'feeds', (select count(*) from feeds x join _usage_ws u on u.id = x.workspace_id where x.created_at < d_to and (x.deleted_at is null or x.deleted_at >= d_to)),
-      'packs_installed', (select count(*) from pack_installs x join _usage_ws u on u.id = x.workspace_id where x.installed_at < d_to)
-    );
-  end if;
-  return f;
+  select pg_get_functiondef('usage_rollup_day(date, uuid, boolean)'::regprocedure) into body;
+  if position(was in body) = 0 then raise exception 'usage_rollup_day has changed: count ''spreadsheet'' as ''web'' in it by hand'; end if;
+  execute replace(body, was, 'when ''web_form'' then ''web'' when ''spreadsheet'' then ''web'' when ''mail'' then ''email''');
 end $$;

@@ -250,7 +250,14 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
   const observed = () => db().from("observations").select("id, access_key_id").eq("workspace_id", ws).eq("metric_id", m.id);
   const typed = () => observed().eq("imported", false);
   // Typed by hand and read from a spreadsheet file are told apart by value_source, also for values stored before it.
-  const used = async (way: ValueSource) => (await read((way === "api" ? typed().is("access_key_id", null) : typed()).eq(way === "web_form" || way === "spreadsheet" ? "value_source" : "source", way).limit(1))).length > 0;
+  // value_source is computed per row, so only rows stored as typed by hand are ever asked, and a file's own word first.
+  const any = async (q: ReturnType<typeof typed>) => (await read(q.limit(1))).length > 0;
+  const byHand = (as: "web_form" | "spreadsheet") => any(typed().eq("source", "web_form").eq("value_source", as));
+  const used = async (way: ValueSource) => {
+    if (way === "web_form") return byHand(way);
+    if (way === "api") return any(typed().is("access_key_id", null).eq("source", way));
+    return (await any(typed().eq("source", way))) || (way === "spreadsheet" && (await byHand(way)));
+  };
   const [byFile, ...ways] = await Promise.all([used("spreadsheet"), ...ASKING.map(used)]);
   // A Metric set up to take its values from a file says so before the first one, in place of "people are asked".
   // Only that it is a spreadsheet: the Source is its person's own, so no name and nothing about the file.
