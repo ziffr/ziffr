@@ -1,6 +1,6 @@
 # 0114: The Organisation Admin screens
 
-**Status:** draft. No tracking issue and no tickets yet: they are opened when the owner approves this spec. Builds on spec 0086 (Organisations), spec 0087 (Feature Access, Allowances), spec 0094 (Hand over approval) and the existing Workspace invitations and removal. Written after the owner's decisions of 2026-12-13 (below), which also answered the open questions of the first draft.
+**Status:** in progress. Tickets 1 to 5 and 7 are built (#2915 to #2919, #2921); ticket 6, billing at the Organisation, is held (#2920). Builds on spec 0086 (Organisations), spec 0087 (Feature Access, Allowances), spec 0094 (Hand over approval) and the existing Workspace invitations and removal. Written after the owner's decisions of 2026-12-13 (below), which also answered the open questions of the first draft.
 
 ## Why
 
