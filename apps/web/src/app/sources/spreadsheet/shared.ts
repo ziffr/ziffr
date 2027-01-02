@@ -23,3 +23,6 @@ export const periodText = (period: string | null, length: Period): string => {
 
 /** The word for one period of a length. */
 export const periodWord = (length: Period): string => (length === "day" ? "day" : length === "week" ? "week" : length);
+
+/** Where a browser keeps the name of the file last used for a Spreadsheet Source; the name is never sent to the server. */
+export const fileNameKey = (sourceId: number) => `ziffr:spreadsheet-file:${sourceId}`;

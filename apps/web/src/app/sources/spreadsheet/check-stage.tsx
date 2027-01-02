@@ -44,8 +44,6 @@ export function CheckStage({ values, held, places, metrics, previous, numberStyl
   };
   const one = new Set(values.map((v) => v.metricId)).size === 1 ? metricOf(values[0].metricId) : undefined;
   const count = values.length === 1 ? "1 value" : `${values.length} values`;
-  const place = one ? placeOf(one.id) : undefined;
-  const cell = place?.anchors[0];
   return (
     <>
       {held.length > 0 && (
@@ -87,7 +85,7 @@ export function CheckStage({ values, held, places, metrics, previous, numberStyl
         </ul>
         {one && (
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            From {fileName}{cell ? "" : "."} {onRepick && <button type="button" className="min-h-11 underline" onClick={onRepick}>Pick another cell</button>}
+            From {fileName}. {onRepick && <button type="button" className="min-h-11 underline" onClick={onRepick}>Pick another cell</button>}
           </p>
         )}
         {draft && <p className="text-sm text-muted-foreground">Ziffr will not email you for this metric. The values come from your file.</p>}

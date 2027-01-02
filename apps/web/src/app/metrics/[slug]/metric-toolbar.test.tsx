@@ -20,7 +20,8 @@ vi.mock("./ask-now", () => ({ askNow: vi.fn() }));
 vi.mock("./assistant-prompt", () => ({ AssistantPrompt: () => null }));
 vi.mock("./archive-metric", () => ({ ArchiveMetric: () => null, useBringBack: () => vi.fn() }));
 vi.mock("./fill-past", () => ({ FillPast: () => null }));
-vi.mock("./record-value", () => ({ RecordValue: () => null }));
+vi.mock("./record-value", () => ({ RecordValue: () => null, RecordSheet: () => null }));
+vi.mock("./fed", () => ({ UploadNewFile: ({ href }: { href: string }) => <a href={href}>Upload a new file</a> }));
 import { MetricToolbar, type MetricToolbarProps } from "./metric-toolbar";
 import { EditDetails } from "./edit-details";
 import { EDIT_HREF } from "./edit-panel";
@@ -79,5 +80,21 @@ describe("Analyze in the header of a Metric's page", () => {
     await mount(<MetricToolbar {...toolbar(false)} />);
     const a = [...host.querySelectorAll<HTMLAnchorElement>("a")].find((x) => x.textContent?.trim() === "Analyze");
     expect(a?.getAttribute("href")).toBe(`/analyze?metric=${encodeURIComponent(toolbar(false).metric.slug)}`);
+  });
+});
+
+describe("A Metric fed by a spreadsheet file", () => {
+  it("leads to a new file and keeps correcting by hand in the menu", async () => {
+    const offer = { metricId: 7 } as unknown as NonNullable<MetricToolbarProps["byHand"]>["offer"];
+    await mount(<MetricToolbar {...toolbar(false)} upload="/metrics/orders/upload" byHand={{ offer, words: { from: "your spreadsheet", wrong: "the file", period: "Month", value: "Value" } }} />);
+    const a = [...host.querySelectorAll<HTMLAnchorElement>("a")].find((x) => x.textContent === "Upload a new file");
+    expect(a?.getAttribute("href")).toBe("/metrics/orders/upload");
+    expect((seen.menu as MenuEntry[]).map((m) => m.label)).toContain("Correct a value by hand");
+  });
+
+  it("offers neither on a Metric typed by hand", async () => {
+    await mount(<MetricToolbar {...toolbar(false)} />);
+    expect(host.textContent).not.toContain("Upload a new file");
+    expect((seen.menu as MenuEntry[]).map((m) => m.label)).not.toContain("Correct a value by hand");
   });
 });

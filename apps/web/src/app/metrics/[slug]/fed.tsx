@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
-import { fileNameKey } from "@/app/sources/spreadsheet/spreadsheet-screen";
+import { fileNameKey } from "@/app/sources/spreadsheet/shared";
 
 /** The button to the drop area for the next file of one Metric. */
 export function UploadNewFile({ href, wide }: { href: string; wide?: boolean }) {

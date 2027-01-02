@@ -4,22 +4,21 @@
 // their periods and the labels of confirmed Places leave; the core checks who may send what.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { Check, FileSpreadsheet } from "lucide-react";
-import { formatValue } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CellAddress, NamePairing, Place, PlaceSettings, ReadingContext, ReadRefusal, Workbook } from "@ziffr/core/spreadsheet-source";
 import type { Book } from "@ziffr/core/spreadsheet-reading-file";
 import type { SpreadsheetRecordResult } from "@ziffr/core/spreadsheet-sources";
-import { PHONE_BUTTON } from "@/app/setup/phone";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
 import { readingContextAction, savePlacesAction, sendValuesAction } from "./actions";
 import { CheckStage } from "./check-stage";
+import { DoneScreen, type LastSent } from "./done-screen";
+import { DropZone } from "./drop-zone";
 import { Grid } from "./grid";
+import { MetricList, NameQuestions, type Question } from "./lists";
 import { cellAt, guessActuals, guessReading, PLAIN_SETTINGS } from "./guess";
 import { openInWorker } from "./open-in-worker";
 import { PlaceEditor, type PlansChoice } from "./place-editor";
-import { CARD, DRAFT_ID, periodText, periodWord, type ScreenMetric } from "./shared";
+import { CARD, DRAFT_ID, fileNameKey, periodText, type ScreenMetric } from "./shared";
 import { Stepper, useBackStep } from "./steps";
 
 /** One of the person's own Spreadsheet Sources, with what reading it needs. */
@@ -27,7 +26,6 @@ export type KnownSource = { id: number; places: Place[]; names: NamePairing[]; c
 
 type Tools = typeof import("@ziffr/core/spreadsheet-reading") & { cellName: (row: number, col: number) => string };
 type Loaded = { tools: Tools; books: Workbook[]; book: Book; today: string; fileName: string };
-type Question = { name: string; at: CellAddress; ids: number[] };
 type Editing = { metricId: number; pick?: CellAddress; override: Partial<PlaceSettings> };
 type Target = "value" | "dateCell";
 
@@ -43,8 +41,6 @@ export type DraftMetric = {
   next?: string;
 };
 
-/** Where the name of the file last read into a Source is remembered, in this browser only: it is never sent. */
-export const fileNameKey = (sourceId: number) => `ziffr:spreadsheet-file:${sourceId}`;
 
 const LINE_WORDS = /^(actual|actuals|plan|forecast|budget)$/i;
 
@@ -91,18 +87,7 @@ function needsFor(loaded: Loaded, shown: { at: CellAddress; settings: PlaceSetti
   };
 }
 
-const REFUSALS: Record<ReadRefusal, string> = {
-  too_large: "This file is too big. Try a smaller one.",
-  unpacked_too_large: "This file holds far more than it looks like, so we did not open it.",
-  too_many_tabs: "This file has too many tabs.",
-  too_many_rows: "This file has too many rows.",
-  too_many_columns: "This file has too many columns.",
-  password_protected: "This file is locked with a password. Save a copy without one and try again.",
-  unreadable: "We could not read this file. Is it a spreadsheet (.xlsx, .xls, .ods or .csv)?",
-  too_involved: "This file took too much to read, so we stopped. Use a smaller file that holds your numbers.",
-};
 
-const keyOf = (v: { metricId: number; period: string | null }) => `${v.metricId}|${v.period}`;
 /** The cells a click may mean: the cell itself if it holds a number, else the numbers beside or below a label. */
 function candidates(book: Book, at: CellAddress, reading: Tools): CellAddress[] {
   if (cellAt(book, at)?.t === "n") return [at];
@@ -183,9 +168,8 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
   const [ticked, setTicked] = useState<string[]>([]);
   const [notKnown, setNotKnown] = useState(false);
   const [sent, setSent] = useState<{ recorded: number; results: SpreadsheetRecordResult[] } | null>(null);
-  const [over, setOver] = useState(false);
   const [created, setCreated] = useState<{ id: number; slug: string } | null>(null);
-  const [last, setLast] = useState<{ value: number; first: string; to: string; shape: Place["shape"] } | null>(null);
+  const [last, setLast] = useState<LastSent | null>(null);
   const createdRef = useRef<{ id: number; slug: string } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Saves run one after the other, so that a second one adds to the Source the first one created.
@@ -497,79 +481,21 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       {/* The input stays on the page, so that a file chosen before the page is ready is not lost. */}
       <input ref={input} type="file" multiple tabIndex={-1} aria-hidden className="sr-only" data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
       {!loaded && metrics.length > 0 && (
-        <>
-          <div
-            className={cn("flex min-w-0 flex-col items-center gap-2 rounded-[var(--radius-card)] border-2 border-dashed border-border bg-card px-4 py-10 text-center", over && "border-foreground bg-muted")}
-            onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
-            onDrop={(e) => { e.preventDefault(); setOver(false); void drop([...e.dataTransfer.files]); }}
-          >
-            <FileSpreadsheet aria-hidden className="size-8 text-muted-foreground" />
-            <p className="font-medium">Drop your spreadsheet here</p>
-            <p className="text-sm text-muted-foreground">or</p>
-            <Button type="button" className="h-11" disabled={busy} onClick={() => input.current?.click()}>Choose a file</Button>
-            <p className="text-sm text-muted-foreground">Excel, CSV or OpenDocument. The file stays on your computer; only the values you confirm are sent.</p>
-            {busy && <p role="status">Working…</p>}
-            {refusal && <p role="alert" className="text-destructive" data-testid="spreadsheet-refusal" data-code={refusal}>{REFUSALS[refusal]}</p>}
-          </div>
-          {(draft || slug) && (
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              {draft ? <Button type="button" variant="outline" className="h-11" onClick={leave}>Back</Button> : <Link href={`/metrics/${slug}`} className={cn(buttonVariants({ variant: "outline" }), "h-11")}>Back</Link>}
-              {draft && <button type="button" className="min-h-11 text-sm underline" onClick={draft.later}>No file yet? Save the metric and add the file later</button>}
-              {draft?.google && <button type="button" className="min-h-11 text-sm underline" onClick={draft.google}>Use a live Google Sheet instead</button>}
-            </div>
-          )}
-        </>
+        <DropZone busy={busy} refusal={refusal} onChoose={() => input.current?.click()} onDrop={(files) => void drop(files)} draft={draft} slug={slug} onLeave={leave} />
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
 
       {loaded && notKnown && stage !== "sent" && <p role="status" className="font-medium">This does not look like that spreadsheet. Show us where the numbers are, or choose another file.</p>}
 
-      {loaded && stage !== "sent" && questions.map((q) => (
-        <div key={q.name} className={CARD} data-testid="spreadsheet-name-question" data-name={q.name}>
-          <p className="font-medium [overflow-wrap:anywhere]">Which number is “{q.name}” in your file?</p>
-          <div className="flex flex-wrap gap-2">
-            {q.ids.map((id, i) => (
-              <Button key={id} type="button" variant="outline" className={PHONE_BUTTON} data-testid="spreadsheet-name-choice" data-metric={id} onClick={() => choose(q, id)}>
-                {nameOf(id)} ({i + 1} of {q.ids.length})
-              </Button>
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground">We ask once and remember your answer. <Link href="/metrics" className="underline">See your Metrics</Link> if you are not sure which is which.</p>
-        </div>
-      ))}
-      {loaded && stage !== "sent" && unknown.length > 0 && (
-        <p className="text-sm [overflow-wrap:anywhere]">These names on your Ziffr tab are not numbers you can send, so we leave them out: {unknown.join(", ")}.</p>
-      )}
+      {loaded && stage !== "sent" && <NameQuestions questions={questions} unknown={unknown} nameOf={nameOf} onChoose={choose} />}
 
       {loaded && stage === "map" && !single && (
-        <>
-          <div className={CARD}>
-            <h2 className="text-lg font-semibold">Where are your numbers?</h2>
-            <p className="text-sm">Check what we found, or show us the cell. You only do this once.</p>
-            <ul className="flex flex-col gap-2">
-              {metrics.map((m) => {
-                const confirmed = places.some((p) => p.metricId === m.id);
-                const state = confirmed ? "confirmed" : drafts.has(m.id) ? "suggested" : "open";
-                return (
-                  <li key={m.id} data-testid="spreadsheet-metric" data-metric={m.id} data-state={state} className="flex flex-wrap items-center gap-2 border-b border-border pb-2 last:border-0 last:pb-0">
-                    <span className="min-w-0 flex-1 basis-40">
-                      <span className="block font-medium [overflow-wrap:anywhere]">{m.name}</span>
-                      <span className="text-sm text-muted-foreground">{confirmed ? "Done" : state === "suggested" ? "We think we found it" : "Not shown yet"}</span>
-                    </span>
-                    {state === "suggested" && (
-                      <Button type="button" className="h-11" data-testid="spreadsheet-confirm" aria-label={`Look at what we found for ${m.name}`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, pick: drafts.get(m.id), override: {} }); }}>Look</Button>
-                    )}
-                    <Button type="button" variant="outline" className="h-11" data-testid="spreadsheet-pick" aria-label={`Show where ${m.name} is`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, override: places.find((p) => p.metricId === m.id)?.settings ?? {} }); }}>{confirmed ? "Change" : "Show where"}</Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-check" disabled={busy || places.length === 0} onClick={() => { setEditing(null); setStage("check"); }}>Check the values</Button>
-          </div>
-        </>
+        <MetricList
+          metrics={metrics} places={places} drafts={drafts} busy={busy}
+          onLook={(id) => { setTarget("value"); setEditing({ metricId: id, pick: drafts.get(id), override: {} }); }}
+          onShow={(id) => { setTarget("value"); setEditing({ metricId: id, override: places.find((p) => p.metricId === id)?.settings ?? {} }); }}
+          onCheck={() => { setEditing(null); setStage("check"); }}
+        />
       )}
 
       {loaded && stage === "map" && single && !editing?.pick && (
@@ -603,30 +529,9 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       )}
       {loaded && stage === "map" && single && !editing?.pick && <Button type="button" variant="outline" className="h-11 self-start" onClick={restart}>Back</Button>}
 
-      {stage === "sent" && sent && (() => {
-        const one = single;
-        const length = one?.period ?? "month";
-        const span = !last ? "" : last.first === last.to ? periodText(last.to, length) : `${periodText(last.first, length)} to ${periodText(last.to, length)}`;
-        return (
-          <div className={cn(CARD, "items-center py-8 text-center")} data-testid="spreadsheet-sent" data-recorded={sent.recorded} role="status">
-            <span className="flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white"><Check aria-hidden /></span>
-            <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{one ? `Saved. ${one.name} is in your metrics.` : "Saved."}</h2>
-            <p>{sent.recorded === 1 ? "1 value" : `${sent.recorded} values`} recorded{one && span ? `: ${span}` : ""}.{last && one ? <> Latest: <strong>{formatValue(one, last.value, numberStyle)}</strong>.</> : null}</p>
-            <p className="text-sm"><strong>Next {one ? periodWord(one.period) : "time"}:</strong> {one ? `open ${one.name} and drop the new file. Ziffr finds the ${last?.shape === "single" ? "cell" : last?.shape === "down" ? "column" : "row"} again by itself.` : "choose the new file here and Ziffr finds the numbers again."}</p>
-            <ul className="flex flex-col gap-1 text-sm">
-              {sent.results.filter((r) => !r.ok || r.outcome !== "recorded").map((r) => (
-                <li key={keyOf(r)} className="[overflow-wrap:anywhere]">{nameOf(r.metricId)}, {periodText(r.period, metricOf(r.metricId)?.period ?? "month")}: {r.detail}</li>
-              ))}
-            </ul>
-            <div className="flex flex-wrap justify-center gap-2">
-              {draft?.next ? <Button type="button" className="h-11" onClick={() => window.location.assign(draft.next!)}>Go on</Button> : <>
-              {one && usedPage && <Link href={`/metrics/${usedPage}`} className={cn(buttonVariants(), "h-11")}>Open {one.name}</Link>}
-              {one ? <Link href="/metrics" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>All metrics</Link> : sourceId !== null && <Link href={`/sources/spreadsheet/${sourceId}`} className="inline-flex min-h-11 items-center underline">See this spreadsheet</Link>}
-              </>}
-            </div>
-          </div>
-        );
-      })()}
+      {stage === "sent" && sent && (
+        <DoneScreen sent={sent} last={last} one={single} metrics={metrics} numberStyle={numberStyle} draft={draft} usedPage={usedPage} sourceId={sourceId} />
+      )}
     </div>
   );
 }
