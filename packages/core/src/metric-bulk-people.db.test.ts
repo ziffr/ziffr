@@ -47,6 +47,20 @@ describe("changing who owns, submits and sees many Metrics", () => {
     expect(await t.submits(t.a, t.ben)).toBe(false);
   });
 
+  it("with Ask them now asks for the ended period on a Workflow, and not whose own spreadsheet fills it", async () => {
+    const t = await team();
+    const config = { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] };
+    const flow = (await db().from("workflows").insert({ workspace_id: t.w.id, name: "Ask", owner_id: t.sara, config }).select("id").single()).data!.id as number;
+    await db().from("metrics").update({ workflow_id: flow }).eq("id", t.a);
+    const source = await db().from("spreadsheet_sources").insert({ workspace_id: t.w.id, person_id: t.ben, name: "x" }).select("id").single();
+    await db().from("spreadsheet_places").insert({ id: crypto.randomUUID(), source_id: source.data!.id, workspace_id: t.w.id, metric_id: t.b, shape: "single", detail: "{}" }).throwOnError();
+    await applyChange(t.as, "submitters", [t.a, t.b], { mode: "add", person: t.ben, askNow: true });
+    const prompts = (await db().from("prompts").select("metric_id, period_start").eq("workspace_id", t.w.id)).data!;
+    expect(prompts.map((p) => p.metric_id)).toEqual([t.a]);
+    const states = (await db().from("period_states").select("period_start, done_steps").eq("metric_id", t.a)).data!;
+    expect(states.map((s) => s.period_start)).toEqual([prompts[0].period_start]);
+  });
+
   it("asks once for all of them with Ask them now", async () => {
     const t = await team();
     expect(await applyChange(t.as, "submitters", [t.a, t.b], { mode: "add", person: t.ben, askNow: true })).toMatchObject({ changed: 2 });

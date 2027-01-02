@@ -1,17 +1,18 @@
 // Putting a Metric on a rhythm from the Schedule: who is offered it, which Workflow it takes, and who is refused.
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
 import { isFedMetric } from "./feed-people";
 import { askingStops, nextPromptWays } from "./prompt-preview";
-import { createMetric, metricEffects, type MetricInput } from "./metrics";
+import { createAlert } from "./alerts";
+import { addSubmitters, createMetric, metricEffects, type MetricInput } from "./metrics";
 import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { addPeopleAsSubmitters, askJoined, createWithPeople } from "./waiting-submitters";
 import { runWorkflows } from "./workflow-engine";
 
 const cleanups: (() => Promise<void>)[] = [];
-afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
+afterEach(async () => { vi.useRealTimers(); for (const c of cleanups.splice(0)) await c(); });
 async function ws() { const w = await workspace(); cleanups.push(w.cleanup); return w; }
 
 const NOW = new Date("2027-01-02T12:00:00Z"); // a Saturday
@@ -220,5 +221,34 @@ describe("a spreadsheet of one of two Submitters", () => {
     expect((await rowsOf("prompts", { metric_id: m.id })).length).toBeGreaterThan(0);
     const asked = (await rowsOf("prompts", { metric_id: m.id })).map((p) => p.submitter_id);
     expect(asked).toEqual([ben]);
+  });
+});
+
+describe("the first request to a Submitter added to a Metric with a Workflow", () => {
+  const setup = async (today: string) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(`${today}T12:00:00Z`));
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const config = { dueWorkingDays: 3, steps: [{ type: "remind", daysBefore: 1 }, { type: "escalate", daysAfter: 0, to: "owner" }] };
+    const flow = (await db().from("workflows").insert({ workspace_id: w.id, name: "Ask", owner_id: sara, config }).select("id").single()).data!.id as number;
+    const m = await w.metric(sara, { workflow_id: flow }); await w.token(m.id, sara);
+    await createAlert(w.actor(sara), { metricId: m.id, condition: { kind: "missing_after_due" } });
+    await addSubmitters(w.actor(sara), m.id, [ben], metricEffects);
+    const asked = async () => (await rowsOf("prompts", { metric_id: m.id })).map((p) => p.submitter_id).sort();
+    expect(await asked()).toEqual([ben]);
+    return { w, m, sara, ben, asked };
+  };
+
+  it("leaves the other Submitters to the next run, which does not ask the new one again", async () => {
+    const t = await setup("2027-01-02");
+    await runWorkflows(t.w.id, "2027-01-02", t.sara);
+    expect(await t.asked()).toEqual([t.sara, t.ben].sort());
+  });
+  it("after the Due Date sends the request, and nothing reminds, escalates or alerts for that period", async () => {
+    const t = await setup("2027-01-20");
+    const before = (await rowsOf("deliveries", { workspace_id: t.w.id })).length;
+    await runWorkflows(t.w.id, "2027-01-20", t.sara);
+    expect(await t.asked()).toEqual([t.ben]);
+    expect(await rowsOf("deliveries", { workspace_id: t.w.id })).toHaveLength(before);
   });
 });
