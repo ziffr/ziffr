@@ -209,6 +209,12 @@ A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please
 
 **Your spreadsheets** are listed below the file field. Each has its own page, where you can see what was not sent last time, rename it, delete it or forget a single place. Deleting it keeps the recorded values. An email about held figures leads straight to it. Only you see your spreadsheets.
 
+## Be reminded to upload again
+
+After saving, Ziffr asks how the next number should arrive: **Remind me to upload the file**, **Fetch it by itself** or **Neither**. A Metric's page has the same reminder as a tick, and so does the Schedule for a Metric your file fills. It is off until you choose it.
+
+The reminder is a message "Upload your new file" with a button to the upload page. It goes only to you, once per period, on the Metric's rhythm (weekdays, every day for a daily Metric), and only while the period that ended has no value. It follows your delivery settings and waits while you are Away. Nobody else is asked.
+
 ## Let a spreadsheet come by itself
 
 For a spreadsheet whose numbers you have confirmed once, Ziffr can take each new version from a folder in OneDrive, SharePoint or Google Drive. On the spreadsheet's page:

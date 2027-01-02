@@ -1,6 +1,7 @@
 // The Upload Reminder (GLOSSARY: Upload Reminder): a message to the person whose own spreadsheet fills a Metric, to
 // upload the file again. It is not a Prompt: it asks nobody for a value, and nobody else is ever told. It is off until
 // the person switches it on, goes once per period on the Metric's cadence, and only while that period has no value.
+import { visibleMetricIds } from "./access";
 import { Forbidden, type Actor } from "./actor";
 import { isAskingDay } from "./asking-schedule";
 import { awayAmong } from "./away-counts";
@@ -11,6 +12,7 @@ import { yearStartFor } from "./fiscal-year";
 import { mailRepliesReturn, reachOf, stoppedWays } from "./prompt-reach";
 import { routePrompts, type PromptWay } from "./prompt-route";
 import { offeredWays, teamsOffered } from "./teams-api";
+import { usableToken, type TokenRow } from "./tokens";
 import type { AskingSchedule, Period, SourceId } from "./types";
 import { addDays, parseISO } from "date-fns";
 import { isoDay } from "./iso-day";
@@ -46,19 +48,25 @@ async function placesOf(ws: string, filter: { personId?: string; onlyOn?: boolea
   });
 }
 
-/** The Metrics of these that a person may still send values for from a file, by person: a member who holds their own
- * Submitter Token, on a Metric that takes values. A saved Place outlives the right to send. */
-async function maySend(ws: string, metricIds: number[]) {
+/** The Metrics of these that each of these people may still send values for from a file: a member who sees the Metric and
+ * holds a Token on it that counts on `day` (their own, or a Stand-in Token still in force), on a Metric that takes
+ * values. A saved Place outlives the right to send, and a message must never name a Metric they no longer see. */
+async function maySend(ws: string, metricIds: number[], persons: string[], day: string) {
   const [metrics, tokens, members] = await Promise.all([
     getMetrics(ws),
-    db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", metricIds),
+    db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).in("metric_id", metricIds),
     db().from("memberships").select("user_id").eq("workspace_id", ws),
   ]);
   if (tokens.error || members.error) throw new Error(UNREAD);
-  const open = new Map(metrics.filter((m) => metricIds.includes(m.id) && !m.archived_at && !m.formula && m.sources.includes("web_form")).map((m) => [m.id, m]));
-  const held = new Set((tokens.data ?? []).map((t) => `${t.submitter_id}:${t.metric_id}`));
+  const open = metrics.filter((m) => metricIds.includes(m.id) && !m.archived_at && !m.formula && m.sources.includes("web_form"));
+  const held = (tokens.data ?? []) as TokenRow[];
   const inside = new Set((members.data ?? []).map((m) => m.user_id as string));
-  return (person: string, metricId: number) => (inside.has(person) && held.has(`${person}:${metricId}`) ? (open.get(metricId) ?? null) : null);
+  const may = new Map<string, (typeof open)[number]>();
+  for (const person of persons.filter((p) => inside.has(p))) {
+    const seen = await visibleMetricIds(ws, person, open);
+    for (const m of open) if (seen.has(m.id) && usableToken(held.filter((t) => Number(t.metric_id) === m.id), person, day)) may.set(`${person}:${m.id}`, m);
+  }
+  return (person: string, metricId: number) => may.get(`${person}:${metricId}`) ?? null;
 }
 
 /** The way a reminder reaches the person: their own choice for requests, less what they stopped. Null: none. */
@@ -71,12 +79,13 @@ async function wayFor(ws: string, personId: string, sources: SourceId[]): Promis
 }
 
 /** The actor's own Places for these Metrics, and the Metrics among them they may send values for. */
-async function ownPlaces(actor: Actor, metricIds: unknown) {
+async function ownPlaces(actor: Actor, metricIds: unknown, now: Date) {
   if (actor.key || actor.viaKey || !actor.personId) throw new Forbidden();
   if (!Array.isArray(metricIds) || !metricIds.length || metricIds.length > MOST || !metricIds.every((id) => Number.isSafeInteger(id) && id > 0)) throw new Forbidden();
   const ids = [...new Set(metricIds as number[])];
   const places = await placesOf(actor.workspaceId, { personId: actor.personId, metricIds: ids });
-  const may = await maySend(actor.workspaceId, ids);
+  const today = localTime(now, (await workspaceClock(actor)).timeZone).day;
+  const may = await maySend(actor.workspaceId, ids, [actor.personId], today);
   const metrics = ids.flatMap((id) => {
     const m = places.some((p) => p.metric_id === id) ? may(actor.personId, id) : null;
     return m ? [m] : [];
@@ -88,7 +97,7 @@ async function ownPlaces(actor: Actor, metricIds: unknown) {
 
 /** When the next reminder for each of these Metrics would go, and how. */
 export async function uploadReminderNext(actor: Actor, metricIds: unknown, now: Date = new Date()): Promise<UploadReminderNext[]> {
-  const { places, metrics } = await ownPlaces(actor, metricIds);
+  const { places, metrics } = await ownPlaces(actor, metricIds, now);
   const ws = actor.workspaceId;
   const clock = await workspaceClock(actor);
   const today = localTime(now, clock.timeZone).day;
@@ -110,7 +119,7 @@ export async function uploadReminderNext(actor: Actor, metricIds: unknown, now: 
  * the period that has just ended is left out, so the first reminder is for the next one. */
 export async function setUploadReminder(actor: Actor, metricIds: unknown, on: unknown, now: Date = new Date()): Promise<void> {
   refuseInDemo(actor);
-  const { places, metrics } = await ownPlaces(actor, metricIds);
+  const { places, metrics } = await ownPlaces(actor, metricIds, now);
   const ws = actor.workspaceId;
   const today = localTime(now, (await workspaceClock(actor)).timeZone).day;
   for (const m of metrics) {
@@ -129,7 +138,8 @@ export async function myUploadReminders(actor: Actor, now: Date = new Date()): P
   const ws = actor.workspaceId;
   const places = await placesOf(ws, { personId: actor.personId, onlyOn: true });
   if (!places.length) return [];
-  const may = await maySend(ws, places.map((p) => p.metric_id));
+  const today = localTime(now, (await workspaceClock(actor)).timeZone).day;
+  const may = await maySend(ws, places.map((p) => p.metric_id), [actor.personId], today);
   const ids = [...new Set(places.map((p) => p.metric_id))].filter((id) => may(actor.personId, id)).slice(0, MOST);
   return ids.length ? uploadReminderNext(actor, ids, now) : [];
 }
@@ -139,7 +149,7 @@ export async function myUploadReminders(actor: Actor, now: Date = new Date()): P
 export async function sendUploadReminders(ws: string, day: string): Promise<number> {
   const places = await placesOf(ws, { onlyOn: true });
   if (!places.length) return 0;
-  const may = await maySend(ws, [...new Set(places.map((p) => p.metric_id))]);
+  const may = await maySend(ws, [...new Set(places.map((p) => p.metric_id))], [...new Set(places.map((p) => p.person))], day);
   const away = await awayAmong(ws, [...new Set(places.map((p) => p.person))], day);
   let sent = 0;
   for (const person of new Set(places.map((p) => p.person))) {

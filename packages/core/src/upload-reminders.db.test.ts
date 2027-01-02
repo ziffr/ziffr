@@ -34,6 +34,19 @@ describe("the Upload Reminder", () => {
     await expect(setUploadReminder(w.actor(me), ["1"], true, now)).rejects.toThrow();
   });
 
+  it("does not count an expired Stand-in Token", async () => {
+    const stand = await w.person("member");
+    const m = (await w.metric(other)).id;
+    await w.token(m, other, { stand_in_id: stand });
+    await w.token(m, stand, { stands_in_for: other, expires_at: "2027-01-01" });
+    const source = await insertRow("spreadsheet_sources", { workspace_id: w.id, person_id: stand });
+    await insertRow("spreadsheet_places", { id: crypto.randomUUID(), source_id: source.id, workspace_id: w.id, metric_id: m, shape: "single", detail: "{}", remind: true });
+    await expect(uploadReminderNext(w.actor(stand), [m], now)).rejects.toThrow();
+    await expect(setUploadReminder(w.actor(stand), [m], true, now)).rejects.toThrow();
+    expect(await sendUploadReminders(w.id, "2027-02-01")).toBe(0);
+    expect(await notices()).toHaveLength(0);
+  });
+
   it("sends nothing at switching on, then once per period, only to them", async () => {
     await setUploadReminder(w.actor(me), [metric], true, now);
     const [next] = await uploadReminderNext(w.actor(me), [metric], now);

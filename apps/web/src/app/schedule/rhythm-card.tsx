@@ -9,6 +9,8 @@ import type { FirstRequest, RhythmChoices, RhythmRow } from "@ziffr/core/schedul
 import { Button, buttonVariants } from "@/components/ui/button";
 import { shown, unwrap } from "@/lib/action-error";
 import { askOnRhythm } from "./actions";
+import { setReminderAction } from "@/app/sources/spreadsheet/reminder-actions";
+import { reminderWords } from "@/app/sources/spreadsheet/reminder-words";
 
 type Period = RhythmRow["period"];
 const ADVERB: Record<Period, string> = { day: "Daily", week: "Weekly", month: "Monthly", quarter: "Quarterly", year: "Yearly" };
@@ -42,6 +44,19 @@ export function RhythmCard({ choices, others }: { choices: RhythmChoices; others
   const [busy, setBusy] = useState<number | null>(null);
   const { rows, total, next } = choices;
   const firstAskable = rows.find((r) => !r.fed && !done[r.id]);
+  const [reminded, setReminded] = useState<Record<number, string>>({});
+  const remind = (id: number) => {
+    setBusy(id);
+    setFailed(({ [id]: _, ...rest }) => rest);
+    start(async () => {
+      try {
+        const [next] = unwrap(await setReminderAction([id], true));
+        setReminded((d) => ({ ...d, [id]: `Done. ${reminderWords(next!)}.` }));
+      } catch (e) {
+        setFailed((f) => ({ ...f, [id]: shown(e) }));
+      }
+    });
+  };
   const ask = (id: number) => {
     setBusy(id);
     setFailed(({ [id]: _, ...rest }) => rest);
@@ -68,6 +83,9 @@ export function RhythmCard({ choices, others }: { choices: RhythmChoices; others
                 <p className="font-semibold">{r.name}</p>
                 <p className="text-sm text-muted-foreground">{line(r)}</p>
               </div>
+              {r.fed?.kind === "spreadsheet" && r.fed.mine && (reminded[r.id] || r.fed.reminds
+                ? <p role="status" className="w-full text-sm">{reminded[r.id] ?? "Ziffr reminds you to upload the file."}</p>
+                : <Button type="button" variant="outline" disabled={pending} onClick={() => remind(r.id)} className="min-h-12 px-4 max-sm:w-full">Remind me to upload</Button>)}
               {!answer && (r.fed ? (
                 <Link href={r.fed.kind === "spreadsheet" && r.fed.mine ? `/metrics/${r.slug}/upload` : `/metrics/${r.slug}`} className={buttonVariants({ variant: "outline", className: "min-h-12 px-4 max-sm:w-full" })}>
                   {r.fed.kind === "spreadsheet" && r.fed.mine ? "Upload a new file" : "See where it comes from"}
