@@ -495,8 +495,8 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
 
       {tab === "settings" && (
         <SettingsTab
-          actor={actor} metric={metric} shown={shown} demo={demo} canEdit={canEdit} isOwner={isOwner} rating={rating} tokens={tokens} people={peopleById}
-          mine={mine} byFile={byFile} canCorrect={Boolean(byHand)} workflows={workflows as Workflow[]} workflowId={workflowId} seen={seenMetrics} series={series} last={last?.period} today={today}
+          actor={actor} metric={shown} calculation={metric.formula ? { whole: shown.formula === metric.formula } : null} demo={demo} canEdit={canEdit} isOwner={isOwner} rating={rating} tokens={tokens} people={peopleById}
+          mine={mine} byFile={byFile} canCorrect={Boolean(byHand)} workflows={workflows as Workflow[]} workflowId={workflowId} seen={seenMetrics.map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, workflow_id: (m as { workflow_id?: number | null }).workflow_id ?? null }))} series={Object.fromEntries(seenMetrics.map((m) => [m.slug, series[m.slug] ?? []]))} last={last?.period} today={today}
           range={range} now={now} derived={derived} formula={formula} yearStart={yearStart} attainmentMethod={attainmentMethod} otherNames={otherNames} notSetUp={notSetUp}
           edit={{ rating, metric: shown, allowedRange: range.forEdit, otherNames, money: moneyUnit(profile!.currency), numberStyle, attainmentMethod, fixed: obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null }}
           workflowCard={!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}

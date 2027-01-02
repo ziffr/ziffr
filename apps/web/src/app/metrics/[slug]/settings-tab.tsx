@@ -49,7 +49,7 @@ type Range = RangeFacts;
 
 /** What the page hands the tab. `metric` is the stored one; `shown` names only inputs this person sees. */
 export type SettingsTabProps = {
-  actor: Actor; metric: Metric; shown: Metric; demo: boolean; canEdit: boolean; isOwner: boolean; rating: boolean;
+  actor: Actor; /** The Metric, its formula naming only what this person sees. */ metric: Metric; /** Set for a Derived Metric; `whole` when they see every input of it. */ calculation: { whole: boolean } | null; demo: boolean; canEdit: boolean; isOwner: boolean; rating: boolean;
   tokens: { feed?: unknown }[]; people: Record<string, Profile>;
   mine: { id: number; usedAt: string; remind: boolean } | null; byFile: boolean; canCorrect: boolean;
   workflows: Workflow[]; workflowId: number | null;
@@ -81,10 +81,10 @@ function AlsoPeople({ children }: { children: ReactNode }) {
 
 /** The whole tab. */
 export async function SettingsTab(p: SettingsTabProps) {
-  const { actor, metric, shown, demo, canEdit, rating, yearStart } = p;
+  const { actor, metric, calculation, demo, canEdit, rating, yearStart } = p;
   const span = periodWord(metric.period);
   const fed = p.tokens.some((t) => t.feed);
-  const source = sourceKind(metric, { fed, byFile: p.byFile });
+  const source = calculation ? "calculated" : sourceKind(metric, { fed, byFile: p.byFile });
   const calculated = source === "calculated";
   const workflow = p.workflows.find((w) => w.id === p.workflowId);
   const alsoUsedBy = workflow ? p.seen.filter((m) => m.workflow_id === workflow.id && m.id !== metric.id).length : 0;
@@ -93,12 +93,12 @@ export async function SettingsTab(p: SettingsTabProps) {
   const edit = (part: "rule" | "forecasts" | "note" | "range", label?: string) => (canEdit ? <EditDetails {...p.edit} part={part} label={label} /> : undefined);
   const expected = !calculated && fed ? await expectedSetting(actor, metric.id).catch(() => null) : null;
   // A formula is offered for editing only to who sees every input of it: `shown` leaves out the ones they do not.
-  const mayEditFormula = Boolean(metric.formula) && shown.formula === metric.formula && canEdit && !demo && !metric.archived_at;
+  const mayEditFormula = Boolean(calculation?.whole) && canEdit && !demo && !metric.archived_at;
   const choices = mayEditFormula ? (await formulaChoices(actor).catch(() => [])).filter((c) => c.period === metric.period && c.slug !== metric.slug) : [];
   // The next period a calculation waits for, and which of its inputs have no number for it yet.
   const next = p.last ? shiftPeriod(p.last, metric.period, 1) : null;
-  const waitingFor = metric.formula && next && next < p.today && typeof shown.formula === "string"
-    ? formulaInputs(shown.formula).filter((slug) => !p.series[slug]?.some((v) => v.period === next)).map((slug) => p.seen.find((m) => m.slug === slug)?.name).filter(Boolean)
+  const waitingFor = calculation && next && next < p.today && typeof metric.formula === "string"
+    ? formulaInputs(metric.formula).filter((slug) => !p.series[slug]?.some((v) => v.period === next)).map((slug) => p.seen.find((m) => m.slug === slug)?.name).filter(Boolean)
     : [];
   const now = { people: "Now: people type it in.", file: "Now: your spreadsheet file.", system: "Now: another system.", calculated: "Now: calculated." }[source];
   const canChange = canEdit && !demo && !calculated && !rating && !metric.archived_at;
