@@ -171,7 +171,7 @@ export function ExtraSettings({ kind, choices, copiedWorkflow = false }: { kind:
         <div className="sm:col-span-2">
           <Label htmlFor={`${id}-wf`} className="mb-1.5 block">Workflow</Label>
           <NativeSelect data-workflow-select="" id={`${id}-wf`} className="w-full" value={v.workflowId} onChange={(e) => set({ workflowId: e.target.value })}>
-            <option value="">None: values publish as they come</option>
+            <option value="">No checks or approval: values publish as they come</option>
             {choices.workflows.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
           </NativeSelect>
           <p className="mt-1 text-xs text-muted-foreground">The Workflow also decides which values count as unusual.</p>

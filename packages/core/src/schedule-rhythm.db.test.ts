@@ -2,7 +2,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { putOnRhythm, rhythmChoices } from "./schedule-rhythm";
+import { createMetric, type MetricInput } from "./metrics";
+import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
 import { workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -82,5 +83,59 @@ describe("putting a Metric on a rhythm", () => {
     await expect(putOnRhythm(w.actor(sara), fed.id)).rejects.toThrow(/come in on their own/);
     expect(await flowsOf(w.id)).toEqual([]);
     expect(await workflowOf(m.id)).toBeNull();
+  });
+});
+
+describe("\"Ask me every month\" at creation", () => {
+  const asked: string[] = [];
+  const effects = { recordCreated: async () => undefined, promptSubmitter: async (_: number, person: string) => { asked.push(person); return false as const; } };
+  const make = async (w: Awaited<ReturnType<typeof ws>>, who: string, more: Partial<MetricInput>, role: "owner" | "member" = "owner") => {
+    asked.length = 0;
+    return createMetric(w.actor(who, role), { name: "Deals", submitters: [who], ...more }, effects);
+  };
+
+  it("ticked makes the creator's own Workflow, asks now and reuses it for the next one", async () => {
+    const w = await ws(); const ann = await w.person("admin"); const sara = await w.person("member");
+    await db().from("workflows").insert({ workspace_id: w.id, name: "Ann's", owner_id: ann, config: { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] } });
+    const first = await make(w, sara, { askEvery: true }, "member");
+    expect(asked).toEqual([sara]);
+    const second = await make(w, sara, { name: "Churn", askEvery: true }, "member");
+    const id = (await workflowOf(first.id))!;
+    expect(await workflowOf(second.id)).toBe(id);
+    expect((await db().from("workflows").select("owner_id").eq("id", id).single()).data!.owner_id).toBe(sara);
+    expect(await flowsOf(w.id)).toHaveLength(2);
+    expect(first.notAsked).toBeUndefined();
+  });
+  it("unticked or fed asks nobody and makes no Workflow", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    for (const more of [{ askEvery: false }, { askEvery: true, connectWay: "spreadsheet" }, { askEvery: false, connectWay: "system" }]) {
+      const made = await make(w, sara, { name: `M ${JSON.stringify(more)}`, ...more });
+      expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[], true, null]);
+    }
+    expect(await flowsOf(w.id)).toEqual([]);
+  });
+  it("left out by a program changes nothing", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const made = await make(w, sara, {});
+    expect([asked, await workflowOf(made.id)]).toEqual([[sara], null]);
+  });
+  it("previews the next request for a later period than the one asked with the save", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const got = (await rhythmPreview(w.actor(sara), NOW))!;
+    expect(got.month).toMatchObject({ day: "2027-02-01", hour: 8, workflowId: null });
+  });
+});
+
+describe("a spreadsheet connected after the Metric was made", () => {
+  it("makes it fed, in the listing and when putting it on a rhythm", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara, { name: "Revenue" });
+    const source = await db().from("spreadsheet_sources").insert({ workspace_id: w.id, person_id: sara, name: "x" }).select("id").single();
+    expect(source.error).toBeNull();
+    const placed = await db().from("spreadsheet_places").insert({ id: crypto.randomUUID(), source_id: source.data!.id, workspace_id: w.id, metric_id: m.id, shape: "single", detail: "{}" });
+    expect(placed.error).toBeNull();
+    expect((await rhythmChoices(w.actor(sara), NOW))!.rows[0].fed).toEqual({ kind: "spreadsheet" });
+    await expect(putOnRhythm(w.actor(sara), m.id)).rejects.toThrow(/come in on their own/);
+    expect(await flowsOf(w.id)).toEqual([]);
   });
 });

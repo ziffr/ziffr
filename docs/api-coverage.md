@@ -217,6 +217,8 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `setUpStep` (pack-setup.ts): Packs
 - `rhythmChoices` (schedule-rhythm.ts): what the empty Schedule offers; changes nothing, and a program reads Metrics and Workflows
 - `putOnRhythm` (schedule-rhythm.ts): the Schedule's one-click button; a program uses create_workflow, set_metric_workflow and set_submitters
+- `joinOwnWorkflow` (schedule-rhythm.ts): the New metric box "Ask me every …"; a program uses create_workflow and set_metric_workflow
+- `rhythmPreview` (schedule-rhythm.ts): the words beside that box; changes nothing
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
 - `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own

@@ -268,8 +268,10 @@ export async function createWithPeople<T extends object>(actor: Actor, submitter
   const made = await create(ids.filter((id) => !contacts.includes(id)), hold);
   const metricId = (made as { id?: unknown } | null)?.id;
   if (typeof metricId !== "number" || !later.length) return made;
+  // Where nobody is to be asked (the "Ask me every …" box), those added now get no first request either.
+  const quiet = (made as { quiet?: boolean }).quiet ? { ...effects, promptSubmitter: async () => false as const } : effects;
   try {
-    for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), effects, transport);
+    for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), quiet, transport);
   } catch (e) {
     console.error(`Waiting Submitters: not everyone could be added to a new Metric (${e instanceof Error ? e.message : "error"}).`);
     // A Stand-in is set on a Submitter's Token, which may not be there.

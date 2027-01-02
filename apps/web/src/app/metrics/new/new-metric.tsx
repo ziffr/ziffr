@@ -1,5 +1,6 @@
 // New metric (spec 0150; GLOSSARY: Metric, Metric Catalog): everything the wizard is drawn from, shared by its own page
 // and by First Steps (spec 0151), so both show the very same wizard.
+import { rhythmPreview } from "@ziffr/core/schedule-rhythm";
 import { NativeSelect } from "@/components/ui/native-select";
 import { feedChoices } from "@ziffr/core/feeds";
 import { feedTemplates } from "@ziffr/core/feed-template-download";
@@ -118,8 +119,8 @@ export async function NewMetric({ sp, onboarding }: { sp: NewMetricQuery; onboar
   const seen = await visibleMetricIds(viewer, allMetrics);
   const own = allMetrics.filter((m) => !isArchived(m) && seen.has(m.id)).slice(0, 2000).map((m) => ({ slug: m.slug, name: m.name }));
   const packs = mayAddPack(actor) ? (await packMetricChoices(actor).catch(() => [])).flatMap((p) => p.entries.filter((e) => e.onePer === null).map((e) => ({ installId: p.installId, pack: p.name, key: e.key, name: e.name, period: e.period, unit: e.unit }))) : [];
-  const [account, ways] = await Promise.all([signedIn(), newMetricAskWays(actor)]);
-  const askMe = { email: account?.verifiedEmail ?? null, ways: ways.map((c) => CONNECTORS[c].label), workflowId: copy?.workflow ? String(copy.workflow.id) : "", workflows: choices.workflows };
+  const [account, ways, every] = await Promise.all([signedIn(), newMetricAskWays(actor), rhythmPreview(actor)]);
+  const askMe = { email: account?.verifiedEmail ?? null, ways: ways.map((c) => CONNECTORS[c].label), workflowId: copy?.workflow ? String(copy.workflow.id) : "", workflows: choices.workflows, every };
   const fit = profile.industry ? { industry: profile.industry, segment: profile.segment, label: INDUSTRY_LABEL[profile.industry] } : null;
   // A new money Metric starts with the unit of the Workspace Profile's currency (spec 0022), one from the catalog too.
   const money = moneyUnit(profile.currency);

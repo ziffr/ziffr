@@ -7,18 +7,19 @@ import { can, Forbidden, Refused, type Actor } from "./actor";
 import { waysFor } from "./deliveries";
 import { inDemoVisit } from "./demo-visitor-words";
 import { db } from "./db";
-import { feedIdsAmong } from "./feed-people";
 import { yearStartFor } from "./fiscal-year";
 import { lockedKitThings } from "./kit-lock";
 import { addSubmitters, metricEffects } from "./metrics";
+import { SOURCES } from "./metric-choices";
 import { addDaysTo, askingHour, nextAskingDay, nextAskingRun } from "./asking-schedule";
 import { mailRepliesReturn, reachOf, stoppedWays } from "./prompt-reach";
 import { describeWithStops, routePrompts } from "./prompt-route";
 import { peopleIn } from "./submissions";
 import { offeredWays, teamsOffered } from "./teams-api";
+import type { YearStart } from "./periods";
 import type { AskingSchedule, Metric, Period, SourceId, WorkflowConfig } from "./types";
 import { localTime, workspaceClock } from "./workspace-clock";
-import { getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { openWorkflowRows } from "./workflow-rows";
 import { defaultDueWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
@@ -60,16 +61,69 @@ export function fitsPlainAsk(config: WorkflowConfig, period: Period): boolean {
   return DAYS_THAT_FIT[period].includes(days.kind);
 }
 
-/** The actor's own oldest Workflow a Metric of this period would join. Never another's: a Workflow's owner may later
- * add Approvers, who would then see the values of every Metric on it. */
-async function fittingWorkflow(actor: Actor, period: Period): Promise<{ id: number; config: WorkflowConfig } | null> {
+const UNREAD = "Ziffr could not check how this Metric is set up. Try again in a moment.";
+
+/** The actor's own open Workflows, oldest first, without those of a locked Starter Kit. Never another's: a Workflow's
+ * owner may later add Approvers, who would then see the values of every Metric on it. A failed read throws. */
+async function ownWorkflows(actor: Actor): Promise<{ id: number; config: WorkflowConfig }[]> {
   const ws = actor.workspaceId;
-  const [{ data }, locked] = await Promise.all([
-    db().from("workflows").select("id, config").eq("workspace_id", ws).eq("owner_id", actor.personId).order("id"),
+  const [data, locked] = await Promise.all([
+    allRows((from, to) => mustRead(db().from("workflows").select("id, config").eq("workspace_id", ws).eq("owner_id", actor.personId).order("id").range(from, to), UNREAD)),
     lockedKitThings(ws),
   ]);
   const rows = (await openWorkflowRows(ws, data)) as unknown as { id: number; config: WorkflowConfig }[];
-  return rows.find((w) => !locked.workflow.has(w.id) && fitsPlainAsk(w.config, period)) ?? null;
+  return rows.filter((w) => !locked.workflow.has(w.id));
+}
+
+/** The one of them a Metric of this period would join. */
+const fitting = (flows: { id: number; config: WorkflowConfig }[], period: Period) => flows.find((w) => fitsPlainAsk(w.config, period)) ?? null;
+
+/** Ids per request, so a long list neither overruns the address nor the database's row limit. */
+const CHUNK = 200;
+
+/** Who submits these Metrics, which of those are Feeds, and which Metrics a spreadsheet fills (`connect_way` only says
+ * what was chosen at creation, so a spreadsheet connected later is seen by its place). Every failed read throws: a fed
+ * Metric must never pass for one to ask about. */
+async function comingIn(ws: string, ids: number[]) {
+  const tokens: { metric_id: number; submitter_id: string }[] = [];
+  const placed = new Set<number>();
+  for (let i = 0; i < ids.length; i += CHUNK) {
+    const part = ids.slice(i, i + CHUNK);
+    const [t, p] = await Promise.all([
+      allRows((from, to) => mustRead(db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", part).is("stands_in_for", null).order("id").range(from, to), UNREAD)),
+      allRows((from, to) => mustRead(db().from("spreadsheet_places").select("metric_id").eq("workspace_id", ws).in("metric_id", part).order("id").range(from, to), UNREAD)),
+    ]);
+    tokens.push(...(t as { metric_id: number; submitter_id: string }[]));
+    for (const row of p) placed.add(Number((row as { metric_id: number }).metric_id));
+  }
+  const people = [...new Set(tokens.map((t) => t.submitter_id))];
+  const feeds = new Set<string>();
+  for (let i = 0; i < people.length; i += CHUNK) {
+    const { data } = await mustRead(db().from("feeds").select("person_id").in("person_id", people.slice(i, i + CHUNK)), UNREAD);
+    for (const f of data ?? []) feeds.add(f.person_id as string);
+  }
+  const of = (id: number) => [...new Set(tokens.filter((t) => t.metric_id === id).map((t) => t.submitter_id))];
+  const fedBy = (m: { id: number; connect_way?: string | null }): { kind: FedBy["kind"]; feedId?: string } | null => {
+    if (m.connect_way === "system") return { kind: "system" };
+    if (m.connect_way === "spreadsheet" || placed.has(m.id)) return { kind: "spreadsheet" };
+    const feedId = of(m.id).find((id) => feeds.has(id));
+    return feedId ? { kind: "feed", feedId } : null;
+  };
+  return { of, fedBy };
+}
+
+const askingOf = (config: WorkflowConfig): AskingSchedule => config.asking ?? { hour: null, days: { kind: "every_day" } };
+
+/** The first run day that asks for a period not `taken` whose Due Date has not passed. */
+function runDay(config: WorkflowConfig, period: Period, yearStart: YearStart, clock: { runHour: number }, local: ReturnType<typeof localTime>, taken: ReadonlySet<string>) {
+  const asking = askingOf(config);
+  let day = nextAskingRun(asking, clock.runHour, local);
+  for (let i = 0; day && i < 800; i++) {
+    const working = workingPeriod(day, period, yearStart);
+    if (!taken.has(working) && dueDate(working, period, config) >= local.day) break;
+    day = nextAskingDay(asking.days, addDaysTo(day, 1));
+  }
+  return day;
 }
 
 /** The run day the first request goes on, as the run decides it (workflow-engine): a period that already has a value or
@@ -88,14 +142,8 @@ async function firstRequest(actor: Actor, metric: Metric, config: WorkflowConfig
     teamsOffered(ws),
   ]);
   const taken = new Set([...(values.data ?? []), ...(states.data ?? [])].map((r) => String(r.period_start)));
-  const local = localTime(now, clock.timeZone);
-  const asking = config.asking ?? { hour: null, days: { kind: "every_day" as const } };
-  let day = nextAskingRun(asking, clock.runHour, local);
-  for (let i = 0; day && i < 800; i++) {
-    const period = workingPeriod(day, metric.period, yearStart);
-    if (!taken.has(period) && dueDate(period, metric.period, config) >= local.day) break;
-    day = nextAskingDay(asking.days, addDaysTo(day, 1));
-  }
+  const asking = askingOf(config);
+  const day = runDay(config, metric.period, yearStart, clock, localTime(now, clock.timeZone), taken);
   const input = { chosen, accepts: offeredWays(metric.sources as SourceId[], teams), mailReplies, reach };
   const route = describeWithStops(input, routePrompts(input), stops.get(personId) ?? new Set());
   return { day, hour: askingHour(asking, clock.runHour), way: route.ok ? `by ${route.text.replace(/^By /, "")}` : null, problem: route.ok ? null : route.text };
@@ -107,34 +155,26 @@ const plainConfig = (period: Period): WorkflowConfig => {
   return { dueWorkingDays: defaultDueWorkingDays(asking, period), steps: [{ type: "publish", lock: false }], asking };
 };
 
-/** The actor's own Metrics that take values and have no Archive date, and each one's Submitters. */
+/** The actor's own Metrics that take values and have no Archive date, each with its Workflow. */
 async function ownMetrics(actor: Actor) {
   const ws = actor.workspaceId;
-  const [all, locked] = await Promise.all([getMetrics(ws), lockedKitThings(ws)]);
-  const { data: flows } = await db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).eq("owner_id", actor.personId);
-  const flowOf = new Map((flows ?? []).map((r) => [Number(r.id), r.workflow_id as number | null]));
-  const own = all
-    .filter((m) => m.owner_id === actor.personId && !m.formula && !m.archived_at && !locked.metric.has(m.id))
+  const [all, locked, flows] = await Promise.all([
+    getMetrics(ws),
+    lockedKitThings(ws),
+    allRows((from, to) => mustRead(db().from("metrics").select("id, workflow_id").eq("workspace_id", ws).eq("owner_id", actor.personId).order("id").range(from, to), UNREAD)),
+  ]);
+  const flowOf = new Map(flows.map((r) => [Number((r as { id: number }).id), (r as { workflow_id: number | null }).workflow_id]));
+  return all
+    .filter((m: Metric) => m.owner_id === actor.personId && !m.formula && !m.archived_at && !locked.metric.has(m.id))
     .map((m) => ({ ...m, workflow_id: flowOf.get(m.id) ?? null }));
-  const { data } = own.length
-    ? await db().from("tokens").select("metric_id, submitter_id").eq("workspace_id", ws).in("metric_id", own.map((m) => m.id)).is("stands_in_for", null).order("id")
-    : { data: [] };
-  const submitters = (data ?? []) as { metric_id: number; submitter_id: string }[];
-  const feeds = await feedIdsAmong(submitters.map((t) => t.submitter_id));
-  const of = (id: number) => [...new Set(submitters.filter((t) => t.metric_id === id).map((t) => t.submitter_id))];
-  const fedBy = (m: Metric): { kind: FedBy["kind"]; feedId?: string } | null => {
-    if (m.connect_way === "spreadsheet" || m.connect_way === "system") return { kind: m.connect_way };
-    const feedId = of(m.id).find((id) => feeds.has(id));
-    return feedId ? { kind: "feed", feedId } : null;
-  };
-  return { own, of, fedBy };
 }
 
 /** What the Schedule offers when nothing is scheduled: the actor's Metrics without a Workflow. Null for someone who may
  * not set any up. */
 export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promise<RhythmChoices | null> {
   if (!mayAsk(actor)) return null;
-  const { own, of, fedBy } = await ownMetrics(actor);
+  const own = await ownMetrics(actor);
+  const { of, fedBy } = await comingIn(actor.workspaceId, own.map((m) => m.id));
   const without = own.filter((m) => !m.workflow_id);
   if (!without.length) return { total: own.length, rows: [], next: null };
   const people = new Map((await peopleIn(actor.workspaceId)).map((p) => [p.id, p.name]));
@@ -148,31 +188,77 @@ export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promi
   });
   const first = without.find((m) => !fedBy(m));
   if (!first) return { total: own.length, rows, next: null };
-  const flow = await fittingWorkflow(actor, first.period);
+  const flow = fitting(await ownWorkflows(actor), first.period);
   const when = await firstRequest(actor, first, flow?.config ?? plainConfig(first.period), of(first.id)[0] ?? actor.personId, now);
   return { total: own.length, rows, next: { ...when, name: first.name, workflowId: flow?.id ?? null } };
 }
 
 const EVERY: Record<Period, string> = { day: "daily", week: "weekly", month: "monthly", quarter: "quarterly", year: "yearly" };
 
+/** Puts the Metric on the actor's fitting ask-only Workflow, or a new one of theirs with no Approval. Every check on
+ * the Metric comes first, so that a refusal leaves no new Workflow behind. */
+async function joinFitting(actor: Actor, metricId: number, period: Period): Promise<{ id: number; config: WorkflowConfig }> {
+  await setMetricWorkflow(actor, metricId, null, { dryRun: true });
+  let flow = fitting(await ownWorkflows(actor), period);
+  if (!flow) {
+    const config = plainConfig(period);
+    flow = { id: await saveWorkflow(actor, null, `Just ask, ${EVERY[period]}`, config), config };
+  }
+  await setMetricWorkflow(actor, metricId, flow.id, { from: null });
+  return flow;
+}
+
+/** "Ask me every month" at creation: puts the Metric just made on the actor's own Workflow. Refused for a Metric that
+ * is not theirs (handed over while it was made), is fed, or when they may not ask. */
+export async function joinOwnWorkflow(actor: Actor, metricId: number, period: Period): Promise<void> {
+  if (!mayAsk(actor)) throw new Forbidden();
+  const { data } = await mustRead(db().from("metrics").select("owner_id, connect_way").eq("workspace_id", actor.workspaceId).eq("id", metricId), UNREAD);
+  const metric = data?.[0] as { owner_id: string; connect_way: string | null } | undefined;
+  if (metric?.owner_id !== actor.personId) throw new Forbidden();
+  const { fedBy } = await comingIn(actor.workspaceId, [metricId]);
+  if (fedBy({ id: metricId, connect_way: metric.connect_way })) throw new Refused("This Metric's values come in on their own, so nobody is asked for them.");
+  await joinFitting(actor, metricId, period);
+}
+
+/** What saving a new Metric with "Ask me every …" ticked does after the first request: the next run that asks for a
+ * later period, and how it reaches the actor. */
+export type RhythmPreview = Record<Period, FirstRequest & { workflowId: number | null }>;
+
+/** The preview for each period New metric offers; null for someone who gets no such choice. */
+export async function rhythmPreview(actor: Actor, now: Date = new Date()): Promise<RhythmPreview | null> {
+  if (!mayAsk(actor)) return null;
+  const ws = actor.workspaceId;
+  const me = actor.personId;
+  const [flows, clock, chosen, mailReplies, reach, stops, teams] = await Promise.all([
+    ownWorkflows(actor), workspaceClock(actor), waysFor(ws, me, "prompt"), mailRepliesReturn(ws), reachOf(ws, me), stoppedWays(ws, [me]), teamsOffered(ws),
+  ]);
+  const input = { chosen, accepts: offeredWays(SOURCES as SourceId[], teams), mailReplies, reach };
+  const route = describeWithStops(input, routePrompts(input), stops.get(me) ?? new Set());
+  const local = localTime(now, clock.timeZone);
+  const of = async (period: Period) => {
+    const yearStart = await yearStartFor(ws, period);
+    const flow = fitting(flows, period);
+    const config = flow?.config ?? plainConfig(period);
+    // The first request goes with the save, for the period of today, so the run asks for a later one.
+    const day = runDay(config, period, yearStart, clock, local, new Set([workingPeriod(local.day, period, yearStart)]));
+    return { day, hour: askingHour(askingOf(config), clock.runHour), way: route.ok ? `by ${route.text.replace(/^By /, "")}` : null, problem: route.ok ? null : route.text, workflowId: flow?.id ?? null };
+  };
+  const periods = ["day", "week", "month", "quarter", "year"] as const;
+  const all = await Promise.all(periods.map(of));
+  return Object.fromEntries(periods.map((p, i) => [p, all[i]])) as RhythmPreview;
+}
+
 /** Puts one of the actor's Metrics on a rhythm: it joins a fitting ask-only Workflow the actor owns, or a new one
  * of theirs with no Approval. A Metric nobody submits yet gets the actor as Submitter. Nothing is sent now: the Workflow's run
  * asks. `metricId` comes from a browser. */
 export async function putOnRhythm(actor: Actor, metricId: unknown, now: Date = new Date()): Promise<FirstRequest & { workflowId: number }> {
   if (!mayAsk(actor) || typeof metricId !== "number" || !Number.isInteger(metricId)) throw new Forbidden();
-  const { own, of, fedBy } = await ownMetrics(actor);
-  const metric = own.find((m) => m.id === metricId);
+  const metric = (await ownMetrics(actor)).find((m) => m.id === metricId);
   if (!metric) throw new Forbidden();
+  const { of, fedBy } = await comingIn(actor.workspaceId, [metric.id]);
   if (fedBy(metric)) throw new Refused("This Metric's values come in on their own, so nobody is asked for them.");
   if (metric.workflow_id) throw new Refused("This Metric is on a rhythm already. Reload the page.");
-  // Every check on the Metric first, so that a refusal leaves no new Workflow behind.
-  await setMetricWorkflow(actor, metric.id, null, { dryRun: true });
-  let flow = await fittingWorkflow(actor, metric.period);
-  if (!flow) {
-    const config = plainConfig(metric.period);
-    flow = { id: await saveWorkflow(actor, null, `Just ask, ${EVERY[metric.period]}`, config), config };
-  }
-  await setMetricWorkflow(actor, metric.id, flow.id, { from: null });
+  const flow = await joinFitting(actor, metric.id, metric.period);
   const submitters = of(metric.id);
   // No first Prompt from here: the person is told when the first request goes, and it goes then.
   if (!submitters.length) await addSubmitters(actor, metric.id, [actor.personId], { ...metricEffects, promptSubmitter: async () => false });

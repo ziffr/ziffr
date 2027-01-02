@@ -89,7 +89,7 @@ export function GetNumbers({ data, rating, source, onSource, way, onWay, formula
       {rating && <p className="text-sm text-muted-foreground">A Rating is given by people. It takes no spreadsheet or system, and it is not calculated.</p>}
       {source === "spreadsheet" && (
         <>
-          <p className="text-sm text-muted-foreground">The Metric is created first. You are asked for its value until the spreadsheet is connected.</p>
+          <p className="text-sm text-muted-foreground">The Metric is created first. Nobody is asked for it; until the spreadsheet is connected, you can enter values on its page.</p>
           <input type="hidden" name="submitters" value={data.viewer} />
         </>
       )}

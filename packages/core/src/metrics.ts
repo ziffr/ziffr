@@ -70,6 +70,10 @@ export type MetricInput = {
   polarity?: string; aggregation?: string; targetMin?: number | null; targetMax?: number | null; sources?: string[]; submitters?: string[];
   /** False leaves the person creating it out of the first Prompts ("Ask me now, when I save" unticked); others are still asked. */
   askMe?: boolean;
+  /** "Ask me every month" on New metric: true puts the Metric on the creator's own Workflow for its period, false asks
+   * nobody; a fed Metric is never asked for either way. Left out (a program, a Starter Kit), neither applies. A Workflow
+   * chosen with the Metric wins, and then only `askMe` counts. */
+  askEvery?: boolean;
   /** Feeds of the Workspace that submit to it (GLOSSARY: Feed), at most FEEDS_PER_NEW_METRIC; the same checks as adding one to a Metric: signed-in person, the Workspace's own live Feed. */
   feeds?: string[];
   fromCatalogId?: number | null;
@@ -156,6 +160,25 @@ export class TooManyMetrics extends Error {
   }
 }
 
+/** What "Ask me every …" does when a Metric is made: ticked puts it on the creator's own Workflow. `quiet` says that
+ * nobody gets a first request; `notAsked` that it was ticked and could not be set up. */
+async function askEveryAtCreate(actor: Actor, input: MetricInput, metricId: number, period: Period, hasWorkflow: boolean, hasFeed: boolean): Promise<{ quiet?: true; notAsked?: true }> {
+  // Only for a person's own form, and not where a Workflow was chosen with the Metric.
+  const chosen = hasWorkflow || numOrNull(input.settings?.workflowId) !== null;
+  const ticked = actor.key || inDemoVisit(actor) || chosen ? undefined : input.askEvery;
+  if (ticked === undefined) return {};
+  if (!ticked || hasFeed || input.connectWay === "spreadsheet" || input.connectWay === "system") return { quiet: true };
+  // The Metric stands either way: someone who may not make a Workflow, or a limit, only means nobody is asked.
+  try {
+    // Loaded here: schedule-rhythm imports this module.
+    await (await import("./schedule-rhythm")).joinOwnWorkflow(actor, metricId, period);
+    return {};
+  } catch (e) {
+    console.error("A new Metric could not be put on a Workflow:", e instanceof Error ? e.message : e);
+    return { quiet: true, notAsked: true };
+  }
+}
+
 /** Creates a Metric owned by the actor, with a random Token and a first Prompt for each submitter. Guests create
  * nothing; every field is checked against what Ziffr knows, never passed through. `accessKeyId` names the key a
  * program created it with (spec 0003); the database then holds the key to its daily limit. `ownerId` and `fromFile` are
@@ -163,7 +186,7 @@ export class TooManyMetrics extends Error {
  * at once, with no hand-over, Share or notice, and only an Owner or Admin acting as a person may do it. `installationFigures`
  * is for the operations set-up only (usage-set-up.ts; never from a browser or a program): the Metric is made holding the
  * Installation's figures, so that in the Operations Workspace it counts towards no limit. */
-export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean; installationFigures?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string }> {
+export async function createMetric(actor: Actor, input: MetricInput, effects: MetricEffects = metricEffects, origin: { accessKeyId?: number; ownerId?: string; fromFile?: boolean; installationFigures?: boolean } = {}): Promise<{ id: number; slug: string; submitters: number; asked: FirstAsk[]; tagsLeftOut: string[]; otherNamesLeftOut: string[]; otherNamesHidden: number; warning?: string; /** Nobody is to be asked, people added afterwards included. */ quiet?: boolean; /** "Ask me every …" was ticked and could not be set up. */ notAsked?: boolean }> {
   assertCan(actor, "create");
   const ownerId = await ownerOfNew(actor, origin);
   // A Rating (spec 0122) is a paid feature: the gate is here, in the open code, so no way in (form, API, MCP, import, Pack) skips it.
@@ -290,13 +313,12 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   }
   // Refused settings delete the Metric again, and do so before anyone is asked for a value.
   const warning = input.settings ? await applyNewMetricSettings(actor, metric.id, input.settings, input.numberStyle ?? DEFAULT_NUMBER_STYLE) : undefined;
-  if (submitters.length) {
-    // Every submitter gets a first Prompt, so the loop can continue right away.
-    for (const s of submitters) {
-      if (s === actor.personId && input.askMe === false) continue;
-      const r = await effects.promptSubmitter(metric.id, s, actor.personId);
-      if (r) outcomes.push({ personId: s, ...r });
-    }
+  const ask = await askEveryAtCreate(actor, input, metric.id, period, workflowId !== null, feedIds.length > 0);
+  // Every submitter gets a first Prompt, so the loop can continue right away.
+  for (const s of ask.quiet ? [] : submitters) {
+    if (s === actor.personId && input.askMe === false) continue;
+    const r = await effects.promptSubmitter(metric.id, s, actor.personId);
+    if (r) outcomes.push({ personId: s, ...r });
   }
   // Who was really asked, by which way and with what result: only these people, whom the creator just named.
   const people = outcomes.length ? await openNames(actor.workspaceId, (await db().from("profiles").select("id, name").in("id", outcomes.map((o) => o.personId))).data) : [];
@@ -304,7 +326,7 @@ export async function createMetric(actor: Actor, input: MetricInput, effects: Me
   // A Metric made from a Pack's entry gets the entry's Tags; a limit leaves words out and says which (spec 0038).
   const tagsLeftOut = fromCatalog && fromCatalogId !== null ? await tagMetricFromEntry(actor, metric.id, fromCatalog.tags) : [];
   track(actor, "metric_created", { how: origin.accessKeyId ? "access_key" : "app" });
-  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden, ...(warning ? { warning } : {}) };
+  return { id: metric.id, slug: metric.slug, submitters: submitters.length, asked, tagsLeftOut, otherNamesLeftOut: fromEntry.leftOut, otherNamesHidden: fromEntry.hidden, ...(warning ? { warning } : {}), ...ask };
 }
 
 /** What a duplicate of a Metric starts from (GLOSSARY: Metric Description): its description, Workflow and Submitters. */
