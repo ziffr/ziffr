@@ -5,6 +5,7 @@
 // them, which their owner already sees.
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { waysFor } from "./deliveries";
+import { refuseInDemo } from "./demo";
 import { inDemoVisit } from "./demo-visitor-words";
 import { db } from "./db";
 import { fillersIn } from "./feed-people";
@@ -261,6 +262,7 @@ export async function rhythmPreview(actor: Actor, now: Date = new Date()): Promi
  * of theirs with no Approval. A Metric nobody submits yet gets the actor as Submitter. Nothing is sent now: the Workflow's run
  * asks. `metricId` comes from a browser. */
 export async function putOnRhythm(actor: Actor, metricId: unknown, now: Date = new Date()): Promise<FirstRequest & { workflowId: number }> {
+  refuseInDemo(actor);
   if (!mayAsk(actor) || typeof metricId !== "number" || !Number.isInteger(metricId)) throw new Forbidden();
   const metric = (await ownMetrics(actor)).find((m) => m.id === metricId);
   if (!metric) throw new Forbidden();
