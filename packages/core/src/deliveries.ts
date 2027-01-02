@@ -419,6 +419,13 @@ export async function deliverNotice(ws: string, input: { recipientId: string; se
   await deliverPlain(ws, "notice", input);
 }
 
+/** An Upload Reminder's message (GLOSSARY: Upload Reminder). It goes as a reminder, so every sender holds it back from
+ * someone who stopped reminders and gives it the stop link or button, and it names its Metrics as a Figures Message does,
+ * so sight of each is asked again as it leaves. It has no Action and no Prompt. Queued, and waits for Quiet Hours. */
+export async function deliverUploadReminder(ws: string, input: { recipientId: string; via: ConnectorId; subject: string; text: string; link: string; metricIds: number[] }): Promise<void> {
+  await deliverPlain(ws, "reminder", { ...input, senderId: null, quiet: true, queue: true, figuresMetrics: input.metricIds });
+}
+
 /** A Figures Message to someone in the Workspace (spec 0134, section 6): a notice from the sender through the recipient's
  * Delivery Preference, sent at once. The caller has checked, a moment before, that the recipient may see every Metric in it,
  * and writes fixed words. Returns the Delivery's id. */
@@ -519,7 +526,7 @@ export function plainBody(via: ConnectorId, text: string, link: string | null): 
 }
 
 /** One plain message of a kind that is not about an Action: a notice, an Alert, a Heads-up, a Checklist Item, a Filled-in Value or a Test Message. */
-async function deliverPlain(ws: string, kind: "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; figuresMetrics?: number[]; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number; /** Takes its slot in the trial's daily message limit before the limit is asked (deliverEndingNotice). */ beyondTrialLimit?: boolean }): Promise<number | null> {
+async function deliverPlain(ws: string, kind: "reminder" | "notice" | "alert" | "heads_up" | "checklist" | "filled_in" | "test", input: { keep?: string; recipientId: string; senderId: string | null; subject: string; text: string; link: string | null; via?: ConnectorId; quiet?: boolean; alertMetricId?: number | null; alertId?: number | null; tellWorkflowId?: number; tellArrivals?: "arrives" | "all_in"; tellNamed?: number[]; notBefore?: Date; snapshotDashboardId?: number; totalRests?: unknown; figuresMetrics?: number[]; queue?: boolean; ref?: string; headsUpMetrics?: readonly number[]; headsUpKey?: string; headsUpToldId?: number; formTokenId?: number | null; filledInObservationId?: number; /** Takes its slot in the trial's daily message limit before the limit is asked (deliverEndingNotice). */ beyondTrialLimit?: boolean }): Promise<number | null> {
   const via = input.via ?? await connectorFor(ws, input.recipientId, "reply", null);
   // A Guest does not see who else is in the Workspace: a notice's text names no one else to them.
   const { data: member } = await db().from("memberships").select("role").eq("workspace_id", ws).eq("user_id", input.recipientId).maybeSingle();

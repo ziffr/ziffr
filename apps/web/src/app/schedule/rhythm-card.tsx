@@ -83,7 +83,7 @@ export function RhythmCard({ choices, others }: { choices: RhythmChoices; others
                 <p className="font-semibold">{r.name}</p>
                 <p className="text-sm text-muted-foreground">{line(r)}</p>
               </div>
-              {r.fed?.kind === "spreadsheet" && r.fed.mine && (reminded[r.id] || r.fed.reminds
+              {r.fed?.kind === "spreadsheet" && r.fed.mine && r.fed.own && (reminded[r.id] || r.fed.reminds
                 ? <p role="status" className="w-full text-sm">{reminded[r.id] ?? "Ziffr reminds you to upload the file."}</p>
                 : <Button type="button" variant="outline" disabled={pending} onClick={() => remind(r.id)} className="min-h-12 px-4 max-sm:w-full">Remind me to upload</Button>)}
               {!answer && (r.fed ? (

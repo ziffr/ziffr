@@ -1,9 +1,20 @@
 // The Upload Reminder against the database: sent when due and only to the person whose file it is, never when the period
 // has a value, off until switched on, stopped by the person's own stop.
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "./db";
+import * as deliveries from "./deliveries";
+import { sendDelivery, type OutgoingMail } from "./mail";
 import { setUploadReminder, sendUploadReminders, uploadReminderNext } from "./upload-reminders";
 import { insertRow, opened, rowsOf, workspace } from "./test/db-fixtures";
+
+const SETTINGS = { ZIFFR_SMTP_URL: process.env.TEST_SMTP_URL ?? "smtp://127.0.0.1:55425", ZIFFR_MAIL_FROM: "Ziffr <ziffr@example.test>", ZIFFR_SITE_URL: "https://ziffr.example.test" };
+beforeAll(() => { for (const [k, v] of Object.entries(SETTINGS)) vi.stubEnv(k, v); });
+afterAll(() => vi.unstubAllEnvs());
+
+type Row = { id: number; recipient_id: string; kind: string; subject: string; body: string; mail_state: string; last_error: string | null };
+const reminders = async (ws: string) => (await opened("deliveries", ws, await rowsOf("deliveries", { workspace_id: ws, kind: "reminder" }))) as unknown as Row[];
+const out: OutgoingMail[] = [];
+const transport = async (mail: OutgoingMail) => (out.push(mail), { messageId: crypto.randomUUID() });
 
 describe("the Upload Reminder", () => {
   let w: Awaited<ReturnType<typeof workspace>>;
@@ -11,7 +22,7 @@ describe("the Upload Reminder", () => {
   let other: string;
   let metric: number;
   const now = new Date("2027-01-15T12:00:00Z");
-  const notices = async () => (await opened("deliveries", w.id, await rowsOf("deliveries", { workspace_id: w.id, kind: "notice" }))) as unknown as { recipient_id: string; subject: string; body: string }[];
+  const notices = () => reminders(w.id);
 
   beforeAll(async () => {
     w = await workspace();
@@ -72,5 +83,71 @@ describe("the Upload Reminder", () => {
     await setUploadReminder(w.actor(me), [metric], false, now);
     expect(await sendUploadReminders(w.id, "2027-04-01")).toBe(0);
     expect(await notices()).toHaveLength(1);
+  });
+});
+
+describe("the Upload Reminder's message", () => {
+  const now = new Date("2027-01-15T12:00:00Z");
+  /** A Workspace where `who` has their own spreadsheet for these many Metrics, reminder on. */
+  async function filled(count: number) {
+    const w = await workspace();
+    const owner = await w.person("owner");
+    const who = await w.person("member", { email: `who-${crypto.randomUUID().slice(0, 8)}@example.test` });
+    const source = await insertRow("spreadsheet_sources", { workspace_id: w.id, person_id: who });
+    const ids: number[] = [];
+    for (let i = 0; i < count; i++) {
+      const m = await w.metric(owner);
+      await w.token(m.id, who);
+      await insertRow("spreadsheet_places", { id: crypto.randomUUID(), source_id: source.id, workspace_id: w.id, metric_id: m.id, shape: "single", detail: "{}" });
+      ids.push(m.id);
+    }
+    await setUploadReminder(w.actor(who), ids, true, now);
+    return { w, who, ids, source: Number(source.id) };
+  }
+  const period = async (ws: string) => (await rowsOf("spreadsheet_places", { workspace_id: ws })).map((p) => p.reminded_period);
+
+  it("names five Metrics and links to their Source", async () => {
+    const { w, source } = await filled(7);
+    expect(await sendUploadReminders(w.id, "2027-02-01")).toBe(1);
+    const [sent] = await reminders(w.id);
+    expect(sent.body).toContain("and 2 more");
+    expect(sent.body).toContain(`/sources/spreadsheet/${source}`);
+    expect(sent.body).not.toContain("/upload");
+  });
+
+  it("carries an unsubscribe link by email and no reply address", async () => {
+    const { w } = await filled(1);
+    await sendUploadReminders(w.id, "2027-02-01");
+    const [row] = await reminders(w.id);
+    expect(await sendDelivery(row.id, transport)).toBe("sent");
+    const mail = out.at(-1)!;
+    expect(mail.unsubscribe).toContain("/api/unsubscribe/");
+    expect(mail.replyTo).toBeUndefined();
+  });
+
+  it("is held back at send time from someone who stopped, or lost sight of the Metric", async () => {
+    const stopped = await filled(1);
+    await sendUploadReminders(stopped.w.id, "2027-02-01");
+    await db().from("email_opt_outs").insert({ workspace_id: stopped.w.id, person_id: stopped.who });
+    const [first] = await reminders(stopped.w.id);
+    expect(await sendDelivery(first.id, transport)).not.toBe("sent");
+
+    const blind = await filled(1);
+    await sendUploadReminders(blind.w.id, "2027-02-01");
+    await db().from("tokens").delete().eq("workspace_id", blind.w.id);
+    await db().from("shares").delete().eq("workspace_id", blind.w.id);
+    const [second] = await reminders(blind.w.id);
+    expect(await sendDelivery(second.id, transport)).not.toBe("sent");
+    expect((await reminders(blind.w.id))[0].last_error).toBe("Not sent.");
+  });
+
+  it("gives the period back when the message could not be made", async () => {
+    const { w } = await filled(1);
+    const before = await period(w.id);
+    const failing = vi.spyOn(deliveries, "deliverUploadReminder").mockRejectedValue(new Error("made to fail"));
+    expect(await sendUploadReminders(w.id, "2027-02-01")).toBe(0);
+    expect(await period(w.id)).toEqual(before);
+    failing.mockRestore();
+    expect(await sendUploadReminders(w.id, "2027-02-01")).toBe(1);
   });
 });

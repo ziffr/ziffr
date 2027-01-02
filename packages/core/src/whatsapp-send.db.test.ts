@@ -4,7 +4,7 @@
 import { createHmac, randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { db } from "./db";
-import { deliver, deliverNotice, deliverPrompt, waysFor } from "./deliveries";
+import { deliver, deliverNotice, deliverPrompt, deliverUploadReminder, waysFor } from "./deliveries";
 import { setPreference } from "./questions";
 import { createMetric } from "./metrics";
 import { openRows } from "./sealed-columns";
@@ -313,6 +313,17 @@ describe("Prompts over WhatsApp are only ever chosen", () => {
 });
 
 describe("a task's reminder by WhatsApp", () => {
+  it("says an Upload Reminder is about a file, not a task", async () => {
+    const x = await setup({ approved: true });
+    const m = await createMetric(x.owner, { name: "Visits", period: "month", sources: ["web"] });
+    await x.w.token(m.id, x.memberId);
+    await outsideWindow(x);
+    await deliverUploadReminder(x.w.id, { recipientId: x.memberId, via: "whatsapp", subject: "Upload your new file", text: "Hello!", link: "/sources/spreadsheet", metricIds: [m.id] });
+    const { data } = await db().from("deliveries").select("id").eq("workspace_id", x.w.id).eq("kind", "reminder").single();
+    await sendWhatsAppDelivery(data!.id);
+    expect(meta.sent.filter((s) => s.to === x.waId)[0].template!.components[0].parameters.map((p) => p.text)).toEqual(["reminder", "your new file to upload", "https://ziffr.example.test/sources/spreadsheet"]);
+  });
+
   it("goes as news outside the window, with Ziffr's own words and link, and \"Stop these\" still holds it back", async () => {
     const x = await setup({ approved: true });
     const m = await createMetric(x.owner, { name: "Visits", period: "month", sources: ["web"] });

@@ -213,7 +213,7 @@ A figure Ziffr is not sure of is not sent. It is listed under **Not sent, please
 
 After saving, Ziffr asks how the next number should arrive: **Remind me to upload the file**, **Fetch it by itself** or **Neither**. A Metric's page has the same reminder as a tick, and so does the Schedule for a Metric your file fills. It is off until you choose it.
 
-The reminder is a message "Upload your new file" with a button to the upload page. It goes only to you, once per period, on the Metric's rhythm (weekdays, every day for a daily Metric), and only while the period that ended has no value. It follows your delivery settings and waits while you are Away. Nobody else is asked.
+The reminder is a message "Upload your new file" with a button to the upload page; when it names several numbers, the button leads to your spreadsheet instead. It goes only to you, once per period, on the Metric's rhythm (weekdays, every day for a daily Metric), and only while the period that ended has no value. It follows your delivery settings and waits while you are Away. Reminders you stopped (the unsubscribe link in the email, or the stop button in a chat) stop this one too. Nobody else is asked.
 
 ## Let a spreadsheet come by itself
 

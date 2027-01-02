@@ -228,10 +228,10 @@ export function ownLink(text: string, site: string): string {
 }
 
 /** The values for the template of a Delivery's kind, from the words it carries (nothing else of it leaves in a template). */
-function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site: string): string[] {
+function valuesFor(kind: TemplateKind, deliveryKind: string, text: string, site: string, upload = false): string[] {
   const link = ownLink(text, site);
-  // A reminder that is news is about a task, not a number: fixed words of Ziffr's own, nothing of the task itself.
-  if (kind === "news") return deliveryKind === "reminder" ? ["reminder", "a task that is still open", link] : [NEWS_WORDS[deliveryKind] ?? "message", "your numbers", link];
+  // A reminder that is news is about a task or a file to upload, not one number: fixed words of Ziffr's own, nothing of either.
+  if (kind === "news") return deliveryKind === "reminder" ? ["reminder", upload ? "your new file to upload" : "a task that is still open", link] : [NEWS_WORDS[deliveryKind] ?? "message", "your numbers", link];
   const lines = text.split("\n");
   const second = lines[1] ?? "";
   const cut = second.lastIndexOf(", ");
@@ -289,7 +289,8 @@ export async function sendWhatsAppDelivery(id: number): Promise<SendResult> {
       if (named) return wait(`Waiting: needs the new template that names the Workspace; it is ${choice.reason}.`, 30);
       return wait(`Waiting: outside the 24-hour chat, only an approved template can be sent, and it is ${choice.reason}.`, 30);
     }
-    const { values } = templateValues(kind, named ? [named, ...valuesFor(plain, d.kind, text, site)] : valuesFor(plain, d.kind, text, site));
+    const words = valuesFor(plain, d.kind, text, site, !d.action_id && !d.prompt_id);
+    const { values } = templateValues(kind, named ? [named, ...words] : words);
     message = { to: link.waId, type: "template", template: { name: choice.name, language: { code: choice.language }, components: [{ type: "body", parameters: values.map((v) => ({ type: "text", text: v })) }] } };
   }
   const trial = await claimTrialSend(id);

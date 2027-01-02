@@ -484,8 +484,9 @@ export async function sendDelivery(id: number, transport: MailTransport = smtpTr
   // An Alert, a Checklist Item or the message about a Filled-in Value cannot be answered (GLOSSARY: Alert, Checklist Item, Filled-in Value): its email has no reply address of its own.
   // None from a Practice Workspace either: its email carries no address but the one it goes to and Ziffr's sender.
   // A Test Message has none, except the Channel Test that asks for a reply (spec 0129).
-  // Nor the question whether they want requests again: only its link answers it.
-  if (!digest && !resume && inboundEnabled(settings) && !(await isPracticeWorkspace(claimed.workspace_id)) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && (claimed.kind !== "test" || (await channelTestWaits(claimed.workspace_id, claimed.recipient_id)))) {
+  // Nor the question whether they want requests again: only its link answers it. Nor an Upload Reminder: a file is
+  // uploaded in Ziffr.
+  if (!digest && !resume && !(claimed.kind === "reminder" && !claimed.action_id && !claimed.prompt_id) && inboundEnabled(settings) && !(await isPracticeWorkspace(claimed.workspace_id)) && claimed.kind !== "alert" && claimed.kind !== "heads_up" && claimed.kind !== "checklist" && claimed.kind !== "filled_in" && (claimed.kind !== "test" || (await channelTestWaits(claimed.workspace_id, claimed.recipient_id)))) {
     const token = claimed.reply_token ?? randomBytes(24).toString("base64url");
     if (!claimed.reply_token) await db().from("deliveries").update({ reply_token: token }).eq("id", id);
     replyTo = replyAddress(token, settings);

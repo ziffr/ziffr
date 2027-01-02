@@ -6,9 +6,10 @@ import { Forbidden, type Actor } from "./actor";
 import { isAskingDay } from "./asking-schedule";
 import { awayAmong } from "./away-counts";
 import { db } from "./db";
-import { deliverNotice, waysFor } from "./deliveries";
+import { deliverUploadReminder, waysFor } from "./deliveries";
 import { refuseInDemo } from "./demo";
 import { yearStartFor } from "./fiscal-year";
+import { periodStillAsked } from "./period-still-asked";
 import { mailRepliesReturn, reachOf, stoppedWays } from "./prompt-reach";
 import { routePrompts, type PromptWay } from "./prompt-route";
 import { offeredWays, teamsOffered } from "./teams-api";
@@ -17,11 +18,17 @@ import type { AskingSchedule, Period, SourceId } from "./types";
 import { addDays, parseISO } from "date-fns";
 import { isoDay } from "./iso-day";
 import { localTime, workspaceClock } from "./workspace-clock";
-import { getMetrics } from "./workspace-data";
+import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { workingPeriod } from "./workflow-rules";
 
 /** The most Metrics one choice covers. */
 const MOST = 200;
+/** The most ids one query filters by. */
+const CHUNK = 200;
+/** The most Metrics a message names, so a long list never pushes the link out of it. */
+const NAMED = 5;
+
+const chunks = <T>(all: T[]) => Array.from({ length: Math.ceil(all.length / CHUNK) }, (_, i) => all.slice(i * CHUNK, (i + 1) * CHUNK));
 
 const UNREAD = "Ziffr could not read your upload reminders. Try again in a moment.";
 
@@ -32,19 +39,23 @@ export type UploadReminderNext = { metricId: number; slug: string; name: string;
 /** The days reminders go on: every day for a daily Metric, else weekdays, as a plain request does. */
 const days = (period: Period): AskingSchedule["days"] => ({ kind: period === "day" ? "every_day" : "weekdays" });
 
-type Place = { id: string; metric_id: number; remind: boolean; reminded_period: string | null; person: string };
+type Place = { id: string; source_id: number; metric_id: number; remind: boolean; reminded_period: string | null; person: string };
 
 /** The Places of these people's own Sources in this Workspace. */
 async function placesOf(ws: string, filter: { personId?: string; onlyOn?: boolean; metricIds?: number[] }): Promise<Place[]> {
-  let q = db().from("spreadsheet_places").select("id, metric_id, remind, reminded_period, spreadsheet_sources!inner(person_id)").eq("workspace_id", ws).order("id");
-  if (filter.personId) q = q.eq("spreadsheet_sources.person_id", filter.personId);
-  if (filter.onlyOn) q = q.eq("remind", true);
-  if (filter.metricIds) q = q.in("metric_id", filter.metricIds);
-  const { data, error } = await q;
-  if (error) throw new Error(UNREAD);
-  return (data ?? []).map((r) => {
-    const row = r as unknown as Omit<Place, "person"> & { spreadsheet_sources: { person_id: string } };
-    return { id: row.id, metric_id: Number(row.metric_id), remind: row.remind, reminded_period: row.reminded_period, person: row.spreadsheet_sources.person_id };
+  const rows: unknown[] = [];
+  for (const part of filter.metricIds ? chunks(filter.metricIds) : [null]) {
+    rows.push(...(await allRows((from, to) => {
+      let q = db().from("spreadsheet_places").select("id, source_id, metric_id, remind, reminded_period, spreadsheet_sources!inner(person_id)").eq("workspace_id", ws).order("id").range(from, to);
+      if (filter.personId) q = q.eq("spreadsheet_sources.person_id", filter.personId);
+      if (filter.onlyOn) q = q.eq("remind", true);
+      if (part) q = q.in("metric_id", part);
+      return mustRead(q, UNREAD);
+    })));
+  }
+  return rows.map((r) => {
+    const row = r as Omit<Place, "person"> & { spreadsheet_sources: { person_id: string } };
+    return { id: row.id, source_id: Number(row.source_id), metric_id: Number(row.metric_id), remind: row.remind, reminded_period: row.reminded_period, person: row.spreadsheet_sources.person_id };
   });
 }
 
@@ -54,13 +65,12 @@ async function placesOf(ws: string, filter: { personId?: string; onlyOn?: boolea
 async function maySend(ws: string, metricIds: number[], persons: string[], day: string) {
   const [metrics, tokens, members] = await Promise.all([
     getMetrics(ws),
-    db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).in("metric_id", metricIds),
-    db().from("memberships").select("user_id").eq("workspace_id", ws),
+    Promise.all(chunks(metricIds).map((part) => allRows((from, to) => mustRead(db().from("tokens").select("metric_id, submitter_id, stand_in_id, stands_in_for, expires_at").eq("workspace_id", ws).in("metric_id", part).order("id").range(from, to), UNREAD)))),
+    allRows((from, to) => mustRead(db().from("memberships").select("user_id").eq("workspace_id", ws).order("user_id").range(from, to), UNREAD)),
   ]);
-  if (tokens.error || members.error) throw new Error(UNREAD);
   const open = metrics.filter((m) => metricIds.includes(m.id) && !m.archived_at && !m.formula && m.sources.includes("web_form"));
-  const held = (tokens.data ?? []) as TokenRow[];
-  const inside = new Set((members.data ?? []).map((m) => m.user_id as string));
+  const held = tokens.flat() as TokenRow[];
+  const inside = new Set(members.map((m) => (m as { user_id: string }).user_id));
   const may = new Map<string, (typeof open)[number]>();
   for (const person of persons.filter((p) => inside.has(p))) {
     const seen = await visibleMetricIds(ws, person, open);
@@ -69,13 +79,14 @@ async function maySend(ws: string, metricIds: number[], persons: string[], day: 
   return (person: string, metricId: number) => may.get(`${person}:${metricId}`) ?? null;
 }
 
-/** The way a reminder reaches the person: their own choice for requests, less what they stopped. Null: none. */
-async function wayFor(ws: string, personId: string, sources: SourceId[]): Promise<PromptWay | null> {
+/** The way a reminder reaches the person, by the Sources a Metric takes: their own choice for requests, less what they
+ * stopped. Null: none. Reads once, then answers for any Metric. */
+async function waysOf(ws: string, personId: string): Promise<(sources: SourceId[]) => PromptWay | null> {
   const [chosen, mailReplies, reach, stops, teams] = await Promise.all([
     waysFor(ws, personId, "prompt"), mailRepliesReturn(ws), reachOf(ws, personId), stoppedWays(ws, [personId]), teamsOffered(ws),
   ]);
   const stopped = stops.get(personId) ?? new Set<PromptWay>();
-  return routePrompts({ chosen, accepts: offeredWays(sources, teams), mailReplies, reach }).map((r) => r.via).find((w) => !stopped.has(w)) ?? null;
+  return (sources) => routePrompts({ chosen, accepts: offeredWays(sources, teams), mailReplies, reach }).map((r) => r.via).find((w) => !stopped.has(w)) ?? null;
 }
 
 /** The actor's own Places for these Metrics, and the Metrics among them they may send values for. */
@@ -101,6 +112,7 @@ export async function uploadReminderNext(actor: Actor, metricIds: unknown, now: 
   const ws = actor.workspaceId;
   const clock = await workspaceClock(actor);
   const today = localTime(now, clock.timeZone).day;
+  const wayFor = await waysOf(ws, actor.personId);
   return Promise.all(metrics.map(async (m) => {
     const yearStart = await yearStartFor(ws, m.period);
     const current = workingPeriod(today, m.period, yearStart);
@@ -109,7 +121,7 @@ export async function uploadReminderNext(actor: Actor, metricIds: unknown, now: 
     return {
       metricId: m.id, slug: m.slug, name: m.name, length: m.period, day, hour: clock.runHour,
       period: workingPeriod(day, m.period, yearStart),
-      way: await wayFor(ws, actor.personId, m.sources as SourceId[]),
+      way: wayFor(m.sources as SourceId[]),
       on: places.some((p) => p.metric_id === m.id && p.remind),
     };
   }));
@@ -127,8 +139,10 @@ export async function setUploadReminder(actor: Actor, metricIds: unknown, on: un
     const ids = places.filter((p) => p.metric_id === m.id && p.remind !== (on === true)).map((p) => p.id);
     if (!ids.length) continue;
     const change = on === true ? { remind: true, reminded_period: workingPeriod(today, m.period, await yearStartFor(ws, m.period)) } : { remind: false };
-    const { error } = await db().from("spreadsheet_places").update(change).eq("workspace_id", ws).in("id", ids);
-    if (error) throw new Error("Your choice could not be saved. Try again in a moment.");
+    for (const part of chunks(ids)) {
+      const { error } = await db().from("spreadsheet_places").update(change).eq("workspace_id", ws).in("id", part);
+      if (error) throw new Error("Your choice could not be saved. Try again in a moment.");
+    }
   }
 }
 
@@ -144,47 +158,83 @@ export async function myUploadReminders(actor: Actor, now: Date = new Date()): P
   return ids.length ? uploadReminderNext(actor, ids, now) : [];
 }
 
+type Due = { id: number; name: string; period: string; places: Place[] };
+
+/** The names as a message says them: at most NAMED, then how many more. */
+function named(due: Due[]): string {
+  const names = due.slice(0, NAMED).map((d) => `"${d.name}"`);
+  if (due.length > NAMED) names.push(`${due.length - NAMED} more`);
+  return names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
+}
+
+/** Where the message leads: one Metric's upload page, else the Source that fills them, else the list of Sources. */
+function linkFor(due: Due[], slug: string): string {
+  if (due.length === 1) return `/metrics/${slug}/upload`;
+  const sources = new Set(due.flatMap((d) => d.places.map((p) => p.source_id)));
+  return sources.size === 1 ? `/sources/spreadsheet/${[...sources][0]}` : "/sources/spreadsheet";
+}
+
 /** The day's upload reminders of one Workspace, as part of its run: one message to each person, naming every Metric of
- * theirs whose ended period has no value. Returns how many messages went. Checks no Actor: only the run calls it. */
+ * theirs whose ended period still needs a value. Returns how many messages went. Checks no Actor: only the run calls it. */
 export async function sendUploadReminders(ws: string, day: string): Promise<number> {
   const places = await placesOf(ws, { onlyOn: true });
   if (!places.length) return 0;
-  const may = await maySend(ws, [...new Set(places.map((p) => p.metric_id))], [...new Set(places.map((p) => p.person))], day);
-  const away = await awayAmong(ws, [...new Set(places.map((p) => p.person))], day);
+  const persons = [...new Set(places.map((p) => p.person))];
+  const may = await maySend(ws, [...new Set(places.map((p) => p.metric_id))], persons, day);
+  const away = await awayAmong(ws, persons, day);
   let sent = 0;
-  for (const person of new Set(places.map((p) => p.person))) {
+  for (const person of persons) {
     // Someone Away is reminded when they are back: nothing is marked now.
     if (away.has(person)) continue;
-    const due: { name: string; slug: string; sources: SourceId[]; period: string; placeIds: string[] }[] = [];
-    for (const id of new Set(places.filter((p) => p.person === person).map((p) => p.metric_id))) {
-      const m = may(person, id);
-      if (!m || !isAskingDay(days(m.period), day)) continue;
-      const period = workingPeriod(day, m.period, await yearStartFor(ws, m.period));
-      const own = places.filter((p) => p.person === person && p.metric_id === id);
-      if (own.some((p) => p.reminded_period && p.reminded_period >= period)) continue;
-      const { data: value, error } = await db().from("observations").select("period_start").eq("workspace_id", ws).eq("metric_id", id).eq("period_start", period).limit(1);
-      if (error) throw new Error(UNREAD);
-      if (!value?.length) due.push({ name: m.name, slug: m.slug, sources: m.sources as SourceId[], period, placeIds: own.map((p) => p.id) });
+    // One person's failure never holds back the others.
+    try {
+      if (await remind(ws, day, person, places.filter((p) => p.person === person), may)) sent++;
+    } catch (e) {
+      console.error("An upload reminder failed:", e instanceof Error ? e.message : e);
     }
-    if (!due.length) continue;
-    const via = await wayFor(ws, person, due[0].sources);
-    if (!via) continue;
-    // Claimed before sending, so two runs at once send one message.
-    const claimed: typeof due = [];
-    for (const d of due) {
-      const { data, error } = await db().from("spreadsheet_places").update({ reminded_period: d.period }).eq("workspace_id", ws).in("id", d.placeIds).eq("remind", true).or(`reminded_period.is.null,reminded_period.lt.${d.period}`).select("id");
-      if (error) throw new Error(UNREAD);
-      if (data?.length) claimed.push(d);
-    }
-    if (!claimed.length) continue;
-    const names = claimed.map((d) => `"${d.name}"`);
-    const named = names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}` : names[0];
-    await deliverNotice(ws, {
-      recipientId: person, senderId: null, via, quiet: true, queue: true, link: `/metrics/${claimed[0].slug}/upload`,
-      subject: "Upload your new file",
-      text: `Hello! It is time to upload your new file for ${named}. Choose the file and Ziffr reads the numbers from it. You can switch this reminder off on the Metric's page.`,
-    });
-    sent++;
   }
   return sent;
+}
+
+/** One person's message for the day. Says whether one went. */
+async function remind(ws: string, day: string, person: string, theirs: Place[], may: Awaited<ReturnType<typeof maySend>>): Promise<boolean> {
+  const due: (Due & { slug: string; sources: SourceId[] })[] = [];
+  for (const id of new Set(theirs.map((p) => p.metric_id))) {
+    const m = may(person, id);
+    if (!m || !isAskingDay(days(m.period), day)) continue;
+    const period = workingPeriod(day, m.period, await yearStartFor(ws, m.period));
+    const own = theirs.filter((p) => p.metric_id === id);
+    if (own.some((p) => p.reminded_period && p.reminded_period >= period)) continue;
+    if (await periodStillAsked(ws, id, period)) due.push({ id, name: m.name, slug: m.slug, sources: m.sources as SourceId[], period, places: own });
+  }
+  if (!due.length) return false;
+  const wayFor = await waysOf(ws, person);
+  const via = due.map((d) => wayFor(d.sources)).find(Boolean);
+  if (!via) return false;
+  const claimed: typeof due = [];
+  try {
+    // Claimed before sending, so two runs at once send one message.
+    for (const d of due) {
+      let won = false;
+      for (const part of chunks(d.places.map((p) => p.id))) {
+        const { data, error } = await db().from("spreadsheet_places").update({ reminded_period: d.period }).eq("workspace_id", ws).in("id", part).eq("remind", true).or(`reminded_period.is.null,reminded_period.lt.${d.period}`).select("id");
+        if (error) throw new Error(UNREAD);
+        won ||= Boolean(data?.length);
+      }
+      if (won) claimed.push(d);
+    }
+    if (!claimed.length) return false;
+    await deliverUploadReminder(ws, {
+      recipientId: person, via, metricIds: claimed.map((d) => d.id), link: linkFor(claimed, claimed[0].slug),
+      subject: "Upload your new file",
+      text: `Hello! It is time to upload your new file for ${named(claimed)}. Choose the file and Ziffr reads the numbers from it. You can switch this reminder off on the Metric's page.`,
+    });
+    return true;
+  } catch (e) {
+    // Nothing went: the period is still to be reminded of. Only where it still holds what was claimed here.
+    for (const d of claimed) {
+      for (const p of d.places) await db().from("spreadsheet_places").update({ reminded_period: p.reminded_period }).eq("workspace_id", ws).eq("id", p.id).eq("reminded_period", d.period);
+    }
+    throw e;
+  }
 }
