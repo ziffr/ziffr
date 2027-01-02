@@ -7,7 +7,7 @@ import { takeSignInCode } from "@ziffr/core/sign-in-codes";
 import { neverRouted } from "@ziffr/core/practice";
 import { showcaseOnly } from "@ziffr/core/showcase-switch";
 import { forBrowser } from "@/lib/auth-settings";
-import { authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
+import { linkClient, authClient, currentSessionClaim, DEMO_COOKIE, demoOnly, sessionUser, personFor, signedIn } from "@/lib/auth";
 import { atAdminAddress } from "@/lib/installation";
 import { endAdminSession } from "@ziffr/core/admin-session";
 import { FIRST_STEPS_PATH } from "@ziffr/core/first-steps-screens";
@@ -49,11 +49,14 @@ export async function sendSignInLink(email: string, next?: string, check?: strin
   // Ziffr's own limit first (spec 0009), with the message a Supabase limit gives: the same whether or not the
   // address has an account.
   if (!(await claimSignInLink(address, place))) return { error: TOO_MANY };
-  const { error } = await (await authClient()).auth.signInWithOtp({
+  // The verifier the link needs is kept only when the request was accepted (lib/held-cookies.ts).
+  const client = await linkClient();
+  const { error } = await client.auth.signInWithOtp({
     email: address,
     options: { emailRedirectTo: `${signInBase(await headers())}/auth/callback?next=${encodeURIComponent(safeNext(next))}` },
   });
   if (error) return { error: error.status === 429 ? TOO_MANY : "The link could not be sent. Try again." };
+  client.keep();
 }
 
 /** Signs in with the Sign-in Code from the email; the link of that email is used up with it. One answer for a wrong,

@@ -84,7 +84,7 @@ export async function askMeNowBy(actor: Actor, metricId: number, via: ConnectorI
     const since = new Date().toISOString();
     let asked: Awaited<ReturnType<typeof deliverPrompt>> = false;
     try {
-      asked = (await deliverPrompt({ metricId, submitterId: actor.personId, senderId: null, via: c }));
+      asked = (await deliverPrompt({ metricId, submitterId: actor.personId, senderId: null, via: c, requested: true }));
     } catch (e) {
       console.error("Ask me now could not make a Prompt:", (e as Error).message);
     }

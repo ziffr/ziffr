@@ -4,6 +4,7 @@
 // A Workflow with an Approve or Tell step decides who sees a value before it is published or who is told about it, so
 // a key joins or leaves one only with the scope and the kind of key that may choose those people (the same rule as for
 // changing such a Workflow). Reading says only the Workflow's name and the next Due Date.
+import { isFedMetric } from "./feed-people";
 import { assertScope, Forbidden, type Actor, type KeyActor } from "./actor";
 import { db } from "./db";
 import { yearStartFor } from "./fiscal-year";
@@ -156,7 +157,7 @@ export async function workflowFacts(actor: Actor | KeyActor, metric: Pick<Metric
   // Without an Asking Schedule of its own a Workflow asks with the Workspace's daily run.
   const asking: AskingSchedule = cfg.asking ?? { hour: null, days: { kind: "every_day" } };
   const askDay = nextAskingRun(asking, runHour, local);
-  const next_asked = askDay ? { day: askDay, hour: askingHour(asking, runHour), time_zone: timeZone } : null;
+  const next_asked = askDay && !(await isFedMetric(metric.id)) ? { day: askDay, hour: askingHour(asking, runHour), time_zone: timeZone } : null;
   const next_due = await nextDue(ws, actor.personId, metric, cfg, { today, timeZone, made: String(row!.created_at), yearStart });
   return { workflow, next_due, next_asked };
 }

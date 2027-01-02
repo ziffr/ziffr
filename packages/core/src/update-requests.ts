@@ -168,7 +168,7 @@ export async function sendUpdateRequest(actor: Actor, target: UpdateTarget, opti
     const label = periodLabel(a.period, a.metric.period as Period, await yearStartFor(ws, a.metric.period as Period));
     const words = `Where does ${label} stand today? ${requester} asks.${note ? ` ${note}` : ""}`;
     for (const p of a.people) {
-      await deliverPrompt({ into: step.into, metricId: a.metric.id, submitterId: p.ask, standingInFor: p.ask !== p.submitter ? p.submitter : undefined, senderId: actor.personId, period: a.period, queue: true, note: words, updateRequestId: id });
+      await deliverPrompt({ into: step.into, metricId: a.metric.id, submitterId: p.ask, standingInFor: p.ask !== p.submitter ? p.submitter : undefined, senderId: actor.personId, period: a.period, queue: true, note: words, updateRequestId: id, requested: true });
     }
   }
   if (!asked) {

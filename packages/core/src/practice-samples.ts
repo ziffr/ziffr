@@ -52,7 +52,7 @@ async function samplePrompt(actor: Actor, way: ChatWay): Promise<Send> {
     // Only where a reply by email records the number: a reply in the Inbox is read as an email reply is.
     if (!seen.has(m.id as number) || !(m.sources as string[] | null)?.includes("email") || (await currentNumberIsIn(m.id as number))) continue;
     return async () => {
-      const sent = await deliverPrompt({ metricId: m.id as number, submitterId: actor.personId, senderId: actor.personId, via: way });
+      const sent = await deliverPrompt({ metricId: m.id as number, submitterId: actor.personId, senderId: actor.personId, via: way, requested: true });
       if (!sent) throw new PracticeRefused(NOTHING_TO_ASK);
       return { note: null };
     };

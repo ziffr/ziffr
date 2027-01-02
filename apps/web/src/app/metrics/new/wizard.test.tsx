@@ -18,7 +18,7 @@ vi.mock("@/components/metrics-side-panel", () => ({ MetricsSidePanel: () => null
 vi.mock("../name-field", () => ({ NameField: () => null }));
 vi.mock("@/components/retention-form", () => ({ draftOf: () => ({}), settingOf: () => null, RetentionFields: () => null }));
 vi.mock("./name-start", () => ({ NameStart: ({ defaultValue }: { defaultValue: string }) => <input id="new-name" name="name" required defaultValue={defaultValue} />, StartFrom: () => null }));
-vi.mock("@/app/sources/spreadsheet/spreadsheet-screen", () => ({ SpreadsheetScreen: () => <p>Drop your spreadsheet here</p> }));
+vi.mock("@/app/sources/spreadsheet/spreadsheet-screen", () => ({ SpreadsheetScreen: ({ draft }: { draft: { later: (made: null) => void } }) => <><p>Drop your spreadsheet here</p><button type="button" onClick={() => draft.later(null)}>Save without values</button></> }));
 
 import { MetricWizard, type WizardInitial } from "./wizard";
 
@@ -114,6 +114,9 @@ describe("New metric in three steps", () => {
       el.dispatchEvent(new Event("change", { bubbles: true }));
     });
     expect(form().get("feeds")).toBe("f1");
+    // A fed Metric asks nobody: no "Ask me now", and no button that sends.
+    expect(host.textContent).not.toContain("Ask me now");
+    expect(button("Save and send")).toBeUndefined();
     await pick("someone");
     expect(form().has("feeds")).toBe(false);
   });
@@ -139,10 +142,14 @@ describe("New metric in three steps", () => {
     await mount({ source: "spreadsheet" }, "Deals");
     await press("Next");
     await press("Next");
+    expect(host.textContent).toContain("Nobody is asked");
     await press("Next");
     expect(host.textContent).toContain("Drop your spreadsheet here");
     expect(actions.createMetricToConnect).not.toHaveBeenCalled();
     expect(actions.createMetric).not.toHaveBeenCalled();
+    await press("Save without values");
+    const posted = (actions.createMetricToConnect.mock.calls[0] as unknown as [FormData])[0];
+    expect(posted.get("connect_way")).toBe("spreadsheet");
+    expect(posted.getAll("sources")).toContain("web_form");
   });
-
 });

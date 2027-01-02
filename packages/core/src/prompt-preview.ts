@@ -17,20 +17,22 @@ import { DEMO_WORKSPACE_ID } from "./team";
 import type { SourceId } from "./types";
 import { offeredWays, teamsOffered } from "./teams-api";
 
-/** Per submitter (a person's id): where their next Prompt for the Metric goes. A Feed is never asked, so has none. */
+/** Per submitter (a person's id): where their next Prompt for the Metric goes. A fed Metric asks nobody, so has none. */
 export async function nextPromptWays(actor: Actor, metricId: number): Promise<Record<string, RouteView>> {
   if (actor.key || !Number.isInteger(metricId)) return {};
   const { data: m } = await metricRow(actor.workspaceId, metricId);
-  if (!m || m.formula || m.archived_at) return {};
+  if (!m || m.formula || m.archived_at || m.connect_way) return {};
   // A Guest never sees other people's choices or links, even as the owner of a Metric they were given earlier.
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(actor.workspaceId)).filter((t) => t.metric_id === metricId && !t.stands_in_for);
-  const ids = [...new Set(tokens.map((t) => t.submitter_id as string))].filter((id) => everyone || id === actor.personId);
-  const feeds = await feedIdsAmong(ids);
+  // A fed Metric asks nobody (as isFedMetric says, from rows the page has read already).
+  const submitters = [...new Set(tokens.map((t) => t.submitter_id as string))];
+  if ((await feedIdsAmong(submitters)).size) return {};
+  const ids = submitters.filter((id) => everyone || id === actor.personId);
   const [mailReplies, stops] = await Promise.all([mailRepliesReturn(actor.workspaceId), stoppedWays(actor.workspaceId, ids)]);
   const teams = await teamsOffered(actor.workspaceId);
   const out: Record<string, RouteView> = {};
-  for (const id of ids.filter((i) => !feeds.has(i))) {
+  for (const id of ids) {
     const [chosen, reach] = await Promise.all([waysFor(actor.workspaceId, id, "prompt"), reachOf(actor.workspaceId, id)]);
     const input = { chosen, accepts: offeredWays(m.sources as SourceId[], teams), mailReplies, reach };
     const view = describeWithStops(input, routePrompts(input), stops.get(id) ?? new Set());
@@ -55,18 +57,18 @@ export async function askingStops(actor: Actor, metricId: number): Promise<Askin
   if (actor.key || !Number.isInteger(metricId)) return none;
   const ws = actor.workspaceId;
   const { data: m } = await metricRow(ws, metricId);
-  if (!m || m.formula || m.archived_at || !(await assertSeesMetrics(actor, [metricId]).then(() => true, () => false))) return none;
+  if (!m || m.formula || m.archived_at || m.connect_way || !(await assertSeesMetrics(actor, [metricId]).then(() => true, () => false))) return none;
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(ws)).filter((t) => t.metric_id === metricId);
+  const submitters = [...new Set(tokens.filter((t) => !t.stands_in_for).map((t) => t.submitter_id as string))];
+  if ((await feedIdsAmong(submitters)).size) return none;
   const mailReplies = await mailRepliesReturn(ws);
   const allowed = allowedWays(m.sources as SourceId[], mailReplies);
   const among = (set: ReadonlySet<PromptWay> | undefined) => PROMPT_WAYS.filter((w) => set?.has(w) && allowed[w]);
   const submits = tokens.some((t) => t.submitter_id === actor.personId);
   const mine = submits ? among((await stoppedWays(ws, [actor.personId])).get(actor.personId)) : [];
   if (!everyone) return { ...none, mine };
-  const submitters = [...new Set(tokens.filter((t) => !t.stands_in_for).map((t) => t.submitter_id as string))];
-  const feeds = await feedIdsAmong(submitters);
-  const asked = await Promise.all(submitters.filter((id) => !feeds.has(id)).map(async (id) => ({ id, ...(await openWays(ws, id, m.sources as SourceId[], await waysFor(ws, id, "prompt"))) })));
+  const asked = await Promise.all(submitters.map(async (id) => ({ id, ...(await openWays(ws, id, m.sources as SourceId[], await waysFor(ws, id, "prompt"))) })));
   const stopped = asked.filter((p) => among(p.stopped).length);
   if (!stopped.length) return { ...none, mine };
   // The question whether the emails are wanted again is the owner's to send, never for themselves, and only where email leaves.
@@ -83,5 +85,5 @@ export async function askingStops(actor: Actor, metricId: number): Promise<Askin
     ways: among(p.stopped),
     askAgain: offers && p.id !== actor.personId && among(p.stopped).includes("email") ? { askedAt: (earlier?.find((e) => e.person_id === p.id)?.resume_asked_at as string | undefined) ?? null, everyDays: RESUME_AGAIN_DAYS } : null,
   }));
-  return { mine, people, nobody: !feeds.size && asked.every((p) => !p.open.length) };
+  return { mine, people, nobody: asked.every((p) => !p.open.length) };
 }

@@ -34,7 +34,8 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(true);
-  const mine = Boolean(askMe) && chosen.includes(viewer);
+  // A fed Metric asks nobody, so "From a system" offers no "Ask me now".
+  const mine = mode === "people" && Boolean(askMe) && chosen.includes(viewer);
   const [added, setAdded] = useState<{ key: number; name: string; email: string }[]>([]);
   const nextKey = useRef(0);
   const change = (key: number, part: Partial<{ name: string; email: string }>) => setAdded((rows) => rows.map((r) => (r.key === key ? { ...r, ...part } : r)));
@@ -44,7 +45,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const reaches = (o: string) => o !== "waiting" && o !== "added";
   // With "From a system" chosen, people picked or typed before stay on screen state but are not posted or asked.
   const posted = mode === "people" ? chosen : chosen.filter((id) => id === viewer);
-  const sends = (mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)))) || (chosen.includes(viewer) && now);
+  const sends = mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)) || (chosen.includes(viewer) && now));
   useEffect(() => { onSends?.(sends); }, [sends, onSends]);
   // The Workflow is chosen further down the same form (More options); its next day is said beside the choice.
   const root = useRef<HTMLDivElement>(null);
