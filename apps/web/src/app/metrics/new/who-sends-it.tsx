@@ -138,7 +138,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
           )}
           {others.length > 0 && (
             <ul className="grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {others.map((id) => byId.get(id) && (!quiet || outcomeOf(id) !== "asked") && <li key={id}>{personWords(byId.get(id)!.name, quiet && outcomeOf(id) === "invited_and_asked" ? "invited" : outcomeOf(id), outlook?.roles[id])}</li>)}
+              {others.map((id) => byId.get(id) && (!quiet || outcomeOf(id) !== "asked") && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id), outlook?.roles[id], quiet)}</li>)}
             </ul>
           )}
           {added.map((r, i) => {
@@ -156,7 +156,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
                     <X className="size-4" aria-hidden />
                   </Button>
                 </div>
-                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role)}</p>}
+                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role, quiet)}</p>}
               </div>
             );
           })}

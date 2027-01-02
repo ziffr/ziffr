@@ -6,6 +6,7 @@ import { createMetric, type MetricInput } from "./metrics";
 import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
 import { workspace } from "./test/db-fixtures";
 import { createWithPeople } from "./waiting-submitters";
+import { runWorkflows } from "./workflow-engine";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -131,6 +132,22 @@ describe("\"Ask me every month\" at creation", () => {
       expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[sara], undefined, chosen]);
     }
     expect(await flowsOf(w.id)).toHaveLength(1);
+  });
+  it("asks nobody for a fed Metric even with a Workflow chosen", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const chosen = (await db().from("workflows").insert({ workspace_id: w.id, name: "Chosen", owner_id: sara, config: { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] } }).select("id").single()).data!.id as number;
+    for (const [i, more] of [{ askEvery: false, fed: true }, { askEvery: true, connectWay: "system" }, { askEvery: true, connectWay: "spreadsheet" }].entries()) {
+      const made = await make(w, sara, { name: `M${i}`, workflowId: chosen, ...more });
+      expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[], true, chosen]);
+    }
+  });
+  it("marks the period asked with the save, so a run does not ask for it again", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const made = await make(w, sara, { askEvery: true });
+    const states = (await db().from("period_states").select("state, period_start").eq("metric_id", made.id)).data!;
+    expect(states).toMatchObject([{ state: "asked" }]);
+    await runWorkflows(w.id, new Date().toISOString().slice(0, 10), sara);
+    expect((await db().from("prompts").select("id").eq("metric_id", made.id)).data).toEqual([]);
   });
   it("unticked sends no request to people added by email either, and makes no Workflow", async () => {
     const w = await ws(); const sara = await w.person("owner");

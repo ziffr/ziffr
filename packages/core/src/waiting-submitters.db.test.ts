@@ -176,6 +176,25 @@ describe("any other address", () => {
     expect(await waitingSubmitters(t.actor, t.metric.id)).toEqual([]);
   });
 
+  it("is invited but never asked when the Metric was saved with the box unticked", async () => {
+    const t = await trial();
+    const email = `quiet-${tag()}@elsewhere.test`;
+    await createWithPeople(t.actor, [], [{ name: "Quiet", email }], async () => ({ id: t.metric.id, quiet: true }), undefined, transport);
+    expect(await waitingSubmitters(t.actor, t.metric.id)).toMatchObject([{ state: "waiting" }]);
+    await open(t);
+    expect(sent).toEqual([email]);
+
+    const joiner = `t-${randomUUID()}`;
+    cleanups.unshift(async () => { await db().from("profiles").delete().eq("id", joiner); });
+    await db().from("profiles").insert({ id: joiner, name: "Joiner", role: "", color: "#000", email });
+    const { data } = await db().from("invitations").select("token_hash").eq("workspace_id", t.id).single();
+    const { hashToken } = await import("./link-token");
+    await db().from("invitations").update({ token_hash: hashToken("q".repeat(43)) }).eq("token_hash", data!.token_hash);
+    await acceptInvitation({ personId: joiner, verifiedEmail: email }, "q".repeat(43));
+    expect(await deliveries(joiner)).toEqual([]);
+    expect(await waitingSubmitters(t.actor, t.metric.id)).toEqual([]);
+  });
+
   it("gets no invitation when no longer a Submitter", async () => {
     const t = await trial();
     const [r] = await add(t, `gone-${tag()}@elsewhere.test`);

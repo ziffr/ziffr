@@ -218,6 +218,7 @@ export async function joinOwnWorkflow(actor: Actor, metricId: number, period: Pe
   const { fedBy } = await comingIn(actor.workspaceId, [metricId]);
   if (fedBy({ id: metricId, connect_way: metric.connect_way })) throw new Refused("This Metric's values come in on their own, so nobody is asked for them.");
   await joinFitting(actor, metricId, period);
+  await (await import("./workflow-engine")).markEndedPeriodAsked(metricId);
 }
 
 /** What saving a new Metric with "Ask me every …" ticked does after the first request: the next run that asks for a

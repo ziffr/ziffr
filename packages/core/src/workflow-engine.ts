@@ -658,6 +658,16 @@ export async function settleMadeUpValue(metricId: number, period: string): Promi
   await setState(metricId, period, { ...(await publication(ctx)), approval_step: null, approval_action_id: null, note: "Made-up number for a Metric nobody submits." });
 }
 
+/** Marks the period that ended last as asked for a new Metric whose first request goes with the save ("Ask me every …"),
+ * so a later run does not ask for it again: the form promised the next request for a later period. Internal to the core. */
+export async function markEndedPeriodAsked(metricId: number): Promise<void> {
+  const { data: m } = await db().from("metrics").select("workspace_id, period").eq("id", metricId).maybeSingle();
+  if (!m) return;
+  const ws = String(m.workspace_id);
+  const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
+  if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: [] });
+}
+
 /** The first request for a new Metric's value (a Set up from a Pack): for the period that ended last, which is what a
  * Workflow's run asks for. On a Metric with a Workflow the period is marked asked, so the next run reminds and
  * escalates for it without asking a second time. Internal to the core: its caller has checked who may ask. */

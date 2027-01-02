@@ -92,6 +92,8 @@ export type MetricInput = {
   duplicateOf?: number | null;
   /** "spreadsheet" or "system": where it was meant to get numbers from (metric-connect.ts); anything else stores nothing. */
   connectWay?: string;
+  /** The form says a file, a system or a Feed sends the values (a new Feed is made only after the Metric). */
+  fed?: boolean;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
   hidden?: boolean;
   /** Made as a Hierarchy cell (spec 0131), as a Workspace Export file carries it. */
@@ -164,10 +166,12 @@ export class TooManyMetrics extends Error {
  * nobody gets a first request; `notAsked` that it was ticked and could not be set up. */
 async function askEveryAtCreate(actor: Actor, input: MetricInput, metricId: number, period: Period, hasWorkflow: boolean, hasFeed: boolean): Promise<{ quiet?: true; notAsked?: true }> {
   // Only for a person's own form, and not where a Workflow was chosen with the Metric.
-  const chosen = hasWorkflow || numOrNull(input.settings?.workflowId) !== null;
-  const ticked = actor.key || inDemoVisit(actor) || chosen ? undefined : input.askEvery;
+  const ticked = actor.key || inDemoVisit(actor) ? undefined : input.askEvery;
   if (ticked === undefined) return {};
-  if (!ticked || hasFeed || input.connectWay === "spreadsheet" || input.connectWay === "system") return { quiet: true };
+  // A fed Metric asks nobody, whatever else the form says.
+  if (input.fed || hasFeed || input.connectWay === "spreadsheet" || input.connectWay === "system") return { quiet: true };
+  if (hasWorkflow || numOrNull(input.settings?.workflowId) !== null) return {};
+  if (!ticked) return { quiet: true };
   // The Metric stands either way: someone who may not make a Workflow, or a limit, only means nobody is asked.
   try {
     // Loaded here: schedule-rhythm imports this module.
