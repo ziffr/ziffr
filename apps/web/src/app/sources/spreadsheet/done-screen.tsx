@@ -24,7 +24,7 @@ export function DoneScreen({ sent, last, one, metrics, numberStyle, draft, usedP
   const metricOf = (id: number) => metrics.find((m) => m.id === id);
   return (
     <div className={cn(CARD, "items-center py-8 text-center")} data-testid="spreadsheet-sent" data-recorded={sent.recorded} role="status">
-      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-600 text-white"><Check aria-hidden /></span>
+      <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check aria-hidden /></span>
       <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{one ? `Saved. ${one.name} is in your metrics.` : "Saved."}</h2>
       <p>{sent.recorded === 1 ? "1 value" : `${sent.recorded} values`} recorded{one && span ? `: ${span}` : ""}.{last && one ? <> Latest: <strong>{formatValue(one, last.value, numberStyle)}</strong>.</> : null}</p>
       <p className="text-sm"><strong>Next {one ? periodWord(one.period) : "time"}:</strong> {one ? `open ${one.name} and drop the new file. Ziffr finds the ${last?.shape === "single" ? "cell" : last?.shape === "down" ? "column" : "row"} again by itself.` : "choose the new file here and Ziffr finds the numbers again."}</p>

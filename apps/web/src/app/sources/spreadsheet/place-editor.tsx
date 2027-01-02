@@ -7,6 +7,7 @@ import type { NumberStyle } from "@ziffr/core/number-style";
 import type { ActualsRule, CellAddress, PlaceResult, PlaceSettings, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { PHONE_BUTTON } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -19,7 +20,9 @@ export type PlansChoice = { today: string; leftOut: string | null; last: string 
 function Choice({ name, checked, onPick, label, hint, testid, kind }: { name: string; checked: boolean; onPick: () => void; label: string; hint?: string; testid?: string; kind?: string }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-start gap-3 py-1 text-sm">
-      <input type="radio" name={name} className="mt-1 size-5 shrink-0 accent-foreground" checked={checked} onChange={onPick} data-testid={testid} data-kind={kind} />
+      <RadioGroup name={name} value={checked ? "on" : ""} onValueChange={onPick} className="mt-0.5 w-auto shrink-0">
+        <RadioGroupItem value="on" className="size-5" data-testid={testid} data-kind={kind} />
+      </RadioGroup>
       <span><span className="block">{label}</span>{hint && <span className="block text-muted-foreground">{hint}</span>}</span>
     </label>
   );

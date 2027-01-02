@@ -40,7 +40,7 @@ export function Grid({ book, mark, onPick, fileName }: { book: Book; mark?: Cell
   const cols = Math.min(sheet.lastCol + 1, COLS);
   return (
     <div className="flex min-w-0 flex-col overflow-hidden rounded-[var(--radius-control)] border border-border bg-card">
-      <div className="truncate bg-[#1d6f42] px-3 py-2 text-sm font-medium text-white">{fileName}</div>
+      <div className="truncate bg-primary px-3 py-2 text-sm font-medium text-primary-foreground">{fileName}</div>
       <div className="max-h-[50vh] max-w-full overflow-auto [&>[data-slot=table-container]]:overflow-visible">
         <Table className="w-auto border-collapse text-sm">
           <TableBody>
@@ -57,7 +57,7 @@ export function Grid({ book, mark, onPick, fileName }: { book: Book; mark?: Cell
                   const chosen = mark?.tab === sheet.name && mark.cell === address;
                   return (
                     <TableCell key={c} className="border border-border p-0">
-                      <Button type="button" variant="ghost" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("h-11 w-full min-w-24 max-w-52 justify-start rounded-none px-2 font-normal focus-visible:-outline-offset-2", cell?.t === "n" && "justify-end", cell?.struck && "line-through", chosen && "bg-yellow-200 font-bold text-black outline-2 -outline-offset-2 outline-primary hover:bg-yellow-200 dark:bg-yellow-300")}>
+                      <Button type="button" variant="ghost" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("h-11 w-full min-w-24 max-w-52 justify-start rounded-none px-2 font-normal focus-visible:-outline-offset-2", cell?.t === "n" && "justify-end", cell?.struck && "line-through", chosen && "bg-primary/15 font-bold outline-2 -outline-offset-2 outline-primary hover:bg-primary/15")}>
                         <span className="truncate">{shown(cell, book.date1904)}</span>
                       </Button>
                     </TableCell>
