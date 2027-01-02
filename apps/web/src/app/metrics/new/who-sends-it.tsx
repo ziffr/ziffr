@@ -35,7 +35,8 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const { period, chosen: periodChosen, suggest } = useFormPeriod();
   const [open, setOpen] = useState(false);
   const [now, setNow] = useState(true);
-  const mine = Boolean(askMe) && chosen.includes(viewer);
+  // A fed Metric asks nobody, so "From a system" offers no "Ask me now".
+  const mine = mode === "people" && Boolean(askMe) && chosen.includes(viewer);
   // The Workflow chosen further down the same form (More options, or a duplicate's kept one) wins over "Ask me every …".
   const root = useRef<HTMLDivElement>(null);
   const [workflow, setWorkflow] = useState(askMe?.workflowId ?? "");
@@ -51,7 +52,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const byId = new Map(people.map((p) => [p.id, p]));
   const every = !workflow && (mine || (mode === "people" && (others.length > 0 || newOnes.length > 0))) ? askMe?.every?.[period as Period] : undefined;
   const quiet = Boolean(every) && !now;
-  const sends = !quiet && ((mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)))) || (chosen.includes(viewer) && now));
+  const sends = !quiet && mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)) || (chosen.includes(viewer) && now));
   const asked = [...(mine ? ["me"] : []), ...(mode === "people" ? [...others.map((id) => byId.get(id)?.name.split(" ")[0] ?? "them"), ...newOnes.map((r) => r.name.trim().split(" ")[0])] : [])];
   useEffect(() => { onSends?.(sends); }, [sends, onSends]);
   useEffect(() => {

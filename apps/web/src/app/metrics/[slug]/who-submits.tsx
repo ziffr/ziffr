@@ -134,7 +134,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
         ))}
         {!waiting.length && !listed.length && <li className="text-muted-foreground">Nobody yet.</li>}
       </ul>
-      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at) }} choices={choices} invite={invite} />}
+      {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at), fed: Boolean(metric.connect_way) || tokens.some((t) => t.feed) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
       {(canEdit || tokens.some((t) => t.feed)) && (
         <div className="mt-5 border-t border-border pt-4">

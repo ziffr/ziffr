@@ -82,7 +82,7 @@ export async function askAgain(actor: Actor, metricId: unknown, submitterId: unk
   const release = async () => { await db().from("ask_again_claims").delete().eq("metric_id", metricId).eq("submitter_id", submitterId); };
   let outcome: Awaited<ReturnType<typeof deliverPrompt>> = false;
   try {
-    outcome = await deliverPrompt({ metricId, submitterId, senderId: actor.personId, period: row.start, note: "Asking again." });
+    outcome = await deliverPrompt({ metricId, submitterId, senderId: actor.personId, period: row.start, note: "Asking again.", requested: true });
   } catch (e) {
     console.error("Ask again could not make a Prompt:", (e as Error).message);
   }

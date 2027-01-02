@@ -12,6 +12,7 @@ import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
 import { db } from "./db";
+import { hasSpreadsheetPlace } from "./feed-people";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
 import { sentBackNote } from "./period-still-asked";
 import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
@@ -308,6 +309,8 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     const people = await whoToAsk(m.id, asOf);
     const { data: feedTokens } = await db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null);
     const feeds = [...(await feedsAmong((feedTokens ?? []).map((t) => t.submitter_id as string))).values()];
+    // Fed (as isFedMetric says, from what is already read): Ziffr asks no person, so an escalation to a Stand-in reaches nobody.
+    const fed = feeds.length > 0 || Boolean(m.connect_way) || (await hasSpreadsheetPlace(workspaceId, m.id));
     // Where Prompts are combined, what was asked is only recorded, and the owner only told, once the messages exist.
     const step = stepOf(run);
     // What waits for a combined message: the figure, the step it is of (none for the first ask) and the marker that says
@@ -369,9 +372,9 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
         if (s.to === "stand-in") {
           const { reached: some, complete } = await sendStep(people.filter((p) => p.standIn && p.standIn !== p.ask), i, done, (p) => send({ metricId: m.id, submitterId: p.standIn!, senderId: ctx.wf.owner_id, period, queue, note: `The value was due ${due} and is still missing; you are the stand-in.`, standingInFor: p.submitter }, { step: i, marker: sendFailed(i, p.token) }));
           if (some) log.push(`${label}: asked the stand-in`);
-          // A Feed has no Stand-in: when it is what is missing, the owner hears of it instead (spec 0012), once, whatever
-          // became of the Stand-ins' messages.
-          if (feeds.length && !done.has(ownerTold(i))) {
+          // A Feed has no Stand-in, and a fed Metric asks none: the owner hears of the missing value instead (spec 0012),
+          // once, whatever became of the Stand-ins' messages.
+          if (fed && !done.has(ownerTold(i))) {
             const tell = () => escalateToOwner(ctx, due, actorId, queue, feeds);
             // Recorded as told also where a message of this turn could not be made, so told then too.
             await step.done(tell, tell);

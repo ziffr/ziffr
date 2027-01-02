@@ -50,7 +50,7 @@ describe("a number already in is never asked for", () => {
   it("is not asked by Ask me now or a Prompt once a Feed's value is in", async () => {
     const { w, sara, m, feed } = await setup();
     expect(await submitFeedObservations(feed, [{ metric: m.slug, value: 7 }], quiet())).toMatchObject([{ status: "recorded" }]);
-    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null })).toBe(false);
+    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, requested: true })).toBe(false);
     const [r] = await askMeNowBy(w.actor(sara), m.id, []);
     expect(r).toMatchObject({ state: "failed", note: NUMBER_ALREADY_IN });
     // Nothing was asked, so the ten-minute claim is not used up.
@@ -62,18 +62,18 @@ describe("a number already in is never asked for", () => {
 
   it("counts a value that waits for approval as in, and still asks for a locked period that holds none", async () => {
     const { w, sara, m } = await setup();
-    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true });
+    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true, requested: true });
     const [open] = await prompts(m.id);
     const { data: p } = await db().from("prompts").select("period_start").eq("id", open.id).single();
     const period = p!.period_start as string;
     // Locked, no value: a late value is welcome (a proposed Correction), so Ask me now still asks; a reminder does not.
     await db().from("period_states").upsert({ workspace_id: w.id, metric_id: m.id, period_start: period, state: "locked" }, { onConflict: "metric_id,period_start" }).throwOnError();
     expect(await periodStillAsked(w.id, m.id, period)).toBe(false);
-    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true })).toBeTruthy();
+    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true, requested: true })).toBeTruthy();
     // A value that waits for approval is in: nobody is asked again while it waits.
     await db().from("observations").insert({ workspace_id: w.id, metric_id: m.id, period_start: period, value: 3, source: "web_form" }).throwOnError();
     await db().from("period_states").update({ state: "approval" }).eq("metric_id", m.id).eq("period_start", period).throwOnError();
-    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null })).toBe(false);
+    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, requested: true })).toBe(false);
     // The message that was queued before is dropped as not needed when it comes to be sent, and is no failure of the mail.
     await sendWaiting();
     const { data: d } = await db().from("deliveries").select("mail_state, last_error").eq("workspace_id", w.id).eq("kind", "prompt");
@@ -87,11 +87,11 @@ describe("a number already in is never asked for", () => {
     const { data: t } = await db().from("actions").select("id, period_start").eq("metric_id", m.id).not("held_recording_id", "is", null).eq("status", "open").single();
     // While it waits it is in.
     expect(await numberIsIn(w.id, m.id, t!.period_start)).toBe(true);
-    expect(await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null })).toBe(false);
+    expect(await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null, requested: true })).toBe(false);
     await sendBack(w.id, t!.id, sara, "a typo?");
     expect(await numberIsIn(w.id, m.id, t!.period_start)).toBe(false);
     expect(await periodStillAsked(w.id, m.id, t!.period_start)).toBe(true);
-    expect(await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null, reminder: true })).toBeTruthy();
+    expect(await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null, reminder: true, requested: true })).toBeTruthy();
     expect((await askMeNowBy(w.actor(sara), m.id, []))[0].note).not.toBe(NUMBER_ALREADY_IN);
   });
 
@@ -103,7 +103,7 @@ describe("a number already in is never asked for", () => {
 
   it("drops a queued Prompt when a Feed's value arrives, and the form link shows the value, not a question", async () => {
     const { w, sara, m, saraCode, feed } = await setup();
-    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true });
+    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true, requested: true });
     expect((await prompts(m.id))[0].answered_at).toBeNull();
     expect(await submitFeedObservations(feed, [{ metric: m.slug, value: 7 }], quiet())).toMatchObject([{ status: "recorded" }]);
     expect((await prompts(m.id))[0].answered_at).not.toBeNull();
@@ -117,8 +117,8 @@ describe("a number already in is never asked for", () => {
 
   it("closes every open Prompt of the Metric and period for everyone when any Submitter's value comes in", async () => {
     const { w, sara, ben, m, benCode } = await setup();
-    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true });
-    await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null, queue: true });
+    await deliverPrompt({ metricId: m.id, submitterId: sara, senderId: null, queue: true, requested: true });
+    await deliverPrompt({ metricId: m.id, submitterId: ben, senderId: null, queue: true, requested: true });
     expect((await prompts(m.id)).map((p) => p.answered_at)).toEqual([null, null]);
     expect(await submitValue({ source: "web_form", sender: benCode, text: "5", workspaceId: w.id }, quiet())).toMatchObject({ ok: true });
     expect((await prompts(m.id)).every((p) => p.answered_at)).toBe(true);
