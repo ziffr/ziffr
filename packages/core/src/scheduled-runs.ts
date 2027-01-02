@@ -1,6 +1,7 @@
 // Workflows on a clock (spec 0005, ticket #85; GLOSSARY: Workflow, Due Date, Escalation). A job a scheduler calls
 // every hour runs each workspace's Workflows once a day, at its run hour in its own time zone, and reminds people of
 // tasks due within two days. Each day is claimed in workflow_runs before anything is sent, so it runs once.
+import { sendUploadReminders } from "./upload-reminders";
 import { sendDueSnapshots } from "./send-snapshot";
 import { openWorkflowRows } from "./workflow-rows";
 import { addDays, parseISO } from "date-fns";
@@ -79,6 +80,8 @@ export function runClaimedDay(runId: number, workspaceId: string, day: string, a
     if (error) throw new Error("The run could not be checked.");
     const log = await runWorkflows(workspaceId, day, owner, { queue: true, scope: "unscheduled", skip: new Set((claimed as number[] | null) ?? []), asking });
     const counts: RunCounts = { ...countsOf(log), reminders: countsOf(log).reminders + (await remindDueTasks(workspaceId, day)) };
+    // Upload Reminders of the day: a failing one never fails the Workflows' run.
+    try { await sendUploadReminders(workspaceId, day); } catch { console.error("Upload reminders failed for a workspace"); }
     // Automatic Snapshots (spec 0013) of the day: a failing one never fails the Workflows' run.
     try { await takeDueSnapshots(workspaceId, day); } catch { console.error("Automatic Snapshots failed for a workspace"); }
     return counts;

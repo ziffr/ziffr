@@ -32,7 +32,7 @@ describe("the Metrics the Schedule offers a rhythm for", () => {
     expect(got.total).toBe(3);
     expect(got.rows.map((r) => [r.name, r.fed?.kind ?? null, r.sends.length])).toEqual([["New customers", null, 0], ["Leads", null, 1], ["Revenue", "spreadsheet", 0]]);
     // No one submits it, so there is no upload page for the actor to be sent to.
-    expect(got.rows[2]!.fed).toEqual({ kind: "spreadsheet", mine: false });
+    expect(got.rows[2]!.fed).toEqual({ kind: "spreadsheet", mine: false, reminds: false });
     expect(got.next).toMatchObject({ name: "New customers", day: "2027-01-04", hour: 8, workflowId: null });
     expect(a.id).toBeTruthy();
   });
@@ -200,7 +200,7 @@ describe("a spreadsheet connected after the Metric was made", () => {
     expect(source.error).toBeNull();
     const placed = await db().from("spreadsheet_places").insert({ id: crypto.randomUUID(), source_id: source.data!.id, workspace_id: w.id, metric_id: m.id, shape: "single", detail: "{}" });
     expect(placed.error).toBeNull();
-    expect((await rhythmChoices(w.actor(sara), NOW))!.rows[0].fed).toEqual({ kind: "spreadsheet", mine: false });
+    expect((await rhythmChoices(w.actor(sara), NOW))!.rows[0].fed).toEqual({ kind: "spreadsheet", mine: false, reminds: false });
     await expect(putOnRhythm(w.actor(sara), m.id)).rejects.toThrow(/come in on their own/);
     expect(await flowsOf(w.id)).toEqual([]);
   });

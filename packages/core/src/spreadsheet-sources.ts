@@ -119,13 +119,13 @@ export type SpreadsheetMetric = PlaceMetric & Pick<Metric, "slug" | "period" | "
 
 /** When the person's own Spreadsheet Source holding a Place of this Metric was last used, or null. Only their own
  * Sources are looked at, so this says nothing about anyone else's file. */
-export async function spreadsheetSourceFor(actor: Actor, metricId: number): Promise<{ id: number; usedAt: string } | null> {
+export async function spreadsheetSourceFor(actor: Actor, metricId: number): Promise<{ id: number; usedAt: string; /** Their Upload Reminder for this Metric is on. */ remind: boolean } | null> {
   assertPerson(actor);
-  const { data, error } = await db().from("spreadsheet_places").select("source_id, spreadsheet_sources!inner(id, updated_at, person_id)").eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("spreadsheet_sources.person_id", actor.personId).order("source_id", { ascending: false }).limit(1);
+  const { data, error } = await db().from("spreadsheet_places").select("source_id, remind, spreadsheet_sources!inner(id, updated_at, person_id)").eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("spreadsheet_sources.person_id", actor.personId).order("source_id", { ascending: false });
   if (error) throw unreadable();
   const row = data[0] as unknown as { spreadsheet_sources: { id: number; updated_at: string } } | undefined;
   // A saved Place outlives the right to send: without it the file is not offered.
-  return row && submittable(await settingFor(actor)).has(metricId) ? { id: row.spreadsheet_sources.id, usedAt: row.spreadsheet_sources.updated_at } : null;
+  return row && submittable(await settingFor(actor)).has(metricId) ? { id: row.spreadsheet_sources.id, usedAt: row.spreadsheet_sources.updated_at, remind: data.some((p) => (p as { remind?: boolean }).remind) } : null;
 }
 
 // ---- Sources ----
