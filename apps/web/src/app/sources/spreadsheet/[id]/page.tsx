@@ -6,6 +6,7 @@ import { Forbidden } from "@ziffr/core/actor";
 import { PageHeader } from "@/components/page-header";
 import { isDemo } from "@/lib/auth";
 import { AUTOMATION_URL } from "@/lib/automation";
+import { getNumberStyle } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
 import { FetchCard } from "../fetch-card";
 import { loadSpreadsheet } from "../load";
@@ -50,7 +51,7 @@ export default async function SpreadsheetSourcePage({ params }: { params: Promis
     <div className="layout-reading flex min-w-0 flex-col gap-6">
       <div>
         <PageHeader title={summary.name} sub="Choose the newest version of this file to send its numbers." />
-        <SpreadsheetScreen key={`${actor.workspaceId}-${summary.id}`} metrics={metrics} sources={sources} fixedSourceId={summary.id} />
+        <SpreadsheetScreen key={`${actor.workspaceId}-${summary.id}`} metrics={metrics} sources={sources} fixedSourceId={summary.id} numberStyle={await getNumberStyle()} />
       </div>
       {summary.lastHeld.length > 0 && (
         <section className="flex flex-col gap-2">

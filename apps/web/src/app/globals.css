@@ -19,7 +19,16 @@
   @media (prefers-color-scheme: dark) { &:where([data-appearance="system"], [data-appearance="system"] *) { @slot; } }
 }
 
+/* The sheet of a dropped file keeps a spreadsheet's green and yellow in every look (spec 0147), toned for dark. */
+:root { --sheet: #1d6f42; --sheet-ink: #fff; --sheet-mark: #fff3c4; --sheet-edge: #1d6f42; }
+[data-appearance="dark"] { --sheet-mark: #55470c; --sheet-edge: #5fc78e; }
+@media (prefers-color-scheme: dark) { [data-appearance="system"] { --sheet-mark: #55470c; --sheet-edge: #5fc78e; } }
+
 @theme inline {
+  --color-sheet: var(--sheet);
+  --color-sheet-ink: var(--sheet-ink);
+  --color-sheet-mark: var(--sheet-mark);
+  --color-sheet-edge: var(--sheet-edge);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-heading: var(--font-heading);

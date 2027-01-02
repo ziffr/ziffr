@@ -24,6 +24,9 @@ export type RecordOffer = RecordingOffer & { checkIn?: CheckInOffer | { unavaila
 /** The check-in a Rating asks: the Steps, the Metric's Polarity (which end is better) and the latest Step on record (what the person answers relative to). */
 export type CheckInOffer = { question: string; steps: { label: string; value: number }[]; polarity?: string; last?: { period: string; value: number; note?: string | null } | null };
 
+/** The words of a correction: where the values come from, what might be wrong, the two field names and what happens next time. */
+export type ByHand = { from: string; wrong: string; period: string; value: string; note?: string };
+
 /** The Record a value button with its form; for a Rating the button says Check in. */
 export function RecordValue(props: { offer: RecordOffer; /** An outline button, where the page already has its filled one (the empty line under the figures). */ quiet?: boolean; /** Fills its row, as in the list's slide-over. */ wide?: boolean; label?: string; /** Called when the form is closed, whether or not a value was recorded. */ onClose?: () => void }) {
   const { offer, wide } = props;
@@ -50,23 +53,23 @@ function RecordButton({ offer, wide, quiet, label, onClose }: Parameters<typeof 
 }
 
 /** The slide-over with the form, for a button of its own (`children`) or one that lives elsewhere and sets `open`. */
-export function RecordSheet({ offer, open, onOpenChange, children }: { offer: RecordOffer; open: boolean; onOpenChange: (open: boolean) => void; children?: ReactNode }) {
+export function RecordSheet({ offer, open, onOpenChange, hand, children }: { offer: RecordOffer; open: boolean; onOpenChange: (open: boolean) => void; /** Set where the values normally come by themselves: the form is then a correction. */ hand?: ByHand; children?: ReactNode }) {
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       {children}
       <SheetContent>
-        <SheetHeader><SheetTitle>{offer.checkIn ? "Check in on" : "Record a value for"} {offer.name}{offer.forWhom && `, standing in for ${offer.forWhom.name}`}</SheetTitle><SheetDescription>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</SheetDescription></SheetHeader>
-        <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4">{offer.checkIn && "unavailable" in offer.checkIn ? <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm">{offer.checkIn.unavailable}</p> : offer.checkIn ? <CheckInForm offer={offer} checkIn={offer.checkIn} /> : <RecordForm offer={offer} />}</div>
+        <SheetHeader><SheetTitle>{hand ? "Correct a value by hand" : <>{offer.checkIn ? "Check in on" : "Record a value for"} {offer.name}{offer.forWhom && `, standing in for ${offer.forWhom.name}`}</>}</SheetTitle><SheetDescription>{hand ? `This Metric normally takes its values from ${hand.from}. Type a value only if ${hand.wrong} is wrong or late.` : <>Goes the way a value sent by your form link does: {offer.rule.toLowerCase()}, and the Metric&apos;s checks and approvals apply.</>}</SheetDescription></SheetHeader>
+        <div className="flex flex-col gap-3 overflow-y-auto px-4 pb-4">{offer.checkIn && "unavailable" in offer.checkIn ? <p role="status" className="rounded-lg border bg-muted px-3 py-2 text-sm">{offer.checkIn.unavailable}</p> : offer.checkIn ? <CheckInForm offer={offer} checkIn={offer.checkIn} /> : <RecordForm offer={offer} hand={hand} onCancel={() => onOpenChange(false)} />}</div>
       </SheetContent>
     </Sheet>
   );
 }
 
 /** The period list of both forms, with what the picked period already holds (`has`, in words): an answered period is shown, never replaced unseen. */
-function PeriodPick({ offer, period, onPick, has }: { offer: RecordingOffer; period: string; onPick: (start: string) => void; has: string | null }) {
+function PeriodPick({ offer, period, onPick, has, label = "Period" }: { offer: RecordingOffer; period: string; onPick: (start: string) => void; has: string | null; label?: string }) {
   return (
     <label className="block text-sm">
-      <span className="mb-1 block font-medium">Period</span>
+      <span className="mb-1 block font-medium">{label}</span>
       <NativeSelect value={period} onChange={(e) => onPick(e.target.value)} className="w-full">
         {offer.periods.map((p) => <option key={p.start} value={p.start}>{p.label}{p.start === offer.current ? ", now" : ""}{p.start === offer.asked ? ", asked for" : ""}</option>)}
       </NativeSelect>
@@ -117,18 +120,18 @@ function useRecordingForm(offer: RecordingOffer) {
 }
 
 /** The answer to the last try, the way to take the value back, and the period list. */
-function FormHead({ f, offer, has }: { f: ReturnType<typeof useRecordingForm>; offer: RecordingOffer; has: string | null }) {
+function FormHead({ f, offer, has, label }: { f: ReturnType<typeof useRecordingForm>; offer: RecordingOffer; has: string | null; label?: string }) {
   return (
     <>
       <AnswerBox answer={f.answer} />
       {f.answer?.undo && <UndoValue key={f.answer.undo.recording} offer={f.answer.undo} onDone={(words) => f.setAnswer({ ok: true, detail: words })} />}
-      <PeriodPick offer={offer} period={f.period} onPick={f.pick} has={has} />
+      <PeriodPick offer={offer} period={f.period} onPick={f.pick} has={has} label={label} />
     </>
   );
 }
 
 /** The period, the value, an optional Breakdown and note, and the answer to the last try. */
-function RecordForm({ offer }: { offer: RecordingOffer }) {
+function RecordForm({ offer, hand, onCancel }: { offer: RecordingOffer; hand?: ByHand; onCancel: () => void }) {
   const [value, setValue] = useState("");
   const [breakdown, setBreakdown] = useState(false);
   const f = useRecordingForm(offer);
@@ -136,11 +139,15 @@ function RecordForm({ offer }: { offer: RecordingOffer }) {
   let rows = "";
   return (
     <form className="flex flex-col gap-4" onSubmit={f.submit((period, note) => recordValue(offer.metricId, { value, breakdown: rows, period, ...(note ? { note } : {}), ...(offer.forWhom ? { forToken: offer.forWhom.token } : {}) }), () => { setValue(""); setBreakdown(false); }, (form) => { rows = String(new FormData(form).get("breakdown") ?? ""); })}>
-      <FormHead f={f} offer={offer} has={f.chosen.has} />
+      <FormHead f={f} offer={offer} has={f.chosen.has} label={hand?.period} />
       {f.answer?.ask && <AskedNote key={f.answer.ask} code={f.answer.ask} redraw />}
       {/* While the question stands the form's own note field gives way, until a further number is typed. */}
-      <ValueEntry value={value} setValue={setValue} breakdown={breakdown} setBreakdown={setBreakdown} placeholder={offer.placeholder} numberStyle={offer.numberStyle} note={offer.notes && (!f.answer?.ask || value) ? { words: f.note, setWords: f.setNote } : undefined} />
-      <Button type="submit" size="lg" disabled={f.pending}>{f.pending ? "Recording…" : "Record the value"}</Button>
+      <ValueEntry value={value} setValue={setValue} breakdown={breakdown} setBreakdown={setBreakdown} placeholder={offer.placeholder} numberStyle={offer.numberStyle} label={hand?.value} note={offer.notes && (!f.answer?.ask || value) ? { words: f.note, setWords: f.setNote } : undefined} />
+      {hand?.note && <p className="text-sm text-muted-foreground">{hand.note}</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" size="lg" className={hand ? undefined : "flex-1"} disabled={f.pending}>{f.pending ? "Recording…" : hand ? "Save this value" : "Record the value"}</Button>
+        {hand && <Button type="button" size="lg" variant="outline" onClick={onCancel}>Cancel</Button>}
+      </div>
     </form>
   );
 }

@@ -261,7 +261,11 @@ export async function insertSealed(table: InsertedTable, workspaceId: string, ro
   const columns = select.split(",").map((c) => c.trim());
   const wanted = ["id", "workspace_id", ...columns.filter((c) => c !== "id" && c !== "workspace_id")].join(", ");
   const { data, error } = await db().from(table).insert(prepared).select(wanted);
-  if (error || !data) throw new ServerFault("It could not be saved.");
+  if (error || !data) {
+    // The code and the table only: a database message can quote the row.
+    console.error(`Insert into ${table} failed: ${error?.code ?? "no rows"}`);
+    throw new ServerFault("It could not be saved.");
+  }
   // The database sets a row's Workspace from its parent (workspace_from_parent): one that differs from the Workspace
   // it was sealed for would never open, so the caller's mistake is refused here rather than stored.
   const rowsBack = data as unknown as Row[];

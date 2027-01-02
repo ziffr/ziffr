@@ -331,6 +331,10 @@ Owners and Admins see every working **View Link** under **Connections → Going 
 
 The same page lists who has a **Calendar Link**, a secret address that shows their schedule in a calendar app (see [The Schedule and your calendar](28-your-settings.md#the-schedule-and-your-calendar)): name, when made, when last fetched, never the address. The bin icon revokes it; the person can make a new one. It ends when they leave.
 
+### A whole spreadsheet file
+
+**Or send a whole spreadsheet** takes you through three steps: drop the file, show where each number is, check and save. The file is read in your browser; only the values you confirm are sent. See [Send numbers from your spreadsheet](11-adding-values.md#send-numbers-from-your-spreadsheet).
+
 ### Spreadsheet Links
 
 Below are **Spreadsheet Links**: private addresses that give a person's spreadsheet the values of chosen Metrics (see [Use in a spreadsheet](10-metrics.md#use-in-a-spreadsheet)). Each shows the person, when made and last read, never the address or Metrics. The bin icon revokes it. An Owner switches **Allow Spreadsheet Links in this Workspace** (on at first). Switching off ends every address for good and removes the button from the Metrics list.

@@ -18,11 +18,11 @@ export function AnswerBox({ answer }: { answer: Answer }) {
 }
 
 /** The value (or the total), a way to add a Breakdown and, where notes are offered (`note`), the note on the value. */
-export function ValueEntry({ value, setValue, breakdown, setBreakdown, placeholder, numberStyle, note }: { value: string; setValue: (v: string) => void; breakdown: boolean; setBreakdown: (b: boolean) => void; placeholder: string; numberStyle: NumberStyle; note?: { words: string; setWords: (words: string) => void } }) {
+export function ValueEntry({ value, setValue, breakdown, setBreakdown, placeholder, numberStyle, note, label = "Value" }: { value: string; setValue: (v: string) => void; breakdown: boolean; setBreakdown: (b: boolean) => void; placeholder: string; numberStyle: NumberStyle; note?: { words: string; setWords: (words: string) => void }; label?: string }) {
   return (
     <>
       <label className="block text-sm">
-        <span className="mb-1 block font-medium">{breakdown ? "Total" : "Value"}</span>
+        <span className="mb-1 block font-medium">{breakdown ? "Total" : label}</span>
         <Input name="value" value={value} onChange={(e) => setValue(e.target.value)} inputMode="decimal" placeholder={placeholder} className="h-10 text-base" autoComplete="off" autoFocus />
       </label>
       {breakdown ? <BreakdownField numberStyle={numberStyle} /> : <Button type="button" variant="link" size="text" onClick={() => setBreakdown(true)} className="self-start underline max-md:min-h-11">Add a breakdown</Button>}

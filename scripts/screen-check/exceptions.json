@@ -108,5 +108,16 @@
     "path": "apps/web/src/app/connectors/slack-panel.tsx",
     "allow": ["#e01e5a", "#36c5f0", "#2eb67d", "#ecb22e"],
     "reason": "The Slack logo on the Add to Slack button keeps Slack's own four brand colours in every Appearance."
+  },
+  {
+    "path": "apps/web/src/app/globals.css",
+    "allow": [
+      "#1d6f42",
+      "#fff",
+      "#fff3c4",
+      "#55470c",
+      "#5fc78e"
+    ],
+    "reason": "The sheet of a dropped spreadsheet file keeps a spreadsheet's own green and yellow in every look (spec 0147), toned for dark."
   }
 ]

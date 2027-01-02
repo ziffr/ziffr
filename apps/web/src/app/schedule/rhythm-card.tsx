@@ -69,8 +69,8 @@ export function RhythmCard({ choices, others }: { choices: RhythmChoices; others
                 <p className="text-sm text-muted-foreground">{line(r)}</p>
               </div>
               {!answer && (r.fed ? (
-                <Link href={r.fed.kind === "spreadsheet" ? "/sources/spreadsheet" : `/metrics/${r.slug}`} className={buttonVariants({ variant: "outline", className: "min-h-12 px-4 max-sm:w-full" })}>
-                  {r.fed.kind === "spreadsheet" ? "Upload a new file" : "See where it comes from"}
+                <Link href={r.fed.kind === "spreadsheet" && r.fed.mine ? `/metrics/${r.slug}/upload` : `/metrics/${r.slug}`} className={buttonVariants({ variant: "outline", className: "min-h-12 px-4 max-sm:w-full" })}>
+                  {r.fed.kind === "spreadsheet" && r.fed.mine ? "Upload a new file" : "See where it comes from"}
                 </Link>
               ) : (
                 <Button type="button" variant={r === firstAskable ? "default" : "outline"} disabled={pending} onClick={() => ask(r.id)} className="min-h-12 px-4 max-sm:w-full">

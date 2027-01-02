@@ -25,8 +25,9 @@ import { openWorkflowRows } from "./workflow-rows";
 import { defaultDueWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
 import { saveWorkflow, setMetricWorkflow } from "./workflows";
 
-/** Where a fed Metric's values come from: such a Metric is never asked for, so it gets no button. */
-export type FedBy = { kind: "spreadsheet" } | { kind: "system" } | { kind: "feed"; name: string };
+/** Where a fed Metric's values come from: such a Metric is never asked for, so it gets no button. `mine`: the actor is a
+ * Submitter, so the next file is theirs to upload. */
+export type FedBy = { kind: "spreadsheet"; mine: boolean } | { kind: "system" } | { kind: "feed"; name: string };
 
 /** One Metric without a Workflow. `sends` are the first names of who submits it, "you" for the actor. */
 export type RhythmRow = { id: number; slug: string; name: string; period: Period; fed: FedBy | null; sends: string[] };
@@ -182,7 +183,7 @@ async function ownMetrics(actor: Actor) {
 export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promise<RhythmChoices | null> {
   if (!mayAsk(actor)) return null;
   const own = await ownMetrics(actor);
-  const { toAsk, fedBy } = await comingIn(actor.workspaceId, own.map((m) => m.id));
+  const { of, toAsk, fedBy } = await comingIn(actor.workspaceId, own.map((m) => m.id));
   const without = own.filter((m) => !m.workflow_id);
   if (!without.length) return { total: own.length, rows: [], next: null };
   const people = new Map((await peopleIn(actor.workspaceId)).map((p) => [p.id, p.name]));
@@ -190,7 +191,7 @@ export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promi
     const fed = fedBy(m, actor.personId);
     return {
       id: m.id, slug: m.slug, name: m.name, period: m.period,
-      fed: !fed ? null : fed.kind === "feed" ? { kind: "feed", name: people.get(fed.feedId!) ?? "a Feed" } : { kind: fed.kind },
+      fed: !fed ? null : fed.kind === "feed" ? { kind: "feed", name: people.get(fed.feedId!) ?? "a Feed" } : fed.kind === "spreadsheet" ? { kind: fed.kind, mine: of(m.id).includes(actor.personId) } : { kind: fed.kind },
       sends: fed ? [] : toAsk(m.id).map((id) => (id === actor.personId ? "you" : (people.get(id) ?? "someone").split(" ")[0])),
     };
   });

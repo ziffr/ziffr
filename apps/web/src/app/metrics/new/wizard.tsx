@@ -12,10 +12,12 @@ import { connectData, type ConnectData } from "../connect-actions";
 import { sendFirstNumber } from "@/app/first-steps/dashboard-actions";
 import { ConnectStep, type ConnectWay } from "../connect-step";
 import { createTotal } from "@/app/total-actions";
+import { SpreadsheetScreen, type DraftMetric } from "@/app/sources/spreadsheet/spreadsheet-screen";
+import { DRAFT_ID, periodWord, type ScreenMetric } from "@/app/sources/spreadsheet/shared";
 import { isActionError, UNEXPECTED } from "@/lib/action-error";
 import { otherNamesFromLines } from "@ziffr/core/other-names";
 import { POLARITY_LABEL } from "@ziffr/core/format";
-import type { CatalogMetric, Polarity, UnitPosition } from "@ziffr/core/types";
+import type { CatalogMetric, Period, Polarity, UnitPosition } from "@ziffr/core/types";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import { PendingButton } from "@/components/pending-button";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -111,6 +113,8 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   const [error, setError] = useState<string | null>(null);
   // Set once the Metric is saved and is to be connected: the steps give way, so nothing can be sent or changed again.
   const [made, setMade] = useState<Made | null>(null);
+  // "From a spreadsheet": the filled form waits here, and nothing is saved until the file's last button.
+  const [file, setFile] = useState<{ metric: ScreenMetric; posted: FormData } | null>(null);
   // Inside First Steps: the Metric is saved, its first number was not accepted.
   const [refused, setRefused] = useState<string | null>(null);
   const [busy, begin] = useTransition();
@@ -155,6 +159,11 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
       router.push(`/metrics/${made.slug}?created=1${made.warning ? "&partly=1" : ""}${made.notAsked ? "&notasked=1" : ""}${made.peopleLeftOut ? "&left=1" : ""}${made.standInsLeftOut ? "&standin=1" : ""}`);
       return;
     }
+    // Who sends the values themselves reads them from the file first; anyone else saves and hands it on.
+    if (chosen === "spreadsheet" && !data.demo && f.getAll("submitters").includes(data.viewer)) {
+      setFile({ metric: { id: DRAFT_ID, slug: "", name: text("name"), otherNames: otherNamesFromLines(text("other_names")), period: text("period") as Period, unit: text("unit"), unit_position: text("unit_position") as UnitPosition, decimals: Number(text("decimals") || 0) }, posted: f });
+      return;
+    }
     if (chosen === "spreadsheet" || system) {
       // A file's values are sent from the web form.
       if (chosen === "spreadsheet" && !f.getAll("sources").includes("web_form")) f.append("sources", "web_form");
@@ -191,6 +200,42 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
     return createDerivedMetric(null, f);
   };
 
+  /** Creates the Metric of the waiting form. */
+  const createFromFile = async (posted: FormData) => {
+    const f = new FormData();
+    for (const [k, v] of posted) f.append(k, v);
+    if (!f.getAll("sources").includes("web_form")) f.append("sources", "web_form");
+    f.set("connect_way", "spreadsheet");
+    return createMetricToConnect(f);
+  };
+
+  /** Saves the Metric without values and goes on to its page, or to its connection step. `made` is the Metric where it
+   * was created already (its values could not be saved): it is gone to, never created again. */
+  const saveWithoutFile = (to: "page" | "connect", made: { slug: string; partly?: boolean } | null) => file && begin(async () => {
+    const answer = made ?? await createFromFile(file.posted);
+    if ("error" in answer) { setFile(null); return setError(answer.error); }
+    if (onboarding) return window.location.assign(onboarding.next);
+    const partly = answer.partly ? "partly=1" : "";
+    router.push(to === "connect" ? `/metrics/${answer.slug}/connect${partly && `?${partly}`}` : `/metrics/${answer.slug}?created=1${partly && `&${partly}`}`);
+  });
+
+  const draft: DraftMetric | undefined = file ? {
+    create: async () => {
+      const answer = await createFromFile(file.posted);
+      return isActionError(answer) ? { error: answer.error } : { id: answer.id, slug: answer.slug, partly: answer.partly };
+    },
+    leave: () => { setFile(null); setError(null); },
+    later: (made) => saveWithoutFile("page", made),
+    // Owners and Admins may have the numbers come from a live Google Sheet instead, set up on the Metric's own page.
+    google: data.mayCreateFeeds && !onboarding ? (made: { slug: string; partly?: boolean } | null) => saveWithoutFile("connect", made) : undefined,
+    next: onboarding?.next,
+    heading: (
+      <p className="[overflow-wrap:anywhere]">
+        New metric: <strong>{file.metric.name}</strong> ({[file.metric.unit, `${file.metric.decimals} decimals`, `one value per ${periodWord(file.metric.period)}`].filter(Boolean).join(", ")}) · from a spreadsheet
+      </p>
+    ),
+  } : undefined;
+
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (step < 3) {
@@ -220,7 +265,7 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   };
 
   const blocked = step === 3 && (rating ? !ratingsAvailable : chosen === "calculated" && (way === "formula" ? data.formulas.length === 0 : picked.length === 0));
-  const label = step < 3 ? "Next" : chosen === "spreadsheet" || system ? "Create and connect" : chosen === "someone" ? (sends ? "Save and send" : "Save") : data.isCopy ? "Create duplicate" : "Create metric";
+  const label = step < 3 ? "Next" : chosen === "spreadsheet" && !data.demo && data.submitters.includes(data.viewer) ? "Next" : chosen === "spreadsheet" || system ? "Create and connect" : chosen === "someone" ? (sends ? "Save and send" : "Save") : data.isCopy ? "Create duplicate" : "Create metric";
 
   if (refused && onboarding) {
     return (
@@ -243,7 +288,15 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
   }
 
   return (
-    <form ref={form} onSubmit={submit} noValidate aria-busy={busy} className="max-w-2xl space-y-4">
+    <>
+    {file && draft && (
+      <div className="max-w-2xl min-w-0 space-y-3">
+        <SpreadsheetScreen metrics={[file.metric]} sources={[]} numberStyle={numberStyle} draft={draft} />
+        {busy && <p role="status" className="text-sm text-muted-foreground">Creating…</p>}
+      </div>
+    )}
+    {/* The form stays as it was typed while the file is read. */}
+    <form ref={form} onSubmit={submit} noValidate aria-busy={busy} hidden={Boolean(file)} className="max-w-2xl space-y-4">
       {/* One press, one Metric (lib/once). */}
       <input type="hidden" name="once" value={once} />
       <input type="hidden" name="from_catalog_id" value={start.fromCatalogId ?? ""} />
@@ -328,5 +381,6 @@ function Steps({ start, initial, once, data, ratingsAvailable, ownerName, money,
         {step === 1 && !onboarding && <Link href="/metrics" className={buttonVariants({ variant: "ghost", className: "max-sm:min-h-11" })}>Cancel</Link>}
       </div>
     </form>
+    </>
   );
 }
