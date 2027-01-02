@@ -5,6 +5,7 @@ import { db } from "./db";
 import { createMetric, type MetricInput } from "./metrics";
 import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
 import { workspace } from "./test/db-fixtures";
+import { createWithPeople } from "./waiting-submitters";
 
 const cleanups: (() => Promise<void>)[] = [];
 afterEach(async () => { for (const c of cleanups.splice(0)) await c(); });
@@ -113,6 +114,33 @@ describe("\"Ask me every month\" at creation", () => {
       expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[], true, null]);
     }
     expect(await flowsOf(w.id)).toEqual([]);
+  });
+  it("saves the Metric and asks nobody when the Metric cannot be put on a Workflow", async () => {
+    const w = await ws(); const ann = await w.person("admin"); const ben = await w.person("member");
+    asked.length = 0;
+    // Refused for real: the Metric is made for Ben, so Ann may not put it on a Workflow.
+    const made = await createMetric(w.actor(ann, "admin"), { name: "Deals", submitters: [ben], askEvery: true }, effects, { ownerId: ben });
+    expect(made).toMatchObject({ quiet: true, notAsked: true });
+    expect([asked, await workflowOf(made.id), await flowsOf(w.id), await submittersOf(made.id)]).toEqual([[], null, [], [ben]]);
+  });
+  it("gives way to a Workflow chosen in the form, ticked or not", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const chosen = (await db().from("workflows").insert({ workspace_id: w.id, name: "Chosen", owner_id: sara, config: { dueWorkingDays: 3, steps: [{ type: "publish", lock: false }] } }).select("id").single()).data!.id as number;
+    for (const [i, more] of [{ workflowId: chosen, askEvery: true }, { workflowId: chosen, askEvery: false }, { settings: { workflowId: chosen }, askEvery: false }].entries()) {
+      const made = await make(w, sara, { name: `M${i}`, ...more });
+      expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[sara], undefined, chosen]);
+    }
+    expect(await flowsOf(w.id)).toHaveLength(1);
+  });
+  it("unticked sends no request to people added by email either, and makes no Workflow", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    asked.length = 0;
+    const made = await createWithPeople(w.actor(sara), [sara], [{ name: "Nia", email: `nia-${w.id}@example.test` }],
+      (submitters) => createMetric(w.actor(sara), { name: "Deals", submitters, askEvery: false }, effects), effects, async () => ({ messageId: "test" }));
+    expect(made.peopleLeftOut).toBeUndefined();
+    expect(await submittersOf(made.id)).toHaveLength(2);
+    expect([asked, await workflowOf(made.id), await flowsOf(w.id)]).toEqual([[], null, []]);
+    expect((await db().from("prompts").select("id").eq("workspace_id", w.id)).data).toEqual([]);
   });
   it("left out by a program changes nothing", async () => {
     const w = await ws(); const sara = await w.person("owner");
