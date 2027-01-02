@@ -10,6 +10,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Plus } from "lucide-react";
+import { rhythmChoices } from "@ziffr/core/schedule-rhythm";
 import { quarterOf, scheduleTimeline, type TimelineRow } from "@ziffr/core/schedule-timeline";
 import { workspaceQuickAdd } from "@ziffr/core/workspace-settings";
 import { myCalendarLink } from "@ziffr/core/calendar-links";
@@ -100,11 +101,13 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const metrics = first.metrics.map((m) => ({ id: String(m.id), label: m.name }));
   const filtered = Boolean(workflowId || metricId);
   // The old address ?show=asked still works: it opens the lines of what the person asked, so their own links show at once.
+  // Nothing scheduled and nothing waiting: offer the person their Metrics that nobody is asked for yet.
+  const rhythm = !groups.length && !filtered && !waits ? await rhythmChoices(actor) : null;
   const openAtStart = one("show") === "asked" ? groups.flatMap((g) => g.items).filter((i) => i.id.startsWith("a-")).map((i) => i.id) : [];
 
   return (
     <>
-      <PageHeader title="Schedule" sub="What is coming, what you asked of others, and what happened">
+      <PageHeader title="Schedule" sub="When values are due, yours and those you asked of others">
         {quickAdd && (
           <>
             <Link href="/send" aria-label="Send a value" className={cn(buttonVariants({ variant: "outline", size: "icon" }), "size-11 md:hidden")}><Plus aria-hidden className="size-5" /></Link>
@@ -116,6 +119,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
         {waits && <WaitingSection waiting={waits} codes={codes} className="mb-9" />}
         <ScheduleView
           headline={!waits}
+          rhythm={rhythm}
           nowIds={nowIds} groups={groups} past={happened.map(toItem)} today={today}
           mine={mine} mineHref={href(sp, { mine: mine ? "0" : "" })} hidden={{ mine: sp.mine ?? "" }}
           workflows={workflows} metrics={metrics} workflow={sp.workflow ?? ""} metric={sp.metric ?? ""} filtered={filtered} openAtStart={openAtStart}

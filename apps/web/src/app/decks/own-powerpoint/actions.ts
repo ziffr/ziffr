@@ -1,7 +1,7 @@
 "use server";
 // The screens of a person's own PowerPoint files (spec 0118, ticket 7; GLOSSARY: Fill Spot, Period Rule): thin calls into
 // ee/own-powerpoint, which decides who may and checks every choice against the file and the Metrics the person sees.
-// Refused in the demo and while the screens are switched off. Nothing comes back but whether it worked.
+// Refused in the demo, and while the screens are switched off, except deleting a file one still has. Nothing comes back but whether it worked.
 import { revalidatePath } from "next/cache";
 import { refuseInDemo } from "@ziffr/core/demo";
 import { Refused } from "@ziffr/core/actor";
@@ -19,10 +19,12 @@ async function acting() {
   return actor;
 }
 
-/** Deletes one of the person's own files. */
+/** Deletes one of the person's own files, also while the screens are switched off. */
 export async function removeFile(id: string) {
   return attempt(async () => {
-    await deleteOwnPowerpoint(await acting(), id);
+    const actor = await currentActor();
+    refuseInDemo(actor);
+    await deleteOwnPowerpoint(actor, id);
     revalidatePath("/decks/own-powerpoint");
   });
 }

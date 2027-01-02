@@ -693,6 +693,8 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "made-deck-actions:renameMadeDeck",
     "made-deck-actions:saveMadeSlides",
     "made-deck-actions:themeOfMadeDeck",
+    // Putting a Metric on a rhythm makes a Workflow and adds a Submitter; a visit is not offered it (rhythmChoices).
+    "schedule/actions:askOnRhythm",
     "deck-workflow-template-actions:createWorkflowFromTemplate",
     "deck-workflow-template-actions:saveAsWorkflowTemplate",
     "metric-delete-actions:archiveInstead",

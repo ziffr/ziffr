@@ -9,6 +9,8 @@ import { CalendarCheck } from "lucide-react";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PickSelect } from "./pick-select";
+import { RhythmCard } from "./rhythm-card";
+import type { RhythmChoices } from "@ziffr/core/schedule-rhythm";
 
 /** One line: when, what, the quiet note on the right, the longer words shown when it opens, and where it opens. */
 export type Item = { id: string; when: string; text: string; right: string; needsMe: boolean; detail: string | null; open: string | null; openLabel: string; fillIn: string | null };
@@ -49,6 +51,8 @@ function Line({ item, open, toggle }: { item: Item; open: boolean; toggle: () =>
 export function ScheduleView(props: {
   /** False when Waiting for you stands above: its count is then the one the page says. */
   headline?: boolean;
+  /** The Metrics without a Workflow, given when nothing is scheduled: their card stands in for the empty one. */
+  rhythm?: RhythmChoices | null;
   nowIds: string[]; groups: ViewGroup[]; past: Item[]; today: string;
   mine: boolean; mineHref: string; hidden: Record<string, string>;
   workflows: Option[]; metrics: Option[]; workflow: string; metric: string; filtered: boolean; openAtStart: string[];
@@ -69,7 +73,7 @@ export function ScheduleView(props: {
   const bare = empty && !props.filtered && n === 0 && props.headline !== false;
   return (
     <>
-      {bare && (
+      {bare && props.rhythm?.rows.length ? <RhythmCard choices={props.rhythm} others={props.mine ? props.mineHref : null} /> : bare && (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center max-md:p-6">
           <CalendarCheck aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">Nothing is scheduled for you</p>

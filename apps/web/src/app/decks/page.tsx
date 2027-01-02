@@ -12,13 +12,19 @@ import { drawDeckCover } from "@/decks/slides/made-drawing";
 import { CoverBoundary } from "./cover-boundary";
 import { SlideView } from "@/decks/slides/slide-view";
 import { slideFontsHrefs } from "@/decks/slides/fonts";
-import { getProfileMap, getToday } from "@/lib/data";
+import { getNumberStyle, getProfileMap, getToday } from "@/lib/data";
 import { AnsweredForm } from "@/components/answered-form";
 import { deckTemplateChoices } from "@ziffr/core/deck-templates";
 import { NewDeckFromTemplate } from "@/components/new-deck-dialog";
 import { FromAPack } from "@/components/from-a-pack";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { NewDashboardButton } from "@/components/new-dashboard-dialog";
+import { dashboardLayouts } from "@ziffr/core/dashboard-layouts";
+import { dashboardTemplateChoices } from "@ziffr/core/dashboard-templates";
+import { featureAccess } from "@ziffr/core/feature-access";
+import { cn } from "@/lib/utils";
+import { DashboardDeck, PowerpointDrop, StarterKitLine } from "./start-cards";
 import { isDemo } from "@/lib/auth";
 import { mayHaveOwnPowerpoints } from "@ziffr/ee-own-powerpoint";
 import { ownPowerpointOn } from "@/lib/own-powerpoint-switch";
@@ -38,18 +44,26 @@ export default async function DecksPage() {
   const choices = await deckTemplateChoices(actor);
   // Spec 0069: a deck made from a dashboard; only the dashboards this person opens are offered.
   // Not in the demo, whose visits make no such deck yet.
-  const dashboards = MADE_DECKS_ON && can(actor, "create") && !(await isDemo()) ? (await visibleDashboards(viewer)).filter((d) => !d.archived_at) : [];
-  const own = ownPowerpointOn() && mayHaveOwnPowerpoints(actor) && !(await isDemo());
+  const demo = await isDemo();
+  const dashboards = MADE_DECKS_ON && can(actor, "create") && !demo ? (await visibleDashboards(viewer)).filter((d) => !d.archived_at) : [];
+  // Offered only where it works: the screens are on and the plan includes it.
+  const own = ownPowerpointOn() && mayHaveOwnPowerpoints(actor) && !demo && (await featureAccess(actor, "own_powerpoint")).value !== false;
   const [people, decks] = [await getProfileMap(), access.map((d) => ({ ...d, ...rows.find((r) => r.id === d.id) }))];
+  // The start screen of someone who may make a deck and has none. The demo makes none, so it keeps the quiet card.
+  const start = !decks.length && MADE_DECKS_ON && can(actor, "create") && !demo;
+  // The own ones first: the card names one dashboard.
+  const offered = [...dashboards].sort((a, b) => Number(b.role === "owner") - Number(a.role === "owner")).map((d) => ({ id: d.id, name: d.name }));
+  const numbers = start && offered.length ? (await dashboardLayouts(actor, [offered[0].id], dashboards)).get(offered[0].id)?.widgetCount ?? 0 : 0;
+  const create = start && !offered.length ? await Promise.all([dashboardTemplateChoices(actor), getNumberStyle()]) : null;
   return (
     <>
-      <PageHeader title="Decks" sub="16:9 slides with your numbers: present them, share them and download a PowerPoint.">
+      <PageHeader title="Decks" sub="Slides with your numbers, ready to present or download as PowerPoint">
         {can(actor, "create") && <Link href="/settings/appearance#app-content" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">App Content</Link>}
-        {own && <Link href="/decks/own-powerpoint" className="text-sm underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">Fill your own PowerPoint</Link>}
+        {own && !start && <Link href="/decks/own-powerpoint" className={cn(buttonVariants({ variant: "outline" }), "max-md:min-h-11")}>Fill your own PowerPoint</Link>}
         {/* With no Deck Template there is no window to offer a Pack in; an empty page offers it below. */}
         {choices.templates.length > 0 ? <NewDeckFromTemplate templates={choices.templates} metrics={choices.metrics} people={Object.fromEntries(choices.templates.map((t) => [t.owner_id, { name: people[t.owner_id]?.name ?? "" }]))} /> : decks.length > 0 && <FromAPack />}
       </PageHeader>
-      <div className="mb-6 grid gap-4 sm:grid-cols-2">
+      {!start && <div className="mb-6 grid gap-4 sm:grid-cols-2">
         {dashboards.length > 0 && (
           <AnsweredForm action={makeDeckFromDashboardForm}>
             <Field>
@@ -63,8 +77,34 @@ export default async function DecksPage() {
             </Field>
           </AnsweredForm>
         )}
-      </div>
-      {!decks?.length ? (
+      </div>}
+      {start ? (
+        <>
+          <div className={cn("grid gap-4", own && "md:grid-cols-2")}>
+            <section className="stock flex flex-col gap-3 rounded-[14px] p-6 max-sm:p-4">
+              <h2 className="text-lg font-bold">{offered.length ? "From your dashboard" : "Start with a dashboard"}</h2>
+              {offered.length ? <DashboardDeck dashboards={offered} numbers={numbers} /> : (
+                <>
+                  <p className="text-muted-foreground">Put your numbers on one page. Ziffr turns it into slides with one click.</p>
+                  {create && (
+                    <div className={cn("mt-auto flex [&>button]:min-h-12", own ? "[&>button]:w-full" : "[&>button]:px-5")}>
+                      <NewDashboardButton templates={create[0].templates} metrics={create[0].metrics} tags={create[0].tags} numberStyle={create[1]} label="Create a dashboard" />
+                    </div>
+                  )}
+                </>
+              )}
+            </section>
+            {own && (
+              <section className="stock rounded-[14px] p-6 max-sm:p-4">
+                <h2 className="text-lg font-bold">Or use your own PowerPoint</h2>
+                <p className="mt-2 mb-3 text-muted-foreground">Upload a presentation you already use and say which number is which.</p>
+                <PowerpointDrop />
+              </section>
+            )}
+          </div>
+          <StarterKitLine />
+        </>
+      ) : !decks.length ? (
         <div className="rounded-[var(--radius-card)] border border-dashed border-[var(--border)] p-10 text-center">
           <Presentation aria-hidden className="mx-auto mb-3 size-7 text-muted-foreground" />
           <p className="font-medium">{can(actor, "create") ? "No decks yet" : "Nothing has been shared with you yet"}</p>

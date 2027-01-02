@@ -18,10 +18,9 @@ A **Deck** is a set of 16:9 slides that Ziffr makes from your Metrics. A **Theme
 Northwind wants its monthly numbers on slides for the management meeting.
 
 1. Open **Decks** in the sidebar.
-2. Under **Dashboard to make a deck from**, pick the dashboard, for example "Monthly overview".
-3. Choose **Make a deck from a dashboard**.
-4. The deck opens on its own page: a cover, a summary, one chart per Metric, a table, definitions and **About these slides**.
-5. Choose **Present** to show it, or **Export** to download it.
+2. With no deck yet, the card **From your dashboard** names one; choose **Make a deck from it**, or **Pick another dashboard** first. Without a dashboard, choose **Create a dashboard**. With decks already there, pick under **Dashboard to make a deck from** and choose **Make a deck from a dashboard**.
+3. The deck opens on its own page: a cover, a summary, one chart per Metric, a table, definitions and **About these slides**.
+4. Choose **Present** to show it, or **Export** to download it.
 
 The new deck is yours. Nobody else sees it until you share it.
 
@@ -152,7 +151,7 @@ A deck can use up to 20 Metrics another Workspace of your Organisation offers to
 The page lists your decks and those shared with you, with a picture of the first slide, the name and when it last changed. It says **Slides made by Ziffr** or **Made with the old editor**, and on someone else's deck who it is from and whether you can edit or only present it.
 
 - Choose a card to open a deck. If you may change it, it opens on [its own page](#changing-a-made-deck); if you may only present it, it opens for presenting.
-- **From a Starter Kit** (Owners and Admins) opens [Starter Kits](23-starter-kits.md). With no decks yet, the page says "No decks yet" and offers **Start from a Starter Kit**.
+- **From a Starter Kit** (Owners and Admins) opens [Starter Kits](23-starter-kits.md). With no decks yet, those who may make one see two cards: one to start from a dashboard and, where the plan includes it, **Or use your own PowerPoint**, where you drop or choose a file and go straight on to say which number is which. Below them is **Start from a Starter Kit**.
 - **App Content** opens the Theme settings, and **Fill your own PowerPoint** is [described below](#fill-your-own-powerpoint).
 - A Guest with nothing shared sees "Nothing has been shared with you yet".
 - A link to a deck that is not shared with you says "This deck isn't shared with you" and lets you ask the owner for access.
@@ -322,7 +321,7 @@ You upload a presentation you already use, say once which number is which Metric
 
 You need a plan that includes it or a running trial. Owners, Admins and Members can use it; Guests and Access Keys cannot, and the demo does not have it. Use it on a computer. Only you can see your files.
 
-1. On the Decks page choose **Fill your own PowerPoint**.
+1. On the Decks page, drop your file on **Or use your own PowerPoint** or, once you have decks, choose **Fill your own PowerPoint**.
 2. Choose **Upload a PowerPoint (.pptx, up to 10 MB)** and pick the file. Ziffr lists what it found, slide by slide: numbers, date words, tables and charts.
 3. For each number to fill, pick the **Metric** and **Which figure**. Each one you choose is a **Fill Spot**, and **Which figure** is its **Period Rule**. A date word can **Follows the period**. Nothing is chosen for you. For a chart, choose a Metric for every series or leave them all.
 4. Choose **Save and check**.
@@ -340,7 +339,7 @@ There is no picture of the slides, so open the file and look before you pass it 
 | Charts | Figures go into the chart and its workbook. A link to a workbook outside the file is removed. |
 | Downloads | Ziffr keeps no Filled Copy. Whoever gets the file sees everything in it, including workbook figures no chart shows. |
 
-**Change the presentation later:** open the file and choose **Upload a new version (.pptx, up to 10 MB)**. It replaces the old file and keeps the choices where the place is still the same; it tells you what to choose again and what is new. **Delete** removes the file and your choices, even if your plan no longer includes this. Files are also deleted when you leave the Workspace.
+**Change the presentation later:** open the file and choose **Upload a new version (.pptx, up to 10 MB)**. It replaces the old file and keeps the choices where the place is still the same; it tells you what to choose again and what is new. **Delete** removes the file and your choices, even if your plan no longer includes this or the screens were switched off. Then Ziffr shows no link to the page, but `/decks/own-powerpoint` stays while you still have files to delete. Files are also deleted when you leave the Workspace.
 
 ## The App Content page
 

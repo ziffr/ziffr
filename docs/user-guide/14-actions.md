@@ -1,5 +1,5 @@
 <!-- part: Numbers -->
-<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/page.tsx, apps/web/src/app/schedule/schedule-view.tsx, apps/web/src/app/schedule/groups.ts, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
+<!-- screens: apps/web/src/app/actions/**, apps/web/src/app/schedule/page.tsx, apps/web/src/app/schedule/schedule-view.tsx, apps/web/src/app/schedule/groups.ts, apps/web/src/app/schedule/choices.tsx, apps/web/src/app/schedule/rhythm-card.tsx, apps/web/src/app/changes/**, apps/web/src/app/act/** -->
 <!-- covers: packages/core/src/metric-actions.ts, packages/core/src/action-state.ts, packages/core/src/actions-overview.ts, packages/core/src/threads.ts, packages/core/src/action-links.ts; terms: Action, Thread, Action link -->
 # Actions and Changes
 
@@ -141,9 +141,19 @@ The Schedule shows what is coming for you, what you asked others and what happen
 | **Show what happened** | Opens the past lines, newest first, back to 90 days. **Hide what happened** closes them. |
 | **Filter** | By **Workflow** or **Metric**. Filters are in the address, so you can link to the view. |
 
-Lines are grouped **Late**, **This week**, **Next week** and **Later in** the current and the next month, soonest first; a line without a date is under **Late**. A line that needs you has a dot. Answered questions you asked wait under **Late** for you to close them. The Schedule also shows **Waiting for your confirmation** (Share Proposals), **Feeds waiting for your confirmation** ([Feeds your assistant proposes](27-connections-and-data.md#feeds-your-assistant-proposes)) and **Add to your calendar** ([your calendar](28-your-settings.md#the-schedule-and-your-calendar)). The old `/actions` address opens the Schedule. When nothing is coming it says **Nothing is scheduled for you**. [Home](02-getting-started.md#home) shows the same **Waiting for you** list, with **See all**. A Feed proposal's confirm screen says which Workflow confirming would put a Metric on, and that its Approvers can then see the values.
+Lines are grouped **Late**, **This week**, **Next week** and **Later in** the current and the next month, soonest first; a line without a date is under **Late**. A line that needs you has a dot. Answered questions you asked wait under **Late** for you to close them. The Schedule also shows **Waiting for your confirmation** (Share Proposals), **Feeds waiting for your confirmation** ([Feeds your assistant proposes](27-connections-and-data.md#feeds-your-assistant-proposes)) and **Add to your calendar** ([your calendar](28-your-settings.md#the-schedule-and-your-calendar)). The old `/actions` address opens the Schedule. When nothing is coming it says **Nothing is scheduled for you**, unless you have Metrics [without a Workflow](#metrics-that-are-not-on-a-rhythm-yet). [Home](02-getting-started.md#home) shows the same **Waiting for you** list, with **See all**. A Feed proposal's confirm screen says which Workflow confirming would put a Metric on, and that its Approvers can then see the values.
 
 A value due leaves the list as soon as the value is in. While a colleague is Away on a Due Date, their value is in their Stand-in's Schedule, marked "standing in for …", and not in theirs. A value that was already due before the Away days stays in theirs; once the Stand-in has been asked for it, it is in the Stand-in's Schedule too while the colleague is Away.
+
+### Metrics that are not on a rhythm yet
+
+A Metric is on a rhythm when it has a [Workflow](13-workflows.md), which says when its value is asked for. When nothing is scheduled and you own Metrics without one, the Schedule lists them instead, and says under each who sends it.
+
+- **Ask me every month** (or **Ask Ben every week**, by the Metric's period) puts the Metric on a Workflow that only asks, with no Approval. Ziffr uses a fitting one of the Workspace if there is one, and otherwise makes one, such as "Just ask, monthly". If nobody sends the Metric yet, you are added to it. Nothing is sent when you press the button: the row says when the first request goes and how, and **Change day and time** opens the Workflow.
+- A Metric whose values come from a spreadsheet, a system or a Feed is not asked for. It offers **Upload a new file** or **See where it comes from**.
+- **Next would be** under the list says what pressing the first button would mean.
+
+You see the buttons for Metrics you own. Guests and visitors of the demo do not have them.
 
 ## Share Proposals: sharing an assistant prepared
 
