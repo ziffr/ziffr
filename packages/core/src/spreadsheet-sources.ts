@@ -453,7 +453,7 @@ async function recordNow(actor: Actor, source: SpreadsheetSource, s: Setting, va
     const onlyIfNone = addsUp(may.get(v.metricId)!) && !sentBack.has(`${v.metricId} ${v.period}`);
     // A write beside the value can fail by itself: that period is reported, and the others are still sent.
     try {
-      const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true, onlyIfNone }, effects);
+      const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true, onlyIfNone, fromFile: true }, effects);
       if (onlyIfNone && r.outcome === "rejected_duplicate") no(v, "adds_up", NOT_RECORDED);
       else no(v, r.outcome, r.detail, r.ok);
     } catch (e) {

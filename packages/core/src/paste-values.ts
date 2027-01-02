@@ -21,7 +21,7 @@ import { peopleIn, submissionEffects, submitValue, type SubmissionEffects, type 
 import { assertSeesMetrics } from "./sharing";
 import { DEMO_WORKSPACE_ID } from "./team";
 import { oneToken, tokenValid, type TokenRow } from "./tokens";
-import type { Metric, Observation, SourceId } from "./types";
+import type { Metric, Observation, ValueSource } from "./types";
 import { valueOutlook, type ValueOutlook } from "./workflow-engine";
 import { unusualReasons } from "./workflow-rules";
 import { getLatestObservations, getMetrics } from "./workspace-data";
@@ -267,7 +267,7 @@ const notSender = (m: Metric, mayEdit: boolean) =>
 const mayNameSelf = (m: Metric, s: Setting) => s.elevated || m.owner_id === s.actorId;
 
 /** How each way into a Metric reads in "gets its values from …". */
-const VIA: Record<SourceId, string> = { api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp", web_form: "the web form" };
+const VIA: Record<ValueSource, string> = { spreadsheet: "a spreadsheet file", api: "a Feed", slack: "Slack", mail: "email", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp", web_form: "the web form" };
 
 /** Why a Metric takes no pasted values whoever asks, or null: archived, derived, or the web form turned off. The one
  * rule both the refusal of a value and the page's offer of Metrics use, so they never differ. */
@@ -319,7 +319,7 @@ export async function previewValues(actor: Actor, input: PasteInput): Promise<Pa
  * nothing and only take the Undo of the first recording away. Never another person's, another way in's or a Filled-in
  * Value (spec 0046): theirs would be left without a recording, and the earlier Undo would take the number with it. */
 async function repeatable(s: Setting, latest: Observation[]): Promise<Set<number>> {
-  const mine = latest.filter((o) => o.submitter_id === s.actorId && o.source === "web_form" && !o.access_key_id && s.visible.get(o.metric_id)?.submission_rule === "overwrite");
+  const mine = latest.filter((o) => o.submitter_id === s.actorId && (o.source === "web_form" || o.source === "spreadsheet") && !o.access_key_id && s.visible.get(o.metric_id)?.submission_rule === "overwrite");
   const metricIds = [...new Set(mine.map((o) => o.metric_id))];
   const last = new Set((await Promise.all(metricIds.map(async (id) => ((await aggregationOf(id)) === "last" ? id : null)))).filter((id) => id !== null));
   const ids = mine.filter((o) => last.has(o.metric_id)).map((o) => o.id);

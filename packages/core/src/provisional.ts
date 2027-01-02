@@ -21,7 +21,7 @@ import { workspaceToday } from "./workspace-clock";
 import { settingsChanged, workspaceSettingsOf } from "./workspace-row";
 import { markAnswered } from "./update-request-notice";
 import type { ShownProvisional } from "./provisional-words";
-import type { SourceId } from "./types";
+import type { ValueSource } from "./types";
 
 /** The Provisional value a period currently shows. Visibility is the caller's: ask only for Metrics the person sees. */
 export type Provisional = { metricId: number; period: string; asOf: string; value: number; submitterId: string | null };
@@ -182,7 +182,7 @@ export async function updateAskAnswered(ws: string, metricId: number, period: st
 
 /** Keeps a Provisional value, closes the Update Request asks for it and tells Webhooks, marked `provisional`. The
  * ordinary asking of the period is not touched. */
-export async function recordProvisional(i: { ws: string; metricId: number; period: string; value: number; submitterId: string | null; source: SourceId; requestId: number; said: string }): Promise<void> {
+export async function recordProvisional(i: { ws: string; metricId: number; period: string; value: number; submitterId: string | null; source: ValueSource; requestId: number; said: string }): Promise<void> {
   const asOf = await workspaceToday(i.ws);
   const row = await sealRow("provisional_values", i.ws, { id: randomUUID(), workspace_id: i.ws, metric_id: i.metricId, period_start: i.period, as_of: asOf, value: i.value, submitter_id: i.submitterId, source: i.source, request_id: i.requestId });
   const { error } = await db().from("provisional_values").insert(row);
@@ -191,7 +191,7 @@ export async function recordProvisional(i: { ws: string; metricId: number; perio
   // The Workspace's row says whether it holds any: read again if asked later in this request.
   settingsChanged();
   const { data: open } = await db().from("prompts").select("id").eq("workspace_id", i.ws).eq("metric_id", i.metricId).eq("period_start", i.period).not("update_request_id", "is", null).is("answered_at", null);
-  for (const p of open ?? []) await closePrompt(i.ws, Number(p.id), i.source, i.said);
+  for (const p of open ?? []) await closePrompt(i.ws, Number(p.id), i.source === "spreadsheet" ? "web_form" : i.source, i.said);
   await markAnswered(i.ws, i.metricId, i.period);
   for (const type of ["value.submitted", "value.recorded"] as const) await announceJourney(type, i.metricId, i.period, { personId: i.submitterId, provisional: true });
 }

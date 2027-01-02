@@ -51,7 +51,7 @@ import { CALCULATED_CODE, CALCULATED_REFUSAL } from "./calculated-words";
 import { addCorrectedValue, readForReplacing, replaceValue, VALUE_CHANGED, writeRefusal, type ValuePlace } from "./replace-value";
 import { RAW_ALLOWANCE_CODE, RAW_ALLOWANCE_WORDS, tellOwnersAllowanceReached } from "./raw-allowance";
 import { CONDENSED_CODE, condensedOn, condensedRefusal, condensedWords } from "./condensed-values";
-import type { Action, Metric, Profile, SourceId, Token } from "./types";
+import type { Action, Metric, Profile, SourceId, ValueSource, Token } from "./types";
 import { JANUARY, periodLabel, periodStart, shiftPeriod, type Span, type YearStart } from "./periods";
 import { yearStartOf } from "./fiscal-year";
 import { visitHeaders } from "./demo-visit-scope";
@@ -106,6 +106,8 @@ export type SubmissionInput = {
   /** Set only by spreadsheet-sources.ts, never from what a browser sends: record only if the period has no value yet,
    * whatever the Metric's Submission Rule. The database decides it in the one step that writes. */
   onlyIfNone?: boolean;
+  /** Set only by spreadsheet-sources.ts: the value is stored as coming from a spreadsheet file. Every check is the web form's. */
+  fromFile?: boolean;
   /** Set only by fillInValue (fill-in.ts), never from what a browser sends: the Metric's owner or the Workflow's owner
    * `by` enters this value for the person whose Token `sender` is (spec 0046, GLOSSARY: Filled-in Value). Honoured on the
    * web form only, with a value read already; the core checks again, for this person and this period, that `by` may. */
@@ -211,9 +213,12 @@ async function asTodaysNumber(v: { ws: string; metric: Metric; period: string; v
   if (v.unasked || v.ownerFill || v.metric.in_period_aggregation === "sum") return null;
   const asked = await updateAskAnswered(v.ws, v.metric.id, v.period, v.senderId, v.input.promptId ?? v.input.formPromptId ?? null, v.filled?.forId ?? null, v.input.source === "web_form");
   if (!asked) return null;
-  await recordProvisional({ ws: v.ws, metricId: v.metric.id, period: v.period, value: v.value, submitterId: v.submitterId ?? null, source: v.input.source, requestId: asked.requestId, said: "a number for today is in." });
+  await recordProvisional({ ws: v.ws, metricId: v.metric.id, period: v.period, value: v.value, submitterId: v.submitterId ?? null, source: storedSource(v.input), requestId: asked.requestId, said: "a number for today is in." });
   return `Noted as today's number: ${words}. You are still asked for the final one.`;
 }
+
+/** The word stored with a value: what it arrived by, or the file it was read from. */
+const storedSource = (input: SubmissionInput): ValueSource => (input.fromFile ? "spreadsheet" : input.source);
 
 /** The Value Note to write onto a forecast; an actual value's note is written after it. */
 function aheadNote(forecast: boolean, input: SubmissionInput, [filled, submitterId]: [{ by: string } | null | undefined, string | null | undefined]) {
@@ -395,7 +400,7 @@ async function takeValue(input: SubmissionInput, effects: SubmissionEffects, pro
   // two values arriving together wait for each other there, so both count under "add", the second is rejected under
   // "reject" and replaces the first under "overwrite", and no Breakdown row is lost or mixed with another value's.
   const submitterId = filled ? filled.forId : senderId;
-  const row = { submitter_id: submitterId, entered_by: filled?.by ?? null, source: input.source, access_key_id: input.source === "api" ? (input.accessKeyId ?? null) : null };
+  const row = { submitter_id: submitterId, entered_by: filled?.by ?? null, source: storedSource(input), access_key_id: input.source === "api" ? (input.accessKeyId ?? null) : null };
   // An Import: a Feed's value, or a paste recorded as history, for a past period with no value yet. Only those, only
   // the past, only an empty period (the database checks that one): the current period and anything that replaces a
   // value are checked as anyone's. Who may record a paste as history is checked before (paste-values.ts).

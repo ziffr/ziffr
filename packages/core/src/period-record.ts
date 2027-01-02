@@ -83,7 +83,7 @@ async function recordings(ws: string, metricId: number, period: string, combined
   const addedBy = new Map((data ?? []).filter((r) => r.undone_at === null && (combined || r.op === "add") && r.previous_history_id).map((r) => [Number(r.previous_history_id), String(r.sender_id)]));
   const notReplaced = new Set(found.flatMap((r) => [r.previous_history_id, r.undone_history_id]).filter(Boolean).map(Number));
   if (!found.length) return { undone: [], notReplaced, addedBy };
-  const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source")
+  const { data: kept, error: unread } = await db().from("observation_history").select("id, observation_id, value, value_sealed, source, value_source")
     .eq("workspace_id", ws).eq("metric_id", metricId).in("id", found.map((r) => Number(r.undone_history_id)));
   if (unread) throw new Error("The undone values could not be read.", { cause: unread });
   const rows = new Map((await openRows("observation_history", ws, (kept ?? []) as Record<string, unknown>[], "display")).map((h) => [Number(h.id), h]));
@@ -91,7 +91,7 @@ async function recordings(ws: string, metricId: number, period: string, combined
     const row = rows.get(Number(r.undone_history_id));
     // The history row of an addition, or of a figure made from several values, is not what was sent.
     const value = !combined && r.op !== "add" && typeof row?.value === "number" ? row.value : null;
-    return { sender: String(r.sender_id), at: String(r.undone_at), value, source: row?.source ? String(row.source) : null };
+    return { sender: String(r.sender_id), at: String(r.undone_at), value, source: row?.source ? String(row.value_source ?? row.source) : null };
   });
   return { undone, notReplaced, addedBy };
 }
@@ -115,9 +115,9 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
 
   const combined = combinesValues(metric);
   const [{ data: obsAll }, historyAll, { data: stateRow }, { data: actionRows }, { data: auditRows }, fillIn, sent] = await Promise.all([
-    db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
+    db().from("observations").select("id, value, value_sealed, submitter_id, entered_by, source, original_value, original_value_sealed, imported, created_at, value_source").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at").order("id"),
     // What each value was before it was replaced or added to (GLOSSARY: Superseded Value), in the order it happened.
-    allRows<Record<string, unknown>>((from, to) => db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at, superseded_at, change").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id").range(from, to)),
+    allRows<Record<string, unknown>>((from, to) => db().from("observation_history").select("id, observation_id, value, value_sealed, submitter_id, entered_by, source, recorded_at, superseded_at, change, value_source").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id").range(from, to)),
     db().from("period_states").select("row_key, state, note, updated_at, so_far").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).maybeSingle().then(async (r) => ({ data: r.data ? (await openRows("period_states", ws, [r.data]))[0] : null })),
     db().from("actions").select("*").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("id"),
     // The few events of this Metric that belong to a period's story; their details are opened below.
@@ -170,7 +170,7 @@ export async function periodRecord(actor: Actor, slug: string, period: string): 
   const push = (d: Partial<PeriodStep> & Pick<PeriodStep, "kind" | "at" | "person">) => drafts.push({ enteredBy: null, channel: null, value: null, superseded: false, reason: null, ...d, sort: drafts.length });
   // Values are sealed with the Workspace Key; one that does not open is left out of the record, never shown as ciphertext.
   const obs = (await openRows("observations", ws, (obsRows ?? []) as Record<string, unknown>[], "display")).filter((o) => typeof o.value === "number");
-  const channelOf = (o: Record<string, unknown>) => (o.imported ? "Import" : SOURCE_LABEL[o.source as keyof typeof SOURCE_LABEL] ?? String(o.source));
+  const channelOf = (o: Record<string, unknown>) => (o.imported ? "Import" : SOURCE_LABEL[(o.value_source ?? o.source) as keyof typeof SOURCE_LABEL] ?? String(o.value_source ?? o.source));
   const history = (await openRows("observation_history", ws, historyRows.filter((h) => !sent.notReplaced.has(Number(h.id))), "display")).filter((h) => typeof h.value === "number");
   // A value's row is changed in place when it is replaced or added to, so its history holds what it was before. An
   // addition keeps the row's time: the new figure dates from when the one before it was superseded.

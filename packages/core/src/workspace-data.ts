@@ -134,8 +134,8 @@ async function loadedMetrics(ws: string, data: MetricRow[]): Promise<Metric[]> {
 
 /** A stored value with its numbers as numbers (the database sends numeric columns as text or JSON numbers). Values are
  * sealed with the Workspace Key (spec 0028): they are opened by openObservations first. */
-const toObservation = (o: Record<string, unknown>, names = false): Observation =>
-  ({ ...(names ? o : { ...o, submitted_by_name: undefined, entered_by_name: undefined }), value: Number(o.value), original_value: o.original_value === null || o.original_value === undefined ? null : Number(o.original_value) }) as Observation;
+const toObservation = ({ value_source, ...o }: Record<string, unknown>, names = false): Observation =>
+  ({ ...(names ? o : { ...o, submitted_by_name: undefined, entered_by_name: undefined }), source: value_source ?? o.source, value: Number(o.value), original_value: o.original_value === null || o.original_value === undefined ? null : Number(o.original_value) }) as Observation;
 
 /** Observations as stored, their values opened and read as numbers. A value that does not open (changed in the database,
  * or under a destroyed key) is left out: a missing value, never its ciphertext or a made-up number. */
@@ -150,7 +150,7 @@ export async function openObservations(ws: string, rows: Record<string, unknown>
  * waiting for approval too: for records and checks only, never for a number a person is shown (held-readers.test.ts). */
 export async function getObservations(ws: string, metricIds?: number[], submitterId?: string, opts: { forExport?: boolean } = {}): Promise<Observation[]> {
   const rows = await allRows<Record<string, unknown>>((from, to) => {
-    let q = db().from("observations").select("*").eq("workspace_id", ws);
+    let q = db().from("observations").select("*, value_source").eq("workspace_id", ws);
     if (metricIds) q = q.in("metric_id", metricIds);
     if (submitterId) q = q.eq("submitter_id", submitterId);
     return q.order("period_start").order("created_at").order("id").range(from, to);
@@ -191,7 +191,7 @@ export async function getRecentObservations(ws: string, points: number, metricId
 /** One value of a workspace by id, or null. */
 export async function getObservation(ws: string, id: number | null | undefined): Promise<Observation | null> {
   if (!Number.isInteger(id)) return null;
-  const { data } = await db().from("observations").select("*").eq("workspace_id", ws).eq("id", id).maybeSingle();
+  const { data } = await db().from("observations").select("*, value_source").eq("workspace_id", ws).eq("id", id).maybeSingle();
   return data ? (await openObservations(ws, [data]))[0] ?? null : null;
 }
 
@@ -200,7 +200,7 @@ export async function getObservation(ws: string, id: number | null | undefined):
  * never shown a value nobody has vouched for (AGENTS.md rule 3). */
 export async function getLastValues(ws: string, metricId: number, n: number, opts: { forGuest?: boolean } = {}): Promise<Observation[]> {
   const held = opts.forGuest ? await heldPeriods(ws, metricId) : null;
-  const { data } = await db().from("observations").select("*").eq("workspace_id", ws).eq("metric_id", metricId)
+  const { data } = await db().from("observations").select("*, value_source").eq("workspace_id", ws).eq("metric_id", metricId)
     .order("period_start", { ascending: false }).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(n);
   return (await openObservations(ws, data, true)).filter((o) => !held?.has(o.period_start)).reverse();
 }

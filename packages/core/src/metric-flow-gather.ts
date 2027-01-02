@@ -13,7 +13,7 @@ import { readsAllRatings } from "./rating-widget-guard";
 import { allDeckMetricIds } from "./visibility";
 import { ANALYSIS_TEMPLATES, layoutShapes, widgetMetricIds } from "./widget-metrics";
 import { allRows, getMetrics } from "./workspace-data";
-import type { Metric, SourceId, WidgetSettings } from "./types";
+import type { Metric, SourceId, ValueSource, WidgetSettings } from "./types";
 
 /** How many steps of calculated Metrics are followed either way. */
 export const FLOW_STEPS = 4;
@@ -23,7 +23,7 @@ export const FLOW_WALK = FLOW_STEPS + 4;
 export const FLOW_GATHERED = 1000;
 
 /** What kind of thing a box stands for. */
-export type FlowKind = "metric" | "asked" | "connection" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer" | "hierarchy" | "added-up" | "item-below";
+export type FlowKind = "metric" | "asked" | "connection" | "spreadsheet" | "feed" | "import" | "access-key" | "workflow" | "dashboard" | "analysis" | "analysis-canvas" | "alert" | "heads-up" | "deck" | "offer" | "hierarchy" | "added-up" | "item-below";
 
 /** A box before the cut: real ids, for the core alone. */
 export type GatheredNode = {
@@ -249,8 +249,19 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
   // One box for each way a value really came through. An imported value is the Import's, not also its Source's.
   const observed = () => db().from("observations").select("id, access_key_id").eq("workspace_id", ws).eq("metric_id", m.id);
   const typed = () => observed().eq("imported", false);
-  const used = async (way: SourceId) => (await read((way === "api" ? typed().is("access_key_id", null) : typed()).eq("source", way).limit(1))).length > 0;
-  const ways = await Promise.all(ASKING.map(used));
+  // Typed by hand and read from a spreadsheet file are told apart by value_source, also for values stored before it.
+  // value_source is computed per row, so only rows stored as typed by hand are ever asked, and a file's own word first.
+  const any = async (q: ReturnType<typeof typed>) => (await read(q.limit(1))).length > 0;
+  const byHand = (as: "web_form" | "spreadsheet") => any(typed().eq("source", "web_form").eq("value_source", as));
+  const used = async (way: ValueSource) => {
+    if (way === "web_form") return byHand(way);
+    if (way === "api") return any(typed().is("access_key_id", null).eq("source", way));
+    return (await any(typed().eq("source", way))) || (way === "spreadsheet" && (await byHand(way)));
+  };
+  const [byFile, ...ways] = await Promise.all([used("spreadsheet"), ...ASKING.map(used)]);
+  // A Metric set up to take its values from a file says so before the first one, in place of "people are asked".
+  // Only that it is a spreadsheet: the Source is its person's own, so no name and nothing about the file.
+  const file = byFile || (m.connect_way === "spreadsheet" && !ways.includes(true));
   const keyed = await paged((from, upto) => typed().not("access_key_id", "is", null).order("id").range(from, upto));
   const ids = [...new Set(keyed.map((o) => o.access_key_id as number))];
   const keys = ids.length ? await read(db().from("access_keys").select("id, kind, feed_id").eq("workspace_id", ws).in("id", ids)) : [];
@@ -259,7 +270,8 @@ async function arrivals(who: LineageReader, m: Metric, add: Add, join: Join): Pr
   const sent = gone.length ? await read(db().from("feeds").select("person_id").eq("workspace_id", ws).is("deleted_at", null).in("person_id", gone)) : [];
   const fed = [...feeds, ...sent];
   for (const f of fed) box({ key: `feed:${f.person_id}`, kind: "feed", ref: f.person_id as string });
-  if (submitters.length > feeds.length && !ways.includes(true)) box({ key: "asked", kind: "asked", unanswered: true });
+  if (submitters.length > feeds.length && !file && !ways.includes(true)) box({ key: "asked", kind: "asked", unanswered: true });
+  if (file) box({ key: "spreadsheet", kind: "spreadsheet" });
   ASKING.forEach((way, i) => { if (ways[i]) box({ key: `connection:${way}`, kind: "connection", way }); });
   // The API with no key left to name; a Feed's values without one are already its box.
   if (!fed.length && (await used("api"))) box({ key: "connection:api", kind: "connection", way: "api" });

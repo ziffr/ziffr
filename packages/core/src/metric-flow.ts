@@ -460,6 +460,7 @@ async function cut(actor: Actor, role: string, graph: Gathered, sight: Sight): P
       case "asked": return { name: "People are asked", ...(n.unanswered ? { note: "No answer yet" } : {}) };
       case "import": return { name: "Imported" };
       case "connection": return { name: SOURCE_LABEL[n.way!] };
+      case "spreadsheet": return { name: SOURCE_LABEL.spreadsheet };
       case "feed": {
         const name = feeds.get(n.ref as string);
         return name === undefined ? null : { name, ...(role === "member" ? {} : { link: { id: n.ref! } }) };

@@ -3,7 +3,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { revokeKeysForGuestChange } from "./access-keys";
 import { db } from "./db";
+import { loopOf } from "./first-metric-loop";
 import { createMetric } from "./metrics";
+import { metricFlow } from "./metric-flow";
+import { getLastValues } from "./workspace-data";
 import type { sendMail } from "./mail";
 import type { Place } from "./spreadsheet-source";
 import {
@@ -137,6 +140,38 @@ describe("Spreadsheet Sources", () => {
     const context = await spreadsheetReadingContext(me(), sourceId);
     expect(context.previous).toContainEqual({ metricId: sales.id, period: "2026-05-01", value: 10 });
     expect(context.confirmed).toEqual([{ metricId: one.id, period: "2026-05-01" }]);
+  });
+
+  it("says a value came from a spreadsheet file, also one stored before it was said, and never whose file", async () => {
+    const costs = await t.metric(owner, { name: "Costs", connect_way: "spreadsheet" });
+    await t.token(costs.id, ben);
+    await t.share(costs.id, ben);
+    const boxes = async () => {
+      const flow = await metricFlow(t.actor(owner, "owner"), costs.id);
+      expect(JSON.stringify(flow)).not.toContain("Plan 2026");
+      return flow.nodes.filter((n) => n.column < 2 && n.kind !== "metric").map((n) => n.kind);
+    };
+    // Set up to take its values from a file: said so before the first one.
+    expect(await boxes()).toEqual(["spreadsheet"]);
+    await saveSpreadsheetPlace(me(), sourceId, place(costs.id));
+    await recordSpreadsheetValues(me(), sourceId, { values: [{ metricId: costs.id, period: "2026-05-01", value: 5 }] });
+    const sources = async () => (await getLastValues(t.id, costs.id, 5)).map((o) => o.source);
+    expect(await sources()).toEqual(["spreadsheet"]);
+    expect(await boxes()).toEqual(["spreadsheet"]);
+    // A file's value answers the First Metric step, as a typed one does.
+    expect((await loopOf(t.id, ben, costs.id, "2026-01-01T00:00:00Z")).valueIn).toBe(true);
+    // As every value from a file was stored before: by the web form's word, before the migration ran.
+    const made = (await db().from("spreadsheet_sources").select("created_at").eq("id", sourceId).single()).data!.created_at as string;
+    await db().from("spreadsheet_sources").update({ created_at: "2026-01-01T00:00:00Z" }).eq("id", sourceId);
+    await db().from("observations").update({ source: "web_form", created_at: "2026-06-01T00:00:00Z" }).eq("metric_id", costs.id);
+    expect(await sources()).toEqual(["spreadsheet"]);
+    expect(await boxes()).toEqual(["spreadsheet"]);
+    // Typed before the person had a Source: still the web form's.
+    await db().from("observations").update({ created_at: "2025-06-01T00:00:00Z" }).eq("metric_id", costs.id);
+    expect(await sources()).toEqual(["web_form"]);
+    expect(await boxes()).toContain("connection");
+    await db().from("spreadsheet_sources").update({ created_at: made }).eq("id", sourceId);
+    await removeSpreadsheetPlace(me(), sourceId, costs.id);
   });
 
   it("opens the automatic way with its key only, and tells what was held once", async () => {

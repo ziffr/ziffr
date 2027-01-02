@@ -7,7 +7,7 @@
 import { format as fmtDate, parseISO } from "date-fns";
 import { writeNumber } from "@ziffr/figures";
 import type { NumberStyle } from "./number-style";
-import type { Metric, MetricDescription, Polarity, SourceId, PeriodChoice } from "./types";
+import type { Metric, MetricDescription, Polarity, SourceId, ValueSource, PeriodChoice } from "./types";
 
 /** What writing a value needs from its Metric: the unit, which side it stands on and the decimals. */
 export type ValueUnit = Pick<MetricDescription, "decimals" | "unit" | "unit_position">;
@@ -210,7 +210,7 @@ export const POLARITY_LABEL: Record<Polarity, string> = {
 };
 
 /** How each Source is named. */
-export const SOURCE_LABEL: Record<SourceId, string> = { slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp" };
+export const SOURCE_LABEL: Record<ValueSource, string> = { spreadsheet: "Spreadsheet file", slack: "Slack", mail: "Mail", web_form: "Web form", api: "API", telegram: "Telegram", teams: "Teams", whatsapp: "WhatsApp" };
 /** ", via Slack or Mail" after a Metric's period; nothing for a Metric with no Source (GLOSSARY: Source). */
 export const viaWords = (sources: readonly SourceId[]) => (sources.length ? `, via ${sources.map((s) => SOURCE_LABEL[s]).join(" or ")}` : "");
 

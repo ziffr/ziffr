@@ -37,7 +37,7 @@ export async function observationDetails(actor: Actor, slug: unknown, period: un
 
   const [{ data: latest }, { data: actions }, groups] = await Promise.all([
     // The latest value's row: only who and where, never its (sealed) value, which the chart has.
-    db().from("observations").select("submitter_id, source, imported").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
+    db().from("observations").select("submitter_id, source, imported, value_source").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(1).maybeSingle(),
     db().from("actions").select("id, metric_id, status, asker_id, assignee_id, read_group_id, workspace_id").eq("workspace_id", ws).eq("metric_id", metric.id).eq("period_start", period).neq("status", "closed"),
     getGroups(ws),
   ]);
@@ -46,7 +46,7 @@ export async function observationDetails(actor: Actor, slug: unknown, period: un
 
   const by = latest?.submitter_id ? String(latest.submitter_id) : null;
   const submitter = by ? await submitterName(actor, by) : null;
-  const source = !latest ? null : latest.imported ? "Import" : SOURCE_LABEL[latest.source as keyof typeof SOURCE_LABEL] ?? String(latest.source);
+  const source = !latest ? null : latest.imported ? "Import" : SOURCE_LABEL[latest.value_source as keyof typeof SOURCE_LABEL] ?? String(latest.source);
   return { source, submitter, openThreads };
 }
 

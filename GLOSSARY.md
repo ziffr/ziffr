@@ -216,7 +216,7 @@ One way Ziffr reaches a person, as they read it on Your channels: email, Slack, 
 _Avoid_: Integration, way (in a heading or a list of them)
 
 **Source**:
-A Connection used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link.
+A Connection used to receive observations, such as mail, a messenger (Telegram, WhatsApp), Slack or a web form. Programs with an Access Key and Feeds use the API Source, which a metric turns on separately from the personal form link. A value read by a Spreadsheet Source is not from a Source a Metric turns on: it is named "Spreadsheet file".
 _Avoid_: Input, integration
 
 **Metric File**:
@@ -1500,7 +1500,7 @@ A secret address that shows one person's Schedule in a calendar app, as all-day 
 _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 
 **Spreadsheet Source**:
-One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. It belongs to one person in one Workspace (up to 50), who may submit every Metric it has a Place for at that moment; a Place for any other Metric is left alone. It keeps the Places, the names in the file paired with Metrics and the figures the person confirmed, never the file. Values from it are recorded as if typed by hand. It may have one key, shown once and kept only as a hash, with which a workflow hands a newly saved file over; the key ends after a year, and Owners and Admins may see whose it is and its dates and revoke it, nothing else of the Source; what is held back from such a file is mailed to the person. It goes when they delete it, leave the Workspace or are erased; recorded values stay. Not a Sheet Connect, a Spreadsheet Link (which reads values out) or a Feed.
+One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. It belongs to one person in one Workspace (up to 50), who may submit every Metric it has a Place for at that moment; a Place for any other Metric is left alone. It keeps the Places, the names in the file paired with Metrics and the figures the person confirmed, never the file. Values from it are recorded as a typed value is, under the same rules, and wherever Ziffr names where a value came from it says "Spreadsheet file", never the Source or its name. It may have one key, shown once and kept only as a hash, with which a workflow hands a newly saved file over; the key ends after a year, and Owners and Admins may see whose it is and its dates and revoke it, nothing else of the Source; what is held back from such a file is mailed to the person. It goes when they delete it, leave the Workspace or are erased; recorded values stay. Not a Sheet Connect, a Spreadsheet Link (which reads values out) or a Feed.
 _Avoid_: template, mapping, file import, spreadsheet reader
 
 **Place in a file**:
