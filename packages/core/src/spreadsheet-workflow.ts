@@ -93,7 +93,7 @@ export function fetchCadence(periods: Period[]): Period {
 }
 
 type Node = {
-  name: string; type: string; position: number[]; credentials?: unknown;
+  name: string; type: string; typeVersion: number; position: number[]; credentials?: unknown;
   parameters: Record<string, unknown> & { assignments?: { assignments: { name: string; value: string }[] } };
 };
 type Flow = { name: string; nodes: Node[]; connections: unknown; tags?: unknown };
