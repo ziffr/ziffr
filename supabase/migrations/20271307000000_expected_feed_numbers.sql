@@ -21,3 +21,8 @@ insert into demo_closed_tables (table_name, reason) values
   ('feed_late_tells', 'The demo sends no mail, so nobody is told of a late number there.')
 on conflict (table_name) do nothing;
 select attach_demo_guard('feed_late_tells');
+
+-- Personal: the choice goes with the person (erase).
+insert into person_references (table_name, column_name, treatment, erasing) values
+  ('feed_late_tells', 'person_id', 'erased', 'row')
+on conflict (table_name, column_name) do nothing;

@@ -279,7 +279,7 @@ If an Installation Admin asked to delete the only Owner of a Workspace you are i
 
 ## The Schedule and your calendar
 
-[Schedule](app:/schedule) shows what is coming, what you asked of others and what happened; see [The Schedule](14-actions.md#the-schedule). An assistant or a program can read what the Workspace's Schedule shows you, and Owners and Admins can read a teammate's Schedule through an assistant or the API, showing only Metrics they may see themselves (a Task or Question kept to a Group they are not in appears without its words). Each such read is in the Audit Log.
+[Schedule](app:/schedule) shows what is coming, what you asked of others, [the numbers your Feeds send](14-actions.md#numbers-your-feeds-send) and what happened; see [The Schedule](14-actions.md#the-schedule). An assistant or a program can read what the Workspace's Schedule shows you, and Owners and Admins can read a teammate's Schedule through an assistant or the API, showing only Metrics they may see themselves (a Task or Question kept to a Group they are not in appears without its words). Each such read is in the Audit Log.
 
 ### In your calendar
 
