@@ -84,6 +84,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   // A sign-up link's Partner Code (hosted only) travels with the sign-in link, so it works in another browser too.
   const partner = cleanPartnerCode(sp.partner);
   const noted = !adminAddress && partner && (!sp.next || sp.next === "/") && (await installationIsHosted()) ? partner : null;
+  const codes = authHookSecrets().length > 0;
   // The form stays when trials are full: whoever has one already still signs in to it.
   const full = trial ? !(await trialsOpen()) : false;
   const demoOffered = offers.demo && !adminAddress;
@@ -92,12 +93,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <AuthHeading title={adminAddress ? "Admin sign-in" : "Sign in to Ziffr"}>
         {adminAddress ? "For the people who run this Ziffr." : trial && !full ? "New here? The same link creates your account." : null}
       </AuthHeading>
-      {sp.failed && <AuthNotice>That link did not work, or it was used already. Ask for a new one.</AuthNotice>}
+      {sp.failed && <AuthNotice>Signing in did not work. An email link works once, and only in the browser that asked for it. {codes ? "Ask for a new email here, then type its 6-digit code or open its link in this browser. Opening a link also uses up the code in the same email." : "Ask for a new email here, then open its link in this browser."}</AuthNotice>}
       {noted && <p className="mb-6 break-words rounded-[var(--radius-control)] border border-border p-3 text-sm">{partnerWords(noted)}</p>}
       {full && <p role="status" className="mb-6 rounded-[var(--radius-control)] border border-border p-3 text-sm">All new trials are taken right now. If you have one already, sign in to it here.</p>}
     </>}
     // Said before anyone submits, also while trials are full: an invited person still comes this way.
-    below={tips ? <TipsNotice short /> : null} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} codes={authHookSecrets().length > 0} />
+    below={tips ? <TipsNotice short /> : null} next={noted ? `/first-steps?partner=${noted}` : sp.next} providers={enabledProviders().map((p) => ({ id: p, label: PROVIDER_LABEL[p] }))} turnstileSiteKey={siteKey} codes={codes} />
   );
   return (
     <>
