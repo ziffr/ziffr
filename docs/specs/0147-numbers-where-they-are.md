@@ -64,7 +64,9 @@ A mapped Place is stored against the Metric itself, never its name.
 
 ## Fetching by itself
 
-A downloaded n8n workflow takes the newest file from a OneDrive, SharePoint or Google Drive folder and hands it to Ziffr. **The workflow only transports**; Ziffr finds the values with the same code as the drop-in. Two files that both fit and disagree are held. What was held goes to whoever looks after the Source.
+A downloaded n8n workflow takes the newest file from a OneDrive, SharePoint or Google Drive folder, or exactly one file or Google Sheet there, and hands it to Ziffr. **The workflow only transports**; Ziffr finds the values with the same code as the drop-in. Two files that both fit and disagree are held. What was held goes to whoever looks after the Source.
+
+**Decided (owner, 2027-01-02):** the schedule follows the most frequent period of the Metrics the Source has Places for, as they are when the workflow is downloaded. It looks at 9 (UTC) after each period ends and on some days after: every day; Monday to Friday; the first 7 days of a month, 10 of a quarter, 14 of a year. The pasted link only ever becomes a share token or a Google id; the hosts asked are fixed.
 
 **Decided (owner, 2026-12-30):** the whole file may pass through Ziffr. It is read in memory, only confirmed values are kept, and the file is never stored or logged.
 

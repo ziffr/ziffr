@@ -333,7 +333,7 @@ The same page lists who has a **Calendar Link**, a secret address that shows the
 
 ### A whole spreadsheet file
 
-**Or send a whole spreadsheet** takes you through three steps: drop the file, show where each number is, check and save. The file is read in your browser; only the values you confirm are sent. See [Send numbers from your spreadsheet](11-adding-values.md#send-numbers-from-your-spreadsheet).
+**Or send a whole spreadsheet** takes you through three steps: drop the file, show where each number is, check and save. The file is read in your browser; only the values you confirm are sent. See [Send numbers from your spreadsheet](11-adding-values.md#send-numbers-from-your-spreadsheet). n8n can then [fetch the file by itself](11-adding-values.md#let-a-spreadsheet-come-by-itself), from a folder or from one file.
 
 ### Spreadsheet Links
 

@@ -78,6 +78,7 @@ const ALLOWED: Record<string, [places: number, why: string]> = {
   "packages/core/src/showcase-job.ts": [1, "The build day of a Showcase: one UTC day for the whole Installation, not a day of a Workspace's Period."],
   "packages/core/src/send-snapshot.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/spreadsheet-sources.ts": [2, "The last day a key, link or token works: an expiry, not a day of a Period."],
+  "packages/core/src/spreadsheet-workflow.ts": [1, "The last day a yearly Source's key has to work: an expiry, not a day of a Period."],
   "packages/core/src/tell-firing.ts": [1, "The day a sending limit counts in: the same for every Workspace, not a day of a Period."],
   "packages/core/src/tips.ts": [1, "The last day a key, link or token works: an expiry, not a day of a Period."],
   "packages/core/src/tokens.ts": [1, "Whether a Stand-in's Token has expired."],
