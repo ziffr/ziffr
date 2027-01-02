@@ -97,6 +97,9 @@ import { MetricWorkspace } from "./workspace";
 import { MetricToolbar } from "./metric-toolbar";
 import { tabFor, WhereUsedTab } from "./where-used-tab";
 import { recordingOffer } from "@ziffr/core/record-own-value";
+import type { Metric } from "@ziffr/core/types";
+import { dueDate } from "@ziffr/core/workflow-rules";
+import { formatDate } from "@ziffr/core/format";
 import { lastCheckInNote } from "@ziffr/core/value-notes";
 import { ratingCheckIn } from "@ziffr/ee-goals";
 import { undoOfferList } from "@ziffr/core/undo-offer";
@@ -116,7 +119,7 @@ import { NotApprovedMark, SoFarMark } from "@/views/approval-mark";
 import { countView } from "@/lib/count-view";
 import { unreachableSources } from "@ziffr/core/what-works-here";
 import { PhoneAwareLink } from "@/components/phone-menu";
-import { BETTER_WHEN, Row, SettingsGroup } from "./settings-rows";
+import { SettingsTab } from "./settings-tab";
 
 // What the forecast and the analyses of a daily Metric work from.
 const DAILY_WINDOW = 90;
@@ -187,11 +190,6 @@ function pinState(actor: Actor, metric: { id: number; archived_at?: unknown }, d
   return isMetricPinned(actor, metric.id).then(async (pinned) => (pinned || !rating || (await featureAccess(actor, "goals_ratings")).value ? pinned : null)).catch(() => null);
 }
 
-/** The settings line of a Metric that takes forecasts (GLOSSARY: Forecast); nothing where it takes none. */
-function ForecastsRow({ on }: { on?: boolean }) {
-  return on ? <Row k="Forecasts">Accepted up to 8 periods ahead</Row> : null;
-}
-
 /** The record offer with the Step question of a Rating (GLOSSARY: Check-in); on a plan without Ratings the form says so instead of going missing. */
 async function withCheckIn(actor: Parameters<typeof ratingCheckIn>[0], record: RecordOffer | null, metric: { id: number; kind?: string; polarity: CheckInOffer["polarity"]; period: Parameters<typeof periodLabel>[1] }, last: { period: string; value: number } | null | undefined, yearStart: Parameters<typeof periodLabel>[2]): Promise<RecordOffer | null> {
   if (!record || metric.kind !== "rating") return record;
@@ -243,11 +241,19 @@ async function fedBy(actor: Actor, metric: { id: number; slug: string; unit?: st
   return { mine, ownOffer: fed && !recordOffer?.checkIn ? null : recordOffer, byFile, byHand, upload, senders: bySystem.length > 0 ? senders : "", span };
 }
 
+/** The source and the next step of a Metric no file or Feed sends, said under its name. */
+function sourceLine(metric: Pick<Metric, "formula" | "total" | "period">, workflows: Workflow[], workflowId: number | null, period: string, yearStart: Parameters<typeof periodLabel>[2]): string {
+  if (metric.total) return "Calculated: it adds up other Metrics.";
+  if (metric.formula) return "Calculated from other Metrics.";
+  const wf = workflows.find((w) => w.id === workflowId);
+  return wf ? `People type it in. Next: ${periodLabel(period, metric.period, yearStart)}, due ${formatDate(dueDate(period, metric.period, wf.config))}.` : "People type it in. Nobody is asked automatically.";
+}
+
 /** The line above a fed Metric: the file last used and when the next value is due, or who sends the values. */
-function FedLine({ byFile, senders, mine, last, metric, yearStart, span }: {
-  byFile: boolean; senders: string; mine: { id: number; usedAt: string; remind: boolean } | null; last?: string; metric: { id: number; period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
+function FedLine({ byFile, senders, mine, last, metric, yearStart, span, otherwise }: {
+  /** The source and next step where no file or Feed is the source. */ otherwise: string; byFile: boolean; senders: string; mine: { id: number; usedAt: string; remind: boolean } | null; last?: string; metric: { id: number; period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
 }) {
-  if (!byFile) return senders ? <p className="text-sm text-muted-foreground">Values are sent by {senders}.</p> : null;
+  if (!byFile) return <p className="text-sm text-muted-foreground">{senders ? `Values are sent by ${senders}.` : otherwise}</p>;
   return (
     <FileLine reminder={mine ? { metricId: metric.id, on: mine.remind } : undefined} period={last ? periodLabel(last, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
       next={last ? `Next value due: ${periodLabel(shiftPeriod(last, metric.period, 1), metric.period, yearStart)}, after the ${span} ends.` : null} />
@@ -400,6 +406,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const ratingParts = rating ? ratingBlocks(metric, { period: (start) => periodLabel(start, metric.period, yearStart), short: (start) => periodLabel(start, metric.period, yearStart, true), unapproved: (start) => (kind.unapproved.includes(start) ? mark(start) : undefined) }, checkIns, notes?.noted, recordOffer ? <div><RecordValue offer={recordOffer} /></div> : undefined, addNoteLink(notes, metric, yearStart)) : null;
   // Only Actions this person may read (`readableActions`).
   const open = actions.filter((a) => a.status === "open").sort((a, b) => b.period_start.localeCompare(a.period_start));
+  const submits = { waiting, actor, metric, tokens, people: peopleById, promptWays, stopped: stops.people, canEdit, demo, workflow: workflowId !== null, feeds: choices, peopleList: people.map((p) => ({ id: p.id, name: p.name })), guestStandIn, asked: { template: sp.template, feed: sp.feed } };
   const header = {
     title: (
       <span className="flex flex-wrap items-center gap-2">
@@ -413,7 +420,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     actions: (
       <MetricToolbar
         promote={promote}
-        id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={ownOffer} byHand={byHand} upload={upload} askable={askable} canEdit={canEdit} role={actor.role}
+        id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={ownOffer} byHand={byHand} upload={upload} feed={senders && (actor.role === "owner" || actor.role === "admin") ? "/connectors/coming-in/feeds" : null} askable={askable} canEdit={canEdit} role={actor.role}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} demo={demo} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => !d.archived_at && d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
         archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
@@ -424,7 +431,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <>
         {metric.description && <MetricDescription text={metric.description} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
-        <FedLine byFile={byFile} senders={senders} mine={mine} last={last?.period} metric={shown} yearStart={yearStart} span={span} />
+        <FedLine byFile={byFile} senders={senders} mine={mine} last={last?.period} metric={shown} yearStart={yearStart} span={span} otherwise={sourceLine(metric, workflows as Workflow[], workflowId, wfPeriod, yearStart)} />
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         {!demo && <MadeUpNote actor={actor} metricId={metric.id} />}
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
@@ -487,42 +494,21 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       )}
 
       {tab === "settings" && (
-        <div className="flat-cards">
-          <PageCard title={<span className="flex items-center gap-2"><Info aria-hidden className="size-4" /> Details</span>} action={canEdit && <EditDetails rating={rating} metric={shown} allowedRange={range.forEdit} otherNames={otherNames} money={moneyUnit(profile!.currency)} numberStyle={numberStyle} attainmentMethod={attainmentMethod} fixed={obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null} />}>
-            <div className="space-y-5 text-sm">
-              <SettingsGroup title="About" first>
-                <Row k="Owner"><span className="flex flex-wrap items-center gap-2"><Person p={peopleById[metric.owner_id]} />{!demo && <HandOver metricId={metric.id} name={metric.name} choices={await handOverChoices(actor, metric.id)} />}</span></Row>
-                <Row k="Tags"><MetricTagsRow actor={actor} metricId={metric.id} /></Row>
-                {/* A display setting for the Metric's owner and the Workspace Owners; the core decides again (spec 0119). */}
-                <HideFromListsRow actor={actor} ownerId={metric.owner_id} metricId={metric.id} slug={metric.slug} hidden={Boolean(metric.hidden_from_lists)} demo={demo} />
-                {otherNames.length > 0 && <Row k="Other names">{otherNames.join(", ")}</Row>}
-                <SlugRow slug={metric.slug} />
-                <Row k={CALCULATION_NOTE_LABEL}>
-                  {metric.calculation_note || derived
-                    ? <CalculationWords note={metric.calculation_note} derived={derived} formula={formula} />
-                    : <span className="text-muted-foreground">Not written down yet.{canEdit ? " Add it with Edit details." : ""}</span>}
-                </Row>
-              </SettingsGroup>
-              <NumbersGroup metric={{ period: metric.period, format: metric.format, unit: metric.unit, decimals: metric.decimals, polarity: metric.polarity, attainment_method: metric.attainment_method, kind: metric.kind, scale: metric.scale, target_min: metric.target_min, target_max: metric.target_max }} now={now} yearStart={yearStart} attainmentMethod={attainmentMethod} />
-              {!metric.formula && (
-                <SettingsGroup title="Where values come from">
-                  <Row k="Values arrive by" help={<>The ways an answer is accepted. A request for a value goes only by a way ticked here. Each person chooses which of these they use in their own settings. <PhoneAwareLink plain href="/connectors/who-gets-what" className="underline">Who gets what, where</PhoneAwareLink></>}>{canEdit ? <SourcesEditor metricId={metric.id} sources={metric.sources} notSetUp={[...notSetUp]} /> : metric.sources.filter((s) => !notSetUp.has(s)).map((s) => SOURCE_LABEL[s]).join(", ") || "None"}</Row>
-                  <Row k="How a period's value is made">{RULE_LABEL[choiceOf(metric)]}</Row>
-                  <ForecastsRow on={metric.accepts_future} />
-                  <Row k={ASK_NOTE_SETTING}>{ASK_NOTE_LABEL[metric.ask_note ?? ASK_NOTE_DEFAULT]}</Row>
-                </SettingsGroup>
-              )}
-              {/* A Rating's values are Steps of its Scale: no amount can be out of range (the core refuses a range on it). */}
-              {!rating && <AllowedRangeGroup facts={range} isOwner={isOwner} />}
-            </div>
-          </PageCard>
-          {showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
-          <ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />
-          {!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
-          {!metric.formula && <WhoSubmits waiting={waiting} actor={actor} metric={metric} tokens={tokens} people={peopleById} promptWays={promptWays} stopped={stops.people} canEdit={canEdit} demo={demo} workflow={workflowId !== null} feeds={choices} peopleList={people.map((p) => ({ id: p.id, name: p.name }))} guestStandIn={guestStandIn} asked={{ template: sp.template, feed: sp.feed }} />}
-          {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
-          <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
-        </div>
+        <SettingsTab
+          actor={actor} metric={metric} shown={shown} demo={demo} canEdit={canEdit} isOwner={isOwner} rating={rating} tokens={tokens} people={peopleById}
+          mine={mine} byFile={byFile} canCorrect={Boolean(byHand)} workflows={workflows as Workflow[]} workflowId={workflowId} seen={seenMetrics} series={series} last={last?.period} today={today}
+          range={range} now={now} derived={derived} formula={formula} yearStart={yearStart} attainmentMethod={attainmentMethod} otherNames={otherNames} notSetUp={notSetUp}
+          edit={{ rating, metric: shown, allowedRange: range.forEdit, otherNames, money: moneyUnit(profile!.currency), numberStyle, attainmentMethod, fixed: obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null }}
+          workflowCard={!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
+          peopleList={!metric.formula && <WhoSubmits part="people" {...submits} />}
+          feedList={!metric.formula && <WhoSubmits part="feeds" {...submits} />}
+          flow={<ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />}
+          offers={showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
+          keep={(!metric.formula || isOwner || archivable) && <>
+            {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}
+            <SettingsDanger metricId={metric.id} name={metric.name} archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at) }} canDelete={isOwner && !demo} />
+          </>}
+        />
       )}
       </DetailPage>
     </div>
@@ -541,31 +527,6 @@ function NumberTargets({ metric, numberStyle, kind, targets, projections, canEdi
       )}
       {!canEdit && kind.ownTargets && <p className="mt-3 text-xs text-muted-foreground">Only {ownerName} and people it is shared with as Editor change them.</p>}
     </section>
-  );
-}
-
-/** The "Numbers" block of the Settings card: period, format, direction, the target now and how progress to it is measured. */
-// Takes only the fields it shows, never the whole Metric (its formula names inputs the viewer may not see).
-function NumbersGroup({ metric, now, yearStart, attainmentMethod }: { metric: { period: keyof typeof PERIOD_LABEL; format: string; unit: string | null; decimals: number; polarity: keyof typeof POLARITY_LABEL; attainment_method?: unknown; kind?: string | null; scale?: unknown; target_min?: unknown; target_max?: unknown }; now: { words: string; fromSeries: boolean; period: string }; yearStart: Parameters<typeof periodLabel>[2]; attainmentMethod: Parameters<typeof methodFor>[1]}) {
-  // A Rating: its Scale read only, in place of the rows that only mean something for a number (format, decimals, target, progress).
-  if (metric.kind === "rating") {
-    return (
-      <SettingsGroup title="Rating">
-        <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
-        <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
-        <Row k="Target" help="The Step this Rating should reach. Set it on the Targets tab.">{ratingTargetWords(metric) ?? "No target"}</Row>
-        <Row k="The Scale" help="The Scale can't be changed."><ScaleSettings scale={metric.scale} polarity={metric.polarity} target={ratingTargetStep(metric)} /></Row>
-      </SettingsGroup>
-    );
-  }
-  return (
-    <SettingsGroup title="Numbers">
-      <Row k="Period">{PERIOD_LABEL[metric.period]}</Row>
-      <Row k="Format">{metric.format}{metric.unit && metric.format === "number" ? ` (${metric.unit})` : ""}, {metric.decimals} decimals</Row>
-      <Row k="Better when">{BETTER_WHEN[metric.polarity] ?? POLARITY_LABEL[metric.polarity]}</Row>
-      <Row k="Target">{now.words}{now.fromSeries ? ` for ${periodLabel(now.period, metric.period, yearStart)}` : ""}</Row>
-      <Row k="How progress to the target is measured">{ATTAINMENT_METHOD_LABEL[methodFor(metric, attainmentMethod)]}{metric.attainment_method ? "" : " (Workspace default)"}</Row>
-    </SettingsGroup>
   );
 }
 

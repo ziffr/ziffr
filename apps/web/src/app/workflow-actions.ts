@@ -181,3 +181,14 @@ export async function remindMissing(workflowId: number, period: string) {
     return n;
   });
 }
+
+/** "Use a separate one" on a Metric's Settings tab: copies the shared Workflow and moves this Metric to the copy. The
+ * core checks that the person may do both. */
+export async function separateWorkflow(metricId: number, workflowId: number) {
+  return attempt(async () => {
+    const actor = await currentActor();
+    const copy = await wf.duplicateWorkflow(actor, Number(workflowId));
+    await wf.setMetricWorkflow(actor, Number(metricId), copy, { from: Number(workflowId) });
+    done();
+  });
+}
