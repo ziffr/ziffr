@@ -8,10 +8,9 @@ import { db } from "./db";
 import { feedChoices } from "./feeds";
 import { editableMetric } from "./metrics";
 import { isPracticeOrShowcase } from "./practice";
-import { listSpreadsheetMetrics } from "./spreadsheet-sources";
+import { listSpreadsheetMetrics, type SpreadsheetMetric } from "./spreadsheet-sources";
 import { DEMO_WORKSPACE_ID } from "./team";
-import type { PlaceMetric } from "./spreadsheet-source";
-import type { Metric, Period } from "./types";
+import type { Metric } from "./types";
 
 /** What this person may do to get numbers into one Metric. */
 export type MetricConnection = {
@@ -22,7 +21,7 @@ export type MetricConnection = {
   /** It has a value. */
   arrived: boolean;
   /** Set when the person may send its values from a file. */
-  file: (PlaceMetric & { period: Period }) | null;
+  file: SpreadsheetMetric | null;
   /** They may add a Feed to it (its owner or an Editor, outside Practice and Showcase Workspaces). */
   maySetFeeds: boolean;
   /** They may make Feeds and Feed Keys (Owners and Admins, outside Practice and Showcase Workspaces). */

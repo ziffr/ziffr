@@ -18,6 +18,7 @@ vi.mock("@/components/metrics-side-panel", () => ({ MetricsSidePanel: () => null
 vi.mock("../name-field", () => ({ NameField: () => null }));
 vi.mock("@/components/retention-form", () => ({ draftOf: () => ({}), settingOf: () => null, RetentionFields: () => null }));
 vi.mock("./name-start", () => ({ NameStart: ({ defaultValue }: { defaultValue: string }) => <input id="new-name" name="name" required defaultValue={defaultValue} />, StartFrom: () => null }));
+vi.mock("@/app/sources/spreadsheet/spreadsheet-screen", () => ({ SpreadsheetScreen: ({ draft }: { draft: { later: (made: null) => void } }) => <><p>Drop your spreadsheet here</p><button type="button" onClick={() => draft.later(null)}>Save without values</button></> }));
 
 import { MetricWizard, type WizardInitial } from "./wizard";
 
@@ -97,14 +98,16 @@ describe("New metric in three steps", () => {
     expect((actions.createMetric.mock.calls[0]![0] as FormData).get("ask_me")).toBe("0");
   });
 
-  it("says Create and connect for a spreadsheet and a system, and posts the Feed only for a system", async () => {
+  it("says Next for a spreadsheet file and Create and connect for a system, and posts the Feed only for a system", async () => {
     await mount({}, "Deals");
     await press("Next");
     await press("Next");
     await pick("spreadsheet");
-    expect(button("Create and connect")).toBeDefined();
+    expect(button("Next")).toBeDefined();
+    expect(button("Create and connect")).toBeUndefined();
     expect(form().getAll("submitters")).toEqual(["u1"]);
     await pick("system");
+    expect(button("Create and connect")).toBeDefined();
     await act(async () => {
       const el = host.querySelector<HTMLSelectElement>("#new-feed")!;
       Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), "value")!.set!.call(el, "f1");
@@ -135,19 +138,18 @@ describe("New metric in three steps", () => {
     expect(form().has("submitters")).toBe(false);
   });
 
-  it("saves a spreadsheet Metric once, then shows its connection with no way back to the form", async () => {
+  it("saves nothing when a spreadsheet file is chosen: the file comes first", async () => {
     await mount({ source: "spreadsheet" }, "Deals");
     await press("Next");
     await press("Next");
     expect(host.textContent).toContain("Nobody is asked");
-    await press("Create and connect");
-    expect(actions.createMetricToConnect).toHaveBeenCalledTimes(1);
+    await press("Next");
+    expect(host.textContent).toContain("Drop your spreadsheet here");
+    expect(actions.createMetricToConnect).not.toHaveBeenCalled();
+    expect(actions.createMetric).not.toHaveBeenCalled();
+    await press("Save without values");
     const posted = (actions.createMetricToConnect.mock.calls[0] as unknown as [FormData])[0];
     expect(posted.get("connect_way")).toBe("spreadsheet");
     expect(posted.getAll("sources")).toContain("web_form");
-    expect(shown()).toBe("✓ Deals is created");
-    expect(host.textContent).toContain("Connect by spreadsheet");
-    expect(host.querySelector("form")).toBeNull();
-    expect(button("Back")).toBeUndefined();
   });
 });

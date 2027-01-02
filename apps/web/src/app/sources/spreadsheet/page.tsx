@@ -4,6 +4,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { isDemo } from "@/lib/auth";
+import { getNumberStyle } from "@/lib/data";
 import { currentActor } from "@/lib/viewer";
 import { loadSpreadsheet } from "./load";
 import { SourceActions } from "./source-row";
@@ -14,14 +15,14 @@ export default async function SpreadsheetPage({ searchParams }: { searchParams: 
   const [actor, { source }] = await Promise.all([currentActor(), searchParams]);
   const title = <PageHeader title="Numbers from your spreadsheet" sub="Show us once where your numbers are. After that, just choose the new file." />;
   if (await isDemo()) return <div className="layout-reading">{title}<p>The demo does not take files. Sign up to try it with your own spreadsheet.</p></div>;
-  const { metrics, summaries, sources } = await loadSpreadsheet(actor);
+  const [{ metrics, summaries, sources }, numberStyle] = await Promise.all([loadSpreadsheet(actor), getNumberStyle()]);
   // Only the person's own: any other number in the address is ignored.
   if (source && summaries.some((s) => String(s.id) === source)) redirect(`/sources/spreadsheet/${source}`);
   return (
     <div className="layout-reading flex min-w-0 flex-col gap-6">
       <div>
         {title}
-        <SpreadsheetScreen key={actor.workspaceId} metrics={metrics} sources={sources} />
+        <SpreadsheetScreen key={actor.workspaceId} metrics={metrics} sources={sources} numberStyle={numberStyle} />
       </div>
       {summaries.length > 0 && (
         <section className="flex flex-col gap-2">

@@ -109,9 +109,23 @@ function submittable(s: Setting): Map<number, Metric> {
 const placeMetric = (m: Metric): PlaceMetric => ({ id: m.id, name: m.name, otherNames: otherNamesFrom(m.other_names) });
 
 /** The Metrics the person may submit, as the reader is given them to suggest places for. */
-export async function listSpreadsheetMetrics(actor: Actor): Promise<(PlaceMetric & { period: Metric["period"] })[]> {
+export async function listSpreadsheetMetrics(actor: Actor): Promise<SpreadsheetMetric[]> {
   assertPerson(actor);
-  return [...submittable(await settingFor(actor)).values()].map((m) => ({ ...placeMetric(m), period: m.period }));
+  return [...submittable(await settingFor(actor)).values()].map((m) => ({ ...placeMetric(m), slug: m.slug, period: m.period, unit: m.unit, unit_position: m.unit_position, decimals: m.decimals }));
+}
+
+/** A Metric as the reading screens need it: what a Place needs, its period and how its values are written. */
+export type SpreadsheetMetric = PlaceMetric & Pick<Metric, "slug" | "period" | "unit" | "unit_position" | "decimals">;
+
+/** When the person's own Spreadsheet Source holding a Place of this Metric was last used, or null. Only their own
+ * Sources are looked at, so this says nothing about anyone else's file. */
+export async function spreadsheetSourceFor(actor: Actor, metricId: number): Promise<{ id: number; usedAt: string } | null> {
+  assertPerson(actor);
+  const { data, error } = await db().from("spreadsheet_places").select("source_id, spreadsheet_sources!inner(id, updated_at, person_id)").eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("spreadsheet_sources.person_id", actor.personId).order("source_id", { ascending: false }).limit(1);
+  if (error) throw unreadable();
+  const row = data[0] as unknown as { spreadsheet_sources: { id: number; updated_at: string } } | undefined;
+  // A saved Place outlives the right to send: without it the file is not offered.
+  return row && submittable(await settingFor(actor)).has(metricId) ? { id: row.spreadsheet_sources.id, usedAt: row.spreadsheet_sources.updated_at } : null;
 }
 
 // ---- Sources ----
@@ -374,6 +388,7 @@ function cleanValues(v: unknown): SpreadsheetValue[] {
 const addsUp = (m: Metric): boolean => !["overwrite", "reject", "keep_both"].includes(m.submission_rule);
 const ADDS_UP = "There is already a figure for this period and the Metric adds values up. Change it on the Metric's page.";
 /** Said where the figure there may not be known to the sender. */
+const FAILED = "This did not work. Look at the Metric's page for whether it was recorded, then send the file again.";
 const NOT_RECORDED = "Nothing was recorded for this period. Look at it on the Metric's page.";
 
 /** One recording at a time in a Workspace, so that two deliveries cannot both find a period empty. Per server process. */
@@ -436,9 +451,15 @@ async function recordNow(actor: Actor, source: SpreadsheetSource, s: Setting, va
   for (const v of [...go].sort((a, b) => (a.period < b.period ? -1 : 1))) {
     // Where nothing was there just now, the database refuses to add, should a figure have arrived since.
     const onlyIfNone = addsUp(may.get(v.metricId)!) && !sentBack.has(`${v.metricId} ${v.period}`);
-    const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true, onlyIfNone }, effects);
-    if (onlyIfNone && r.outcome === "rejected_duplicate") no(v, "adds_up", NOT_RECORDED);
-    else no(v, r.outcome, r.detail, r.ok);
+    // A write beside the value can fail by itself: that period is reported, and the others are still sent.
+    try {
+      const r = await submitValue({ source: "web_form", sender: s.tokens.get(v.metricId)!, workspaceId: s.ws, text: String(v.value), value: { value: v.value }, period: v.period, typed: true, onlyIfNone }, effects);
+      if (onlyIfNone && r.outcome === "rejected_duplicate") no(v, "adds_up", NOT_RECORDED);
+      else no(v, r.outcome, r.detail, r.ok);
+    } catch (e) {
+      console.error(`Spreadsheet Source: a value could not be sent (${(e as { code?: string }).code ?? "no code"}).`);
+      no(v, "failed", FAILED);
+    }
   }
   return results;
 }

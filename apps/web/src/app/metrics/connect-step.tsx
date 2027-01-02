@@ -73,7 +73,7 @@ function Spreadsheet({ data, reload }: { data: ConnectData; reload: () => Promis
       ) : connection.file ? (
         <>
           {/* The reading context stays with the screen; a reload of this step must not remount it. */}
-          <SpreadsheetScreen metrics={[connection.file]} sources={[]} />
+          <SpreadsheetScreen metrics={[connection.file]} sources={[]} numberStyle={data.numberStyle} slug={connection.slug} />
           <p className="text-sm text-muted-foreground">After you send it, “See this spreadsheet” also offers to let the file come by itself.</p>
         </>
       ) : <p className={BOX}>Only a Submitter of this Metric can send its values from a file. Add yourself as a Submitter on its page first.</p>}

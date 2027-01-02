@@ -10,8 +10,8 @@ import { connectData } from "../../connect-actions";
 import { ConnectStep } from "../../connect-step";
 
 /** The page. */
-export default async function ConnectMetricPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+export default async function ConnectMetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ partly?: string }> }) {
+  const [{ slug }, { partly }] = await Promise.all([params, searchParams]);
   const [{ metrics }, viewer] = await Promise.all([getMetricSeries(slug), viewerId()]);
   const metric = metrics.find((m) => m.slug === slug);
   const visible = await visibleMetricIds(viewer, metrics);
@@ -21,6 +21,7 @@ export default async function ConnectMetricPage({ params }: { params: Promise<{ 
   return (
     <div className="layout-reading flex min-w-0 flex-col gap-4">
       <PageHeader title={`Connect “${data.connection.name}”`} keepOnPhone sub={way === "spreadsheet" ? "Get its numbers from your spreadsheet." : "Get its numbers from your system."} />
+      {partly && <p role="status" className="text-sm text-destructive">Not everything chosen could be saved. Look over the settings on its page.</p>}
       <ConnectStep key={data.connection.id} initial={data} way={way} />
     </div>
   );

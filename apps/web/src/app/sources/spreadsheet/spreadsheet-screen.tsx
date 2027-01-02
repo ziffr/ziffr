@@ -3,43 +3,93 @@
 // number is, check the values and send them. The file is read here in the browser and never sent. Only confirmed values,
 // their periods and the labels of confirmed Places leave; the core checks who may send what.
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import type { CellAddress, NamePairing, Place, PlaceSettings, ReadingContext, ReadRefusal, Workbook } from "@ziffr/core/spreadsheet-source";
 import type { Book } from "@ziffr/core/spreadsheet-reading-file";
 import type { SpreadsheetRecordResult } from "@ziffr/core/spreadsheet-sources";
-import { PHONE_BUTTON } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { readingContextAction, savePlacesAction, sendValuesAction } from "./actions";
-import { ActualsChoice } from "./actuals-choice";
 import { CheckStage } from "./check-stage";
-import { Grid } from "./grid";
+import { DoneScreen, type LastSent } from "./done-screen";
+import { DropZone } from "./drop-zone";
+import { Grid, ShowPrompt } from "./grid";
+import { MetricList, NameQuestions, type Question } from "./lists";
 import { cellAt, guessActuals, guessReading, PLAIN_SETTINGS } from "./guess";
 import { openInWorker } from "./open-in-worker";
-import { PlaceEditor } from "./place-editor";
-import { CARD, periodText, type ScreenMetric } from "./shared";
+import { PlaceEditor, type PlansChoice } from "./place-editor";
+import { CARD, DRAFT_ID, fileNameKey, periodText, type ScreenMetric } from "./shared";
+import { Stepper, useBackStep } from "./steps";
 
 /** One of the person's own Spreadsheet Sources, with what reading it needs. */
 export type KnownSource = { id: number; places: Place[]; names: NamePairing[]; context: ReadingContext };
 
 type Tools = typeof import("@ziffr/core/spreadsheet-reading") & { cellName: (row: number, col: number) => string };
-type Loaded = { tools: Tools; books: Workbook[]; book: Book; today: string };
-type Question = { name: string; at: CellAddress; ids: number[] };
+type Loaded = { tools: Tools; books: Workbook[]; book: Book; today: string; fileName: string };
 type Editing = { metricId: number; pick?: CellAddress; override: Partial<PlaceSettings> };
-type Target = "value" | "dateCell" | "flagLine";
+type Target = "value" | "dateCell";
 
-const REFUSALS: Record<ReadRefusal, string> = {
-  too_large: "This file is too big. Try a smaller one.",
-  unpacked_too_large: "This file holds far more than it looks like, so we did not open it.",
-  too_many_tabs: "This file has too many tabs.",
-  too_many_rows: "This file has too many rows.",
-  too_many_columns: "This file has too many columns.",
-  password_protected: "This file is locked with a password. Save a copy without one and try again.",
-  unreadable: "We could not read this file. Is it a spreadsheet (.xlsx, .xls, .ods or .csv)?",
-  too_involved: "This file took too much to read, so we stopped. Use a smaller file that holds your numbers.",
+/** A Metric that New metric has not saved yet (`id` is DRAFT_ID), and how to save it, leave, or add the file later. */
+export type DraftMetric = {
+  /** `partly`: not everything chosen for it (people named, settings) could be saved. */
+  create: () => Promise<{ id: number; slug: string; partly?: boolean } | { error: string }>;
+  leave: () => void;
+  /** `made` is the Metric where `create` already made it: it is gone to, not made again. */
+  later: (made: { slug: string; partly?: boolean } | null) => void;
+  google?: (made: { slug: string; partly?: boolean } | null) => void;
+  /** Shown above the steps: which Metric this is about. */
+  heading: React.ReactNode;
+  /** Where First Steps goes on to; without it the last screen leads to the Metric. */
+  next?: string;
 };
 
-const keyOf = (v: { metricId: number; period: string | null }) => `${v.metricId}|${v.period}`;
+
+const LINE_WORDS = /^(actual|actuals|plan|forecast|budget)$/i;
+
+/** A line of the sheet that says which columns are actual figures: its first such cell. */
+function flagLineOf(loaded: Loaded, tab: string): CellAddress | null {
+  const sheet = loaded.book.sheets.find((s) => s.name === tab);
+  for (const [r, cells] of sheet ? [...sheet.rows].sort(([a], [b]) => a - b) : []) {
+    const marked = [...cells].filter(([, c]) => c.t === "s" && LINE_WORDS.test(c.s?.trim() ?? "")).sort(([a], [b]) => a - b);
+    if (marked.length >= 2 && marked.some(([, c]) => /^actual/i.test(c.s!.trim()))) return { tab, cell: loaded.tools.cellName(r, marked[0][0]) };
+  }
+  return null;
+}
+
+/** The question which months to take, when the line holds months that are not over or the sheet marks Actual and Plan. */
+function plansFor(loaded: Loaded, metric: ScreenMetric, at: CellAddress, settings: PlaceSettings): PlansChoice | null {
+  const reader = loaded.tools.spreadsheetReader;
+  const open: PlaceSettings = { ...settings, actuals: { kind: "up_to_last_completed" } };
+  const over = reader.placeAt(loaded.books[0], metric, at, open, loaded.today);
+  const all = reader.placeAt(loaded.books[0], metric, at, open, "2100-01-01");
+  const done = over.ok ? over.preview : [];
+  const last = done.at(-1)?.period ?? "";
+  const later = all.ok ? all.preview.find((v) => v.period > last) : undefined;
+  const flagLine = flagLineOf(loaded, at.tab);
+  const headings = !flagLine && guessActuals(loaded.book.sheets.find((s) => s.name === at.tab)).kind === "header_words";
+  if (!later && !flagLine && !headings) return null;
+  return {
+    today: new Date(`${loaded.today}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }),
+    last: last ? periodText(last, settings.periodLength) : null,
+    leftOut: later ? periodText(later.period, settings.periodLength) : null,
+    flagLine, headings,
+  };
+}
+
+/** Which of the seldom needed settings this file calls for. */
+function needsFor(loaded: Loaded, shown: { at: CellAddress; settings: PlaceSettings; result: { ok: boolean; reason?: string } }) {
+  const sheet = loaded.book.sheets.find((s) => s.name === shown.at.tab);
+  const cells = sheet ? [...sheet.rows.values()].flatMap((r) => [...r.values()]) : [];
+  const text = (c: (typeof cells)[number]) => (c.t === "s" ? (c.s?.trim() ?? "") : "");
+  return {
+    text: !!shown.settings.numberStyle || cells.some((c) => /^[-+−(]?\s*[€$£]?\s*\d{1,3}([.,’' ]\d{3})*([.,]\d+)?\s*[€$£%)]?$/.test(text(c))),
+    year: !!shown.settings.year || (!shown.result.ok && shown.result.reason === "period_missing"),
+    business: !!shown.settings.fiscalYear || cells.some((c) => /^FY\s?\d{2}/i.test(text(c))),
+    percent: !!cellAt(loaded.book, shown.at)?.z?.includes("%"),
+  };
+}
+
+
 /** The cells a click may mean: the cell itself if it holds a number, else the numbers beside or below a label. */
 function candidates(book: Book, at: CellAddress, reading: Tools): CellAddress[] {
   if (cellAt(book, at)?.t === "n") return [at];
@@ -94,8 +144,37 @@ function ziffrRows(book: Book, tools: Tools): { name: string; at: CellAddress }[
   }).slice(0, 200);
 }
 
-/** The whole flow for a dropped file. */
-export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics: ScreenMetric[]; sources: KnownSource[]; fixedSourceId?: number }) {
+/** The figures the confirmed places give, with the held ones the person ticked. */
+function readingOf(loaded: Loaded, source: { id: number; places: Place[]; names: NamePairing[] }, context: ReadingContext, ticked: string[]) {
+  const base = { ...context, today: loaded.today };
+  const find = loaded.tools.spreadsheetReader.find;
+  const before = find(loaded.books, source, base);
+  const extra = ticked.map((k) => ({ metricId: Number(k.split("|")[0]), period: k.split("|")[1] }));
+  const after = extra.length ? find(loaded.books, source, { ...base, confirmed: [...base.confirmed, ...extra] }) : before;
+  return { values: after.values, held: before.held, source, extra };
+}
+
+/** "Something looks wrong?" is open or not, keeping what stood before it for its Back. */
+function useWrong({ editing, setEditing, actuals, setActuals, setTarget }: {
+  editing: Editing | null; setEditing: (e: Editing) => void;
+  actuals: PlaceSettings["actuals"] | null; setActuals: (rule: PlaceSettings["actuals"] | null) => void; setTarget: (t: Target) => void;
+}) {
+  const [wrong, setWrong] = useState<{ metricId: number; override: Editing["override"]; actuals: PlaceSettings["actuals"] | null } | null>(null);
+  const onWrong = (open: boolean) => { setTarget("value"); setWrong(open && editing ? { metricId: editing.metricId, override: editing.override, actuals } : null); };
+  const onRevert = () => {
+    if (editing && wrong) { setEditing({ ...editing, override: wrong.override }); setActuals(wrong.actuals); }
+    onWrong(false);
+  };
+  // Looking at another number closes it.
+  return { setWrong, wrongProps: { wrong: !!wrong && wrong.metricId === editing?.metricId, onWrong, onRevert } };
+}
+
+/** The whole flow for a dropped file. With one Metric it goes step by step for that Metric; `draft` is New metric, which
+ * saves nothing before the last button; `slug` is the one Metric's page. */
+export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId, numberStyle, draft, slug }: { metrics: ScreenMetric[]; sources: KnownSource[]; fixedSourceId?: number; numberStyle: NumberStyle; draft?: DraftMetric; slug?: string }) {
+  const single = metrics.length === 1 ? metrics[0] : null;
+  // For one Metric only the Sources that know where it is count, and only its Place in them.
+  const sources = single ? allSources.map((s) => ({ ...s, places: s.places.filter((p) => p.metricId === single.id) })).filter((s) => s.places.length > 0) : allSources;
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [refusal, setRefusal] = useState<ReadRefusal | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,14 +189,17 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
   const [unknown, setUnknown] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Map<number, CellAddress>>(new Map());
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [picked, setPicked] = useState("");
   const [actuals, setActuals] = useState<PlaceSettings["actuals"] | null>(null);
-  const [words, setWords] = useState("Actual");
   const [target, setTarget] = useState<Target>("value");
+  const { setWrong, wrongProps } = useWrong({ editing, setEditing, actuals, setActuals, setTarget });
   const [stage, setStage] = useState<"map" | "check" | "sent">("map");
   const [ticked, setTicked] = useState<string[]>([]);
   const [notKnown, setNotKnown] = useState(false);
   const [sent, setSent] = useState<{ recorded: number; results: SpreadsheetRecordResult[] } | null>(null);
-  const fileId = useId();
+  const [created, setCreated] = useState<{ id: number; slug: string; partly?: boolean } | null>(null);
+  const [last, setLast] = useState<LastSent | null>(null);
+  const createdRef = useRef<{ id: number; slug: string; partly?: boolean } | null>(null);
   const input = useRef<HTMLInputElement>(null);
   // Saves run one after the other, so that a second one adds to the Source the first one created.
   const saved = useRef<Promise<unknown>>(Promise.resolve());
@@ -156,7 +238,7 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
       if (!grid) return setRefusal("unreadable");
       // "Today" is the person's own day.
       const today = new Date().toLocaleDateString("en-CA");
-      open({ tools, books, book: grid, today });
+      open({ tools, books, book: grid, today, fileName: files[0].name });
     } catch {
       setRefusal("unreadable");
     } finally {
@@ -201,13 +283,16 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     setQuestions(asked);
     setUnknown(missing);
     setDrafts(new Map(suggestions.map((s) => [s.metricId, s.at])));
-    setEditing(null);
+    const check = (tries.length > 0 || (next.length > 0 && missing.length === 0 && !known && suggestions.length === 0)) && asked.length === 0;
+    // One Metric: what we found is shown at once.
+    const found = !check && single ? suggestions.find((s) => s.metricId === single.id)?.at : undefined;
+    setEditing(found && single ? { metricId: single.id, pick: found, override: {} } : null);
     setActuals(null);
     setTarget("value");
     setTicked([]);
     setSent(null);
     setNotKnown(!!fixedSourceId && tries.length === 0);
-    setStage((tries.length > 0 || (next.length > 0 && missing.length === 0 && !known && suggestions.length === 0)) && asked.length === 0 ? "check" : "map");
+    setStage(check ? "check" : "map");
   }
 
   function namedPlace(file: Loaded, metricId: number, at: CellAddress): Place | null {
@@ -264,7 +349,9 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     setError(null);
     try {
       await work();
-    } catch {
+    } catch (thrown) {
+      // A redirect is how an action says it is done; Next.js needs it to pass through.
+      if ((thrown as { digest?: string }).digest?.startsWith("NEXT_")) throw thrown;
       setError("That did not work. Check your connection and try again.");
     } finally {
       setBusy(false);
@@ -272,6 +359,8 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
   }
 
   const metric = editing ? metricOf(editing.metricId) : undefined;
+  // The sheet is out of the way under "Something looks wrong?", except while the cell with the date is picked.
+  const sheetHidden = wrongProps.wrong && !!editing?.pick && target !== "dateCell";
   const shownPlace = loaded && editing && metric ? settingsFor(loaded, metric, editing, actuals) : null;
   const change = (patch: Partial<PlaceSettings>) => setEditing((e) => (e ? { ...e, override: { ...(shownPlace?.settings ?? {}), ...patch } } : e));
 
@@ -281,13 +370,22 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     const { place } = shownPlace.result;
     const before = places.find((p) => p.metricId === place.metricId);
     const without = (all: Place[]) => all.filter((p) => p.metricId !== place.metricId);
+    const { tab, cell } = shownPlace.at;
+    setPicked(`tab ${tab}, ${place.shape === "across" ? `row ${cell.replace(/^[A-Z]+/, "")}` : place.shape === "down" ? `column ${cell.replace(/\d+$/, "")}` : `cell ${cell}`}`);
+    setWrong(null);
     setPlaces((all) => [...without(all), place]);
     setEditing(null);
     setTarget("value");
     setError(null);
+    if (single) setStage("check");
+    // New metric saves nothing before its last button.
+    if (draft) return;
     void save([place], newNames)
       .then(async (id) => {
-        if (id === null) return setPlaces((all) => (before ? [...without(all), before] : without(all)));
+        if (id === null) {
+          if (single) setStage("map");
+          return setPlaces((all) => (before ? [...without(all), before] : without(all)));
+        }
         await freshContext(id);
       })
       .catch(() => setError("That did not work. Check your connection and try again."));
@@ -295,17 +393,13 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
 
   function pickCell(at: CellAddress) {
     if (!loaded) return;
-    if (target === "flagLine") {
-      setActuals({ kind: "flag_line", cell: at, words: words.split(",").map((w) => w.trim()).filter(Boolean) });
-      setTarget("value");
-      return;
-    }
     if (target === "dateCell") {
       change({ dateRule: { kind: "cell", cell: at } });
       setTarget("value");
       return;
     }
-    setEditing((e) => (e ? { ...e, pick: at } : e));
+    setWrong(null);
+    setEditing((e) => (e ? { ...e, pick: at } : single ? { metricId: single.id, pick: at, override: {} } : e));
   }
 
   /** The person's actuals rule counts for every Place of this file. */
@@ -313,135 +407,155 @@ export function SpreadsheetScreen({ metrics, sources, fixedSourceId }: { metrics
     setActuals(rule);
     setPlaces((all) => all.map((p) => ({ ...p, settings: { ...p.settings, actuals: rule } })));
     setDirty(places.map((p) => p.metricId));
+    setEditing((e) => (e ? { ...e, override: { ...e.override, actuals: rule } } : e));
   }
 
-  const reading = (() => {
-    if (!loaded || stage !== "check") return null;
-    const source = { id: sourceId ?? 0, places, names: pairings };
-    const base = { ...context, today: loaded.today };
-    const find = loaded.tools.spreadsheetReader.find;
-    const before = find(loaded.books, source, base);
-    const extra = ticked.map((k) => ({ metricId: Number(k.split("|")[0]), period: k.split("|")[1] }));
-    const after = extra.length ? find(loaded.books, source, { ...base, confirmed: [...base.confirmed, ...extra] }) : before;
-    return { values: after.values, held: before.held, source, extra };
-  })();
+  const reading = loaded && stage === "check" ? readingOf(loaded, { id: sourceId ?? 0, places, names: pairings }, context, ticked) : null;
+
+  /** New metric's last button: the Metric, then where its number is, then the values. What the screen was told succeeded is kept, so
+   * that pressing again does not repeat it. A create whose answer was lost is caught only for a short while (lib/once). */
+  async function saveDraft(values: Parameters<typeof sendValuesAction>[1], extra: Parameters<typeof sendValuesAction>[2], make: DraftMetric["create"]) {
+    if (!createdRef.current) {
+      const made = await make();
+      if ("error" in made) return setError(made.error);
+      createdRef.current = made;
+      setCreated(made);
+    }
+    const { id } = createdRef.current;
+    const own = <T extends { metricId: number }>(v: T): T => (v.metricId === DRAFT_ID ? { ...v, metricId: id } : v);
+    const kept = await savePlacesAction(savedId.current, places.map(own), newNames.map(own));
+    if ("error" in kept) return setError(kept.error);
+    savedId.current = kept.id;
+    setSourceId(kept.id);
+    const result = await sendValuesAction(kept.id, values.map(own), extra.map(own));
+    if ("error" in result) return setError(result.error);
+    if (!result.ok) return setError(result.detail);
+    done(kept.id, result);
+  }
+
+  function done(id: number, result: { recorded: number; results: SpreadsheetRecordResult[] }) {
+    try {
+      localStorage.setItem(fileNameKey(id), loaded?.fileName ?? "");
+    } catch { /* A browser that keeps nothing shows no file name. */ }
+    const newest = [...(reading?.values ?? [])].sort((a, b) => a.period.localeCompare(b.period)).at(-1);
+    const oldest = [...(reading?.values ?? [])].sort((a, b) => a.period.localeCompare(b.period))[0];
+    setLast(newest ? { value: newest.value, first: oldest.period, to: newest.period, shape: places[0]?.shape ?? "across" } : null);
+    setSent(result);
+    setStage("sent");
+  }
 
   function send() {
     if (!loaded || !reading) return;
     const out = loaded.tools.spreadsheetReader.outgoing({ recognised: true, values: reading.values, held: reading.held }, reading.source);
     void run(async () => {
+      if (draft) return saveDraft(out.values, reading.extra, draft.create);
       await saved.current;
       const id = dirty.length || newNames.length || savedId.current === null ? await save([], newNames) : savedId.current;
       if (id === null) return;
       const result = await sendValuesAction(id, out.values, reading.extra);
       if ("error" in result) return setError(result.error);
       if (!result.ok) return setError(result.detail);
-      setSent(result);
-      setStage("sent");
+      done(id, result);
     });
   }
 
-  const actualsKind = actuals?.kind ?? shownPlace?.settings.actuals.kind ?? "up_to_last_completed";
+  /** Back to choosing the file: nothing of this one is kept. */
+  function restart() {
+    setLoaded(null);
+    setEditing(null);
+    setTarget("value");
+    setWrong(null);
+    setRefusal(null);
+    setError(null);
+    setStage("map");
+  }
+
+  /** Back to showing where the number is. */
+  function showAgain(metricId?: number) {
+    setTarget("value");
+    setStage("map");
+    const id = metricId ?? single?.id;
+    const place = places.find((p) => p.metricId === id);
+    setEditing(id === undefined || (metricId === undefined && !place) ? null : { metricId: id, override: place?.settings ?? {} });
+  }
+
+  /** Back to the place as it was confirmed, or as we found it. */
+  function backToMap() {
+    setStage("map");
+    const found = single ? drafts.get(single.id) : undefined;
+    setEditing(single && found ? { metricId: single.id, pick: found, override: places.find((p) => p.metricId === single.id)?.settings ?? {} } : null);
+  }
+
+  const leave = () => (createdRef.current ? window.location.assign(`/metrics/${createdRef.current.slug}`) : draft?.leave());
+  // New metric's form is one step of history below these.
+  const base = draft ? 1 : 0;
+  const own = !loaded ? 0 : stage === "check" ? 2 : 1;
+  useBackStep(stage === "sent" ? 0 : base + own, (to) => {
+    if (to < base) leave();
+    else if (to === base) restart();
+    else backToMap();
+  });
+
+  const at = shownPlace?.at;
+  const plans = loaded && metric && shownPlace?.result.ok ? plansFor(loaded, metric, shownPlace.at, shownPlace.settings) : null;
+  const usedPage = slug ?? created?.slug;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {metrics.length === 0 ? (
-        <p>There is no number you can send values for yet. <Link href="/metrics" className="inline-flex min-h-11 items-center underline">Go to Metrics</Link></p>
-      ) : (
-        <div className={CARD}>
-          <label htmlFor={fileId} className="font-medium">{loaded ? "Choose another file" : "Choose your spreadsheet"}</label>
-          <Input ref={input} id={fileId} type="file" multiple data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" className="h-auto min-h-11 py-2 text-base" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
-          <p className="text-sm text-muted-foreground">The file stays on this device. Only the values you check are sent.</p>
-          {busy && <p role="status">Working…</p>}
-          {refusal && <p role="alert" className="text-destructive" data-testid="spreadsheet-refusal" data-code={refusal}>{REFUSALS[refusal]}</p>}
-        </div>
+      {stage !== "sent" && draft?.heading}
+      {stage !== "sent" && metrics.length > 0 && <Stepper at={!loaded ? 1 : stage === "check" ? 3 : 2} />}
+      {metrics.length === 0 && <p>There is no number you can send values for yet. <Link href="/metrics" className="inline-flex min-h-11 items-center underline">Go to Metrics</Link></p>}
+      {/* The input stays on the page, so that a file chosen before the page is ready is not lost. */}
+      <input ref={input} type="file" multiple tabIndex={-1} aria-hidden className="sr-only" data-testid="spreadsheet-file" accept=".xlsx,.xlsm,.xls,.ods,.csv,.tsv" onChange={(e) => { const files = [...(e.target.files ?? [])]; e.target.value = ""; void drop(files); }} />
+      {!loaded && metrics.length > 0 && (
+        <DropZone busy={busy} refusal={refusal} onChoose={() => input.current?.click()} onDrop={(files) => void drop(files)} draft={draft} created={created} slug={slug} onLeave={leave} />
       )}
       {error && <p role="alert" className="text-destructive">{error}</p>}
 
       {loaded && notKnown && stage !== "sent" && <p role="status" className="font-medium">This does not look like that spreadsheet. Show us where the numbers are, or choose another file.</p>}
 
-      {loaded && stage !== "sent" && questions.map((q) => (
-        <div key={q.name} className={CARD} data-testid="spreadsheet-name-question" data-name={q.name}>
-          <p className="font-medium [overflow-wrap:anywhere]">Which number is “{q.name}” in your file?</p>
-          <div className="flex flex-wrap gap-2">
-            {q.ids.map((id, i) => (
-              <Button key={id} type="button" variant="outline" className={PHONE_BUTTON} data-testid="spreadsheet-name-choice" data-metric={id} onClick={() => choose(q, id)}>
-                {nameOf(id)} ({i + 1} of {q.ids.length})
-              </Button>
-            ))}
-          </div>
-          <p className="text-sm text-muted-foreground">We ask once and remember your answer. <Link href="/metrics" className="underline">See your Metrics</Link> if you are not sure which is which.</p>
-        </div>
-      ))}
-      {loaded && stage !== "sent" && unknown.length > 0 && (
-        <p className="text-sm [overflow-wrap:anywhere]">These names on your Ziffr tab are not numbers you can send, so we leave them out: {unknown.join(", ")}.</p>
+      {loaded && stage !== "sent" && <NameQuestions questions={questions} unknown={unknown} nameOf={nameOf} onChoose={choose} />}
+
+      {loaded && stage === "map" && !single && (
+        <MetricList
+          metrics={metrics} places={places} drafts={drafts} busy={busy}
+          onLook={(id) => { setTarget("value"); setEditing({ metricId: id, pick: drafts.get(id), override: {} }); }}
+          onShow={(id) => { setTarget("value"); setEditing({ metricId: id, override: places.find((p) => p.metricId === id)?.settings ?? {} }); }}
+          onCheck={() => { setEditing(null); setStage("check"); }}
+        />
       )}
 
-      {loaded && stage === "map" && (
-        <>
-          <div className={CARD}>
-            <h2 className="text-lg font-semibold">Where are your numbers?</h2>
-            <p className="text-sm">Check what we found, or show us the cell. You only do this once.</p>
-            <ul className="flex flex-col gap-2">
-              {metrics.map((m) => {
-                const confirmed = places.some((p) => p.metricId === m.id);
-                const state = confirmed ? "confirmed" : drafts.has(m.id) ? "suggested" : "open";
-                return (
-                  <li key={m.id} data-testid="spreadsheet-metric" data-metric={m.id} data-state={state} className="flex flex-wrap items-center gap-2 border-b border-border pb-2 last:border-0 last:pb-0">
-                    <span className="min-w-0 flex-1 basis-40">
-                      <span className="block font-medium [overflow-wrap:anywhere]">{m.name}</span>
-                      <span className="text-sm text-muted-foreground">{confirmed ? "Done" : state === "suggested" ? "We think we found it" : "Not shown yet"}</span>
-                    </span>
-                    {state === "suggested" && (
-                      <Button type="button" className="h-11" data-testid="spreadsheet-confirm" aria-label={`Look at what we found for ${m.name}`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, pick: drafts.get(m.id), override: {} }); }}>Look</Button>
-                    )}
-                    <Button type="button" variant="outline" className="h-11" data-testid="spreadsheet-pick" aria-label={`Show where ${m.name} is`} onClick={() => { setTarget("value"); setEditing({ metricId: m.id, override: places.find((p) => p.metricId === m.id)?.settings ?? {} }); }}>{confirmed ? "Change" : "Show where"}</Button>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+      {loaded && stage === "map" && (single || editing) && !sheetHidden && (
+        <div className={CARD}>
+          {single && !editing?.pick && <ShowPrompt name={single.name} again={drafts.has(single.id) || !!editing} />}
+          <Grid key={`${editing?.metricId ?? "one"}|${loaded.fileName}`} book={loaded.book} mark={at ?? editing?.pick} onPick={pickCell} fileName={loaded.fileName} />
+        </div>
+      )}
 
-          <ActualsChoice kind={actualsKind} picking={target === "flagLine"} words={words} onWords={setWords} onLine={() => setTarget("flagLine")} onRule={(rule) => { setTarget("value"); chooseActuals(rule); }} />
-
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-check" disabled={busy || places.length === 0} onClick={() => { setEditing(null); setStage("check"); }}>Check the values</Button>
-          </div>
-        </>
+      {loaded && stage === "map" && editing && metric && editing.pick && (
+        <PlaceEditor
+          metric={metric} at={at ?? editing.pick} shown={shownPlace} numberStyle={numberStyle} plans={plans} needs={needsFor(loaded, shownPlace!)} target={target}
+          onChange={change} onActuals={chooseActuals} onDateCell={() => setTarget("dateCell")} onSave={savePlace}
+          onBack={() => { setTarget("value"); if (single) restart(); else setEditing(null); }}
+          {...wrongProps}
+        />
       )}
 
       {loaded && stage === "check" && reading && (
         <CheckStage
-          values={reading.values} held={reading.held} places={places} nameOf={nameOf} ticked={ticked} onTicked={setTicked} busy={busy}
-          onFix={(metricId) => { setTarget("value"); setEditing({ metricId, override: places.find((p) => p.metricId === metricId)?.settings ?? {} }); }}
-          onSend={send} onBack={() => setStage("map")}
+          values={reading.values} held={reading.held} places={places} metrics={metrics} previous={context.previous} numberStyle={numberStyle} draft={!!draft} fileName={loaded.fileName} picked={single ? picked : undefined}
+          ticked={ticked} onTicked={setTicked} busy={busy} onFix={showAgain} onSend={send} onBack={backToMap} onRepick={single ? () => showAgain() : undefined}
         />
       )}
+      {created && stage !== "sent" && error && <p className="text-sm">The Metric is saved, but its values are not yet. Press the button again: nothing is made twice. <Link href={`/metrics/${created.slug}`} className="underline">Open it without values</Link></p>}
 
       {loaded && stage !== "sent" && (
-        <>
-          {editing && metric && (
-            <PlaceEditor
-              metric={metric} picked={!!editing.pick} shown={shownPlace} target={target}
-              onChange={change} onDateCell={() => setTarget("dateCell")} onSave={savePlace} onClose={() => { setEditing(null); setTarget("value"); }}
-            />
-          )}
-
-          {(editing || target !== "value") && <Grid key={editing?.metricId ?? "line"} book={loaded.book} mark={editing?.pick} onPick={pickCell} />}
-        </>
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{loaded.fileName} · <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={restart}>Use a different file</Button></p>
       )}
+      {loaded && stage === "map" && single && !editing?.pick && <Button type="button" variant="outline" className="h-11 self-start" onClick={restart}>Back</Button>}
 
       {stage === "sent" && sent && (
-        <div className={CARD} data-testid="spreadsheet-sent" data-recorded={sent.recorded} role="status">
-          <h2 className="text-lg font-semibold">Done. {sent.recorded === 1 ? "1 value" : `${sent.recorded} values`} recorded.</h2>
-          <p>Next month, choose the new file here and we find the numbers again.</p>
-          <ul className="flex flex-col gap-1 text-sm">
-            {sent.results.filter((r) => !r.ok || r.outcome !== "recorded").map((r) => (
-              <li key={keyOf(r)} className="[overflow-wrap:anywhere]">{nameOf(r.metricId)}, {periodText(r.period, metricOf(r.metricId)?.period ?? "month")}: {r.detail}</li>
-            ))}
-          </ul>
-          {sourceId !== null && <Link href={`/sources/spreadsheet/${sourceId}`} className="inline-flex min-h-11 items-center self-start underline">See this spreadsheet</Link>}
-        </div>
+        <DoneScreen sent={sent} last={last} one={single} metrics={metrics} numberStyle={numberStyle} draft={draft} usedPage={usedPage} sourceId={sourceId} partly={created?.partly} />
       )}
     </div>
   );

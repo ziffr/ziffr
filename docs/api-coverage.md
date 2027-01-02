@@ -382,6 +382,7 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `setNewWorkspaceScopes` (assistant-connections.ts): what an assistant gets in Workspaces it creates, a signed-in person's act that no key may do
 - `disconnectEverywhere` (assistant-connections.ts): one's own assistant connections
 - `listSpreadsheetMetrics` (spreadsheet-sources.ts): what the screen suggests places for
+- `spreadsheetSourceFor` (spreadsheet-sources.ts): the Metric page's "Add from your file", for the person's own Spreadsheet Source; a signed-in person only
 - `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
 - `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only
 - `spreadsheetReadingContext` (spreadsheet-sources.ts): what the reader compares a dropped file with, at the screen

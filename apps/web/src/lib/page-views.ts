@@ -69,7 +69,7 @@ export const MASKED_PAGES = [
   "/dashboards/:dashboard/snapshots/:snapshot/present", "/decks/:deck", "/decks/:deck/present", "/decks/:deck/print",
   "/decks/:deck/slides", "/decks/own-powerpoint/:deck", "/decks/own-powerpoint/:deck/check", "/guide/:chapter",
   "/hierarchies/:hierarchy", "/hierarchies/items/:item", "/installation/users/:user",
-  "/installation/users/:user/delete", "/installation/workspaces/:workspace", "/metrics/:metric",
+  "/installation/users/:user/delete", "/installation/workspaces/:workspace", "/metrics/:metric", "/metrics/:metric/upload",
   "/metrics/offered/:metric", "/metrics/:metric/connect", "/metrics/:metric/:period", "/server/:section", "/settings/starter-kits/drafts/:draft",
   "/settings/starter-kits/drafts/:draft/about", "/settings/starter-kits/drafts/:draft/preview",
   "/settings/starter-kits/drafts/:draft/publish", "/settings/starter-kits/drafts/:draft/publish/send",

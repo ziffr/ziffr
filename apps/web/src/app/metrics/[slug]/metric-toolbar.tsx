@@ -23,7 +23,8 @@ import { AssistantPrompt } from "./assistant-prompt";
 import { ArchiveMetric, useBringBack, type CountingTotal } from "./archive-metric";
 import { OPEN_METRIC_DIALOG } from "./settings-danger";
 import { FillPast } from "./fill-past";
-import { RecordValue, type RecordOffer } from "./record-value";
+import { RecordSheet, RecordValue, type ByHand, type RecordOffer } from "./record-value";
+import { UploadNewFile } from "./fed";
 import { pinMetric, unpinMetric } from "@/app/metric-pin-actions";
 import type { AlertChoices, MyAlert } from "@ziffr/core/alerts";
 import type { Period } from "@ziffr/core/types";
@@ -37,6 +38,10 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   pinned?: boolean | null;
   /** Set when they submit the Metric: the form behind Record a value. */
   record: RecordOffer | null;
+  /** Set instead of `record` where the values normally come from a file or a system: correcting one by hand is in the menu. */
+  byHand?: { offer: RecordOffer; words: ByHand } | null;
+  /** Where the next file is taken, for a Metric fed by a spreadsheet file. */
+  upload?: string | null;
   askable: boolean;
   /** Their Workspace Role: "Who can see this" is offered to the Metric Owner (who alone gets `share`) and the Workspace Owners; the core decides again when asked. */
   role: string | undefined;
@@ -69,7 +74,7 @@ function setsUpFeeds(p: { role: string | undefined; demo: boolean }): boolean {
 /** The Metric page's toolbar: Record a value, Share and a ⋯ menu with the rest. */
 export function MetricToolbar(p: MetricToolbarProps) {
   const router = useRouter();
-  const [open, setOpen] = useState<"archive" | "delete" | "assistant" | "fill" | null>(null);
+  const [open, setOpen] = useState<"archive" | "delete" | "assistant" | "fill" | "hand" | null>(null);
   const [, setAlertOpen] = usePanel("alert");
   const bringBack = useBringBack(p.metric.id, p.metric.name);
   // A phone's header has no room for another button, so Edit is a menu entry there.
@@ -85,7 +90,8 @@ export function MetricToolbar(p: MetricToolbarProps) {
   }, []);
   const pinned = p.pinned ?? null;
   // An assistant or a system sends without naming for whom, so they are offered only to someone recording for themself (or one person).
-  const ownRecord = Boolean(p.record) && !p.record?.forWhom;
+  const may = p.record ?? p.byHand?.offer ?? null;
+  const ownRecord = Boolean(may) && !may?.forWhom;
   const [pinning, setPinning] = useState(false);
   async function flipPin() {
     setPinning(true);
@@ -98,6 +104,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   const show = (o: "archive" | "delete" | "assistant" | "fill") => () => { setTimeout(() => setOpen(o), 0); };
   const promote = p.promote;
   const menu: MenuEntry[] = [
+    ...(p.byHand ? [{ label: "Correct a value by hand", icon: <PencilLine aria-hidden />, onSelect: () => { setTimeout(() => setOpen("hand"), 0); } }] : []),
     ...(promote ? [{ label: "Promote…", icon: <Rocket aria-hidden />, onSelect: () => router.push(promote) }] : []),
     ...(p.canEdit && phone ? [{ label: "Edit", icon: <PencilLine aria-hidden />, onSelect: () => router.push(EDIT_HREF, { scroll: false }) }] : []),
     // On a computer Analyze is a button of its own; the menu has it for the phone only.
@@ -134,13 +141,14 @@ export function MetricToolbar(p: MetricToolbarProps) {
   }
   return (
     <>
-      <ObjectToolbar type="metric" hideWho={!p.share && p.role !== "owner"} id={p.id} people={p.people} share={p.share} menu={menu} lead={p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
+      <ObjectToolbar type="metric" hideWho={!p.share && p.role !== "owner"} id={p.id} people={p.people} share={p.share} menu={menu} lead={p.upload ? <span className="max-md:hidden"><UploadNewFile href={p.upload} /></span> : p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
         {pinned !== null && <Button type="button" variant="outline" className="max-sm:hidden" disabled={pinning} onClick={() => { void flipPin(); }}>{pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {pinned ? "Unpin from Home" : "Pin to Home"}</Button>}
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}
       </ObjectToolbar>
       {(ownRecord || p.canPaste) && <FillPast metric={p.metric} ways={{ paste: p.canPaste, assistant: ownRecord, system: ownRecord && setsUpFeeds(p) }} open={open === "fill"} onOpenChange={(o) => setOpen(o ? "fill" : null)} onAssistant={show("assistant")} />}
       {ownRecord && <AssistantPrompt metric={{ ...p.metric, mcpUrl: p.mcp }} open={open === "assistant"} onOpenChange={(o) => setOpen(o ? "assistant" : null)} />}
+      {p.byHand && <RecordSheet offer={p.byHand.offer} hand={p.byHand.words} open={open === "hand"} onOpenChange={(o) => setOpen(o ? "hand" : null)} />}
       {p.alert && <AlertMe metric={p.metric} mine={p.alert.mine} choices={p.alert.choices} webhooks={p.alert.webhooks} controlled />}
       {p.archive.allowed && !p.archive.archived && <ArchiveMetric metricId={p.metric.id} slug={p.metric.slug} name={p.metric.name} totals={p.archive.totals} open={open === "archive"} onOpenChange={(o) => setOpen(o ? "archive" : null)} />}
       {p.canDelete && (

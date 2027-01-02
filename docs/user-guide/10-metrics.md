@@ -344,15 +344,27 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 2. **1 Measure.** Type the **Name** (when you came from one of the examples on an empty Home, it is already filled in). Choose **Format**, **Unit**, **How often**, **Which way is good** and, if you like, a target. Press **Next**.
 3. **2 Describe.** Say what the number is and how it is counted, if you like. Press **Next**.
 4. **3 Get numbers.** Keep **Someone sends it** (you are chosen to start with) or choose another of the four ways. Open **More options** only if you need them.
-5. Press **Save and send** (or **Save** when nothing is to be sent) for **Someone sends it**, or **Create and connect** for a spreadsheet or a system. When you are one of the senders under **Someone sends it**, **Ask me now, when I save** is ticked and says where the request goes. Untick it and you are not asked at creation; the text then says when the first request comes (the next day of the Workflow chosen under **More options**), or that a Metric without a Workflow is not asked for by itself. Other people you picked are still asked when you save. For a spreadsheet or a system there is no such choice: Ziffr never asks anyone on its own for a value that comes from a spreadsheet, a system or a Feed, neither when you save nor on a Workflow's days, and sends no reminder. You can still ask yourself with **Ask me now**, or send an Update Request.
+5. Press **Save and send** (or **Save** when nothing is to be sent) for **Someone sends it**, **Create and connect** for a system, or **Next** for a spreadsheet (see [From a spreadsheet file](#from-a-spreadsheet-file)). When you are one of the senders under **Someone sends it**, **Ask me now, when I save** is ticked and says where the request goes. Untick it and you are not asked at creation; the text then says when the first request comes (the next day of the Workflow chosen under **More options**), or that a Metric without a Workflow is not asked for by itself. Other people you picked are still asked when you save. For a spreadsheet or a system there is no such choice: Ziffr never asks anyone on its own for a value that comes from a spreadsheet, a system or a Feed, neither when you save nor on a Workflow's days, and sends no reminder. You can still ask yourself with **Ask me now**, or send an Update Request.
 
 **Back** keeps everything you typed. Nothing is saved until you press the button in step 3. If a required field is missing, Ziffr takes you to its step.
 
 ### Connect a spreadsheet or a system
 
+### From a spreadsheet file
+
+Choose **From a spreadsheet** and press **Next**. Nothing is saved yet.
+
+1. **Choose the file.** Drop an Excel, CSV or OpenDocument file, or press **Choose a file**. It stays on your computer.
+2. **Show the number.** Ziffr asks **Is this your <name>?** and marks what it found. If it is wrong, click the cell with the newest value in the table above. If the row also holds months that are not over, say which to take. **Something looks wrong?** holds the settings you rarely need.
+3. **Check and save.** You see every value with its period. **Save metric and N values** creates the Metric and records them. **Back** goes one step back, and leaving saves nothing.
+
+**No file yet? Save the metric and add the file later** makes the Metric without values. **Use a live Google Sheet instead** is for Owners and Admins.
+
+### Connect a system, or a spreadsheet later
+
 After **Create and connect** you stay on the page: it says that your Metric is created, and you connect it there. The Metric is kept even if you leave.
 
-- **From a spreadsheet, A file.** Drop an Excel, CSV or OpenDocument file, show where the number is, check the value as Ziffr would record it and send it.
+- **From a spreadsheet, A file.** The same three steps as above.
 - **From a spreadsheet, A live Google Sheet.** Owners and Admins connect a Google Sheet (not in the demo).
 - **From a system.** Owners and Admins choose a Feed or name a new one. The key is shown once, next to the template downloads and the **Send values** code. Members choose an existing Feed, or ask an Owner or Admin. The page says **Waiting for the first number …** and changes when it arrives; **Check** looks at once.
 
@@ -370,6 +382,10 @@ The Metric's page opens with "Metric created. It has no values yet." and one sen
 Example: Northwind wants to count complaints. Sara types the name "Complaints", keeps **Number**, chooses **Lower is better**, sets **Target to** to 5, presses **Next** twice and then **Save and send**.
 
 You can change everything afterwards, except the period once there are values or targets.
+
+### A Metric fed by a spreadsheet file
+
+Its page leads with **Upload a new file** instead of **Record a value**. Drop the new file: Ziffr finds the place again and shows the check. Where a period already has a value and the file holds another, you see the old and the new number side by side before anything is replaced. To type one figure yourself, choose **Correct a value by hand** in the ⋯ menu. A Metric fed by a Google Sheet or a system has no upload button; its page says who sends the values, and the same menu entry corrects one.
 
 ### Start from an example
 

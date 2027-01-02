@@ -101,11 +101,11 @@ export async function createMetric(form: FormData): Promise<ActionError | void> 
 
 /** Creates the Metric like createMetric and stays on the page: the last step then connects it. A new Feed named in the
  * wizard is made there, by the form that shows its key once, so it is not made here. */
-export async function createMetricToConnect(form: FormData): Promise<ActionError | { id: number; partly: boolean }> {
+export async function createMetricToConnect(form: FormData): Promise<ActionError | { id: number; slug: string; partly: boolean }> {
   form.delete("new_feed");
   const made = await metricFromForm(form);
   if (isActionError(made)) return made;
-  return { id: made.id, partly: made.partly || Boolean(made.left) };
+  return { id: made.id, slug: made.slug, partly: made.partly || Boolean(made.left) };
 }
 
 /** Creates a Derived Metric from the "Calculated from other Metrics" form: back to the form with the core's words
