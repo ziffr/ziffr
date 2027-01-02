@@ -22,7 +22,7 @@ import { assertSeesMetrics } from "./sharing";
 import type { PeriodChoice, Aggregation, MetricDescription, Period, SourceId } from "./types";
 import { recordVersion } from "./versions";
 import { tagMetricFromEntry } from "./pack-tags";
-import { deliverPrompt, type PromptOutcome } from "./deliveries";
+import { type PromptOutcome } from "./deliveries";
 import { audit, auditMany } from "./audit-log";
 import { cleanAllowedRange, hasRange, rangeOf } from "./allowed-range";
 import { assertRangeFitsTargets, assertTargetRangeInside, assertTargetSeriesInside, RANGE_CHANGED_WORDS } from "./allowed-range-check";
