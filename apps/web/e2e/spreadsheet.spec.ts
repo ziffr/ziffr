@@ -253,7 +253,7 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
   todo("D8 hostile files are refused and markup in labels stays text", async ({ people }) => {
     const page = people.admin;
     const label = "<img src=x onerror=alert(1)>";
-    const m = await people.metric("Revenue", { submitters: ["admin"] });
+    await people.metric("Revenue", { submitters: ["admin"] });
     const dialogs: string[] = [];
     page.on("dialog", (d) => { dialogs.push(d.message()); void d.dismiss(); });
     for (const [bytes, code] of [
