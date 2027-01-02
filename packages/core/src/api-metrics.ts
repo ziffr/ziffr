@@ -29,6 +29,7 @@ import { targetFor } from "./compare";
 import { checkWorkflowChoice, targetLoosening, type WorkflowRef } from "./api-metric-workflow";
 import { db } from "./db";
 import { openOne } from "./sealed-columns";
+import { isFedMetric } from "./feed-people";
 import { addSubmitters, assertSeriesFitsRating, assertSubmittersIn, claimFirstPrompt, createMetric, deleteMetric, editableMetric, metricEffects, removeSubmitters, sealedSeriesSaves, setMetricSources, SUBMITTERS_PER_CHANGE, TooManyMetrics, updateMetricDetails, type MetricEffects } from "./metrics";
 import { addFeedToMetric, removeFeedFromMetric } from "./feeds";
 import { archiveMetric, restoreMetric } from "./archived-metrics";
@@ -107,7 +108,7 @@ export const FIRST_PROMPTS_PER_PERSON_PER_DAY = 5;
 
 /** What became of the first Prompt of one person a key added: held back by the daily limit, nobody asked, or the
  * outcome. */
-type FirstAnswer = "limit" | false | PromptOutcome;
+type FirstAnswer = "limit" | "fed" | false | PromptOutcome;
 
 /** The first Prompt for a Submitter a key added: only when the database grants a claim (claim_first_prompt), which
  * is refused when this person was asked for this Metric in the last 24 hours (adding and removing them again asks
@@ -115,6 +116,11 @@ type FirstAnswer = "limit" | false | PromptOutcome;
  * step under a lock, so parallel calls cannot each pass. */
 function keyPrompts(workspaceId: string, effects: MetricEffects, heard?: (submitterId: string, became: FirstAnswer) => void): MetricEffects["promptSubmitter"] {
   return async (metricId, submitterId, by) => {
+    // Before the claim: a fed Metric asks nobody, so it must not use up one of the person's first Prompts.
+    if (await isFedMetric(metricId)) {
+      heard?.(submitterId, "fed");
+      return false;
+    }
     const may = await claimFirstPrompt(workspaceId, metricId, submitterId, FIRST_PROMPTS_PER_PERSON_PER_DAY);
     const sent = may ? (await effects.promptSubmitter(metricId, submitterId, by)) || false : false;
     heard?.(submitterId, may ? sent : "limit");
@@ -140,6 +146,7 @@ function firstMessage(id: string, became: FirstAnswer | "feed" | "own" | undefin
   const said = (state: ApiFirstMessage["state"], words: string): ApiFirstMessage => ({ person_id: id, state, words });
   if (became === "feed") return said("feed", "A Feed gets no message: it is a program and sends values itself.");
   if (became === "own") return said("not_sent", "No message was sent: it is the key's own creator, and the Metric has no schedule, so nothing asks them for it.");
+  if (became === "fed") return said("not_sent", "No first message was sent: this Metric takes its values from a spreadsheet or a system.");
   if (became === "limit") return said("limit", `No first message was sent: the limit of ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first messages a day to one person, for those set off by programs and assistants, is reached.`);
   if (!became) return said("not_sent", "No first message was sent.");
   const label = CONNECTORS[became.connector].label;
@@ -223,6 +230,8 @@ export async function createMetricWithKey(actor: Actor | KeyActor, input: ApiMet
     // Left out, as in the form: every way Ziffr knows, the API among them, so the key can submit to it at once.
     sources,
     submitters,
+    // One Feed is attached before anyone is asked, so nobody is asked for a fed Metric; the others follow below.
+    ...(rating ? {} : { feeds: feeds.slice(0, 1) }),
   }, {
     ...effects,
     promptSubmitter: unlessOwnUnscheduled(keyPrompts(actor.workspaceId, effects, (who, became) => heard.set(who, became)), actor.personId, workflow?.id != null, () => heard.set(actor.personId, "own")),
@@ -712,8 +721,9 @@ export async function setSubmittersWithKey(actor: Actor | KeyActor, slug: string
   await auditedAsActor(actor, () => withVersionNote(keyName ? `Changed through the API (key “${keyName}”)` : "Changed through the API", async () => {
     const id = metric.id as number;
     // Additions first: they are what can still fail (a Feed deleted meanwhile), and then nothing was removed yet.
-    if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, promptSubmitter: unlessOwnUnscheduled(keyPrompts(actor.workspaceId, effects), actor.personId, (metric as { workflow_id?: number | null }).workflow_id != null) })).length;
+    // Feeds before people, so that nobody is asked for a Metric that is fed from now on.
     for (const f of add.feeds) { await addFeedToMetric(creator, id, f); added++; }
+    if (add.people.length) added += (await addSubmitters(creator, id, add.people, { ...effects, byHand: true, promptSubmitter: unlessOwnUnscheduled(keyPrompts(actor.workspaceId, effects), actor.personId, (metric as { workflow_id?: number | null }).workflow_id != null) })).length;
     const rmPeople = [...new Set(rm.filter((x) => !rmFeeds.has(x)))];
     if (rmPeople.length) removed += (await removeSubmitters(creator, id, rmPeople)).length;
     for (const f of rmFeeds) { await removeFeedFromMetric(creator, id, f); removed++; }

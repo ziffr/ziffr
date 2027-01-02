@@ -76,7 +76,8 @@ export type MetricDescription = {
   /** When it asks for a Value Note after only a number came in (spec 0064); missing where a description carries none,
    * which is the default. A Derived Metric has no such setting: nobody sends it values. */
   ask_note?: AskNote;
-  /** Where it was meant to get numbers from when made (metric-connect.ts). */
+  /** Where it was meant to get numbers from when made (metric-connect.ts). While set, Ziffr asks nobody on its own;
+   * adding a Submitter by hand clears it. */
   connect_way?: "spreadsheet" | "system" | null;
   /** It takes values for periods not yet begun, its forecasts (GLOSSARY: Forecast; spec 0131). Missing is no. */
   accepts_future?: boolean;

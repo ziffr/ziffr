@@ -14,6 +14,7 @@ import { cellsAmong } from "./hierarchy-access";
 import type { ChangeKind, ChangePlan } from "./metric-bulk-kinds";
 import { ChangedHands, handOverMetric } from "./metric-owner";
 import { FIRST_PROMPTS_PER_PERSON_PER_DAY } from "./api-metrics";
+import { isFedMetric } from "./feed-people";
 import { addSubmitters, claimFirstPrompt, mayEditMetric, metricEffects, notAnEditor, ONLY_OWNER_ADDS_UNSEEN, removeSubmitters, type MetricEffects } from "./metrics";
 import { share, shareRoleOf, shareWithGroup } from "./sharing";
 import type { Metric, ShareRole } from "./types";
@@ -167,6 +168,8 @@ type SubmitterContext = {
   noCombined?: boolean;
   /** Metrics a program's ask left out because of the daily limit. */
   held: number;
+  /** Names of the fed Metrics "Ask them now" left out: Ziffr asks nobody for them. */
+  fed: string[];
 };
 /** `token` is the Token an add inserted: Undo takes away only that one. */
 type SubmitterRecord = { mode: "add" | "remove"; person: string; token?: number };
@@ -184,19 +187,25 @@ async function submitterContext(actor: Actor, metrics: Metric[]): Promise<Submit
   const has = new Map<number, Map<string, number>>();
   for (const t of tokens?.data ?? []) has.set(t.metric_id as number, (has.get(t.metric_id as number) ?? new Map<string, number>()).set(t.submitter_id as string, t.id as number));
   const sees = await visibilityOfMany(ws, all, undefined, { standIns: true });
-  return { people: found, has, added: new Map(), notSent: [], below: 0, held: 0, editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
+  return { people: found, has, added: new Map(), notSent: [], below: 0, held: 0, fed: [], editable: (m) => mayEditMetric(actor, m, shares), sees: (p, m) => sees(p).metrics.has(m) };
 }
 
 /** Adds through the single operation. With "Ask them now" the Prompt is only collected, and sent by `finish`. */
 async function add(actor: Actor, context: SubmitterContext, m: Metric, person: string, askNow: boolean, program = false): Promise<boolean> {
   const effects: MetricEffects = {
     ...metricEffects,
+    byHand: true,
     inserted: (tokens) => { for (const t of tokens) context.added.set(m.id, t.id); },
     promptSubmitter: async (metricId, submitterId, by) => {
       if (!askNow) return false;
       // As for one Metric by key: the creator adding themself without a Workflow is sent nothing.
       if (program && submitterId === actor.personId && (m as Metric & { workflow_id?: number | null }).workflow_id == null) return false;
       try {
+        // Before the claim: a fed Metric asks nobody, so it must not use up a first Prompt.
+        if (await isFedMetric(metricId)) {
+          context.fed.push(m.name);
+          return false;
+        }
         context.run ??= startAsking(actor.workspaceId, await workspaceToday(actor.workspaceId));
         if (!context.run) {
           context.noCombined = true;
@@ -274,12 +283,20 @@ const submitters: ChangeKind<SubmitterInput, SubmitterContext, SubmitterRecord> 
         text: theirs.map((t) => t.text).join("\n"),
       });
     }
-    if (context.noCombined) return "Nobody was asked now: this Installation does not send one message for several numbers. The next scheduled ask includes them.";
-    if (context.held) return `Not asked now for ${context.held}: asked already today, or ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first asks to this person are used up. The next scheduled ask includes ${context.held === 1 ? "it" : "them"}.`;
-    const n = context.below;
-    if (n) return `${n} added up ${n === 1 ? "number of a Hierarchy is" : "numbers of a Hierarchy are"} not asked now; the next scheduled ask includes ${n === 1 ? "it" : "them"}.`;
+    const f = context.fed.length;
+    const fed = f ? `Not asked now for ${f}, which ${f === 1 ? "takes its" : "take their"} values from a spreadsheet or a system: ${context.fed.join(", ")}.` : "";
+    const rest = leftOut(context);
+    return [fed, rest].filter(Boolean).join(" ") || undefined;
   },
 };
+
+/** Why "Ask them now" left Metrics out for other reasons than being fed, in a sentence, or nothing. */
+function leftOut(context: SubmitterContext): string | undefined {
+  if (context.noCombined) return "Nobody was asked now: this Installation does not send one message for several numbers. The next scheduled ask includes them.";
+  if (context.held) return `Not asked now for ${context.held}: asked already today, or ${FIRST_PROMPTS_PER_PERSON_PER_DAY} first asks to this person are used up. The next scheduled ask includes ${context.held === 1 ? "it" : "them"}.`;
+  const n = context.below;
+  if (n) return `${n} added up ${n === 1 ? "number of a Hierarchy is" : "numbers of a Hierarchy are"} not asked now; the next scheduled ask includes ${n === 1 ? "it" : "them"}.`;
+}
 
 // Access
 

@@ -3,8 +3,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import { deliverPrompt } from "./deliveries";
 import { createMetric, metricEffects, type MetricInput } from "./metrics";
 import { db } from "./db";
+import { addSubmitterWithAnswer } from "./who-submits";
 import { runWorkflows } from "./workflow-engine";
-import { saveWorkflow } from "./workflows";
+import { saveWorkflow, setStandIn } from "./workflows";
 import { insertRow, rowsOf, workspace } from "./test/db-fixtures";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -29,6 +30,27 @@ describe("a fed Metric", () => {
     expect(await prompts(made.id)).toBe(0);
     expect(await deliverPrompt({ metricId: made.id, submitterId: sara, reminder: true })).toBe(false);
     expect(await deliverPrompt({ metricId: made.id, submitterId: sara, requested: true })).not.toBe(false);
+    expect(await prompts(made.id)).toBe(1);
+  });
+
+  it("made for a system, with no Feed yet, tells the owner when the step would ask the Stand-in", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const tom = await w.person("member");
+    const input = { name: "Orders", period: "month", sources: ["web_form"], submitters: [tom], connectWay: "system" } as unknown as MetricInput;
+    const made = await createMetric(w.actor(sara), input, metricEffects);
+    await setStandIn(w.actor(sara), made.id, tom, sara);
+    const workflowId = await saveWorkflow(w.actor(sara), null, "Monthly", { dueWorkingDays: 3, steps: [{ type: "escalate", daysAfter: 1, to: "stand-in" }] } as never);
+    await db().from("metrics").update({ workflow_id: workflowId, created_at: "2020-01-06T10:00:00Z" }).eq("id", made.id);
+    const log = await runWorkflows(w.id, `${new Date().toISOString().slice(0, 8)}20`, sara);
+    expect(log.join()).toContain("told the owner");
+    expect(await prompts(made.id)).toBe(0);
+  });
+
+  it("made for a spreadsheet is asked for again once a person adds a Submitter by hand", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const tom = await w.person("member");
+    const input = { name: "Visits", period: "month", sources: ["web_form"], submitters: [sara], askMe: false, connectWay: "spreadsheet" } as unknown as MetricInput;
+    const made = await createMetric(w.actor(sara), input, metricEffects);
+    await addSubmitterWithAnswer(w.actor(sara), made.id, tom, true);
+    expect((await db().from("metrics").select("connect_way").eq("id", made.id).single()).data?.connect_way).toBeNull();
     expect(await prompts(made.id)).toBe(1);
   });
 

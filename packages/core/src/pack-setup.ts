@@ -270,7 +270,7 @@ async function reuseOperations(ws: string, b: Blueprint, done: Progress): Promis
   return reused;
 }
 
-/** Puts the people and the Feed on the Metrics just made: Submitters, who are asked at once only when sending the
+/** Puts the Feed and the people on the Metrics just made: Submitters, who are asked at once only when sending the
  * first requests was chosen (the actor no differently from anyone else), for the period that ended last, then their
  * Stand-ins. */
 async function addPeople(actor: Actor, todo: PlannedMetric[], feed: string | null, askNow: boolean, record: SetupRecord, done: Progress) {
@@ -286,6 +286,8 @@ async function addPeople(actor: Actor, todo: PlannedMetric[], feed: string | nul
     },
   };
   const taking = todo.filter((m) => !isComputed(m.entry)).map((m) => ({ ...m, id: done.metrics.get(m.plan)!.id }));
+  // The Feed first: a fed Metric asks nobody.
+  if (feed) for (const m of taking) await addFeedToMetric(actor, m.id, feed);
   try {
     for (const m of taking) {
       await record.beat?.();
@@ -295,7 +297,6 @@ async function addPeople(actor: Actor, todo: PlannedMetric[], feed: string | nul
     await run?.flush();
   }
   for (const m of taking) if (m.standIn) for (const s of m.submitters) if (s !== m.standIn) await setStandIn(actor, m.id, s, m.standIn);
-  if (feed) for (const m of taking) await addFeedToMetric(actor, m.id, feed);
 }
 
 /** Makes the dashboards, each in the Theme of the Pack's decks, then the Shares ticked, then gives each Send Snapshot step its dashboard, then adds the new

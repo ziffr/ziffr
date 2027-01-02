@@ -75,7 +75,7 @@ Tick the Metrics and press **Change…** in the bar above the list (on a phone, 
 
 - **Tags…** adds Tags to all of them or takes Tags off; their other Tags stay (owner or Editor).
 - **Owner…** hands them to another member. You stay on as Editor. The new owner is told once, and the confirmation names the Metrics they do not see yet. Unless you are an Owner or Admin, you cannot undo giving away your own Metric.
-- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them. Added up numbers of a Hierarchy are not asked at once but at the next scheduled ask, and the result says so. If nobody can be reached, each owner is told once.
+- **Submitters…** adds someone to who submits them, or takes them off (owner or Editor). **Ask them now** is off; tick it to send one message listing all of them. Added up numbers of a Hierarchy are not asked at once but at the next scheduled ask, and the result says so; so are numbers a Feed sends, which are named and not asked for. If nobody can be reached, each owner is told once.
 - **Access…** gives a person or Group access as Viewer or Editor, or takes it away (the Metric's owner). It never turns an Editor into a Viewer. Taking a Submitter off also drops their Stand-ins there, which Undo does not bring back.
 - **Workflow…** gives them one **Workflow** or takes theirs off (the Metric's owner). Taking it off publishes running totals that wait for their Due Date and ends the wait for a **Lock**; **Undo** does not bring those back.
 - **Period…** sets how often they have a value (owner or Editor). A Metric with values, or with targets or planned values by period, keeps its Period.

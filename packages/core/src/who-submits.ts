@@ -49,10 +49,15 @@ export async function submitterChoices(actor: Actor, metricId: number): Promise<
 export async function addSubmitterWithAnswer(actor: Actor, metricId: number, personId: string, askNow: boolean, effects: MetricEffects = metricEffects): Promise<string> {
   const asks: PromptOutcome[] = [];
   let heldBack = false;
+  let fed = false;
   const added = await addSubmitters(actor, metricId, [personId], {
     ...effects,
+    byHand: true,
     promptSubmitter: async (metric, submitter, by) => {
       if (!askNow) return false;
+      // Before the claim: a fed Metric asks nobody, so it must not use up a first Prompt.
+      fed = await isFedMetric(metric);
+      if (fed) return false;
       heldBack = !(await claimFirstPrompt(actor.workspaceId, metric, submitter, NO_DAILY_COUNT));
       if (heldBack) return false;
       const sent = await effects.promptSubmitter(metric, submitter, by);
@@ -62,7 +67,7 @@ export async function addSubmitterWithAnswer(actor: Actor, metricId: number, per
   });
   if (!added.length) return "They submit it already.";
   if (!askNow) return "Nothing was sent to them now.";
-  if (!asks.length && (await isFedMetric(metricId))) return "No request was sent: this Metric takes its values from a spreadsheet or a system.";
+  if (fed) return "No request was sent: this Metric takes its values from a spreadsheet or a system.";
   if (heldBack) return "They were asked for this Metric in the last day, so no new request was made.";
   const [ask] = asks;
   if (!ask) return "No request was sent to them.";
