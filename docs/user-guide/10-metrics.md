@@ -252,6 +252,8 @@ What changes:
 - The Metric stays on its Workflow, which stays with the Workflow's owner. The new owner can choose another Workflow, or ask that owner to hand theirs over.
 - The Audit Log records who handed which Metric from whom to whom.
 
+A Metric that a [Feed](06-connecting.md#feeds-numbers-from-other-systems) sends to also has **Expected within** and **Tell me if it is late** on its Settings; see [Add a Feed](12-managing-metrics.md#add-a-feed).
+
 ## The Overview tab
 
 The tab is one column: the numbers that matter (the latest value, the change against the period before, and the target with how far you are from it, or **Set a target** where there is none), the open questions and tasks when there are any, the chart with its forecast, the Comparisons, and the Breakdown. Before there is anything to compare, a figure says what it waits for, such as "Shows from the second value." The full list of values is on the History tab.

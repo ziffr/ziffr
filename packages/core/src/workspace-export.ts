@@ -47,7 +47,7 @@ import { assertCanEditDashboard } from "./dashboards";
 import { ASK_NOTE_DEFAULT, isAskNote } from "./ask-note";
 import { METRIC_FILE_FORMAT_5 } from "@ziffr/pack";
 import { carriedRange } from "./allowed-range-carry";
-import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
+import { exportDocumentProblem, exportNumbersProblem, METRIC_SET_MAX, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_EXPECTED_FORMAT, WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT, WORKSPACE_EXPORT_LIMITS, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, exportOverOlderLimits, type HeaderRecord, type MetricRecord, type PersonRecord, type ProjectionRecord, type TargetRecord, type TotalRecord, type ValueRecord, type WorkspaceExportRecord } from "@ziffr/pack/workspace-export";
 import { kitRecords } from "./workspace-export-kits";
 import { readParents } from "@ziffr/pack/breakdown-parents";
 import { checkPackFormula, type FormulaEntry } from "@ziffr/pack/formula-check";
@@ -409,6 +409,8 @@ async function metricRecords(c: Ctx): Promise<void> {
   // file, all of which the Owner sees.
   const nameRows = await allRows<{ id: number; other_names: string | null }>((from, to) => db().from("metrics").select("id, other_names").eq("workspace_id", ws).not("other_names", "is", null).order("id").range(from, to));
   const otherNames = new Map((await openRows("metrics", ws, nameRows.filter((r) => files.has(r.id)))).map((r) => [r.id, otherNamesFrom(r.other_names)]));
+  const expectedRows = await allRows<{ id: number; expected_days: number }>((from, to) => db().from("metrics").select("id, expected_days").eq("workspace_id", ws).not("expected_days", "is", null).order("id").range(from, to));
+  const expectedDays = new Map(expectedRows.map((r) => [r.id, r.expected_days]));
   let contactSubmitters = 0;
   for (const m of candidates) {
     const file = files.get(m.id);
@@ -432,6 +434,7 @@ async function metricRecords(c: Ctx): Promise<void> {
     const owner = personLabel.get(m.owner_id);
     const others = otherNames.get(m.id) ?? [];
     const rec: MetricRecord = { kind: "metric", id: label, ...lineageField(c.pairs.metrics.get(m.id)), key: keyOf.get(m.id)!, metric: file, ...(others.length ? { otherNames: others } : {}), ...(names.length ? { tags: names.slice(0, WORKSPACE_EXPORT_LIMITS.tags) } : {}), ...(owner ? { owner } : {}), ...(submitters.length ? { submitters } : {}), ...exportedRange(m), ...(isHidden(m) ? { hidden: true } : {}), ...(m.hierarchy_cell ? { hierarchyCell: true } : {}) };
+    if (expectedDays.has(m.id) && file.formula === undefined) rec.expectedDays = expectedDays.get(m.id);
     records.push(rec);
   }
   // After every Metric, so a list names only Metrics already read.
@@ -769,6 +772,8 @@ async function plan(actor: Actor, everything = false, selection?: ExportSelectio
   if (!everything && (await hasHeld(ws, [...metricLabel.keys()]))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_HELD_FORMAT;
   // And Provisional values only by a Ziffr that keeps them apart from values (spec 0149).
   if (!everything && (await hasProvisional(ws, [...metricLabel.keys()]))) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_PROVISIONAL_FORMAT;
+  // And the days a Feed has only by a Ziffr that keeps them.
+  if (records.some((r) => r.kind === "metric" && r.expectedDays !== undefined)) (records[0] as HeaderRecord).format = WORKSPACE_EXPORT_EXPECTED_FORMAT;
   const labels: ExportLabels = { person: c.personLabel, group: c.groupLabel, metric: metricLabel, ...c.labelOf };
   return { records, after, leftOut, workspaceName: headerName, yearStart, metrics, labels, items: c.items };
 }

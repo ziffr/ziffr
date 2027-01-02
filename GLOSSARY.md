@@ -1503,6 +1503,14 @@ _Avoid_: iCal feed, calendar feed, calendar subscription, ICS link
 A message "Upload your new file" with a button to the upload page, for a Metric the person's own spreadsheet fills. Sent on the Metric's cadence, to that person only, while their file fills it and the period has no value yet; off unless they switch it on. It asks for no value, so it is not a Prompt; it follows the person's stop, away and delivery settings.
 _Avoid_: upload prompt, upload request, nudge
 
+**Expected By**:
+The day a Feed's number for a period is expected: a number of days after the period ends (3 unless who may edit the Metric changes it). The Schedule lists such numbers per Metric and period with that day, the day they arrived, or how late they are. It is about the number, never about when the Feed runs. Calculated Metrics have none.
+_Avoid_: feed schedule, deadline, run time
+
+**Late Notice**:
+One email to a person who switched on "Tell me if it is late" for a Metric, when a period's number has not arrived by its Expected By day; one per Metric and period. Off until switched on; it follows the person's stop, away and delivery settings, and goes only while they see the Metric. It asks for no value, so it is not a Prompt.
+_Avoid_: late alert, overdue reminder, feed warning
+
 **Spreadsheet Source**:
 One kind of file that comes again and again (the monthly OPEX file, the revenue model), with the Places in it, so that its numbers can be read from each new version. A value is sent only when the reader is sure of it; otherwise it is held with the reason. It belongs to one person in one Workspace (up to 50), who may submit every Metric it has a Place for at that moment; a Place for any other Metric is left alone. It keeps the Places, the names in the file paired with Metrics and the figures the person confirmed, never the file. Values from it are recorded as a typed value is, under the same rules, and wherever Ziffr names where a value came from it says "Spreadsheet file", never the Source or its name. It may have one key, shown once and kept only as a hash, with which a workflow hands a newly saved file over; the key ends after a year, and Owners and Admins may see whose it is and its dates and revoke it, nothing else of the Source; what is held back from such a file is mailed to the person. It goes when they delete it, leave the Workspace or are erased; recorded values stay. Not a Sheet Connect, a Spreadsheet Link (which reads values out) or a Feed.
 _Avoid_: template, mapping, file import, spreadsheet reader

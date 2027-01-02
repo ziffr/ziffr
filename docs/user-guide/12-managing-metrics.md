@@ -114,6 +114,8 @@ Owners and Admins make Feeds (see [Feeds](06-connecting.md#feeds-numbers-from-ot
 
 Under a Feed, the owner and Editors can save a **Figure**: a short text (1 to 80 letters, digits and `: = . _ -`) that the Feed reads with its list of Metrics, so one Feed can tell its figures apart. A figure with a part such as `owner=…` needs an Owner or Admin. Empty it and save to clear it.
 
+Below the Feeds, **Expected within** says how long after a period ends the number should be in (3 days at first; the owner and Editors choose **Change**, 0 to 90 days). Tick **Tell me if it is late** to get one email per period when the number is missing after that day. It is off until you tick it, only for you, and has an unsubscribe link; it waits while you are away. Your [Schedule](14-actions.md#numbers-your-feeds-send) lists these numbers.
+
 For n8n or Zapier, use **Fill from n8n** or **Fill from Zapier** on the page after [Set up](23-starter-kits.md#set-up-with-positions). They make the Feed and its key.
 
 ### When someone unsubscribes

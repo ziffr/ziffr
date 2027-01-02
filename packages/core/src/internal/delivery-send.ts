@@ -18,6 +18,7 @@ import { composeAtSend, withCombinedLink } from "./combined-delivery";
 import { sendingLimit } from "../sending-limit";
 import { withBelow } from "../hierarchy-lead-hook";
 import { slackEscape } from "../connectors/slack";
+import { lateNoticeStands } from "../expected-feeds";
 
 /** Stands in a Prompt's stored text for the recipient's personal form link, which is added only when it is sent. */
 export const FORM_LINK = "[your personal form link]";
@@ -167,7 +168,11 @@ export async function archivedMetricHolds(d: AboutMetric): Promise<string | null
   if (d.combined) return composeAtSend(d);
   // "A value arrives" and "all values are in" (#3510): the same, from what the recipient may see now, stops included.
   if (d.tell_arrivals) return composeTellArrivals(d);
-  if (d.figures_metrics) return (await figuresStand(d)) ? null : "Not sent.";
+  if (d.figures_metrics) {
+    if (!(await figuresStand(d))) return "Not sent.";
+    // A late notice (GLOSSARY: Late Notice) also asks again whether it is still wanted and the number still missing.
+    return d.kind !== "reminder" || (await lateNoticeStands(d.workspace_id, d.id, d.recipient_id!, Number(d.figures_metrics[0]))) ? null : "Not sent.";
+  }
   // The question to the lead of an upper Hierarchy item says what is below (spec 0131), to those who may see it.
   await addBelow(d);
   const ws = d.workspace_id;

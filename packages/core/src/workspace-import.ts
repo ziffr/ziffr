@@ -49,6 +49,7 @@ import { cleanAllowedRange, hasRange, judgeAgainstRange, type AllowedRange } fro
 import { readScale, takesValue, type Scale } from "./rating-scale";
 import { addSubmitters, createMetric, saveSeriesRows, updateMetricDetails, type MetricEffects } from "./metrics";
 import { setMetricTags } from "./tags";
+import { setExpectedDays } from "./expected-feeds";
 import { shareWithGroup } from "./sharing";
 import { saveMetricSet } from "./dashboard-metric-set";
 import { createDashboardFromBody } from "./dashboard-templates";
@@ -1167,6 +1168,8 @@ export async function writeInto(personId: string, workspaceId: string, header: H
       if (clean.range && hasRange(clean.range)) ranges.set(made.id, { range: clean.range, outside: 0 });
       else bump("rangesLeftOut");
     }
+    // The days a Feed has (Expected By); the core checks the number itself.
+    if (!computed && r.expectedDays !== undefined) await setExpectedDays(actor, made.id, r.expectedDays);
     // The Owner owns every Metric: the file's owner is applied when that person joins (never a Guest).
     figures.set(r.id, { id: made.id, derived: computed, count: 0, sum: 0, sumAbs: 0 });
     metrics.set(r.id, { id: made.id, slug: made.slug, derived: computed, polarity: f.polarity, rule: f.submissionRule ?? "overwrite", period: f.period, ...(f.kind === "rating" ? { scale: readScale(f.scale) } : {}) });

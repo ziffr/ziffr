@@ -389,6 +389,10 @@ Acts as the person, with their own sign-in, Slack or Telegram account or email a
 - `uploadReminderNext` (upload-reminders.ts): when one's own Upload Reminder goes next, shown at the screen
 - `setUploadReminder` (upload-reminders.ts): the person's own choice to be reminded to upload their file; a signed-in person only, and a program that hands files over needs no reminder
 - `myUploadReminders` (upload-reminders.ts): the reminders on one's own Schedule; a signed-in person only
+- `expectedNumbers` (expected-feeds.ts): the numbers Feeds send, on one's own Schedule; a signed-in person only
+- `expectedSetting` (expected-feeds.ts): the days a Feed has and one's own Late Notice, shown at the Metric's Settings
+- `setExpectedDays` (expected-feeds.ts): who may edit the Metric changes when a Feed's number is expected, on the Metric's Settings
+- `setLateTell` (expected-feeds.ts): the person's own choice to be told of a late number; a signed-in person only
 - `spreadsheetSourceFor` (spreadsheet-sources.ts): the Metric page's "Add from your file", for the person's own Spreadsheet Source; a signed-in person only
 - `listSpreadsheetSources` (spreadsheet-sources.ts): one's own Spreadsheet Sources; a signed-in person only
 - `getSpreadsheetSource` (spreadsheet-sources.ts): one's own Spreadsheet Source; a signed-in person only

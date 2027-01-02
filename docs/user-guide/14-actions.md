@@ -145,6 +145,12 @@ Lines are grouped **Late**, **This week**, **Next week** and **Later in** the cu
 
 A value due leaves the list as soon as the value is in. While a colleague is Away on a Due Date, their value is in their Stand-in's Schedule, marked "standing in for …", and not in theirs. A value that was already due before the Away days stays in theirs; once the Stand-in has been asked for it, it is in the Stand-in's Schedule too while the colleague is Away.
 
+### Numbers your Feeds send
+
+For a Metric you see that a [Feed](06-connecting.md#feeds-numbers-from-other-systems) sends to, the Schedule has a line per period: **expected by 3 February**, **arrived 2 February**, or **2 days late · check the feed**. It is about the number, not about when the Feed runs. The running period and the latest ones before it are listed, back to the third whose day has passed; a period that ended before the Feed was added is not. A late line is under **Late**; an arrived one moves to **Show what happened** once its day has passed. Open a line to go to the Metric, and, as an Owner or Admin, **Check the feed**. Calculated Metrics are not listed.
+
+A number is expected 3 days after its period ends. The Metric's owner and Editors change this on the Metric's **Settings**, under **Feeds**: **Expected within … · Change**.
+
 ### Metrics that are not on a rhythm yet
 
 A Metric is on a rhythm when it has a [Workflow](13-workflows.md), which says when its value is asked for. When nothing is scheduled and you own Metrics without one, the Schedule lists them instead, and says under each who sends it.

@@ -130,6 +130,8 @@ export async function removeMember(actor: Actor, personId: string, successorId: 
   await endOperationsExemptions();
   // A Checklist Task handed on from them is no longer theirs to read.
   await db().from("actions").update({ previous_assignee_id: null }).eq("workspace_id", ws).eq("previous_assignee_id", personId);
+  // Their "tell me if it is late" choices end with their place here: nothing of them waits for a return.
+  await db().from("feed_late_tells").delete().eq("workspace_id", ws).eq("person_id", personId);
   await dropFromWorkflowSteps(ws, personId);
   // The assignee changed (spec 0034: `action.updated`): each Webhook that chose it hears it once, so the external task follows to the successor.
   for (const a of waiting ?? []) await queueWebhookEvent(ws, "action.updated", { type: "system" }, { actionId: a.id as number, metricId: a.metric_id as number | null, period: a.period_start as string });

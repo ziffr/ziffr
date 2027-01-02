@@ -53,8 +53,10 @@ export const WORKSPACE_EXPORT_HELD_FORMAT = "ziffr.workspace-export/10";
 /** Version 11: a file that holds Provisional values (spec 0149). An older Ziffr refuses it by name, so it never takes an
  * early number for the final one. */
 export const WORKSPACE_EXPORT_PROVISIONAL_FORMAT = "ziffr.workspace-export/11";
+/** Version 12: a file that says within how many days a Feed's number is expected. An older Ziffr refuses it by name. */
+export const WORKSPACE_EXPORT_EXPECTED_FORMAT = "ziffr.workspace-export/12";
 /** Every Workspace Export format Ziffr ever published, oldest first. */
-export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT] as const;
+export const WORKSPACE_EXPORT_FORMATS = [WORKSPACE_EXPORT_FORMAT, WORKSPACE_EXPORT_TOTALS_FORMAT, WORKSPACE_EXPORT_OFFERS_FORMAT, WORKSPACE_EXPORT_AFTER_FORMAT, WORKSPACE_EXPORT_ROOMY_FORMAT, WORKSPACE_EXPORT_LINEAGE_FORMAT, WORKSPACE_EXPORT_LOOKS_FORMAT, WORKSPACE_EXPORT_KITS_FORMAT, WORKSPACE_EXPORT_NOTES_FORMAT, WORKSPACE_EXPORT_HELD_FORMAT, WORKSPACE_EXPORT_PROVISIONAL_FORMAT, WORKSPACE_EXPORT_EXPECTED_FORMAT] as const;
 
 /** The only protection a file has today: none, the file is not encrypted. */
 export const WORKSPACE_EXPORT_PROTECTION_NONE = "none";
@@ -173,7 +175,9 @@ export type MetricRecord = { kind: "metric"; id: string; lineage?: string; key: 
   /** The Metric is a Hierarchy cell (GLOSSARY: Hierarchy cell; spec 0131); left out when it is not. */
   hierarchyCell?: boolean;
   /** The Metric takes values for periods not yet begun (GLOSSARY: Forecast); left out when it does not. */
-  acceptsFuture?: boolean };
+  acceptsFuture?: boolean;
+  /** Within how many days after a period ends a Feed's number is expected (GLOSSARY: Expected By); left out, the default. Version 12. */
+  expectedDays?: number };
 /** What makes a Metric of this file a Total (GLOSSARY: Total): the Metrics of the file it adds up, each from the first
  * period it counts in and, once it has left, up to its last, and where its target comes from. `open` says its owner had
  * opened it to people who do not see every one of them; an import leaves it closed. */
@@ -327,7 +331,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
   description: "One record of a Workspace Export: a file of JSON Lines that holds a whole Workspace for another Installation to import, with no secret, key, Connection link or sealed data. The first line is a header, the last an end record, and a record names only records before it.",
   oneOf: [
     record("header", "The first line: what the file is and the Workspace's own settings.", {
-      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 11 for a file with a `provisional` value, else version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
+      format: { enum: [...WORKSPACE_EXPORT_FORMATS], description: "The format and its version: version 12 for a file with `expectedDays`, else version 11 for a file with a `provisional` value, else version 7 for a file with a saved App Look, else version 6 for a file with a `lineage` label, else version 5 for a file with more Tags, Slots, widgets or Metrics than version 4 holds, else version 4 for a file with a Value Note, Lock, Approval, decision, Thread, Snapshot, Alert, Retention, Contact, Stand-in or asking schedule, else version 3 for a file with an `offer` record, else version 2 for a file with a `total` record, else version 1." },
       ziffr: { type: "string", maxLength: 40, pattern: "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,4}(?:-[0-9A-Za-z.-]{1,30})?$", description: "The Ziffr release that wrote the file." },
       exportedAt: INSTANT,
       protection: { type: "string", maxLength: 32, pattern: "^[a-z][a-z0-9-]{0,31}$", description: "How the file is protected. Only `none` (not encrypted) is known today; a file whose protection this Ziffr does not know is refused, so a later version can add a passphrase without a new file version. Left out in older files, which are `none`." },
@@ -377,6 +381,7 @@ export const WORKSPACE_EXPORT_SCHEMA: Schema = {
       hidden: { type: "boolean", description: "The Metric is hidden from lists (a Hidden Metric): it is left out of lists and pickers and still takes values and can be used in calculations. A display setting, not a permission. Left out when it is not hidden, as in a file written before this existed." },
       hierarchyCell: { type: "boolean", description: "The Metric is a Hierarchy cell: it is left out of ordinary lists and reads and loaded only where a Hierarchy or its own people ask for it. A display and load setting, not a permission. Left out when it is not one, as in a file written before this existed." },
       acceptsFuture: { type: "boolean", description: "The Metric takes values for periods not yet begun (its forecasts). Left out when it does not." },
+      expectedDays: { type: "integer", minimum: 0, maximum: 90, description: "Within how many days after a period ends the Metric's number is expected from a Feed (Expected By). Left out when it has the default of 3; a Derived Metric has none." },
     }, ["id", "key", "metric"]),
     record("total", "What makes a Metric of the file a Total, a sum over a list of Metrics: its record then has no formula. A file with such a record is read by a Ziffr that knows Totals.", {
       metric: ref("the Metric that is the Total"),
@@ -685,6 +690,13 @@ export class WorkspaceExportChecker {
     if (m.format === METRIC_FILE_FORMAT_6) at("metric", `A Workspace Export says "hidden" on its metric record, not in a ${METRIC_FILE_FORMAT_6} file.`);
   }
 
+  /** What a metric record with `expectedDays` needs and may not have. */
+  private expected(r: MetricRecord, m: MetricRecord["metric"], at: (path: string, message: string) => void) {
+    if (r.expectedDays === undefined) return;
+    if (!formatFrom(this.header?.format, WORKSPACE_EXPORT_EXPECTED_FORMAT)) at("expectedDays", `A file with this is ${WORKSPACE_EXPORT_EXPECTED_FORMAT}, and its header says so.`);
+    if (m.formula !== undefined) at("expectedDays", "a Derived Metric expects no number: nobody sends it values.");
+  }
+
   /** What a value marked `provisional` needs and may not have. */
   private provisional(r: ValueRecord, at: (path: string, message: string) => void) {
     if (r.provisional !== true) {
@@ -757,6 +769,7 @@ export class WorkspaceExportChecker {
         if (r.owner !== undefined) known("person", r.owner, "owner");
         // The Allowed range (spec 0107): the same finite, bounded numbers as a Target, the lowest not above the highest, none on a Derived Metric.
         if (r.allowedMin !== undefined && r.allowedMax !== undefined && r.allowedMin > r.allowedMax) at("allowedMin", "is above allowedMax: the lowest allowed cannot be above the highest allowed.");
+        this.expected(r, m, at);
         if ((r.allowedMin !== undefined || r.allowedMax !== undefined) && m.formula !== undefined) at("allowedMin", "a Derived Metric has no allowed range: nobody sends it values.");
         r.submitters?.forEach((p, i) => known("person", p, `submitters[${i}]`));
         distinct("submitters", r.submitters ?? [], "person");

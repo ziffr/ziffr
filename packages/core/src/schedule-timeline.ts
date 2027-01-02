@@ -6,6 +6,7 @@
 // show whichever quarter is open.
 import { WAY_LABEL } from "./prompt-route";
 import { myUploadReminders, type UploadReminderNext } from "./upload-reminders";
+import { expectedNumbers, expectedWords, type ExpectedNumber } from "./expected-feeds";
 import type { Actor } from "./actor";
 import { addDays, format, parseISO } from "date-fns";
 import { approvalQuestionForWeb } from "./approval-question";
@@ -33,6 +34,9 @@ export type TimelineRow = {
   tone: "attention" | "finished" | "neutral";
   /** Late: overdue, undated, or answered and waiting to be closed. */
   late: boolean;
+  /** Set on a number a Feed sends: its note is shown whole, and `path` leads to the Feed when it is late and the person
+   * may see it. */
+  feed?: { path: string | null };
   /** What the person asked, for the badge and the name of the Assignee (asked rows only). */
   asked: { kind: "question" | "task"; status: AskedRow["status"]; assigneeId: string; done: boolean } | null;
   /** The value of an Escalation the person may fill in: the Metric and the period (needs rows only). */
@@ -158,6 +162,17 @@ export function uploadRow(r: UploadReminderNext): TimelineRow {
   };
 }
 
+/** A number a Feed sends, as a line: on the day it arrived, else the day it is expected. It is nobody's to do here, so it
+ * stands with what others owe the person (`asked`). Pure. */
+export function expectedRow(n: ExpectedNumber, today: string): TimelineRow {
+  const late = !n.arrived && n.day < today;
+  return {
+    id: idOf("f", "feed", n.metricId, n.period), group: "asked", day: n.arrived ?? n.day, time: null, text: `${n.name}, ${n.label}`,
+    note: expectedWords(n), path: `/metrics/${n.slug}`, tone: late ? "attention" : n.arrived ? "finished" : "neutral", late, asked: null, fillIn: null,
+    workflowId: null, metricIds: [n.metricId], feed: { path: late ? n.feedPath : null },
+  };
+}
+
 /** Merges the lines of the three sources for the window: keeps the chosen groups, drops an activity line that repeats an
  * Action another line already opens, sorts earliest first. Pure. */
 export function mergeRows(input: { needs: TimelineRow[]; asked: TimelineRow[]; activity: TimelineRow[]; show: ReadonlySet<TimelineGroup> }): TimelineRow[] {
@@ -194,19 +209,20 @@ export async function scheduleTimeline(actor: Actor, opts: TimelineOptions = {},
   const lo = [from, isoDay(addDays(parseISO(today), -OVERDUE_DAYS_BACK))].sort().at(-1)!;
   const hi = [bounds.to, isoDay(addDays(parseISO(today), MAX_SCHEDULE_AHEAD))].sort()[0];
   const spans = lo <= hi ? scheduleSpans(lo, hi) : [];
-  // Three independent reads, started together.
-  const [[first, ...more], asked, timeline, uploads] = await Promise.all([
+  // Independent reads, started together.
+  const [[first, ...more], asked, timeline, uploads, expected] = await Promise.all([
     Promise.all((spans.length ? spans : [{ from: today, to: today }]).map((s): Promise<Schedule> => schedule(actor, s, now))),
     actionsAskedByMe(actor),
     actionsTimeline(actor, { workflowId: opts.workflowId, metricId: opts.metricId }),
     myUploadReminders(actor, now),
+    expectedNumbers(actor, now),
   ]);
 
   const entries = [...first.days, ...more.flatMap((s) => s.days)].filter((d) => spans.length > 0 && d.date >= lo && d.date <= hi).flatMap((d) => d.entries);
   const needsAll = [...[...first.overdue, ...entries, ...first.undated].map((e, i) => needsRow(e, i)), ...uploads.map(uploadRow)];
   const dayOf = (iso: string) => localTime(new Date(iso), timeZone).day;
   const timeOf = (iso: string) => new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(iso));
-  const askedAll = asked.map((a) => askedRow(a, dayOf(a.createdAt), timeOf(a.createdAt)));
+  const askedAll = [...asked.map((a) => askedRow(a, dayOf(a.createdAt), timeOf(a.createdAt))), ...expected.map((n) => expectedRow(n, today))];
   const activityAll = timeline.items.map((e, i) => activityRow(e, i));
 
   // A Workflow filter keeps the lines about the Metrics that Workflow's lines name, as Schedule entries carry no Workflow of their own.
@@ -216,6 +232,7 @@ export async function scheduleTimeline(actor: Actor, opts: TimelineOptions = {},
   const metricNames = new Map<number, string>(timeline.metrics.map((m) => [m.id, m.name]));
   for (const e of [...first.overdue, ...entries]) if (e.metric) metricNames.set(e.metric.id, e.metric.name);
   for (const u of uploads) metricNames.set(u.metricId, u.name);
+  for (const n of expected) metricNames.set(n.metricId, n.name);
   for (const a of asked) if (a.metricId !== null) metricNames.set(a.metricId, a.metricName);
 
   const inWindow = (r: TimelineRow) => !r.late && r.day !== null && r.day >= from && r.day <= bounds.to;
