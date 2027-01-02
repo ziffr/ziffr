@@ -10,14 +10,15 @@ import { connectData } from "../../connect-actions";
 import { ConnectStep } from "../../connect-step";
 
 /** The page. */
-export default async function ConnectMetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ partly?: string }> }) {
-  const [{ slug }, { partly }] = await Promise.all([params, searchParams]);
+export default async function ConnectMetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ partly?: string; way?: string }> }) {
+  const [{ slug }, { partly, way: asked }] = await Promise.all([params, searchParams]);
   const [{ metrics }, viewer] = await Promise.all([getMetricSeries(slug), viewerId()]);
   const metric = metrics.find((m) => m.slug === slug);
   const visible = await visibleMetricIds(viewer, metrics);
   const data = metric && visible.has(metric.id) ? await connectData(metric.id) : null;
   if (!data) notFound();
-  const way = data.connection.connectWay ?? (data.connection.file ? "spreadsheet" : "system");
+  // The Settings tab's "Change source" names the way in the address; anything else there is ignored.
+  const way = asked === "spreadsheet" || asked === "system" ? asked : data.connection.connectWay ?? (data.connection.file ? "spreadsheet" : "system");
   return (
     <div className="layout-reading flex min-w-0 flex-col gap-4">
       <PageHeader title={`Connect “${data.connection.name}”`} keepOnPhone sub={way === "spreadsheet" ? "Get its numbers from your spreadsheet." : "Get its numbers from your system."} />

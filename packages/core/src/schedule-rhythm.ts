@@ -3,6 +3,7 @@
 // owner, who may also add to the Workspace (never a Guest, an Access Key or a demo visit), which is what
 // `setMetricWorkflow` and `saveWorkflow` check again. The listing names only the actor's own Metrics and who submits
 // them, which their owner already sees.
+import { randomUUID } from "node:crypto";
 import { can, Forbidden, Refused, type Actor } from "./actor";
 import { waysFor } from "./deliveries";
 import { refuseInDemo } from "./demo";
@@ -13,7 +14,7 @@ import { yearStartFor } from "./fiscal-year";
 import { lockedKitThings } from "./kit-lock";
 import { addSubmitters, metricEffects } from "./metrics";
 import { SOURCES } from "./metric-choices";
-import { addDaysTo, askingHour, nextAskingDay, nextAskingRun } from "./asking-schedule";
+import { addDaysTo, askingHour, describeDays, nextAskingDay, nextAskingRun } from "./asking-schedule";
 import { mailRepliesReturn, reachOf, stoppedWays } from "./prompt-reach";
 import { describeWithStops, routePrompts } from "./prompt-route";
 import { peopleIn } from "./submissions";
@@ -24,7 +25,7 @@ import { localTime, workspaceClock } from "./workspace-clock";
 import { allRows, getMetrics, mustRead } from "./workspace-data";
 import { openWorkflowRows } from "./workflow-rows";
 import { defaultDueWorkingDays, dueDate, workingPeriod } from "./workflow-rules";
-import { saveWorkflow, setMetricWorkflow } from "./workflows";
+import { cleanConfig, duplicateWorkflow, refuseUnseeingApprovers, saveWorkflow, setMetricWorkflow, WAITING_FOR_APPROVAL } from "./workflows";
 
 /** Where a fed Metric's values come from: such a Metric is never asked for, so it gets no button. `mine`: the actor is a
  * Submitter, so the next file is theirs to upload. */
@@ -207,6 +208,7 @@ export async function rhythmChoices(actor: Actor, now: Date = new Date()): Promi
   return { total: own.length, rows, next: { ...when, name: first.name, workflowId: flow?.id ?? null } };
 }
 
+const SPAN: Record<Period, string> = { day: "day", week: "week", month: "month", quarter: "quarter", year: "year" };
 const EVERY: Record<Period, string> = { day: "daily", week: "weekly", month: "monthly", quarter: "quarterly", year: "yearly" };
 
 /** Puts the Metric on the actor's fitting ask-only Workflow, or a new one of theirs with no Approval. Every check on
@@ -278,4 +280,157 @@ export async function putOnRhythm(actor: Actor, metricId: unknown, now: Date = n
   // No first Prompt from here: the person is told when the first request goes, and it goes then.
   if (!submitters.length) await addSubmitters(actor, metric.id, [actor.personId], { ...metricEffects, promptSubmitter: async () => false });
   return { ...(await firstRequest(actor, metric, flow.config, toAsk(metric.id)[0] ?? actor.personId, now)), workflowId: flow.id };
+}
+
+/** What the Settings tab says under "Ask every month": when the actor's Metric is asked and when next. */
+export type AskingNow = FirstRequest & { days: string };
+
+/** The Asking Schedule of the actor's own Metric and its next request; null when it has no Workflow, or the actor may
+ * not ask. Only the Metric's owner is told. */
+export async function askingFor(actor: Actor, metricId: number, now: Date = new Date()): Promise<AskingNow | null> {
+  if (!mayAsk(actor)) return null;
+  const metric = (await ownMetrics(actor)).find((m) => m.id === metricId);
+  if (!metric?.workflow_id) return null;
+  const { data } = await mustRead(db().from("workflows").select("id, config").eq("workspace_id", actor.workspaceId).eq("id", metric.workflow_id), UNREAD);
+  const [flow] = (await openWorkflowRows(actor.workspaceId, data ?? [])) as unknown as { config: WorkflowConfig }[];
+  if (!flow) return null;
+  const { toAsk } = await comingIn(actor.workspaceId, [metric.id]);
+  const first = await firstRequest(actor, metric, flow.config, toAsk(metric.id)[0] ?? actor.personId, now);
+  return { ...first, days: describeDays(askingOf(flow.config).days) };
+}
+
+/** JSON with sorted keys, so two Workflows that do the same compare equal. */
+const stable = (v: unknown): string =>
+  JSON.stringify(v, (_, x) => (x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x));
+
+/** What a change to a Metric's Approval or Workflow still needs: sentences the person confirms first. Empty: done. */
+export type Confirmation = { confirm: string[] };
+
+// Ids and the day an item was added differ between a Workflow and its copy, so neither tells two configs apart.
+const likeness = (config: WorkflowConfig) => stable(JSON.parse(JSON.stringify(config, (key, v) => (key === "id" || key === "addedOn" ? undefined : v))));
+const webhooks = (config: WorkflowConfig) => config.steps.reduce((n, s) => n + (s.type === "call_webhook" ? 1 : s.type === "tell" ? (s.webhooks?.length ?? 0) : 0), 0);
+
+/** What a copy of the actor's own Workflow leaves out or runs twice, as sentences to confirm. */
+function copyLosses(from: WorkflowConfig, to: WorkflowConfig, isNew: boolean): string[] {
+  const lines: string[] = [];
+  if (webhooks(to) < webhooks(from)) lines.push("Its webhook calls are not copied, because only an Owner or Admin may set them.");
+  if (isNew && webhooks(to)) lines.push("The webhook calls are copied too, so both Workflows then call.");
+  if (isNew && from.steps.some((s) => s.type === "checklist")) lines.push("The checklist is copied too, so its items are then asked for by both Workflows.");
+  if (isNew && from.steps.some((s) => s.type === "send_snapshot")) lines.push("The Snapshot sending is copied too, so the Snapshot is then sent by both Workflows.");
+  return lines;
+}
+
+/** The sentence for Webhooks that start `from` but not `to` (null: a new copy, which none starts). */
+async function startLosses(ws: string, from: number, to: number | null): Promise<string[]> {
+  const { data } = await mustRead(db().from("workflow_webhook_starts").select("workflow_id, webhook_id").eq("workspace_id", ws).in("workflow_id", to === null ? [from] : [from, to]), UNREAD);
+  const kept = new Set((data ?? []).filter((r) => r.workflow_id === to).map((r) => r.webhook_id));
+  const lost = (data ?? []).some((r) => r.workflow_id === from && !kept.has(r.webhook_id));
+  return lost ? ["A Webhook can start the current Workflow, but not the one this Metric moves to. An Owner or Admin can switch that on there."] : [];
+}
+
+/** Whoever stopped the Tell messages of `from` stays stopped on `to`. Their ids are never returned. */
+async function carryStops(ws: string, from: number, to: number): Promise<void> {
+  const stops = await allRows((a, b) => mustRead(db().from("tell_stops").select("person_id").eq("workspace_id", ws).eq("workflow_id", from).order("person_id").range(a, b), UNREAD));
+  if (!stops.length) return;
+  const rows = stops.map((r) => ({ workspace_id: ws, workflow_id: to, person_id: (r as { person_id: string }).person_id }));
+  await mustRead(db().from("tell_stops").upsert(rows, { onConflict: "workflow_id,person_id", ignoreDuplicates: true }), UNREAD);
+}
+
+/** Each step that has an id of its own gets a new one: the id names its memory and its claims. */
+const freshIds = (config: WorkflowConfig): WorkflowConfig => ({ ...config, steps: config.steps.map((s) => (s.type === "tell" || s.type === "checklist" || s.type === "call_webhook" || s.type === "send_snapshot" ? { ...s, id: randomUUID() } : s)) });
+
+/** "Someone approves it first" on the Metric's Settings tab (GLOSSARY: Approval): with a person, every value of this
+ * Metric is approved by them; with null, values publish as they come. `every` turns an approval of unusual values only
+ * into one of every value; without it an existing choice stays. The actor's own Workflow is reused or, when no other
+ * Metric follows it, edited; someone else's is never copied (its checklist words and Snapshot audience are theirs), a
+ * standard one is made instead. What that changes beyond the Approval comes back as sentences, and nothing is written
+ * until the call says `confirmed`. Refused while a value waits for an Approval task (a value without one does not
+ * stop an Approver being chosen). The owner only, checked by
+ * setMetricWorkflow before anything is written. */
+export async function setMetricApproval(actor: Actor, metricId: unknown, approver: unknown, { every = false, confirmed = false }: { every?: boolean; confirmed?: boolean } = {}): Promise<Confirmation> {
+  const done: Confirmation = { confirm: [] };
+  refuseInDemo(actor);
+  if (typeof metricId !== "number" || !Number.isInteger(metricId) || (approver !== null && (typeof approver !== "string" || approver.length > 64))) throw new Forbidden();
+  await setMetricWorkflow(actor, metricId, null, { dryRun: true });
+  const ws = actor.workspaceId;
+  if (approver !== null) {
+    // A member, never a Contact: the Approver is shown the values they approve.
+    const { data } = await mustRead(db().from("memberships").select("user_id").eq("workspace_id", ws).eq("user_id", approver), UNREAD);
+    if (!data?.length) throw new Refused("Choose someone of this Workspace to approve.");
+  }
+  const { data: found } = await mustRead(db().from("metrics").select("period, workflow_id, connect_way").eq("workspace_id", ws).eq("id", metricId), UNREAD);
+  const metric = found?.[0] as { period: Period; workflow_id: number | null; connect_way: string | null } | undefined;
+  if (!metric) throw new Forbidden();
+  const { data: rows } = await mustRead(db().from("workflows").select("id, name, owner_id, config").eq("workspace_id", ws).eq("id", metric.workflow_id ?? 0), UNREAD);
+  const [current] = (await openWorkflowRows(ws, rows ?? [])) as unknown as { id: number; name: string; owner_id: string; config: WorkflowConfig }[];
+  const now = current?.config.steps.find((s) => s.type === "approve");
+  const approvers = (now?.type === "approve" && now.approvers) || [];
+  if (approver === null && !now) return done;
+  const own = current?.owner_id === actor.personId;
+  // Someone else's Workflow is never the base: what is in it may be for their Groups only.
+  const base = own ? current!.config : plainConfig(metric.period);
+  const at = base.steps.findIndex((s) => s.type === "approve");
+  let steps = base.steps;
+  if (approver === null) steps = steps.filter((s) => s.type !== "approve");
+  // A step that names nobody approved nothing yet: choosing someone starts it as a new one.
+  else if (at >= 0) steps = steps.map((s, i) => (i === at && s.type === "approve" ? { ...s, approvers: [approver], ...(!s.approvers?.length ? { values: "every" as const, nobodyElse: "self-check" as const } : every ? { values: "every" as const } : {}) } : s));
+  else {
+    const publish = steps.findIndex((s) => s.type === "publish");
+    const to = publish < 0 ? steps.length : publish;
+    steps = [...steps.slice(0, to), { type: "approve", approvers: [approver], values: "every", nobodyElse: "self-check" }, ...steps.slice(to)];
+  }
+  const { of, toAsk, fedBy } = await comingIn(ws, [metricId]);
+  const fed = Boolean(fedBy({ id: metricId, connect_way: metric.connect_way }, actor.personId));
+  const config: WorkflowConfig = { ...base, steps };
+  // A fed Metric gets no Asking Schedule of its own: nobody is asked for what comes in by itself.
+  if (!own && fed) delete config.asking;
+  const others = current ? ((await mustRead(db().from("metrics").select("id").eq("workspace_id", ws).eq("workflow_id", current.id).neq("id", metricId).limit(1), UNREAD)).data?.length ?? 0) : 0;
+  const inPlace = own && !others;
+  const cleaned = await cleanConfig(actor, config, inPlace ? current!.config : null, false, inPlace ? current!.id : null);
+  if (own && likeness(cleaned) === likeness(current!.config)) return done;
+  const same = (await ownWorkflows(actor)).find((w) => w.id !== current?.id && likeness(w.config) === likeness(cleaned));
+
+  // Only a hold with a task can be stranded. Removing the Approval also leaves a range hold alone: it is the Metric's own.
+  let held = db().from("period_states").select("metric_id").eq("workspace_id", ws).eq("metric_id", metricId).eq("state", "approval").not("approval_action_id", "is", null);
+  if (approver === null) held = held.eq("held_for_range", false);
+  const { data: waiting } = await mustRead(held.limit(1), UNREAD);
+  if (waiting?.length) throw new Refused(WAITING_FOR_APPROVAL);
+  await refuseUnseeingApprovers(ws, [metricId], cleaned);
+
+  const confirm: string[] = [];
+  if (current && !own) confirm.push(`This Metric is on someone else's Workflow. It moves to a standard one of yours, and nothing of theirs is carried over: no reminders, escalations, checklist, messages, webhooks, Snapshot or locking.${approver === null ? "" : " Every number then waits for approval."}`);
+  if (approvers.length > 1) confirm.push(approver === null ? `All ${approvers.length} Approvers are removed.` : `The ${approvers.length} Approvers are replaced by this one person.`);
+  if (own && (same || !inPlace)) confirm.push(...copyLosses(current!.config, same?.config ?? cleaned, !same), ...(await startLosses(ws, current!.id, same?.id ?? null)));
+  // A Metric with no Workflow is asked for from now on, where somebody sends it.
+  if (!current && !fed && of(metricId).length && toAsk(metricId).length) confirm.push(`Ziffr then starts asking for this Metric's number every ${SPAN[metric.period]}.`);
+  if (confirm.length && !confirmed) return { confirm };
+
+  const name = `${approver === null ? "Just ask" : "Approval"}, ${EVERY[metric.period]}`;
+  if (inPlace && !same) {
+    await saveWorkflow(actor, current!.id, /^(Just ask|Approval), /.test(current!.name) ? name : current!.name, config);
+    return done;
+  }
+  const id = same?.id ?? (await saveWorkflow(actor, null, name, freshIds(cleaned)));
+  // Before the Metric moves, so no message goes to someone who stopped them.
+  if (own) await carryStops(ws, current!.id, id);
+  await setMetricWorkflow(actor, metricId, id, { from: metric.workflow_id });
+  return done;
+}
+
+/** "Use a separate one for this Metric": a copy of the actor's own shared Workflow for this Metric alone. What the copy
+ * leaves out or does twice comes back to be confirmed first. Every check comes before the copy is made. */
+export async function separateMetricWorkflow(actor: Actor, metricId: number, workflowId: number, confirmed = false): Promise<Confirmation> {
+  if (!Number.isInteger(metricId) || !Number.isInteger(workflowId)) throw new Forbidden();
+  await setMetricWorkflow(actor, metricId, workflowId, { dryRun: true });
+  const ws = actor.workspaceId;
+  const { data: on } = await mustRead(db().from("metrics").select("id").eq("workspace_id", ws).eq("id", metricId).eq("workflow_id", workflowId), UNREAD);
+  if (!on?.length) throw new Refused("The Metric's Workflow changed meanwhile. Reload the page.");
+  const current = (await ownWorkflows(actor)).find((w) => w.id === workflowId);
+  if (!current) throw new Forbidden();
+  const confirm = [...copyLosses(current.config, await cleanConfig(actor, current.config), true), ...(await startLosses(ws, workflowId, null))];
+  if (confirm.length && !confirmed) return { confirm };
+  const copy = await duplicateWorkflow(actor, workflowId);
+  await carryStops(ws, workflowId, copy);
+  await setMetricWorkflow(actor, metricId, copy, { from: workflowId });
+  return { confirm: [] };
 }

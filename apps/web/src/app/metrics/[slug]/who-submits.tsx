@@ -2,7 +2,7 @@
 // it, and for its owner and Editors the ways to add and remove people and Feeds. A server component: it gets only the
 // Tokens the page may show (a form code only where metricExtras hands one out) and asks the core whom it may offer.
 import Link from "next/link";
-import { ExternalLink, KeyRound } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import type { Actor } from "@ziffr/core/actor";
 import { SOURCE_LABEL } from "@ziffr/core/format";
@@ -12,8 +12,6 @@ import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
 import { Person } from "@/components/avatar";
-import { expectedSetting } from "@ziffr/core/expected-feeds";
-import { ExpectedBy } from "./expected-by";
 import { FeedControls, FeedFigure, RemoveFeed } from "./feed-picker";
 import { FeedRunPanel } from "@/app/settings/feeds/feed-run-panel";
 import { NextPrompt } from "./next-prompt";
@@ -24,6 +22,7 @@ import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
 import { WAITING_STATE } from "./waiting-words";
 import type { WaitingPerson } from "@ziffr/core/waiting-submitters";
+import { periodWord } from "@/app/sources/spreadsheet/shared";
 import { isPracticeOrShowcase } from "@ziffr/core/practice";
 import { can } from "@ziffr/core/actor";
 import { unreachableSources } from "@ziffr/core/what-works-here";
@@ -54,8 +53,9 @@ function StoppedRow({ metricId, person, code }: { metricId: number; person?: Sto
   return <StoppedActions metricId={metricId} personId={person.id} name={person.name} code={code} askAgain={person.askAgain} />;
 }
 
-/** The box. Adding and removing people is not offered in the demo, whose people nobody may change. */
-export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn, asked, waiting = [] }: {
+/** The people or the Feeds of it, whichever the Settings tab asks for. Adding and removing people is not offered in the demo, whose people nobody may change. */
+export async function WhoSubmits({ actor, metric, tokens, people, promptWays, stopped, canEdit, demo, workflow, feeds, peopleList, guestStandIn, asked, waiting = [], part }: {
+  part: "people" | "feeds";
   /** Named and not asked yet; given only for the owner and Editors. */
   waiting?: WaitingPerson[];
   /** The template and Feed the address asks to open, after the Metric was made with one. */
@@ -88,22 +88,19 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
     templates, makeTemplates: makeTemplates(),
     initial: named && { ...named, onlyThisMetric },
   } : undefined;
-  const expected = !metric.formula && tokens.some((t) => t.feed) ? await expectedSetting(actor, metric.id).catch(() => null) : null;
   const webForm = metric.sources.includes("web_form");
   // Only the channels that are set up here are named.
   const notSetUp = changes ? await unreachableSources(actor) : null;
   const listed = tokens.filter((t) => !t.feed && !t.stands_in_for);
   const waits = (id: string) => waiting.find((w) => w.personId === id);
   return (
-    <section id="who-submits" className="scroll-mt-20 min-w-0 text-sm">
-      <h2 className="mb-1 flex items-center gap-2 text-base leading-snug font-semibold"><KeyRound aria-hidden className="size-4" /> Who submits</h2>
-      <p className="mb-3 text-xs text-muted-foreground">Who may send values for this metric: people, and Feeds (programs such as a CRM or an n8n flow).</p>
-      <h3 className="mb-2 text-sm font-medium">People</h3>
+    <div id={part === "people" ? "who-submits" : "feeds"} className="scroll-mt-20 min-w-0 text-sm">
+      {part === "people" && (<>
       <ul className="space-y-2">
         {listed.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="flex min-w-0 items-center gap-x-2">
-              <Person p={people[t.submitter_id]} />
+              <span className="flex min-w-0 flex-col"><Person p={people[t.submitter_id]} />{workflow && <span className="text-xs text-muted-foreground">Asked for each {periodWord(metric.period)}’s number</span>}</span>
             </span>
             {isOwner && !demo && <StandInSelect metricId={metric.id} submitterId={t.submitter_id} value={t.stand_in_id ?? null} people={peopleList.filter((x) => x.id !== t.submitter_id)} guestNote={guestStandIn[t.submitter_id] ? `A Guest cannot fill in for ${people[t.submitter_id]?.name.split(" ")[0] ?? "them"}: choose another Stand-in.` : undefined} />}
             {canEdit && !isOwner && t.stand_in_id && (() => {
@@ -139,10 +136,10 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       </ul>
       {changes && <AddSubmitter metric={{ id: metric.id, webForm, ways: metric.sources.filter((s) => !notSetUp?.has(s)).map((s) => SOURCE_LABEL[s]), workflow, archived: Boolean(metric.archived_at), fed: Boolean(metric.connect_way) || tokens.some((t) => t.feed) }} choices={choices} invite={invite} />}
       {changes && editor && <p className="mt-2 text-xs text-muted-foreground">You can add people who see this Metric already. Its owner can add anyone.</p>}
-      {(canEdit || tokens.some((t) => t.feed)) && (
-        <div className="mt-5 border-t border-border pt-4">
-          <h3 className="mb-1 text-sm font-medium">Feeds</h3>
-          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>
+      </>)}
+      {part === "feeds" && (canEdit || tokens.some((t) => t.feed)) && (
+        <div>
+          {!tokens.some((t) => t.feed) && <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>}
           <ul className="space-y-2">
             {tokens.filter((t) => t.feed).map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">
@@ -154,10 +151,9 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
           </ul>
-          {expected && <ExpectedBy metricId={metric.id} days={expected.days} tell={expected.tell} canChange={canEdit && !demo} canTell={!demo} />}
       {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name, period: metric.period }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} make={makeFeed} offer={offer} />}
         </div>
       )}
-    </section>
+    </div>
   );
 }

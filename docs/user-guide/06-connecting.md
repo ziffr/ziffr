@@ -110,7 +110,7 @@ The n8n file holds no list of Metrics: the flow asks Ziffr, so a Metric added la
 
 On the Feeds page, open a Feed and press **Check my setup** (Owners and Admins; the whole screen on a phone). It says whether the Feed is ready:
 
-- which Metrics it should fill and which it does, with what to open and change for each one that is not ready (for example "Open Revenue, then Who submits, and add HubSpot")
+- which Metrics it should fill and which it does, with what to open and change for each one that is not ready (for example "Open Revenue, then Settings, and add HubSpot")
 - its keys, their end dates and when each was last used (a key never used means your tool has not reached Ziffr: check the credential and the address)
 - how the last call ended
 - when the automation should run, and whether its template runs on its own timing instead
@@ -120,7 +120,7 @@ Not sure a key is right? Paste the whole key (a leading `Bearer ` is fine) and p
 
 ### Figures, and when a period is filled
 
-The optional **Figure** of a Metric on the Feed says which number of the other system that Metric takes, for example `closed` (deals won) or `pipeline` (open deals). Add a Metric later under its **Who submits**, type its figure, and the next run files it: nobody opens n8n again. A plain figure can be set by the Metric's owner or an Editor; a figure for one person, such as `closed:owner=1234567` (the person's number in the CRM), and any figure that names a question of a survey sheet, such as `avg:satisfaction-score`, only by an Owner or Admin, because the Feed's key sees everyone's data and a question picks which column of the sheet reaches the Metric. Each run files the last period that has ended and is still empty, for a weekly, a monthly and a quarterly Metric alike, and never touches a period that already has a value. A figure like deals won can be asked for any past period. A figure like the open pipeline exists only as it stands now, so for two days after the period ended (the closing window) it is filed as it is; after that it is still filed, so the period is not left empty, but with a Value Note such as "Approximate: filed 4 days late, read as it stood on 17 Dec". Open the period's page to see that note.
+The optional **Figure** of a Metric on the Feed says which number of the other system that Metric takes, for example `closed` (deals won) or `pipeline` (open deals). Add a Metric later on its **Settings** tab, type its figure, and the next run files it: nobody opens n8n again. A plain figure can be set by the Metric's owner or an Editor; a figure for one person, such as `closed:owner=1234567` (the person's number in the CRM), and any figure that names a question of a survey sheet, such as `avg:satisfaction-score`, only by an Owner or Admin, because the Feed's key sees everyone's data and a question picks which column of the sheet reaches the Metric. Each run files the last period that has ended and is still empty, for a weekly, a monthly and a quarterly Metric alike, and never touches a period that already has a value. A figure like deals won can be asked for any past period. A figure like the open pipeline exists only as it stands now, so for two days after the period ended (the closing window) it is filed as it is; after that it is still filed, so the period is not left empty, but with a Value Note such as "Approximate: filed 4 days late, read as it stood on 17 Dec". Open the period's page to see that note.
 
 ### Schedule and triggers
 

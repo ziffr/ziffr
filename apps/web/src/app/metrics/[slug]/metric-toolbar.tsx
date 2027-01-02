@@ -40,6 +40,8 @@ export type MetricToolbarProps = Pick<ObjectToolbarProps, "id" | "people" | "sha
   record: RecordOffer | null;
   /** Set instead of `record` where the values normally come from a file or a system: correcting one by hand is in the menu. */
   byHand?: { offer: RecordOffer; words: ByHand } | null;
+  /** Where a system's numbers are looked at: set for an Owner or Admin of a Metric a Feed sends. */
+  feed?: string | null;
   /** Where the next file is taken, for a Metric fed by a spreadsheet file. */
   upload?: string | null;
   askable: boolean;
@@ -82,9 +84,9 @@ export function MetricToolbar(p: MetricToolbarProps) {
   // Analyze and Duplicate lead to Desktop-first pages, which a phone is not offered (#1937).
   const { hides } = usePhoneMenu();
   // Opened from a menu item: wait until the menu has closed and returned focus.
-  // The "Archive and delete" group of the Settings card asks for the same dialogs.
+  // The Settings tab asks for the same dialogs: Archive, Delete and "Correct a value".
   useEffect(() => {
-    const on = (e: Event) => { const which = (e as CustomEvent<string>).detail; if (which === "archive" || which === "delete") setOpen(which); };
+    const on = (e: Event) => { const which = (e as CustomEvent<string>).detail; if (which === "archive" || which === "delete" || which === "hand") setOpen(which); };
     window.addEventListener(OPEN_METRIC_DIALOG, on);
     return () => window.removeEventListener(OPEN_METRIC_DIALOG, on);
   }, []);
@@ -141,7 +143,7 @@ export function MetricToolbar(p: MetricToolbarProps) {
   }
   return (
     <>
-      <ObjectToolbar type="metric" hideWho={!p.share && p.role !== "owner"} id={p.id} people={p.people} share={p.share} menu={menu} lead={p.upload ? <span className="max-md:hidden"><UploadNewFile href={p.upload} /></span> : p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
+      <ObjectToolbar type="metric" hideWho={!p.share && p.role !== "owner"} id={p.id} people={p.people} share={p.share} menu={menu} lead={p.upload ? <span className="max-md:hidden"><UploadNewFile href={p.upload} /></span> : p.feed ? <Link href={p.feed} className={buttonVariants({ className: "max-md:hidden" })}>See the Feed</Link> : p.record ? <span className="max-md:hidden"><RecordValue offer={p.record} /></span> : undefined}>
         {pinned !== null && <Button type="button" variant="outline" className="max-sm:hidden" disabled={pinning} onClick={() => { void flipPin(); }}>{pinned ? <PinOff aria-hidden /> : <Pin aria-hidden />} {pinned ? "Unpin from Home" : "Pin to Home"}</Button>}
         <Link href={ANALYZE_HREF(p.metric.slug)} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><ChartColumn aria-hidden /> Analyze</Link>
         {p.canEdit && <Link href={EDIT_HREF} scroll={false} className={buttonVariants({ variant: "outline", className: "max-sm:hidden" })}><PencilLine aria-hidden /> Edit</Link>}

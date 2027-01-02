@@ -5,7 +5,7 @@
 
 Here you send numbers to your Metrics: by replying to a request, through a form link, unasked, or many at once from a spreadsheet. You can also take a value back, fill one in for a colleague, and see what happens when a period is Locked.
 
-You can send a value only for a **Metric** you are named for under **Who submits**, and that applies to Owners too. Every way runs the same checks: how the Metric makes a period's value (its **In-period Aggregation**), Locks, the Unusual Value check and Approvals.
+You can send a value only for a **Metric** you are named for as a Submitter, and that applies to Owners too. Every way runs the same checks: how the Metric makes a period's value (its **In-period Aggregation**), Locks, the Unusual Value check and Approvals.
 
 Signed in, the shortest way is **Record a value** on the Metric's page: choose the **Period**, type the **Value** and press **Record the value**.
 
@@ -246,7 +246,7 @@ Use this for values you already keep in a spreadsheet, for example three months 
 
 Ziffr says "Metrics as rows, periods as columns: 2 Metrics × 3 periods" and lists six values.
 
-Only the people under **Who submits** can paste, Owners too. If a Metric is missing from the list, type its name: the page says why, and if you may change it, links to its settings. Metrics fed by a Feed or another source, Derived Metrics and Metrics with the web form turned off take no pasted values. While you stand in for someone who is Away, you may paste for their Metrics too.
+Only its Submitters can paste, Owners too. If a Metric is missing from the list, type its name: the page says why, and if you may change it, links to its settings. Metrics fed by a Feed or another source, Derived Metrics and Metrics with the web form turned off take no pasted values. While you stand in for someone who is Away, you may paste for their Metrics too.
 
 ### From a file
 

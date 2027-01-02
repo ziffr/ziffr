@@ -346,7 +346,7 @@ With nothing ticked, there is no strip. Attainment reads "92 % of target", or, w
 | Count | As many periods as before, such as the last 12 quarters. |
 | Targets | If every month has a target in the **Target Series**, they are combined into a grey line. Otherwise the target range applies to averaged or last values; summed Metrics have none. A line says which. |
 | Forecast | Computed on the longer periods, but its words (method, track record, chance of target) are left out. |
-| Rates | A Metric set to **Does not combine** cannot be grouped. Change Aggregation under **Edit details…** if that is wrong. |
+| Rates | A Metric set to **Does not combine** cannot be grouped. Change **How periods add up** on the Metric's **Settings** tab (**Edit** on **How it is shown and judged**) if that is wrong. |
 
 A [target-reading formula](12-managing-metrics.md#reading-a-target) may stay empty for a longer span; a Widget with no value at all says which Metric needs a target. View Links and Snapshots without the needed inputs or target Metric show the derived Metric by its own period. **Change view** keeps the setting. The Widget looks the same on slides, View Links, Snapshots and PowerPoint. A Snapshot keeps "to date" as of its period.
 

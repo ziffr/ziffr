@@ -737,6 +737,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "workflow-actions:duplicateWorkflow",
     "workflow-actions:saveWorkflow",
     "workflow-actions:setMetricWorkflow",
+    "workflow-actions:separateWorkflow",
+    "workflow-actions:setMetricApproval",
+    "metrics/[slug]/formula-actions:setMetricFormulaAction",
     "workflow-actions:setWorkflowStartWebhooks",
   ],
 };

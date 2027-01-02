@@ -226,7 +226,7 @@ On a Metric's page open the **Settings** tab (see [The Metrics screens](12-manag
 | **Workflow** | Choose one, **Create a Workflow…**, or **None: values publish as they come**. | Metric Owner |
 | Status line | The last ended period, Due Date and state. | Follows the Workflow |
 | **Open …** | Opens the Workflow. | Everyone |
-| **Stand-in** (per person under **Who submits**) | Who is asked while they are **Away**, or on an Escalate step. A member or Contact, or **Nobody**; not a Guest. | Metric Owner |
+| **Stand-in** (per person on the Metric's **Settings** tab) | Who is asked while they are **Away**, or on an Escalate step. A member or Contact, or **Nobody**; not a Guest. | Metric Owner |
 | **Fill in for …** | Enter a missing value for a Submitter (see [below](#filling-in-from-the-workflows-page)). | Metric Owner, Workflow owner |
 
 A new Stand-in takes effect at once: the earlier one can no longer send values for that person. A Stand-in's answer is the Submitter's value, entered by the Stand-in. Feeds have none. Your Away dates are under **Your channels**.
