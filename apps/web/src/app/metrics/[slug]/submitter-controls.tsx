@@ -34,15 +34,20 @@ type About = { id: number; webForm: boolean; ways: string[]; workflow: boolean; 
 export function AddSubmitter({ metric, choices, invite = "ask" }: { metric: About; choices: Choice[]; invite?: StartKind }) {
   const [picked, setPicked] = useState("");
   const [open, setOpen] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const person = choices.find((c) => c.id === picked);
   // With nobody left the picker gives way to a line and, where allowed, the way to invite: no dead control.
   const none = !choices.length;
   const inviteWords = invite === "may" ? null : invite === "ask" ? "Ask an Owner or Admin to invite someone." : "Nobody can be invited from this Workspace.";
   return (
     <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3">
-      {none ? (
-        <p className="text-xs text-muted-foreground">Add a person: nobody else is left to add.{inviteWords ? ` ${inviteWords}` : ""}</p>
-      ) : (
+      {none && <p className="text-xs text-muted-foreground">Add a person: nobody else is left to add.{inviteWords ? ` ${inviteWords}` : ""}</p>}
+      <div className="flex flex-wrap gap-2">
+        {!none && !choosing && <Button type="button" size="sm" variant="outline" className={PHONE_BUTTON_SM} onClick={() => setChoosing(true)}>+ Add a person</Button>}
+        {/* Members and Groups holds the Invitation form for a Member or a Guest; it has no way back to this Metric. */}
+        {invite === "may" && <Link href="/team" title="Opens Members and Groups. Once they have joined, come back here and add them." className={buttonVariants({ size: "sm", variant: "outline", className: PHONE_BUTTON_SM })}>Invite someone new</Link>}
+      </div>
+      {!none && choosing && (
         <>
           <label className="text-xs text-muted-foreground" htmlFor={`submitter-${metric.id}`}>Add a person</label>
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -52,16 +57,9 @@ export function AddSubmitter({ metric, choices, invite = "ask" }: { metric: Abou
             </NativeSelect>
             <Button size="sm" variant="outline" className={PHONE_BUTTON_SM} disabled={!person} onClick={() => setOpen(true)}>Add…</Button>
           </div>
-          {inviteWords && <p className="text-xs text-muted-foreground">{inviteWords}</p>}
         </>
       )}
-      {invite === "may" && (
-        <div>
-          {/* Members and Groups holds the Invitation form for a Member or a Guest; it has no way back to this Metric, so come back here after. */}
-          <Link href="/team" className={buttonVariants({ size: "sm", variant: none ? "default" : "outline", className: PHONE_BUTTON_SM })}>Invite someone…</Link>
-          <p className="mt-1 text-xs text-muted-foreground">Opens Members and Groups. Once they have joined, come back here and add them.</p>
-        </div>
-      )}
+      {!none && inviteWords && <p className="text-xs text-muted-foreground">{inviteWords}</p>}
       {open && person && <ConfirmAdd metric={metric} person={person} onClose={(added) => { setOpen(false); if (added) setPicked(""); }} />}
     </div>
   );

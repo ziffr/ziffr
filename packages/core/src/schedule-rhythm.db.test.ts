@@ -6,7 +6,7 @@ import { isFedMetric } from "./feed-people";
 import { askingStops, nextPromptWays } from "./prompt-preview";
 import { createAlert } from "./alerts";
 import { addSubmitters, createMetric, metricEffects, type MetricInput } from "./metrics";
-import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
+import { askingFor, putOnRhythm, rhythmChoices, rhythmPreview, setMetricApproval } from "./schedule-rhythm";
 import { rowsOf, workspace } from "./test/db-fixtures";
 import { addPeopleAsSubmitters, askJoined, createWithPeople } from "./waiting-submitters";
 import { runWorkflows } from "./workflow-engine";
@@ -252,5 +252,37 @@ describe("the first request to a Submitter added to a Metric with a Workflow", (
     await runWorkflows(t.w.id, "2027-01-20", t.sara);
     expect(await t.asked()).toEqual([t.ben]);
     expect(await rowsOf("deliveries", { workspace_id: t.w.id })).toHaveLength(before);
+  });
+});
+
+describe("\"Someone approves it first\" on the Settings tab", () => {
+  it("moves only this Metric, and back again, reusing the owner's Workflows", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin");
+    const a = await w.metric(sara, { name: "Sales" });
+    const b = await w.metric(sara, { name: "Leads" });
+    await putOnRhythm(w.actor(sara), a.id, NOW);
+    await putOnRhythm(w.actor(sara), b.id, NOW);
+    const plain = await workflowOf(a.id);
+    expect(await askingFor(w.actor(sara), a.id, NOW)).toMatchObject({ hour: 8, day: expect.any(String) });
+    expect(await askingFor(w.actor(ben, "admin"), a.id, NOW)).toBeNull();
+
+    await setMetricApproval(w.actor(sara), a.id, ben);
+    expect(await workflowOf(a.id)).not.toBe(plain);
+    expect(await workflowOf(b.id)).toBe(plain);
+    const approving = (await flowsOf(w.id)).find((f) => f.id !== plain)!;
+    expect(approving.config).toMatchObject({ steps: [{ type: "approve", approvers: [ben] }, { type: "publish" }] });
+
+    await setMetricApproval(w.actor(sara), a.id, null);
+    expect(await workflowOf(a.id)).toBe(plain);
+  });
+  it("is refused to anyone but the owner, for a non-member, and leaves nothing behind", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("admin");
+    const a = await w.metric(sara, { name: "Sales" });
+    await expect(setMetricApproval(w.actor(ben, "admin"), a.id, ben)).rejects.toEqual(expect.any(Forbidden));
+    await expect(setMetricApproval(w.actor(sara), a.id, "00000000-0000-0000-0000-000000000000")).rejects.toThrow();
+    await expect(setMetricApproval(w.actor(sara), "1", ben)).rejects.toEqual(expect.any(Forbidden));
+    await setMetricApproval(w.actor(sara), a.id, null);
+    expect(await flowsOf(w.id)).toEqual([]);
+    expect(await workflowOf(a.id)).toBeNull();
   });
 });

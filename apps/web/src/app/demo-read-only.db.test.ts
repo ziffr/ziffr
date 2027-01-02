@@ -808,6 +808,7 @@ const CASES: Record<string, Case> = {
   "workflow-actions:saveWorkflow": { blocked: (i) => [i.workflow, "Renamed workflow", i.workflowConfig] },
   "workflow-actions:deleteWorkflow": { blocked: (i) => [i.workflow] },
   "workflow-actions:duplicateWorkflow": { blocked: (i) => [i.workflow] },
+  "workflow-actions:setMetricApproval": { blocked: (i) => [i.ownMetric, null] },
   "workflow-actions:separateWorkflow": { blocked: (i) => [i.ownMetric, i.workflow] },
   "workflow-actions:setMetricWorkflow": { blocked: (i) => [i.ownMetric, null] },
   "workflow-actions:runWorkflowsNow": { open: () => [day()] },

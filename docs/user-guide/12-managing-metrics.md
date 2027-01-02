@@ -40,9 +40,9 @@ A calculated Metric has no **Accepted values**, **Ask for a note**, or **How a p
 
 Links at the top jump to the parts of the tab. **How this number works** answers three questions in order:
 
-1. **Where do the numbers come from?** One of **People type it in**, **Your spreadsheet file**, **Another system** or **Calculated**, with only the settings of that source. **Change source** offers the switches that are possible. A calculated Metric cannot be turned into another kind, and no other Metric into a calculated one. Under a file or a system, **People who may also send a number** and **Feeds** are folded away.
-2. **When do they arrive?** For people, the Workflow that asks for them, with a link to change the day, time or reminders. For a file, **Remind me to upload the file** and fetching it by itself. For a system, [when the number is expected](#when-another-system-sends-the-number). For a calculated Metric, which inputs it is still waiting for.
-3. **What happens when one arrives?** Whether it is published straight away or approved first, the [Workflow](#workflow), the allowed range, and **Correct a value** where you may enter one yourself.
+1. **Where do the numbers come from?** One of **People type it in**, **Your spreadsheet file**, **Another system** or **Calculated**, with only the settings of that source. **Change source** offers the switches that are possible. A calculated Metric cannot be turned into another kind, and no other Metric into a calculated one. Under a file or a system, **Who else may send a number** is one row; **Change** opens it.
+2. **When do they arrive?** For people, **Ask every month** (or week, and so on) with the day, time, next date and **Change day, time or reminders**, then **Values arrive by** and **Ask for a note**. For a file, **Remind me to upload the file** and fetching it by itself. For a system, [when the number is expected](#when-another-system-sends-the-number). For a calculated Metric, which inputs it is still waiting for.
+3. **What happens when one arrives?** **It is published straight away** or **Someone approves it first** with **Who approves** (see [Workflow](#workflow)), and the **Allowed range**. Where you may enter a number yourself, **Correct a value** is below the three questions.
 
 Below it are **About this Metric** (**Owner** with **Hand over…**, **Description**, **How it is defined**, **Tags**, **Other names**, **Name in Feeds and the API** with a **Copy** button, **In lists**), **How it is shown and judged** (**Period**, **Format**, **Better when**, **Target**, **How progress to the target is measured**), **Offered to others**, and **Keep, archive, delete**. The API name is read only; a Feed or a program uses it, such as `pipeline-value`.
 
@@ -213,7 +213,8 @@ The [Feed's README](../../packages/feed-sql/README.md) lists every setting.
 
 A **Workflow** decides who is asked each period, reminders, who steps in, which values need approval, and when the period locks. If other Metrics share it, the tab says how many; **Use a separate one for this Metric** copies it for this Metric alone (for a Metric Owner who also owns the Workflow).
 
-1. On **Settings**, under **What happens when one arrives?**, in **Workflow**, pick a Workflow, or **None: values publish as they come**. **Create a Workflow…** opens the Workflows page, where you choose **New workflow**.
+1. On **Settings**, under **What happens when one arrives?**, choose **It is published straight away** or **Someone approves it first** and pick **Who approves**. A Workflow that other Metrics share is never changed by this: the Metric gets its own.
+2. To take an existing Workflow instead, open **Use another Workflow** and pick it, or **None: values publish as they come**.
 
 The card then shows the latest period, its **Due Date** and where its value stands, with a link to the Workflow. Only the owner picks the Workflow and the **Stand-in** for each Submitter (who is asked when they are away or do not answer; a Guest cannot be chosen). The owner can lock the last period on the **History** tab with **Lock** and the period, such as **Lock Nov 26**. **Unlock** asks why, and the reason shows in the history. See [a Metric's Workflow box](13-workflows.md#a-metrics-workflow-box) and [filling in a value for someone](11-adding-values.md#filling-in-a-value-for-someone).
 
@@ -418,7 +419,7 @@ Versions keep the description only. Restoring never changes values; replaced val
 
 ## Retention
 
-A **Retention** says how long a Metric keeps values and what happens to older ones. Nothing is condensed or deleted unless someone turns it on. The owner, Owners and Admins set it on **Settings**, under **Keep, archive, delete**, in **Retention**.
+A **Retention** says how long a Metric keeps values and what happens to older ones. Nothing is condensed or deleted unless someone turns it on. The owner, Owners and Admins set it on **Settings**, under **Keep, archive, delete**: choose **Change** on **How long values are kept**.
 
 1. Choose **Then**: **Nothing: keep every value**, **Condense into longer periods** or **Delete**.
 2. Choose **Keep values for**: 2, 3, 5, 7 or 10 years, or **Other, in months** (at least 13). For condensing, choose **Condense into** quarters or years, or what fits the period.

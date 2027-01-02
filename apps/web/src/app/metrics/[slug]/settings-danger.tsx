@@ -13,35 +13,32 @@ function openDialog(which: "archive" | "delete") {
   window.dispatchEvent(new CustomEvent(OPEN_METRIC_DIALOG, { detail: which }));
 }
 
-import { TriangleAlert } from "lucide-react";
-
-/** The group's buttons: each only for who the menu offers it to; nothing at all when neither is allowed. */
+/** The two rows of the keep card: each only for who the menu offers it to; nothing at all when neither is allowed. */
 export function SettingsDanger({ metricId, name, archive, canDelete }: { metricId: number; name: string; archive: { allowed: boolean; archived: boolean }; canDelete: boolean }) {
   const bringBack = useBringBack(metricId, name);
-  if (!archive.allowed && !canDelete) return null;
+  const row = "flex flex-wrap items-center justify-between gap-3";
   return (
-    <section aria-label="Archive and delete" className="space-y-4">
-      <h2 className="flex items-center gap-2 text-base font-semibold text-destructive"><TriangleAlert aria-hidden className="size-4" /> Danger zone</h2>
+    <>
       {archive.allowed && (
-        <div className="space-y-1.5">
-          <Button variant="outline" className="min-h-11 w-full sm:min-h-9 sm:w-auto" onClick={archive.archived ? bringBack : () => openDialog("archive")}>
-            {archive.archived ? "Bring this Metric back" : "Archive this Metric…"}
+        <div className={row}>
+          <div className="min-w-0">
+            <p className="font-semibold">Archive</p>
+            <p className="max-w-prose text-muted-foreground">{archive.archived ? "Nobody is asked for it and it takes no values while archived." : "Stops requests and hides it. The values stay."}</p>
+          </div>
+          <Button variant="outline" className="min-h-11" onClick={archive.archived ? bringBack : () => openDialog("archive")}>
+            {archive.archived ? "Bring this Metric back" : "Archive"}
           </Button>
-          <p className="max-w-prose text-xs text-muted-foreground">
-            {archive.archived
-              ? "Nobody is asked for it and it takes no values while archived. Bring it back and it is a Metric in use again."
-              : "Its values, history and Versions stay, but nobody is asked for it any more and it takes no values. You can bring it back at any time."}
-          </p>
         </div>
       )}
       {canDelete && (
-        <div className="space-y-1.5">
-          <Button variant="outline" className="min-h-11 w-full border-destructive text-destructive hover:text-destructive sm:min-h-9 sm:w-auto" onClick={() => openDialog("delete")}>
-            Delete this Metric…
-          </Button>
-          <p className="max-w-prose text-xs text-muted-foreground">Removes the Metric and its values for good. You download a record of them first.</p>
+        <div className={row}>
+          <div className="min-w-0">
+            <p className="font-semibold">Delete</p>
+            <p className="max-w-prose text-muted-foreground">Removes the Metric and its values for good. You download a record of them first.</p>
+          </div>
+          <Button variant="outline" className="min-h-11" onClick={() => openDialog("delete")}>Delete</Button>
         </div>
       )}
-    </section>
+    </>
   );
 }

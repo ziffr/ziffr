@@ -113,6 +113,8 @@ describe("Spreadsheet Sources", () => {
 
   it("tells only the person whose Source holds a Place of the Metric", async () => {
     expect((await spreadsheetSourceFor(me(), sales.id))?.id).toBe(sourceId);
+    // The tab and the line label of their own Place, opened from its sealed detail.
+    expect(await spreadsheetSourceFor(me(), sales.id)).toHaveProperty("line", expect.any(String));
     expect(await spreadsheetSourceFor(t.actor(owner, "owner"), sales.id)).toBeNull();
     expect(await spreadsheetSourceFor(me(), secret.id)).toBeNull();
   });

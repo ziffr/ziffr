@@ -41,7 +41,6 @@ import { HideFromListsInEdit, HideFromListsRow } from "./hide-from-lists-row";
 import { SlugRow } from "./slug-row";
 import { SettingsDanger } from "./settings-danger";
 import { RetentionBox } from "./retention-box";
-import { ValuesFlow } from "./values-flow";
 import { canArchiveMetric } from "@ziffr/core/archived-metrics";
 import { NoOwnTargets, NoValues, TargetsExplained, aboutKind } from "./about-total";
 import { periodChoices } from "../period-choices";
@@ -107,7 +106,7 @@ import { UndoNotes } from "./undo-value-button";
 import { fillInOffer } from "@ziffr/core/fill-in-offer";
 import { canAskNow } from "@ziffr/core/ask-now";
 import { askingStops } from "@ziffr/core/prompt-preview";
-import { MetricWorkflow } from "@/components/metric-workflow";
+import { ArrivalChoice } from "@/components/metric-workflow";
 import { alertMeData } from "./alert-me";
 import type { PeriodState, Workflow } from "@ziffr/core/types";
 import { getGroups, getRawShares, readableActions, visibleDashboards, visibleMetricIds } from "@/lib/access";
@@ -251,11 +250,11 @@ function sourceLine(metric: Pick<Metric, "formula" | "total" | "period">, workfl
 
 /** The line above a fed Metric: the file last used and when the next value is due, or who sends the values. */
 function FedLine({ byFile, senders, mine, last, metric, yearStart, span, otherwise }: {
-  /** The source and next step where no file or Feed is the source. */ otherwise: string; byFile: boolean; senders: string; mine: { id: number; usedAt: string; remind: boolean } | null; last?: string; metric: { id: number; period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
+  /** The source and next step where no file or Feed is the source. */ otherwise: string; byFile: boolean; senders: string; mine: { id: number; usedAt: string } | null; last?: string; metric: { id: number; period: Parameters<typeof periodLabel>[1] }; yearStart: Parameters<typeof periodLabel>[2]; span: string;
 }) {
   if (!byFile) return <p className="text-sm text-muted-foreground">{senders ? `Values are sent by ${senders}.` : otherwise}</p>;
   return (
-    <FileLine reminder={mine ? { metricId: metric.id, on: mine.remind } : undefined} period={last ? periodLabel(last, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
+    <FileLine period={last ? periodLabel(last, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
       next={last ? `Next value due: ${periodLabel(shiftPeriod(last, metric.period, 1), metric.period, yearStart)}, after the ${span} ends.` : null} />
   );
 }
@@ -499,10 +498,9 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           mine={mine} byFile={byFile} canCorrect={Boolean(byHand)} workflows={workflows as Workflow[]} workflowId={workflowId} seen={seenMetrics.map((m) => ({ id: m.id, slug: m.slug, name: m.name, period: m.period, workflow_id: (m as { workflow_id?: number | null }).workflow_id ?? null }))} series={Object.fromEntries(seenMetrics.map((m) => [m.slug, series[m.slug] ?? []]))} last={last?.period} today={today}
           range={range} now={now} derived={derived} formula={formula} yearStart={yearStart} attainmentMethod={attainmentMethod} otherNames={otherNames} notSetUp={notSetUp}
           edit={{ rating, metric: shown, allowedRange: range.forEdit, otherNames, money: moneyUnit(profile!.currency), numberStyle, attainmentMethod, fixed: obs.length > 0 ? "values" : tSeries.length + pSeries.length > 0 ? "series" : null }}
-          workflowCard={!metric.formula && <MetricWorkflow metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} fillIn={fillIn} numberStyle={numberStyle} />}
+          arrival={!metric.formula && <ArrivalChoice metric={metric} yearStart={yearStart} workflowId={workflowId} workflows={workflows as Workflow[]} period={wfPeriod} state={(wfState as PeriodState | null) ?? null} isOwner={isOwner} demo={demo} fillIn={fillIn} numberStyle={numberStyle} people={submits.peopleList} alsoUsedBy={seenMetrics.filter((m) => (m as { workflow_id?: number | null }).workflow_id === workflowId && m.id !== metric.id).length} mine={(workflows as Workflow[]).some((w) => w.id === workflowId && w.owner_id === actor.personId)} />}
           peopleList={!metric.formula && <WhoSubmits part="people" {...submits} />}
           feedList={!metric.formula && <WhoSubmits part="feeds" {...submits} />}
-          flow={<ValuesFlow computed={Boolean(metric.formula)} tokens={tokens} people={peopleById} workflows={workflows as Workflow[]} workflowId={workflowId} metricName={metric.name} />}
           offers={showOffers && <OffersSection metricId={metric.id} metricName={metric.name} offers={offerList} targets={offerTargets} canMake={offersOn} canSwitch={offersOn && (isOwner || actor.role === "owner")} anonymousSwitch={anonymousSwitch} />}
           keep={(!metric.formula || isOwner || archivable) && <>
             {!metric.formula && <RetentionBox metric={metric} demo={demo} suggest={sp.suggest} />}

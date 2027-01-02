@@ -15,10 +15,10 @@ export function StandInSelect({ metricId, submitterId, value, people, guestNote 
   return (
     <div className="text-xs">
       <label className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
-        Stand-in
+        <span className="sr-only">Stand-in</span>
         <NativeSelect size="sm" disabled={pending} value={value ?? ""} className="min-w-44" onChange={(e) => start(async () => { try { unwrap(await setStandIn(metricId, submitterId, e.target.value || null)); router.refresh(); } catch (err) { toast.error("Not done", { description: shown(err) }); } })}>
-          <NativeSelectOption value="">Nobody</NativeSelectOption>
-          {people.filter((p) => p.id !== submitterId).map((p) => <NativeSelectOption key={p.id} value={p.id}>{p.name}</NativeSelectOption>)}
+          <NativeSelectOption value="">Stand-in: nobody</NativeSelectOption>
+          {people.filter((p) => p.id !== submitterId).map((p) => <NativeSelectOption key={p.id} value={p.id}>Stand-in: {p.name}</NativeSelectOption>)}
         </NativeSelect>
       </label>
       {guestNote && <p className="mt-1 text-muted-foreground">{guestNote}</p>}

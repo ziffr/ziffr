@@ -26,6 +26,7 @@ const metric = { id: 7, webForm: true, ways: ["Web form"], workflow: false, arch
 const choices = [{ id: "mia", name: "Mia Contact", kind: "contact" as const }];
 
 async function pick(id: string) {
+  if (!host.querySelector("select")) await press(button("+ Add a person"));
   const select = host.querySelector("select")!;
   await act(async () => { select.value = id; select.dispatchEvent(new Event("change", { bubbles: true })); });
   await press(button("Add…"));
@@ -36,7 +37,7 @@ describe("adding a Submitter", () => {
     await mount(<AddSubmitter metric={metric} choices={[]} invite="may" />);
     expect(host.querySelector("select")).toBeNull();
     expect(host.textContent).toContain("nobody else is left to add");
-    expect(host.querySelector<HTMLAnchorElement>('a[href="/team"]')?.textContent).toBe("Invite someone…");
+    expect(host.querySelector<HTMLAnchorElement>('a[href="/team"]')?.textContent).toBe("Invite someone new");
     act(() => root.unmount()); host.remove();
     await mount(<AddSubmitter metric={metric} choices={[]} invite="ask" />);
     expect(host.textContent).toContain("Ask an Owner or Admin to invite someone.");
@@ -49,6 +50,7 @@ describe("adding a Submitter", () => {
 
   it("with people to add keeps the picker and adds Invite someone beside it", async () => {
     await mount(<AddSubmitter metric={metric} choices={choices} invite="may" />);
+    await press(button("+ Add a person"));
     expect(host.querySelector("select")?.disabled).toBe(false);
     expect(host.querySelector('a[href="/team"]')).not.toBeNull();
   });

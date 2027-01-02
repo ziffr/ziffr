@@ -1,7 +1,8 @@
 "use client";
 // The buttons of the Settings tab that open something (GLOSSARY: Source, Derived Metric, Workflow): "Change source",
 // "Edit formula", "Use a separate one" and "Correct a value". Each only asks; the core decides who may.
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { fileNameKey } from "@/app/sources/spreadsheet/shared";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { FormulaChoice } from "@ziffr/core/derived-metrics";
@@ -15,6 +16,15 @@ import { setMetricFormulaAction } from "./formula-actions";
 import { OPEN_METRIC_DIALOG } from "./settings-danger";
 
 const TAP = "max-md:min-h-11 pointer-coarse:min-h-11";
+
+/** The file a Spreadsheet Source reads: its name (which never leaves this browser), where in it, and when. */
+export function SheetFileLine({ sourceId, rest, uploaded }: { sourceId: number; rest: string; uploaded: string }) {
+  const [name, setName] = useState<string | null>(null);
+  useEffect(() => {
+    try { setName(localStorage.getItem(fileNameKey(sourceId))); } catch { /* no storage: the plain words stand */ }
+  }, [sourceId]);
+  return <>{[name ?? "Your spreadsheet", rest, `uploaded ${uploaded}`].filter(Boolean).join(" · ")}</>;
+}
 
 /** Where a Metric's numbers come from, as "Change source" offers it. */
 export type SourceKind = "people" | "file" | "system" | "calculated";
@@ -44,10 +54,11 @@ export function ChangeSource({ slug, current, now }: { slug: string; current: So
   };
   return (
     <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger className={buttonVariants({ variant: "outline", size: "sm", className: TAP })}>Change source</SheetTrigger>
+      <SheetTrigger className={`inline-flex cursor-pointer items-center text-sm text-muted-foreground underline ${TAP}`}>Change source</SheetTrigger>
       <SheetContent size="wide" className="gap-4 overflow-y-auto p-5">
-        <SheetTitle className="pr-10 leading-snug">Where should the numbers come from?</SheetTitle>
+        <SheetTitle className="pr-10 leading-snug">Change source</SheetTitle>
         <p className="text-sm text-muted-foreground">{now}</p>
+        <p className="text-sm font-medium">Where should the numbers come from?</p>
         <RadioGroup aria-label="Where should the numbers come from?" value={picked} onValueChange={(v) => setPicked(v as SourceKind)}>
           {CHOICES.map((c) => (
             <label key={c.kind} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-data-checked:border-primary has-data-disabled:cursor-default has-data-disabled:opacity-60">
@@ -56,7 +67,7 @@ export function ChangeSource({ slug, current, now }: { slug: string; current: So
             </label>
           ))}
         </RadioGroup>
-        <p className="text-xs text-muted-foreground">Numbers already recorded stay. {picked === "people" && current !== "people" ? "Add the person who types it; a Feed that sends it stays until you remove it." : "Requests and reminders follow the new source."}</p>
+        <p className="text-xs text-muted-foreground">Numbers already recorded stay. {picked === "people" && current !== "people" ? "Add the person who types it; a Feed that sends it stays until you remove it." : "Requests and reminders follow the new source from now on."}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" className={TAP} onClick={() => setOpen(false)}>Back</Button>
           <Button type="button" className={TAP} disabled={picked === current} onClick={use}>Use this source</Button>

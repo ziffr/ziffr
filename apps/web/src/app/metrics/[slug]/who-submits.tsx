@@ -22,6 +22,7 @@ import { AddSubmitter, RemoveSubmitter } from "./submitter-controls";
 import { removingWords } from "./submitter-words";
 import { WAITING_STATE } from "./waiting-words";
 import type { WaitingPerson } from "@ziffr/core/waiting-submitters";
+import { periodWord } from "@/app/sources/spreadsheet/shared";
 import { isPracticeOrShowcase } from "@ziffr/core/practice";
 import { can } from "@ziffr/core/actor";
 import { unreachableSources } from "@ziffr/core/what-works-here";
@@ -99,7 +100,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
         {listed.map((t) => (
           <li key={t.id} className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="flex min-w-0 items-center gap-x-2">
-              <Person p={people[t.submitter_id]} />
+              <span className="flex min-w-0 flex-col"><Person p={people[t.submitter_id]} />{workflow && <span className="text-xs text-muted-foreground">Asked for each {periodWord(metric.period)}’s number</span>}</span>
             </span>
             {isOwner && !demo && <StandInSelect metricId={metric.id} submitterId={t.submitter_id} value={t.stand_in_id ?? null} people={peopleList.filter((x) => x.id !== t.submitter_id)} guestNote={guestStandIn[t.submitter_id] ? `A Guest cannot fill in for ${people[t.submitter_id]?.name.split(" ")[0] ?? "them"}: choose another Stand-in.` : undefined} />}
             {canEdit && !isOwner && t.stand_in_id && (() => {
@@ -138,7 +139,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
       </>)}
       {part === "feeds" && (canEdit || tokens.some((t) => t.feed)) && (
         <div>
-          <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>
+          {!tokens.some((t) => t.feed) && <p className="mb-2 text-xs text-muted-foreground">A Feed sends values from another system, without anyone typing. An Owner or Admin makes Feeds on Connections.</p>}
           <ul className="space-y-2">
             {tokens.filter((t) => t.feed).map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2">

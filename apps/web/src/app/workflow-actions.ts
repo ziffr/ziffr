@@ -6,6 +6,7 @@ import { attempt } from "@/lib/action-result";
 import { inDemoVisit } from "@/lib/demo-visit-action";
 import { demoTextForVisit } from "@ziffr/core/demo-text";
 import * as wf from "@ziffr/core/workflows";
+import * as rhythm from "@ziffr/core/schedule-rhythm";
 import * as webhookStart from "@ziffr/core/workflow-webhook-start";
 import * as questions from "@ziffr/core/questions";
 import * as sendStatus from "@ziffr/core/snapshot-status";
@@ -189,6 +190,14 @@ export async function separateWorkflow(metricId: number, workflowId: number) {
     const actor = await currentActor();
     const copy = await wf.duplicateWorkflow(actor, Number(workflowId));
     await wf.setMetricWorkflow(actor, Number(metricId), copy, { from: Number(workflowId) });
+    done();
+  });
+}
+
+/** "Someone approves it first" (an Approver) or "published straight away" (null) for one Metric; the core checks who may. */
+export async function setMetricApproval(metricId: number, approver: string | null) {
+  return attempt(async () => {
+    await rhythm.setMetricApproval(await currentActor(), Number(metricId), approver);
     done();
   });
 }

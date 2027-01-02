@@ -22,11 +22,11 @@ describe("Archive and delete", () => {
   });
   it("offers Archive and Delete to who may, and asks the toolbar to open the dialog", async () => {
     await mount({ allowed: true, archived: false }, true);
-    expect(host.textContent).toContain("Danger zone");
+    expect(host.textContent).toContain("Removes the Metric and its values for good.");
     const seen: string[] = [];
     window.addEventListener(OPEN_METRIC_DIALOG, (e) => seen.push((e as CustomEvent<string>).detail));
     const buttons = [...host.querySelectorAll("button")];
-    expect(buttons.map((b) => b.textContent)).toEqual(["Archive this Metric…", "Delete this Metric…"]);
+    expect(buttons.map((b) => b.textContent)).toEqual(["Archive", "Delete"]);
     await act(async () => { buttons.forEach((b) => b.click()); });
     expect(seen).toEqual(["archive", "delete"]);
   });
