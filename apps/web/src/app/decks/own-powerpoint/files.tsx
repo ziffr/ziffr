@@ -10,6 +10,7 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { shown, unwrap } from "@/lib/action-error";
 import { removeFile } from "./actions";
+import { PPTX_ACCEPT, uploadOwnPowerpoint } from "./upload";
 
 type File_ = { id: string; name: string; bytes: number; day: string };
 
@@ -25,16 +26,10 @@ export function Files({ files, included }: { files: File_[]; included: boolean }
   async function upload(file: globalThis.File) {
     setBusy(true);
     setProblem("");
-    try {
-      const res = await fetch("/api/own-powerpoint", { method: "POST", headers: { "x-ziffr-upload": "1", "x-ziffr-name": encodeURIComponent(file.name) }, body: file });
-      const answer = (await res.json().catch(() => ({}))) as { id?: string; error?: string };
-      if (!res.ok || !answer.id) setProblem(answer.error ?? "The file could not be uploaded. Try again.");
-      else router.push(`/decks/own-powerpoint/${answer.id}`);
-    } catch {
-      setProblem("The upload was cut off. Try again.");
-    } finally {
-      setBusy(false);
-    }
+    const answer = await uploadOwnPowerpoint(file);
+    if ("error" in answer) setProblem(answer.error);
+    else router.push(`/decks/own-powerpoint/${answer.id}`);
+    setBusy(false);
   }
 
   const remove = async (f: File_) => {
@@ -54,12 +49,12 @@ export function Files({ files, included }: { files: File_[]; included: boolean }
       {included ? (
         <Field className="stock mb-6 rounded-[var(--radius-card)] p-4">
           <FieldLabel htmlFor="own-powerpoint">Upload a PowerPoint (.pptx, up to 10 MB)</FieldLabel>
-          <Input id="own-powerpoint" type="file" accept=".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation" disabled={busy}
+          <Input id="own-powerpoint" type="file" accept={PPTX_ACCEPT} disabled={busy}
             onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void upload(f); }} />
           {busy && <p role="status" className="text-sm text-muted-foreground">Uploading…</p>}
         </Field>
       ) : (
-        <p className="stock mb-6 rounded-[var(--radius-card)] p-4 text-sm">Your plan does not include filling your own PowerPoint. You can still delete your files.</p>
+        <p className="stock mb-6 rounded-[var(--radius-card)] p-4 text-sm">Filling your own PowerPoint is not available here any more. You can still delete your files.</p>
       )}
       <p role="alert" className="mb-3 text-sm text-destructive empty:hidden">{problem}</p>
       {files.length === 0 ? <p className="text-muted-foreground">No files yet.</p> : (

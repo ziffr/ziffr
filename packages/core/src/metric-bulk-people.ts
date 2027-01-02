@@ -7,7 +7,7 @@ import { getGroups, getShares, peopleFor, visibilityOfMany } from "./access";
 import { Refused, type Actor } from "./actor";
 import { startAsking, type AskingRun } from "./asking-run";
 import { db } from "./db";
-import { deliverNotice, deliverPrompt } from "./deliveries";
+import { deliverNotice } from "./deliveries";
 import { withheldDerived } from "./derived-owner";
 import { closedForOutsiders } from "./derived-offered";
 import { cellsAmong } from "./hierarchy-access";
@@ -202,7 +202,7 @@ async function add(actor: Actor, context: SubmitterContext, m: Metric, person: s
       if (program && submitterId === actor.personId && (m as Metric & { workflow_id?: number | null }).workflow_id == null) return false;
       try {
         // Before the claim: a fed Metric asks nobody, so it must not use up a first Prompt.
-        if (await isFedMetric(metricId)) {
+        if (await isFedMetric(metricId, submitterId)) {
           context.fed.push(m.name);
           return false;
         }
@@ -217,10 +217,8 @@ async function add(actor: Actor, context: SubmitterContext, m: Metric, person: s
           if (program) context.held += 1;
           return false;
         }
-        const step = context.run.step();
-        const outcome = await deliverPrompt({ metricId, submitterId, senderId: by, into: step.into, onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
-        await step.done(async () => {});
-        return outcome;
+        const { askNewSubmitter } = await import("./workflow-engine");
+        return await askNewSubmitter(metricId, submitterId, by, context.run, { onlyCombined: () => { context.below += 1; }, tellNotSent: (n) => context.notSent.push(n) });
       } catch (e) {
         // The person is added; the next scheduled ask includes the Metric.
         console.error(`Bulk change: could not ask now (${(e as Error)?.name ?? "error"})`);

@@ -94,7 +94,7 @@ const KEPT_BY: Record<string, string> = {
   // In the browser, to Ziffr itself.
   "apps/web/src/app/welcome/import/form.tsx": "the browser, to Ziffr",
   "apps/web/src/app/decks/own-powerpoint/[id]/new-version.tsx": "the browser, to Ziffr",
-  "apps/web/src/app/decks/own-powerpoint/files.tsx": "the browser, to Ziffr",
+  "apps/web/src/app/decks/own-powerpoint/upload.ts": "the browser, to Ziffr",
   "apps/web/src/canvas/series-store.tsx": "the browser, to Ziffr",
   "apps/web/src/lib/goals-ask.ts": "the browser, to Ziffr",
   "apps/web/src/views/what-changed.tsx": "the browser, to Ziffr",

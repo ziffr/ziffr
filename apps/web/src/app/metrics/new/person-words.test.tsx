@@ -19,6 +19,13 @@ describe("what New metric says about a new person", () => {
     expect(newPersonRole("ben@other.test", outside)).toBe("guest");
     expect(newPersonRole("ben@other.test", { ...outside, mayAddNew: false })).toBeUndefined();
   });
+  it("promises no request with the box unticked", () => {
+    for (const outcome of ["asked", "invited_and_asked", "invited", "waiting", "added"] as const) {
+      const words = personWords("Ben", outcome, undefined, true);
+      expect(words).toContain("No request is sent.");
+      expect(words).not.toMatch(/asked/);
+    }
+  });
   it("reads only JSON of a bounded size", () => {
     expect(newPeopleFrom('[{"name":"A","email":"a@b.test"}]')).toHaveLength(1);
     for (const bad of [null, "", "{", "x".repeat(20001)]) expect(newPeopleFrom(bad)).toEqual([]);

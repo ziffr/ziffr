@@ -47,6 +47,7 @@ export async function setViewer(id: string) {
 async function metricFromForm(form: FormData): Promise<ActionError | { id: number; slug: string; partly: boolean; left: string; feedId: string }> {
   const num = (k: string) => (form.get(k) === null || form.get(k) === "" ? null : Number(form.get(k)));
   const actor = await currentActor();
+  const fed = Boolean(form.get("connect_way") || form.get("new_feed") || form.get("feeds"));
   // Extra settings can be refused for reasons the form cannot check, so those are answered in words and the form stays.
   const run = form.get("settings") || form.get("new_people") ? attemptAsVisitor : asVisitor;
   // People named by name and address, and in a trial those who wait, are added once the Metric exists; the core says who is asked.
@@ -59,6 +60,9 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
     workflowId: num("workflow_id"), duplicateOf: num("duplicate_of"), connectWay: String(form.get("connect_way") ?? ""), hidden: form.get("hidden") === "1",
     sources: form.getAll("sources").map(String), submitters, feeds: form.getAll("feeds").map(String).slice(0, 21),
     askMe: form.get("ask_me") !== "0",
+    // A Metric fed by a spreadsheet, a system or a Feed asks nobody; else what the "Ask me every …" box said, if shown.
+    fed,
+    askEvery: fed ? false : form.has("ask_every") ? form.get("ask_every") === "1" : undefined,
   })).catch((e) => {
     // The Workspace Limit: back to the same form, which says why (the words are read there, never sent in the URL).
     if (e instanceof LimitReached) return null;
@@ -75,7 +79,7 @@ async function metricFromForm(form: FormData): Promise<ActionError | { id: numbe
   let feedId = String(form.get("feeds") ?? "");
   let partly = "warning" in made && Boolean(made.warning);
   // What of the people named could not be done: each has its own words on the Metric's page.
-  const left = `${"peopleLeftOut" in made && made.peopleLeftOut ? "&left=1" : ""}${"standInsLeftOut" in made && made.standInsLeftOut ? "&standin=1" : ""}`;
+  const left = `${"notAsked" in made && made.notAsked ? "&notasked=1" : ""}${"peopleLeftOut" in made && made.peopleLeftOut ? "&left=1" : ""}${"standInsLeftOut" in made && made.standInsLeftOut ? "&standin=1" : ""}`;
   if (newFeed && "id" in made) {
     try {
       const by = await currentActor();

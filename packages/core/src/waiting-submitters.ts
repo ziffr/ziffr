@@ -81,7 +81,9 @@ const existingId = (p: unknown): string | null => {
  * address becomes a Contact (Owner and Admins only). Outside a trial everyone is asked as always. In a trial, a colleague
  * at the Owner's company domain is invited and asked at once; anyone else is written down, sent nothing, and invited
  * once the Owner has recorded a first value. People who accepted are asked at once. */
-export async function addPeopleAsSubmitters(actor: Actor, metricId: number, people: PersonToAdd[], effects: MetricEffects = metricEffects, transport?: MailTransport): Promise<AddedPerson[]> {
+export async function addPeopleAsSubmitters(actor: Actor, metricId: number, people: PersonToAdd[], effects: MetricEffects = metricEffects, transport?: MailTransport,
+  /** Nobody is to be sent a request (the "Ask me every …" box): those who wait are still invited, never asked. */
+  noRequest = false): Promise<AddedPerson[]> {
   const metric = await editableMetric(actor, metricId, "who submits");
   if (metric.formula) throw new Refused("A calculated Metric has no Submitters.");
   const ws = actor.workspaceId;
@@ -149,7 +151,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
   const later = all.filter((id) => plan.get(id) === "waiting" || plan.get(id) === "invited");
   if (later.length) {
     const invitedAt = new Date().toISOString();
-    const { error } = await db().from("waiting_submitters").upsert(later.map((id) => ({ metric_id: metricId, person_id: id, workspace_id: ws, added_by: actor.personId, invited_at: plan.get(id) === "invited" ? invitedAt : null })), { onConflict: "metric_id,person_id" });
+    const { error } = await db().from("waiting_submitters").upsert(later.map((id) => ({ metric_id: metricId, person_id: id, workspace_id: ws, added_by: actor.personId, invited_at: plan.get(id) === "invited" ? invitedAt : null, do_not_ask: noRequest })), { onConflict: "metric_id,person_id" });
     if (error) throw new Error("The people could not be noted.");
   }
   const asked = new Set<string>();
@@ -158,7 +160,7 @@ export async function addPeopleAsSubmitters(actor: Actor, metricId: number, peop
     // Nothing at all is made for somebody who waits: no Prompt, not even one kept in the Outbox.
     promptSubmitter: async (m, id, by) => {
       const what = plan.get(id);
-      if (what === "waiting" || what === "invited" || what === "added") return false;
+      if (noRequest || what === "waiting" || what === "invited" || what === "added") return false;
       const r = await effects.promptSubmitter(m, id, by);
       if (r !== false) asked.add(id);
       return r;
@@ -268,8 +270,10 @@ export async function createWithPeople<T extends object>(actor: Actor, submitter
   const made = await create(ids.filter((id) => !contacts.includes(id)), hold);
   const metricId = (made as { id?: unknown } | null)?.id;
   if (typeof metricId !== "number" || !later.length) return made;
+  // Where nobody is to be asked (the "Ask me every …" box), those added now get no first request either.
+  const quiet = Boolean((made as { quiet?: boolean }).quiet);
   try {
-    for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), effects, transport);
+    for (let i = 0; i < later.length; i += SUBMITTERS_PER_CHANGE) await addPeopleAsSubmitters(actor, metricId, later.slice(i, i + SUBMITTERS_PER_CHANGE), effects, transport, quiet);
   } catch (e) {
     console.error(`Waiting Submitters: not everyone could be added to a new Metric (${e instanceof Error ? e.message : "error"}).`);
     // A Stand-in is set on a Submitter's Token, which may not be there.
@@ -342,13 +346,21 @@ export async function joiningSubmitters(actor: Actor, metricId: number): Promise
   }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
-type Row = { metric_id: number; person_id: string; added_by: string };
+type Row = { metric_id: number; person_id: string; added_by: string; do_not_ask?: boolean };
+
+/** "Do not ask" (the unticked "Ask me every …" box) holds only until the Metric follows a Workflow, which asks. */
+async function mayAskWaiting(row: Row): Promise<boolean> {
+  if (!row.do_not_ask) return true;
+  const { data, error } = await db().from("metrics").select("workflow_id").eq("id", row.metric_id).maybeSingle();
+  if (error) throw new Error("The Metric could not be read.");
+  return Boolean(data?.workflow_id);
+}
 
 /** Invites (and asks, for a colleague) whoever waits in a Workspace and may be now. Called when a value is recorded and
  * by the scheduled run. Each row is claimed in one statement, so two calls send once. Never throws. */
 export async function releaseWaiting(workspaceId: string, transport?: MailTransport, effects: MetricEffects = metricEffects): Promise<void> {
   try {
-    const { data, error } = await db().from("waiting_submitters").select("metric_id, person_id, added_by").eq("workspace_id", workspaceId).is("invited_at", null).order("created_at").limit(100);
+    const { data, error } = await db().from("waiting_submitters").select("metric_id, person_id, added_by, do_not_ask").eq("workspace_id", workspaceId).is("invited_at", null).order("created_at").limit(100);
     if (error) throw new Error("Who is waiting could not be read.");
     const rows = (data ?? []) as Row[];
     if (!rows.length) return;
@@ -402,7 +414,7 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
           }
         }
         if (!rules || (colleague && there === "emailed" && !c?.slack_handle && !c?.phone)) {
-          await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);
+          if (await mayAskWaiting(row)) await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);
           await gone();
         }
       } catch (e) {
@@ -417,7 +429,7 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
 
 /** Takes what waited for a Contact who is joining, before the merge moves their history to their own person. */
 export async function takeWaiting(workspaceId: string, contactId: string): Promise<Row[]> {
-  const { data } = await db().from("waiting_submitters").delete().eq("workspace_id", workspaceId).eq("person_id", contactId).select("metric_id, person_id, added_by");
+  const { data } = await db().from("waiting_submitters").delete().eq("workspace_id", workspaceId).eq("person_id", contactId).select("metric_id, person_id, added_by, do_not_ask");
   return (data ?? []) as Row[];
 }
 
@@ -425,6 +437,7 @@ export async function takeWaiting(workspaceId: string, contactId: string): Promi
 export async function askJoined(rows: Row[], joinerId: string, effects: MetricEffects = metricEffects): Promise<void> {
   for (const row of rows) {
     try {
+      if (!(await mayAskWaiting(row))) continue;
       await effects.promptSubmitter(row.metric_id, joinerId, row.added_by);
     } catch (e) {
       console.error(`Waiting Submitters: someone who joined could not be asked (${e instanceof Error ? e.message : "error"}).`);

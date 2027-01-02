@@ -11,7 +11,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
-import { askMeWords, type AskMe } from "./ask-me-words";
+import Link from "next/link";
+import { askMeWords, everyWords, whoIsAsked, type AskMe } from "./ask-me-words";
 import { periodReason, TemplatePicker, templatePeriods, type PickerTemplate } from "@/components/template-picker";
 import { PERIOD_LABEL } from "@ziffr/core/periods";
 import type { Period } from "@ziffr/core/types";
@@ -36,6 +37,9 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const [now, setNow] = useState(true);
   // A fed Metric asks nobody, so "From a system" offers no "Ask me now".
   const mine = mode === "people" && Boolean(askMe) && chosen.includes(viewer);
+  // The Workflow chosen further down the same form (More options, or a duplicate's kept one) wins over "Ask me every …".
+  const root = useRef<HTMLDivElement>(null);
+  const [workflow, setWorkflow] = useState(askMe?.workflowId ?? "");
   const [added, setAdded] = useState<{ key: number; name: string; email: string }[]>([]);
   const nextKey = useRef(0);
   const change = (key: number, part: Partial<{ name: string; email: string }>) => setAdded((rows) => rows.map((r) => (r.key === key ? { ...r, ...part } : r)));
@@ -45,18 +49,22 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
   const reaches = (o: string) => o !== "waiting" && o !== "added";
   // With "From a system" chosen, people picked or typed before stay on screen state but are not posted or asked.
   const posted = mode === "people" ? chosen : chosen.filter((id) => id === viewer);
-  const sends = mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)) || (chosen.includes(viewer) && now));
+  const byId = new Map(people.map((p) => [p.id, p]));
+  const every = !workflow && (mine || (mode === "people" && (others.length > 0 || newOnes.length > 0))) ? askMe?.every?.[period as Period] : undefined;
+  const quiet = Boolean(every) && !now;
+  const sends = !quiet && mode === "people" && (others.some((id) => reaches(outcomeOf(id))) || newOnes.some((r) => reaches(r.outcome)) || (chosen.includes(viewer) && now));
+  const asked = [...(mine ? ["me"] : []), ...(mode === "people" ? [...others.map((id) => byId.get(id)?.name.split(" ")[0] ?? "them"), ...newOnes.map((r) => r.name.trim().split(" ")[0])] : [])];
   useEffect(() => { onSends?.(sends); }, [sends, onSends]);
-  // The Workflow is chosen further down the same form (More options); its next day is said beside the choice.
-  const root = useRef<HTMLDivElement>(null);
-  const [workflow, setWorkflow] = useState(askMe?.workflowId ?? "");
   useEffect(() => {
     const form = root.current?.closest("form");
-    const read = (e: Event) => { const t = e.target as HTMLSelectElement; if (t.matches("[data-workflow-select]")) setWorkflow(t.value); };
+    const read = (e: Event) => {
+      const t = e.target as HTMLInputElement;
+      if (t.matches("[data-workflow-select]")) setWorkflow(t.value);
+      else if (t.name === "workflow_id") setWorkflow(t.checked ? t.value : "");
+    };
     form?.addEventListener("change", read);
     return () => form?.removeEventListener("change", read);
   }, []);
-  const byId = new Map(people.map((p) => [p.id, p]));
   const label = (p: Sender) => (p.id === viewer ? "You" : p.name);
   const isNew = feed === "new" && mayCreateFeeds;
   const feedName = isNew ? newName.trim() : feeds.find((f) => f.id === feed)?.name;
@@ -74,7 +82,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
 
   return (
     <div ref={root} className="grid gap-4">
-        {mine && !now && <input type="hidden" name="ask_me" value="0" />}
+        {every ? <input type="hidden" name="ask_every" value={now ? "1" : "0"} /> : mine && !now && <input type="hidden" name="ask_me" value="0" />}
         {posted.map((id) => <input key={id} type="hidden" name="submitters" value={id} />)}
         {mode === "people" && added.length > 0 && <input type="hidden" name="new_people" value={JSON.stringify(added.map(({ name, email }) => ({ name, email })))} />}
         {mode === "feed" && !demo && feed && !isNew && <input type="hidden" name="feeds" value={feed} />}
@@ -108,7 +116,19 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
               onPick={(id) => setChosen((c) => (c.includes(id) ? c : [...c, id]))}
             />
           </div>
-          {mine && askMe && (
+          {every && (
+            <div className="grid gap-1 rounded-[var(--radius-card)] border border-border p-3 text-sm">
+              <label className="flex min-h-11 items-start gap-3">
+                <NativeCheckbox className="mt-0.5 size-5 sm:size-4" checked={now} onChange={(e) => setNow(e.target.checked)} />
+                <span className="grid gap-1">
+                  <span className="font-medium [overflow-wrap:anywhere]">Ask {whoIsAsked(asked)} every {period}</span>
+                  <span className="text-muted-foreground [overflow-wrap:anywhere]">{now ? everyWords(every, asked.length === 1 && mine) : "Nobody is asked. Values can still be entered on the Metric's page."}</span>
+                </span>
+              </label>
+              {now && <Link href={every.workflowId ? `/workflows/${every.workflowId}` : "/workflows"} target="_blank" className="ml-8 inline-flex min-h-11 items-center justify-self-start underline sm:min-h-0">Change</Link>}
+            </div>
+          )}
+          {!every && mine && askMe && (
             <label className="flex min-h-11 items-start gap-3 rounded-[var(--radius-card)] border border-border p-3">
               <NativeCheckbox className="mt-0.5 size-5 sm:size-4" checked={now} onChange={(e) => setNow(e.target.checked)} />
               <span className="grid gap-1 text-sm">
@@ -119,7 +139,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
           )}
           {others.length > 0 && (
             <ul className="grid gap-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-              {others.map((id) => byId.get(id) && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id), outlook?.roles[id])}</li>)}
+              {others.map((id) => byId.get(id) && (!quiet || outcomeOf(id) !== "asked") && <li key={id}>{personWords(byId.get(id)!.name, outcomeOf(id), outlook?.roles[id], quiet)}</li>)}
             </ul>
           )}
           {added.map((r, i) => {
@@ -137,7 +157,7 @@ export function WhoSendsIt({ mode, people, initial, viewer, feeds, mayCreateFeed
                     <X className="size-4" aria-hidden />
                   </Button>
                 </div>
-                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role)}</p>}
+                {known && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]" role="status">{r.name.trim()} is new. {personWords(r.name.trim(), known.outcome, known.role, quiet)}</p>}
               </div>
             );
           })}

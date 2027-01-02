@@ -17,10 +17,16 @@ export function newPersonRole(email: string, outlook: PeopleOutlook | undefined)
 /** "a Member" or "a Guest". */
 const roleWords = (role: InvitedRole) => ({ member: "a Member", guest: "a Guest", admin: "an Admin", owner: "an Owner" })[role];
 
-/** The sentence for one person. No address in it. */
-export function personWords(name: string, outcome: AddedPerson["outcome"], role?: InvitedRole): string {
+/** The sentence for one person. No address in it. `quiet`: the "Ask me every …" box is unticked, so no request is promised. */
+export function personWords(name: string, outcome: AddedPerson["outcome"], role?: InvitedRole, quiet = false): string {
   const joins = role ? `${name} will join as ${roleWords(role)}. ` : "";
-  return joins + outcomeWords(name, outcome);
+  return joins + (quiet ? quietWords(name, outcome) : outcomeWords(name, outcome));
+}
+
+function quietWords(name: string, outcome: AddedPerson["outcome"]): string {
+  if (outcome === "invited_and_asked" || outcome === "invited") return `${name} gets an invitation when you save. No request is sent.`;
+  if (outcome === "waiting") return `${name} is written down and will be invited later. No request is sent.`;
+  return `${name} is added. No request is sent.`;
 }
 
 function outcomeWords(name: string, outcome: AddedPerson["outcome"]): string {

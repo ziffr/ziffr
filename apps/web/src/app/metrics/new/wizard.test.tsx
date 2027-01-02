@@ -26,14 +26,14 @@ import { MetricWizard, type WizardInitial } from "./wizard";
 let host: HTMLElement; let root: Root;
 const choices = { viewer: "u1", members: [], groups: [], workflows: [], offerTargets: [], tags: [], dashboards: [], feeds: [], allowedRange: false, sources: [] } as never;
 
-async function mount(initial: Partial<WizardInitial> = {}, name = "") {
+async function mount(initial: Partial<WizardInitial> = {}, name = "", more: Record<string, unknown> = {}) {
   host = document.createElement("div"); document.body.appendChild(host); root = createRoot(host);
   await act(async () => {
     root.render(
       <MetricWizard
         once="x" initial={{ rating: false, source: "someone", way: "formula", ...initial }}
         start={{ name, description: "", calculationNote: "", unit: "", unitPosition: "after", format: "number", decimals: 0, period: "month", polarity: "higher", targetMin: null, targetMax: null, fromCatalogId: null, duplicateOf: null }}
-        data={{ people: [{ id: "u1", name: "Ada", role: "owner", color: "#000" }], submitters: ["u1"], viewer: "u1", feeds: [{ id: "f1", name: "n8n" }], mayCreateFeeds: true, templates: [], demo: false, askMe: { email: "ada@example.com", ways: ["email"], workflowId: "", workflows: [] }, formulas: [], totals: [], yearStart: { month: 1, day: 1 } as never, today: "2026-12-31", choices, workflow: null, isCopy: false, hidden: false }}
+        data={{ people: [{ id: "u1", name: "Ada", role: "owner", color: "#000" }], submitters: ["u1"], viewer: "u1", feeds: [{ id: "f1", name: "n8n" }], mayCreateFeeds: true, templates: [], demo: false, askMe: { email: "ada@example.com", ways: ["email"], workflowId: "", workflows: [], ...more }, formulas: [], totals: [], yearStart: { month: 1, day: 1 } as never, today: "2026-12-31", choices, workflow: null, isCopy: false, hidden: false }}
         ratingsAvailable ownerName="Ada" money={{ unit: "€", unit_position: "after" }} numberStyle={"en" as never}
         catalog={[]} own={[]} packs={[]} fit={null} fromFile={false} moreOptions={null}
       />,
@@ -96,6 +96,19 @@ describe("New metric in three steps", () => {
     expect(host.textContent).toContain("This Metric has no Workflow");
     await press("Save");
     expect((actions.createMetric.mock.calls[0]![0] as FormData).get("ask_me")).toBe("0");
+  });
+
+  it("offers Ask me every month, ticked, and posts what the box says", async () => {
+    const next = { day: "2027-02-01", hour: 8, way: "by email", problem: null, workflowId: null };
+    await mount({}, "Deals", { every: { day: next, week: next, month: next, quarter: next, year: next } });
+    await press("Next");
+    await press("Next");
+    expect(host.textContent).toContain("Ask me every month");
+    expect(host.textContent).toContain("first request now, then on 1 February at 08:00 by email");
+    expect(form().get("ask_every")).toBe("1");
+    await act(async () => { host.querySelector<HTMLElement>('label input[type="checkbox"]')!.click(); });
+    await press("Save");
+    expect((actions.createMetric.mock.calls[0]![0] as FormData).get("ask_every")).toBe("0");
   });
 
   it("says Next for a spreadsheet file and Create and connect for a system, and posts the Feed only for a system", async () => {

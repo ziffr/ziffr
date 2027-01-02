@@ -156,7 +156,7 @@ const waitingFor = (actor: Actor, metric: { id: number; formula?: unknown }, may
 const joiningFor = (actor: Actor, metric: { id: number; formula?: unknown }, mayChange: boolean, justMade: string | undefined, demo: boolean) => (mayChange && justMade && !demo && !metric.formula ? joiningSubmitters(actor, metric.id) : Promise.resolve([]));
 
 /** The sentence over a just-created Metric: a Derived Metric needs no values, so it says so instead of "no values yet". */
-function CreatedNote({ joining, derived, total, note, demo, tagsLeftOut, partly, left, standIn, waiting }: { joining: string; left: boolean; standIn: boolean; waiting: string; derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
+function CreatedNote({ joining, derived, total, note, demo, tagsLeftOut, partly, left, standIn, waiting, notAsked }: { notAsked: boolean; joining: string; left: boolean; standIn: boolean; waiting: string; derived: boolean; total: boolean; note: string | null; demo: boolean; tagsLeftOut: string[]; partly: boolean }) {
   return (
     <Card className="mb-3"><CardContent>
       <span className="font-medium">Metric created.</span>{" "}
@@ -165,6 +165,7 @@ function CreatedNote({ joining, derived, total, note, demo, tagsLeftOut, partly,
       {joining && <p className="mt-1">{joining}</p>}
       {waiting && <p className="mt-1">{waiting}</p>}
       {partly && <p className="mt-1">{NEW_METRIC_PARTLY}</p>}
+      {notAsked && <p className="mt-1">Nobody will be asked for it: Ziffr could not set up a Workflow for you. Values can still be entered here.</p>}
       {left && <p className="mt-1">Not everyone you named could be added. Check Who submits on the Settings tab.</p>}
       {standIn && <p className="mt-1">The Stand-in could not be set. The Metric Owner can set it under Who submits on the Settings tab.</p>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
@@ -253,7 +254,7 @@ function FedLine({ byFile, senders, mine, last, metric, yearStart, span }: {
   );
 }
 
-export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; left?: string; standin?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string; ask?: string }> }) {
+export default async function MetricPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ vs?: string; created?: string; partly?: string; left?: string; standin?: string; notasked?: string; bp?: string; full?: string; tab?: string; suggest?: string; basis?: string; range?: string; back?: string | string[]; template?: string; feed?: string; ask?: string }> }) {
   const { slug } = await params;
   const sp = await searchParams;
   // The old Analysis tab is the Analysis Canvas now, with this Metric on it; old links and bookmarks go there.
@@ -438,7 +439,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   return (
     // The whole page is the reading column, so header, tabs and cards end at the same edge. History keeps the full width: its two tables stand side by side.
     <div className={WIDE_TABS.has(tab) ? undefined : "layout-reading"}>
-      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} left={Boolean(sp.left)} standIn={Boolean(sp.standin)} waiting={waitingNote(waiting, actor.role === "owner")} joining={joiningNote(joining)} />}
+      {sp.created && <CreatedNote derived={Boolean(metric.formula)} total={Boolean(metric.total)} note={createdNote} demo={demo} tagsLeftOut={tagsLeftOff} partly={Boolean(sp.partly)} left={Boolean(sp.left)} standIn={Boolean(sp.standin)} notAsked={Boolean(sp.notasked)} waiting={waitingNote(waiting, actor.role === "owner")} joining={joiningNote(joining)} />}
       <ConnectIt empty={all.length === 0} actor={actor} id={metric.id} by={metric.connect_way} slug={slug} />
       <DetailPage {...header}>
 

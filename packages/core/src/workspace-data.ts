@@ -4,6 +4,7 @@ import { holdsForecast } from "./forecasts";
 import { currentForecasts, forecastObservation } from "./forecast-values";
 import { withoutLocked } from "./kit-lock";
 import { db } from "./db";
+import { fillersIn } from "./feed-people";
 import { withoutRound } from "./approval-takers";
 import { openRow, openRows } from "./sealed-columns";
 import { workspaceCipher } from "./workspace-keys";
@@ -335,11 +336,22 @@ export async function getSeriesOf(ws: string, metrics: Metric[], ids: number[], 
  * across requests, nor in a server action). The row is not for a browser: a caller takes only what it may show. */
 export async function metricRow(ws: string, metricId: number) {
   const { data } = await metricRowOnce(ws, String(metricId));
-  return { data: data ? { ...data } : null };
+  if (!data) return { data: null };
+  // Whose spreadsheets fill it is read along with the row, and handed out only by `metricFillers`.
+  const row = { ...data } as Record<string, unknown>;
+  delete row.spreadsheet_places;
+  return { data: row as typeof data };
+}
+
+/** The people whose own spreadsheet has a place for the Metric, from `metricRow`'s one read. Person ids: for the core to
+ * decide who is asked, never to be sent on. */
+export async function metricFillers(ws: string, metricId: number): Promise<Set<string>> {
+  const { data } = await metricRowOnce(ws, String(metricId));
+  return new Set(fillersIn((data as { spreadsheet_places?: unknown } | null)?.spreadsheet_places));
 }
 
 const metricRowOnce = memoised("metric-row", async (ws: string, metricId: string) =>
-  db().from("metrics").select("*").eq("id", Number(metricId)).eq("workspace_id", ws).maybeSingle());
+  db().from("metrics").select("*, spreadsheet_places(spreadsheet_sources(person_id))").eq("id", Number(metricId)).eq("workspace_id", ws).maybeSingle());
 
 /** Every Action of a Workspace (see below); the newest closed ones only. */
 export async function getActions(ws: string, filter?: { metricId?: number }): Promise<Action[]> {

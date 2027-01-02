@@ -12,6 +12,7 @@ import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
 import { db } from "./db";
+import { sheetFillers } from "./feed-people";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
 import { sentBackNote } from "./period-still-asked";
 import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
@@ -139,6 +140,8 @@ async function feedsAmong(ids: string[]): Promise<Map<string, string>> {
  * owner was told at step `i` while that step still has Stand-ins to ask. */
 const ASK_UNFINISHED = -1;
 const ownerTold = (i: number) => -(i + 2);
+/** The first request went out for a period whose Due Date had already passed: its missing-value Alert does not fire. */
+const ASKED_OVERDUE = -999;
 /** Step `i` could not be sent for the submitter holding this Token: only they are tried again (under 100 steps). */
 const sendFailed = (i: number, tokenId: number) => -(1000 + tokenId * 100 + i);
 const isSendFailed = (marker: number, i: number) => marker <= -1000 && (-marker - 1000) % 100 === i;
@@ -290,7 +293,7 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
     const due = dueDate(period, m.period, ctx.wf.config);
     if (!state && !asksOverdue && (await dueBeforeFollowing({ id: m.id, created_at: String(row.created_at) }, period, due, timeZone))) continue;
     // The day after the Due Date, with still no value: the Alerts that wait for that fire, once per period.
-    await checkMissingAlerts(workspaceId, m.id, period, due, asOf);
+    if (!state?.done_steps.includes(ASKED_OVERDUE)) await checkMissingAlerts(workspaceId, m.id, period, due, asOf);
     if (asOf > due) await announceMissing(m.id, period);
     const done = new Set(state?.done_steps ?? []);
     // The lead of an upper Hierarchy item is asked when everything below is in, on the Due Date at the latest (spec 0131).
@@ -305,11 +308,13 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
       // Reminders that fell due while the question waited are not sent on top of it.
       if (below) for (const [i, s] of wf.config.steps.entries()) if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) done.add(i);
     }
-    const people = await whoToAsk(m.id, asOf);
+    // Someone whose own spreadsheet fills the Metric is not asked, nor is anyone in their place (GLOSSARY: Feed).
+    const [submitting, fillers] = await Promise.all([whoToAsk(m.id, asOf), sheetFillers(m.id)]);
+    const people = submitting.filter((p) => !fillers.has(p.submitter));
     const { data: feedTokens } = await db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null);
     const feeds = [...(await feedsAmong((feedTokens ?? []).map((t) => t.submitter_id as string))).values()];
     // Fed (as isFedMetric says, from what is already read): Ziffr asks no person, so an escalation to a Stand-in reaches nobody.
-    const fed = feeds.length > 0 || Boolean(m.connect_way);
+    const fed = feeds.length > 0 || Boolean(m.connect_way) || (submitting.length > 0 && !people.length);
     // Where Prompts are combined, what was asked is only recorded, and the owner only told, once the messages exist.
     const step = stepOf(run);
     // What waits for a combined message: the figure, the step it is of (none for the first ask) and the marker that says
@@ -660,17 +665,45 @@ export async function settleMadeUpValue(metricId: number, period: string): Promi
   await setState(metricId, period, { ...(await publication(ctx)), approval_step: null, approval_action_id: null, note: "Made-up number for a Metric nobody submits." });
 }
 
+/** What a bulk change passes on to the Prompt. */
+type AskExtra = Pick<Parameters<typeof deliverPrompt>[0], "onlyCombined" | "tellNotSent">;
+
 /** The first request for a new Metric's value (a Set up from a Pack): for the period that ended last, which is what a
  * Workflow's run asks for. On a Metric with a Workflow the period is marked asked, so the next run reminds and
  * escalates for it without asking a second time. Internal to the core: its caller has checked who may ask. */
-export async function askForEndedPeriod(metricId: number, submitterId: string, by: string, run?: AskingRun | null): ReturnType<typeof deliverPrompt> {
+export async function askForEndedPeriod(metricId: number, submitterId: string, by: string, run?: AskingRun | null, extra?: AskExtra): ReturnType<typeof deliverPrompt> {
   const { data: m } = await db().from("metrics").select("workspace_id, period, workflow_id").eq("id", metricId).maybeSingle();
   if (!m) return false;
   const ws = String(m.workspace_id);
   const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
   const step = stepOf(run);
-  const sent = await deliverPrompt({ into: step.into, metricId, submitterId, senderId: by, period });
-  if (sent && m.workflow_id) await step.done(async () => { if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: [] }); });
+  const sent = await deliverPrompt({ ...extra, into: step.into, metricId, submitterId, senderId: by, period });
+  if (sent && sent.state !== "failed" && !sent.notSent && m.workflow_id) await step.done(async () => {
+    if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: await firstAskSteps(metricId, period) });
+  });
+  return sent;
+}
+
+/** The done steps of a period that one person alone was asked for: the next run still asks the others. Past the Due Date
+ * nothing reminds, escalates or alerts for a period that was only just asked. */
+async function firstAskSteps(metricId: number, period: string): Promise<number[]> {
+  const ctx = await metricCtx(metricId, period);
+  if (!ctx || (await todayIn(ctx.ws)) <= dueDate(period, ctx.m.period, ctx.wf.config)) return [ASK_UNFINISHED];
+  return [ASKED_OVERDUE, ...ctx.wf.config.steps.flatMap((s, i) => (s.type === "remind" || s.type === "escalate" ? [i] : []))];
+}
+
+/** The first request to a Submitter just added: where the Metric follows a Workflow and the period that ended last has
+ * no value yet, for that period, as the Workflow asks; otherwise as any Prompt. Internal to the core. */
+export async function askNewSubmitter(metricId: number, submitterId: string, by: string, run?: AskingRun | null, extra?: AskExtra): ReturnType<typeof deliverPrompt> {
+  const { data: m } = await db().from("metrics").select("workspace_id, period, workflow_id").eq("id", metricId).maybeSingle();
+  if (m?.workflow_id) {
+    const ws = String(m.workspace_id);
+    const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
+    if (!(await latestValue(ws, metricId, period))) return askForEndedPeriod(metricId, submitterId, by, run, extra);
+  }
+  const step = stepOf(run);
+  const sent = await deliverPrompt({ ...extra, into: step.into, metricId, submitterId, senderId: by });
+  await step.done(async () => {});
   return sent;
 }
 

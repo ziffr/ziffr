@@ -274,7 +274,7 @@ export async function deliverPrompt(input: { metricId: number; submitterId: stri
   // A Feed is a program (spec 0012): it is never asked, and its form link must never go out in a message.
   if ((await feedIdsAmong([input.submitterId])).size) return false;
   // Here, before any Stand-in Token is made, so every automatic way to ask meets the one check.
-  if (!input.requested && (await isFedMetric(input.metricId))) return false;
+  if (!input.requested && (await isFedMetric(input.metricId, input.standingInFor ?? input.submitterId))) return false;
   const [{ data: metricRow }, { data: person }, { data: tokens, error: unread }] = await Promise.all([
     db().from("metrics").select("id, name, slug, owner_id, period, sources, formula, workspace_id, archived_at, kind, scale, added_from_paste").eq("id", input.metricId).single(),
     // A Contact is reached by the details this workspace keeps for them; a member by their own.

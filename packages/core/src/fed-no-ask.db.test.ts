@@ -63,6 +63,17 @@ describe("a fed Metric", () => {
     expect(await prompts(m.id)).toBe(0);
   });
 
+  it("placed in a connected spreadsheet is not asked for by a scheduled run", async () => {
+    const w = await ws(); const sara = await w.person("owner");
+    const m = await w.metric(sara); await w.token(m.id, sara);
+    const source = await db().from("spreadsheet_sources").insert({ workspace_id: w.id, person_id: sara }).select("id").single();
+    const placed = await db().from("spreadsheet_places").insert({ id: crypto.randomUUID(), source_id: source.data!.id, workspace_id: w.id, metric_id: m.id, shape: "single", detail: "{}" });
+    expect(placed.error).toBeNull();
+    await scheduled(w, sara, m.id);
+    expect(await prompts(m.id)).toBe(0);
+    expect(await deliverPrompt({ metricId: m.id, submitterId: sara, reminder: true })).toBe(false);
+  });
+
   it("while a Metric people send values for is asked as before, unless they unticked it", async () => {
     const w = await ws(); const sara = await w.person("owner");
     const base = { period: "month", sources: ["web_form"], submitters: [sara] };

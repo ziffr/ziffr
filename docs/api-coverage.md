@@ -215,6 +215,10 @@ Decks, Themes, View Designs, the canvas, Packs and the pages that edit them are 
 - `kitWorkflowsToJoin` (pack-join-workflow.ts): what the Feed proposal confirm screen says will happen; writes nothing, and a person confirms on screen
 - `joinKitWorkflow` (pack-join-workflow.ts): connecting a Feed puts a Starter Kit's Metric into the Kit's Workflow, inside addFeedToMetric; a program uses set_metric_workflow
 - `setUpStep` (pack-setup.ts): Packs
+- `rhythmChoices` (schedule-rhythm.ts): what the empty Schedule offers; changes nothing, and a program reads Metrics and Workflows
+- `putOnRhythm` (schedule-rhythm.ts): the Schedule's one-click button; a program uses create_workflow, set_metric_workflow and set_submitters
+- `joinOwnWorkflow` (schedule-rhythm.ts): the New metric box "Ask me every …"; a program uses create_workflow and set_metric_workflow
+- `rhythmPreview` (schedule-rhythm.ts): the words beside that box; changes nothing
 - `duplicateWorkflow` (workflows.ts): a convenience of the Workflow editor; a program reads the Workflow and saves a new one
 - `setSendSnapshot` (workflows.ts): the dashboard a Set up from a Pack gives a Send Snapshot step; a program saves the Workflow
 - `cleanConfig` (workflows.ts): the check of a Workflow's steps that a Promotion shares with saving one; not an operation of its own

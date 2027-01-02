@@ -117,7 +117,7 @@ type FirstAnswer = "limit" | "fed" | false | PromptOutcome;
 function keyPrompts(workspaceId: string, effects: MetricEffects, heard?: (submitterId: string, became: FirstAnswer) => void): MetricEffects["promptSubmitter"] {
   return async (metricId, submitterId, by) => {
     // Before the claim: a fed Metric asks nobody, so it must not use up one of the person's first Prompts.
-    if (await isFedMetric(metricId)) {
+    if (await isFedMetric(metricId, submitterId)) {
       heard?.(submitterId, "fed");
       return false;
     }
