@@ -355,7 +355,7 @@ Example: pin **Revenue** and it shows on your Home with its trend.
 Choose **From a spreadsheet** and press **Next**. Nothing is saved yet.
 
 1. **Choose the file.** Drop an Excel, CSV or OpenDocument file, or press **Choose a file**. It stays on your computer.
-2. **Show the number.** Ziffr asks **Is this your <name>?** and marks what it found. If it is wrong, press **Pick another cell** and click the cell with the newest value. If the row also holds months that are not over, say which to take. **Something looks wrong?** holds the settings you rarely need.
+2. **Show the number.** Ziffr asks **Is this your <name>?** and marks what it found. If it is wrong, click the cell with the newest value in the table above. If the row also holds months that are not over, say which to take. **Something looks wrong?** holds the settings you rarely need.
 3. **Check and save.** You see every value with its period. **Save metric and N values** creates the Metric and records them. **Back** goes one step back, and leaving saves nothing.
 
 **No file yet? Save the metric and add the file later** makes the Metric without values. **Use a live Google Sheet instead** is for Owners and Admins.

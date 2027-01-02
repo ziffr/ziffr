@@ -23,8 +23,8 @@ export function DoneScreen({ sent, last, one, metrics, numberStyle, draft, usedP
   const span = !last ? "" : last.first === last.to ? periodText(last.to, length) : `${periodText(last.first, length)} to ${periodText(last.to, length)}`;
   const metricOf = (id: number) => metrics.find((m) => m.id === id);
   return (
-    <div className={cn(CARD, "items-center py-8 text-center")} data-testid="spreadsheet-sent" data-recorded={sent.recorded} role="status">
-      <span className="flex size-12 items-center justify-center rounded-full bg-primary text-primary-foreground"><Check aria-hidden /></span>
+    <div className={cn(CARD, "items-start py-6")} data-testid="spreadsheet-sent" data-recorded={sent.recorded} role="status">
+      <span className="flex size-12 items-center justify-center rounded-full bg-sheet text-sheet-ink"><Check aria-hidden /></span>
       <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{one ? `Saved. ${one.name} is in your metrics.` : "Saved."}</h2>
       <p>{sent.recorded === 1 ? "1 value" : `${sent.recorded} values`} recorded{one && span ? `: ${span}` : ""}.{last && one ? <> Latest: <strong>{formatValue(one, last.value, numberStyle)}</strong>.</> : null}</p>
       <p className="text-sm"><strong>Next {one ? periodWord(one.period) : "time"}:</strong> {one ? `open ${one.name} and drop the new file. Ziffr finds the ${last?.shape === "single" ? "cell" : last?.shape === "down" ? "column" : "row"} again by itself.` : "choose the new file here and Ziffr finds the numbers again."}</p>
@@ -33,7 +33,7 @@ export function DoneScreen({ sent, last, one, metrics, numberStyle, draft, usedP
           <li key={`${r.metricId}|${r.period}`} className="[overflow-wrap:anywhere]">{metricOf(r.metricId)?.name ?? "A number"}, {periodText(r.period, metricOf(r.metricId)?.period ?? "month")}: {r.detail}</li>
         ))}
       </ul>
-      <div className="flex flex-wrap justify-center gap-2">
+      <div className="flex flex-wrap gap-2">
         {draft?.next ? <Button type="button" className="h-11" onClick={() => window.location.assign(draft.next!)}>Go on</Button> : <>
         {one && usedPage && <Link href={`/metrics/${usedPage}`} className={cn(buttonVariants(), "h-11")}>Open {one.name}</Link>}
         {one ? <Link href="/metrics" className={cn(buttonVariants({ variant: "outline" }), "h-11")}>All metrics</Link> : sourceId !== null && <Link href={`/sources/spreadsheet/${sourceId}`} className="inline-flex min-h-11 items-center underline">See this spreadsheet</Link>}

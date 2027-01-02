@@ -1,11 +1,10 @@
 "use client";
 // One Place in a file being confirmed (spec 0147; GLOSSARY: Place in a file): the values as Ziffr would record them,
 // which of the still open months to take, and, behind "Something looks wrong?", the other settings of the Place.
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { formatValue } from "@ziffr/core/format";
 import type { NumberStyle } from "@ziffr/core/number-style";
 import type { ActualsRule, CellAddress, PlaceResult, PlaceSettings, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
-import { PHONE_BUTTON } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Input } from "@/components/ui/input";
@@ -29,7 +28,7 @@ function Choice({ name, checked, onPick, label, hint, testid, kind }: { name: st
 }
 
 /** The card asking "Is this your <name>?", the plans question and "Something looks wrong?". */
-export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, target, onChange, onActuals, onDateCell, onSave, onBack, onRepick, children }: {
+export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, target, onChange, onActuals, onDateCell, onSave, onBack, wrong, onWrong, onRevert, children }: {
   metric: ScreenMetric;
   at: CellAddress;
   shown: { settings: PlaceSettings; result: PlaceResult } | null;
@@ -42,10 +41,13 @@ export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, targ
   onDateCell: () => void;
   onSave: () => void;
   onBack: () => void;
-  onRepick: () => void;
+  /** "Something looks wrong?" is shown instead of the preview. */
+  wrong: boolean;
+  onWrong: (open: boolean) => void;
+  /** Leaves "Something looks wrong?" without what was changed there. */
+  onRevert: () => void;
   children?: ReactNode;
 }) {
-  const [wrong, setWrong] = useState(false);
   const settings = shown?.settings;
   const result = shown?.result;
   const preview: SpreadsheetValue[] = result?.ok ? result.preview : [];
@@ -55,7 +57,7 @@ export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, targ
   const line = shape === "single" ? "Ziffr reads this one cell each time." : `Ziffr reads the whole ${shape === "down" ? "column" : "row"}, one value per ${word}:`;
   return (
     <>
-      <div className={CARD}>
+      {!wrong && <div className={CARD}>
         <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">Is this your {metric.name}?</h2>
         <p className="text-sm [overflow-wrap:anywhere]">You picked <strong>{at.tab}, cell {at.cell}</strong>. {result?.ok && line}</p>
         {result && !result.ok && <p role="alert" className="text-destructive">We cannot read a {word} there. Pick another cell, or look under “Something looks wrong?”.</p>}
@@ -70,15 +72,15 @@ export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, targ
           </ul>
         )}
         {result?.ok && preview.length === 0 && <p className="text-sm">There is no finished figure there yet.</p>}
-        <p className="text-sm text-muted-foreground">Shown with your metric&apos;s unit and decimals. <Button type="button" data-testid="spreadsheet-wrong" aria-expanded={wrong} variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={() => setWrong((w) => !w)}>Something looks wrong?</Button></p>
-      </div>
+        <p className="text-sm text-muted-foreground">Shown with your metric&apos;s unit and decimals. <Button type="button" data-testid="spreadsheet-wrong" aria-expanded={wrong} variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={() => onWrong(true)}>Something looks wrong?</Button></p>
+      </div>}
 
-      {plans && settings && (
+      {!wrong && plans && settings && (
         <fieldset className={CARD}>
           <legend className="sr-only">Which months to take</legend>
           <p className="font-medium">This {shape === "down" ? "column" : "row"} also has {word}s that are still plans. Which should Ziffr take?</p>
           <Choice name="plans" testid="spreadsheet-actuals" kind="up_to_last_completed" checked={settings.actuals.kind === "up_to_last_completed"} onPick={() => onActuals({ kind: "up_to_last_completed" })} label={`Only ${word}s that are already over`} hint={`Today is ${plans.today}${plans.last ? `, so up to ${plans.last}` : ""}.${plans.leftOut ? ` ${plans.leftOut} is left out.` : ""}`} />
-          {plans.flagLine && <Choice name="plans" testid="spreadsheet-actuals" kind="flag_line" checked={settings.actuals.kind === "flag_line"} onPick={() => onActuals({ kind: "flag_line", cell: plans.flagLine!, words: ["Actual"] })} label="Only columns where a line in the sheet says “Actual”" hint={`Row ${/\d+$/.exec(plans.flagLine.cell)?.[0]} of your sheet says Actual or Plan above each ${word}.`} />}
+          {plans.flagLine && <Choice name="plans" testid="spreadsheet-actuals" kind="flag_line" checked={settings.actuals.kind === "flag_line" || (settings.actuals.kind === "header_words" && !plans.headings)} onPick={() => onActuals({ kind: "flag_line", cell: plans.flagLine!, words: ["Actual"] })} label="Only columns where a line in the sheet says “Actual”" hint={`Row ${/\d+$/.exec(plans.flagLine.cell)?.[0]} of your sheet says Actual or Plan above each ${word}.`} />}
           {plans.headings && <Choice name="plans" testid="spreadsheet-actuals" kind="header_words" checked={settings.actuals.kind === "header_words"} onPick={() => onActuals({ kind: "header_words", words: ["Actual"] })} label="Only columns headed with a word such as “Actual”" hint="The headings of your sheet say which are actual figures." />}
         </fieldset>
       )}
@@ -144,20 +146,19 @@ export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, targ
               {target === "dateCell" && <p role="status" className="text-sm font-medium">Now click the cell with the date.</p>}
             </fieldset>
           )}
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" className={PHONE_BUTTON} onClick={() => setWrong(false)}>Back</Button>
-            <Button type="button" className={PHONE_BUTTON} onClick={() => setWrong(false)}>Use these settings</Button>
+          <div className="flex flex-wrap justify-between gap-2">
+            <Button type="button" variant="outline" className="h-11" onClick={onRevert}>Back</Button>
+            <Button type="button" className="h-11" onClick={() => onWrong(false)}>Use these settings</Button>
           </div>
         </div>
       )}
       {children}
-      <div className="flex flex-wrap justify-between gap-2">
-        <Button type="button" variant="outline" className="h-11" onClick={onBack}>Back</Button>
-        <div className="flex flex-wrap gap-2">
-          <Button type="button" variant="outline" className="h-11" onClick={onRepick}>Pick another cell</Button>
+      {!wrong && (
+        <div className="flex flex-wrap justify-between gap-2">
+          <Button type="button" variant="outline" className="h-11" onClick={onBack}>Back</Button>
           <Button type="button" className="h-11" data-testid="spreadsheet-save-place" disabled={!result?.ok} onClick={onSave}>Yes, that&apos;s right</Button>
         </div>
-      </div>
+      )}
     </>
   );
 }

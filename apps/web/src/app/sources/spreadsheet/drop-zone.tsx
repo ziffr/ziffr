@@ -2,7 +2,6 @@
 // the browser.
 import Link from "next/link";
 import { useState } from "react";
-import { FileSpreadsheet } from "lucide-react";
 import type { ReadRefusal } from "@ziffr/core/spreadsheet-source";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -31,7 +30,6 @@ export function DropZone({ busy, refusal, onChoose, onDrop, draft, slug, onLeave
         onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
         onDrop={(e) => { e.preventDefault(); setOver(false); onDrop([...e.dataTransfer.files]); }}
       >
-        <FileSpreadsheet aria-hidden className="size-8 text-muted-foreground" />
         <p className="font-medium">Drop your spreadsheet here</p>
         <p className="text-sm text-muted-foreground">or</p>
         <Button type="button" className="h-11" disabled={busy} onClick={onChoose}>Choose a file</Button>

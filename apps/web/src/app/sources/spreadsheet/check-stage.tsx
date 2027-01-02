@@ -15,7 +15,7 @@ const TICKABLE = new Set(["struck_through", "formula_zero", "single_period_uncon
 const keyOf = (v: { metricId: number; period: string | null }) => `${v.metricId}|${v.period}`;
 
 /** The values to save and what is held. */
-export function CheckStage({ values, held, places, metrics, previous, numberStyle, draft, fileName, ticked, onTicked, busy, onFix, onSend, onBack, onRepick }: {
+export function CheckStage({ values, held, places, metrics, previous, numberStyle, draft, fileName, picked, ticked, onTicked, busy, onFix, onSend, onBack, onRepick }: {
   values: (SpreadsheetValue & { change: "new" | "same" | "correction" })[];
   held: HeldFigure[];
   places: Place[];
@@ -26,6 +26,8 @@ export function CheckStage({ values, held, places, metrics, previous, numberStyl
   /** The Metric is not saved yet. */
   draft: boolean;
   fileName: string;
+  /** Where in the file the one number was picked, such as "tab Monthly, row 2". */
+  picked?: string;
   ticked: string[];
   onTicked: (update: (ticked: string[]) => string[]) => void;
   busy: boolean;
@@ -85,7 +87,7 @@ export function CheckStage({ values, held, places, metrics, previous, numberStyl
         </ul>
         {one && (
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            From {fileName}. {onRepick && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={onRepick}>Pick another cell</Button>}
+            From {fileName}{picked ? `, ${picked}` : ""}. {onRepick && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={onRepick}>Pick another cell</Button>}
           </p>
         )}
         {draft && <p className="text-sm text-muted-foreground">Ziffr will not email you for this metric. The values come from your file.</p>}

@@ -27,6 +27,8 @@ export const ids = {
   cell: "spreadsheet-cell",
   /** A value as Ziffr would record it; `data-metric`, `data-period` (yyyy-mm-dd) and `data-value` (plain number). */
   preview: "spreadsheet-preview",
+  /** "Something looks wrong?": opens the scale, sign and date choices. */
+  wrong: "spreadsheet-wrong",
   scale: "spreadsheet-scale",
   sign: "spreadsheet-sign",
   percent: "spreadsheet-percent",

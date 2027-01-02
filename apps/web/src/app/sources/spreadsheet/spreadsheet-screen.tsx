@@ -13,7 +13,7 @@ import { readingContextAction, savePlacesAction, sendValuesAction } from "./acti
 import { CheckStage } from "./check-stage";
 import { DoneScreen, type LastSent } from "./done-screen";
 import { DropZone } from "./drop-zone";
-import { Grid } from "./grid";
+import { Grid, ShowPrompt } from "./grid";
 import { MetricList, NameQuestions, type Question } from "./lists";
 import { cellAt, guessActuals, guessReading, PLAIN_SETTINGS } from "./guess";
 import { openInWorker } from "./open-in-worker";
@@ -142,6 +142,31 @@ function ziffrRows(book: Book, tools: Tools): { name: string; at: CellAddress }[
   }).slice(0, 200);
 }
 
+/** The figures the confirmed places give, with the held ones the person ticked. */
+function readingOf(loaded: Loaded, source: { id: number; places: Place[]; names: NamePairing[] }, context: ReadingContext, ticked: string[]) {
+  const base = { ...context, today: loaded.today };
+  const find = loaded.tools.spreadsheetReader.find;
+  const before = find(loaded.books, source, base);
+  const extra = ticked.map((k) => ({ metricId: Number(k.split("|")[0]), period: k.split("|")[1] }));
+  const after = extra.length ? find(loaded.books, source, { ...base, confirmed: [...base.confirmed, ...extra] }) : before;
+  return { values: after.values, held: before.held, source, extra };
+}
+
+/** "Something looks wrong?" is open or not, keeping what stood before it for its Back. */
+function useWrong({ editing, setEditing, actuals, setActuals, setTarget }: {
+  editing: Editing | null; setEditing: (e: Editing) => void;
+  actuals: PlaceSettings["actuals"] | null; setActuals: (rule: PlaceSettings["actuals"] | null) => void; setTarget: (t: Target) => void;
+}) {
+  const [wrong, setWrong] = useState<{ metricId: number; override: Editing["override"]; actuals: PlaceSettings["actuals"] | null } | null>(null);
+  const onWrong = (open: boolean) => { setTarget("value"); setWrong(open && editing ? { metricId: editing.metricId, override: editing.override, actuals } : null); };
+  const onRevert = () => {
+    if (editing && wrong) { setEditing({ ...editing, override: wrong.override }); setActuals(wrong.actuals); }
+    onWrong(false);
+  };
+  // Looking at another number closes it.
+  return { setWrong, wrongProps: { wrong: !!wrong && wrong.metricId === editing?.metricId, onWrong, onRevert } };
+}
+
 /** The whole flow for a dropped file. With one Metric it goes step by step for that Metric; `draft` is New metric, which
  * saves nothing before the last button; `slug` is the one Metric's page. */
 export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId, numberStyle, draft, slug }: { metrics: ScreenMetric[]; sources: KnownSource[]; fixedSourceId?: number; numberStyle: NumberStyle; draft?: DraftMetric; slug?: string }) {
@@ -162,8 +187,10 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
   const [unknown, setUnknown] = useState<string[]>([]);
   const [drafts, setDrafts] = useState<Map<number, CellAddress>>(new Map());
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [picked, setPicked] = useState("");
   const [actuals, setActuals] = useState<PlaceSettings["actuals"] | null>(null);
   const [target, setTarget] = useState<Target>("value");
+  const { setWrong, wrongProps } = useWrong({ editing, setEditing, actuals, setActuals, setTarget });
   const [stage, setStage] = useState<"map" | "check" | "sent">("map");
   const [ticked, setTicked] = useState<string[]>([]);
   const [notKnown, setNotKnown] = useState(false);
@@ -330,6 +357,8 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
   }
 
   const metric = editing ? metricOf(editing.metricId) : undefined;
+  // The sheet is out of the way under "Something looks wrong?", except while the cell with the date is picked.
+  const sheetHidden = wrongProps.wrong && !!editing?.pick && target !== "dateCell";
   const shownPlace = loaded && editing && metric ? settingsFor(loaded, metric, editing, actuals) : null;
   const change = (patch: Partial<PlaceSettings>) => setEditing((e) => (e ? { ...e, override: { ...(shownPlace?.settings ?? {}), ...patch } } : e));
 
@@ -339,6 +368,9 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
     const { place } = shownPlace.result;
     const before = places.find((p) => p.metricId === place.metricId);
     const without = (all: Place[]) => all.filter((p) => p.metricId !== place.metricId);
+    const { tab, cell } = shownPlace.at;
+    setPicked(`tab ${tab}, ${place.shape === "across" ? `row ${cell.replace(/^[A-Z]+/, "")}` : place.shape === "down" ? `column ${cell.replace(/\d+$/, "")}` : `cell ${cell}`}`);
+    setWrong(null);
     setPlaces((all) => [...without(all), place]);
     setEditing(null);
     setTarget("value");
@@ -364,6 +396,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       setTarget("value");
       return;
     }
+    setWrong(null);
     setEditing((e) => (e ? { ...e, pick: at } : single ? { metricId: single.id, pick: at, override: {} } : e));
   }
 
@@ -375,16 +408,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
     setEditing((e) => (e ? { ...e, override: { ...e.override, actuals: rule } } : e));
   }
 
-  const reading = (() => {
-    if (!loaded || stage !== "check") return null;
-    const source = { id: sourceId ?? 0, places, names: pairings };
-    const base = { ...context, today: loaded.today };
-    const find = loaded.tools.spreadsheetReader.find;
-    const before = find(loaded.books, source, base);
-    const extra = ticked.map((k) => ({ metricId: Number(k.split("|")[0]), period: k.split("|")[1] }));
-    const after = extra.length ? find(loaded.books, source, { ...base, confirmed: [...base.confirmed, ...extra] }) : before;
-    return { values: after.values, held: before.held, source, extra };
-  })();
+  const reading = loaded && stage === "check" ? readingOf(loaded, { id: sourceId ?? 0, places, names: pairings }, context, ticked) : null;
 
   /** New metric's last button: the Metric, then where its number is, then the values. What succeeded is kept, so that
    * pressing again makes nothing twice. */
@@ -438,6 +462,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
     setLoaded(null);
     setEditing(null);
     setTarget("value");
+    setWrong(null);
     setRefusal(null);
     setError(null);
     setStage("map");
@@ -498,27 +523,25 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
         />
       )}
 
-      {loaded && stage === "map" && single && !editing?.pick && (
+      {loaded && stage === "map" && (single || editing) && !sheetHidden && (
         <div className={CARD}>
-          <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{drafts.has(single.id) || editing ? `Show us “${single.name}” in your file.` : `We couldn't find “${single.name}” in your file.`}</h2>
-          <p className="text-sm"><strong>Click the cell that holds the newest value.</strong> The tabs of your file are under the table.</p>
+          {single && !editing?.pick && <ShowPrompt name={single.name} again={drafts.has(single.id) || !!editing} />}
+          <Grid key={`${editing?.metricId ?? "one"}|${loaded.fileName}`} book={loaded.book} mark={at ?? editing?.pick} onPick={pickCell} fileName={loaded.fileName} />
         </div>
       )}
-
-      {loaded && stage === "map" && (single || editing) && <Grid key={`${editing?.metricId ?? "one"}|${loaded.fileName}`} book={loaded.book} mark={at ?? editing?.pick} onPick={pickCell} fileName={loaded.fileName} />}
 
       {loaded && stage === "map" && editing && metric && editing.pick && (
         <PlaceEditor
           metric={metric} at={at ?? editing.pick} shown={shownPlace} numberStyle={numberStyle} plans={plans} needs={needsFor(loaded, shownPlace!)} target={target}
           onChange={change} onActuals={chooseActuals} onDateCell={() => setTarget("dateCell")} onSave={savePlace}
           onBack={() => { setTarget("value"); if (single) restart(); else setEditing(null); }}
-          onRepick={() => { setTarget("value"); setEditing({ metricId: editing.metricId, override: {} }); }}
+          {...wrongProps}
         />
       )}
 
       {loaded && stage === "check" && reading && (
         <CheckStage
-          values={reading.values} held={reading.held} places={places} metrics={metrics} previous={context.previous} numberStyle={numberStyle} draft={!!draft} fileName={loaded.fileName}
+          values={reading.values} held={reading.held} places={places} metrics={metrics} previous={context.previous} numberStyle={numberStyle} draft={!!draft} fileName={loaded.fileName} picked={single ? picked : undefined}
           ticked={ticked} onTicked={setTicked} busy={busy} onFix={showAgain} onSend={send} onBack={backToMap} onRepick={single ? () => showAgain() : undefined}
         />
       )}

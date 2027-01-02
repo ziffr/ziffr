@@ -110,14 +110,13 @@ async function mapAndSend(page: Page, people: People, c: Case) {
 }
 
 test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
-  todo("D1 first mapping: drop, confirm, click a missing one, choose actuals, check, send", async ({ people }) => {
+  todo("D1 first mapping: drop, confirm, click a missing one, check, send", async ({ people }) => {
     const c = corpus("a1-across");
     const m = await metrics(people, c, { headcount: "People on board" });
     const page = people.admin;
     await drop(page, version(c, 0), c.versions[0].today);
     await expect(row(page, m.revenue)).toHaveAttribute("data-state", "suggested");
     await expect(row(page, m.headcount)).toHaveAttribute("data-state", "open");
-    await page.locator(`[data-testid="${ids.actuals}"][data-kind="up_to_last_completed"]`).click();
     await mapAll(page, c, m, ["headcount"]);
     await page.getByTestId(ids.check).click();
     await expect(page.getByTestId(ids.value)).toHaveCount(c.versions[0].expect.values.length);
@@ -162,6 +161,7 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
     await heldFor(page, m[lost.metric]).getByTestId(ids.fix).click();
     await clickCell(page, { tab, cell: address });
     await page.getByTestId(ids.save).click();
+    await page.getByTestId(ids.check).click();
     await expect(heldFor(page, m[lost.metric])).toHaveCount(0);
     expect((await offered(page)).filter((v) => v.metric !== String(m[lost.metric].id))).toEqual(before);
   });
@@ -207,9 +207,11 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
       const page = people.admin;
       const [place] = c.places;
       await drop(page, version(c, 0), c.versions[0].today);
-      await row(page, m[place.metric]).getByTestId(ids.pick).click();
+      if (Object.keys(m).length > 1) await row(page, m[place.metric]).getByTestId(ids.pick).click();
       await clickCell(page, place.pick);
+      await page.getByTestId(ids.wrong).click();
       await expect(page.getByTestId(control)).toBeVisible();
+      await page.getByRole("button", { name: "Use these settings" }).click();
       for (const [period, value] of Object.entries(truthOf(c.versions[0], place.metric))) {
         await expect(page.locator(`[data-testid="${ids.preview}"][data-period="${period}"]`)).toHaveAttribute("data-value", String(value));
       }
@@ -240,9 +242,8 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
       P: [monthHeaders(5), ["Revenue", 11, 12, 13, 7001, 7002], ["Board bonus", 55555, 55556, 55557, 55558, 55559]],
     }));
     await drop(page, file, "2026-04-15");
-    await row(page, revenue).getByTestId(ids.confirm).click();
+    await expect(page.getByTestId(ids.preview).first()).toHaveAttribute("data-metric", String(revenue.id));
     await page.getByTestId(ids.save).click();
-    await page.getByTestId(ids.check).click();
     await send(page);
     const all = sentOut.join("\n");
     // Neither the file (by its zip signature or name) nor anything from a cell that no confirmed Place reads.
@@ -264,7 +265,6 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
       await expect(page.getByTestId(ids.refusal)).toHaveAttribute("data-code", code);
     }
     await drop(page, upload("labels.xlsx", workbookOf({ P: [monthHeaders(3), [label, 1, 2, 3]] })), "2026-04-15");
-    await row(page, m).getByTestId(ids.pick).click();
     await clickCell(page, { tab: "P", cell: "D2" });
     await expect(page.locator(`[data-testid="${ids.cell}"][data-cell="A2"]`)).toHaveText(label);
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
@@ -277,12 +277,10 @@ test.describe("numbers where they are", { tag: "@spreadsheet" }, () => {
     await people.share(theirs, "admin");
     const file = () => upload("p.xlsx", workbookOf({ P: [monthHeaders(3), ["Revenue", 1, 2, 3], ["Orders", 4, 5, 6]] }));
     await drop(people.admin, file(), "2026-04-15");
-    await expect(row(people.admin, mine)).toBeVisible();
-    // Seeing a Metric is not enough: only what the person may submit is offered.
+    // Seeing a Metric is not enough: only what the person may submit is offered, so there is one number and no list.
+    await expect(people.admin.getByTestId(ids.preview).first()).toHaveAttribute("data-metric", String(mine.id));
     await expect(row(people.admin, theirs)).toHaveCount(0);
-    await row(people.admin, mine).getByTestId(ids.confirm).click();
     await people.admin.getByTestId(ids.save).click();
-    await people.admin.getByTestId(ids.check).click();
     await send(people.admin);
     await people.admin.goto(ROUTE);
     const source = await people.admin.getByTestId(ids.source).getAttribute("data-source");
@@ -391,9 +389,7 @@ test.describe("a Spreadsheet Source's own page", { tag: "@spreadsheet" }, () => 
     const revenue = await people.metric("Revenue", { submitters: ["admin"] });
     const page = people.admin;
     await drop(page, file(3), "2026-04-15");
-    await row(page, revenue).getByTestId(ids.confirm).click();
     await page.getByTestId(ids.save).click();
-    await page.getByTestId(ids.check).click();
     await send(page);
     await page.goto(ROUTE);
     const id = await page.getByTestId(ids.source).getAttribute("data-source");
