@@ -56,7 +56,7 @@ export async function addSubmitterWithAnswer(actor: Actor, metricId: number, per
     promptSubmitter: async (metric, submitter, by) => {
       if (!askNow) return false;
       // Before the claim: a fed Metric asks nobody, so it must not use up a first Prompt.
-      fed = await isFedMetric(metric);
+      fed = await isFedMetric(metric, submitter);
       if (fed) return false;
       heldBack = !(await claimFirstPrompt(actor.workspaceId, metric, submitter, NO_DAILY_COUNT));
       if (heldBack) return false;

@@ -2,10 +2,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { Forbidden } from "./actor";
 import { db } from "./db";
-import { createMetric, type MetricInput } from "./metrics";
+import { isFedMetric } from "./feed-people";
+import { askingStops, nextPromptWays } from "./prompt-preview";
+import { createMetric, metricEffects, type MetricInput } from "./metrics";
 import { putOnRhythm, rhythmChoices, rhythmPreview } from "./schedule-rhythm";
-import { workspace } from "./test/db-fixtures";
-import { createWithPeople } from "./waiting-submitters";
+import { rowsOf, workspace } from "./test/db-fixtures";
+import { addPeopleAsSubmitters, askJoined, createWithPeople } from "./waiting-submitters";
 import { runWorkflows } from "./workflow-engine";
 
 const cleanups: (() => Promise<void>)[] = [];
@@ -141,13 +143,29 @@ describe("\"Ask me every month\" at creation", () => {
       expect([asked, made.quiet, await workflowOf(made.id)]).toEqual([[], true, chosen]);
     }
   });
-  it("marks the period asked with the save, so a run does not ask for it again", async () => {
-    const w = await ws(); const sara = await w.person("owner");
-    const made = await make(w, sara, { askEvery: true });
+  it("asks for the period that ended with the save, marks that one, and a run does not ask again", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const made = await createMetric(w.actor(sara), { name: "Deals", submitters: [sara], askEvery: true }, metricEffects);
+    await createWithPeople(w.actor(sara), [ben], [], async () => made, metricEffects);
+    await addPeopleAsSubmitters(w.actor(sara), made.id, [{ personId: ben }]);
+    const periods = async () => (await rowsOf("prompts", { metric_id: made.id })).map((p) => p.period_start);
     const states = (await db().from("period_states").select("state, period_start").eq("metric_id", made.id)).data!;
     expect(states).toMatchObject([{ state: "asked" }]);
+    expect(await periods()).toEqual([states[0].period_start, states[0].period_start]);
     await runWorkflows(w.id, new Date().toISOString().slice(0, 10), sara);
-    expect((await db().from("prompts").select("id").eq("metric_id", made.id)).data).toEqual([]);
+    expect(await periods()).toHaveLength(2);
+  });
+  it("asks someone who waited once the Metric has a Workflow, whatever the box said", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara); await w.token(m.id, ben);
+    const rows = [{ metric_id: m.id, person_id: ben, added_by: sara, do_not_ask: true }];
+    await askJoined(rows, ben);
+    expect(await rowsOf("prompts", { metric_id: m.id })).toEqual([]);
+    await putOnRhythm(w.actor(sara), m.id, NOW);
+    await askJoined(rows, ben);
+    const [asked] = await rowsOf("prompts", { metric_id: m.id });
+    const states = (await db().from("period_states").select("period_start").eq("metric_id", m.id)).data!;
+    expect(states).toEqual([{ period_start: asked.period_start }]);
   });
   it("unticked sends no request to people added by email either, and makes no Workflow", async () => {
     const w = await ws(); const sara = await w.person("owner");
@@ -182,5 +200,25 @@ describe("a spreadsheet connected after the Metric was made", () => {
     expect((await rhythmChoices(w.actor(sara), NOW))!.rows[0].fed).toEqual({ kind: "spreadsheet" });
     await expect(putOnRhythm(w.actor(sara), m.id)).rejects.toThrow(/come in on their own/);
     expect(await flowsOf(w.id)).toEqual([]);
+  });
+});
+
+describe("a spreadsheet of one of two Submitters", () => {
+  it("silences that person alone, on the page and in a run, and the list names the other", async () => {
+    const w = await ws(); const sara = await w.person("owner"); const ben = await w.person("member");
+    const m = await w.metric(sara, { name: "Revenue" }); await w.token(m.id, sara); await w.token(m.id, ben);
+    const source = await db().from("spreadsheet_sources").insert({ workspace_id: w.id, person_id: sara, name: "x" }).select("id").single();
+    const placed = await db().from("spreadsheet_places").insert({ id: crypto.randomUUID(), source_id: source.data!.id, workspace_id: w.id, metric_id: m.id, shape: "single", detail: "{}" });
+    expect(placed.error).toBeNull();
+    expect((await rhythmChoices(w.actor(sara), NOW))!.rows[0]).toMatchObject({ fed: null, sends: [expect.any(String)] });
+    expect(Object.keys(await nextPromptWays(w.actor(sara), m.id))).toEqual([ben]);
+    expect((await askingStops(w.actor(sara), m.id)).mine).toEqual([]);
+    expect([await isFedMetric(m.id), await isFedMetric(m.id, sara), await isFedMetric(m.id, ben)]).toEqual([false, true, false]);
+    await putOnRhythm(w.actor(sara), m.id, NOW);
+    await db().from("metrics").update({ created_at: "2020-01-06T10:00:00Z" }).eq("id", m.id);
+    await runWorkflows(w.id, new Date().toISOString().slice(0, 10), sara);
+    expect((await rowsOf("prompts", { metric_id: m.id })).length).toBeGreaterThan(0);
+    const asked = (await rowsOf("prompts", { metric_id: m.id })).map((p) => p.submitter_id);
+    expect(asked).toEqual([ben]);
   });
 });

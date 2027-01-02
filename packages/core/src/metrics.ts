@@ -380,7 +380,7 @@ export const metricEffects: MetricEffects = {
   /** Records the description as the first version. */
   recordCreated: async (metricId, by, message) => { await recordVersion("metric", metricId, by, { message }); },
   /** Sends the first Prompt. */
-  promptSubmitter: (metricId, submitterId, by) => deliverPrompt({ metricId, submitterId, senderId: by }),
+  promptSubmitter: async (metricId, submitterId, by) => (await import("./workflow-engine")).askNewSubmitter(metricId, submitterId, by),
 };
 
 /** Reading series lines is pure and lives in series-lines, so the browser can preview with the same rules. */

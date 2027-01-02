@@ -12,7 +12,7 @@ import { notesAfterValue } from "./value-note-store";
 import { openWorkflowRow, openWorkflowRows } from "./workflow-rows";
 import { format } from "date-fns";
 import { db } from "./db";
-import { hasSpreadsheetPlace } from "./feed-people";
+import { sheetFillers } from "./feed-people";
 import { takerRefusal, type ApprovalRound } from "./approval-takers";
 import { sentBackNote } from "./period-still-asked";
 import { insertSealed, openNames, openOne, openRows, sealRow } from "./sealed-columns";
@@ -306,11 +306,13 @@ export async function runWorkflows(workspaceId: string, asOf: string, actorId: s
       // Reminders that fell due while the question waited are not sent on top of it.
       if (below) for (const [i, s] of wf.config.steps.entries()) if (s.type === "remind" && asOf >= shiftPeriod(due, "day", -s.daysBefore)) done.add(i);
     }
-    const people = await whoToAsk(m.id, asOf);
+    // Someone whose own spreadsheet fills the Metric is not asked, nor is anyone in their place (GLOSSARY: Feed).
+    const [submitting, fillers] = await Promise.all([whoToAsk(m.id, asOf), sheetFillers(m.id)]);
+    const people = submitting.filter((p) => !fillers.has(p.submitter));
     const { data: feedTokens } = await db().from("tokens").select("submitter_id").eq("metric_id", m.id).is("stands_in_for", null);
     const feeds = [...(await feedsAmong((feedTokens ?? []).map((t) => t.submitter_id as string))).values()];
     // Fed (as isFedMetric says, from what is already read): Ziffr asks no person, so an escalation to a Stand-in reaches nobody.
-    const fed = feeds.length > 0 || Boolean(m.connect_way) || (await hasSpreadsheetPlace(workspaceId, m.id));
+    const fed = feeds.length > 0 || Boolean(m.connect_way) || (submitting.length > 0 && !people.length);
     // Where Prompts are combined, what was asked is only recorded, and the owner only told, once the messages exist.
     const step = stepOf(run);
     // What waits for a combined message: the figure, the step it is of (none for the first ask) and the marker that says
@@ -661,16 +663,6 @@ export async function settleMadeUpValue(metricId: number, period: string): Promi
   await setState(metricId, period, { ...(await publication(ctx)), approval_step: null, approval_action_id: null, note: "Made-up number for a Metric nobody submits." });
 }
 
-/** Marks the period that ended last as asked for a new Metric whose first request goes with the save ("Ask me every …"),
- * so a later run does not ask for it again: the form promised the next request for a later period. Internal to the core. */
-export async function markEndedPeriodAsked(metricId: number): Promise<void> {
-  const { data: m } = await db().from("metrics").select("workspace_id, period").eq("id", metricId).maybeSingle();
-  if (!m) return;
-  const ws = String(m.workspace_id);
-  const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
-  if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: [] });
-}
-
 /** The first request for a new Metric's value (a Set up from a Pack): for the period that ended last, which is what a
  * Workflow's run asks for. On a Metric with a Workflow the period is marked asked, so the next run reminds and
  * escalates for it without asking a second time. Internal to the core: its caller has checked who may ask. */
@@ -681,8 +673,20 @@ export async function askForEndedPeriod(metricId: number, submitterId: string, b
   const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
   const step = stepOf(run);
   const sent = await deliverPrompt({ into: step.into, metricId, submitterId, senderId: by, period });
-  if (sent && m.workflow_id) await step.done(async () => { if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: [] }); });
+  if (sent && sent.state !== "failed" && !sent.notSent && m.workflow_id) await step.done(async () => { if (!(await getState(metricId, period))) await setState(metricId, period, { state: "asked", done_steps: [] }); });
   return sent;
+}
+
+/** The first request to a Submitter just added: where the Metric follows a Workflow and the period that ended last has
+ * no value yet, for that period, as the Workflow asks; otherwise as any Prompt. Internal to the core. */
+export async function askNewSubmitter(metricId: number, submitterId: string, by: string): ReturnType<typeof deliverPrompt> {
+  const { data: m } = await db().from("metrics").select("workspace_id, period, workflow_id").eq("id", metricId).maybeSingle();
+  if (m?.workflow_id) {
+    const ws = String(m.workspace_id);
+    const period = workingPeriod(await todayIn(ws), m.period as Period, await yearStartFor(ws, m.period as Period));
+    if (!(await latestValue(ws, metricId, period))) return askForEndedPeriod(metricId, submitterId, by);
+  }
+  return deliverPrompt({ metricId, submitterId, senderId: by });
 }
 
 /** What a Metric's Workflow would do with a new value from a submitter, for a preview that writes nothing (spec 0026):

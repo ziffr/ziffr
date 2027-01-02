@@ -1,7 +1,7 @@
 // Where each submitter's next Prompt will go and why (GLOSSARY: Prompt, Delivery Preference): for a Metric's page.
 // Only the Metric's owner and Editors see it for everyone; anyone else who submits sees their own line.
 import { tokenFacts } from "./access";
-import { metricRow } from "./workspace-data";
+import { metricFillers, metricRow } from "./workspace-data";
 import { db } from "./db";
 import type { Actor } from "./actor";
 import { editableMetric } from "./metrics";
@@ -25,10 +25,12 @@ export async function nextPromptWays(actor: Actor, metricId: number): Promise<Re
   // A Guest never sees other people's choices or links, even as the owner of a Metric they were given earlier.
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(actor.workspaceId)).filter((t) => t.metric_id === metricId && !t.stands_in_for);
-  // A fed Metric asks nobody (as isFedMetric says, from rows the page has read already).
+  // A fed Metric asks nobody, and someone whose own spreadsheet fills it is not asked (as isFedMetric says, from rows
+  // the page has read already).
   const submitters = [...new Set(tokens.map((t) => t.submitter_id as string))];
   if ((await feedIdsAmong(submitters)).size) return {};
-  const ids = submitters.filter((id) => everyone || id === actor.personId);
+  const fillers = await metricFillers(actor.workspaceId, metricId);
+  const ids = submitters.filter((id) => !fillers.has(id) && (everyone || id === actor.personId));
   const [mailReplies, stops] = await Promise.all([mailRepliesReturn(actor.workspaceId), stoppedWays(actor.workspaceId, ids)]);
   const teams = await teamsOffered(actor.workspaceId);
   const out: Record<string, RouteView> = {};
@@ -60,12 +62,14 @@ export async function askingStops(actor: Actor, metricId: number): Promise<Askin
   if (!m || m.formula || m.archived_at || m.connect_way || !(await assertSeesMetrics(actor, [metricId]).then(() => true, () => false))) return none;
   const everyone = actor.role !== "guest" && await editableMetric(actor, metricId).then(() => true, () => false);
   const tokens = (await tokenFacts(ws)).filter((t) => t.metric_id === metricId);
-  const submitters = [...new Set(tokens.filter((t) => !t.stands_in_for).map((t) => t.submitter_id as string))];
-  if ((await feedIdsAmong(submitters)).size) return none;
+  const all = [...new Set(tokens.filter((t) => !t.stands_in_for).map((t) => t.submitter_id as string))];
+  if ((await feedIdsAmong(all)).size) return none;
+  const fillers = await metricFillers(ws, metricId);
+  const submitters = all.filter((id) => !fillers.has(id));
   const mailReplies = await mailRepliesReturn(ws);
   const allowed = allowedWays(m.sources as SourceId[], mailReplies);
   const among = (set: ReadonlySet<PromptWay> | undefined) => PROMPT_WAYS.filter((w) => set?.has(w) && allowed[w]);
-  const submits = tokens.some((t) => t.submitter_id === actor.personId);
+  const submits = !fillers.has(actor.personId) && tokens.some((t) => t.submitter_id === actor.personId);
   const mine = submits ? among((await stoppedWays(ws, [actor.personId])).get(actor.personId)) : [];
   if (!everyone) return { ...none, mine };
   const asked = await Promise.all(submitters.map(async (id) => ({ id, ...(await openWays(ws, id, m.sources as SourceId[], await waysFor(ws, id, "prompt"))) })));

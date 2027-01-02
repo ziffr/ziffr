@@ -348,6 +348,14 @@ export async function joiningSubmitters(actor: Actor, metricId: number): Promise
 
 type Row = { metric_id: number; person_id: string; added_by: string; do_not_ask?: boolean };
 
+/** "Do not ask" (the unticked "Ask me every …" box) holds only until the Metric follows a Workflow, which asks. */
+async function mayAskWaiting(row: Row): Promise<boolean> {
+  if (!row.do_not_ask) return true;
+  const { data, error } = await db().from("metrics").select("workflow_id").eq("id", row.metric_id).maybeSingle();
+  if (error) throw new Error("The Metric could not be read.");
+  return Boolean(data?.workflow_id);
+}
+
 /** Invites (and asks, for a colleague) whoever waits in a Workspace and may be now. Called when a value is recorded and
  * by the scheduled run. Each row is claimed in one statement, so two calls send once. Never throws. */
 export async function releaseWaiting(workspaceId: string, transport?: MailTransport, effects: MetricEffects = metricEffects): Promise<void> {
@@ -406,7 +414,7 @@ export async function releaseWaiting(workspaceId: string, transport?: MailTransp
           }
         }
         if (!rules || (colleague && there === "emailed" && !c?.slack_handle && !c?.phone)) {
-          if (!row.do_not_ask) await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);
+          if (await mayAskWaiting(row)) await effects.promptSubmitter(row.metric_id, row.person_id, row.added_by);
           await gone();
         }
       } catch (e) {
@@ -428,8 +436,8 @@ export async function takeWaiting(workspaceId: string, contactId: string): Promi
 /** Asks someone who has just joined for what waited for them. Never throws: the joining stands either way. */
 export async function askJoined(rows: Row[], joinerId: string, effects: MetricEffects = metricEffects): Promise<void> {
   for (const row of rows) {
-    if (row.do_not_ask) continue;
     try {
+      if (!(await mayAskWaiting(row))) continue;
       await effects.promptSubmitter(row.metric_id, joinerId, row.added_by);
     } catch (e) {
       console.error(`Waiting Submitters: someone who joined could not be asked (${e instanceof Error ? e.message : "error"}).`);
