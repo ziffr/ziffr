@@ -1,32 +1,51 @@
 "use client";
-// The check before sending (spec 0147; GLOSSARY: Spreadsheet Source): every value as Ziffr would record it, the held
-// figures with their reason and a one-click fix, and Send.
+// The check before saving (spec 0147; GLOSSARY: Spreadsheet Source): every value as Ziffr would record it, beside the
+// figure it replaces, the held figures with their reason and a one-click fix, and the one button that saves.
+import { formatValue } from "@ziffr/core/format";
+import type { NumberStyle } from "@ziffr/core/number-style";
 import type { HeldFigure, Place, SpreadsheetValue } from "@ziffr/core/spreadsheet-source";
 import { PHONE_BUTTON } from "@/app/setup/phone";
 import { Button } from "@/components/ui/button";
 import { NativeCheckbox } from "@/components/ui/native-checkbox";
-import { CARD, periodText } from "./shared";
+import { CARD, periodText, type ScreenMetric } from "./shared";
 
 /** Held figures a person may let through by ticking them. */
 const TICKABLE = new Set(["struck_through", "formula_zero", "single_period_unconfirmed", "single_unchanged_without_date"]);
 
 const keyOf = (v: { metricId: number; period: string | null }) => `${v.metricId}|${v.period}`;
 
-/** The values to send and what is held. */
-export function CheckStage({ values, held, places, nameOf, ticked, onTicked, busy, onFix, onSend, onBack }: {
+/** The values to save and what is held. */
+export function CheckStage({ values, held, places, metrics, previous, numberStyle, draft, fileName, ticked, onTicked, busy, onFix, onSend, onBack, onRepick }: {
   values: (SpreadsheetValue & { change: "new" | "same" | "correction" })[];
   held: HeldFigure[];
   places: Place[];
-  nameOf: (metricId: number) => string;
+  metrics: ScreenMetric[];
+  /** What this person may see of the figures already recorded; the old value of a corrected one is taken from here. */
+  previous: SpreadsheetValue[];
+  numberStyle: NumberStyle;
+  /** The Metric is not saved yet. */
+  draft: boolean;
+  fileName: string;
   ticked: string[];
   onTicked: (update: (ticked: string[]) => string[]) => void;
   busy: boolean;
   onFix: (metricId: number) => void;
   onSend: () => void;
   onBack: () => void;
+  onRepick?: () => void;
 }) {
   const placeOf = (metricId: number) => places.find((p) => p.metricId === metricId);
   const lengthOf = (metricId: number) => placeOf(metricId)?.settings.periodLength ?? "month";
+  const metricOf = (metricId: number) => metrics.find((m) => m.id === metricId);
+  const nameOf = (metricId: number) => metricOf(metricId)?.name ?? "A number";
+  const show = (metricId: number, v: number) => {
+    const m = metricOf(metricId);
+    return !m ? String(v) : placeOf(metricId)?.settings.percent ? `${v} %` : formatValue(m, v, numberStyle);
+  };
+  const one = new Set(values.map((v) => v.metricId)).size === 1 ? metricOf(values[0].metricId) : undefined;
+  const count = values.length === 1 ? "1 value" : `${values.length} values`;
+  const place = one ? placeOf(one.id) : undefined;
+  const cell = place?.anchors[0];
   return (
     <>
       {held.length > 0 && (
@@ -49,20 +68,33 @@ export function CheckStage({ values, held, places, nameOf, ticked, onTicked, bus
         </div>
       )}
       <div className={CARD}>
-        <h2 className="text-lg font-semibold">Ready to send</h2>
-        {values.length === 0 && <p>There is nothing to send from this file.</p>}
+        <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{values.length === 0 ? "There is nothing to save from this file." : `Save ${one ? `“${one.name}” with these` : "these"} ${count}?`}</h2>
+        {draft && <p className="text-sm">Nothing has been saved yet.</p>}
         <ul className="flex flex-col">
-          {values.map((v) => (
-            <li key={keyOf(v)} data-testid="spreadsheet-value" data-metric={v.metricId} data-period={v.period} data-value={v.value} data-change={v.change} className="flex flex-wrap justify-between gap-x-4 border-b border-border py-2 last:border-0">
-              <span className="[overflow-wrap:anywhere]">{nameOf(v.metricId)}, {periodText(v.period, lengthOf(v.metricId))}</span>
-              <span className="tabular-nums">{v.value.toLocaleString("en-GB", { maximumFractionDigits: 6 })}{placeOf(v.metricId)?.settings.percent ? " %" : ""} <span className="text-sm text-muted-foreground">{v.change === "new" ? "new" : v.change === "same" ? "no change" : "corrects an earlier figure"}</span></span>
-            </li>
-          ))}
+          {values.map((v) => {
+            const old = v.change === "correction" ? previous.find((p) => p.metricId === v.metricId && p.period === v.period) : undefined;
+            return (
+              <li key={keyOf(v)} data-testid="spreadsheet-value" data-metric={v.metricId} data-period={v.period} data-value={v.value} data-change={v.change} className="flex flex-wrap justify-between gap-x-4 border-b border-border py-2 last:border-0">
+                <span className="[overflow-wrap:anywhere]">{one ? "" : `${nameOf(v.metricId)}, `}{periodText(v.period, lengthOf(v.metricId))}</span>
+                <span className="tabular-nums">
+                  {old && <><span className="text-muted-foreground">now {show(v.metricId, old.value)}</span> <span aria-hidden>→</span> <span className="sr-only">new </span></>}
+                  <span className={old ? "font-bold" : undefined}>{show(v.metricId, v.value)}</span>
+                  {v.change === "same" && <span className="text-sm text-muted-foreground"> no change</span>}
+                </span>
+              </li>
+            );
+          })}
         </ul>
+        {one && (
+          <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+            From {fileName}{cell ? "" : "."} {onRepick && <button type="button" className="min-h-11 underline" onClick={onRepick}>Pick another cell</button>}
+          </p>
+        )}
+        {draft && <p className="text-sm text-muted-foreground">Ziffr will not email you for this metric. The values come from your file.</p>}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="button" className={PHONE_BUTTON} data-testid="spreadsheet-send" disabled={busy || values.length === 0} onClick={onSend}>Send these values</Button>
-        <Button type="button" variant="outline" className={PHONE_BUTTON} onClick={onBack}>Change where the numbers are</Button>
+      <div className="flex flex-wrap justify-between gap-2">
+        <Button type="button" variant="outline" className="h-11" onClick={onBack}>Back</Button>
+        <Button type="button" className="h-11" data-testid="spreadsheet-send" disabled={busy || values.length === 0} onClick={onSend}>{draft ? `Save metric and ${count}` : `Save ${count}`}</Button>
       </div>
     </>
   );

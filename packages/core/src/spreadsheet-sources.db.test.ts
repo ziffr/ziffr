@@ -10,7 +10,7 @@ import {
   admitSpreadsheetUpload, SPREADSHEET_UPLOADS_AN_HOUR, SPREADSHEET_UPLOADS_AN_HOUR_PER_PERSON,
   createSpreadsheetKey, createSpreadsheetSource, deleteSpreadsheetSource, getSpreadsheetSource, listSpreadsheetMetrics,
   listSpreadsheetSources, recordSpreadsheetValues, removeSpreadsheetPlace, renameSpreadsheetSource, revokeSpreadsheetKey,
-  saveSpreadsheetName, saveSpreadsheetPlace, spreadsheetPorts, spreadsheetReadingContext,
+  saveSpreadsheetName, saveSpreadsheetPlace, spreadsheetPorts, spreadsheetReadingContext, spreadsheetSourceFor,
   listSpreadsheetKeys, revokeWorkspaceSpreadsheetKey, SPREADSHEET_MAILS_A_DAY,
 } from "./spreadsheet-sources";
 import { submitValue, submissionEffects } from "./submissions";
@@ -106,6 +106,12 @@ describe("Spreadsheet Sources", () => {
       const stored = (await db().from(table).select("name").eq("workspace_id", t.id)).data!;
       expect(JSON.stringify(stored)).not.toMatch(/Plan 2026|revenue/);
     }
+  });
+
+  it("tells only the person whose Source holds a Place of the Metric", async () => {
+    expect((await spreadsheetSourceFor(me(), sales.id))?.id).toBe(sourceId);
+    expect(await spreadsheetSourceFor(t.actor(owner, "owner"), sales.id)).toBeNull();
+    expect(await spreadsheetSourceFor(me(), secret.id)).toBeNull();
   });
 
   it("records like a typed value, never adds up, and never reaches another Metric", async () => {

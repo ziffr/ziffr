@@ -109,9 +109,22 @@ function submittable(s: Setting): Map<number, Metric> {
 const placeMetric = (m: Metric): PlaceMetric => ({ id: m.id, name: m.name, otherNames: otherNamesFrom(m.other_names) });
 
 /** The Metrics the person may submit, as the reader is given them to suggest places for. */
-export async function listSpreadsheetMetrics(actor: Actor): Promise<(PlaceMetric & { period: Metric["period"] })[]> {
+export async function listSpreadsheetMetrics(actor: Actor): Promise<SpreadsheetMetric[]> {
   assertPerson(actor);
-  return [...submittable(await settingFor(actor)).values()].map((m) => ({ ...placeMetric(m), period: m.period }));
+  return [...submittable(await settingFor(actor)).values()].map((m) => ({ ...placeMetric(m), slug: m.slug, period: m.period, unit: m.unit, unit_position: m.unit_position, decimals: m.decimals }));
+}
+
+/** A Metric as the reading screens need it: what a Place needs, its period and how its values are written. */
+export type SpreadsheetMetric = PlaceMetric & Pick<Metric, "slug" | "period" | "unit" | "unit_position" | "decimals">;
+
+/** When the person's own Spreadsheet Source holding a Place of this Metric was last used, or null. Only their own
+ * Sources are looked at, so this says nothing about anyone else's file. */
+export async function spreadsheetSourceFor(actor: Actor, metricId: number): Promise<{ id: number; usedAt: string } | null> {
+  assertPerson(actor);
+  const { data, error } = await db().from("spreadsheet_places").select("source_id, spreadsheet_sources!inner(id, updated_at, person_id)").eq("metric_id", metricId).eq("workspace_id", actor.workspaceId).eq("spreadsheet_sources.person_id", actor.personId).order("source_id", { ascending: false }).limit(1);
+  if (error) throw unreadable();
+  const row = data[0] as unknown as { spreadsheet_sources: { id: number; updated_at: string } } | undefined;
+  return row ? { id: row.spreadsheet_sources.id, usedAt: row.spreadsheet_sources.updated_at } : null;
 }
 
 // ---- Sources ----

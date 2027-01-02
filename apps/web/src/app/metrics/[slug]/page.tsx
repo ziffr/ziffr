@@ -5,6 +5,10 @@ import { analysesPlanOf } from "@ziffr/core/analyses-plan";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { metricConnection } from "@ziffr/core/metric-connect";
+import { spreadsheetSourceFor } from "@ziffr/core/spreadsheet-sources";
+import { shiftPeriod } from "@ziffr/core/periods";
+import { periodWord } from "@/app/sources/spreadsheet/shared";
+import { FileLine, UploadNewFile } from "./fed";
 import { ProvisionalValue } from "@/views/provisional-note";
 import { ProposedUpdate } from "@/components/update-request";
 import { promoteHref } from "@/lib/promote";
@@ -338,6 +342,20 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
   const canEdit = await canEditP;
   const [waiting, joining] = await Promise.all([waitingFor(actor, metric, canEdit, demo), joiningFor(actor, metric, canEdit, sp.created, demo)]);
   const pinned = await pinnedP;
+  // Fed by a file: a Place of this person's own, or meant to be and no system sends. `connect_way` alone is not enough,
+  // as naming another Submitter clears it. Only their own Source is read, so nothing here is about anyone else's file.
+  const bySystem = tokens.filter((t) => t.feed);
+  const mine = recordOffer && !recordOffer.checkIn && !recordOffer.forWhom && !metric.formula && !demo ? await spreadsheetSourceFor(actor, metric.id) : null;
+  const byFile = Boolean(mine) || (Boolean(recordOffer) && !recordOffer?.checkIn && !recordOffer?.forWhom && !demo && metric.connect_way === "spreadsheet" && bySystem.length === 0);
+  const fed = byFile || bySystem.length > 0;
+  const senders = bySystem.map((t) => peopleById[t.submitter_id]?.name).filter(Boolean).join(", ") || "a system";
+  const span = periodWord(metric.period);
+  const byHand = fed && recordOffer && !recordOffer.checkIn ? { offer: recordOffer, words: {
+    from: byFile ? "your spreadsheet" : senders, wrong: byFile ? "the file" : "what it sends",
+    period: span[0].toUpperCase() + span.slice(1), value: metric.unit ? `Value in ${metric.unit}` : "Value",
+    ...(byFile ? { note: `If your next file has a different number for the same ${span}, Ziffr shows you both before anything is replaced.` } : {}),
+  } } : null;
+  const upload = byFile ? `/metrics/${metric.slug}/upload` : null;
   // Where each submitter's next Prompt goes and why (owner and Editors see everyone's, others only their own).
   // A Derived Metric's formula by its inputs' names, only for someone who sees every one of them.
   // Says nothing of the inputs but that their periods differ: it may be read by someone who cannot see them.
@@ -373,17 +391,20 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
     actions: (
       <MetricToolbar
         promote={promote}
-        id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={recordOffer} askable={askable} canEdit={canEdit} role={actor.role}
+        id={metric.id} pinned={pinned} people={people} metric={{ id: metric.id, name: metric.name, slug: metric.slug, description: metric.description, calculationNote: metric.calculation_note, unit: metric.unit, period: metric.period }} mcp={mcpAddress()} record={fed ? null : recordOffer} byHand={byHand} upload={upload} askable={askable} canEdit={canEdit} role={actor.role}
         share={isOwner ? { name: metric.name, ownerId: metric.owner_id, shares, groups, canInvite: can(actor, "manage-members"), warning: kind.shareWarning } : null} alert={alertMe ? { mine: alertMe.mine, choices: alertMe.choices, webhooks: alertMe.webhooks } : null}
         canDuplicate={can(actor, "create") && !metric.formula} canPaste={mayPaste(metric, tokens, actor.personId)} demo={demo} canCreateDashboard={can(actor, "create")} dashboards={dashboards.filter((d) => !d.archived_at && d.role !== "viewer").map((d) => ({ id: d.id, name: d.name }))}
         archive={{ allowed: archivable && (!demo || demoChanges), archived: Boolean(metric.archived_at), totals: kind.asked }} canDelete={isOwner && !demo}
       />
     ),
-    phoneAction: recordOffer ? <RecordValue offer={recordOffer} wide /> : undefined,
+    phoneAction: upload ? <UploadNewFile href={upload} wide /> : recordOffer && !fed ? <RecordValue offer={recordOffer} wide /> : undefined,
     above: (
       <>
         {metric.description && <MetricDescription text={metric.description} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
+        {byFile ? <FileLine period={last ? periodLabel(last.period, metric.period, yearStart) : null} sourceId={mine?.id ?? null} uploaded={mine ? new Date(mine.usedAt).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : null}
+            next={last ? `Next value due: ${periodLabel(shiftPeriod(last.period, metric.period, 1), metric.period, yearStart)}, after the ${span} ends.` : null} />
+          : bySystem.length > 0 && <p className="text-sm text-muted-foreground">Values are sent by {senders}.</p>}
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         {!demo && <MadeUpNote actor={actor} metricId={metric.id} />}
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
@@ -409,7 +430,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
           {metric.kind === "rating" && can(actor, "create") && !demo && <CopyRating metricId={metric.id} name={metric.name} />}
           {notes && <LatestNote notes={notes} yearStart={yearStart} metric={shown} numberStyle={numberStyle} />}
           {derivedProblem || nothingToDraw(checkIns, points) ? (
-            <NoValues metric={metric} notSetUp={notSetUp} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={recordOffer} />
+            <NoValues metric={metric} notSetUp={notSetUp} problem={derivedProblem} seen={seenMetrics} aimed={aimedTargets} offer={fed ? null : recordOffer} />
           ) : ratingParts ? (
             // A Rating's values are Steps: its check-ins over time, never the number chart.
             ratingParts.timeline
