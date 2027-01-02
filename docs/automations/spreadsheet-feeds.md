@@ -13,7 +13,7 @@ workflow**. Your Ziffr address, the folder or file and a new key are already in 
 3. Press **Execute workflow** once, then **Publish**.
 
 The file holds the key: keep it to yourself. Downloading again ends the earlier key, and you can cancel the key on the
-same page. A key ends a year after it was made; the page shows the day, and downloading the workflow again makes a new
+same page. A key ends a year after it was made (up to two weeks later when the Source is yearly); the page shows the day, and downloading the workflow again makes a new
 one. Owners and Admins can revoke it under Connectors, Going out, Keys, where they see whose it is and its dates, not the
 spreadsheet. A Microsoft folder needs the Microsoft OneDrive credential, which also reads the SharePoint libraries you can
 open. Signing in to Microsoft and Google is tried by hand: your IT may have to set it up or approve it once.

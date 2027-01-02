@@ -13,8 +13,10 @@ import googleFrom from "../../../docs/automations/spreadsheet-google-drive-folde
 import oneDriveFrom from "../../../docs/automations/spreadsheet-onedrive-folder.json";
 import sharePointFrom from "../../../docs/automations/spreadsheet-sharepoint-folder.json";
 import { Refused, type Actor } from "./actor";
+import { workspaceYearStart } from "./fiscal-year";
 import { fillFlowStart, flowStartText } from "./flow-start";
 import { pastedLink } from "./pasted-link";
+import { periodStart, shiftPeriod, type YearStart } from "./periods";
 import { createSpreadsheetKey, getSpreadsheetSource, listSpreadsheetMetrics } from "./spreadsheet-sources";
 import type { Period } from "./types";
 import { workspaceName } from "./workspace-settings";
@@ -50,15 +52,23 @@ const SHEET = new RegExp(`^/spreadsheets/(?:u/\\d{1,3}/)?d/${GOOGLE_ID}(?:/(?:ed
 const MS_FILE = /^\/(?::[xtu]:|[xtu])\//;
 const MS_OTHER_DOCUMENT = /^\/(?::[wpbivo]:|[wpbivo])\//;
 
-/** Whether a Microsoft link names one file. Anything not recognisably a file is taken as a folder, as before. */
+const SPREADSHEET_NAME = /\.(xlsx|xlsm|xls|ods|csv)$/i;
+// An open page or another kind of file, not a folder. Only known endings, so that a folder such as "Q1.2027" stays one.
+const OTHER_FILE_NAME = /\.(aspx|docx?|docm|pptx?|pdf|txt|xlsb|xltx|png|jpe?g|gif|zip|msg|eml|one|vsdx|mp4|html?)$/i;
+const OPEN_PAGE = "This is the address of an open page or of another kind of file. In OneDrive, SharePoint or Teams choose Copy link on your folder or spreadsheet, and paste that.";
+
+/** Whether a Microsoft link names one file. A link not recognisably a file or an open page is taken as a folder. */
 function namesFile(url: URL, refused: () => Error): boolean {
   const short = url.hostname === "1drv.ms";
   const marked = short || url.pathname.startsWith("/:");
   if (marked && MS_OTHER_DOCUMENT.test(url.pathname)) throw refused();
   if (marked && MS_FILE.test(url.pathname)) return true;
   // The address of an open workbook, or of the file itself (what the Teams app hands out).
-  const name = /\/_layouts\/15\/doc2?\.aspx$/i.test(url.pathname) ? (url.searchParams.get("file") ?? "") : url.pathname;
-  return /\.(xlsx|xlsm|xls|ods|csv)$/i.test(name);
+  const viewer = /\/_layouts\/15\/(doc2?|wopiframe)\.aspx$/i.test(url.pathname);
+  const name = viewer ? (url.searchParams.get("file") ?? "") : url.pathname.replace(/\/+$/, "");
+  if (SPREADSHEET_NAME.test(name)) return true;
+  if (!marked && (viewer || OTHER_FILE_NAME.test(name) || /\/edit$/i.test(name))) throw new Refused(OPEN_PAGE);
+  return false;
 }
 
 /** What the workflow's Settings say about the pasted link (Microsoft's share token of it, or Google's id) and whether it
@@ -78,14 +88,22 @@ export function fetchTarget(place: FolderPlace, typed: unknown): FetchTarget {
 }
 
 // A period has just ended on these days (UTC). The later days take a file that came late; it is handed over only once.
-const SCHEDULE: Record<Period, { cron: string; says: string }> = {
-  day: { cron: "0 9 * * *", says: "every day" },
-  week: { cron: "0 9 * * 1-5", says: "every week from Monday to Friday" },
-  month: { cron: "0 9 1-7 * *", says: "on the first 7 days of every month" },
-  quarter: { cron: "0 9 1-10 1,4,7,10 *", says: "on the first 10 days of every quarter" },
-  year: { cron: "0 9 1-14 1 *", says: "on the first 14 days of every year" },
+const YEAR_DAYS = 14;
+// A quarter and a year start where the Workspace's Fiscal Year says.
+const SCHEDULE: Record<Period, { cron: (yearStart: YearStart) => string; says: string }> = {
+  day: { cron: () => "0 9 * * *", says: "every day" },
+  week: { cron: () => "0 9 * * 1-5", says: "every week from Monday to Friday" },
+  month: { cron: () => "0 9 1-7 * *", says: "on the first 7 days of every month" },
+  quarter: { cron: (m) => `0 9 1-10 ${[0, 3, 6, 9].map((n) => ((m - 1 + n) % 12) + 1).sort((a, b) => a - b).join(",")} *`, says: "on the first 10 days of every quarter" },
+  year: { cron: (m) => `0 9 1-${YEAR_DAYS} ${m} *`, says: "on the first 14 days of every year" },
 };
 const QUICKEST_FIRST: Period[] = ["day", "week", "month", "quarter", "year"];
+
+/** The last day (yyyy-mm-dd) of the first round of yearly looks that begins after `today`: a yearly Source's key has to
+ * last until then, which is up to two weeks more than a year. */
+export function nextYearlyLooks(today: string, yearStart: YearStart): string {
+  return shiftPeriod(periodStart(today, "year", yearStart), "year", 1).slice(0, 8) + String(YEAR_DAYS);
+}
 
 /** The most frequent of the Metrics' periods; daily when there is none, so that nothing is ever missed. */
 export function fetchCadence(periods: Period[]): Period {
@@ -125,8 +143,21 @@ function rename(flow: Flow, from: string, to: string): Node {
   return node;
 }
 
+const NOT_A_SPREADSHEET = "The file behind your link is not a spreadsheet, so nothing was sent to Ziffr. Download the workflow again in Ziffr with the link to an Excel, OpenDocument or CSV file, or to a Google Sheet.";
+
+/** From a folder, other files are passed over. With one file, passing it over would look like success: the run fails. */
+function mustBeASpreadsheet(flow: Flow) {
+  const check = rename(flow, "Spreadsheets only", "A spreadsheet?");
+  check.type = "n8n-nodes-base.if";
+  const [x, y] = check.position;
+  flow.nodes.push({ name: "Not a spreadsheet", type: "n8n-nodes-base.stopAndError", typeVersion: 1, position: [x, y + 220], parameters: { errorMessage: NOT_A_SPREADSHEET }, id: "3b9f0c1e-6a52-4e0a-9d57-1f2a8c4b7e10" } as Node);
+  const connections = flow.connections as Record<string, { main: { node: string; type?: string; index?: number }[][] }>;
+  connections["A spreadsheet?"].main[1] = [{ node: "Not a spreadsheet", type: "main", index: 0 }];
+}
+
 /** Turns the folder template's listing into a look at exactly one file, which has the same fields as a listed one. */
 function onlyOneFile(flow: Flow, place: FolderPlace) {
+  mustBeASpreadsheet(flow);
   const find = rename(flow, "List the folder", FIRST_BOX.file);
   const id = "{{ encodeURIComponent($('Settings').first().json.fileId) }}";
   if (place === "google-drive") {
@@ -150,10 +181,11 @@ function onlyOneFile(flow: Flow, place: FolderPlace) {
 }
 
 /** The template with the folder or file, schedule, address and key filled in. Pure; `secret` is the Source's key. */
-export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { target: FetchTarget; period: Period; ziffrUrl: string; secret: string; workspace: string }): string {
+export function fillSpreadsheetWorkflow(place: FolderPlace, filled: { target: FetchTarget; period: Period; yearStart: YearStart; ziffrUrl: string; secret: string; workspace: string }): string {
   const flow = structuredClone(TEMPLATES[place]) as Flow;
   const { kind, id } = filled.target;
-  const { cron, says } = SCHEDULE[filled.period];
+  const { says } = SCHEDULE[filled.period];
+  const cron = SCHEDULE[filled.period].cron(filled.yearStart);
   const settings = flow.nodes.find((n) => n.name === "Settings")!.parameters.assignments!.assignments;
   for (const a of settings) {
     if (a.name === "ziffrUrl") a.value = filled.ziffrUrl.replace(/\/+$/, "");
@@ -187,13 +219,14 @@ export async function spreadsheetWorkflow(actor: Actor, sourceId: number, place:
   if (!FOLDER_PLACES.includes(place as FolderPlace)) throw new Refused("Choose where your folder or file is.");
   const where = place as FolderPlace;
   const target = fetchTarget(where, link);
-  const [workspace, source, metrics] = await Promise.all([workspaceName(actor), getSpreadsheetSource(actor, sourceId), listSpreadsheetMetrics(actor)]);
+  const [workspace, yearStart, source, metrics] = await Promise.all([workspaceName(actor), workspaceYearStart(actor), getSpreadsheetSource(actor, sourceId), listSpreadsheetMetrics(actor)]);
   const filledBy = new Set(source.places.map((p) => p.metricId));
   const period = fetchCadence(metrics.filter((m) => filledBy.has(m.id)).map((m) => m.period));
-  const { secret } = await createSpreadsheetKey(actor, sourceId);
+  const until = period === "year" ? nextYearlyLooks(new Date().toISOString().slice(0, 10), yearStart) : undefined;
+  const { secret } = await createSpreadsheetKey(actor, sourceId, until);
   return {
     fileName: `spreadsheet-${where}-to-ziffr.json`,
-    workflow: fillSpreadsheetWorkflow(where, { target, period, ziffrUrl, secret, workspace }),
+    workflow: fillSpreadsheetWorkflow(where, { target, period, yearStart, ziffrUrl, secret, workspace }),
     firstBox: FIRST_BOX[target.kind] as string,
     looks: SCHEDULE[period].says,
   };

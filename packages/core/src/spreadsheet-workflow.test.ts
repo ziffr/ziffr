@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { fetchCadence, fetchTarget, fillSpreadsheetWorkflow, FOLDER_PLACES, type FolderPlace } from "./spreadsheet-workflow";
+import { fetchCadence, fetchTarget, fillSpreadsheetWorkflow, FOLDER_PLACES, nextYearlyLooks, type FolderPlace } from "./spreadsheet-workflow";
+import type { YearStart } from "./periods";
 import type { Period } from "./types";
 
 const token = (link: string) => `u!${Buffer.from(link).toString("base64url")}`;
@@ -25,6 +26,14 @@ describe("the pasted link", () => {
     }
     const file = "https://contoso.sharepoint.com/sites/a/opex.xlsx";
     expect(fetchTarget("sharepoint", `https://teams.microsoft.com/l/file/1?objectUrl=${encodeURIComponent(file)}`)).toEqual({ kind: "file", id: token(file) });
+  });
+
+  it("refuses the address of an open page or of another file, saying to use Copy link", () => {
+    const site = "https://contoso.sharepoint.com/sites/a";
+    for (const link of [`${site}/_layouts/15/Doc.aspx?sourcedoc=abc`, `${site}/_layouts/15/Doc.aspx?sourcedoc=abc&file=report.docx`, `${site}/Shared%20Documents/Forms/AllItems.aspx`, `${site}/Shared%20Documents/plan.pdf`, "https://onedrive.live.com/edit.aspx?resid=abc", "https://onedrive.live.com/edit?id=abc"]) {
+      expect(() => fetchTarget("onedrive", link), link).toThrow("Copy link");
+    }
+    expect(fetchTarget("sharepoint", `${site}/Shared%20Documents/Q1.2027`).kind).toBe("folder");
   });
 
   it("refuses anything else", () => {
@@ -59,8 +68,8 @@ type Flow = {
   nodes: { name: string; type: string; credentials?: object; parameters: Record<string, unknown> }[];
   connections: Record<string, { main: { node: string }[][] }>;
 };
-const fill = (place: FolderPlace, kind: "folder" | "file", period: Period = "month") => {
-  const text = fillSpreadsheetWorkflow(place, { target: { kind, id: "u!LOCATION" }, period, ziffrUrl: "https://ziffr.example/", secret: "zs_SECRET", workspace: "Acme" });
+const fill = (place: FolderPlace, kind: "folder" | "file", period: Period = "month", yearStart: YearStart = 1) => {
+  const text = fillSpreadsheetWorkflow(place, { target: { kind, id: "u!LOCATION" }, period, yearStart, ziffrUrl: "https://ziffr.example/", secret: "zs_SECRET", workspace: "Acme" });
   return { text, flow: JSON.parse(text) as Flow };
 };
 const node = (flow: Flow, name: string) => flow.nodes.find((n) => n.name === name);
@@ -101,9 +110,33 @@ describe("the downloaded workflow", () => {
       expect(node(flow, "One per file")).toBeUndefined();
       expect(text).toContain("$('Settings').first().json.fileId");
       expect(text).not.toContain("folderId");
-      expect(flow.connections["Find the file"].main[0][0].node).toBe("Spreadsheets only");
+      expect(flow.connections["Find the file"].main[0][0].node).toBe("A spreadsheet?");
       expect(String(node(flow, "Find the file")!.parameters.url)).toMatch(/^=https:\/\/(graph\.microsoft\.com|www\.googleapis\.com)\//);
     }
+  });
+
+  it("fails the run when the one file is not a spreadsheet, and passes others over in a folder", () => {
+    for (const place of FOLDER_PLACES) {
+      const { flow } = fill(place, "file");
+      expect(node(flow, "A spreadsheet?")!.type).toBe("n8n-nodes-base.if");
+      expect(flow.connections["A spreadsheet?"].main.map((out) => out.map((l) => l.node))).toEqual([["Changed since the last look"], ["Not a spreadsheet"]]);
+      expect(node(flow, "Not a spreadsheet")!.type).toBe("n8n-nodes-base.stopAndError");
+      wired(flow);
+      const folder = fill(place, "folder").flow;
+      expect(node(folder, "Spreadsheets only")!.type).toBe("n8n-nodes-base.filter");
+      expect(node(folder, "Not a spreadsheet")).toBeUndefined();
+    }
+  });
+
+  it("starts quarters and years where the Fiscal Year does", () => {
+    const cron = (p: Period, m: YearStart) => (node(fill("onedrive", "folder", p, m).flow, "When to look")!.parameters.rule as { interval: { expression: string }[] }).interval[0].expression;
+    expect([cron("quarter", 2), cron("quarter", 4), cron("quarter", 12), cron("year", 4), cron("month", 4)]).toEqual(["0 9 1-10 2,5,8,11 *", "0 9 1-10 1,4,7,10 *", "0 9 1-10 3,6,9,12 *", "0 9 1-14 4 *", "0 9 1-7 * *"]);
+  });
+
+  it("knows until when a yearly key is needed", () => {
+    expect(nextYearlyLooks("2027-01-02", 1)).toBe("2028-01-14");
+    expect(nextYearlyLooks("2027-12-31", 1)).toBe("2028-01-14");
+    expect(nextYearlyLooks("2027-01-02", 4)).toBe("2027-04-14");
   });
 
   it("looks after each day, week, quarter or year", () => {

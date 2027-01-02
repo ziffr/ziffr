@@ -514,8 +514,13 @@ export async function spreadsheetKeyAllowed(actor: Actor): Promise<boolean> {
   return actor.role !== "guest" && actor.workspaceId !== DEMO_WORKSPACE_ID && (await keysAllowed(actor.workspaceId));
 }
 
-/** Makes the key a workflow hands fetched files over with, ending the one before. Shown once: only its hash is kept. */
-export async function createSpreadsheetKey(actor: Actor, sourceId: number): Promise<{ secret: string }> {
+/** The most a yearly Source's key is given on top: its looks are the first days of a year, a year after the last ones. */
+const KEY_EXTRA_DAYS = 14;
+const dayAfter = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+/** Makes the key a workflow hands fetched files over with, ending the one before. Shown once: only its hash is kept.
+ * `until` (yyyy-mm-dd) keeps it a little longer than a year, for a yearly Source; never more than two weeks longer. */
+export async function createSpreadsheetKey(actor: Actor, sourceId: number, until?: string): Promise<{ secret: string }> {
   const row = await ownSource(actor, sourceId);
   refuseInDemo(actor);
   if (actor.role === "guest") throw new Forbidden("A Guest cannot make a key.");
@@ -525,10 +530,18 @@ export async function createSpreadsheetKey(actor: Actor, sourceId: number): Prom
   await endKeys(row.id);
   const prefix = randomBytes(6).toString("hex");
   const secret = `zs_${prefix}_${randomBytes(32).toString("base64url")}`;
-  const { error } = await db().from("spreadsheet_keys").insert({ source_id: row.id, workspace_id: actor.workspaceId, prefix, secret_hash: hashed(secret), expires_on: new Date(Date.now() + KEY_DAYS * 86_400_000).toISOString().slice(0, 10) });
+  const { error } = await db().from("spreadsheet_keys").insert({ source_id: row.id, workspace_id: actor.workspaceId, prefix, secret_hash: hashed(secret), expires_on: expiresOn(until) });
   if (error) throw new Error("The key could not be created.");
   await audit(actor, { kind: "spreadsheet_key.made", object: { type: "person", id: actor.personId } });
   return { secret };
+}
+
+/** A year from today, or `until` when that is later, up to the extra days. */
+function expiresOn(until: string | undefined): string {
+  const usual = dayAfter(KEY_DAYS);
+  if (!until || until <= usual) return usual;
+  const most = dayAfter(KEY_DAYS + KEY_EXTRA_DAYS);
+  return until < most ? until : most;
 }
 
 /** Ends a Source's live key, if it has one. */
