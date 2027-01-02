@@ -42,8 +42,8 @@ export function DropZone({ busy, refusal, onChoose, onDrop, draft, slug, onLeave
       {(draft || slug) && (
         <div className="flex flex-wrap items-center justify-between gap-2">
           {draft ? <Button type="button" variant="outline" className="h-11" onClick={onLeave}>Back</Button> : <Link href={`/metrics/${slug}`} className={cn(buttonVariants({ variant: "outline" }), "h-11")}>Back</Link>}
-          {draft && <button type="button" className="min-h-11 text-sm underline" onClick={draft.later}>No file yet? Save the metric and add the file later</button>}
-          {draft?.google && <button type="button" className="min-h-11 text-sm underline" onClick={draft.google}>Use a live Google Sheet instead</button>}
+          {draft && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={draft.later}>No file yet? Save the metric and add the file later</Button>}
+          {draft?.google && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={draft.google}>Use a live Google Sheet instead</Button>}
         </div>
       )}
     </>

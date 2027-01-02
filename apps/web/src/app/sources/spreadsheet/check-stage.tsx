@@ -85,7 +85,7 @@ export function CheckStage({ values, held, places, metrics, previous, numberStyl
         </ul>
         {one && (
           <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            From {fileName}. {onRepick && <button type="button" className="min-h-11 underline" onClick={onRepick}>Pick another cell</button>}
+            From {fileName}. {onRepick && <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={onRepick}>Pick another cell</Button>}
           </p>
         )}
         {draft && <p className="text-sm text-muted-foreground">Ziffr will not email you for this metric. The values come from your file.</p>}

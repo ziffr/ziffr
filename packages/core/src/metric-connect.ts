@@ -10,8 +10,7 @@ import { editableMetric } from "./metrics";
 import { isPracticeOrShowcase } from "./practice";
 import { listSpreadsheetMetrics, type SpreadsheetMetric } from "./spreadsheet-sources";
 import { DEMO_WORKSPACE_ID } from "./team";
-import type { PlaceMetric } from "./spreadsheet-source";
-import type { Metric, Period } from "./types";
+import type { Metric } from "./types";
 
 /** What this person may do to get numbers into one Metric. */
 export type MetricConnection = {

@@ -57,7 +57,7 @@ export function Grid({ book, mark, onPick, fileName }: { book: Book; mark?: Cell
                   const chosen = mark?.tab === sheet.name && mark.cell === address;
                   return (
                     <TableCell key={c} className="border border-border p-0">
-                      <Button type="button" variant="ghost" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("h-11 w-full min-w-24 max-w-52 justify-start rounded-none px-2 font-normal focus-visible:-outline-offset-2", cell?.t === "n" && "justify-end", cell?.struck && "line-through", chosen && "bg-yellow-200 font-bold text-black outline-2 -outline-offset-2 outline-[#1d6f42] hover:bg-yellow-200 dark:bg-yellow-300")}>
+                      <Button type="button" variant="ghost" data-testid="spreadsheet-cell" data-cell={address} aria-label={shown(cell, book.date1904) ? undefined : `Empty cell ${address}`} aria-pressed={chosen} onClick={() => onPick({ tab: sheet.name, cell: address })} className={cn("h-11 w-full min-w-24 max-w-52 justify-start rounded-none px-2 font-normal focus-visible:-outline-offset-2", cell?.t === "n" && "justify-end", cell?.struck && "line-through", chosen && "bg-yellow-200 font-bold text-black outline-2 -outline-offset-2 outline-primary hover:bg-yellow-200 dark:bg-yellow-300")}>
                         <span className="truncate">{shown(cell, book.date1904)}</span>
                       </Button>
                     </TableCell>
@@ -70,7 +70,7 @@ export function Grid({ book, mark, onPick, fileName }: { book: Book; mark?: Cell
       </div>
       <div className="flex gap-1 overflow-x-auto border-t border-border bg-muted px-2">
         {book.sheets.map((s) => (
-          <Button key={s.name} type="button" variant="ghost" className={cn("h-11 max-w-52 shrink-0 truncate rounded-none border-t-2 border-transparent px-4", s.name === sheet.name && "border-[#1d6f42] bg-card font-semibold")} data-testid="spreadsheet-tab" data-tab={s.name} aria-pressed={s.name === sheet.name} onClick={() => { setTab(s.name); setFrom(0); }}>
+          <Button key={s.name} type="button" variant="ghost" className={cn("h-11 max-w-52 shrink-0 truncate rounded-none border-t-2 border-transparent px-4", s.name === sheet.name && "border-primary bg-card font-semibold")} data-testid="spreadsheet-tab" data-tab={s.name} aria-pressed={s.name === sheet.name} onClick={() => { setTab(s.name); setFrom(0); }}>
             {s.name}
           </Button>
         ))}

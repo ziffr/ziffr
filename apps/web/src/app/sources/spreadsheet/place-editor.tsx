@@ -67,7 +67,7 @@ export function PlaceEditor({ metric, at, shown, numberStyle, plans, needs, targ
           </ul>
         )}
         {result?.ok && preview.length === 0 && <p className="text-sm">There is no finished figure there yet.</p>}
-        <p className="text-sm text-muted-foreground">Shown with your metric&apos;s unit and decimals. <button type="button" data-testid="spreadsheet-wrong" aria-expanded={wrong} className="min-h-11 underline" onClick={() => setWrong((w) => !w)}>Something looks wrong?</button></p>
+        <p className="text-sm text-muted-foreground">Shown with your metric&apos;s unit and decimals. <Button type="button" data-testid="spreadsheet-wrong" aria-expanded={wrong} variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={() => setWrong((w) => !w)}>Something looks wrong?</Button></p>
       </div>
 
       {plans && settings && (

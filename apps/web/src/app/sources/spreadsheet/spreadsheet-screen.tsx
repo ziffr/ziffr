@@ -525,7 +525,7 @@ export function SpreadsheetScreen({ metrics, sources: allSources, fixedSourceId,
       {created && stage !== "sent" && error && <p className="text-sm">The Metric is saved, but its values are not yet. Press the button again: nothing is made twice. <Link href={`/metrics/${created.slug}`} className="underline">Open it without values</Link></p>}
 
       {loaded && stage !== "sent" && (
-        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{loaded.fileName} · <button type="button" className="min-h-11 underline" onClick={restart}>Use a different file</button></p>
+        <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{loaded.fileName} · <Button type="button" variant="link" className="h-auto min-h-11 p-0 align-baseline text-sm font-normal text-inherit underline" onClick={restart}>Use a different file</Button></p>
       )}
       {loaded && stage === "map" && single && !editing?.pick && <Button type="button" variant="outline" className="h-11 self-start" onClick={restart}>Back</Button>}
 
