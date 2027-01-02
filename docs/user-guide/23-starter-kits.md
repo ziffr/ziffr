@@ -321,7 +321,7 @@ Rules for the result:
 - **Large sets.** One set-up makes at most 200 Metrics, checked against the Workspace's limit before anything is made. It makes them a few at a time, with dashboards and Shares last; keep the page open. If it stops, what was made stays: archive or delete what you do not want, or set up the missing lines again.
 - Afterwards everything is ordinary and yours to change. Each Metric counts towards the limit and is in the Audit Log. Uninstalling deletes Ziffr's record of the set-up, and a Workspace Export leaves it out. A Metric remembers the entry it came from, as does a Metric started from an entry under **New metric** (which gets the entry's Tags; the Metric's page says if a limit kept some off).
 
-When Metrics that take values were made, the result page offers **Fill from n8n** and **Fill from Zapier** ([copy blocks](12-managing-metrics.md#who-submits) instead of a file). Each has one button per template. The n8n download covers all those Metrics, with a starter sheet naming each slug; Metrics computed from others are left out. Where the Starter Kit says which template fills which entry, the page says so, with the template chosen.
+When Metrics that take values were made, the result page offers **Fill from n8n** and **Fill from Zapier** ([copy blocks](12-managing-metrics.md#who-sends-the-numbers) instead of a file). Each has one button per template. The n8n download covers all those Metrics, with a starter sheet naming each slug; Metrics computed from others are left out. Where the Starter Kit says which template fills which entry, the page says so, with the template chosen.
 
 ## Add a line
 

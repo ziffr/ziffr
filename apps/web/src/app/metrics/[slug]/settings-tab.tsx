@@ -38,7 +38,7 @@ const LINK = "underline max-md:inline-flex max-md:min-h-11 max-md:items-center";
 const SECTIONS = [["how", "How this number works"], ["about", "About"], ["number", "The number"], ["offered", "Offered to others"], ["keep", "Keep, archive, delete"]] as const;
 
 /** Where the numbers come from: a calculation, else a Feed, else a file, else people. */
-export function sourceKind(metric: { formula?: unknown; total?: unknown; connect_way?: string | null }, { fed, byFile }: { fed: boolean; byFile: boolean }): SourceKind {
+function sourceKind(metric: { formula?: unknown; total?: unknown; connect_way?: string | null }, { fed, byFile }: { fed: boolean; byFile: boolean }): SourceKind {
   if (metric.formula || metric.total) return "calculated";
   if (fed) return "system";
   if (byFile || metric.connect_way === "spreadsheet") return "file";

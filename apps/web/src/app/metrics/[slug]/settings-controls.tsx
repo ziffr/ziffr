@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { FormulaChoice } from "@ziffr/core/derived-metrics";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { shown, unwrap } from "@/lib/action-error";
 import { separateWorkflow } from "@/app/workflow-actions";
@@ -47,14 +48,14 @@ export function ChangeSource({ slug, current, now }: { slug: string; current: So
       <SheetContent size="wide" className="gap-4 overflow-y-auto p-5">
         <SheetTitle className="pr-10 leading-snug">Where should the numbers come from?</SheetTitle>
         <p className="text-sm text-muted-foreground">{now}</p>
-        <div role="radiogroup" aria-label="Where should the numbers come from?" className="space-y-2">
+        <RadioGroup aria-label="Where should the numbers come from?" value={picked} onValueChange={(v) => setPicked(v as SourceKind)}>
           {CHOICES.map((c) => (
-            <label key={c.kind} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-checked:border-primary has-disabled:cursor-default has-disabled:opacity-60">
-              <input type="radio" name="source" className="mt-1 size-4 accent-primary" checked={picked === c.kind} disabled={c.kind === "calculated"} onChange={() => setPicked(c.kind)} />
+            <label key={c.kind} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border border-border p-3 has-data-checked:border-primary has-data-disabled:cursor-default has-data-disabled:opacity-60">
+              <RadioGroupItem value={c.kind} className="mt-0.5" disabled={c.kind === "calculated"} />
               <span><span className="block text-sm font-medium">{c.name}</span><span className="block text-xs text-muted-foreground">{c.help}</span></span>
             </label>
           ))}
-        </div>
+        </RadioGroup>
         <p className="text-xs text-muted-foreground">Numbers already recorded stay. {picked === "people" && current !== "people" ? "Add the person who types it; a Feed that sends it stays until you remove it." : "Requests and reminders follow the new source."}</p>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" className={TAP} onClick={() => setOpen(false)}>Back</Button>
