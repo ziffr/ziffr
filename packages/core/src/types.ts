@@ -23,6 +23,8 @@ export type UnitPosition = "before" | "after";
 /** Where values can arrive from (GLOSSARY: Source). "api" is a program with an Access Key; a Metric takes it where it
  * takes its personal form link, since both use the Submitter's own Token. */
 export type SourceId = "slack" | "mail" | "web_form" | "api" | "telegram" | "teams" | "whatsapp";
+/** Where a recorded value came from: a Source, or a file read by a Spreadsheet Source (which takes the web form's place at intake). */
+export type ValueSource = SourceId | "spreadsheet";
 
 /** A person in the workspace, with where Connections reach them. */
 export type Profile = {

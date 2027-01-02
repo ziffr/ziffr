@@ -11,7 +11,7 @@ export const SIZE = { width: 184, gap: 40, box: 76, toggle: 44, row: 12, slot: 1
 const KIND: Record<FlowKind, [string, string]> = {
   metric: ["A Metric", "Metrics"],
   asked: ["People are asked", "ways of asking"],
-  connection: ["A Channel", "Channels"],
+  connection: ["A Channel", "Channels"], spreadsheet: ["A spreadsheet file", "spreadsheet files"],
   feed: ["A Feed", "Feeds"],
   import: ["An Import", "Imports"],
   "access-key": ["An Access Key", "Access Keys"],
@@ -30,7 +30,7 @@ const KIND: Record<FlowKind, [string, string]> = {
 
 /** The word under a named box, saying what it is. */
 const NOUN: Record<FlowKind, string> = {
-  metric: "Metric", asked: "", connection: "Channel", feed: "Feed", import: "Import", "access-key": "Access Key",
+  metric: "Metric", asked: "", connection: "Channel", spreadsheet: "", feed: "Feed", import: "Import", "access-key": "Access Key",
   workflow: "Workflow", dashboard: "Dashboard", analysis: "Analysis", "analysis-canvas": "Analysis Canvas", alert: "Alert", "heads-up": "Heads-up", deck: "Deck", offer: "Offer", hierarchy: "Hierarchy", "added-up": "", "item-below": "",
 };
 
@@ -90,7 +90,7 @@ export function hrefFor(node: FlowNode, slug: string): string | null {
     case "hierarchy": case "added-up": case "item-below": return node.link ? `/hierarchies/items/${id}?number=${encodeURIComponent(node.link.slug ?? "")}` : null;
     case "analysis-canvas": return `/analyze?metric=${encodeURIComponent(slug)}`;
     case "heads-up": return "/analyze";
-    case "import": return `${own}?tab=history`;
+    case "import": case "spreadsheet": return `${own}?tab=history`;
     case "asked": case "connection": case "access-key": case "offer": return `${own}?tab=settings`;
   }
 }

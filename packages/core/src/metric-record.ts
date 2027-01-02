@@ -85,7 +85,7 @@ async function rowsFor(ws: string, table: "provisional_values" | "observations" 
   const out: Row[] = [];
   for (let i = 0; i < ids.length; i += AT_A_TIME) {
     const chunk = ids.slice(i, i + AT_A_TIME);
-    const rows = await allRows<Row>((from, to) => mustRead<Row>(db().from(table).select("*").eq("workspace_id", ws).in(column, chunk).order("id").range(from, to), UNREAD));
+    const rows = await allRows<Row>((from, to) => mustRead<Row>(db().from(table).select((table === "observations" || table === "observation_history" ? "*, value_source" : "*") as "*").eq("workspace_id", ws).in(column, chunk).order("id").range(from, to), UNREAD));
     const opened = (await openRows(table, ws, rows, "complete")) as Row[];
     // The record is required before deletion: a row missing from it would be lost for good.
     if (opened.length !== rows.length) throw new Refused(UNREAD);
@@ -187,7 +187,7 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
   const periodOf = new Map<unknown, string>([...history.map((h) => [h.observation_id, String(h.period_start)] as const), ...observations.map((o) => [o.id, String(o.period_start)] as const)]);
   const spans = condensed[m.id] ?? [];
   const current: Cell[][] = observations.filter((o) => !inCondensed(spans, String(o.period_start))).map((o) => [
-    word(o.id), word(o.period_start), "", value(o.value), word(m.unit), value(o.original_value), word(o.source), by(o.submitter_id, o.submitted_by_name), by(o.entered_by, o.entered_by_name),
+    word(o.id), word(o.period_start), "", value(o.value), word(m.unit), value(o.original_value), word(o.value_source), by(o.submitter_id, o.submitted_by_name), by(o.entered_by, o.entered_by_name),
     word(o.created_at), o.imported ? "yes" : "", valueStateWords(stateOf.get(String(o.period_start)), soFar.has(String(o.period_start))), stateOf.get(String(o.period_start)) === "locked" ? "yes" : "", "",
   ]);
   for (const c of spans) {
@@ -212,7 +212,7 @@ async function valueFiles(s: Shared, m: Metric): Promise<{ files: RecordFile[]; 
     files: [
       csv(s.style, "values.csv", ["value_id", "period_start", "period_end", "value", "unit", "value_as_entered", "source", "submitted_by", "entered_by", "recorded_at", "imported", "state", "locked", "condensed_from"], current),
       csv(s.style, "value-history.csv", ["value_id", "period_start", "earlier_value", "change", "source", "submitted_by", "entered_by", "recorded_at", "replaced_at"],
-        history.map((h) => [word(h.observation_id), word(h.period_start), value(h.value), word(h.change), word(h.source), name(h.submitter_id), name(h.entered_by), word(h.recorded_at), word(h.superseded_at)])),
+        history.map((h) => [word(h.observation_id), word(h.period_start), value(h.value), word(h.change), word(h.value_source), name(h.submitter_id), name(h.entered_by), word(h.recorded_at), word(h.superseded_at)])),
       csv(s.style, "forecasts.csv", ["forecast_id", "period_start", "value", "unit", "part_of", "label", "part_value", "state", "approved_by", "source", "submitted_by", "entered_by", "recorded_at", "note"], ahead),
       csv(s.style, "breakdowns.csv", ["value_id", "period_start", "row_id", "part_of_row_id", "part_of", "label", "value"],
         [...breakdown].sort(rowOrder).map((b) => [word(b.observation_id), word(periodOf.get(b.observation_id)), word(b.id), word(b.parent_id), word(labels.get(b.parent_id)), word(b.label), value(b.value)])),

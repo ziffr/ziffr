@@ -794,7 +794,9 @@ async function announceRecorded(metricId: number, period: string): Promise<void>
       db().from("observations").select("source").eq("metric_id", metricId).eq("period_start", period).order("created_at", { ascending: false }).limit(1),
     ]);
     if (!metric || state?.state === "approval" || state?.state === "submitted") return;
-    const from = latest?.[0]?.source === "mail" ? "email" : String(latest?.[0]?.source ?? "");
+    const stored = String(latest?.[0]?.source ?? "");
+    // A webhook knows no file: it is typed, as by the web form.
+    const from = stored === "mail" ? "email" : stored === "spreadsheet" ? "web_form" : stored;
     const type = (["web_form", "slack", "teams", "telegram", "email", "api", "mcp"] as const).find((t) => t === from) ?? "system";
     await queueWebhookEvent(String(metric.workspace_id), "value.recorded", { type }, { metricId, period });
   } catch (e) {

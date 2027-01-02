@@ -111,7 +111,7 @@ const ApiObservation = z.object({
   submitter: z.string().nullable().describe("The id of the person who submitted it (see /people); null for a Derived Metric or an import."),
   submitter_name: z.string().nullable().describe("Their name; null with the submitter."),
   submitted_at: z.string().nullable().describe("When it was submitted, an ISO 8601 time; null for a Derived Metric."),
-  source: z.string().nullable().describe("The Source it arrived through, such as web_form, mail, slack, telegram or api; null for a Derived Metric."),
+  source: z.string().nullable().describe("The Source it arrived through, such as web_form, mail, slack, telegram or api, or spreadsheet for a value read from a spreadsheet file; null for a Derived Metric."),
   entered_by: z.string().nullable().optional().describe("Read only: the id of the person who entered the value for its submitter (a Filled-in Value, see GLOSSARY), null when the submitter entered it. Always null when the key's creator is a Guest. Values cannot be entered for someone else through the API."),
   entered_by_name: z.string().nullable().optional().describe("Their name; null with `entered_by`."),
   forecast: z.literal(true).optional().describe("Only on a forecast: given before its period began, and not yet replaced by an actual value, also once the period is over. It is no actual and is not judged against the target."),
@@ -1931,7 +1931,7 @@ export const HeadsUpList = z.object({
 
 /** A box of Where used (spec 0120). One the key may not read is `unseen`: a kind and a count, no name, id or link. */
 const MetricFlowNode = z.object({
-  id: z.string(), kind: z.enum(["metric", "asked", "connection", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer", "hierarchy", "added-up", "item-below"]),
+  id: z.string(), kind: z.enum(["metric", "asked", "connection", "spreadsheet", "feed", "import", "access-key", "workflow", "dashboard", "analysis", "analysis-canvas", "alert", "heads-up", "deck", "offer", "hierarchy", "added-up", "item-below"]),
   column: z.number().int().min(1).max(5), step: z.number().int().optional(), count: z.number().int(), unseen: z.literal(true).optional(), elsewhere: z.literal(true).optional(),
   workspaceName: z.string().optional(), name: z.string().optional(), link: z.object({ id: z.union([z.number(), z.string()]), slug: z.string().optional() }).optional(),
   hidden: z.literal(true).optional(), widgets: z.array(z.string()).optional(),

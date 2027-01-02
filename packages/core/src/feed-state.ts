@@ -133,7 +133,7 @@ export type ReplaceWish = { wins: boolean; afterPerson: boolean; replaced?: bool
 
 /** The sources a person enters a value by: the web form (also the self-check and a filled-in value), a Correction (source "correction"), a reply by mail, Slack, Telegram,
  * Teams and WhatsApp. A value a program sent (source "api": an Access Key, MCP, a Connector, an Events-mode Feed) is not a person's and stays when a Feed wins. Keep in step with record_feed_set. */
-export const PEOPLE_SOURCES: readonly string[] = ["web_form", "correction", "mail", "slack", "telegram", "teams", "whatsapp"];
+export const PEOPLE_SOURCES: readonly string[] = ["web_form", "spreadsheet", "correction", "mail", "slack", "telegram", "teams", "whatsapp"];
 
 type OwnWrite = { aggregation: InPeriodAggregation; before: number | null; feed: string; person: string | null | undefined; rawRows: readonly { id: number; part: string | null; feed: string | null; source: string | null; value: unknown }[]; hasBreakdown: boolean; empty: boolean };
 type Refused = { why: (period: string) => string };

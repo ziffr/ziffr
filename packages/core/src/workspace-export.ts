@@ -826,7 +826,7 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
     if (typeof f.value !== "number" || !Number.isFinite(f.value)) { tally.leftOut++; continue; }
     const submittedBy = f.submitterId ? givenBy.get(f.submitterId) : undefined;
     const at = new Date(f.createdAt);
-    const record: ValueRecord = { kind: "value", metric: m.label, period: f.period, value: f.value, forecast: true, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(SOURCES.has(f.source) ? { source: f.source as ValueRecord["source"] } : {}), ...(submittedBy ? { submittedBy } : {}), ...(f.note ? { note: f.note } : {}), ...(f.held ? { waitsForApproval: true } : {}), ...(f.approvedBy ? { approvedBy: givenBy.get(f.approvedBy) ?? "A former member" } : {}) };
+    const record: ValueRecord = { kind: "value", metric: m.label, period: f.period, value: f.value, forecast: true, ...(Number.isNaN(at.getTime()) ? {} : { recordedAt: at.toISOString() }), ...(f.source === "spreadsheet" ? { source: "web_form" as const } : SOURCES.has(f.source) ? { source: f.source as ValueRecord["source"] } : {}), ...(submittedBy ? { submittedBy } : {}), ...(f.note ? { note: f.note } : {}), ...(f.held ? { waitsForApproval: true } : {}), ...(f.approvedBy ? { approvedBy: givenBy.get(f.approvedBy) ?? "A former member" } : {}) };
     const parts = (f.breakdown ?? []).map((b) => ({ label: b.label, value: b.value, ...(b.parent ? { parent: b.parent } : {}) }));
     const full: ValueRecord = parts.length && parts.length <= WORKSPACE_EXPORT_LIMITS.breakdown ? { ...record, breakdown: parts } : record;
     if (!exportNumbersProblem(full, m.period, yearStart)) { tally.values++; yield full; }
@@ -861,7 +861,9 @@ async function* numbersOf(actor: Actor, m: Plan["metrics"][number], yearStart: n
       const submittedBy = (r.submitter_id ? who.get(String(r.submitter_id)) : undefined) || keptName(r.submitted_by_name);
       // Who entered a Filled-in Value for the submitter, as a name like the submitter (spec 0046).
       const enteredBy = (r.entered_by ? who.get(String(r.entered_by)) : undefined) || keptName(r.entered_by_name);
-      const source = r.imported ? "import" : SOURCES.has(String(r.source)) ? (String(r.source) as ValueRecord["source"]) : undefined;
+      // The export format knows no file: such a value travels as one typed by hand.
+      const stored = r.source === "spreadsheet" ? "web_form" : String(r.source);
+      const source = r.imported ? "import" : SOURCES.has(stored) ? (stored as ValueRecord["source"]) : undefined;
       const at = new Date(String(r.created_at));
       const kept = exportedBreakdown(parts.get(r.id as number) ?? []);
       const breakdown = kept.rows;
