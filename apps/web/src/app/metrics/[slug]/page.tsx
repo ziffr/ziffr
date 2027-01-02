@@ -169,8 +169,8 @@ function CreatedNote({ joining, derived, total, note, demo, tagsLeftOut, partly,
       {waiting && <p className="mt-1">{waiting}</p>}
       {partly && <p className="mt-1">{NEW_METRIC_PARTLY}</p>}
       {notAsked && <p className="mt-1">Nobody will be asked for it: Ziffr could not set up a Workflow for you. Values can still be entered here.</p>}
-      {left && <p className="mt-1">Not everyone you named could be added. Check Who submits on the Settings tab.</p>}
-      {standIn && <p className="mt-1">The Stand-in could not be set. The Metric Owner can set it under Who submits on the Settings tab.</p>}
+      {left && <p className="mt-1">Not everyone you named could be added. Check who sends it on the Settings tab.</p>}
+      {standIn && <p className="mt-1">The Stand-in could not be set. The Metric Owner can set it on the Settings tab.</p>}
       {tagsLeftOut.length > 0 && <p className="mt-1">The Tag limits (10 per Metric, 200 in the Workspace) kept {tagsLeftOut.map((t) => `“${t}”`).join(", ")} off it. Merge or delete Tags that are not needed, then add them by hand.</p>}
     </CardContent></Card>
   );

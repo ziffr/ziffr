@@ -97,7 +97,7 @@ You cannot approve your own value, one you entered for someone, or one entered f
 
 ### Values outside the allowed range
 
-A Metric's **Lowest accepted** and **Highest accepted** (under [Edit details](12-managing-metrics.md#description)) hold a value outside them until someone decides. It is left out of the numbers meanwhile. At Northwind, Satisfaction accepts 0 to 100, so Ben's 150 waits.
+A Metric's **Lowest accepted** and **Highest accepted** (under [Accepted values](12-managing-metrics.md#the-settings-tab)) hold a value outside them until someone decides. It is left out of the numbers meanwhile. At Northwind, Satisfaction accepts 0 to 100, so Ben's 150 waits.
 
 1. The Metric Owner opens **Schedule**. For the Owner's own values, a Workspace Owner who sees the Metric decides.
 2. One waiting value is an Approval like any other. Two or more of one Metric are one row, such as "Satisfaction: 3 values outside the allowed range". **Show the values** lists them.

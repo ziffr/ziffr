@@ -81,7 +81,7 @@ describe("adding a Submitter", () => {
 describe("removing a Submitter", () => {
   it("does nothing on Cancel and removes after a yes", async () => {
     await mount(<RemoveSubmitter metricId={7} personId="ben" name="Ben" says="What ends and what stays." />);
-    const open = () => press(host.querySelector<HTMLButtonElement>('button[aria-label="Remove Ben from Who submits"]')!);
+    const open = () => press(host.querySelector<HTMLButtonElement>('button[aria-label="Stop Ben sending this number"]')!);
     await open();
     expect(document.body.textContent).toContain("What ends and what stays.");
     await press(button("Cancel"));

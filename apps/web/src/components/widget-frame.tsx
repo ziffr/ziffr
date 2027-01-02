@@ -370,7 +370,7 @@ function InteractiveFrame({ widget, data, targets, editable = false, className, 
               </K.Item>
             ))}
             {/* A rate cannot be added up: say why, and where its Aggregation is changed. */}
-            {!combines(m) && <p className="px-2 py-1.5 text-xs text-muted-foreground">{NOT_COMBINED} Change it under Edit details on the Metric&apos;s page.</p>}
+            {!combines(m) && <p className="px-2 py-1.5 text-xs text-muted-foreground">{NOT_COMBINED} Change it on the Metric&apos;s Settings tab.</p>}
           </K.SubContent>
         </K.Sub>
       )}

@@ -88,7 +88,7 @@ function ConfirmAdd({ metric, person, onClose }: { metric: About; person: Choice
   return (
     <Dialog open onOpenChange={(o) => { if (!o) onClose(false); }}>
       <DialogContent showCloseButton={false} className={SCROLLING_DIALOG}>
-        <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Add {person.name} to Who submits?</DialogTitle>
+        <DialogTitle className="leading-snug [overflow-wrap:anywhere]">Let {person.name} send this number?</DialogTitle>
         <div className={SCROLLING_DIALOG_BODY}>
           {addingWords({ name: person.name, contact, webForm: metric.webForm, ways: metric.ways }).map((line) => <p key={line}>{line}</p>)}
           {metric.archived ? (
@@ -120,7 +120,7 @@ export function RemoveSubmitter({ metricId, personId, name, says }: { metricId: 
   const [pending, start] = useTransition();
   const router = useRouter();
   const remove = async () => {
-    if (!(await confirm({ title: `Remove ${name} from Who submits?`, description: says, confirmLabel: "Remove" }))) return;
+    if (!(await confirm({ title: `Stop ${name} sending this number?`, description: says, confirmLabel: "Remove" }))) return;
     start(async () => {
       try {
         const r = await removeSubmitter(metricId, personId);
@@ -134,7 +134,7 @@ export function RemoveSubmitter({ metricId, personId, name, says }: { metricId: 
   };
   return (
     <>
-      <Button size="sm" variant="outline" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Remove ${name} from Who submits`} onClick={remove}><UserMinus aria-hidden /> Remove</Button>
+      <Button size="sm" variant="outline" className="max-md:min-h-11 pointer-coarse:min-h-11" disabled={pending} aria-label={`Stop ${name} sending this number`} onClick={remove}><UserMinus aria-hidden /> Remove</Button>
       {dialog}
     </>
   );

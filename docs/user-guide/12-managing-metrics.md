@@ -11,7 +11,7 @@ Each **Metric** page has the buttons **Edit**, **Share** and **⋯**, and the ta
 
 You need to be the Metric's owner or an Editor.
 
-1. Open the Metric and choose **Edit** (on a phone, **⋯** then **Edit**). You can also choose **Settings**, then **Edit details…**.
+1. Open the Metric and choose **Edit** (on a phone, **⋯** then **Edit**). On **Settings** the fields are split: **Edit** on **About this Metric** has the names, the description and **How it is defined**; **Edit** on **How it is shown and judged** has the format, period, direction and target. **How a period's value is made**, forecasts, **Ask for a note** and **Accepted values** each have their own **Change** or **Set** button under [How this number works](#the-settings-tab).
 2. Change the fields.
 3. Choose **Save**.
 
@@ -34,15 +34,19 @@ Example: on [Metrics](app:/metrics) open **Revenue**, choose **Edit**, write und
 | **Ask for a note** | **Always**, **Only when off target or unusual** or **Never**. See [asking for a note](10-metrics.md#asking-for-a-note). |
 | **Accepts forecasts for future periods** | People and programs may give a value up to 8 periods ahead. It is marked as a forecast and not judged against the target until the actual value replaces it. |
 
-A calculated Metric has no **Accepted values**, **Ask for a note**, or **How a period's value is made**. You cannot edit a formula: make a new [calculated Metric](#calculated-from-other-metrics).
+A calculated Metric has no **Accepted values**, **Ask for a note**, or **How a period's value is made**. The owner and Editors change the formula of a calculated Metric with **Edit formula**, under **Where do the numbers come from?** (not for a Total, or when it uses a Metric you may not see).
 
-### Description
+### The Settings tab
 
-The **Settings** tab opens with the **Details** card, the Metric's description. Its groups are:
+Links at the top jump to the parts of the tab. **How this number works** answers three questions in order:
 
-- **About**: **Owner** (with **Hand over…**), **Tags**, **In lists**, **Name in Feeds and the API** with a **Copy** button, and **How it is defined** (for a calculated Metric, its formula). The API name is read only; a Feed or a program uses it, such as `pipeline-value`.
-- **Numbers**: **Period**, **Format**, **Better when**, **Target** and **How progress to the target is measured**.
-- **Where values come from**, for Metrics that take values.
+1. **Where do the numbers come from?** One of **People type it in**, **Your spreadsheet file**, **Another system** or **Calculated**, with only the settings of that source. **Change source** offers the switches that are possible. A calculated Metric cannot be turned into another kind, and no other Metric into a calculated one. Under a file or a system, **People who may also send a number** and **Feeds** are folded away.
+2. **When do they arrive?** For people, the Workflow that asks for them, with a link to change the day, time or reminders. For a file, **Remind me to upload the file** and fetching it by itself. For a system, [when the number is expected](#when-another-system-sends-the-number). For a calculated Metric, which inputs it is still waiting for.
+3. **What happens when one arrives?** Whether it is published straight away or approved first, the [Workflow](#workflow), the allowed range, and **Correct a value** where you may enter one yourself.
+
+Below it are **About this Metric** (**Owner** with **Hand over…**, **Description**, **How it is defined**, **Tags**, **Other names**, **Name in Feeds and the API** with a **Copy** button, **In lists**), **How it is shown and judged** (**Period**, **Format**, **Better when**, **Target**, **How progress to the target is measured**), **Offered to others**, and **Keep, archive, delete**. The API name is read only; a Feed or a program uses it, such as `pipeline-value`.
+
+The line under the number at the top of the page names the source and the next step. The first button follows the source: **Record a value**, **Upload a new file** or **See the Feed** (Owners and Admins); a calculated Metric has none.
 
 A formula that reads a Metric you may not see is not named to you. A line says so.
 
@@ -69,11 +73,11 @@ Hide a Metric that only feeds a calculation, such as a raw count.
 1. Open the Metric and choose **Settings**.
 2. In **In lists**, tick **Hide from lists**. It applies at once.
 
-The Metric leaves lists and pickers. On the Metrics list the owner finds it under **Hidden**. It can still be used in calculated Metrics. It hides nothing from anyone: whoever may see it still opens it by its address and sees it where it is drawn. Only the owner and Workspace Owners see the switch. It is also on the **New metric** form and at the end of **Edit details…**. A duplicate starts shown. Demo Metrics cannot be hidden, and no API key can set the switch. The API and MCP lists leave hidden Metrics out, count them in `hidden_left_out`, and list them with `include_hidden`. A Workspace Export keeps the setting. So does a Starter Kit: a Metric made from a hidden entry starts hidden.
+The Metric leaves lists and pickers. On the Metrics list the owner finds it under **Hidden**. It can still be used in calculated Metrics. It hides nothing from anyone: whoever may see it still opens it by its address and sees it where it is drawn. Only the owner and Workspace Owners see the switch. It is also on the **New metric** form. A duplicate starts shown. Demo Metrics cannot be hidden, and no API key can set the switch. The API and MCP lists leave hidden Metrics out, count them in `hidden_left_out`, and list them with `include_hidden`. A Workspace Export keeps the setting. So does a Starter Kit: a Metric made from a hidden entry starts hidden.
 
-## Who submits
+## Who sends the numbers
 
-The **Submitters** of a Metric are the people and Feeds that send its values. On **Settings**, the **Who submits** card lists them.
+The **Submitters** of a Metric are the people and Feeds that send its values. On **Settings**, under **Where do the numbers come from?**, they are listed by source.
 
 - **People** show **Open form link** or the code of their link, and a line such as **Next request: By email**. The owner and Editors see it for everyone; you also see your own line. If none of the Metric's ways reaches a person, it says so, with a link to fix it (**Link Slack**, **Connect Telegram** or **Add an email address**). A request that cannot be delivered waits in the **Outbox** and the owner gets one message.
 - A Stand-in who has been asked to step in is listed too.
@@ -142,7 +146,7 @@ If your numbers are in BigQuery or Snowflake, you run the query yourself. Ziffr 
 For the SQL Feed:
 
 1. An Owner or Admin makes a Feed and a Feed Key under [Connections, Coming in, Feeds](app:/connectors/coming-in/feeds).
-2. Each Metric's owner adds the Feed under **Who submits**.
+2. Each Metric's owner adds the Feed on its **Settings** tab.
 3. Install the warehouse package yourself: `npm install @google-cloud/bigquery` or `npm install snowflake-sdk`.
 4. Write the file, one query per Metric's API name. Use `:period_start` (first day of the period) and `:period_end` (the day after its last). The first column of one row is the value; no row or null means no value yet. Only a single `select` (or `with ... select`) is accepted.
 
@@ -207,9 +211,9 @@ The [Feed's README](../../packages/feed-sql/README.md) lists every setting.
 
 ## Workflow
 
-A **Workflow** decides who is asked each period, reminders, who steps in, which values need approval, and when the period locks.
+A **Workflow** decides who is asked each period, reminders, who steps in, which values need approval, and when the period locks. If other Metrics share it, the tab says how many; **Use a separate one for this Metric** copies it for this Metric alone (for a Metric Owner who also owns the Workflow).
 
-1. On **Settings**, in the **Workflow** card, pick a Workflow, or **None: values publish as they come**. **Create a Workflow…** opens the Workflows page, where you choose **New workflow**.
+1. On **Settings**, under **What happens when one arrives?**, in **Workflow**, pick a Workflow, or **None: values publish as they come**. **Create a Workflow…** opens the Workflows page, where you choose **New workflow**.
 
 The card then shows the latest period, its **Due Date** and where its value stands, with a link to the Workflow. Only the owner picks the Workflow and the **Stand-in** for each Submitter (who is asked when they are away or do not answer; a Guest cannot be chosen). The owner can lock the last period on the **History** tab with **Lock** and the period, such as **Lock Nov 26**. **Unlock** asks why, and the reason shows in the history. See [a Metric's Workflow box](13-workflows.md#a-metrics-workflow-box) and [filling in a value for someone](11-adding-values.md#filling-in-a-value-for-someone).
 
@@ -414,7 +418,7 @@ Versions keep the description only. Restoring never changes values; replaced val
 
 ## Retention
 
-A **Retention** says how long a Metric keeps values and what happens to older ones. Nothing is condensed or deleted unless someone turns it on. The owner, Owners and Admins set it on **Settings**, in the **Retention** card.
+A **Retention** says how long a Metric keeps values and what happens to older ones. Nothing is condensed or deleted unless someone turns it on. The owner, Owners and Admins set it on **Settings**, under **Keep, archive, delete**, in **Retention**.
 
 1. Choose **Then**: **Nothing: keep every value**, **Condense into longer periods** or **Delete**.
 2. Choose **Keep values for**: 2, 3, 5, 7 or 10 years, or **Other, in months** (at least 13). For condensing, choose **Condense into** quarters or years, or what fits the period.
