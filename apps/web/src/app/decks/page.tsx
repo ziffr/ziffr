@@ -87,7 +87,7 @@ export default async function DecksPage() {
                 <>
                   <p className="text-muted-foreground">Put your numbers on one page. Ziffr turns it into slides with one click.</p>
                   {create && (
-                    <div className={cn("mt-auto flex [&>button]:min-h-12", own ? "[&>button]:w-full" : "[&>button]:px-5")}>
+                    <div className={cn("flex [&>button]:min-h-12", own ? "[&>button]:w-full" : "[&>button]:px-5")}>
                       <NewDashboardButton templates={create[0].templates} metrics={create[0].metrics} tags={create[0].tags} numberStyle={create[1]} label="Create a dashboard" />
                     </div>
                   )}

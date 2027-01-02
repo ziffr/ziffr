@@ -63,7 +63,7 @@ export function PowerpointDrop() {
         onDrop={(e) => { e.preventDefault(); setOver(false); void upload(e.dataTransfer.files[0]); }}
         className={cn("flex flex-col items-center gap-3 rounded-[var(--radius-card)] border-2 border-dashed p-5 text-center", over ? "border-foreground bg-muted" : "border-[var(--input)]")}
       >
-        <p className="text-sm text-muted-foreground">{busy ? "Uploading…" : "Drop your PowerPoint here"}</p>
+        <p className="font-semibold">{busy ? "Uploading…" : "Drop your PowerPoint here"}</p>
         <Button type="button" variant="outline" disabled={busy} onClick={() => input.current?.click()} className="min-h-12 px-4">Choose a file</Button>
         <input ref={input} type="file" hidden accept={PPTX_ACCEPT} aria-label="PowerPoint file (.pptx, up to 10 MB)" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; void upload(f); }} />
       </div>
