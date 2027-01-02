@@ -422,7 +422,7 @@ export default async function MetricPage({ params, searchParams }: { params: Pro
       <>
         {metric.description && <MetricDescription text={metric.description} />}
         <MetricTagChips actor={actor} metricId={metric.id} />
-        <FedLine byFile={byFile} senders={senders} mine={mine} last={last?.period} metric={metric} yearStart={yearStart} span={span} />
+        <FedLine byFile={byFile} senders={senders} mine={mine} last={last?.period} metric={shown} yearStart={yearStart} span={span} />
         <ArchivedNote archivedAt={metric.archived_at ?? null} />
         {!demo && <MadeUpNote actor={actor} metricId={metric.id} />}
         <UsesOffered actor={actor} demo={demo} metricId={metric.id} calculated={metric.uses_offered_inputs === true} />
