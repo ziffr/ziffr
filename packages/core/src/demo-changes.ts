@@ -266,6 +266,9 @@ const BLOCKED: Record<BlockedReason, readonly string[]> = {
     "sources/spreadsheet/actions:savePlacesAction",
     "sources/spreadsheet/actions:sendValuesAction",
     "sources/spreadsheet/reminder-actions:setReminderAction",
+    // Expected By and the Late Notice of a Feed's number.
+    "metrics/[slug]/expected-actions:setExpectedDaysAction",
+    "metrics/[slug]/expected-actions:setLateTellAction",
     "settings/release-lists/actions:addMetric",
     "settings/release-lists/actions:checkDomain",
     "settings/release-lists/actions:revokeAccess",

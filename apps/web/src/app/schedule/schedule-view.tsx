@@ -13,7 +13,7 @@ import { RhythmCard } from "./rhythm-card";
 import type { RhythmChoices } from "@ziffr/core/schedule-rhythm";
 
 /** One line: when, what, the quiet note on the right, the longer words shown when it opens, and where it opens. */
-export type Item = { id: string; when: string; text: string; right: string; needsMe: boolean; detail: string | null; open: string | null; openLabel: string; fillIn: string | null };
+export type Item = { id: string; when: string; text: string; right: string; needsMe: boolean; detail: string | null; open: string | null; openLabel: string; fillIn: string | null; checkFeed: string | null };
 /** A group of lines under a heading. */
 export type ViewGroup = { id: string; label: string; late: boolean; items: Item[] };
 type Option = { id: string; label: string };
@@ -39,6 +39,7 @@ function Line({ item, open, toggle }: { item: Item; open: boolean; toggle: () =>
           {item.detail && <p className="text-sm [overflow-wrap:anywhere]">{item.detail}</p>}
           <div className="flex flex-wrap items-center gap-x-4">
             {item.open && <Link href={item.open} className={cn(buttonVariants({ variant: "outline" }), "min-h-11")}>{item.openLabel}</Link>}
+            {item.checkFeed && <Link href={item.checkFeed} className="inline-flex min-h-11 items-center text-[13px] underline underline-offset-4">Check the feed</Link>}
             {item.fillIn && <Link href={item.fillIn} className="inline-flex min-h-11 items-center text-[13px] text-muted-foreground underline underline-offset-4">Fill in the value</Link>}
           </div>
         </div>

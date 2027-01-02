@@ -12,6 +12,8 @@ import { feedTemplates, makeTemplates } from "@ziffr/core/feed-template-download
 import type { RouteView } from "@ziffr/core/prompt-route";
 import type { Metric, Profile } from "@ziffr/core/types";
 import { Person } from "@/components/avatar";
+import { expectedSetting } from "@ziffr/core/expected-feeds";
+import { ExpectedBy } from "./expected-by";
 import { FeedControls, FeedFigure, RemoveFeed } from "./feed-picker";
 import { FeedRunPanel } from "@/app/settings/feeds/feed-run-panel";
 import { NextPrompt } from "./next-prompt";
@@ -86,6 +88,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
     templates, makeTemplates: makeTemplates(),
     initial: named && { ...named, onlyThisMetric },
   } : undefined;
+  const expected = !metric.formula && tokens.some((t) => t.feed) ? await expectedSetting(actor, metric.id).catch(() => null) : null;
   const webForm = metric.sources.includes("web_form");
   // Only the channels that are set up here are named.
   const notSetUp = changes ? await unreachableSources(actor) : null;
@@ -151,6 +154,7 @@ export async function WhoSubmits({ actor, metric, tokens, people, promptWays, st
             ))}
             {!tokens.some((t) => t.feed) && <li className="text-muted-foreground">No Feed yet.</li>}
           </ul>
+          {expected && <ExpectedBy metricId={metric.id} days={expected.days} tell={expected.tell} canChange={canEdit && !demo} canTell={!demo} />}
       {canEdit && <FeedControls metric={{ id: metric.id, name: metric.name, period: metric.period }} choices={feeds} taken={tokens.map((t) => t.submitter_id)} make={makeFeed} offer={offer} />}
         </div>
       )}
