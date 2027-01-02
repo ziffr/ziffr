@@ -291,7 +291,7 @@ export async function askMeForFirstMetric(actor: Actor, via?: ConnectorId): Prom
   const { data: day, error: dayError } = await db().rpc("claim_test_message", { p_workspace: actor.workspaceId, p_person: actor.personId, p_way: "email", p_per_window: 1_000_000, p_window_minutes: 1, p_per_day: perDay });
   if (dayError || typeof day !== "string") throw new Error("Asking did not work. Try again.");
   if (day !== "ok") throw new Error(askForItLimitWords(day.split("|")[1] ?? "", perDay));
-  const effects: MetricEffects = via ? { ...metricEffects, promptSubmitter: (metricId, submitterId, by) => deliverPrompt({ metricId, submitterId, senderId: by, via }) } : metricEffects;
+  const effects: MetricEffects = { ...metricEffects, promptSubmitter: (metricId, submitterId, by) => deliverPrompt({ metricId, submitterId, senderId: by, via, requested: true }) };
   await addSubmitters(actor, id, [actor.personId], effects);
 }
 

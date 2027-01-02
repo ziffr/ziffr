@@ -256,10 +256,9 @@ describe("Sources and Submitters with a key", () => {
     expect((await db().from("metrics").select("id").eq("workspace_id", w.id).eq("name", "Calls")).data).toEqual([]);
 
     const calls = await createMetricWithKey(key, { name: "Calls", sources: ["slack"], submitters: [ann, contact, crm], submit: true }, effects);
-    // The Feed turned the API Source on, as on the Metric's page; the people got a first Prompt, the Feed none.
+    // The Feed turned the API Source on, as on the Metric's page; and it was there before anyone could be asked: nobody is.
     expect(calls.sources.sort()).toEqual(["api", "slack"]);
-    // The Contact and the person, not Ben himself, who has no schedule to be asked on.
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(2);
+    expect(effects.promptSubmitter).not.toHaveBeenCalled();
     expect((await listSubmittersWithKey(key, calls.slug)).map((x) => x.kind).sort()).toEqual(["contact", "feed", "person", "person"]);
     expect(await listFeedsWithKey(key)).toEqual([{ id: crm, name: "CRM" }]);
     await expect(listFeedsWithKey(creating)).rejects.toThrow(/lacks the scope "Change metrics" \(metrics:edit\)/);
@@ -279,16 +278,16 @@ describe("Sources and Submitters with a key", () => {
     await expect(setSubmittersWithKey(key, viewed.slug, { add: [ann] }, effects)).rejects.toThrow(/owner and its Editors/);
     const r = await setSubmittersWithKey(key, mine.slug, { add: [ann, crm, ann] }, effects);
     expect(r).toMatchObject({ added: 2, removed: 0 });
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
+    expect(effects.promptSubmitter).not.toHaveBeenCalled();
     // Adding again changes nothing and prompts nobody twice.
     expect(await setSubmittersWithKey(key, mine.slug, { add: [ann] }, effects)).toMatchObject({ added: 0 });
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
+    expect(effects.promptSubmitter).not.toHaveBeenCalled();
     const back = await setSubmittersWithKey(key, mine.slug, { remove: [ann, crm, sara] }, effects);
     expect(back).toMatchObject({ added: 0, removed: 2, submitters: [] });
     // Added again within a day, after a Prompt went out: a Submitter again, but not asked twice.
     await db().from("prompts").insert({ workspace_id: w.id, metric_id: mine.id, submitter_id: ann, source: "web_form", text: "x", period_start: "2026-11-01" });
     expect(await setSubmittersWithKey(key, mine.slug, { add: [ann] }, effects)).toMatchObject({ added: 1 });
-    expect(effects.promptSubmitter).toHaveBeenCalledTimes(1);
+    expect(effects.promptSubmitter).not.toHaveBeenCalled();
     await setSubmittersWithKey(key, mine.slug, { remove: [ann] }, effects);
     // A deleted Feed cannot be named again.
     await deleteFeed(w.actor(sara, "owner"), crm);

@@ -35,7 +35,7 @@ export async function remindSubmitters(actor: Actor, input: { metricId: number; 
     }
     let outcome: Awaited<ReturnType<typeof deliverPrompt>> = false;
     try {
-      outcome = await deliverPrompt({ metricId: input.metricId, submitterId, senderId: actor.personId, period: input.start, note: `Reminder, due ${input.dueDay}.`, reminder: true });
+      outcome = await deliverPrompt({ metricId: input.metricId, submitterId, senderId: actor.personId, period: input.start, note: `Reminder, due ${input.dueDay}.`, reminder: true, requested: true });
     } catch (e) {
       console.error("A reminder could not be made:", (e as Error).message);
     }

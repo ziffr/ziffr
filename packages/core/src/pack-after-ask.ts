@@ -92,7 +92,7 @@ export async function askAfterSetUp(actor: Actor, installId: unknown, test: unkn
     if (!fresh.length) { out.push({ id: person, name: who.name, state: "already", note: null }); continue; }
     let state: PackAsked["state"] = "kept";
     for (const metricId of fresh) {
-      const sent = await deliverPrompt({ into: step.into, metricId, submitterId: person, senderId: actor.personId, queue: true }).catch((e: unknown) => {
+      const sent = await deliverPrompt({ into: step.into, metricId, submitterId: person, senderId: actor.personId, queue: true, requested: true }).catch((e: unknown) => {
         console.error("Set up and ask could not make a Prompt:", (e as Error).message);
         return false as const;
       });

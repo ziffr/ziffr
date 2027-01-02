@@ -86,7 +86,8 @@ export type MetricInput = {
   numberStyle?: NumberStyle;
   /** The Metric this one duplicates; the actor must see it. */
   duplicateOf?: number | null;
-  /** "spreadsheet" or "system": where it was meant to get numbers from (metric-connect.ts); anything else stores nothing. */
+  /** "spreadsheet" or "system": where it was meant to get numbers from (metric-connect.ts); while set, Ziffr asks nobody
+   * on its own. Adding a Submitter by hand later clears it. Anything else stores nothing. */
   connectWay?: string;
   /** Hide it from lists from the start (GLOSSARY: Hidden Metric); only `true` sets it, anything else leaves it off. */
   hidden?: boolean;
@@ -106,6 +107,10 @@ export type MetricEffects = {
   recordCreated: (metricId: number, by: string, message: string) => Promise<void>;
   /** Sends a submitter their first Prompt. */
   promptSubmitter: (metricId: number, submitterId: string, by: string) => Promise<void | false | PromptOutcome>;
+  /** A person names Submitters on a Metric that exists (not a set-up making one): people fill it in from now on, so
+   * `addSubmitters` clears where it was meant to get numbers from (`connect_way`) and it is asked for again. Adding only yourself
+   * keeps it: you send the file yourself and are not asked. */
+  byHand?: boolean;
   /** Hears which Submitter rows (Tokens) `addSubmitters` inserted, so that an Undo takes away only those. */
   inserted?: (tokens: { id: number; submitter_id: string }[]) => void;
 };
@@ -621,6 +626,7 @@ export async function addSubmitters(actor: Actor, metricId: number, personIds: u
     if (inserted.error) throw new Error(failed);
     done.push(...added);
     effects.inserted?.((inserted.data ?? []) as { id: number; submitter_id: string }[]);
+    if (effects.byHand && added.some((id) => id !== actor.personId) && (await db().from("metrics").update({ connect_way: null }).eq("id", m.id).eq("workspace_id", actor.workspaceId)).error) throw new Error(failed);
     for (const s of added) if (await effects.promptSubmitter(m.id, s, actor.personId)) asked.add(s);
   } finally {
     await auditSubmitters(actor, "metric.submitter_added", added.filter((id) => done.includes(id)).map((id) => ({ metric: { id: m.id as number, name: m.name as string }, personId: id, askNow: asked.has(id) })));

@@ -274,7 +274,7 @@ export async function askForMissingValues(actor: Actor): Promise<{ asked: number
     ]);
     if (have || asked) continue; // already there, or already asked today
     // Queued: the deliveries job sends them, so asking many people never waits on the mail server.
-    const sent = await deliverPrompt({ into: step.into, metricId: m.id, submitterId: t.submitter_id, senderId: actor.personId, queue: true });
+    const sent = await deliverPrompt({ into: step.into, metricId: m.id, submitterId: t.submitter_id, senderId: actor.personId, queue: true, requested: true });
     if (sent) count[sent.stopped ? "stopped" : "asked"]++;
   }
   await run?.flush();
